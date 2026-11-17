@@ -219,6 +219,7 @@ void Ctrl49SurfaceBroker::disconnect (const juce::String& why, State next)
     }
 
     service.releaseHardwareSurface();
+    startupControls.clear();
     lastLabels.clear();
     lastStage.clear();
     lastState.clear();
@@ -336,6 +337,15 @@ void Ctrl49SurfaceBroker::tick()
 
         case State::connecting:
         {
+            // The device acknowledges every upload frame. Drain input while the worker
+            // sends artwork; waiting for ready can overflow ALSA before the first page.
+            for (auto message = endpoints->dequeueInput(); message; message = endpoints->dequeueInput())
+            {
+                if (! message->empty() && message->front() == 0xf0)
+                    checkDisplayReply (*message);
+                else if (startupControls.size() < 1024)
+                    startupControls.push_back (std::move (*message));
+            }
             bool done = false;
             bool ready = false;
             juce::String failure;
@@ -490,6 +500,17 @@ juce::String Ctrl49SurfaceBroker::rackPadPage() const
     return rack.pages.isEmpty() ? juce::String() : rack.pages.getReference (0).pageId;
 }
 
+void Ctrl49SurfaceBroker::checkDisplayReply (const Bytes& message)
+{
+    if (const auto ack = parseAck (message); ack && ! ack->ok())
+    {
+        ++deviceRefusals;
+        deviceError = "The keyboard refused " + juce::String (displayCommandName (ack->command))
+                      + ": " + juce::String (ackStatusName (ack->status));
+        emitStatus();
+    }
+}
+
 void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
 {
     const auto& performance = service.getRackHost().getPerformance();
@@ -576,15 +597,9 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
 
     const auto handle = [&] (const std::uint8_t* data, std::size_t size, bool physical)
     {
-        // The keyboard answers every display command. A refusal used to be dropped with the
-        // rest of the SysEx here, which is how a page it would not draw became a black screen
-        // with no reason given; now the reason reaches the app.
-        if (const auto ack = parseAck (Bytes (data, data + size)); ack && ! ack->ok())
+        if (size > 0 && data[0] == 0xf0)
         {
-            ++deviceRefusals;
-            deviceError = "The keyboard refused " + juce::String (displayCommandName (ack->command))
-                          + ": " + juce::String (ackStatusName (ack->status));
-            emitStatus();
+            checkDisplayReply (Bytes (data, data + size));
             return;
         }
 
@@ -991,8 +1006,13 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         handle (message.data(), message.size(), false);
 
     if (fromHardware)
+    {
+        for (const auto& message : startupControls)
+            handle (message.data(), message.size(), true);
+        startupControls.clear();
         for (auto message = endpoints->dequeueInput(); message; message = endpoints->dequeueInput())
             handle (message->data(), message->size(), true);
+    }
 
     if (reducer.page() == layout.layers && layersPart >= 0 && layersPart < performance.parts.size()
         && std::any_of (zoneTurns.begin(), zoneTurns.end(), [] (int turn) { return turn != 0; }))

@@ -206,6 +206,8 @@ private:
 
     std::unique_ptr<Ctrl49SurfaceEndpoints> endpoints;
     std::unique_ptr<Ctrl49Session> session;
+    std::vector<Bytes> startupControls;
+    void checkDisplayReply (const Bytes& message);
     Ctrl49Reducer reducer;
     juce::int64 movementSequence = 0;
     int movingSlot = -1;
