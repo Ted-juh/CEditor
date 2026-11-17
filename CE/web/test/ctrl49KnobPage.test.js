@@ -303,12 +303,13 @@ test('all live skins retain real control values and switching back restores Clas
       if (names[id] === 'Neon Glass') {
         assert.ok(calls.some(c => c.id === 0x0241 && c.sw === 480 && c.sh === 272));
         const knobs = calls.filter(c => c.id === 0x0241 && c.sw === 80);
-        assert.equal(knobs.length, 4);
+        assert.equal(knobs.length, 8);
+        assert.deepEqual(knobs.map(k => k.y), [40,40,40,40,154,154,154,154]);
         const frame = Math.round(88 * 23 / 127);
         assert.equal(knobs[0].sx, frame % 6 * 80);
         assert.equal(knobs[0].sy, 272 + Math.floor(frame / 6) * 80);
         p.call('set_values', rackStatePayload(4, SLOTS, { number: 2, count: 5 }));
-        assert.ok(said(p.draw()).includes('E5-8'));
+        assert.ok(said(p.draw()).includes('Mix   100'));
         p.call('set_values', rackStatePayload(0, SLOTS, { number: 2, count: 5 }));
         continue;
       }
@@ -338,6 +339,7 @@ test('preset screen identifies the part and distinguishes loaded from highlighte
   const p = await page();
   try {
     const strings = ['PRESETS  02  TyrellN6', '2 / 2', '80s Polypad', 'Loaded', 'Lifeform Lead', '', 'Categories > Keys > Synth'];
+    p.call('set_skin', [4]);
     p.call('set_presets', [1, 2, ...strings.flatMap(s => [s.length, ...Buffer.from(s)])]);
     const texts = said(p.draw());
     for (const value of strings.filter(Boolean)) assert.ok(texts.includes(value));

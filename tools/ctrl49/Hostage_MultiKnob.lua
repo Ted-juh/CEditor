@@ -1287,37 +1287,32 @@ local function value_text(slot)
     return text
 end
 
--- The same assignments and payload as Classic, with the lab knob artwork
--- sampled at sixteen angles. Numbers always show the full live value.
--- Four glass panels, as in the Screen Lab preset. Follow the active physical encoder
--- so E5-E8 remain accessible without introducing another control page.
+-- The 80px Screen Lab knobs retain their original size in both rows.
 local function draw_neon_controls()
     local ink, dim, cyan = skins[4][2], skins[4][3], skins[4][4]
     draw_image(18, 0x0241, 0, 0, 0, 0, 480, 272, WHITE)
-    say(HEAD, title, ink, 12, 4, 295, 23)
-    local base = active >= 4 and 4 or 0
-    say(ROWNUM, base == 4 and "E5-8" or "E1-4", dim, 300, 4, 58, 23)
-    say(ROWNUM, "PAGE " .. tostring(page_number) .. " / " .. tostring(page_count), dim, 362, 4, 106, 23)
-    for col = 0, 3 do
-        local slot = base + col + 1
-        local x = 8 + col * 118
+    say(HEAD, title, ink, 12, 0, 348, 22)
+    say(ROWNUM, "PAGE " .. tostring(page_number) .. " / " .. tostring(page_count), dim, 360, 0, 108, 22)
+    for slot = 1, 8 do
+        local x = 8 + (slot - 1) % 4 * 118
+        local y = slot <= 4 and 24 or 138
         local name, mark = unmark(labels[slot])
         local assigned = name ~= "" or values[slot] ~= 0 or (value_texts and value_texts[slot] ~= "")
-        say(LBL, name, ink, x, 51, 110, 24)
+        say(LBL, name, ink, x, y, 110, 16)
         local frame = values[slot] * 23 / 127 + 0.5
         frame = frame - frame % 1
-        draw_image(18, 0x0241, x + 15, 97, (frame % 6) * 80, 272 + (frame - frame % 6) / 6 * 80, 80, 80, WHITE)
-        say(VAL, assigned and value_text(slot) or "-", cyan, x + 8, 192, 94, 30)
-        if mark == "warn" then symbol("warn", x + 92, 47, WARN) end
+        draw_image(18, 0x0241, x + 15, y + 16, (frame % 6) * 80, 272 + (frame - frame % 6) / 6 * 80, 80, 80, WHITE)
+        say(VALM, assigned and value_text(slot) or "-", cyan, x + 8, y + 96, 94, 18)
+        if mark == "warn" then symbol("warn", x + 93, y + 16, WARN) end
         if slot == active + 1 then
             for side = 0, 1 do
-                local y = side == 0 and 42 or 228
-                draw_rect(x+1, y, 12, 2, cyan)
-                draw_rect(x+97, y, 12, 2, cyan)
-                draw_rect(x+1, y-side*7, 2, 9, cyan)
-                draw_rect(x+107, y-side*7, 2, 9, cyan)
+                local edge = y + 1 + side * 110
+                draw_rect(x+1, edge, 12, 2, cyan)
+                draw_rect(x+97, edge, 12, 2, cyan)
+                draw_rect(x+1, edge-side*6, 2, 8, cyan)
+                draw_rect(x+107, edge-side*6, 2, 8, cyan)
             end
-            if assigned then say(LBL, name .. "   " .. value_text(slot), ink, 13, 242, 454, 22) end
+            if assigned then say(LBL, name .. "   " .. value_text(slot), ink, 13, 252, 454, 20) end
         end
     end
 end
@@ -1435,19 +1430,34 @@ end
 
 local function draw_rack()
     local presets = page_kind == 11
-    title_bar(rack_screen.title, rack_screen.position)
-    if #rack_screen.rows == 0 then say(ROWTXT, presets and "No presets for this part" or "No parts in rack", GREY, 10, 48, 450, 24) end
+    local neon = skin == 4
+    local ink, dim, accent = WHITE, GREY, ORANGE
+    if neon then
+        ink, dim, accent = skins[4][2], skins[4][3], skins[4][4]
+        draw_rect(0, 0, 480, 272, skins[4][1])
+        draw_image(18, 0x0241, 0, 0, 0, 0, 480, 24, WHITE)
+        draw_image(18, 0x0241, 0, 249, 0, 252, 480, 20, WHITE)
+        say(HEAD, rack_screen.title, ink, 12, 0, 354, 22)
+        say(ROWNUM, rack_screen.position, dim, 366, 0, 100, 22)
+    else
+        title_bar(rack_screen.title, rack_screen.position)
+    end
+    if #rack_screen.rows == 0 then say(ROWTXT, presets and "No presets for this part" or "No parts in rack", dim, 10, 48, 450, 24) end
     for r, row in ipairs(rack_screen.rows) do
         local y = 36 + (r - 1) * 38
-        if r == rack_screen.cursor then
-            draw_rect(4, y, 472, 36, ROW)
-            draw_rect(4, y, 3, 36, ORANGE)
+        if neon then
+            draw_rect(6, y, 468, 35, 0xFF28516A)
+            draw_rect(7, y + 1, 466, 33, 0xFF142337)
         end
-        say(ROWTXT, row.instrument, WHITE, 12, y + 7, presets and 365 or 215, 24)
-        say(ROWTXT, row.preset, GREY, presets and 386 or 230, y + 7, presets and 86 or 240, 24)
+        if r == rack_screen.cursor then
+            draw_rect(6, y + 1, 468, 33, neon and 0xFF21465C or ROW)
+            draw_rect(4, y, 3, 36, accent)
+        end
+        say(ROWTXT, row.instrument, ink, 12, y + 7, presets and 365 or 215, 24)
+        say(ROWTXT, row.preset, neon and presets and row.preset == "Loaded" and accent or dim, presets and 386 or 230, y + 7, presets and 86 or 240, 24)
     end
-    if presets then say(SMALL, rack_screen.path, GREY, 8, 228, 464, 18) end
-    say(SMALL, presets and "PRESS: OPEN/LOAD    LEFT: BACK    BROWSE: MENU" or "UP/DOWN OR DIAL: BROWSE     PRESS DIAL: SELECT     CONTROL: BACK", GREY, 8, 250, 464, 16)
+    if presets then say(SMALL, rack_screen.path, dim, 8, 228, 464, 18) end
+    say(SMALL, presets and "PRESS: OPEN/LOAD    LEFT: BACK    BROWSE: MENU" or "UP/DOWN OR DIAL: BROWSE     PRESS DIAL: SELECT     CONTROL: BACK", dim, 8, 250, 464, 16)
 end
 
 function draw(args)

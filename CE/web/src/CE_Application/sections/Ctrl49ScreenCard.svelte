@@ -219,8 +219,8 @@
     const y = ((event.clientY - box.top) * 272) / box.height;
     if ($ctrl49Screen.pageKind === 'control' && $hostState.surfacePages?.skin === 4) {
       const col = Math.floor((x - 8) / 118);
-      if (y < 42 || y > 230 || col < 0 || col > 3 || (x - 8) % 118 >= 110) return -1;
-      return (activeSlot >= 4 ? 4 : 0) + col;
+      if (y < 24 || y >= 252 || col < 0 || col > 3 || (x - 8) % 118 >= 110) return -1;
+      return (y >= 138 ? 4 : 0) + col;
     }
     if (y < 28 || x < 12 || x > 468) return -1;
     const col = Math.max(0, Math.min(3, Math.floor((x - 13) / 118)));
@@ -390,7 +390,7 @@
 <section class="ctrl49-screen" data-testid="ctrl49-screen-card" aria-label="CTRL49 screen">
   <div class="head">
     <strong>CTRL49 screen</strong>
-    <label>Control page skin
+    <label>CTRL49 theme
       <select value={$hostState.surfacePages?.skin ?? 0}
               onchange={(e) => setControlScreenSkin(Number(e.currentTarget.value))}>
         {#each skinNames as name, index}<option value={index}>{name}</option>{/each}
