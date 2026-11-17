@@ -300,6 +300,16 @@ test('all live skins retain real control values and switching back restores Clas
       const calls = p.draw();
       assert.ok(said(calls).includes('Cutoff   2.40 kHz'), names[id]);
       assert.ok(said(calls).includes('PAGE 2 / 5'), names[id]);
+      if (names[id] === 'Neon Glass') {
+        assert.ok(calls.some(c => c.id === 0x0241 && c.sw === 480 && c.sh === 272));
+        const knobs = calls.filter(c => c.id === 0x0243);
+        assert.equal(knobs.length, 4);
+        assert.equal(knobs[0].sy, Math.round(88 * 63 / 127) * 80);
+        p.call('set_values', rackStatePayload(4, SLOTS, { number: 2, count: 5 }));
+        assert.ok(said(p.draw()).includes('E5-8'));
+        p.call('set_values', rackStatePayload(0, SLOTS, { number: 2, count: 5 }));
+        continue;
+      }
       const knob = calls.find(c => c.id === 0x0221);
       assert.equal(knob.sy, (id - 1) * 44);
       assert.equal(knob.sx, Math.round(88 * 15 / 127) * 44);

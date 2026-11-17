@@ -51,14 +51,17 @@
     let cancelled = false;
     let made = null;
     (async () => {
-      const [lua, strip, logo, skins] = await Promise.all([
+      const [lua, strip, logo, skins, neonPanels, neonKnobs] = await Promise.all([
         import('../../../../../tools/ctrl49/Hostage_MultiKnob.lua?raw'),
         import('../../../../../tools/ctrl49/knob_strip.png?url'),
         import('../../../../../tools/ctrl49/hostage_logo.png?url'),
         import('../../../../../tools/ctrl49/live_knobs.png?url'),
+        import('../../../../../tools/ctrl49/screen-lab/design-presets/neon-glass/panels.png?url'),
+        import('../../../../../tools/ctrl49/screen-lab/design-presets/neon-glass/knobs.png?url'),
       ]);
       // The object ids the broker uploads them under before binding the page.
-      return createCtrl49Screen(canvas, { lua: lua.default, assets: { 0x0200: strip.default, 0x0210: logo.default, 0x0220: skins.default },
+      return createCtrl49Screen(canvas, { lua: lua.default, assets: { 0x0200: strip.default, 0x0210: logo.default, 0x0220: skins.default,
+          0x0240: neonPanels.default, 0x0242: neonKnobs.default },
                                           redrawOnAsk: true });
     })()
       .then((s) => { if (cancelled) s.dispose(); else { made = s; runtime = s; } })
@@ -215,6 +218,11 @@
     const box = canvas.getBoundingClientRect();
     const x = ((event.clientX - box.left) * 480) / box.width;
     const y = ((event.clientY - box.top) * 272) / box.height;
+    if ($ctrl49Screen.pageKind === 'control' && $hostState.surfacePages?.skin === 4) {
+      const col = Math.floor((x - 8) / 118);
+      if (y < 42 || y > 230 || col < 0 || col > 3 || (x - 8) % 118 >= 110) return -1;
+      return (activeSlot >= 4 ? 4 : 0) + col;
+    }
     if (y < 28 || x < 12 || x > 468) return -1;
     const col = Math.max(0, Math.min(3, Math.floor((x - 13) / 118)));
     const row = y < 146 ? 0 : 1;

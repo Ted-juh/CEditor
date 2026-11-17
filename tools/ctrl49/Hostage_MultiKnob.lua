@@ -50,10 +50,17 @@ local skins = {
 }
 -- END LIVE SKIN PALETTES
 local skin, skin_decoded = 0, false
+local neon_decoded = false
 function set_skin(args)
     local id = get_byte(args, 0)
     skin = skins[id] and id or 0
-    if skin ~= 0 and not skin_decoded then
+    if skin == 4 then
+        if not neon_decoded then
+            decode_image(14, 0x0240, 18, 0x0241, WHITE)
+            decode_image(14, 0x0242, 18, 0x0243, WHITE)
+            neon_decoded = true
+        end
+    elseif skin ~= 0 and not skin_decoded then
         decode_image(14, 0x0220, 18, 0x0221, WHITE)
         skin_decoded = true
     end
@@ -1283,7 +1290,40 @@ end
 
 -- The same assignments and payload as Classic, with the lab knob artwork
 -- sampled at sixteen angles. Numbers always show the full live value.
+-- Four glass panels, as in the Screen Lab preset. Follow the active physical encoder
+-- so E5-E8 remain accessible without introducing another control page.
+local function draw_neon_controls()
+    local ink, dim, cyan = skins[4][2], skins[4][3], skins[4][4]
+    draw_image(18, 0x0241, 0, 0, 0, 0, 480, 272, WHITE)
+    say(HEAD, title, ink, 12, 4, 295, 23)
+    local base = active >= 4 and 4 or 0
+    say(ROWNUM, base == 4 and "E5-8" or "E1-4", dim, 300, 4, 58, 23)
+    say(ROWNUM, "PAGE " .. tostring(page_number) .. " / " .. tostring(page_count), dim, 362, 4, 106, 23)
+    for col = 0, 3 do
+        local slot = base + col + 1
+        local x = 8 + col * 118
+        local name, mark = unmark(labels[slot])
+        local assigned = name ~= "" or values[slot] ~= 0 or (value_texts and value_texts[slot] ~= "")
+        say(LBL, name, ink, x, 51, 110, 24)
+        local frame = values[slot] * 63 / 127 + 0.5
+        draw_image(18, 0x0243, x + 15, 97, 0, (frame - frame % 1) * 80, 80, 80, WHITE)
+        say(VAL, assigned and value_text(slot) or "-", cyan, x + 8, 192, 94, 30)
+        if mark == "warn" then symbol("warn", x + 92, 47, WARN) end
+        if slot == active + 1 then
+            for side = 0, 1 do
+                local y = side == 0 and 42 or 228
+                draw_rect(x+1, y, 12, 2, cyan)
+                draw_rect(x+97, y, 12, 2, cyan)
+                draw_rect(x+1, y-side*7, 2, 9, cyan)
+                draw_rect(x+107, y-side*7, 2, 9, cyan)
+            end
+            if assigned then say(LBL, name .. "   " .. value_text(slot), ink, 13, 242, 454, 22) end
+        end
+    end
+end
+
 local function draw_skinned_controls()
+    if skin == 4 then draw_neon_controls(); return end
     local palette = skins[skin]
     local bg, ink, label, accent = palette[1], palette[2], palette[3], palette[4]
     draw_rect(0, 0, 480, 272, bg)
