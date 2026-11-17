@@ -57,7 +57,6 @@ function set_skin(args)
     if skin == 4 then
         if not neon_decoded then
             decode_image(14, 0x0240, 18, 0x0241, WHITE)
-            decode_image(14, 0x0242, 18, 0x0243, WHITE)
             neon_decoded = true
         end
     elseif skin ~= 0 and not skin_decoded then
@@ -1305,8 +1304,9 @@ local function draw_neon_controls()
         local name, mark = unmark(labels[slot])
         local assigned = name ~= "" or values[slot] ~= 0 or (value_texts and value_texts[slot] ~= "")
         say(LBL, name, ink, x, 51, 110, 24)
-        local frame = values[slot] * 63 / 127 + 0.5
-        draw_image(18, 0x0243, x + 15, 97, 0, (frame - frame % 1) * 80, 80, 80, WHITE)
+        local frame = values[slot] * 23 / 127 + 0.5
+        frame = frame - frame % 1
+        draw_image(18, 0x0241, x + 15, 97, (frame % 6) * 80, 272 + (frame - frame % 6) / 6 * 80, 80, 80, WHITE)
         say(VAL, assigned and value_text(slot) or "-", cyan, x + 8, 192, 94, 30)
         if mark == "warn" then symbol("warn", x + 92, 47, WARN) end
         if slot == active + 1 then

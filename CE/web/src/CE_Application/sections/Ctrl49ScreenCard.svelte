@@ -51,17 +51,16 @@
     let cancelled = false;
     let made = null;
     (async () => {
-      const [lua, strip, logo, skins, neonPanels, neonKnobs] = await Promise.all([
+      const [lua, strip, logo, skins, neon] = await Promise.all([
         import('../../../../../tools/ctrl49/Hostage_MultiKnob.lua?raw'),
         import('../../../../../tools/ctrl49/knob_strip.png?url'),
         import('../../../../../tools/ctrl49/hostage_logo.png?url'),
         import('../../../../../tools/ctrl49/live_knobs.png?url'),
-        import('../../../../../tools/ctrl49/screen-lab/design-presets/neon-glass/panels.png?url'),
-        import('../../../../../tools/ctrl49/screen-lab/design-presets/neon-glass/knobs.png?url'),
+        import('../../../../../tools/ctrl49/live_neon.png?url'),
       ]);
       // The object ids the broker uploads them under before binding the page.
       return createCtrl49Screen(canvas, { lua: lua.default, assets: { 0x0200: strip.default, 0x0210: logo.default, 0x0220: skins.default,
-          0x0240: neonPanels.default, 0x0242: neonKnobs.default },
+          0x0240: neon.default },
                                           redrawOnAsk: true });
     })()
       .then((s) => { if (cancelled) s.dispose(); else { made = s; runtime = s; } })

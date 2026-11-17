@@ -279,11 +279,8 @@ HostRuntimeShell::HostRuntimeShell()
             surface::Bytes (surface::assets::kLiveKnobsPng,
                             surface::assets::kLiveKnobsPng + surface::assets::kLiveKnobsPngSize) });
         surfaceOptions.pngAssets.push_back ({ 0x0240,
-            surface::Bytes (surface::assets::kNeonPanelsPng,
-                            surface::assets::kNeonPanelsPng + surface::assets::kNeonPanelsPngSize) });
-        surfaceOptions.pngAssets.push_back ({ 0x0242,
-            surface::Bytes (surface::assets::kNeonKnobsPng,
-                            surface::assets::kNeonKnobsPng + surface::assets::kNeonKnobsPngSize) });
+            surface::Bytes (surface::assets::kLiveNeonPng,
+                            surface::assets::kLiveNeonPng + surface::assets::kLiveNeonPngSize) });
         surfaceOptions.pngAssets.push_back ({ 0x0210,
             surface::Bytes (surface::assets::kHostageLogoPng,
                             surface::assets::kHostageLogoPng + surface::assets::kHostageLogoPngSize) });

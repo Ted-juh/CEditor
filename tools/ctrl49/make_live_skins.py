@@ -16,6 +16,17 @@ DESIGNS = [
     "era-presets/dot-matrix-1983", "era-presets/red-lead-1997", "era-presets/rhythm-box-1980",
     "era-presets/walnut-1971", "era-presets/test-bench-1958",
 ]
+# The four-panel display only needs the Controls background. Fold it and 24
+# full-size knob poses into one small texture for a single firmware decode.
+neon = LAB / "design-presets/neon-glass"
+glass = Image.new("RGBA", (480, 272 + 4 * 80))
+with Image.open(neon / "panels.png") as panels, Image.open(neon / "knobs.png") as poses:
+    glass.paste(panels.crop((0, 0, 480, 272)), (0, 0))
+    for i in range(24):
+        y = round(i * 63 / 23) * 80
+        glass.paste(poses.crop((0, y, 80, y + 80)), ((i % 6) * 80, 272 + (i // 6) * 80))
+glass.save(ROOT / "live_neon.png", optimize=True)
+
 SIZE = 44
 STEPS = 16
 atlas = Image.new("RGB", (SIZE * STEPS, SIZE * len(DESIGNS)))

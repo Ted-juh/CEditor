@@ -302,9 +302,11 @@ test('all live skins retain real control values and switching back restores Clas
       assert.ok(said(calls).includes('PAGE 2 / 5'), names[id]);
       if (names[id] === 'Neon Glass') {
         assert.ok(calls.some(c => c.id === 0x0241 && c.sw === 480 && c.sh === 272));
-        const knobs = calls.filter(c => c.id === 0x0243);
+        const knobs = calls.filter(c => c.id === 0x0241 && c.sw === 80);
         assert.equal(knobs.length, 4);
-        assert.equal(knobs[0].sy, Math.round(88 * 63 / 127) * 80);
+        const frame = Math.round(88 * 23 / 127);
+        assert.equal(knobs[0].sx, frame % 6 * 80);
+        assert.equal(knobs[0].sy, 272 + Math.floor(frame / 6) * 80);
         p.call('set_values', rackStatePayload(4, SLOTS, { number: 2, count: 5 }));
         assert.ok(said(p.draw()).includes('E5-8'));
         p.call('set_values', rackStatePayload(0, SLOTS, { number: 2, count: 5 }));
