@@ -1328,6 +1328,15 @@ int main()
         check (Performance::fromVar(rig.host.getPerformance().toVar(),saved) && saved.outputNames[1]=="Wedge",
                "Named output slots survive rack recall");
     }
+    {
+        Rig rig;
+        const auto id=rig.host.addPart();
+        rig.host.setHardwareConfig(id,{});
+        rig.host.bindMidiConnection(id,"Bass synth","os-port","Synth MIDI 1");
+        const auto stored=rig.host.getPerformance().toVar()["parts"][0];
+        check (stored["midiConnection"].toString()=="Bass synth" && !stored.hasProperty("midiOutputId")
+               && !stored.hasProperty("midiOutputName"),"A portable hardware connection contains no local port identifiers");
+    }
     testPartShortcutBanks();
     testMasterEq();
     testLayeringAndMixing();

@@ -1367,6 +1367,17 @@ int InstrumentRackHost::instrumentOutputChannels (const juce::String& partId) co
     return 0;
 }
 
+bool InstrumentRackHost::bindMidiConnection (const juce::String& id, const juce::String& connection,
+                                            const juce::String& portId, const juce::String& portName)
+{
+    auto* part=model.findPart(id);
+    if (!part || !part->hardware || connection.isEmpty() || connection.length()>96) return false;
+    part->midiConnection=connection;
+    part->midiOutputId=portId;
+    part->midiOutputName=portName;
+    return true;
+}
+
 bool InstrumentRackHost::setHardwareConfig (const juce::String& partId, const HardwareConfig& config)
 {
     auto* part = model.findPart (partId);

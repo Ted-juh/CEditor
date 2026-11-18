@@ -12069,6 +12069,31 @@ void testHardwarePortResolution()
     check (connected["activeMidiOutputId"].toString().isEmpty() && connected["midiOutError"].toString().contains ("several MIDI"),
            "Duplicate output names stay disconnected and ask for a port choice");
     check (connect ("second-id")["activeMidiOutputId"].toString() == "second-id", "A known port ID takes priority over identical names");
+    const auto partId=h.firstPartId();
+    h.cmd ("mapNamedMidi",{{"partId",partId},{"name","Juno lead"},{"port","new-id"}});
+    auto state=h.emits.lastState()->getProperty("rack",{})["parts"][0];
+    check (state["midiConnection"].toString()=="Juno lead" && state["activeMidiOutputId"].toString()=="new-id",
+           "Mapping a named hardware connection opens the chosen physical output");
+    auto local=juce::parseXML(dir.getChildFile("midi-connections.xml"));
+    ceditor::host::InterfaceMidiMap mappings;
+    if (local) mappings.read(*local);
+    auto saved=mappings.get("MIDI only","Juno lead");
+    check (saved && saved->id=="new-id","The port assignment survives in local interface preferences");
+    h.cmd("mapNamedMidi",{{"partId",partId},{"name","Juno lead"},{"port",""}});
+    state=h.emits.lastState()->getProperty("rack",{})["parts"][0];
+    check (state["activeMidiOutputId"].toString().isEmpty() && state["midiOutError"].toString().contains("Not mapped"),
+           "Explicitly unmapping MIDI closes the port even with similarly named devices available");
+    h.cmd("beginMidiPortLearn",{{"partId",partId},{"name","Juno lead"}});
+    h.service->observeMidiEndpoint("second-id","Live synth",juce::MidiMessage::noteOn(1,60,(juce::uint8)100));
+    h.service->drainParameterEvents();
+    state=h.emits.lastState()->getProperty("rack",{})["parts"][0];
+    check (state["activeMidiOutputId"].toString()=="second-id","Playing a duplex synth identifies its port among duplicate names");
+    h.cmd("beginMidiPortLearn",{{"partId",partId},{"name","Juno lead"}});
+    h.service->observeMidiEndpoint("input-only","Live synth",juce::MidiMessage::controllerEvent(1,7,90));
+    h.service->drainParameterEvents();
+    const auto* learn=h.emits.last("instrumentHostMidiPortLearn");
+    check (learn && learn->getProperty("result",{}).toString().contains("Choose its output"),
+           "Unpaired duplicate endpoint names require an explicit output choice");
 }
 
 void testHardwareTotalRecall()

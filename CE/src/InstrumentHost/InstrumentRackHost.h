@@ -193,6 +193,7 @@ public:
 
     /** Makes the part a hardware part (unloading any live instrument first — the part's
         plug-in identity and blob stay for the day it turns back) or reconfigures one. */
+    bool bindMidiConnection (const juce::String& partId, const juce::String& connection, const juce::String& portId, const juce::String& portName);
     bool setHardwareConfig (const juce::String& partId, const HardwareConfig& config);
     /** Back to a software part: the sender and return wiring go; identity and zones stay. */
     bool clearHardware (const juce::String& partId);

@@ -706,8 +706,12 @@ juce::var Performance::toVar() const
         else if (part.hardware)
         {
             p->setProperty ("hardware",           true);
-            p->setProperty ("midiOutputId",       part.midiOutputId);
-            p->setProperty ("midiOutputName",     part.midiOutputName);
+            if (part.midiConnection.isNotEmpty()) p->setProperty ("midiConnection",part.midiConnection);
+            else
+            {
+                p->setProperty ("midiOutputId",part.midiOutputId);
+                p->setProperty ("midiOutputName",part.midiOutputName);
+            }
             p->setProperty ("midiOutChannel",     part.midiOutChannel);
             if (part.inputConnection.isNotEmpty()) p->setProperty ("inputConnection", part.inputConnection);
             else p->setProperty ("audioReturnChannel", part.audioReturnChannel);
@@ -1341,6 +1345,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
         else if ((bool) p.getProperty ("hardware", false))
         {
             part.hardware           = true;
+            part.midiConnection     = p.getProperty ("midiConnection",{}).toString().trim().substring(0,96);
             part.midiOutputId       = p.getProperty ("midiOutputId", {}).toString();
             part.midiOutputName     = p.getProperty ("midiOutputName", {}).toString();
             part.midiOutChannel     = intOf (p, "midiOutChannel", 1, 1, 16);

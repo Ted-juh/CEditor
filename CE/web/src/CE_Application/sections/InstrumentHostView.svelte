@@ -121,6 +121,7 @@
   import { hardwareKeyboardNotes, hostMeters } from '../stores/hostMeters.js';
   import { evenLevel } from '../utils/rackLevel.js';
   import { rackNoteStatus } from '../utils/rackNote.js';
+  import HostMidiMapping from './HostMidiMapping.svelte';
   import HostOutputMapping from './HostOutputMapping.svelte';
   import HostInputMapping from './HostInputMapping.svelte';
   import PracticePanel from './PracticePanel.svelte';
@@ -1026,6 +1027,7 @@
         {#if showInputMap}
           {#each parts as part,index (part.partId)}
             {#if part.liveInput || part.hardware}<HostInputMapping {part} {index} />{/if}
+            {#if part.hardware}<HostMidiMapping {part}/>{/if}
           {/each}
           {#each Array.from({length:$hostState.product.daw.outputPairs},(_,i)=>i) as slot}
             <HostOutputMapping {slot} route={$hostState.product.daw.outputRoutes?.[slot]}/>

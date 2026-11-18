@@ -186,6 +186,7 @@ struct RackPart
     bool hardware = false;
     juce::String midiOutputId;
     juce::String midiOutputName;
+    juce::String midiConnection;
     int midiOutChannel = 1;           // 1..16 — the channel the external synth listens on
     juce::String inputConnection;
     int audioReturnChannel = -1;      // first input channel of the managed return; -1 = none

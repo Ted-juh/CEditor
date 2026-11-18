@@ -1,6 +1,7 @@
 #pragma once
 
 #include "InterfaceChannelMap.h"
+#include "InterfaceMidiMap.h"
 #include "InputSignalProbe.h"
 #include "ControlSurface/Ctrl49PresetBrowser.h"
 #include <bitset>
@@ -1062,6 +1063,7 @@ public:
         loaded to play them). Called from the MIDI thread by the observer below; tests call it
         directly, which is the whole reason it is public. Only channel voice messages are
         noted — clock and active-sensing would light the indicator continuously. */
+    void observeMidiEndpoint (const juce::String& id, const juce::String& name, const juce::MidiMessage& message);
     void noteMidiActivity (const juce::String& deviceName, const juce::MidiMessage& message);
     /** The same, stamped with the caller's clock (milliseconds, any epoch — only differences
         are read). The two-argument form stamps the real clock; tests pass their own so "held
@@ -1467,6 +1469,16 @@ private:
     void beginInputLearn (const juce::String&, const juce::String&);
     void endInputLearn();
     void pollInputLearn();
+    juce::String midiInterfaceKey() const;
+    bool saveMidiConnections (const InterfaceMidiMap&);
+    void refreshHardwarePorts();
+    void pollMidiPortLearn();
+    void stopMidiPortLearn (const juce::String& result = {});
+    std::atomic<bool> midiPortLearnArmed {false};
+    std::mutex midiPortLearnLock;
+    juce::String receivedPortId, receivedPortName, midiLearnPart, midiLearnConnection, midiLearnInterface;
+    double midiLearnDeadline=0;
+    InterfaceMidiMap midiConnections;
     juce::String inputInterfaceKey() const;
     void applyInputConnections();
     bool saveInputConnections (const InterfaceChannelMap&);
@@ -2203,6 +2215,7 @@ private:
         explicit MidiActivityObserver (InstrumentHostService& ownerToUse) : owner (ownerToUse) {}
         void handleIncomingMidiMessage (juce::MidiInput* source, const juce::MidiMessage& message) override
         {
+            if (source) owner.observeMidiEndpoint (source->getIdentifier(),source->getName(),message);
             owner.noteMidiActivity (source != nullptr ? source->getName() : juce::String(), message);
         }
         InstrumentHostService& owner;

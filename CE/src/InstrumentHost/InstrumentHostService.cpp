@@ -81,6 +81,9 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
     if (options.dataDirectory != juce::File())
         if (auto saved = juce::parseXML (options.dataDirectory.getChildFile ("output-connections.xml")))
             outputConnections.read (*saved);
+    if (options.dataDirectory != juce::File())
+        if (auto saved=juce::parseXML(options.dataDirectory.getChildFile("midi-connections.xml")))
+            midiConnections.read(*saved);
     loadShowState();
     practiceSession = practice::Session ([this] (const juce::String& part, int pitch, int channel, int velocity, bool on)
     {
@@ -1181,6 +1184,52 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "cancelMidiPortLearn") { stopMidiPortLearn(); return; }
+    if (cmd == "beginMidiPortLearn")
+    {
+        stopMidiPortLearn();
+        const auto* part=rack.getPerformance().findPart(payload["partId"].toString());
+        auto name=payload["name"].toString().trim();
+        if (!part || !part->hardware || name.isEmpty() || name.length()>96)
+        { emitError("Choose a named hardware connection before learning its port."); return; }
+        midiLearnPart=part->partId;
+        midiLearnConnection=name;
+        midiLearnInterface=midiInterfaceKey();
+        midiLearnDeadline=juce::Time::getMillisecondCounterHiRes()+30000.0;
+        {
+            std::scoped_lock lock(midiPortLearnLock);
+            receivedPortId.clear(); receivedPortName.clear();
+            midiPortLearnArmed.store(true);
+        }
+        if (options.emit)
+        {
+            auto* state=new juce::DynamicObject();
+            state->setProperty("partId",midiLearnPart);
+            state->setProperty("listening",true);
+            options.emit("instrumentHostMidiPortLearn",juce::var(state));
+        }
+        return;
+    }
+    if (cmd == "mapNamedMidi")
+    {
+        stopMidiPortLearn();
+        const auto partId=payload["partId"].toString();
+        const auto* part=rack.getPerformance().findPart(partId);
+        const auto name=payload["name"].toString().trim(), port=payload["port"].toString();
+        const auto ports=listMidiOutputsNow();
+        if (!part || !part->hardware || name.isEmpty() || name.length()>96
+            || (port.isNotEmpty() && !ports.getAllKeys().contains(port)))
+        { emitError("Choose a hardware part, a connection name and an available MIDI port."); return; }
+        auto next=midiConnections;
+        next.set(midiInterfaceKey(),name,{port,ports[port]});
+        if (!saveMidiConnections(next)) return;
+        rack.bindMidiConnection(partId,name,port,ports[port]);
+        for (const auto& other : rack.getPerformance().parts)
+            if (other.hardware && other.midiConnection==name) openHardwareMidi(other.partId);
+        savePerformance();
+        emitState();
+        return;
+    }
     if (cmd == "mapNamedInput")
     {
         endInputLearn();
@@ -1548,6 +1597,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         rack.setPracticeClickPair (activeAuxPair (clickPairByOutput));
         rack.setListenPair (activeAuxPair (listenPairByOutput));
         restartAudioIfNeeded();
+        refreshHardwarePorts();
 
         emitAudioDevices();
         emitState();
@@ -4601,6 +4651,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (fields->hasProperty ("deviceProfileId"))    config.deviceProfileId    = payload["deviceProfileId"].toString();
         }
 
+        if (part->hardware && part->midiConnection.isNotEmpty() && payload.hasProperty("midiOutputId"))
+        {
+            auto next=midiConnections;
+            next.set(midiInterfaceKey(),part->midiConnection,{config.midiOutputId,config.midiOutputName});
+            if (!saveMidiConnections(next)) return;
+        }
         if (! rack.setHardwareConfig (partId, config))
         {
             emitError ("Add an instrument part to configure external MIDI hardware.");
@@ -10215,6 +10271,7 @@ void InstrumentHostService::startAudio()
     }
 
     audioRunning = true;
+    refreshHardwarePorts();
 
     if (error.isNotEmpty())
         emitError ("Audio device: " + error);
@@ -10468,6 +10525,89 @@ MidiSendProcessor::Sink InstrumentHostService::openMidiOutputNow (const juce::St
     };
 }
 
+juce::String InstrumentHostService::midiInterfaceKey() const
+{
+    const auto key=outputInterfaceKey();
+    return key.isEmpty() ? juce::String ("MIDI only") : key;
+}
+
+bool InstrumentHostService::saveMidiConnections (const InterfaceMidiMap& next)
+{
+    if (options.dataDirectory == juce::File()) return false;
+    options.dataDirectory.createDirectory();
+    if (!writeTextAtomically(options.dataDirectory.getChildFile("midi-connections.xml"),next.toXml().toString()))
+    {emitError("Could not save MIDI port mappings.");return false;}
+    midiConnections=next;
+    return true;
+}
+
+void InstrumentHostService::observeMidiEndpoint (const juce::String& id,const juce::String& name,const juce::MidiMessage& message)
+{
+    if (!midiPortLearnArmed.load() || (!message.isNoteOn() && !message.isController())) return;
+    std::scoped_lock lock(midiPortLearnLock);
+    if (midiPortLearnArmed.exchange(false))
+    {
+        receivedPortId=id;
+        receivedPortName=name;
+    }
+}
+
+void InstrumentHostService::stopMidiPortLearn (const juce::String& result)
+{
+    midiPortLearnArmed.store(false);
+    if (midiLearnPart.isEmpty()) return;
+    if (options.emit)
+    {
+        auto* state=new juce::DynamicObject();
+        state->setProperty("partId",midiLearnPart);
+        state->setProperty("listening",false);
+        state->setProperty("result",result);
+        options.emit("instrumentHostMidiPortLearn",juce::var(state));
+    }
+    midiLearnPart.clear();
+    midiLearnConnection.clear();
+}
+
+void InstrumentHostService::pollMidiPortLearn()
+{
+    if (midiLearnPart.isEmpty()) return;
+    if (stageLocked || !rack.getPerformance().findPart(midiLearnPart) || midiLearnInterface!=midiInterfaceKey()
+        || juce::Time::getMillisecondCounterHiRes()>midiLearnDeadline)
+    { stopMidiPortLearn("Learning ended."); return; }
+    if (midiPortLearnArmed.load()) return;
+    juce::String id,name;
+    {
+        std::scoped_lock lock(midiPortLearnLock);
+        id=receivedPortId; name=receivedPortName;
+    }
+    const auto outputs=listMidiOutputsNow();
+    const auto ids=outputs.getAllKeys();
+    if (!ids.contains(id))
+    {
+        juce::StringArray matches;
+        for (const auto& key : ids) if (outputs[key]==name) matches.add(key);
+        if (matches.size()!=1)
+        {
+            stopMidiPortLearn("Heard "+name+" ("+id+"). Choose its output port from the list.");
+            return;
+        }
+        id=matches[0];
+    }
+    auto* cmd=new juce::DynamicObject();
+    cmd->setProperty("cmd","mapNamedMidi");
+    cmd->setProperty("partId",midiLearnPart);
+    cmd->setProperty("name",midiLearnConnection);
+    cmd->setProperty("port",id);
+    stopMidiPortLearn("Heard "+name+" ("+id+").");
+    handleCommand(juce::var(cmd));
+}
+
+void InstrumentHostService::refreshHardwarePorts()
+{
+    for (const auto& part : rack.getPerformance().parts)
+        if (part.hardware) openHardwareMidi(part.partId);
+}
+
 void InstrumentHostService::openHardwareMidi (const juce::String& partId)
 {
     const auto* part = rack.getPerformance().findPart (partId);
@@ -10476,6 +10616,30 @@ void InstrumentHostService::openHardwareMidi (const juce::String& partId)
 
     resolvedHardwareOutputs.erase (partId);
     hardwareMidiErrors.erase (partId);
+    auto name=part->midiConnection;
+    const auto key=midiInterfaceKey();
+    if (name.isEmpty() && key!="MIDI only" && part->midiOutputId.isNotEmpty())
+    {
+        auto base=(part->midiOutputName.isNotEmpty()?part->midiOutputName:part->midiOutputId).substring(0,80);
+        name=base;
+        for (int suffix=2;;++suffix)
+        {
+            auto existing=midiConnections.get(key,name);
+            if (!existing || existing->id==part->midiOutputId) break;
+            name=base+" ("+juce::String(suffix)+")";
+        }
+        auto next=midiConnections;
+        next.set(key,name,{part->midiOutputId,part->midiOutputName});
+        if (saveMidiConnections(next)) schedulePerformanceSave(); else name.clear();
+    }
+    if (name.isNotEmpty())
+    {
+        const auto entry=midiConnections.get(key,name);
+        // On a new interface try the logical name if exactly one port reports it.
+        rack.bindMidiConnection(partId,name,entry ? entry->id : juce::String{},entry ? entry->name : name);
+        if (entry && entry->id.isEmpty() && entry->name.isEmpty())
+            hardwareMidiErrors[partId]="Not mapped: "+name;
+    }
     if (part->midiOutputId.isEmpty() && part->midiOutputName.isEmpty())
     {
         rack.setHardwareMidiSink (partId, {});
@@ -10512,6 +10676,16 @@ void InstrumentHostService::openHardwareMidi (const juce::String& partId)
         return;
     }
 
+    if (name.isNotEmpty() && resolved.isNotEmpty())
+    {
+        const auto current=midiConnections.get(key,name);
+        if (!current || current->id != resolved)
+        {
+            auto next=midiConnections;
+            next.set(key,name,{resolved,part->midiOutputName});
+            saveMidiConnections(next);
+        }
+    }
     resolvedHardwareOutputs[partId] = resolved;
     rack.setHardwareMidiSink (partId, std::move (sink));
     if (part->microtuningEnabled && rack.getPerformance().microtuning.enabled)
@@ -19697,6 +19871,7 @@ void InstrumentHostService::tickPractice (double now)
 
 void InstrumentHostService::drainParameterEvents()
 {
+    pollMidiPortLearn();
     pollInputLearn();
     tickPractice (juce::Time::getMillisecondCounterHiRes());
     if (beforeProbe && (loopbackProbe.samples() != AudioLoopbackProbe::waiting
@@ -20505,6 +20680,7 @@ juce::var InstrumentHostService::buildStatePayload()
         if (part.hardware)
         {
             const auto mapped = resolvedHardwareOutputs.find (part.partId);
+            obj->setProperty ("midiConnection",part.midiConnection);
             obj->setProperty ("activeMidiOutputId", mapped == resolvedHardwareOutputs.end() ? juce::String{} : mapped->second);
             obj->setProperty ("midiOutputId",       part.midiOutputId);
             obj->setProperty ("midiOutputName",     part.midiOutputName);

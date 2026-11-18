@@ -20,7 +20,7 @@ import {
   onInstrumentHostState,
   onInstrumentHostScanProgress,
   onInstrumentHostError,
-  onInstrumentHostInputLearn, onInstrumentHostPractice, onInstrumentHostAudioDevices,
+  onInstrumentHostMidiPortLearn, onInstrumentHostInputLearn, onInstrumentHostPractice, onInstrumentHostAudioDevices,
   onInstrumentHostProject,
   onInstrumentHostBuildProgress,
   onInstrumentHostParameters,
@@ -138,6 +138,7 @@ export async function openPracticeSong(file) {
   reader.onerror = () => hostLastError.set('Could not read ' + file.name);
   reader.readAsDataURL(file);
 }
+export const hostMidiPortLearn = writable({});
 export const hostInputLearn = writable({});
 export const hostAudioDevices = writable(emptyAudioDevices());
 export const hostProject = writable(emptyHostProject());
@@ -5218,6 +5219,7 @@ export function normalizeHostState(payload) {
         liveInput: part?.liveInput === true,
         inputTrimDb: Number(part?.inputTrimDb ?? 0),
         hardware: part?.hardware === true,
+        midiConnection: String(part?.midiConnection ?? ''),
         activeMidiOutputId: String(part?.activeMidiOutputId ?? ''),
         midiOutputId: String(part?.midiOutputId ?? ''),
         midiOutputName: String(part?.midiOutputName ?? ''),
@@ -6121,6 +6123,18 @@ function applyMockEdit(state, payload) {
   }
   if (cmd === 'muteInputs') {
     for (const input of next.rack.parts.filter(p => p.liveInput)) input.mute = true;
+    return next;
+  }
+  if (cmd === 'mapNamedMidi') {
+    const target=part(payload.partId);
+    if (target?.hardware) {
+      target.midiConnection=payload.name;
+      for (const p of next.rack.parts.filter(p=>p.midiConnection===payload.name)) {
+        p.activeMidiOutputId=payload.port;
+        p.midiOutputId=payload.port;
+        p.midiOutError=payload.port?'':'Not mapped';
+      }
+    }
     return next;
   }
   if (cmd === 'mapNamedOutput') {
@@ -8654,6 +8668,7 @@ export function initInstrumentHostBridge() {
 
   onInstrumentHostPractice(packet => hostPractice.update(previous => ({...previous, ...packet,
     run: packet.options ? packet.run : previous.run})));
+  onInstrumentHostMidiPortLearn(payload=>hostMidiPortLearn.set(payload || {}));
   onInstrumentHostInputLearn(payload=>hostInputLearn.set(payload || {}));
   onInstrumentHostAudioDevices((payload) => hostAudioDevices.set(normalizeAudioDevices(payload)));
   onInstrumentHostProject((payload) => hostProject.set(normalizeHostProject(payload)));
@@ -10016,6 +10031,9 @@ export const clearSolos = () => send({cmd: 'clearSolos'});
 export const muteInputs = () => send({ cmd:'muteInputs' });
 export const beginInputLearn = (partId,name) => send({cmd:'beginInputLearn',partId,name});
 export const cancelInputLearn = () => send({cmd:'cancelInputLearn'});
+export const beginMidiPortLearn = (partId,name) => send({cmd:'beginMidiPortLearn',partId,name});
+export const cancelMidiPortLearn = () => send({cmd:'cancelMidiPortLearn'});
+export const mapNamedMidi = (partId,name,port) => send({cmd:'mapNamedMidi',partId,name,port});
 export const mapNamedOutput = (slot,name,physical) => send({cmd:'mapNamedOutput',slot,name,physical});
 export const identifyOutput = (physical,confirmMain) => send({cmd:'identifyOutput',physical,confirmMain});
 export const mapNamedInput = (partId,name,channel) => send({cmd:'mapNamedInput',partId,name,channel});
