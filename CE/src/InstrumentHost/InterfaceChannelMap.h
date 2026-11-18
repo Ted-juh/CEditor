@@ -6,9 +6,10 @@
 namespace ceditor::host
 {
 // Shows carry logical names. Physical channels belong to the local driver's input device.
-class InputConnections
+class InterfaceChannelMap
 {
 public:
+    explicit InterfaceChannelMap (juce::String tag = "HoSTageInputs") : root (std::move (tag)) {}
     static juce::String deviceKey (const juce::String& driver, const juce::String& device)
     {
         if (driver.isEmpty() || device.isEmpty()) return {};
@@ -32,10 +33,10 @@ public:
 
     juce::XmlElement toXml() const
     {
-        juce::XmlElement xml ("HoSTageInputs");
+        juce::XmlElement xml (root);
         for (const auto& [route, channel] : channels)
         {
-            auto* entry = xml.createNewChildElement ("Input");
+            auto* entry = xml.createNewChildElement ("Route");
             entry->setAttribute ("interface", route.first);
             entry->setAttribute ("name", route.second);
             entry->setAttribute ("channel", channel);
@@ -45,14 +46,16 @@ public:
 
     void read (const juce::XmlElement& xml)
     {
-        if (!xml.hasTagName ("HoSTageInputs")) return;
+        if (!xml.hasTagName (root)) return;
         channels.clear();
-        for (const auto* row : xml.getChildWithTagNameIterator ("Input"))
+        for (const auto* row : xml.getChildIterator())
+            if (row->hasTagName ("Input") || row->hasTagName ("Route"))
             set (row->getStringAttribute ("interface"), row->getStringAttribute ("name"),
                  row->getIntAttribute ("channel", -1));
     }
 
 private:
+    juce::String root;
     std::map<std::pair<juce::String,juce::String>,int> channels;
 };
 }

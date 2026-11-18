@@ -78,6 +78,9 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
     if (options.dataDirectory != juce::File())
         if (auto saved = juce::parseXML (options.dataDirectory.getChildFile ("input-connections.xml")))
             inputConnections.read (*saved);
+    if (options.dataDirectory != juce::File())
+        if (auto saved = juce::parseXML (options.dataDirectory.getChildFile ("output-connections.xml")))
+            outputConnections.read (*saved);
     loadShowState();
     practiceSession = practice::Session ([this] (const juce::String& part, int pitch, int channel, int velocity, bool on)
     {
@@ -1132,6 +1135,52 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
     if (cmd == "cancelInputLearn") { endInputLearn(); return; }
+    if (cmd == "mapNamedOutput" || cmd == "identifyOutput")
+    {
+        auto* device=deviceManager.getCurrentAudioDevice();
+        const int available=device ? juce::jmin (8,device->getOutputChannelNames().size()/2) : 0;
+        const int slot=(int)payload.getProperty ("slot",-1);
+        const int physical=(int)payload.getProperty ("physical",-1);
+        if (cmd == "identifyOutput")
+        {
+            if (physical < 0 || physical >= available
+                || (physical == rack.physicalOutputPair(0) && !(bool)payload.getProperty("confirmMain",false)))
+            { emitError ("Confirm the main output before identifying it."); return; }
+            const auto setup = deviceManager.getAudioDeviceSetup();
+            bool open = true;
+            for (int ch=0;ch<2*(physical+1);++ch) open &= device->getActiveOutputChannels()[ch];
+            if (!open)
+            {
+                auto expanded=setup;
+                expanded.useDefaultOutputChannels=false;
+                expanded.outputChannels=device->getActiveOutputChannels();
+                expanded.outputChannels.setRange(0,2*(physical+1),true);
+                const auto error=deviceManager.setAudioDeviceSetup(expanded,false);
+                if (error.isNotEmpty()) {deviceManager.setAudioDeviceSetup(setup,false); emitError(error); return;}
+            }
+            if (!rack.identifyOutput(physical)) emitError("This output is unavailable.");
+            return;
+        }
+        auto name=payload["name"].toString().trim();
+        const auto key=outputInterfaceKey();
+        if (key.isEmpty() || slot < 0 || slot>=rack.getPerformance().outputPairs || physical < -1
+            || (slot > 0 && physical == 0) || physical >= available || name.isEmpty() || name.length()>96)
+        { emitError ("Choose a connection name and an available stereo output."); return; }
+        for (int i=0;i<rack.getPerformance().outputPairs;++i)
+            if (i!=slot && (rack.getPerformance().outputNames[(size_t)i] == name
+                || (physical>=0 && rack.physicalOutputPair(i) == physical)))
+            { emitError ("That output name or stereo pair already belongs to another connection."); return; }
+        auto next=outputConnections;
+        next.set(key,name,physical);
+        if (!saveOutputConnections(next)) return;
+        rack.bindOutputConnection(slot,name,physical);
+        openRequiredOutputPairs();
+        savePerformance();
+        emitAudioDevices();
+        emitState();
+        return;
+    }
+
     if (cmd == "mapNamedInput")
     {
         endInputLearn();
@@ -1451,7 +1500,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         {
             auto* device = deviceManager.getCurrentAudioDevice();
             const int pair = (int) payload[auxProperty];
-            if (device == nullptr || pair < -1 || pair == 0 || pair > 7
+            if (device == nullptr || pair < -1 || pair == 0 || pair > 7 || pair == rack.physicalOutputPair(0)
                 || (pair + 1) * 2 > device->getOutputChannelNames().size())
             {
                 emitError ("Choose an available auxiliary stereo output.");
@@ -1467,6 +1516,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         }
         rack.setPracticeClickPair (-1);
         rack.setListenPair (-1);
+        rack.clearOutputIdent();
+        for (int slot=0;slot<rack.getPerformance().outputPairs;++slot)
+        {
+            const auto name=rack.getPerformance().outputNames[(size_t)slot];
+            if (name.isNotEmpty()) rack.bindOutputConnection(slot,name,-1);
+        }
         for (const auto& part : rack.getPerformance().parts)
             if (part.inputConnection.isNotEmpty()) rack.bindInputConnection (part.partId, part.inputConnection, -1);
         if (payload.hasProperty ("inputName")) setup.inputDeviceName = payload["inputName"].toString();
@@ -9905,6 +9960,51 @@ void InstrumentHostService::pollInputLearn()
     }
 }
 
+juce::String InstrumentHostService::outputInterfaceKey() const
+{
+    return InterfaceChannelMap::deviceKey (deviceManager.getCurrentAudioDeviceType(),
+                                          deviceManager.getAudioDeviceSetup().outputDeviceName);
+}
+
+bool InstrumentHostService::saveOutputConnections (const InterfaceChannelMap& next)
+{
+    if (options.dataDirectory == juce::File()) return false;
+    options.dataDirectory.createDirectory();
+    if (!writeTextAtomically (options.dataDirectory.getChildFile ("output-connections.xml"),next.toXml().toString()))
+    { emitError ("Could not save this interface’s output mappings."); return false; }
+    outputConnections=next;
+    return true;
+}
+
+void InstrumentHostService::applyOutputConnections()
+{
+    const auto key = outputInterfaceKey();
+    auto* device = deviceManager.getCurrentAudioDevice();
+    const int available = device ? juce::jmin (8,device->getOutputChannelNames().size()/2) : 0;
+    const auto& show = rack.getPerformance();
+    auto next=outputConnections;
+    bool migrate=false;
+    for (int slot=0;slot<show.outputPairs;++slot)
+        if (show.outputNames[(size_t)slot].isEmpty() && key.isNotEmpty() && available>0)
+        {
+            const auto name = slot==0 ? juce::String ("Main") : "Output " + juce::String (slot*2+1)+"/"+juce::String(slot*2+2);
+            if (slot<available && next.resolve(key,name,1,8)<0) next.set(key,name,slot);
+            migrate=true;
+        }
+    if (migrate && !saveOutputConnections(next)) return;
+    for (int slot=0;slot<show.outputPairs;++slot)
+    {
+        auto name=show.outputNames[(size_t)slot];
+        if (name.isEmpty())
+        {
+            if (!migrate) continue;
+            name=slot==0 ? juce::String ("Main") : "Output " + juce::String(slot*2+1)+"/"+juce::String(slot*2+2);
+        }
+        rack.bindOutputConnection(slot,name,outputConnections.resolve(key,name,1,available));
+    }
+    if (migrate) schedulePerformanceSave();
+}
+
 juce::String InstrumentHostService::inputInterfaceKey() const
 {
     const auto setup = deviceManager.getAudioDeviceSetup();
@@ -9913,10 +10013,10 @@ juce::String InstrumentHostService::inputInterfaceKey() const
     if (name.isEmpty())
         if (auto* type = deviceManager.getCurrentDeviceTypeObject(); type && !type->hasSeparateInputsAndOutputs())
             name = setup.outputDeviceName;
-    return InputConnections::deviceKey (deviceManager.getCurrentAudioDeviceType(), name);
+    return InterfaceChannelMap::deviceKey (deviceManager.getCurrentAudioDeviceType(), name);
 }
 
-bool InstrumentHostService::saveInputConnections (const InputConnections& next)
+bool InstrumentHostService::saveInputConnections (const InterfaceChannelMap& next)
 {
     if (options.dataDirectory == juce::File()) return false;
     options.dataDirectory.createDirectory();
@@ -10011,7 +10111,7 @@ int InstrumentHostService::activeAuxPair (const std::map<juce::String,int>& rout
     if (device == nullptr) return -1;
     const auto key = deviceManager.getCurrentAudioDeviceType() + "/" + device->getName();
     const auto found = routes.find (key);
-    if (found == routes.end() || found->second < 1 || found->second > 7) return -1;
+    if (found == routes.end() || found->second < 1 || found->second > 7 || found->second == rack.physicalOutputPair(0)) return -1;
     const auto mask = device->getActiveOutputChannels();
     for (int ch = 0; ch < 2 * (found->second + 1); ++ch)
         if (! mask[ch]) return -1;
@@ -10125,7 +10225,8 @@ void InstrumentHostService::openRequiredOutputPairs()
     auto* device = deviceManager.getCurrentAudioDevice();
     if (!device) return;
     const auto key = deviceManager.getCurrentAudioDeviceType() + "/" + device->getName();
-    int desired = rack.getPerformance().outputPairs;
+    applyOutputConnections();
+    int desired = rack.requiredOutputPairs();
     for (const auto* routes : { &clickPairByOutput, &listenPairByOutput })
         if (auto it = routes->find (key); it != routes->end() && it->second > 0 && it->second <= 7)
             desired = juce::jmax (desired, it->second + 1);
@@ -21775,6 +21876,15 @@ juce::var InstrumentHostService::productPayload() const
     juce::Array<juce::var> outputLevels;
     for (auto level : performance.outputLevels) outputLevels.add (level);
     daw->setProperty ("outputLevels", outputLevels);
+    juce::Array<juce::var> outputRoutes;
+    for (int i=0;i<performance.outputPairs;++i)
+    {
+        auto* route = new juce::DynamicObject();
+        route->setProperty ("name", performance.outputNames[(size_t)i]);
+        route->setProperty ("physical",rack.physicalOutputPair(i));
+        outputRoutes.add(juce::var(route));
+    }
+    daw->setProperty ("outputRoutes",outputRoutes);
     daw->setProperty ("outputPairs",     performance.outputPairs);
     daw->setProperty ("masterLevel",     performance.masterLevel);
 

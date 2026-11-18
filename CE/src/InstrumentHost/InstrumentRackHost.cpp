@@ -285,6 +285,7 @@ InstrumentRackHost::InstrumentRackHost()
         limiter->enableOutputLimiter();
         stage = graph.addNode (std::move (limiter));
     }
+    identOutputNode = graph.addNode (std::make_unique<AuditionPlayer>());
     listenTap = graph.addNode (std::make_unique<GainPanProcessor>());
     monitorMix = graph.addNode (std::make_unique<GainPanProcessor>());
     practiceClickNode = graph.addNode (std::make_unique<AuditionPlayer>());
@@ -302,7 +303,7 @@ void InstrumentRackHost::setListenPair (int pair)
 
 bool InstrumentRackHost::listenTo (const juce::String& strip)
 {
-    if (strip.isNotEmpty() && (listenPair < 1 || (strip != "@master" && ! model.findPart (strip)
+    if (strip.isNotEmpty() && (listenPair < 1 || listenPair == physicalOutputPair(0) || (strip != "@master" && ! model.findPart (strip)
         && ! model.findBus (strip) && ! model.findReturn (strip)))) return false;
     listenId = strip;
     rewireAudio();
@@ -320,7 +321,7 @@ void InstrumentRackHost::setPracticeClickPair (int pair)
 
 void InstrumentRackHost::practiceClick (bool accent)
 {
-    if (practiceClickPair < 1 || graph.getTotalNumOutputChannels() < (practiceClickPair + 1) * 2)
+    if (practiceClickPair < 1 || practiceClickPair == physicalOutputPair(0) || graph.getTotalNumOutputChannels() < (practiceClickPair + 1) * 2)
         return;
     constexpr int samples = 640;
     juce::AudioBuffer<float> clip (1, samples);
@@ -380,7 +381,7 @@ void InstrumentRackHost::prepare (double sampleRate, int blockSize, int numInput
     currentSampleRate = sampleRate;
     currentBlockSize = blockSize;
     graph.setPlayConfigDetails (juce::jmax (0, numInputChannels),
-                                juce::jlimit (2, 16, 2 * juce::jmax (model.outputPairs, practiceClickPair + 1, listenPair + 1)), sampleRate, blockSize);
+                                juce::jlimit (2, 16, 2 * requiredOutputPairs()), sampleRate, blockSize);
     graph.prepareToPlay (sampleRate, blockSize);
     engine.prepare (sampleRate, blockSize, perf::PerformanceEngine::maxParts);
     layerRouter.prepare (blockSize);
@@ -857,6 +858,61 @@ bool InstrumentRackHost::setMasterLevel (float level)
     if (masterGainNode != nullptr)
         static_cast<GainPanProcessor*> (masterGainNode->getProcessor())
             ->setVolumePan (model.masterLevel, 0.0f, true);
+    return true;
+}
+
+int InstrumentRackHost::physicalOutputPair (int slot) const
+{
+    if (slot < 0 || slot >= model.outputPairs) return -1;
+    if (model.outputNames[(size_t)slot].isEmpty()) return slot;
+    const int physical = physicalOutputs[(size_t)slot];
+    return slot == 0 && physical < 0 ? 0 : physical;
+}
+
+int InstrumentRackHost::requiredOutputPairs() const
+{
+    int count = juce::jmax (1, practiceClickPair+1, listenPair+1);
+    for (int slot=0;slot<model.outputPairs;++slot)
+        count = juce::jmax (count,physicalOutputPair(slot)+1);
+    return count;
+}
+
+bool InstrumentRackHost::bindOutputConnection (int slot, const juce::String& name, int physical)
+{
+    if (slot < 0 || slot >= model.outputPairs || name.isEmpty() || name.length()>96
+        || physical < -1 || physical > 7) return false;
+    if (model.outputNames[(size_t)slot] == name && physicalOutputs[(size_t)slot]==physical) return true;
+    model.outputNames[(size_t)slot]=name;
+    physicalOutputs[(size_t)slot]=physical;
+    rewireAudio();
+    return true;
+}
+
+void InstrumentRackHost::clearOutputIdent()
+{
+    if (identPair<0) return;
+    identPair=-1;
+    static_cast<AuditionPlayer*> (identOutputNode->getProcessor())->stop(0);
+    rewireAudio();
+}
+
+bool InstrumentRackHost::identifyOutput (int physical)
+{
+    if (physical < 0 || physical >= graph.getTotalNumOutputChannels()/2 || physical > 7) return false;
+    auto* player = static_cast<AuditionPlayer*> (identOutputNode->getProcessor());
+    if (identPair != physical)
+    {
+        identPair=physical;
+        rewireAudio();
+    }
+    constexpr int samples=12000, rate=32000;
+    juce::AudioBuffer<float> clip (1,samples);
+    for (int i=0;i<samples;++i)
+    {
+        const auto envelope = juce::jmin (1.0,i/320.0,(samples-1-i)/960.0);
+        clip.setSample (0,i,(float)(0.032 * envelope * std::sin (juce::MathConstants<double>::twoPi * 660 * i/rate)));
+    }
+    player->start (std::move (clip),rate);
     return true;
 }
 
@@ -2133,6 +2189,8 @@ juce::Array<InstrumentRackHost::UnresolvedPart> InstrumentRackHost::loadModel (P
     while (! liveEffects.empty())
         destroyEffectNode (liveEffects.begin()->first);
 
+    physicalOutputs.fill (-1);
+    identPair = -1;
     model = std::move (performance);
 
     juce::Array<UnresolvedPart> unresolved;
@@ -2251,7 +2309,8 @@ void InstrumentRackHost::connectAudioToOutputPair (juce::AudioProcessorGraph::No
     // The output IO node reports its channels only once the graph is prepared, so the pair
     // count comes from the model rather than from the node — the same reason connectAudio
     // pins the output at stereo.
-    if (pair == listenPair && from != monitorMix.get() && from != listenTap.get() && from != practiceClickNode.get())
+    if (pair < 0 || pair > 7) return;
+    if (pair == listenPair && pair != physicalOutputPair(0) && from != monitorMix.get() && from != listenTap.get() && from != practiceClickNode.get())
     {
         connectAudio (from, monitorMix.get());
         return;
@@ -2513,7 +2572,7 @@ void InstrumentRackHost::rewireAudio()
         if (chain.outputPair == 0)
             connectAudio (levelNode, masterSink);
         else if (chain.outputPair < model.outputPairs)
-            connectAudioToOutputPair (levelNode, chain.outputPair);
+            connectAudioToOutputPair (levelNode, physicalOutputPair(chain.outputPair));
     }
 
     // Per part: the audio source is the loaded instrument (software) or the configured
@@ -2628,7 +2687,7 @@ void InstrumentRackHost::rewireAudio()
         }
         else if (pair < model.outputPairs)
         {
-            connectAudioToOutputPair (lp.gainNode.get(), pair);
+            connectAudioToOutputPair (lp.gainNode.get(), physicalOutputPair(pair));
         }
 
         // Post-fader sends: the part's gain output, scaled per send, into each return head.
@@ -2669,10 +2728,11 @@ void InstrumentRackHost::rewireAudio()
         connectAudio (masterNodes[i], masterNodes[i + 1]);
     if (! masterNodes.isEmpty())
         connectAudio (masterNodes.getLast(), masterGainNode.get());
-    if (practiceClickPair >= 1 && graph.getTotalNumOutputChannels() >= (practiceClickPair + 1) * 2)
+    if (practiceClickPair >= 1 && practiceClickPair != physicalOutputPair(0) && graph.getTotalNumOutputChannels() >= (practiceClickPair + 1) * 2)
         connectAudioToOutputPair (practiceClickNode.get(), practiceClickPair);
-    connectAudioToOutputPair (masterGainNode.get(), 0);
-    if (listenPair > 0 && graph.getTotalNumOutputChannels() >= 2 * (listenPair + 1))
+    connectAudioToOutputPair (masterGainNode.get(), physicalOutputPair(0));
+    if (identPair >= 0 && identPair < 8) connectAudio (identOutputNode.get(),outputStages[(size_t)identPair].get());
+    if (listenPair > 0 && listenPair != physicalOutputPair(0) && graph.getTotalNumOutputChannels() >= 2 * (listenPair + 1))
     {
         juce::AudioProcessorGraph::Node* tap = nullptr;
         if (auto* lp = findLive (listenId)) tap = lp->preFaderNode.get();

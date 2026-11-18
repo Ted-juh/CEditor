@@ -241,6 +241,11 @@ public:
     void setMasterEq (const juce::var& value);
     /** How many stereo pairs the rack renders. Pair 0 runs the master chain; the rest leave
         unprocessed, the way every multi-output instrument works. */
+    bool bindOutputConnection (int slot, const juce::String& name, int physical);
+    int physicalOutputPair (int slot) const;
+    int requiredOutputPairs() const;
+    bool identifyOutput (int physical);
+    void clearOutputIdent();
     bool setOutputLevel (int pair, float level);
     bool setOutputPairs (int pairs);
     /** Routes a part to an output pair; 0 is the main pair. */
@@ -514,6 +519,9 @@ private:
     juce::AudioProcessorGraph::Node::Ptr midiInNode, audioInNode, audioOutNode, engineNode;
     juce::AudioProcessorGraph::Node::Ptr masterGainNode;   // the Performance fader (Stage 7)
     std::array<juce::AudioProcessorGraph::Node::Ptr,8> outputStages;
+    std::array<int,8> physicalOutputs {-1,-1,-1,-1,-1,-1,-1,-1};
+    juce::AudioProcessorGraph::Node::Ptr identOutputNode;
+    int identPair = -1;
     int listenPair = -1;
     juce::String listenId;
     juce::AudioProcessorGraph::Node::Ptr listenTap, monitorMix;

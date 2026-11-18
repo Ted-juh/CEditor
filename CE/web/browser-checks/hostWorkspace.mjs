@@ -33,10 +33,21 @@ try {
   const mapInputs = page.getByRole('button',{name:'Map connections…'});
   assert.equal(await mapInputs.getAttribute('aria-expanded'),'false');
   await mapInputs.click();
+  await page.evaluate(async () => {
+    const {hostAudioDevices} = await import('/src/CE_Application/stores/instrumentHost.js');
+    hostAudioDevices.update(d=>({...d,availableOutputPairs:2}));
+  });
+  const mainOutput = page.getByLabel('Output connection name 1',{exact:true});
+  const mainRow = mainOutput.locator('xpath=../..');
+  await mainOutput.fill('PA speakers');
+  await mainRow.getByRole('button',{name:'Apply',exact:true}).click();
+  await mainRow.getByRole('button',{name:'Identify',exact:true}).click();
+  await mainRow.getByRole('button',{name:'Play tone on main outputs'}).waitFor();
+  await mainRow.getByRole('button',{name:'Cancel',exact:true}).click();
   const nameField = page.getByLabel('Connection name',{exact:true}).last();
   await nameField.fill('Vocal mic');
   await page.getByLabel('Interface input',{exact:true}).last().selectOption({label:'Not mapped'});
-  await page.getByRole('button',{name:'Apply',exact:true}).last().click();
+  await nameField.locator('xpath=../..').getByRole('button',{name:'Apply',exact:true}).click();
   await page.waitForFunction(async () => {
     const s = await import('/src/CE_Application/stores/instrumentHost.js');
     let ok = false;

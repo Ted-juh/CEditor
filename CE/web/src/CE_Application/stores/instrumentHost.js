@@ -2838,6 +2838,7 @@ export function normalizeProduct(payload) {
       latencySamples: Number(daw.latencySamples ?? 0),
       tailSeconds: Number(daw.tailSeconds ?? 0),
       listenStrip: String(daw.listenStrip ?? ''),
+      outputRoutes: Array.isArray(daw.outputRoutes) ? daw.outputRoutes : [],
       outputLevels: Array.from({length:8},(_,i)=>Number(daw.outputLevels?.[i] ?? 1)),
       outputPairs: Number(daw.outputPairs ?? 1),
       masterLevel: Number(daw.masterLevel ?? 1),
@@ -6120,6 +6121,11 @@ function applyMockEdit(state, payload) {
   }
   if (cmd === 'muteInputs') {
     for (const input of next.rack.parts.filter(p => p.liveInput)) input.mute = true;
+    return next;
+  }
+  if (cmd === 'mapNamedOutput') {
+    const routes = next.product.daw.outputRoutes ??= [];
+    routes[payload.slot] = {name:payload.name,physical:payload.slot===0 && payload.physical<0 ? 0 : payload.physical};
     return next;
   }
   if (cmd === 'mapNamedInput') {
@@ -10010,6 +10016,8 @@ export const clearSolos = () => send({cmd: 'clearSolos'});
 export const muteInputs = () => send({ cmd:'muteInputs' });
 export const beginInputLearn = (partId,name) => send({cmd:'beginInputLearn',partId,name});
 export const cancelInputLearn = () => send({cmd:'cancelInputLearn'});
+export const mapNamedOutput = (slot,name,physical) => send({cmd:'mapNamedOutput',slot,name,physical});
+export const identifyOutput = (physical,confirmMain) => send({cmd:'identifyOutput',physical,confirmMain});
 export const mapNamedInput = (partId,name,channel) => send({cmd:'mapNamedInput',partId,name,channel});
 export const configureLiveInput = (partId, fields) => send({ cmd:'configureLiveInput', partId, ...fields });
 export const addRackPart = () => send({ cmd: 'addPart' });

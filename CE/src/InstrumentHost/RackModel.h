@@ -662,6 +662,7 @@ struct Performance
     juce::var bankState() const;
     /** How many stereo output pairs the product offers. 1 is the plain stereo instrument;
         more declares aux buses on the outer VST3 (§18.9.3, "multi-output where justified"). */
+    std::array<juce::String,8> outputNames {};
     int outputPairs = 1;
 
     perf::TransportSettings transport;

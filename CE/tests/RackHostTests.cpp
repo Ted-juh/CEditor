@@ -11,7 +11,7 @@
 // one settle block before asserting a level — the same thing a listener's ear would do.
 
 #include "InstrumentHost/InstrumentRackHost.h"
-#include "InstrumentHost/InputConnections.h"
+#include "InstrumentHost/InterfaceChannelMap.h"
 #include "InstrumentHost/PluginWorkerBoundary.h"
 #include "StubSynthProcessor.h"
 #include <iostream>
@@ -1262,13 +1262,13 @@ int main()
                "Pair trim survives rack recall");
     }
     {
-        using ceditor::host::InputConnections;
-        InputConnections routes;
-        const auto stage = InputConnections::deviceKey ("ALSA","Stage");
-        const auto rehearsal = InputConnections::deviceKey ("ALSA","Rehearsal");
+        using ceditor::host::InterfaceChannelMap;
+        InterfaceChannelMap routes;
+        const auto stage = InterfaceChannelMap::deviceKey ("ALSA","Stage");
+        const auto rehearsal = InterfaceChannelMap::deviceKey ("ALSA","Rehearsal");
         routes.set (stage,"Vocal mic",3);
         routes.set (rehearsal,"Vocal mic",0);
-        InputConnections saved;
+        InterfaceChannelMap saved;
         saved.read(routes.toXml());
         check (saved.resolve(stage,"Vocal mic",1,4)==3 && saved.resolve(rehearsal,"Vocal mic",2,2)==0
                && saved.resolve(stage,"Vocal mic",2,4)==-1 && saved.resolve("unknown","Vocal mic",1,8)==-1,
@@ -1294,6 +1294,39 @@ int main()
         rig.host.bindInputConnection(id,"Vocal mic",-1);
         block(); block();
         check (near(rig.level(),0) && near(rig.level(1),0),"Unmapping a named input closes both outputs");
+    }
+    {
+        Rig rig;
+        rig.host.setOutputPairs(2);
+        rig.host.prepare(48000,64);
+        rig.buffer.setSize(4,64);
+        auto part=rig.host.addPart();
+        rig.load(part,0.25f);
+        rig.host.bindOutputConnection(0,"Front of house",1);
+        rig.host.bindOutputConnection(1,"Wedge",-1);
+        rig.noteOn(1,60);
+        rig.settle();
+        check (near(rig.level(),0) && near(rig.level(2),0.25f),"The main mix follows the named output to its physical pair");
+        rig.host.setPracticeClickPair(1);
+        rig.host.setListenPair(1);
+        rig.host.practiceClick(true);
+        rig.settle();
+        check (!rig.host.listenTo(part) && near(rig.buffer.getMagnitude(2,0,64),0.25f),
+               "Listen and count-in cannot leak onto a remapped PA");
+        rig.host.setPartOutputPair(part,1);
+        rig.settle();
+        check (near(rig.buffer.getMagnitude(0,64),0),"An unresolved named monitor stays silent");
+        rig.host.bindOutputConnection(0,"Front of house",-1);
+        rig.host.setPartOutputPair(part,0);
+        rig.settle();
+        check (near(rig.level(),0.25f) && near(rig.level(2),0),"Unmapped main falls back to outputs one and two");
+        rig.host.identifyOutput(1);
+        rig.settle();
+        check (near(rig.level(),0.25f) && rig.buffer.getMagnitude(2,0,64)>0.001f
+               && rig.buffer.getMagnitude(2,0,64)<=0.033f,"Output identification is quiet and confined to the requested pair");
+        Performance saved;
+        check (Performance::fromVar(rig.host.getPerformance().toVar(),saved) && saved.outputNames[1]=="Wedge",
+               "Named output slots survive rack recall");
     }
     testPartShortcutBanks();
     testMasterEq();

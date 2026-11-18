@@ -121,6 +121,7 @@
   import { hardwareKeyboardNotes, hostMeters } from '../stores/hostMeters.js';
   import { evenLevel } from '../utils/rackLevel.js';
   import { rackNoteStatus } from '../utils/rackNote.js';
+  import HostOutputMapping from './HostOutputMapping.svelte';
   import HostInputMapping from './HostInputMapping.svelte';
   import PracticePanel from './PracticePanel.svelte';
   import { noteName } from '../utils/pianoGeometry.js';
@@ -1019,21 +1020,23 @@
           {/each}
         </fieldset>
       {/if}
-      <fieldset><legend>Show inputs</legend>
-        <span>{requiredInputs.filter(p=>p.audioReturnChannel >= 0).length} of {requiredInputs.length} mapped</span>
+      <fieldset><legend>Show connections</legend>
+        <span>{requiredInputs.filter(p=>p.audioReturnChannel >= 0).length} of {requiredInputs.length} inputs mapped</span>
         <button type="button" aria-expanded={showInputMap} onclick={()=>showInputMap=!showInputMap}>Map connections…</button>
         {#if showInputMap}
           {#each parts as part,index (part.partId)}
             {#if part.liveInput || part.hardware}<HostInputMapping {part} {index} />{/if}
           {/each}
-          {#if !parts.some(p=>p.hardware||p.liveInput)}<span>Add a live input or a hardware part to map an input.</span>{/if}
+          {#each Array.from({length:$hostState.product.daw.outputPairs},(_,i)=>i) as slot}
+            <HostOutputMapping {slot} route={$hostState.product.daw.outputRoutes?.[slot]}/>
+          {/each}
         {/if}
       </fieldset>
       <label class="device-output">Count-in output
         <select value={$hostAudioDevices.clickPair ?? -1} onchange={e => setAudioDevice({clickPair:Number(e.currentTarget.value)})}>
           <option value={-1}>Visual only</option>
           {#each Array.from({length: Math.max(0, ($hostAudioDevices.availableOutputPairs || 0) - 1)}, (_, i) => i + 1) as pair}
-            <option value={pair}>Outputs {2 * pair + 1}/{2 * pair + 2}</option>
+            <option value={pair} disabled={pair===($hostState.product.daw.outputRoutes?.[0]?.physical ?? 0)}>Outputs {2 * pair + 1}/{2 * pair + 2}</option>
           {/each}
         </select>
       </label>
@@ -1041,7 +1044,7 @@
         <select value={$hostAudioDevices.listenPair ?? -1} onchange={e => setAudioDevice({listenPair:Number(e.currentTarget.value)})}>
           <option value={-1}>Unassigned</option>
           {#each Array.from({length: Math.max(0, ($hostAudioDevices.availableOutputPairs || 0) - 1)}, (_, i) => i + 1) as pair}
-            <option value={pair}>Outputs {2 * pair + 1}/{2 * pair + 2}</option>
+            <option value={pair} disabled={pair===($hostState.product.daw.outputRoutes?.[0]?.physical ?? 0)}>Outputs {2 * pair + 1}/{2 * pair + 2}</option>
           {/each}
         </select>
       </label>

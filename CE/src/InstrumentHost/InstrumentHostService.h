@@ -1,6 +1,6 @@
 #pragma once
 
-#include "InputConnections.h"
+#include "InterfaceChannelMap.h"
 #include "InputSignalProbe.h"
 #include "ControlSurface/Ctrl49PresetBrowser.h"
 #include <bitset>
@@ -1455,7 +1455,11 @@ private:
     void restartAudioIfNeeded();
     /** Input channels the model's hardware returns need — 0 when none are configured. */
     void openRequiredOutputPairs();
-    InputConnections inputConnections;
+    InterfaceChannelMap inputConnections, outputConnections {"HoSTageOutputs"};
+    void applyOutputConnections();
+    juce::String outputInterfaceKey() const;
+    bool saveOutputConnections (const InterfaceChannelMap&);
+
     InputSignalProbe inputSignalProbe;
     std::optional<juce::AudioDeviceManager::AudioDeviceSetup> beforeInputLearn;
     juce::String learningPart, learningName, learningDevice;
@@ -1465,7 +1469,7 @@ private:
     void pollInputLearn();
     juce::String inputInterfaceKey() const;
     void applyInputConnections();
-    bool saveInputConnections (const InputConnections&);
+    bool saveInputConnections (const InterfaceChannelMap&);
     int neededInputChannels() const;
     void emitAudioDevices();
 

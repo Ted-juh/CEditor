@@ -1089,6 +1089,9 @@ juce::var Performance::toVar() const
     root->setProperty("shortcutBanks",bankState());
     root->setProperty ("controllerNavigation", controllerNavigation);
     root->setProperty ("masterEq", masterEq.toVar());
+    juce::Array<juce::var> outputNamesStored;
+    for (const auto& name : outputNames) outputNamesStored.add (name);
+    root->setProperty ("outputNames", outputNamesStored);
     root->setProperty ("outputPairs",   outputPairs);
     root->setProperty ("parts",         partVars);
     root->setProperty ("masterEffects", effectsToVar (masterEffects));
@@ -1154,6 +1157,9 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
     parsed.masterLevel = floatOf (stored, "masterLevel", 1.0f, 0.0f, 2.0f);
     parsed.controllerNavigation = stored.getProperty ("controllerNavigation", {});
     parsed.masterEq.update (stored.getProperty ("masterEq", {}));
+    if (const auto* names = stored["outputNames"].getArray())
+        for (int i=0;i<juce::jmin(8,names->size());++i)
+            parsed.outputNames[(size_t)i] = names->getReference(i).toString().trim().substring(0,96);
     parsed.outputPairs = intOf (stored, "outputPairs", 1, 1, 8);
 
     if (const auto audition = stored.getProperty ("presetAudition", {}); audition.isObject())
