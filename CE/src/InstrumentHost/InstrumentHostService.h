@@ -1102,8 +1102,8 @@ private:
     void emitState();
     juce::String historyModel() const;
     juce::String historySnapshot (bool capturePluginState = true);
-    juce::String historyBlockedReason();
-    void restoreEditHistory (bool redo);
+    juce::String historyBlockedReason(bool includePendingLoads = true);
+    void restoreEditHistory (bool redo, int steps);
     void emitError (const juce::String& message);
     /** Not const, and that is the licence block's doing: the licence store is built on first
         need because its public key lives in the Host Project, which is itself loaded lazily.
@@ -1116,11 +1116,19 @@ private:
         vendor-preset apply rides there. `primedState` is a library preset's state, handed
         to the commit (InstrumentRackHost::commitLoad) rather than written into the part
         first, so a load that never commits leaves the part as it was. */
+    struct PartHistoryEdit
+    {
+        juce::String label;
+        bool newPart;
+    };
+    juce::String partHistorySnapshot(const juce::String& partId, bool newPart);
+    void recordPartHistory(juce::String snapshot, const juce::String& label);
     void requestInstrument (const juce::String& partId, const juce::String& ceId,
                             std::function<void (juce::AudioProcessor&)> afterCommit = {},
                             std::function<void (bool, const juce::String&)> completion = {},
                             bool failoverAttempt = false,
-                            std::optional<juce::String> primedState = std::nullopt);
+                            std::optional<juce::String> primedState = std::nullopt,
+                            PartHistoryEdit edit = {{},false});
 
     void runScanNow();
     void restoreSessionImpl (bool includePerformance);
@@ -1249,7 +1257,7 @@ private:
     juce::Array<juce::var> matchesToVar (const juce::Array<SoundMatch>& matches,
                                          const SonicProfile& to) const;
     void loadPresetRecord (const LibraryRecord& record, const juce::String& partId,
-                           std::function<void()> afterLoaded = {});
+                           std::function<void()> afterLoaded = {}, bool newPart = false);
     /** A chain capture applied onto one part: the instrument, its MIDI modules and its
         insert chain, all at once. The instrument and every effect load through the same
         transactions a plain load uses — a capture is a shortcut for the player, never a
@@ -1697,6 +1705,14 @@ private:
     juce::StringArray editorTargetIds; // instrument/effect editors stacked in the docked pane
     juce::StringArray floatingEditorIds;   // parts whose editors float in their own windows
     bool sessionRestored = false;
+    struct EditorVisit
+    {
+        juce::String classId, blob, presetId, presetName;
+        std::vector<float> values;
+    };
+    std::map<juce::String,EditorVisit> editorVisits;
+    void beginEditorVisit(const juce::String& id);
+    void finishEditorVisit(const juce::String& id);
     HostEditHistory editHistory;
     bool restoringEditHistory = false;
     int historyPendingLoads = 0;

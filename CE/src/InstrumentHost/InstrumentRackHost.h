@@ -412,6 +412,7 @@ public:
 
     // -- state --------------------------------------------------------------------------
     /** The document with every live instrument's state freshly captured into its blob. */
+    std::optional<juce::String> captureTargetBlob(const juce::String& id);
     Performance captureState (juce::String* freshCaptureError = nullptr);
 
     struct UnresolvedPart

@@ -58,12 +58,7 @@ See [chapter 11](#11-on-stage).
 
 **The header** also holds:
 
-- **Undo** and **Redo** (**Ctrl+Z**, and **Ctrl+Shift+Z** or **Ctrl+Y**), for Build edits — up to 20
-  steps. Undo waits while anything is playing or recording ("Stop playback and recording to undo
-  Build edits.") and under Stage Lock. Some actions start the history afresh, so nothing before them
-  can be undone: loading a plugin, an effect or a sound, stepping through presets, learning a control,
-  changing the tuning or a hardware synth's settings, and finishing a recording or a capture. Undo
-  does not cover the sound library, a plugin's own window or your hardware.
+- **Undo**, **Redo** and **History** cover up to 100 Build edits within a 64 MB budget. Open History to undo or redo several edits at once. Loading an instrument or instrument preset is a step. Closing an edited plug-in window or leaving its part records the visit. The label shows which controls changed when the plug-in reports them. Stop playback and recording and leave Stage Lock to use history. Opening a different show starts a new history. Hardware patch memory and library management are outside rack history.
 - The **transport**: play, **▷** continue from where it stopped, stop, **↤** back to the beginning, the
   position in bars and beats, the tempo, **tap tempo**, the time signature, and **EXT** to follow an
   external MIDI clock.

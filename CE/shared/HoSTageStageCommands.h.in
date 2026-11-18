@@ -1,0 +1,11 @@
+#pragma once
+
+namespace ceditor::host
+{
+inline bool isStageSafeCommand (const juce::String& command)
+{
+    static const juce::StringArray safeCommands {
+@HOSTAGE_STAGE_COMMAND_NAMES@    };
+    return safeCommands.contains (command);
+}
+}

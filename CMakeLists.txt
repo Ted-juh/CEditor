@@ -5,6 +5,21 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CE_ROOT "${CMAKE_SOURCE_DIR}/CE")
 
+# Embed the same performance command permissions used by the web preview.
+set(HOSTAGE_STAGE_COMMAND_FILE "${CE_ROOT}/shared/stageSafeCommands.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${HOSTAGE_STAGE_COMMAND_FILE}")
+file(READ "${HOSTAGE_STAGE_COMMAND_FILE}" HOSTAGE_STAGE_COMMANDS)
+string(JSON HOSTAGE_COMMAND_COUNT LENGTH "${HOSTAGE_STAGE_COMMANDS}")
+math(EXPR HOSTAGE_LAST_COMMAND "${HOSTAGE_COMMAND_COUNT} - 1")
+set(HOSTAGE_STAGE_COMMAND_NAMES "")
+foreach(index RANGE 0 ${HOSTAGE_LAST_COMMAND})
+    string(JSON command GET "${HOSTAGE_STAGE_COMMANDS}" ${index})
+    string(APPEND HOSTAGE_STAGE_COMMAND_NAMES "        \"${command}\",\n")
+endforeach()
+configure_file("${CE_ROOT}/shared/HoSTageStageCommands.h.in" "generated/HoSTageStageCommands.h" @ONLY)
+set_property(SOURCE "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
+    APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}/generated")
+
 # Refuse MinGW here, where the reason still fits on a screen.
 #
 # JUCE does not support it and says so, but it says so from inside a header — juce_core's

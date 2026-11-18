@@ -2392,7 +2392,7 @@ export function emptyHostState() {
     shows: emptyShows(),
     players: emptyPlayers(),
     creator: emptyCreator(),
-    editHistory: { canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', blockedReason: '' },
+    editHistory: { canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', undoSteps: [], redoSteps: [], blockedReason: '' },
     editorOpenPartId: '',
     editorOpenPartIds: [],
     floatingEditorPartIds: [],
@@ -4789,6 +4789,8 @@ export function normalizeHostState(payload) {
     editHistory: {
       canUndo: p.editHistory?.canUndo === true,
       canRedo: p.editHistory?.canRedo === true,
+      undoSteps: (p.editHistory?.undoSteps ?? []).map(String),
+      redoSteps: (p.editHistory?.redoSteps ?? []).map(String),
       undoLabel: String(p.editHistory?.undoLabel ?? ''),
       redoLabel: String(p.editHistory?.redoLabel ?? ''),
       blockedReason: String(p.editHistory?.blockedReason ?? ''),
@@ -9845,6 +9847,7 @@ export const setTryAsPlayer = (on) => send({ cmd: 'setTryAsPlayer', on: on === t
 export const beginStageUnlock = () => send({ cmd: 'beginStageUnlock' });
 export const cancelStageUnlock = () => send({ cmd: 'cancelStageUnlock' });
 export const scanForInstruments = () => send({ cmd: 'scan' });
+export const jumpHostHistory = (redo,steps) => send({cmd:redo?'redoHostEdit':'undoHostEdit',steps});
 export const undoHostEdit = () => send({ cmd: 'undoHostEdit' });
 export const redoHostEdit = () => send({ cmd: 'redoHostEdit' });
 export const addScanPath = (path) => send({ cmd: 'addScanPath', path });

@@ -14,6 +14,7 @@
 #include "PluginWorkerCrashDumps.h"
 #include "Performance/MicrotuningMidi.h"
 #include "HostShow.h"
+#include "HoSTageStageCommands.h"
 
 #include <algorithm>
 #include <array>
@@ -106,6 +107,7 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
             presetAuditionPartId = {};
             presetAuditionPlaying = false;
         }
+        editorVisits.erase(partId);
         partParameters.erase (partId);
         // The morph's endpoints were read through THIS plug-in; the next one reads its own.
         morphSamples.erase (partId);
@@ -163,45 +165,6 @@ namespace
         omitted here is treated as an edit to the rig and refused while playing. The list is
         deliberately small: performance gestures stay live; construction and configuration
         wait until Build is deliberately unlocked. */
-    bool isStageSafeCommand (const juce::String& command)
-    {
-        static const juce::StringArray safeCommands {
-            "beginParameterGesture", "endParameterGesture", "getAudioDevices", "finishSoundcheck",
-            "getHostProject", "getLibrary", "getLicence", "getParameters",
-            "getSurfaceLayout", "focusPart", "hostNote", "launchClip", "launchScene", "panic",
-            "previewSupportBundle", "resetParameter", "setBusLevel",
-            "setControlSlotValue", "setEffectBypassed", "setExternalClock",
-            "setMacroValue", "setMasterLevel", "setMasterEq", "setParameter", "setParameterText",
-            "setModulationRoute", "setMidiLfo", "setMidiLfoOutput", "resetMidiLfo",
-            "setEnvelope", "triggerEnvelope", "resetEnvelope", "setMseg", "resetMseg",
-            "setRandomModulator", "resetRandomModulator",
-            "setPerformanceFill",
-            "startSoundComparison", "stepSoundComparison", "keepSoundComparison",
-            "cancelSoundComparison",
-            "setPartMixer", "setReturnLevel", "setSendLevel", "setTempo",
-            "sendMicrotuning",
-            "setTimeSignature", "setTransportPosition", "setlistGo", "setlistNext",
-            "setlistPrev", "resetSetlistClock", "startArrangement", "stopArrangement",
-            "stopAllClips", "stopClip", "transportContinue",
-            "transportPlay", "transportStop", "walkPartPreset", "startMidiLoop",
-            "finishMidiLoop", "cancelMidiLoop",
-            "startGestureRecording", "finishGestureRecording", "cancelGestureRecording",
-            "startPerformanceRecording", "finishPerformanceRecording",
-            "cancelPerformanceRecording", "removePerformanceTake",
-            "replayPerformanceTake", "stopPerformanceReplay", "surfacePerformanceEncoder",
-            "surfaceStepPad", "surfaceInput", "setSurfaceActive", "showControlPage", "showSurfaceStagePage",
-            "chordPad", "chordStep", "retryFailedProcessor", "dismissFailoverEvent",
-
-            // Escape/cancellation actions must never be trapped behind the lock. Closing a
-            // plug-in's editor changes nothing in the rig, and without it the × on an editor
-            // that a scene opened did nothing on stage.
-            "closeEditor",
-            "cancelHardwarePatchCapture", "cancelKeyChordLearn",
-            "cancelLearnControlSlotParameter", "cancelMidiLearn", "disarmCapture"
-        };
-        return safeCommands.contains (command);
-    }
-
     /** What only the HoSTage editor does (docs/design/hostage-creator-editor-player.md): make or
         change screens and control pages, describe a controller, and build. A player keeps
         everything else — adding instruments and effects, changing the setlist — and Stage Lock
@@ -767,7 +730,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "undoHostEdit" || cmd == "redoHostEdit")
     {
-        restoreEditHistory (cmd == "redoHostEdit");
+        restoreEditHistory (cmd == "redoHostEdit", (int) payload.getProperty ("steps", 1));
         return;
     }
 
@@ -786,7 +749,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     const auto candidateLabel = outermostCommand && ! restoringEditHistory ? editLabel (cmd) : juce::String();
     const auto label = candidateLabel.isNotEmpty() && historyBlockedReason().isEmpty() ? candidateLabel : juce::String();
     static const juce::StringArray historyBoundaries {
-        "loadInstrument", "addEffect", "loadLibraryRecord", "auditionLibraryRecord", "walkPartPreset",
+        "addEffect", "auditionLibraryRecord",
         "startSoundComparison", "stepSoundComparison", "keepSoundComparison", "cancelSoundComparison",
         "applyVersion", "morphVersions", "setMorph", "clearMorph", "setMacroValue", "setMasterLevel", "setMasterEq",
         "setControlSlotValue", "importScalaTuning", "resetMicrotuning", "setMicrotuning", "setPartMicrotuning",
@@ -1310,12 +1273,18 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     if (cmd == "focusPart")
     {
         const auto partId = payload.getProperty ("partId", {}).toString();
+        const auto previous=rack.getPerformance().focusedPartId;
         if (! rack.focusPart (partId))
         {
             emitError ("Unknown rack part.");
             return;
         }
 
+        if(previous!=partId)
+        {
+            if(previous.isNotEmpty()) finishEditorVisit(previous);
+            if(editorTargetIds.contains(partId) || floatingEditorIds.contains(partId)) beginEditorVisit(partId);
+        }
         // Docked editors are an explicit stack. Merely focusing a different part must not
         // replace, close or silently add a card; the Editor button controls that stack.
 
@@ -1427,7 +1396,10 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "closeEditor")
     {
-        hideEditor (payload.getProperty ("partId", {}).toString());
+        const auto id=payload.getProperty ("partId", {}).toString();
+        if(id.isEmpty()){ for(const auto& docked:editorTargetIds) finishEditorVisit(docked); }
+        else finishEditorVisit(id);
+        hideEditor(id);
         emitState();
         return;
     }
@@ -1464,6 +1436,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         if (editorTargetIds.contains (targetId))
             hideEditor (targetId);
 
+        beginEditorVisit(targetId);
         floatingEditorIds.addIfNotAlreadyThere (targetId);
         if (options.editorWindows.show != nullptr)
             options.editorWindows.show (targetId, *processor, title);
@@ -1476,6 +1449,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         const auto partId = payload.getProperty ("partId", {}).toString();
         if (! floatingEditorIds.contains (partId))
             return;
+        finishEditorVisit(partId);
         floatingEditorIds.removeString (partId);
         if (options.editorWindows.close != nullptr)
             options.editorWindows.close (partId);
@@ -1679,7 +1653,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         // rack is click Load on an instrument, and the old contract made that click silently
         // do nothing until a part existed — a hidden prerequisite nobody asked for. An
         // explicit-but-unknown id is still an error: that is a stale UI, not an intention.
-        if (partId.isEmpty())
+        const bool newPart=partId.isEmpty();
+        if (newPart)
         {
             partId = rack.addPart();
             rack.focusPart (partId);
@@ -1699,14 +1674,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
         // A plain instrument load starts from the plug-in's own default, so the preset
         // cursor clears — the walk starts at the top, and no stale name is displayed.
-        rack.setPartLastPreset (partId, {}, {});
-        // A morph is two sounds OF ONE PLUG-IN. Reloading the same class keeps it (the
-        // endpoints are re-read from the new instance); another class cannot answer for
-        // either end, so the pair goes rather than sitting unresolved on a part that would
-        // otherwise look like it still had a morph.
-        if (part->pluginCeId != ceId)
-            rack.setPartMorph (partId, {}, {}, {}, {});
-        requestInstrument (partId, ceId);
+        const bool resetMorph=part->pluginCeId!=ceId;
+        requestInstrument (partId, ceId, [this,partId,resetMorph](juce::AudioProcessor&)
+        {
+            rack.setPartLastPreset(partId,{},{});
+            if(resetMorph) rack.setPartMorph(partId,{},{},{},{});
+        },{},false,std::nullopt,{"Load instrument",newPart});
         return;
     }
 
@@ -8068,7 +8041,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (shouldAudition)
                 afterLoaded = [this, partId] { startPresetAudition (partId); };
             noteUsed();
-            loadPresetRecord (*record, partId, std::move (afterLoaded));
+            loadPresetRecord (*record, partId, std::move (afterLoaded), action=="add");
         }
         return;
     }
@@ -8656,6 +8629,7 @@ bool InstrumentHostService::restoreLastKnownGood()
 
 void InstrumentHostService::applyPerformance (Performance&& performance)
 {
+    editorVisits.clear();
     finishSoundcheck();
     midiPickups.clear();
     if (! restoringEditHistory)
@@ -8811,7 +8785,7 @@ void InstrumentHostService::requestInstrument (const juce::String& partId, const
                                                std::function<void (juce::AudioProcessor&)> afterCommit,
                                                std::function<void (bool, const juce::String&)> completion,
                                                bool failoverAttempt,
-                                               std::optional<juce::String> primedState)
+                                               std::optional<juce::String> primedState, PartHistoryEdit edit)
 {
     juce::String descriptionXml, refusal;
     ClassInfoForCommit info;
@@ -8895,13 +8869,13 @@ void InstrumentHostService::requestInstrument (const juce::String& partId, const
         return;
     }
 
-    if (! restoringEditHistory) editHistory.clear();
+    if (!restoringEditHistory && edit.label.isEmpty()) editHistory.clear();
     ++historyPendingLoads;
     instrumentLoadsInFlight[partId] = generation;
     emitState();
     auto finishLoad =
         [this, aliveToken = alive, partId, generation, info, primedState = std::move (primedState),
-         afterCommit = std::move (afterCommit), completion = std::move (completion)]
+         afterCommit = std::move (afterCommit), completion = std::move (completion), edit=std::move(edit)]
         (std::unique_ptr<juce::AudioProcessor> instrument, const juce::String& error,
          bool completedInstantiation)
         {
@@ -8941,6 +8915,7 @@ void InstrumentHostService::requestInstrument (const juce::String& partId, const
             // so the card can come straight back without disturbing the rest of the stack.
             const bool editorWasHere = editorTargetIds.contains (partId);
 
+            const auto before=edit.label.isNotEmpty() && !historyLoad ? partHistorySnapshot(partId,edit.newPart) : juce::String();
             if (! rack.commitLoad (partId, generation, std::move (instrument),
                                    { info.ceId, info.modulePath, info.name, info.vendor },
                                    primedState))
@@ -8987,6 +8962,7 @@ void InstrumentHostService::requestInstrument (const juce::String& partId, const
             if (editorWasHere)
                 showEditorFor (partId);
 
+            recordPartHistory(before,edit.label+" · "+info.name);
             if (completion != nullptr)
                 completion (true, {});
             savePerformance();
@@ -9209,6 +9185,70 @@ juce::String InstrumentHostService::targetDisplayName (const juce::String& targe
     return {};
 }
 
+void InstrumentHostService::beginEditorVisit(const juce::String& id)
+{
+    if(editorVisits.contains(id) || restoringEditHistory || historyRestorationPending || historyBlockedReason().isNotEmpty()) return;
+    auto* processor=rack.getInstrument(id);
+    if(!processor) processor=rack.getEffect(id);
+    if(!processor) return;
+    auto blob=rack.captureTargetBlob(id);
+    if(!blob || blob->getNumBytesAsUTF8()>HostEditHistory::maxBytes) return;
+    EditorVisit visit;
+    visit.classId=targetClassCeId(id);
+    visit.blob=std::move(*blob);
+    if(const auto* part=rack.getPerformance().findPart(id))
+    { visit.presetId=part->lastPresetRecordId; visit.presetName=part->lastPresetName; }
+    for(auto* param:processor->getParameters()) visit.values.push_back(param->getValue());
+    editorVisits.emplace(id,std::move(visit));
+}
+
+void InstrumentHostService::finishEditorVisit(const juce::String& id)
+{
+    if(id.isEmpty())
+    {
+        while(!editorVisits.empty()) finishEditorVisit(juce::String(editorVisits.begin()->first));
+        return;
+    }
+    auto it=editorVisits.find(id);
+    if(it==editorVisits.end()) return;
+    auto visit=std::move(it->second);
+    editorVisits.erase(it);
+    if(restoringEditHistory || historyBlockedReason().isNotEmpty() || visit.classId!=targetClassCeId(id)) return;
+    auto blob=rack.captureTargetBlob(id);
+    if(!blob || *blob==visit.blob) return;
+    auto model=rack.getPerformance();
+    auto* processor=rack.getInstrument(id);
+    if(auto* part=model.findPart(id))
+    {
+        part->stateBlobBase64=visit.blob;
+        part->stateBlobHash=SessionRecovery::hashState(visit.blob);
+        part->lastPresetRecordId=visit.presetId;
+        part->lastPresetName=visit.presetName;
+    }
+    else if(auto* fx=model.findEffect(id))
+    {
+        fx->stateBlobBase64=visit.blob;
+        fx->stateBlobHash=SessionRecovery::hashState(visit.blob);
+        processor=rack.getEffect(id);
+    }
+    if(!processor) return;
+    juce::StringArray changed;
+    const auto& params=processor->getParameters();
+    for(int i=0;i<juce::jmin(params.size(),(int)visit.values.size());++i)
+        if(std::abs(params[i]->getValue()-visit.values[i])>1.0e-6f)
+            changed.add(params[i]->getName(48));
+    auto label=processor->getName()+" editor";
+    if(!changed.isEmpty()) label+=" · "+changed.joinIntoString(", ",0,2);
+    if(changed.size()>2) label+=" and "+juce::String(changed.size()-2)+" more";
+    auto state=model.toVar();
+    juce::Array<juce::var> unloaded;
+    for(const auto& part:model.parts)
+        if(part.pluginCeId.isNotEmpty() && !rack.partHasInstrument(part.partId)) unloaded.add(part.partId);
+    state.getDynamicObject()->setProperty("historyUnloadedParts",unloaded);
+    state.getDynamicObject()->setProperty("historyRestoreTarget",id);
+    recordPartHistory(juce::JSON::toString(state),label);
+}
+
 void InstrumentHostService::showEditorForEffect (const juce::String& effectId)
 {
     auto* effect = rack.getEffect (effectId);
@@ -9226,6 +9266,7 @@ void InstrumentHostService::showEditorForEffect (const juce::String& effectId)
             options.editorWindows.close (effectId);
     }
 
+    beginEditorVisit(effectId);
     editorTargetIds.addIfNotAlreadyThere (effectId);
     if (options.editorPane.show != nullptr)
         options.editorPane.show (effectId, *effect,
@@ -9266,6 +9307,7 @@ void InstrumentHostService::showEditorFor (const juce::String& partId)
             options.editorWindows.close (partId);
     }
 
+    beginEditorVisit(partId);
     editorTargetIds.addIfNotAlreadyThere (partId);
     if (options.editorPane.show != nullptr)
         options.editorPane.show (partId, *instrument,
@@ -9683,10 +9725,38 @@ juce::String InstrumentHostService::historySnapshot (bool capturePluginState)
     return juce::JSON::toString (snapshot);
 }
 
-juce::String InstrumentHostService::historyBlockedReason()
+juce::String InstrumentHostService::partHistorySnapshot(const juce::String& partId, bool newPart)
+{
+    if(restoringEditHistory || historyRestorationPending || historyBlockedReason(false).isNotEmpty()) return {};
+    auto captured=rack.getPerformance();
+    juce::Array<juce::var> unloaded;
+    for(const auto& part:captured.parts)
+        if(part.pluginCeId.isNotEmpty() && !rack.partHasInstrument(part.partId)) unloaded.add(part.partId);
+    if(newPart) captured.removePart(partId);
+    else if(auto* part=captured.findPart(partId); part && rack.partHasInstrument(partId))
+    {
+        auto blob=rack.captureTargetBlob(partId);
+        if(!blob) return {};
+        part->stateBlobBase64=std::move(*blob);
+    }
+    auto state=captured.toVar();
+    state.getDynamicObject()->setProperty("historyUnloadedParts",unloaded);
+    state.getDynamicObject()->setProperty("historyRestoreTarget",partId);
+    return juce::JSON::toString(state);
+}
+
+void InstrumentHostService::recordPartHistory(juce::String snapshot,const juce::String& label)
+{
+    if(snapshot.isEmpty()) return;
+    editHistory.record({std::move(snapshot),label,{},juce::Time::getMillisecondCounterHiRes()});
+    editHistory.expectedModel=historyModel();
+    emitState();
+}
+
+juce::String InstrumentHostService::historyBlockedReason(bool includePendingLoads)
 {
     if (stageLocked) return "Leave Stage Lock to undo Build edits.";
-    if (historyPendingLoads > 0) return "Wait for plug-in loading to finish.";
+    if (includePendingLoads && historyPendingLoads > 0) return "Wait for plug-in loading to finish.";
     if (rack.getEngine().getTransport().isPlaying() || rack.getEngine().getTransport().isPlayingOrPending()
         || performanceRecording || midiLoopRecording || gestureRecording
         || arrangementPlaying || performanceReplay.state != PerformanceReplayRuntime::State::idle)
@@ -9694,53 +9764,72 @@ juce::String InstrumentHostService::historyBlockedReason()
     return {};
 }
 
-void InstrumentHostService::restoreEditHistory (bool redo)
+void InstrumentHostService::restoreEditHistory (bool redo, int steps)
 {
     if (const auto reason = historyBlockedReason(); reason.isNotEmpty()) { emitError (reason); emitState(); return; }
     if (editHistory.expectedModel.isNotEmpty() && editHistory.expectedModel != historyModel())
         editHistory.clear();
     auto& source = redo ? editHistory.redo : editHistory.undo;
     auto& destination = redo ? editHistory.undo : editHistory.redo;
-    if (source.empty()) { emitState(); return; }
-    Performance restored;
-    const auto checkpoint = juce::JSON::parse (source.back().state);
-    if (! Performance::fromVar (checkpoint, restored))
-    { emitError ("The edit checkpoint could not be read; keeping the current rack."); return; }
-    const auto current = rack.captureState();
-    const auto label = source.back().label;
-    // Vendor-editor changes are not host edit commands. Keep the current state of surviving
-    // processors; only a deleted/unloaded processor needs its checkpoint's captured blob.
-    for (auto& part : restored.parts)
-        if (const auto* live = current.findPart (part.partId); live != nullptr)
-        {
-            part.editorOpen = live->editorOpen;
-            if (live->pluginCeId == part.pluginCeId && rack.partHasInstrument (part.partId))
-            {
-                part.stateBlobBase64 = live->stateBlobBase64;
-                part.stateBlobHash = SessionRecovery::hashState (part.stateBlobBase64);
-            }
-        }
-    auto preserveEffects = [&current] (juce::Array<EffectSlot>& slots)
+    if (steps < 1 || steps > (int)source.size()) { emitState(); return; }
+
+    // Walk the stored documents in memory and rebuild the live graph once, even for a
+    // long jump. Only move the history cursor once every required snapshot has parsed.
+    juce::String captureError;
+    Performance current = rack.captureState(&captureError);
+    if(captureError.isNotEmpty()) { emitError("Unable to capture the current rack for redo: "+captureError); return; }
+    juce::StringArray unloaded;
+    for (const auto& part : current.parts)
+        if (part.pluginCeId.isNotEmpty() && !rack.partHasInstrument(part.partId)) unloaded.add(part.partId);
+    std::vector<HostEditHistory::Entry> reverse;
+    for (int i=0; i<steps; ++i)
     {
-        for (auto& slot : slots)
-            if (const auto* live = current.findEffect (slot.effectId); live != nullptr && live->pluginCeId == slot.pluginCeId)
+        const auto& entry=source[source.size()-1-i];
+        const auto checkpoint=juce::JSON::parse(entry.state);
+        Performance restored;
+        if (!Performance::fromVar(checkpoint,restored))
+        { emitError ("The edit checkpoint could not be read; keeping the current rack."); return; }
+        auto inverse=current.toVar();
+        inverse.getDynamicObject()->setProperty("historyUnloadedParts",unloaded);
+        const auto target=checkpoint["historyRestoreTarget"].toString();
+        if(target.isNotEmpty()) inverse.getDynamicObject()->setProperty("historyRestoreTarget",target);
+        reverse.push_back({juce::JSON::toString(inverse),entry.label,{},0});
+        // Vendor-editor changes are not host edit commands. Keep the current state of surviving
+        // processors; only a deleted/unloaded processor needs its checkpoint's captured blob.
+        for (auto& part : restored.parts)
+            if (const auto* live = current.findPart (part.partId); live != nullptr)
             {
-                slot.stateBlobBase64 = live->stateBlobBase64;
-                slot.stateBlobHash = SessionRecovery::hashState (slot.stateBlobBase64);
+                part.editorOpen = live->editorOpen;
+                if (part.partId!=target && live->pluginCeId == part.pluginCeId && ! unloaded.contains (part.partId))
+                {
+                    part.stateBlobBase64 = live->stateBlobBase64;
+                    part.stateBlobHash = SessionRecovery::hashState (part.stateBlobBase64);
+                }
             }
-    };
-    for (auto& part : restored.parts) preserveEffects (part.effects);
-    preserveEffects (restored.masterEffects);
-    for (auto& chain : restored.returns) preserveEffects (chain.effects);
-    for (auto& bus : restored.buses) preserveEffects (bus.effects);
-    destination.push_back ({ historySnapshot(), label, {}, 0 });
-    source.pop_back();
+        auto preserveEffects = [&current,&target] (juce::Array<EffectSlot>& slots)
+        {
+            for (auto& slot : slots)
+                if (const auto* live = current.findEffect (slot.effectId); live != nullptr && slot.effectId!=target && live->pluginCeId == slot.pluginCeId)
+                {
+                    slot.stateBlobBase64 = live->stateBlobBase64;
+                    slot.stateBlobHash = SessionRecovery::hashState (slot.stateBlobBase64);
+                }
+        };
+        for (auto& part : restored.parts) preserveEffects (part.effects);
+        preserveEffects (restored.masterEffects);
+        for (auto& chain : restored.returns) preserveEffects (chain.effects);
+        for (auto& bus : restored.buses) preserveEffects (bus.effects);
+        unloaded.clear();
+        if (const auto* ids=checkpoint.getProperty("historyUnloadedParts",{}).getArray())
+            for (const auto& id:*ids) unloaded.add(id.toString());
+        current=std::move(restored);
+    }
+    source.resize(source.size()-steps);
+    for(auto& entry:reverse) destination.push_back(std::move(entry));
     editHistory.trim();
     const juce::ScopedValueSetter<bool> restoring (restoringEditHistory, true);
-    historyUnloadedParts.clear();
-    if (const auto* unloaded = checkpoint.getProperty ("historyUnloadedParts", {}).getArray())
-        for (const auto& id : *unloaded) historyUnloadedParts.add (id.toString());
-    applyPerformance (std::move (restored));
+    historyUnloadedParts=std::move(unloaded);
+    applyPerformance (std::move (current));
     historyRestorationPending = historyPendingLoads > 0;
     editHistory.expectedModel = historyModel();
     savePerformance();
@@ -13373,7 +13462,7 @@ void InstrumentHostService::loadEffectPresetRecord (const LibraryRecord& record,
 
 void InstrumentHostService::loadPresetRecord (const LibraryRecord& record,
                                                const juce::String& partId,
-                                               std::function<void()> afterLoaded)
+                                               std::function<void()> afterLoaded, bool newPart)
 {
     bool effectPreset = false;
     {
@@ -13458,6 +13547,10 @@ void InstrumentHostService::loadPresetRecord (const LibraryRecord& record,
         // §18.6.7's cheap path: the right processor is already live, so the state applies
         // in place and nothing is torn down.
         auto* instrument = rack.getInstrument (partId);
+        const bool wasVisited=editorVisits.contains(partId);
+        finishEditorVisit(partId);
+        const juce::ScopeGuard resumeVisit{[&,this]{if(wasVisited) beginEditorVisit(partId);}};
+        const auto before=partHistorySnapshot(partId,newPart);
         if (const auto refusal = applyRecordState (*instrument, record); refusal.isNotEmpty())
         {
             failed (refusal);
@@ -13466,6 +13559,7 @@ void InstrumentHostService::loadPresetRecord (const LibraryRecord& record,
 
         // The part's place in the walk moves only once the preset actually applied.
         rack.setPartLastPreset (partId, record.recordId, record.name);
+        recordPartHistory(before,"Load preset · "+record.name);
         if (afterLoaded != nullptr)
             afterLoaded();
         savePerformance();
@@ -13511,7 +13605,7 @@ void InstrumentHostService::loadPresetRecord (const LibraryRecord& record,
                                {
                                    rack.setPartLastPreset (partId, {}, {});
                                }
-                           }, completion, false, primedState);
+                           }, completion, false, primedState, {"Load preset · "+record.name,newPart});
     else
         requestInstrument (partId, record.targetCeId,
                            [this, partId, record, afterLoaded = std::move (afterLoaded)] (juce::AudioProcessor&)
@@ -13519,7 +13613,7 @@ void InstrumentHostService::loadPresetRecord (const LibraryRecord& record,
                                rack.setPartLastPreset (partId, record.recordId, record.name);
                                if (afterLoaded != nullptr)
                                    afterLoaded();
-                           }, completion, false, primedState);
+                           }, completion, false, primedState, {"Load preset · "+record.name,newPart});
 }
 
 void InstrumentHostService::loadChainRecord (const LibraryRecord& record, const juce::String& partId)
@@ -19725,6 +19819,13 @@ juce::var InstrumentHostService::buildStatePayload()
     history->setProperty ("canRedo", blockedHistory.isEmpty() && ! editHistory.redo.empty());
     history->setProperty ("undoLabel", editHistory.undo.empty() ? juce::String() : editHistory.undo.back().label);
     history->setProperty ("redoLabel", editHistory.redo.empty() ? juce::String() : editHistory.redo.back().label);
+    for (bool redo : {false,true})
+    {
+        juce::Array<juce::var> labels;
+        const auto& entries=redo ? editHistory.redo : editHistory.undo;
+        for(auto it=entries.rbegin();it!=entries.rend();++it) labels.add(it->label);
+        history->setProperty(redo ? "redoSteps" : "undoSteps",labels);
+    }
     root->setProperty ("editHistory", juce::var (history));
     root->setProperty ("scanning", scanBusy.load());
     juce::Array<juce::var> dockedEditors;

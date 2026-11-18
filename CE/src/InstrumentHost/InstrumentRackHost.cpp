@@ -1858,6 +1858,20 @@ juce::AudioProcessor* InstrumentRackHost::getInstrument (const juce::String& par
              ? unwrapAvailable (lp->instrumentNode->getProcessor()) : nullptr;
 }
 
+std::optional<juce::String> InstrumentRackHost::captureTargetBlob(const juce::String& id)
+{
+    juce::AudioProcessor* wrapper=nullptr;
+    if(auto* live=findLive(id); live && live->instrumentNode)
+        wrapper=live->instrumentNode->getProcessor();
+    else if(auto it=liveEffects.find(id); it!=liveEffects.end() && it->second.node)
+        wrapper=it->second.node->getProcessor();
+    if(wrapper==nullptr) return std::nullopt;
+    juce::String blob,error;
+    captureBlob(*wrapper,blob,&error);
+    if(error.isNotEmpty()) return std::nullopt;
+    return blob;
+}
+
 Performance InstrumentRackHost::captureState (juce::String* freshCaptureError)
 {
     for (auto& part : model.parts)

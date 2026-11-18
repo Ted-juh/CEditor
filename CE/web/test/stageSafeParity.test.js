@@ -1,24 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { STAGE_SAFE_COMMANDS } from '../src/CE_Application/utils/stageLock.js';
+import commands from '../../shared/stageSafeCommands.json' with { type: 'json' };
+import { stageCommandAllowed } from '../src/CE_Application/utils/stageLock.js';
 
-// The host decides what Stage Lock allows; the browser preview keeps a copy so the demo behaves
-// like the app. The copy had drifted by ten commands. This reads the host's own list.
-const source = readFileSync(new URL('../../src/InstrumentHost/InstrumentHostService.cpp', import.meta.url), 'utf8');
-const block = source.match(/bool isStageSafeCommand[\s\S]*?safeCommands \{([\s\S]*?)\};/)?.[1] ?? '';
-const native = new Set([...block.matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]));
-// Read-only requests the browser makes that never reach the lock on the native side.
-const BROWSER_ONLY = new Set(['getState']);
-
-test('the host list was found', () => {
-  assert.ok(native.size > 60, `read ${native.size} commands from isStageSafeCommand`);
+test('the shared stage command list has unique command IDs', () => {
+  assert.equal(new Set(commands).size, commands.length);
+  assert.ok(commands.every(command => /^[a-z][a-zA-Z0-9]+$/.test(command)));
 });
 
-test('every command the host allows on stage, the preview allows too', () => {
-  assert.deepEqual([...native].filter((cmd) => !STAGE_SAFE_COMMANDS.has(cmd)).sort(), []);
-});
-
-test('and the preview allows nothing the host would refuse', () => {
-  assert.deepEqual([...STAGE_SAFE_COMMANDS].filter((cmd) => !native.has(cmd) && !BROWSER_ONLY.has(cmd)).sort(), []);
+test('Stage Lock permits performance and escape actions and rejects structural edits', () => {
+  for (const command of ['getState', 'setMasterEq', 'panic', 'closeEditor']) {
+    assert.equal(stageCommandAllowed(true, command), true, command);
+  }
+  for (const command of ['removePart', 'loadInstrument', 'unknown']) {
+    assert.equal(stageCommandAllowed(true, command), false, command);
+    assert.equal(stageCommandAllowed(false, command), true, command);
+  }
 });

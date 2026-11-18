@@ -21,7 +21,7 @@
   import { onDestroy, tick, untrack } from 'svelte';
   import {
     hostState,
-    undoHostEdit, redoHostEdit,
+    undoHostEdit, redoHostEdit, jumpHostHistory,
     hostMidiActivity, hostSurface, hostScanLog, hostLastError, hostSaveNotice, hostAudioDevices, initInstrumentHostBridge,
     filterInstruments, filterEffects, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
     addRackPart, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
@@ -71,6 +71,8 @@
   import ScrubValue from '../components/controls/ScrubValue.svelte';
   import ParamBar from '../components/controls/ParamBar.svelte';
   import Knob from '../components/controls/Knob.svelte';
+  import HostCommandPalette from './HostCommandPalette.svelte';
+  let commandPaletteOpen = $state(false);
   import HostZoneEditor from './HostZoneEditor.svelte';
   import MacroTargetBand from './MacroTargetBand.svelte';
   import PerformancePanel from './PerformancePanel.svelte';
@@ -177,6 +179,7 @@
     }
   });
 
+  let historyOpen = $state(false);
   function enterStage() {
     if (hostMode === 'stage') return;
     hostLastError.set('');
@@ -652,6 +655,12 @@
 </script>
 
 <svelte:window onkeydown={(event) => {
+  if (!commandPaletteOpen && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    commandPaletteOpen = true;
+    return;
+  }
+  if (commandPaletteOpen) return;
   if (event.key === 'Escape') { clearTimeout(destructiveTimer); pendingDestructive = ''; }
   if (hostMode !== 'build' || !(event.ctrlKey || event.metaKey) || event.altKey
       || !event.target?.closest?.('[data-testid="instrument-host-workspace"]')
@@ -667,6 +676,7 @@
 <svelte:document onvisibilitychange={cancelBuildHoldWhenHidden} />
 
 <div class="host-workspace" data-testid="instrument-host-workspace" use:selectAllOnFocus>
+  {#if commandPaletteOpen}<HostCommandPalette onclose={() => commandPaletteOpen = false} />{/if}
   <header class="host-header">
     <div class="host-brand">
       <span class="host-logo-frame">
@@ -700,6 +710,18 @@
           <button type="button" data-testid="host-redo" disabled={!$hostState.editHistory.canRedo}
             title={$hostState.editHistory.blockedReason || ($hostState.editHistory.redoLabel ? `Redo: ${$hostState.editHistory.redoLabel} (Ctrl+Shift+Z)` : 'No Build edits to redo')}
             onclick={redoHostEdit}>Redo</button>
+          <button type="button" aria-expanded={historyOpen} onclick={()=>historyOpen=!historyOpen}>History</button>
+          {#if historyOpen}
+            <section class="edit-history-list" aria-label="Rack edit history">
+              {#each $hostState.editHistory.redoSteps.slice().reverse() as label,i}
+                <button disabled={!$hostState.editHistory.canRedo} onclick={()=>jumpHostHistory(true,$hostState.editHistory.redoSteps.length-i)}>Redo · {label}</button>
+              {/each}
+              {#each $hostState.editHistory.undoSteps as label,i}
+                <button disabled={!$hostState.editHistory.canUndo} onclick={()=>jumpHostHistory(false,i+1)}>Undo · {label}</button>
+              {/each}
+              {#if !$hostState.editHistory.undoSteps.length && !$hostState.editHistory.redoSteps.length}<span>No rack edits yet</span>{/if}
+            </section>
+          {/if}
         </div>
       <!-- The transport is always visible: it is the one clock everything else follows,
            and a player needs to see whether it is running without opening a panel. -->
@@ -2273,6 +2295,10 @@
 </div>
 
 <style>
+  .host-edit-actions { position:relative; }
+  .edit-history-list { position:absolute; z-index:20; top:100%; left:0; display:grid; min-width:14rem; max-height:18rem; overflow:auto; background:var(--host-surface,#19222a); padding:.4rem; border:1px solid var(--host-line,#44515c); }
+  .edit-history-list button { text-align:left; }
+
   .host-workspace {
     display: flex;
     flex-direction: column;

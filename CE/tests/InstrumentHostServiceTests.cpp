@@ -167,6 +167,25 @@ void seedCatalog (const juce::File& dataDir)
     (void) catalog.saveTo (dataDir.getChildFile ("plugin-catalog.json"));
 }
 
+void seedSpareSynth (const juce::File& dir)
+{
+    PluginCatalog catalog;
+    catalog.loadFrom (dir.getChildFile ("plugin-catalog.json"));
+    ModuleScanResult spare;
+    spare.modulePath = "C:\\VST3\\Spare.vst3";
+    spare.fingerprint = "fp-spare";
+    PluginClassRecord synth;
+    synth.ceId = "VST3-spare-synth";
+    synth.name = "Spare Synth";
+    synth.vendor = "Good Audio";
+    synth.version = "1.0";
+    synth.isInstrument = true;
+    synth.descriptionXml = "<PLUGIN name=\"Spare Synth\" ceId=\"VST3-spare-synth\"/>";
+    spare.classes.add (synth);
+    catalog.commitScanResult (spare);
+    (void) catalog.saveTo (dir.getChildFile ("plugin-catalog.json"));
+}
+
 /** Collects emitted events and offers the usual assertions over them. */
 struct Emits
 {
@@ -2108,23 +2127,7 @@ void testSubstitutes()
     // A second healthy plug-in, because a substitute has to come from somewhere: on a machine
     // whose only instrument has gone there is genuinely nothing to offer, and the interesting
     // case is the one where there IS.
-    {
-        PluginCatalog catalog;
-        catalog.loadFrom (dir.getChildFile ("plugin-catalog.json"));
-        ModuleScanResult spare;
-        spare.modulePath = "C:\\VST3\\Spare.vst3";
-        spare.fingerprint = "fp-spare";
-        PluginClassRecord synth;
-        synth.ceId = "VST3-spare-synth";
-        synth.name = "Spare Synth";
-        synth.vendor = "Good Audio";
-        synth.version = "1.0";
-        synth.isInstrument = true;
-        synth.descriptionXml = "<PLUGIN name=\"Spare Synth\" ceId=\"VST3-spare-synth\"/>";
-        spare.classes.add (synth);
-        catalog.commitScanResult (spare);
-        (void) catalog.saveTo (dir.getChildFile ("plugin-catalog.json"));
-    }
+    seedSpareSynth (dir);
 
     juce::String rackId;
     {
@@ -2593,11 +2596,17 @@ void testPresetMorphOnAMacro()
 
     // A morph is two sounds of one plug-in: asking the part for another class drops it,
     // the way the preset cursor clears — the new class cannot answer for either end.
+    seedSpareSynth (dir);
     Harness h3 (dir);
     h3.cmd ("getState");
     check (! h3.emits.lastState()->getProperty ("rack", {}).getProperty ("parts", {})[0]
                .getProperty ("morph", {}).isVoid(), "the pair is still there before the switch");
     h3.cmd ("loadInstrument", { { "partId", partId }, { "ceId", "VST3-broken-synth" } });
+    check (h3.emits.lastError().contains ("quarantined")
+               && ! h3.emits.lastState()->getProperty ("rack", {}).getProperty ("parts", {})[0]
+                       .getProperty ("morph", {}).isVoid(),
+           "a refused replacement keeps the current instrument's morph");
+    h3.cmd ("loadInstrument", { { "partId", partId }, { "ceId", "VST3-spare-synth" } });
     check (h3.emits.lastState()->getProperty ("rack", {}).getProperty ("parts", {})[0]
                .getProperty ("morph", {}).isVoid(),
            "loading a different class clears the morph");
@@ -13995,6 +14004,11 @@ void testBuildEditHistory()
     h.cmd ("redoHostEdit");
     check (std::abs (h.service->getRackHost().getPerformance().findPart (part)->volume - .6f) < .001f,
            "redo restores the final mixer value");
+    h.cmd ("undoHostEdit", {{"steps",2}});
+    check(count()==0 && history()["redoSteps"].size()==2,"jumping back through History retains both redo steps");
+    h.cmd ("redoHostEdit", {{"steps",2}});
+    check(count()==1 && std::abs(h.service->getRackHost().getPerformance().findPart(part)->volume-.6f)<.001f,
+          "jumping forward restores the selected mixer state");
     h.cmd ("removePart", { { "partId", "does-not-exist" } });
     check (history()["undoLabel"].toString() == "Set part mixer", "a refused removal does not create an undo step");
     h.cmd ("undoHostEdit");
@@ -14002,7 +14016,11 @@ void testBuildEditHistory()
     check (! (bool) history()["canRedo"], "a different edit after undo clears redo");
 
     h.cmd ("loadInstrument", { { "partId", part }, { "ceId", "VST3-good-synth" } });
-    check (! (bool) history()["canUndo"], "plug-in loading starts a new history boundary");
+    check ((bool) history()["canUndo"] && history()["undoLabel"].toString().startsWith("Load instrument"), "plug-in load is an undoable step");
+    h.cmd("undoHostEdit");
+    check(!h.service->getRackHost().partHasInstrument(part),"undoing a plug-in load restores the empty slot");
+    h.cmd("redoHostEdit");
+    check(h.service->getRackHost().partHasInstrument(part),"redoing a plug-in load restores the processor");
     h.cmd ("addControlPage");
     if (auto* synth = dynamic_cast<StubSynthProcessor*> (h.service->getRackHost().getInstrument (part)))
         synth->cutoff->setValueNotifyingHost (.81f); // an edit made inside the vendor editor
@@ -14010,6 +14028,20 @@ void testBuildEditHistory()
     const auto* kept = dynamic_cast<StubSynthProcessor*> (h.service->getRackHost().getInstrument (part));
     check (kept != nullptr && std::abs (kept->cutoff->get() - .81f) < .001f,
            "undo preserves vendor-editor changes in a surviving processor");
+    h.cmd("openEditor",{{"partId",part}});
+    auto* edited=dynamic_cast<StubSynthProcessor*>(h.service->getRackHost().getInstrument(part));
+    if(edited) edited->cutoff->setValueNotifyingHost(.37f);
+    h.cmd("closeEditor",{{"partId",part}});
+    check(history()["undoLabel"].toString().containsIgnoreCase("cutoff"),"closing an edited vendor window records the changed parameter");
+    h.cmd("undoHostEdit");
+    edited=dynamic_cast<StubSynthProcessor*>(h.service->getRackHost().getInstrument(part));
+    check(edited && std::abs(edited->cutoff->get()-.81f)<.001f,"undo restores the vendor sound before this visit");
+    h.cmd("redoHostEdit");
+    edited=dynamic_cast<StubSynthProcessor*>(h.service->getRackHost().getInstrument(part));
+    check(edited && std::abs(edited->cutoff->get()-.37f)<.001f,"redo restores the edited cutoff");
+    const int visitCount=history()["undoSteps"].size();
+    h.cmd("floatEditor",{{"partId",part}}); h.cmd("closeEditorWindow",{{"partId",part}});
+    check(history()["undoSteps"].size()==visitCount,"opening and closing an unchanged floating editor adds no step");
     h.cmd ("removePart", { { "partId", part } });
     check (count() == 0, "confirmed command removes the instrument part");
     h.cmd ("undoHostEdit");
@@ -14060,7 +14092,7 @@ void testBuildEditHistory()
     bounded.record ({ "branch", "Mixer", "same", 300 });
     check (bounded.undo.size() == 2 && bounded.undo.back().state == "branch" && bounded.redo.empty(),
            "a branch after undo never merges into the preceding gesture");
-    for (int i = 0; i < 40; ++i) bounded.record ({ juce::String (i), "Edit", {}, double (i) });
+    for (int i = 0; i < 120; ++i) bounded.record ({ juce::String (i), "Edit", {}, double (i) });
     check (bounded.undo.size() == bounded.maxEntries, "history has a fixed entry limit");
     bounded.clear();
     check (bounded.undo.empty() && bounded.redo.empty(), "a new session clears both history directions");
@@ -16658,6 +16690,10 @@ void testFailedPresetLoadKeepsThePart()
              && savedPart().getProperty ("pluginCeId", {}).toString() == "VST3-good-synth"
              && savedPart().getProperty ("lastPresetName", {}).toString() == "Good 5",
            "and it is what the part ends up on, rather than being overwritten by the Other synth");
+    h.cmd("undoHostEdit");
+    check(live() && live()->patch==7, "undoing the winning preset restores the sound before its commit");
+    h.cmd("redoHostEdit");
+    check(live() && live()->patch==5, "redo restores the winning preset including its processor state");
 }
 
 int main (int argc, char* argv[])
@@ -16677,6 +16713,7 @@ int main (int argc, char* argv[])
 
     std::cout << "InstrumentHostService tests" << std::endl;
 
+    if (std::getenv("HOSTAGE_TEST_EDIT_HISTORY")) { testBuildEditHistory(); return failures ? 1 : 0; }
     testCtrl49GraphicEQ();
     testCtrl49GroupNavigation();
     if (std::getenv ("HOSTAGE_TEST_GROUP_NAVIGATION")) return failures ? 1 : 0;
