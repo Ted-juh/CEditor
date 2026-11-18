@@ -10,8 +10,8 @@ Working baseline: Ubuntu preview 46, Git revision `37e60168`. Build and test thr
 | 4 | Chain, Layers and Controller workspaces | Combined Chain dock and five additional arp walks implemented; motion controls started |
 | 5 | Palette, learn-by-moving workflows and sound discovery | Initial Ctrl+K palette integrated |
 | 6 | Skins, custom pages and command sequences | Appearance drawer, program and Stage selectors and shared controller palettes implemented; full theme coverage and authoring remain |
-| 7 | Audio/MIDI configuration, monitoring and recovery | Device setup and MIDI preference restore implemented |
-| 8 | Live input parts, output routing and effects | Pending |
+| 7 | Audio/MIDI configuration, monitoring and recovery | Device setup, MIDI preference restore and measured cable round trip implemented |
+| 8 | Live input parts, output routing and effects | Mono/stereo input parts, trim, pre-trim meters, mute on load, insert MIDI source and failure policy implemented |
 | 9 | Shows, backing files, rehearsal and practice | Pending |
 | 10 | Hardware panels, remote control and synchronisation | Pending |
 | 11 | Platform releases, later mixing desk and integration | Pending |
@@ -30,7 +30,9 @@ The complete service suite after the instrument history changes reproduced exact
 
 The full native suite including effect-preset insertion undo/redo again matched the 27 baseline assertions. The focused multi-part test verifies both zones change and are restored together. The real Chromium workspace check passes, including Ctrl+K, command recall and header widths. Rack row static checks pass except for an existing stylesheet thumb-width assertion (the stylesheet is unchanged).
 
-Audio & MIDI now exposes driver, output, supported rate and buffer, and a separate input when the driver supports one. Standalone audio preferences live in the local data directory. Buffer duration is shown in milliseconds. Round-trip measurement and connection mapping remain open. Physical audio confirmation is reserved for the combined install.
+Audio & MIDI now exposes driver, output, supported rate and buffer, and a separate input when the driver supports one. Standalone audio preferences live in the local data directory. Buffer duration is shown in milliseconds. Connection mapping remains open. Physical audio confirmation is reserved for the combined install.
 
 
 The native tests confirm that a split returns the original zones in one Undo, that duplicate parts have independent processors, that a moved insert retains its processor, and that invalid SysEx preserves the original patch. The performance-engine tests compare all five new arpeggiator walks against emitted MIDI note sequences. The workspace browser check exercises the combined Chain dock. Physical timing, new theme colours and OS drop gestures still need verification with the combined installer.
+
+The audio graph tests exercise live mono and stereo inputs at known signal levels, pre-trim metering while muted, insert processing, Stage Lock emergency mute and muted recall. The loopback detector measures simulated cable returns with delays of 7, 64 and 1,733 samples and rejects unrelated transients. The latency of a physical interface is still unmeasured. The VST3 wrapper now declares an optional mono/stereo input. DAW host routing still needs a plug-in integration check.

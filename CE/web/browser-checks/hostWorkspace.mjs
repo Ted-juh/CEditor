@@ -259,11 +259,13 @@ try {
     }
     return names;
   };
-  await busFx.locator('select').selectOption('mock-reverb');
-  await busFx.locator('select').selectOption('mock-comp');
+  await busFx.getByRole('combobox', {name:/Add an effect/}).selectOption('mock-reverb');
+  await busFx.getByRole('combobox', {name:/Add an effect/}).selectOption('mock-comp');
   assert.deepEqual(await busNames(['Sweet Reverb', 'Big Comp']), ['Sweet Reverb', 'Big Comp'], 'effects are added to the bus');
   await busFx.getByRole('button', { name: 'Move Big Comp earlier in the chain' }).click();
   assert.deepEqual(await busNames(['Big Comp', 'Sweet Reverb']), ['Big Comp', 'Sweet Reverb'], 'and reordered');
+  await busFx.getByLabel('On failure').first().selectOption('silent');
+  assert.equal((await busEffects())[0].failSilent, true, 'failure policy follows the chosen insert');
   await busFx.getByLabel('Bypass Sweet Reverb').click();
   assert.equal((await busEffects()).find((e) => e.pluginName === 'Sweet Reverb').bypassed, true, 'and bypassed');
   const removeComp = busFx.locator('.fx-row').first().getByTitle('Remove this effect');
@@ -422,6 +424,14 @@ try {
     'and, reached anyway, says where products are made');
   await page.getByTestId('host-utility-close').click();
 
+  await page.getByRole('button', { name: 'Rack', exact: true }).first().click();
+  await page.getByRole('button', { name: '+ Audio input', exact: true }).click();
+  await page.getByRole('button', {name:'Unmute input', exact:true}).click();
+  await page.getByRole('button', {name:'Mute inputs', exact:true}).click();
+  await page.getByRole('button', {name:'Unmute input', exact:true}).waitFor();
+  await page.getByLabel('Input trim (dB)').fill('-6');
+  await page.getByLabel('Input trim (dB)').press('Tab');
+  assert.equal((await state()).rack.parts.at(-1).inputTrimDb, -6);
   assert.deepEqual(errors, [], 'no uncaught page errors');
   console.log('hostWorkspace: the dock, select-all, transport, Params, Zone, part rows, mixer, macros, returns, bus effects, Try as player, shows, making a player, the data folder and Build product work as drawn');
 } finally {

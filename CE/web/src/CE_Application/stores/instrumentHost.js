@@ -2334,7 +2334,7 @@ export function applyBuildProgress(build, payload) {
 }
 
 export function emptyAudioDevices() {
-  return { outputs: [], current: '', midiInputs: [], midiOutputs: [], inputChannels: 0,
+  return { deviceTypes:[], inputs:[], sampleRates:[], bufferSizes:[], availableInputs:0, roundTripMs:-1, outputs: [], current: '', midiInputs: [], midiOutputs: [], inputChannels: 0,
            mackieSection: true, mackiePorts: [] };
 }
 
@@ -2347,6 +2347,9 @@ export function normalizeAudioDevices(payload) {
     inputName: String(p.inputName ?? ''),
     sampleRates: Array.isArray(p.sampleRates) ? p.sampleRates.map(Number) : [],
     sampleRate: Number(p.sampleRate ?? 0),
+    probeActive: p.probeActive === true,
+    probeStatus: String(p.probeStatus ?? ''),
+    roundTripMs: Number(p.roundTripMs ?? -1),
     bufferSizes: Array.isArray(p.bufferSizes) ? p.bufferSizes.map(Number) : [],
     bufferSize: Number(p.bufferSize ?? 0),
     outputs: (Array.isArray(p.outputs) ? p.outputs : []).map(String),
@@ -2360,6 +2363,7 @@ export function normalizeAudioDevices(payload) {
       id: String(m?.id ?? ''),
       name: String(m?.name ?? ''),
     })),
+    availableInputs: Number(p.availableInputs ?? p.inputChannels ?? 0),
     inputChannels: Number(p.inputChannels ?? 0),
     // Whether HoSTage reads Mackie Control / HUI ports as controls (the default), and which
     // connected inputs are such ports — so the setting can name what it is about.
@@ -4355,6 +4359,7 @@ const normalizeEffectSlot = (e) => ({
   pluginCeId: String(e?.pluginCeId ?? ''),
   pluginName: String(e?.pluginName ?? ''),
   pluginVendor: String(e?.pluginVendor ?? ''),
+  failSilent: e?.failSilent === true,
   bypassed: e?.bypassed === true,
   hasProcessor: e?.hasProcessor === true,
   unresolved: e?.unresolved === true,
@@ -5191,6 +5196,8 @@ export function normalizeHostState(payload) {
         outputChannels: Number(part?.outputChannels ?? 0),
         outputPair: Number(part?.outputPair ?? 0),
         latencyMs: Number(part?.latencyMs ?? 0),
+        liveInput: part?.liveInput === true,
+        inputTrimDb: Number(part?.inputTrimDb ?? 0),
         hardware: part?.hardware === true,
         midiOutputId: String(part?.midiOutputId ?? ''),
         midiOutputName: String(part?.midiOutputName ?? ''),
@@ -6079,6 +6086,26 @@ function applyMockEdit(state, payload) {
     next.rack.canvasPositions = [];
     return next;
   }
+  if (cmd === 'addLiveInput') {
+    const partId = nextMockId('mock-part');
+    next.rack.parts.push(normalizeHostState({rack:{parts:[{partId, liveInput:true, mute:true,
+      audioReturnChannel:0, audioReturnStereo:false, midiChain:[]}]}}).rack.parts[0]);
+    next.rack.focusedPartId = partId;
+    return next;
+  }
+  if (cmd === 'muteInputs') {
+    for (const input of next.rack.parts.filter(p => p.liveInput)) input.mute = true;
+    return next;
+  }
+  if (cmd === 'configureLiveInput') {
+    const input = part(payload.partId);
+    if (input?.liveInput) {
+      input.audioReturnChannel = payload.channel ?? input.audioReturnChannel;
+      input.audioReturnStereo = payload.stereo ?? input.audioReturnStereo;
+      input.inputTrimDb = payload.trimDb ?? input.inputTrimDb;
+    }
+    return next;
+  }
   if (cmd === 'addPart') {
     const partId = nextMockId('mock-part');
     // A new part starts with the same two modules the native side mints, both idle.
@@ -6379,7 +6406,7 @@ function applyMockEdit(state, payload) {
     }
     return next;
   }
-  if (cmd === 'removeEffect' || cmd === 'setEffectBypassed' || cmd === 'moveEffect') {
+  if (cmd === 'removeEffect' || cmd === 'setEffectFailSilent' || cmd === 'setEffectBypassed' || cmd === 'moveEffect') {
     const chains = [next.rack.masterEffects, ...next.rack.parts.map((p) => p.effects),
                     ...next.rack.returns.map((r) => r.effects), ...next.rack.buses.map((b) => b.effects)];
     for (const chain of chains) {
@@ -6391,6 +6418,7 @@ function applyMockEdit(state, payload) {
         next.floatingEditorPartIds = next.floatingEditorPartIds
           .filter((id) => id !== payload.effectId);
       }
+      else if (cmd === 'setEffectFailSilent') chain[index].failSilent = payload.silent === true;
       else if (cmd === 'setEffectBypassed') chain[index].bypassed = payload.bypassed === true;
       else chain.splice(Math.max(0, Math.min(chain.length - 1, Number(payload.index ?? 0))), 0,
                         ...chain.splice(index, 1));
@@ -9921,6 +9949,11 @@ export const addScanPath = (path) => send({ cmd: 'addScanPath', path });
 export const browseScanPath = () => send({ cmd: 'browseScanPath' });
 export const removeScanPath = (path) => send({ cmd: 'removeScanPath', path });
 export const clearQuarantine = (modulePath) => send({ cmd: 'clearQuarantine', modulePath });
+export const measureRoundTrip = () => send({ cmd:'measureRoundTrip' });
+export const cancelRoundTrip = () => send({ cmd:'cancelRoundTrip' });
+export const addLiveInput = () => send({ cmd:'addLiveInput' });
+export const muteInputs = () => send({ cmd:'muteInputs' });
+export const configureLiveInput = (partId, fields) => send({ cmd:'configureLiveInput', partId, ...fields });
 export const addRackPart = () => send({ cmd: 'addPart' });
 export const editSelectedParts = (partIds, field, value = 0) => send({ cmd: 'editSelectedParts', partIds, field, value });
 export const removeRackPart = (partId) => send({ cmd: 'removePart', partId });
@@ -9987,6 +10020,7 @@ export const clearCanvasPositions = () => send({ cmd: 'clearCanvasPositions' });
 /** Opens the native picker; `file` is for tests and scripts, never the UI. */
 export const setPluginArtwork = (ceId, file) => send({ cmd: 'setPluginArtwork', ceId, file });
 export const clearPluginArtwork = (ceId) => send({ cmd: 'clearPluginArtwork', ceId });
+export const setEffectFailSilent = (effectId, silent) => send({cmd:'setEffectFailSilent', effectId, silent});
 export const setEffectBypassed = (effectId, bypassed) => send({ cmd: 'setEffectBypassed', effectId, bypassed });
 export const openEffectEditor = (effectId) => send({ cmd: 'openEffectEditor', effectId });
 export const addReturn = (name) => send(name ? { cmd: 'addReturn', name } : { cmd: 'addReturn' });

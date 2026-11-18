@@ -30,6 +30,7 @@
   "keepSoundComparison",
   "launchClip",
   "launchScene",
+  "muteInputs",
   "panic",
   "previewSupportBundle",
   "removePerformanceTake",

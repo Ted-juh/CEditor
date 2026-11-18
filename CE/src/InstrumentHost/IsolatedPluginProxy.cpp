@@ -679,6 +679,11 @@ void IsolatedPluginProxy::terminateWorker() noexcept
     }
 }
 
+void IsolatedPluginProxy::setFailSilent (bool silent) noexcept
+{
+    blockBridge->setFailSilent (silent);
+}
+
 double IsolatedPluginProxy::workerLoadPercent() const noexcept
 {
     if (connection == nullptr || connection->mapping == nullptr || ! workerIsRunning()) return -1.0;

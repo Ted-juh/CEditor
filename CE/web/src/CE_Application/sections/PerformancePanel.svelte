@@ -1071,7 +1071,7 @@
                   <select value={selectedLane.targetPartId}
                           onchange={(e) => setLaneOptions(selectedPattern.patternId, selectedLane.laneId,
                                                           { targetPartId: e.currentTarget.value })}>
-                    {#each parts as part (part.partId)}
+                    {#each parts.filter(part => !part.liveInput) as part (part.partId)}
                       <option value={part.partId}>{part.pluginName || 'Empty part'}</option>
                     {/each}
                   </select>
@@ -1517,7 +1517,7 @@
       <div class="performance-recorder-help">
         Instant Replay first restores the instruments, effects, presets, mixer and controller
         layout from the take's starting point. It then repeats raw MIDI at sample offsets and
-        replays Hostage actions on the same timeline.
+        replays HoSTage actions on the same timeline. Live audio inputs are excluded from replay.
       </div>
 
       {#if performance.performanceReplay.state !== 'idle'}

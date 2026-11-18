@@ -763,6 +763,14 @@ void testProcessorFailureContainment()
         const auto part = rig.host.addPart();
         rig.load (part, 0.25f);
         const auto effectId = rig.host.addEffectSlot (part);
+        rig.host.setEffectFailSilent (effectId, true);
+        rig.noteOn (1, 60);
+        rig.process();
+        check (near (rig.level(), 0.0f), "an unresolved fail-silent insert closes the path");
+        rig.host.setEffectBypassed (effectId, true);
+        rig.process();
+        check (near (rig.level(), 0.25f), "explicit bypass of an unresolved insert restores the dry signal");
+        rig.host.setEffectBypassed (effectId, false);
         const auto generation = rig.host.beginEffectLoad (effectId);
         check (rig.host.commitEffectLoad (effectId, generation,
                                           std::make_unique<ThrowingEffect>(),
@@ -770,6 +778,9 @@ void testProcessorFailureContainment()
                "a throwing effect commits behind the guard");
 
         rig.noteOn (1, 60);
+        rig.process();
+        check (near (rig.level(), 0.0f), "a failed amp simulator configured for silence stays quiet");
+        rig.host.setEffectFailSilent (effectId, false);
         rig.process();
         check (near (rig.level(), 0.25f),
                "an effect exception restores the dry block instead of interrupting the part");

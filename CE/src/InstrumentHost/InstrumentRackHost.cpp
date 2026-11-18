@@ -38,6 +38,12 @@ public:
     }
 
     juce::AudioProcessor* getInner() const noexcept { return inner.get(); }
+    void setFailSilent (bool silent)
+    {
+        failSilent.store (silent);
+        if (auto* worker = dynamic_cast<PluginWorkerBoundary*> (inner.get()))
+            worker->setFailSilent (silent);
+    }
     bool isDisabled() const noexcept { return disabled.load (std::memory_order_acquire); }
     bool takeFailure() noexcept
     {
@@ -158,7 +164,9 @@ private:
     void process (juce::AudioBuffer<Sample>& audio, juce::MidiBuffer& midi,
                   juce::AudioBuffer<Sample>& dry) noexcept
     {
-        if (effect)
+        const bool dryOnFailure = effect && ! failSilent.load (std::memory_order_relaxed)
+            && audio.getNumSamples() <= dry.getNumSamples();
+        if (dryOnFailure)
             for (int channel = 0; channel < juce::jmin (audio.getNumChannels(), dry.getNumChannels()); ++channel)
                 dry.copyFrom (channel, 0, audio, channel, 0, audio.getNumSamples());
 
@@ -176,7 +184,7 @@ private:
 
         if (! disabled.load (std::memory_order_acquire))
             return;
-        if (effect)
+        if (dryOnFailure)
         {
             for (int channel = 0; channel < audio.getNumChannels(); ++channel)
                 if (channel < dry.getNumChannels())
@@ -198,6 +206,7 @@ private:
 
     std::unique_ptr<juce::AudioProcessor> inner;
     const bool effect;
+    std::atomic<bool> failSilent { false };
     std::atomic<bool> disabled { false };
     std::atomic<bool> failed { false };
     juce::AudioBuffer<float> dryFloat;
@@ -298,7 +307,12 @@ juce::Array<InstrumentRackHost::MeterReading> InstrumentRackHost::drainMeters()
         readings.add ({ id, peak.left, peak.right });
     };
     for (const auto& part : model.parts)
-        if (auto* lp = findLive (part.partId)) append (part.partId, lp->gain);
+        if (auto* lp = findLive (part.partId))
+        {
+            append (part.partId, lp->gain);
+            if (lp->inputTrimNode != nullptr)
+                append ("@input:" + part.partId, static_cast<GainPanProcessor*> (lp->inputTrimNode->getProcessor()));
+        }
     for (const auto& [id, node] : busLevelNodes)
         append (id, static_cast<GainPanProcessor*> (node->getProcessor()));
     for (const auto& [id, node] : returnLevelNodes)
@@ -338,6 +352,38 @@ juce::String InstrumentRackHost::addPart()
     applyMixerState();
     syncEngineBindings();
     return partId;
+}
+
+juce::String InstrumentRackHost::addLiveInput()
+{
+    const auto id = model.addPart();
+    auto& part = *model.findPart (id);
+    part.liveInput = true;
+    part.audioReturnChannel = 0;
+    part.audioReturnStereo = false;
+    part.mute = true;
+    part.midiChain.clear();
+    createLiveNodes (part);
+    applyMixerState();
+    syncEngineBindings();
+    return id;
+}
+
+bool InstrumentRackHost::configureLiveInput (const juce::String& id, int channel, bool stereo, float trimDb)
+{
+    auto* part = model.findPart (id);
+    if (part == nullptr || ! part->liveInput || channel < 0 || channel > (stereo ? 62 : 63)
+        || ! std::isfinite (trimDb) || trimDb < -24.0f || trimDb > 24.0f)
+        return false;
+    const bool reroute = part->audioReturnChannel != channel || part->audioReturnStereo != stereo;
+    part->audioReturnChannel = channel;
+    part->audioReturnStereo = stereo;
+    part->inputTrimDb = trimDb;
+    if (auto* lp = findLive (id); lp != nullptr && lp->inputTrimNode != nullptr)
+        static_cast<GainPanProcessor*> (lp->inputTrimNode->getProcessor())
+            ->setVolumePan (juce::Decibels::decibelsToGain (trimDb), 0.0f, true);
+    if (reroute) rewireAudio();
+    return true;
 }
 
 juce::String InstrumentRackHost::duplicatePart (RackPart copy)
@@ -453,7 +499,7 @@ bool InstrumentRackHost::setPartMidiChain (const juce::String& partId,
 {
     auto* part = model.findPart (partId);
     auto* lp = findLive (partId);
-    if (part == nullptr || lp == nullptr)
+    if (part == nullptr || part->liveInput || lp == nullptr)
         return false;
 
     while (chain.size() > perf::MidiInsertRack::maxSlots)
@@ -794,6 +840,19 @@ double InstrumentRackHost::tailLengthSeconds() const
     return longest;
 }
 
+bool InstrumentRackHost::setEffectFailSilent (const juce::String& effectId, bool silent)
+{
+    auto* slot = model.findEffect (effectId);
+    if (slot == nullptr) return false;
+    slot->failSilent = silent;
+    const auto it = liveEffects.find (effectId);
+    if (it != liveEffects.end() && it->second.node != nullptr)
+        static_cast<GuardedPluginProcessor*> (it->second.node->getProcessor())->setFailSilent (silent);
+    else
+        rewireAudio();
+    return true;
+}
+
 bool InstrumentRackHost::setEffectBypassed (const juce::String& effectId, bool bypassed)
 {
     auto* slot = model.findEffect (effectId);
@@ -804,6 +863,7 @@ bool InstrumentRackHost::setEffectBypassed (const juce::String& effectId, bool b
     if (const auto it = liveEffects.find (effectId); it != liveEffects.end()
                                                      && it->second.node != nullptr)
         it->second.node->setBypassed (bypassed);
+    else if (slot->failSilent) rewireAudio();
     return true;
 }
 
@@ -840,7 +900,9 @@ bool InstrumentRackHost::commitEffectLoad (const juce::String& effectId, int gen
     if (generation == 0 || generation != it->second.loadGeneration)
         return false;
 
-    effect = std::make_unique<GuardedPluginProcessor> (std::move (effect), true);
+    auto guardedEffect = std::make_unique<GuardedPluginProcessor> (std::move (effect), true);
+    guardedEffect->setFailSilent (slot->failSilent);
+    effect = std::move (guardedEffect);
 
     // Same restore rule as instruments: state only re-enters the same class identity.
     if (info.ceId == slot->pluginCeId && slot->stateBlobBase64.isNotEmpty())
@@ -1160,6 +1222,7 @@ bool InstrumentRackHost::setHardwareConfig (const juce::String& partId, const Ha
     if (part == nullptr)
         return false;
 
+    if (part->liveInput) return false;
     // The two roles are exclusive live: a plug-in instrument leaves (its identity and blob
     // stay in the document for the day the part turns back to software).
     if (! part->hardware && partHasInstrument (partId))
@@ -1195,8 +1258,11 @@ bool InstrumentRackHost::setPartMidiSource (const juce::String& partId, const ju
     auto* part = model.findPart (partId);
     if (part == nullptr)
         return false;
-    if (sourcePartId.isNotEmpty() && model.findPart (sourcePartId) == nullptr)
-        return false;
+    if (sourcePartId.isNotEmpty())
+    {
+        const auto* source = model.findPart (sourcePartId);
+        if (source == nullptr || source->liveInput) return false;
+    }
     if (model.midiRoutingWouldLoop (partId, sourcePartId))
         return false;
     if (sourcePartId.isNotEmpty())
@@ -1717,7 +1783,7 @@ bool InstrumentRackHost::setMidiRules (const juce::String& partId, const PartMid
 {
     auto* part = model.findPart (partId);
     auto* lp = findLive (partId);
-    if (part == nullptr || lp == nullptr)
+    if (part == nullptr || part->liveInput || lp == nullptr)
         return false;
 
     PartMidiRules clamped;
@@ -1971,7 +2037,7 @@ juce::Array<InstrumentRackHost::UnresolvedPart> InstrumentRackHost::loadModel (P
         createLiveNodes (part);
         // A hardware part's plug-in identity (if it ever had one) is dormant, not missing —
         // no instantiation is asked for while the part plays an external synth.
-        if (part.pluginCeId.isNotEmpty() && ! part.hardware)
+        if (part.pluginCeId.isNotEmpty() && ! part.hardware && ! part.liveInput)
             unresolved.add ({ part.partId, part.pluginCeId, part.pluginModulePath });
     }
 
@@ -2016,6 +2082,12 @@ void InstrumentRackHost::createLiveNodes (const RackPart& part)
 {
     LivePart lp;
 
+    if (part.liveInput)
+    {
+        auto trim = std::make_unique<GainPanProcessor> (true, nullptr, true);
+        trim->setVolumePan (juce::Decibels::decibelsToGain (part.inputTrimDb), 0.0f, true);
+        lp.inputTrimNode = graph.addNode (std::move (trim));
+    }
     auto filter = std::make_unique<PartMidiFilterProcessor>();
     lp.filter = filter.get();
     lp.filterNode = graph.addNode (std::move (filter));
@@ -2086,6 +2158,8 @@ void InstrumentRackHost::connectAudioToOutputPair (juce::AudioProcessorGraph::No
 
 void InstrumentRackHost::destroyAuxNodes (LivePart& lp)
 {
+    if (lp.inputTrimNode != nullptr)
+        graph.removeNode (lp.inputTrimNode->nodeID);
     for (auto& [returnId, node] : lp.sendNodes)
     {
         juce::ignoreUnused (returnId);
@@ -2220,24 +2294,51 @@ void InstrumentRackHost::syncAuxNodes()
     }
 }
 
+juce::AudioProcessorGraph::Node* InstrumentRackHost::insertNode (const EffectSlot& slot)
+{
+    const auto liveEffect = liveEffects.find (slot.effectId);
+    if (liveEffect != liveEffects.end() && liveEffect->second.node != nullptr)
+        return liveEffect->second.node.get();
+    if (!slot.failSilent || slot.bypassed) return nullptr;
+    auto& node = missingSilentInserts[slot.effectId];
+    if (node == nullptr)
+    {
+        auto silence = std::make_unique<GainPanProcessor>();
+        silence->setVolumePan (0.0f, 0.0f, false);
+        node = graph.addNode (std::move (silence));
+    }
+    return node.get();
+}
+
 void InstrumentRackHost::rewireAudio()
 {
     syncAuxNodes();
+    for (auto it = missingSilentInserts.begin(); it != missingSilentInserts.end();)
+    {
+        const auto* slot = model.findEffect (it->first);
+        const auto loaded = liveEffects.find (it->first);
+        if (slot && slot->failSilent && !slot->bypassed && (loaded == liveEffects.end() || loaded->second.node == nullptr))
+        { ++it; continue; }
+        graph.removeNode (it->second->nodeID);
+        it = missingSilentInserts.erase (it);
+    }
 
     // Every audio connection in this graph belongs to the one path this rebuilds (MIDI wires
     // ride the dedicated channel index), so drop-and-rebuild keeps the whole topology in one
     // readable place instead of tracking edits wire by wire.
+    std::set<juce::uint32> effectNodes;
+    for (const auto& [id, effect] : liveEffects)
+        if (effect.node != nullptr) effectNodes.insert (effect.node->nodeID.uid);
     for (const auto& connection : graph.getConnections())
-        if (connection.source.channelIndex != midiChannel)
+        if (connection.source.channelIndex != midiChannel || effectNodes.count (connection.destination.nodeID.uid))
             graph.removeConnection (connection, juce::AudioProcessorGraph::UpdateKind::none);
 
     // Master chain first, because everything downstream of the parts needs its head: part
     // gains, extra outs and return tails all sum there (or at the output while it is empty).
     juce::Array<juce::AudioProcessorGraph::Node*> masterNodes;
     for (const auto& slot : model.masterEffects)
-        if (const auto it = liveEffects.find (slot.effectId);
-            it != liveEffects.end() && it->second.node != nullptr)
-            masterNodes.add (it->second.node.get());
+        if (auto* node = insertNode (slot))
+            masterNodes.add (node);
 
     // The master chain runs into the Performance fader, and the fader is pair 0's output.
     // Parts routed to another pair skip both, which is what "multi-output" means to a DAW.
@@ -2258,9 +2359,8 @@ void InstrumentRackHost::rewireAudio()
 
         juce::Array<juce::AudioProcessorGraph::Node*> fx;
         for (const auto& slot : bus.effects)
-            if (const auto it = liveEffects.find (slot.effectId);
-                it != liveEffects.end() && it->second.node != nullptr)
-                fx.add (it->second.node.get());
+            if (auto* node = insertNode (slot))
+                fx.add (node);
 
         busHeads[bus.busId] = fx.isEmpty() ? levelNode : fx.getFirst();
         busTails[bus.busId] = levelNode;
@@ -2298,9 +2398,8 @@ void InstrumentRackHost::rewireAudio()
 
         juce::Array<juce::AudioProcessorGraph::Node*> fx;
         for (const auto& slot : chain.effects)
-            if (const auto it = liveEffects.find (slot.effectId);
-                it != liveEffects.end() && it->second.node != nullptr)
-                fx.add (it->second.node.get());
+            if (auto* node = insertNode (slot))
+                fx.add (node);
 
         returnHeads[chain.returnId] = fx.isEmpty() ? levelNode : fx.getFirst();
         for (int i = 0; i + 1 < fx.size(); ++i)
@@ -2338,11 +2437,11 @@ void InstrumentRackHost::rewireAudio()
             && ! model.midiRoutingWouldLoop (partId, part->midiSourcePartId))
             source = findLive (part->midiSourcePartId);
 
-        if (source != nullptr && source->filterNode != nullptr)
+        if (! part->liveInput && source != nullptr && source->filterNode != nullptr)
             graph.addConnection ({ { source->filterNode->nodeID, midiChannel },
                                    { lp.filterNode->nodeID, midiChannel } },
                                  juce::AudioProcessorGraph::UpdateKind::none);
-        else
+        else if (! part->liveInput)
             graph.addConnection ({ { engineNode->nodeID, midiChannel },
                                    { lp.filterNode->nodeID, midiChannel } },
                                  juce::AudioProcessorGraph::UpdateKind::none);
@@ -2361,9 +2460,14 @@ void InstrumentRackHost::rewireAudio()
 
         juce::Array<juce::AudioProcessorGraph::Node*> inserts;
         for (const auto& slot : part->effects)
-            if (const auto it = liveEffects.find (slot.effectId);
-                it != liveEffects.end() && it->second.node != nullptr)
-                inserts.add (it->second.node.get());
+            if (auto* node = insertNode (slot))
+                inserts.add (node);
+
+        if (part->liveInput && source != nullptr)
+            for (auto* insert : inserts)
+                if (insert->getProcessor()->acceptsMidi())
+                    graph.addConnection ({ { source->filterNode->nodeID, midiChannel }, { insert->nodeID, midiChannel } },
+                                         juce::AudioProcessorGraph::UpdateKind::none);
 
         auto* chainHead = inserts.isEmpty() ? lp.gainNode.get() : inserts.getFirst();
 
@@ -2375,13 +2479,15 @@ void InstrumentRackHost::rewireAudio()
             connectAudio (auditionNode.get(), chainHead);
 
         bool hasSource = previewingThisPart;
-        if (part->hardware)
+        if (part->hardware || part->liveInput)
         {
             if (part->audioReturnChannel >= 0
-                && part->audioReturnChannel < audioInNode->getProcessor()->getTotalNumOutputChannels())
+                && part->audioReturnChannel + (part->audioReturnStereo ? 1 : 0) < audioInNode->getProcessor()->getTotalNumOutputChannels())
             {
                 connectAudioPair (audioInNode.get(), part->audioReturnChannel,
-                                  part->audioReturnStereo, chainHead);
+                                  part->audioReturnStereo, lp.inputTrimNode != nullptr ? lp.inputTrimNode.get() : chainHead);
+                if (lp.inputTrimNode != nullptr)
+                    connectAudio (lp.inputTrimNode.get(), chainHead);
                 hasSource = true;
             }
         }

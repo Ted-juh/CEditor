@@ -9,7 +9,7 @@
   function availableParts(group = null) {
     const claimed = new Set(groups.filter(g => g.layerGroupId !== group?.layerGroupId)
       .flatMap(g => g.members.map(member => member.partId)));
-    return parts.filter(part => !part.midiSourcePartId && !claimed.has(part.partId)
+    return parts.filter(part => !part.liveInput && !part.midiSourcePartId && !claimed.has(part.partId)
       && !group?.members.some(member => member.partId === part.partId));
   }
 </script>

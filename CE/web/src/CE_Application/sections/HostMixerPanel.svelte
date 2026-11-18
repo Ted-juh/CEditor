@@ -12,7 +12,7 @@
    * else, because two representations of one fader is how mixes drift.
    */
   import {
-    hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setReturnLevel,
+    hostAudioDevices, hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setReturnLevel,
     setMasterLevel, setPartOutputPair,
     addBus, removeBus, renameBus, setBusLevel, setBusDestination, setPartDestination,
     busDestinationWouldLoop,
@@ -105,6 +105,15 @@
                 onclick={() => focusRackPart(part.partId, { followEditor: false })}>
           <HostPartIdentity {part} {index} stacked />
         </button>
+        {#if part.liveInput}
+          {#if $hostAudioDevices.roundTripMs >= 0}
+            <span>Round trip + inserts · {($hostAudioDevices.roundTripMs + part.latencyMs).toFixed(1)} ms</span>
+          {:else}
+            <span>Insert latency · {part.latencyMs.toFixed(1)} ms</span>
+          {/if}
+          <HostStereoMeter id={'@input:' + part.partId} label="Input before inserts" clipLabel="CLIP"
+            reading={$hostMeters.channels['@input:' + part.partId]} />
+        {/if}
         <div class="strip-upper">
         <span class="pan">
           <Knob value={part.pan} min={-1} max={1} reset={0} size={34} label={`Pan — ${stripTitle(part)}`}

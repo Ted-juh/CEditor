@@ -24,9 +24,9 @@
     undoHostEdit, redoHostEdit, jumpHostHistory,
     hostMidiActivity, hostSurface, hostScanLog, hostLastError, hostSaveNotice, hostAudioDevices, initInstrumentHostBridge,
     filterInstruments, filterEffects, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
-    addRackPart, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
+    addRackPart, addLiveInput, configureLiveInput, muteInputs, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
     setPartMixer, setPartMidiRules, hostPanic, openEditor, closeEditor, floatEditor, closeEditorWindow,
-    requestAudioDevices, setAudioDevice, setMidiInputEnabled, setMackieSection,
+    requestAudioDevices, setAudioDevice, measureRoundTrip, cancelRoundTrip, setMidiInputEnabled, setMackieSection,
     hostProject, hostBuild, requestHostProject, setHostProject, buildHostProduct, setTryAsPlayer,
     creatorCanBuild, installCreatorLicence, removeCreatorLicence,
     adoptLegacyData, declineLegacyData,
@@ -46,7 +46,7 @@
 
     saveUserPreset, saveRackToLibrary, saveChainToLibrary,
 
-    addEffect, removeEffect, moveEffect, setEffectBypassed, openEffectEditor,
+    addEffect, removeEffect, moveEffect, setEffectFailSilent, setEffectBypassed, openEffectEditor,
     reorderIndexForDrop, setPluginArtwork, clearPluginArtwork, customArtworkIds,
     hostParamDrag,
     addMacro, removeMacro, renameMacro, setMacroValue, addMacroTarget, removeMacroTarget, setMacroTargetOptions,
@@ -465,12 +465,12 @@
           || allEffects.some((e) => e.effectId === paramTargetId && e.hasProcessor));
     if (focusedPartId !== lastFocusedPartId || !targetStillExists) {
       lastFocusedPartId = focusedPartId;
-      paramTargetId = focusedTarget;
+      paramTargetId = (focusedPart?.liveInput && focusedPart.effects.find(e => e.hasProcessor)?.effectId) || focusedTarget;
     }
   });
   // The hardware config needs the MIDI-output list; enumeration stays on demand.
   $effect(() => {
-    if (focusedPart?.hardware) requestAudioDevices();
+    if (focusedPart?.hardware || focusedPart?.liveInput) requestAudioDevices();
   });
   // Re-request on target change AND when the returns roster changes — each return adds a
   // send address to every part's registry, and a stale list would hide it until a refocus.
@@ -563,7 +563,7 @@
   let dockTabs = $derived([
     { id: 'sounds', label: 'Sounds' },
     ...(focusedPart
-          ? [{ id: 'zone', label: 'Zone' }, { id: 'chain', label: 'Chain' }, { id: 'routing', label: 'Routing' }]
+          ? [...(focusedPart.liveInput ? [] : [{ id: 'zone', label: 'Zone' }]), { id: 'chain', label: 'Chain' }, { id: 'routing', label: 'Routing' }]
           : []),
     ...(paramTargetId ? [{ id: 'params', label: 'Params' }] : []),
     { id: 'rack', label: 'Rack' },
@@ -905,6 +905,9 @@
           <button type="button" class="panic" title="All notes off, every part" onclick={() => hostPanic()}>
             Panic
           </button>
+          {#if parts.some(part => part.liveInput)}
+            <button type="button" class="panic" onclick={muteInputs}>Mute inputs</button>
+          {/if}
         </div>
       </div>
     {:else}
@@ -971,7 +974,10 @@
       {#if $hostAudioDevices.deviceTypes.length}
         <label class="device-output">Driver
           <select value={$hostAudioDevices.deviceType} onchange={e => setAudioDevice({deviceType:e.currentTarget.value})}>
-            {#each $hostAudioDevices.deviceTypes as driver}<option value={driver}>{driver}</option>{/each}
+            {#each $hostAudioDevices.deviceTypes as driver}
+              <option value={driver}>{{'Windows Audio':'Shared', 'Windows Audio (Low Latency Mode)':'Low latency',
+                'Windows Audio (Exclusive Mode)':'This program only'}[driver] ?? driver}</option>
+            {/each}
           </select>
         </label>
       {/if}
@@ -1010,6 +1016,18 @@
         </label>
       {/if}
 
+      {#if $hostAudioDevices.availableInputs > 0 || $hostAudioDevices.probeActive}
+        <fieldset>
+          <legend>Round-trip latency</legend>
+          <span>Connect line output 1 to line input 1. Measuring plays a quiet click and briefly interrupts the rack.</span>
+          {#if $hostAudioDevices.probeActive}
+            <button type="button" onclick={cancelRoundTrip}>Cancel measurement</button>
+          {:else}
+            <button type="button" onclick={measureRoundTrip}>Measure round trip</button>
+          {/if}
+          <output>{$hostAudioDevices.probeStatus}{#if $hostAudioDevices.roundTripMs >= 0} · {$hostAudioDevices.roundTripMs.toFixed(2)} ms{/if}</output>
+        </fieldset>
+      {/if}
       <div class="device-midi">
         <span class="device-midi-title">MIDI inputs
           <!-- The "is it even plugged in" answer: the latest message from any enabled input,
@@ -1314,6 +1332,7 @@
           {/each}
         </span>
         <button type="button" onclick={() => addRackPart()} data-testid="host-add-part">+ Add part</button>
+        <button type="button" onclick={() => { addLiveInput(); dockTab = 'routing'; dockOpen = true; }}>+ Audio input</button>
       </div>
 
       {#if parts.length === 0}
@@ -1389,10 +1408,10 @@
                    onclick={e => selectRow(e, part.partId, true)} />
             <button type="button" class="part-main" onclick={e => selectRow(e, part.partId)}>
               <span class="part-name"><HostPartIdentity {part} index={partIndex} thumbnail={false} /></span>
-              <span class="part-vendor">{part.pluginVendor || (part.hardware ? part.midiOutputName : 'Ready for an instrument')}</span>
+              <span class="part-vendor">{part.pluginVendor || (part.liveInput ? 'Live audio input' : part.hardware ? part.midiOutputName : 'Ready for an instrument')}</span>
             </button>
             <span class="part-states" aria-label="Part state">
-              {#if lastRackNote}
+              {#if lastRackNote && !part.liveInput}
                 {@const reason = rackNoteStatus(part, lastRackNote, soloActive)}
                 <button type="button" class="ghost" onclick={() => {
                   focusRackPart(part.partId, { followEditor:false });
@@ -1495,6 +1514,7 @@
               </span>
             {/if}
             <div class="part-controls">
+            {#if !part.liveInput}
             <button type="button" class="toggle range-button"
                     class:on={$hostKeyboardMode.mode === 'range' && $hostKeyboardMode.partId === part.partId}
                     style={`--part-color:${partColor(partIndex)}`}
@@ -1504,6 +1524,7 @@
                                       ? showKeyboardPlay() : showPartRange(part.partId))}>
               {noteName(part.keyLow)}–{noteName(part.keyHigh)}
             </button>
+            {/if}
             <button type="button" class="toggle" class:on={part.enabled} title="Part enabled (off panics its notes)"
                     data-testid="part-active"
                     onclick={() => setPartMixer(part.partId, { enabled: !part.enabled })}>Active</button>
@@ -1941,6 +1962,12 @@
                           aria-label={`Move ${effect.pluginName} later in the chain`}
                           title="Move later in the chain"
                           onclick={() => moveEffect(effect.effectId, index + 1)}>▼</button>
+                  <label>On failure
+                    <select value={effect.failSilent ? 'silent' : 'dry'}
+                      onchange={e => setEffectFailSilent(effect.effectId, e.currentTarget.value === 'silent')}>
+                      <option value="dry">Pass dry</option><option value="silent">Silence</option>
+                    </select>
+                  </label>
                   <PropertyToggle compact label="Byp" value={effect.bypassed} ariaLabel={`Bypass ${effect.pluginName}`}
                                   onchange={(on) => setEffectBypassed(effect.effectId, on)} />
                   <button type="button" class="toggle" disabled={!effect.hasProcessor}
@@ -1983,7 +2010,7 @@
                         auditionOn={audition.enabled}
                         onToggleAudition={() => setPresetAudition({ enabled: !audition.enabled })} />
         {:else if dockTab === 'zone'}
-        {#if focusedPart}
+        {#if focusedPart && !focusedPart.liveInput}
           <HostZoneEditor part={focusedPart} activity={$hostMidiActivity}
                           others={$hostState.rack.parts.filter((p) => p.partId !== focusedPart.partId)
                                     .map((p) => ({ partId: p.partId, name: partTitle(p), keyLow: p.keyLow, keyHigh: p.keyHigh }))}
@@ -1992,6 +2019,10 @@
         {:else if dockTab === 'chain'}
         {#if focusedPart}
           <nav class="signal-chain" aria-label="Part signal chain">
+            {#if focusedPart.liveInput}
+              <div><small>Input</small><button type="button" onclick={() => dockTab = 'routing'}>{partTitle(focusedPart)}</button></div>
+              <div><small>Insert MIDI</small><button type="button" onclick={() => chainSection = 'midi'}>MIDI from</button></div>
+            {:else}
             <div><small>MIDI</small><div>
               {#each focusedPart.midiChain as slot (slot.slotId)}
                 <button type="button" class:on={chainSection === 'midi' && chainSlot === slot.slotId}
@@ -2005,6 +2036,7 @@
               <button type="button" class:on={chainSection === 'instrument'} onclick={() => chainSection = 'instrument'}>
                 {focusedPart.pluginName || (focusedPart.hardware ? 'Hardware' : 'Empty')}</button>
             </div></div>
+            {/if}
             <div><small>Audio</small><div>
               {#each focusedPart.effects as effect (effect.effectId)}
                 <button type="button" class:on={chainSection === 'audio' && effect.effectId === chainEffect}
@@ -2026,8 +2058,8 @@
             <label>MIDI from
               <select value={focusedPart.midiSourcePartId}
                       onchange={(e) => setPartMidiSource(focusedPart.partId, e.currentTarget.value)}>
-                <option value="">Keyboard</option>
-                {#each parts.filter((p) => p.partId !== focusedPart.partId) as source (source.partId)}
+                <option value="">{focusedPart.liveInput ? 'None' : 'Keyboard'}</option>
+                {#each parts.filter((p) => !p.liveInput && p.partId !== focusedPart.partId) as source (source.partId)}
                   <option value={source.partId}
                           disabled={midiSourceWouldLoop($hostState.rack, focusedPart.partId, source.partId)}>
                     {partTitle(source)}{midiSourceWouldLoop($hostState.rack, focusedPart.partId, source.partId) ? ' (would loop)' : ''}
@@ -2035,7 +2067,7 @@
                 {/each}
               </select>
             </label>
-            {#if focusedPart.midiSourcePartId}
+            {#if focusedPart.midiSourcePartId && !focusedPart.liveInput}
               <span class="dim">after that part's chain, then through this part's zone and chain</span>
             {/if}
           </div>
@@ -2044,7 +2076,7 @@
                rules rather than in a panel of their own. -->
           <!-- The part's MIDI inserts. What used to be a fixed row of note-shaping fields
                plus one arpeggiator is a chain you compose — see MidiChainPanel. -->
-          <MidiChainPanel part={focusedPart} bind:openSlotId={chainSlot} />
+          {#if !focusedPart.liveInput}<MidiChainPanel part={focusedPart} bind:openSlotId={chainSlot} />{/if}
           {:else if chainSection === 'audio'}
           {@render effectChain(focusedPart.effects, focusedPart.partId,
                                `Inserts — ${partTitle(focusedPart)}${latencySuffix(focusedPart.latencyMs)}`)}
@@ -2062,7 +2094,28 @@
           {/if}
         {/if}
         {:else if dockTab === 'routing'}
-        {#if focusedPart?.hardware}
+        {#if focusedPart?.liveInput}
+          <div class="zone-grid">
+            <label>Input channel
+              <select value={focusedPart.audioReturnChannel}
+                onchange={e => configureLiveInput(focusedPart.partId, {channel:Number(e.currentTarget.value)})}>
+                {#each Array.from({length: Math.max(focusedPart.audioReturnChannel + 1,
+                  ($hostAudioDevices.availableInputs || 1) - (focusedPart.audioReturnStereo ? 1 : 0))}, (_,i) => i) as ch}
+                  <option value={ch}>{focusedPart.audioReturnStereo ? `Inputs ${ch+1}/${ch+2}` : `Input ${ch+1}`}</option>
+                {/each}
+              </select>
+            </label>
+            <label><input type="checkbox" checked={focusedPart.audioReturnStereo}
+              disabled={!focusedPart.audioReturnStereo && focusedPart.audioReturnChannel + 2 > $hostAudioDevices.availableInputs}
+              onchange={e => configureLiveInput(focusedPart.partId, {stereo:e.currentTarget.checked})} /> Stereo pair</label>
+            <label>Input trim (dB)
+              <input type="number" min="-24" max="24" step="0.5" value={focusedPart.inputTrimDb}
+                onchange={e => configureLiveInput(focusedPart.partId, {trimDb:Number(e.currentTarget.value)})} />
+            </label>
+            <button type="button" class="toggle" class:on={focusedPart.mute}
+              onclick={() => setPartMixer(focusedPart.partId, {mute:!focusedPart.mute})}>{focusedPart.mute ? 'Unmute input' : 'Mute input'}</button>
+          </div>
+        {:else if focusedPart?.hardware}
           <!-- Hardware-instrument parts (Stage 5): the part reaches an external synth over
                MIDI and can return audio through the interface — same zones, fader, inserts
                and sends as any part. A gone port is a diagnostic, never silence. -->

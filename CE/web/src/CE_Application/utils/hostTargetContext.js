@@ -1,5 +1,8 @@
 export function hostPartTitle(part) {
   if (!part) return 'No part selected';
+  if (part.liveInput) return part.audioReturnStereo
+    ? `Inputs ${part.audioReturnChannel + 1}/${part.audioReturnChannel + 2}`
+    : `Input ${part.audioReturnChannel + 1}`;
   if (part.hardware) return `${part.midiOutputName || 'External hardware'} (HW)`;
   if (part.hasInstrument) return part.pluginName || 'Loaded instrument';
   if (part.unresolved) return `${part.pluginName || part.pluginCeId || 'Instrument'} (missing)`;

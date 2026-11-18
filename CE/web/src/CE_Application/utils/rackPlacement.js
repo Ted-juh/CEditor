@@ -1,6 +1,7 @@
 // The split key is the first note of the upper zone. Preserve every unrelated zone.
 export function rackPlacement(parts, key, category, layerId = '', flip = false) {
   if (!Number.isInteger(key) || key < 0 || key > 127) return null;
+  parts = parts.filter(part => !part.liveInput);
   const presetIsPad = /\bpads?\b/i.test(category);
   const presetIsBass = /\bbass\b/i.test(category);
   const covers = p => p.keyLow <= key && p.keyHigh >= key;

@@ -127,6 +127,7 @@ private:
 
 HostPluginProcessor::HostPluginProcessor()
     : juce::AudioProcessor (BusesProperties()
+          .withInput ("Live input", juce::AudioChannelSet::stereo(), false)
           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
           // Multi-output where justified (§18.9.3): a multi-timbral rack in a DAW wants its
           // parts on their own channels. The aux pairs are declared but disabled by default,
@@ -368,7 +369,7 @@ double HostPluginProcessor::getTailLengthSeconds() const
 
 void HostPluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    service->prepareRuntime (sampleRate, samplesPerBlock);
+    service->prepareRuntime (sampleRate, samplesPerBlock, getTotalNumInputChannels());
 
     // A bounce is prepared like anything else, and isNonRealtime() is the only place a host
     // says which kind of run this is — so the offline decision is made here, once per run,
@@ -390,7 +391,8 @@ void HostPluginProcessor::releaseResources()
 
 bool HostPluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    if (! layouts.getMainInputChannelSet().isDisabled())
+    const auto input = layouts.getMainInputChannelSet();
+    if (! input.isDisabled() && input != juce::AudioChannelSet::mono() && input != juce::AudioChannelSet::stereo())
         return false;
 
     // Every enabled output bus is a stereo pair; disabled aux buses are how a plain stereo

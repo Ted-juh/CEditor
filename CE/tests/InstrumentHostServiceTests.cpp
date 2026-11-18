@@ -13990,6 +13990,85 @@ void testSavedLibraryAndLoadResults()
 
 }
 
+void testLiveInputPart()
+{
+    for (int delay : { 7, 64, 1733 })
+    {
+        ceditor::host::AudioLoopbackProbe probe;
+        probe.reset (48000);
+        std::vector<float> cable ((size_t) delay);
+        for (int i = 0; i < delay + 1024; ++i)
+        {
+            const float input = -0.5f * cable[(size_t) i % cable.size()];
+            probe.process (&input, &cable[(size_t) i % cable.size()], 1);
+        }
+        check (probe.samples() == delay, "measures a polarity-reversed cable delayed by " + juce::String (delay) + " samples");
+    }
+    ceditor::host::AudioLoopbackProbe silent;
+    silent.reset (44100);
+    for (int i = 0; i < 70000; ++i)
+    {
+        float click;
+        const float noise = i % 311 == 0 ? 0.2f : 0.0f;
+        silent.process (&noise, &click, 1);
+    }
+    check (silent.samples() == silent.noSignal, "unrelated impulses cannot produce a round-trip measurement");
+    const auto dir = freshDataDir ("live-input-part");
+    seedTwoSynthCatalog (dir);
+    Harness h (dir);
+    h.cmd ("getState");
+    h.cmd ("addLiveInput");
+    const auto id = h.firstPartId();
+    const auto& model = h.service->getRackHost().getPerformance();
+    check (model.parts.size() == 1 && model.parts[0].liveInput && model.parts[0].mute
+           && model.parts[0].midiChain.isEmpty(), "input starts muted without a MIDI chain");
+    h.service->prepareRuntime (48000.0, 256, 4);
+    h.cmd ("configureLiveInput", { { "partId", id }, { "channel", 2 }, { "trimDb", -6.0 } });
+    const auto render = [&] {
+        juce::AudioBuffer<float> io (4, 256);
+        juce::MidiBuffer midi;
+        for (int i = 0; i < 4; ++i)
+        {
+            io.clear();
+            juce::FloatVectorOperations::fill (io.getWritePointer (2), 0.5f, 256);
+            juce::FloatVectorOperations::fill (io.getWritePointer (3), 0.25f, 256);
+            h.service->getGraph().processBlock (io, midi);
+        }
+        return std::pair { io.getMagnitude (0, 0, 256), io.getMagnitude (1, 0, 256) };
+    };
+    check (render().first == 0.0f, "muted live input cannot reach master");
+    bool meter = false;
+    h.service->drainParameterEvents();
+    if (const auto* packet = h.emits.last ("instrumentHostMeters"))
+        if (const auto* channels = (*packet)["channels"].getArray())
+            for (const auto& reading : *channels)
+                if (reading["id"].toString() == "@input:" + id && std::abs ((double) reading["left"] - 0.5) < 0.01)
+                    meter = true;
+    check (meter, "input meter reads interface level before trim and mute");
+    h.cmd ("setPartMixer", { { "partId", id }, { "mute", false } });
+    auto [left, right] = render();
+    check (std::abs (left - 0.25f) < 0.01f && left == right, "trimmed mono input feeds both sides");
+    h.cmd ("configureLiveInput", { { "partId", id }, { "stereo", true } });
+    h.cmd ("addEffect", { { "chainId", id }, { "ceId", "VST3-nice-reverb" } });
+    auto stereo = render();
+    check (std::abs (stereo.first - 0.125f) < 0.01f && std::abs (stereo.second - 0.0625f) < 0.01f,
+           "stereo input passes through its own insert");
+    h.cmd ("setStageLock", { { "enabled", true } });
+    h.cmd ("muteInputs");
+    check (model.parts[0].mute && render().first == 0.0f, "Mute inputs reaches audio under Stage Lock");
+    h.cmd ("setPartMixer", { { "partId", id }, { "mute", false } });
+    check (!model.parts[0].mute, "input was live before closing");
+    h.service.reset();
+    {
+        Harness reopened (dir);
+        reopened.cmd ("getState");
+        const auto& restored = reopened.service->getRackHost().getPerformance();
+        check (restored.parts.size() == 1 && restored.parts[0].liveInput && restored.parts[0].mute
+               && restored.parts[0].audioReturnChannel == 2 && restored.parts[0].audioReturnStereo
+               && restored.parts[0].inputTrimDb == -6.0f, "show reopens input muted and keeps its route and trim");
+    }
+}
+
 void testBuildEditHistory()
 {
     std::cout << "\nBuild edit history" << std::endl;
@@ -16819,6 +16898,7 @@ int main (int argc, char* argv[])
 
     std::cout << "InstrumentHostService tests" << std::endl;
 
+    if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
     if (std::getenv("HOSTAGE_TEST_EDIT_HISTORY")) { testBuildEditHistory(); return failures ? 1 : 0; }
     testCtrl49GraphicEQ();
     testCtrl49GroupNavigation();
@@ -16915,6 +16995,7 @@ int main (int argc, char* argv[])
     testLibrarySaveFeedback();
     testLibraryAcrossInstances();
     testUnreadableLibraryIsNotOverwritten();
+    testLiveInputPart();
     testBuildEditHistory();
     testLibraryConsumers();
     testLibrary();

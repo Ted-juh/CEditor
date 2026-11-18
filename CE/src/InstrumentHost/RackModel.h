@@ -48,6 +48,7 @@ struct EffectSlot
         reads as "unchecked", never as "damaged". */
     juce::String stateBlobHash;
     bool bypassed = false;
+    bool failSilent = false;
 };
 
 // A shared return chain (Stage 5): every part can tap its post-fader signal into it by send
@@ -178,6 +179,8 @@ struct RackPart
     // one rule for what arrives, whichever way it arrived. Loops are refused at the model.
     juce::String midiSourcePartId;
 
+    bool liveInput = false;
+    float inputTrimDb = 0.0f;
     bool hardware = false;
     juce::String midiOutputId;
     juce::String midiOutputName;
@@ -697,6 +700,7 @@ struct Performance
     /** Reorders presentation only — identities never move with the index. */
     bool movePart (const juce::String& partId, int newIndex);
 
+    juce::String focusedMidiPart() const;
     RackPart* findPart (const juce::String& partId);
     const RackPart* findPart (const juce::String& partId) const;
     int indexOfPart (const juce::String& partId) const;

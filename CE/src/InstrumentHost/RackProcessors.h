@@ -349,11 +349,11 @@ private:
 class GainPanProcessor final : public juce::AudioProcessor
 {
 public:
-    explicit GainPanProcessor (bool meterOutput = false, SoundcheckMeter* soundcheckOutput = nullptr)
+    explicit GainPanProcessor (bool meterOutput = false, SoundcheckMeter* soundcheckOutput = nullptr, bool meterBeforeTrim = false)
         : juce::AudioProcessor (BusesProperties()
                                     .withInput ("In", juce::AudioChannelSet::stereo(), true)
                                     .withOutput ("Out", juce::AudioChannelSet::stereo(), true)),
-          meterEnabled (meterOutput), soundcheck (soundcheckOutput)
+          meterEnabled (meterOutput), meterInput (meterBeforeTrim), soundcheck (soundcheckOutput)
     {
     }
 
@@ -391,6 +391,7 @@ public:
 
     void processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override
     {
+        if (meterInput) meter.capture (audio);
         if (eqActive) eq.process (audio);
         const auto numSamples = audio.getNumSamples();
         const auto layerGain = layerRouter != nullptr ? layerRouter->gainForPart (partIndex) : 1.0f;
@@ -404,7 +405,7 @@ public:
 
         currentLeft  = newLeft;
         currentRight = newRight;
-        if (meterEnabled) meter.capture (audio);
+        if (meterEnabled && ! meterInput) meter.capture (audio);
         if (soundcheck != nullptr) soundcheck->capture (audio, measurementRate);
     }
 
@@ -430,7 +431,7 @@ private:
 
     std::atomic<bool> eqActive { false };
     MasterEqDSP eq;
-    const bool meterEnabled;
+    const bool meterEnabled, meterInput;
     StereoPeakMeter meter;
     SoundcheckMeter* soundcheck = nullptr;
     double measurementRate = 0;

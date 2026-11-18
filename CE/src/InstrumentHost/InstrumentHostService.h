@@ -20,6 +20,7 @@
 #include "PluginScannerCoordinator.h"
 #include "InstrumentRackHost.h"
 #include "HostEditHistory.h"
+#include "AudioLoopbackProbe.h"
 #include "MidiPickup.h"
 #include "MackieControl.h"
 #include "SetlistSoundcheck.h"
@@ -2161,6 +2162,16 @@ private:
     // detaches the callbacks before the graph they drive goes down.
     juce::AudioDeviceManager deviceManager;
     juce::AudioProcessorPlayer player;
+    AudioLoopbackProbe loopbackProbe;
+    std::optional<juce::AudioDeviceManager::AudioDeviceSetup> beforeProbe;
+    double probeRate = 0.0;
+    double probeDeadline = 0.0;
+    double roundTripMs = -1.0;
+    juce::String probeStatus;
+    juce::String audioTimingKey() const;
+    std::map<juce::String, double> measuredRoundTrips;
+    void startLoopbackProbe();
+    void finishLoopbackProbe (bool cancelled);
 
     /** Forwards incoming MIDI to noteMidiActivity beside the player's own callback — an
         observer, not a second consumer: nothing here reaches the graph. */

@@ -150,6 +150,12 @@ void testDryAndSilentFallback()
     check (midi.getNumEvents() == 0,
            "an empty preceding effect block does not invent fallback MIDI");
 
+    effect.setFailSilent (true);
+    auto third = audioBlock (0.5f);
+    effect.process (third, midi, noOutput, signal);
+    check (third.getMagnitude (0, 0, third.getNumSamples()) == 0.0f,
+           "a late worker honours a fail-silent insert before its failure threshold");
+
     Fixture midiEffectFixture;
     PluginWorkerBlockBridge midiEffect (
         midiEffectFixture.plane, true, PluginWorkerBlockBridge::ChannelCounts { 0, 0 }, 3);

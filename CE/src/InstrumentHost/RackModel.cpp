@@ -161,6 +161,7 @@ static juce::var effectsToVar (const juce::Array<EffectSlot>& effects)
         e->setProperty ("pluginVendor",     slot.pluginVendor);
         e->setProperty ("stateBlob",        slot.stateBlobBase64);
         e->setProperty ("stateBlobHash",    SessionRecovery::hashState (slot.stateBlobBase64));
+        e->setProperty ("failSilent", slot.failSilent);
         e->setProperty ("bypassed",         slot.bypassed);
         out.add (juce::var (e));
     }
@@ -188,6 +189,7 @@ static bool effectsFromVar (const juce::var& stored, juce::Array<EffectSlot>& ou
         slot.pluginVendor     = e.getProperty ("pluginVendor", {}).toString();
         slot.stateBlobBase64  = e.getProperty ("stateBlob", {}).toString();
         slot.stateBlobHash    = e.getProperty ("stateBlobHash", {}).toString();
+        slot.failSilent = (bool) e.getProperty ("failSilent", false);
         slot.bypassed         = (bool) e.getProperty ("bypassed", false);
         out.add (std::move (slot));
     }
@@ -327,6 +329,15 @@ bool Performance::movePart (const juce::String& partId, int newIndex)
 
     parts.move (index, juce::jlimit (0, parts.size() - 1, newIndex));
     return true;
+}
+
+juce::String Performance::focusedMidiPart() const
+{
+    const auto* focused = findPart (focusedPartId);
+    if (focused != nullptr && ! focused->liveInput) return focusedPartId;
+    for (const auto& part : parts)
+        if (! part.liveInput) return part.partId;
+    return {};
 }
 
 RackPart* Performance::findPart (const juce::String& partId)
@@ -684,7 +695,14 @@ juce::var Performance::toVar() const
             p->setProperty ("extraOuts", outVars);
         }
 
-        if (part.hardware)
+        if (part.liveInput)
+        {
+            p->setProperty ("kind", "input");
+            p->setProperty ("audioReturnChannel", part.audioReturnChannel);
+            p->setProperty ("audioReturnStereo", part.audioReturnStereo);
+            p->setProperty ("inputTrimDb", part.inputTrimDb);
+        }
+        else if (part.hardware)
         {
             p->setProperty ("hardware",           true);
             p->setProperty ("midiOutputId",       part.midiOutputId);
@@ -1296,7 +1314,15 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
                     part.extraOuts.add (extra);
             }
 
-        if ((bool) p.getProperty ("hardware", false))
+        if (p.getProperty ("kind", {}).toString() == "input")
+        {
+            part.liveInput = true;
+            part.audioReturnStereo = (bool) p.getProperty ("audioReturnStereo", false);
+            part.audioReturnChannel = intOf (p, "audioReturnChannel", 0, 0, part.audioReturnStereo ? 62 : 63);
+            part.inputTrimDb = floatOf (p, "inputTrimDb", 0.0f, -24.0f, 24.0f);
+            part.midiChain.clear();
+        }
+        else if ((bool) p.getProperty ("hardware", false))
         {
             part.hardware           = true;
             part.midiOutputId       = p.getProperty ("midiOutputId", {}).toString();
@@ -1363,6 +1389,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
                     if (member.partId.isEmpty() || candidatePartIds.contains (member.partId)
                         || claimedPartIds.contains (member.partId)
                         || parsed.findPart (member.partId) == nullptr
+                        || parsed.findPart (member.partId)->liveInput
                         || parsed.findPart (member.partId)->midiSourcePartId.isNotEmpty())
                         continue;
 

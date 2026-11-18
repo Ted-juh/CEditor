@@ -952,3 +952,12 @@ go, and the others leave it alone.
   even when the standalone is made for a USB stick.
 - **Not yet tested on real hardware**: the MIDI and the CTRL49 stage pages have been checked in
   software.
+
+
+## Live audio inputs
+
+In Rack, choose **+ Audio input**. In its **Routing** tab, choose the interface channel, select **Stereo pair** for two adjacent channels, and set input trim. The Mixer input meter shows the level arriving at the interface even while the part is muted. CLIP lights at 0 dBFS. Check this meter before unmuting. Input parts open muted whenever a show is recalled.
+
+Add processors in **Chain → Audio**. For a vocoder or other effect that accepts notes, choose its driving part in **Chain → Insert MIDI → MIDI from**. Each insert offers **On failure**. **Pass dry** keeps the incoming sound audible. **Silence** is useful for an amp simulator whose unprocessed guitar signal should stay out of the PA. **Mute inputs** beside Panic silences all live inputs together, including in Stage.
+
+To measure the interface's round trip, connect line output 1 to line input 1 with a cable and disable hardware direct monitoring on that return. Open **Audio & MIDI → Measure round trip**. HoSTage briefly suspends rack playback, sends a quiet coded click, measures its return, and resumes playback. A successful reading belongs to the particular driver, input, output, sample rate and buffer size.

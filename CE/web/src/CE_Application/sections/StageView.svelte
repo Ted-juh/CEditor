@@ -11,7 +11,7 @@
   let { skin = 0 } = $props();
   import { onDestroy, onMount } from 'svelte';
   import {
-    hostState, hostSurface, hostMidiActivity, hostLastError, hostPanic,
+    hostState, hostSurface, hostMidiActivity, hostLastError, hostPanic, muteInputs,
     hostSurfaceLayout, hostAudioDevices, requestSurfaceLayout, requestAudioDevices,
     setlistPrev, setlistNext, setlistGo, transportPlay, transportStop, launchScene, resetSetlistClock,
   } from '../stores/instrumentHost.js';
@@ -230,6 +230,9 @@
     <span class="stage-lock" class:pending={!$hostState.stageLocked}>
       {$hostState.stageLocked ? 'STAGE LOCKED' : 'LOCKING…'}
     </span>
+    {#if $hostState.rack.parts.some(part => part.liveInput)}
+      <button type="button" class="ctl stage-panic" onclick={muteInputs}>Mute inputs</button>
+    {/if}
     <button type="button" class="ctl stage-panic" class:hint={panicHint} class:fired={panicFired} data-testid="stage-panic"
             onclick={firePanic} title="All notes off, every part, once. On the keyboard: hold P.">
       {panicFired ? 'ALL OFF' : 'PANIC'}</button>

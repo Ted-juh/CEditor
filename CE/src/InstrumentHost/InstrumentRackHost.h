@@ -83,6 +83,8 @@ public:
     // -- rack structure -----------------------------------------------------------------
     const Performance& getPerformance() const             { return model; }
     juce::String addPart();
+    juce::String addLiveInput();
+    bool configureLiveInput (const juce::String& partId, int channel, bool stereo, float trimDb);
     bool removePart (const juce::String& partId);
     juce::String duplicatePart (RackPart copy);
     bool movePart (const juce::String& partId, int newIndex);
@@ -104,6 +106,7 @@ public:
     bool removeEffectSlot (const juce::String& effectId);
     /** Reorders within its own chain; identities and nodes stay put. */
     bool moveEffectSlot (const juce::String& effectId, int newIndex);
+    bool setEffectFailSilent (const juce::String& effectId, bool silent);
     bool setEffectBypassed (const juce::String& effectId, bool bypassed);
     /** Writes an effect's identity and state blob into the slot's DOCUMENT only; the slot's
         load transaction then restores the primed blob on commit. */
@@ -440,6 +443,7 @@ private:
         juce::AudioProcessorGraph::Node::Ptr gainNode;
         juce::AudioProcessorGraph::Node::Ptr instrumentNode;   // may be null
         juce::AudioProcessorGraph::Node::Ptr midiSendNode;     // hardware parts only
+        juce::AudioProcessorGraph::Node::Ptr inputTrimNode;
         PartMidiFilterProcessor* filter = nullptr;             // owned by filterNode
         GainPanProcessor* gain = nullptr;                      // owned by gainNode
         MidiSendProcessor* midiSend = nullptr;                 // owned by midiSendNode
@@ -491,6 +495,8 @@ private:
     perf::PerformanceEngine engine;
     LayerRouter layerRouter;
     std::map<juce::String, LivePart> live;
+    std::map<juce::String, juce::AudioProcessorGraph::Node::Ptr> missingSilentInserts;
+    juce::AudioProcessorGraph::Node* insertNode (const EffectSlot& slot);
     std::map<juce::String, LiveEffect> liveEffects;   // keyed by effectId, every chain kind
     std::map<juce::String, juce::AudioProcessorGraph::Node::Ptr> returnLevelNodes;   // per returnId
     std::map<juce::String, juce::AudioProcessorGraph::Node::Ptr> busLevelNodes;   // per busId — a group bus's fader

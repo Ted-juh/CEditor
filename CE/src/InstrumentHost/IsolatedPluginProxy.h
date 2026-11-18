@@ -65,6 +65,7 @@ public:
 
     /** Called by the rack guard on its controlling thread after the audio thread reports a
         failure. This also releases a worker that is hung inside vendor code when retries are off. */
+    void setFailSilent (bool silent) noexcept override;
     double workerLoadPercent() const noexcept override;
     bool workerIsRunning() const noexcept override;
     void terminateWorker() noexcept override;

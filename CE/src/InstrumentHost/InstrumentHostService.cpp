@@ -208,10 +208,10 @@ namespace
     juce::String editLabel (const juce::String& cmd)
     {
         static const juce::StringArray edits {
-            "addPart", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
+            "addPart", "addLiveInput", "configureLiveInput", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
             "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "addControlPage", "removeControlPage",
             "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
-            "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "removeEffect", "moveEffect", "setEffectBypassed",
+            "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
             "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
             "setLayerMember", "addMacro", "removeMacro", "renameMacro", "addMacroTarget",
             "removeMacroTarget", "setMacroTargetOptions", "addModulationRoute", "setModulationRoute", "removeModulationRoute",
@@ -1110,6 +1110,43 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "addLiveInput")
+    {
+        const auto id = rack.addLiveInput();
+        rack.focusPart (id);
+        restartAudioIfNeeded();
+        savePerformance();
+        emitState();
+        return;
+    }
+
+    if (cmd == "configureLiveInput")
+    {
+        const auto id = payload.getProperty ("partId", {}).toString();
+        const auto* part = rack.getPerformance().findPart (id);
+        if (part == nullptr || ! rack.configureLiveInput (id,
+                (int) payload.getProperty ("channel", part->audioReturnChannel),
+                (bool) payload.getProperty ("stereo", part->audioReturnStereo),
+                (float) (double) payload.getProperty ("trimDb", part->inputTrimDb)))
+        {
+            emitError ("Choose a valid audio input channel and trim.");
+            return;
+        }
+        restartAudioIfNeeded();
+        schedulePerformanceSave();
+        emitState();
+        return;
+    }
+
+    if (cmd == "muteInputs")
+    {
+        for (const auto& part : rack.getPerformance().parts)
+            if (part.liveInput) rack.setMute (part.partId, true);
+        schedulePerformanceSave();
+        emitState();
+        return;
+    }
+
     if (cmd == "addPart")
     {
         rack.addPart();
@@ -1303,8 +1340,14 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "measureRoundTrip") { startLoopbackProbe(); return; }
+    if (cmd == "cancelRoundTrip") { finishLoopbackProbe (true); return; }
+
     if (cmd == "setAudioDevice")
     {
+        if (beforeProbe) finishLoopbackProbe (true);
+        probeStatus.clear();
+        roundTripMs = -1.0;
         const auto previousType = deviceManager.getCurrentAudioDeviceType();
         const auto previous = deviceManager.getAudioDeviceSetup();
         const auto requestedType = payload["deviceType"].toString();
@@ -2801,6 +2844,15 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "setEffectFailSilent")
+    {
+        if (! rack.setEffectFailSilent (payload["effectId"].toString(), (bool) payload["silent"]))
+        { emitError ("Unknown insert."); return; }
+        schedulePerformanceSave();
+        emitState();
+        return;
+    }
+
     if (cmd == "setEffectBypassed")
     {
         if (! rack.setEffectBypassed (payload.getProperty ("effectId", {}).toString(),
@@ -2854,7 +2906,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                                                               const juce::String& exceptGroupId)
         {
             const auto* part = performance.findPart (partId);
-            return part != nullptr && part->midiSourcePartId.isEmpty()
+            return part != nullptr && ! part->liveInput && part->midiSourcePartId.isEmpty()
                    && ! partClaimed (partId, exceptGroupId);
         };
 
@@ -4318,7 +4370,11 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (fields->hasProperty ("deviceProfileId"))    config.deviceProfileId    = payload["deviceProfileId"].toString();
         }
 
-        rack.setHardwareConfig (partId, config);
+        if (! rack.setHardwareConfig (partId, config))
+        {
+            emitError ("Add an instrument part to configure external MIDI hardware.");
+            return;
+        }
         openHardwareMidi (partId);
         restartAudioIfNeeded();
         savePerformance();
@@ -4927,7 +4983,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         perf::Lane lane;
         lane.laneId = juce::Uuid().toDashedString();
         lane.name = "Notes";
-        lane.targetPartId = performance.focusedPartId;
+        lane.targetPartId = performance.focusedMidiPart();
         lane.resizeSteps();
         pattern.lanes.add (std::move (lane));
 
@@ -5099,7 +5155,10 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (lane.name.isEmpty())
                 lane.name = juce::String (perf::laneTypeName (lane.type)).substring (0, 1).toUpperCase()
                               + juce::String (perf::laneTypeName (lane.type)).substring (1);
-            lane.targetPartId = payload.getProperty ("targetPartId", performance.focusedPartId).toString();
+            lane.targetPartId = payload.getProperty ("targetPartId", performance.focusedMidiPart()).toString();
+            if (const auto* target = performance.findPart (lane.targetPartId);
+                target != nullptr && target->liveInput && lane.type != perf::LaneType::parameter)
+            { emitError ("Choose an instrument for this lane."); return; }
             lane.resizeSteps();
             pattern->lanes.add (std::move (lane));
         }
@@ -5154,7 +5213,14 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                 if (fields != nullptr)
                 {
                     if (fields->hasProperty ("name"))         lane->name = payload["name"].toString();
-                    if (fields->hasProperty ("targetPartId")) lane->targetPartId = payload["targetPartId"].toString();
+                    if (fields->hasProperty ("targetPartId"))
+                    {
+                        const auto targetId = payload["targetPartId"].toString();
+                        if (const auto* target = performance.findPart (targetId);
+                            target != nullptr && target->liveInput && lane->type != perf::LaneType::parameter)
+                        { emitError ("Choose an instrument for this lane."); return; }
+                        lane->targetPartId = targetId;
+                    }
                     if (fields->hasProperty ("channel"))      lane->channel = juce::jlimit (1, 16, (int) payload["channel"]);
                     if (fields->hasProperty ("ccNumber"))     lane->ccNumber = juce::jlimit (0, 127, (int) payload["ccNumber"]);
                     if (fields->hasProperty ("drumNote"))     lane->drumNote = juce::jlimit (0, 127, (int) payload["drumNote"]);
@@ -8906,6 +8972,9 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
     gestureStartPhasePpq = 0.0;
     gesturePoints.clear();
 
+    if (! restoringEditHistory)
+        for (auto& part : performance.parts)
+            if (part.liveInput) part.mute = true;
     for (const auto& unresolved : rack.loadModel (std::move (performance)))
         if (! restoringEditHistory || ! historyUnloadedParts.contains (unresolved.partId))
             requestInstrument (unresolved.partId, unresolved.ceId);
@@ -9014,7 +9083,9 @@ void InstrumentHostService::requestInstrument (const juce::String& partId, const
         const ModuleRecord* module = nullptr;
         const auto* record = findClass (ceId, &module);
 
-        if (record == nullptr || module == nullptr)
+        if (const auto* part = rack.getPerformance().findPart (partId); part != nullptr && part->liveInput)
+            refusal = "Add effects to the live input, or load the instrument into an instrument part.";
+        else if (record == nullptr || module == nullptr)
         {
             refusal = "Instrument not in the catalogue: " + ceId;
         }
@@ -9559,12 +9630,10 @@ void InstrumentHostService::hideEditor (const juce::String& targetId)
 
 int InstrumentHostService::neededInputChannels() const
 {
-    // Only a hardware part's configured audio return asks for device inputs — an editor
-    // session with no hardware parts opens no input device (and trips no OS microphone
-    // permission it has no use for).
+    // Open the channels needed by input parts and managed hardware returns.
     int needed = 0;
     for (const auto& part : rack.getPerformance().parts)
-        if (part.hardware && part.audioReturnChannel >= 0)
+        if ((part.hardware || part.liveInput) && part.audioReturnChannel >= 0)
             needed = juce::jmax (needed, part.audioReturnChannel
                                            + (part.audioReturnStereo ? 2 : 1));
     return needed;
@@ -9613,6 +9682,13 @@ void InstrumentHostService::saveAudioPreferences()
 
 void InstrumentHostService::startAudio()
 {
+    if (options.dataDirectory != juce::File())
+        if (auto timings = juce::parseXML (options.dataDirectory.getChildFile ("audio-timing.xml")))
+            for (const auto* row : timings->getChildWithTagNameIterator ("RoundTrip"))
+            {
+                const auto value = row->getDoubleAttribute ("ms", -1.0);
+                if (value >= 0 && value <= 1500.0) measuredRoundTrips[row->getStringAttribute ("setup")] = value;
+            }
     const auto file = options.dataDirectory.getChildFile ("audio-devices.xml");
     auto settings = options.dataDirectory != juce::File() && file.existsAsFile()
                   ? juce::parseXML (file) : nullptr;
@@ -9629,7 +9705,15 @@ void InstrumentHostService::startAudio()
            #endif
             settings->removeChildElement (midi, true);
         }
-    const auto error = deviceManager.initialise (neededInputChannels(), 2, settings.get(), true);
+    const auto inputCount = neededInputChannels();
+    if (settings && inputCount > 0)
+    {
+        juce::BigInteger channels;
+        channels.parseString (settings->getStringAttribute ("audioDeviceInChans"), 2);
+        channels.setRange (0, inputCount, true);
+        settings->setAttribute ("audioDeviceInChans", channels.toString (2));
+    }
+    const auto error = deviceManager.initialise (inputCount, 2, settings.get(), true);
 
     // The graph must know the real device shape before the wiring against the input node is
     // rebuilt — prepare runs the rewire.
@@ -9670,6 +9754,95 @@ void InstrumentHostService::restartAudioIfNeeded()
         stopAudio();
         startAudio();
     }
+}
+
+juce::String InstrumentHostService::audioTimingKey() const
+{
+    auto* device = deviceManager.getCurrentAudioDevice();
+    if (device == nullptr) return {};
+    const auto setup = deviceManager.getAudioDeviceSetup();
+    juce::Array<juce::var> key { deviceManager.getCurrentAudioDeviceType(), setup.inputDeviceName,
+        setup.outputDeviceName, device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples() };
+    return juce::JSON::toString (juce::var (key), true);
+}
+
+void InstrumentHostService::startLoopbackProbe()
+{
+    if (beforeProbe) return;
+    auto* device = deviceManager.getCurrentAudioDevice();
+    if (! audioRunning || device == nullptr || device->getInputChannelNames().isEmpty())
+    {
+        emitError ("Select an audio interface with an input and an output first.");
+        return;
+    }
+    beforeProbe = deviceManager.getAudioDeviceSetup();
+    auto setup = *beforeProbe;
+    if (setup.inputDeviceName.isEmpty())
+    {
+        auto* type = deviceManager.getCurrentDeviceTypeObject();
+        if (type != nullptr && ! type->hasSeparateInputsAndOutputs())
+            setup.inputDeviceName = setup.outputDeviceName;
+        else
+        {
+            beforeProbe.reset();
+            emitError ("Select a line input in Audio & MIDI first.");
+            return;
+        }
+    }
+    setup.useDefaultInputChannels = setup.useDefaultOutputChannels = false;
+    setup.inputChannels.setBit (0);
+    setup.outputChannels.setBit (0);
+    rack.panicAll();
+    deviceManager.removeAudioCallback (&player);
+    const auto error = deviceManager.setAudioDeviceSetup (setup, false);
+    device = deviceManager.getCurrentAudioDevice();
+    if (error.isNotEmpty() || device == nullptr)
+    {
+        finishLoopbackProbe (true);
+        emitError (error.isNotEmpty() ? error : "The loopback ports could not be opened.");
+        return;
+    }
+    probeRate = device->getCurrentSampleRate();
+    roundTripMs = -1.0;
+    probeStatus = "Listening on input 1";
+    loopbackProbe.reset (probeRate);
+    probeDeadline = juce::Time::getMillisecondCounterHiRes() + 3500.0;
+    deviceManager.addAudioCallback (&loopbackProbe);
+    emitAudioDevices();
+}
+
+void InstrumentHostService::finishLoopbackProbe (bool cancelled)
+{
+    if (! beforeProbe) return;
+    const auto samples = loopbackProbe.samples();
+    deviceManager.removeAudioCallback (&loopbackProbe);
+    probeStatus = cancelled ? "Cancelled" : samples >= 0 ? "Measured"
+        : samples == AudioLoopbackProbe::deviceStopped ? "Audio interface stopped"
+        : "No return detected. Check the cable and interface gain.";
+    roundTripMs = ! cancelled && samples >= 0 && probeRate > 0 ? 1000.0 * samples / probeRate : -1.0;
+    const auto previous = *beforeProbe;
+    beforeProbe.reset();
+    const auto error = deviceManager.setAudioDeviceSetup (previous, false);
+    deviceManager.addAudioCallback (&player);
+    if (error.isNotEmpty()) emitError ("Restoring audio after measurement: " + error);
+    else if (roundTripMs >= 0 && deviceManager.getCurrentAudioDevice() != nullptr)
+    {
+        measuredRoundTrips[audioTimingKey()] = roundTripMs;
+        if (options.dataDirectory != juce::File())
+        {
+            juce::XmlElement times ("Timing");
+            for (const auto& [key, value] : measuredRoundTrips)
+            {
+                auto* row = times.createNewChildElement ("RoundTrip");
+                row->setAttribute ("setup", key);
+                row->setAttribute ("ms", value);
+            }
+            options.dataDirectory.createDirectory();
+            if (! writeTextAtomically (options.dataDirectory.getChildFile ("audio-timing.xml"), times.toString()))
+                emitError ("Could not save the measured round-trip latency.");
+        }
+    }
+    emitAudioDevices();
 }
 
 void InstrumentHostService::emitAudioDevices()
@@ -9715,6 +9888,11 @@ void InstrumentHostService::emitAudioDevices()
         obj->setProperty ("sampleRate", current->getCurrentSampleRate());
         obj->setProperty ("bufferSize", current->getCurrentBufferSizeSamples());
     }
+    obj->setProperty ("probeActive", beforeProbe.has_value());
+    const auto measured = measuredRoundTrips.find (audioTimingKey());
+    const bool saved = probeStatus.isEmpty() && measured != measuredRoundTrips.end();
+    obj->setProperty ("probeStatus", saved ? juce::String ("Last measured") : probeStatus);
+    obj->setProperty ("roundTripMs", saved ? measured->second : roundTripMs);
     obj->setProperty ("deviceTypes", types);
     obj->setProperty ("deviceType", deviceManager.getCurrentAudioDeviceType());
     obj->setProperty ("sampleRates", rates);
@@ -9733,6 +9911,7 @@ void InstrumentHostService::emitAudioDevices()
         if (mackie::isMackiePort (input.name))
             mackiePorts.add (input.name);
     obj->setProperty ("mackiePorts", mackiePorts);
+    obj->setProperty ("availableInputs", current != nullptr ? current->getInputChannelNames().size() : 0);
     obj->setProperty ("inputChannels", current != nullptr
                                          ? current->getActiveInputChannels().countNumberOfSetBits() : 0);
 
@@ -9855,6 +10034,7 @@ void InstrumentHostService::sendMicrotuningToEnabledParts()
 
 void InstrumentHostService::stopAudio()
 {
+    if (beforeProbe) finishLoopbackProbe (true);
     stopPresetAudition();
     if (! audioRunning)
         return;
@@ -13878,7 +14058,7 @@ void InstrumentHostService::loadPresetRecord (const LibraryRecord& record,
         // to deliver to.
         if (! part->hardware)
         {
-            if (rack.getInstrument (partId) != nullptr || part->pluginCeId.isNotEmpty())
+            if (part->liveInput || rack.getInstrument (partId) != nullptr || part->pluginCeId.isNotEmpty())
             {
                 failed (record.name + " is a hardware patch — load it onto a hardware part.");
                 return;
@@ -18939,6 +19119,9 @@ void InstrumentHostService::followPresetPages()
 
 void InstrumentHostService::drainParameterEvents()
 {
+    if (beforeProbe && (loopbackProbe.samples() != AudioLoopbackProbe::waiting
+                     || juce::Time::getMillisecondCounterHiRes() >= probeDeadline))
+        finishLoopbackProbe (false);
     tickShowSave();
     tickPlayerCreation();
     tickProductBuild();
@@ -19650,6 +19833,7 @@ juce::var InstrumentHostService::buildStatePayload()
             e->setProperty ("pluginCeId",   slot.pluginCeId);
             e->setProperty ("pluginName",   slot.pluginName);
             e->setProperty ("pluginVendor", slot.pluginVendor);
+            e->setProperty ("failSilent", slot.failSilent);
             e->setProperty ("bypassed",     slot.bypassed);
             e->setProperty ("hasProcessor", rack.effectHasProcessor (slot.effectId));
             e->setProperty ("unresolved",   slot.pluginCeId.isNotEmpty()
@@ -19727,6 +19911,13 @@ juce::var InstrumentHostService::buildStatePayload()
             obj->setProperty ("microtuningError", tuningError->second);
         else
             obj->setProperty ("microtuningError", juce::String());
+        obj->setProperty ("liveInput", part.liveInput);
+        if (part.liveInput)
+        {
+            obj->setProperty ("audioReturnChannel", part.audioReturnChannel);
+            obj->setProperty ("audioReturnStereo", part.audioReturnStereo);
+            obj->setProperty ("inputTrimDb", part.inputTrimDb);
+        }
         obj->setProperty ("hardware", part.hardware);
         if (part.hardware)
         {

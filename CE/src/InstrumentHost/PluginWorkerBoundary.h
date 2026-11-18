@@ -13,6 +13,7 @@ namespace ceditor::host
 struct PluginWorkerBoundary
 {
     virtual ~PluginWorkerBoundary() = default;
+    virtual void setFailSilent (bool) noexcept {}
     virtual double workerLoadPercent() const noexcept { return -1.0; }
     virtual bool workerIsRunning() const noexcept = 0;
     /** Explicit rack saves must read the worker, even when autosave has a cached state. */
