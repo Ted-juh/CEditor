@@ -96,7 +96,7 @@ juce::Array<CapturedPart> capturedPartsFromVar (const juce::var& stored);
     axes are not equally telling: brightness and attack are what somebody means by "like this
     one", and a peak level is not. Unmeasured profiles are maximally far from everything, so a
     library half-probed never claims a match it cannot support. */
-float sonicDistance (const SonicProfile& a, const SonicProfile& b);
+float sonicDistance (const SonicProfile& a, const SonicProfile& b, bool includeDynamics = true);
 
 /** Per-axis, b minus a on the normalised scale, ordered by how much they disagree — closest
     first. This is what turns a match percentage from a number into a reason: the axes at the
@@ -107,7 +107,7 @@ struct SonicAxisDelta
     float delta = 0.0f;
 };
 
-juce::Array<SonicAxisDelta> sonicDifferences (const SonicProfile& a, const SonicProfile& b);
+juce::Array<SonicAxisDelta> sonicDifferences (const SonicProfile& a, const SonicProfile& b, bool includeDynamics = true);
 
 // -- keeping more than one of a sound -----------------------------------------------------------
 //
@@ -668,7 +668,7 @@ struct SoundMatch
     about and how the answer is drawn. */
 juce::Array<SoundMatch> nearestSounds (const Library& library, const SonicProfile& to, int count,
                                        const LibraryAvailability& isAvailable = {},
-                                       const juce::String& excludeRecordId = {});
+                                       const juce::String& excludeRecordId = {}, bool includeDynamics = true);
 
 /** The average of what has actually been reached for — the shape of somebody's taste, as far as
     the library can see it.

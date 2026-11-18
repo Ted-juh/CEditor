@@ -118,6 +118,22 @@ try {
 
   // Select all on click, anywhere in HoSTage.
   await page.getByTestId('dock-tab-sounds').click();
+  const reference = page.getByLabel('Reference recording');
+  const frames = 44100;
+  const wav = Buffer.alloc(44 + frames*2);
+  wav.write('RIFF',0); wav.writeUInt32LE(wav.length-8,4); wav.write('WAVEfmt ',8);
+  wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(1,22);
+  wav.writeUInt32LE(44100,24); wav.writeUInt32LE(88200,28); wav.writeUInt16LE(2,32);
+  wav.writeUInt16LE(16,34); wav.write('data',36); wav.writeUInt32LE(frames*2,40);
+  for(let i=0;i<frames;i++) wav.writeInt16LE(Math.round(14000*Math.sin(i*.02)),44+2*i);
+  await reference.setInputFiles({name:'reference.wav',mimeType:'audio/wav',buffer:wav});
+  const waveform = page.getByRole('img',{name:/Recording waveform/});
+  await waveform.waitFor();
+  await page.getByLabel('start (s)',{exact:true}).fill('0.20');
+  await page.getByLabel('start (s)',{exact:true}).press('Tab');
+  await page.getByRole('button',{name:'Find matches',exact:true}).click();
+  await page.getByText('Recording analysis requires the HoSTage audio engine.').waitFor();
+  await reference.locator('..').getByRole('button',{name:'Close',exact:true}).click();
   const search = page.getByPlaceholder(/Search sounds/);
   await search.fill('warm pad');
   await page.getByTestId('dock-tab-zone').click();

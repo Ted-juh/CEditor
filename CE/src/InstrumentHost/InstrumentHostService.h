@@ -1273,8 +1273,9 @@ private:
     LibraryAvailability libraryAvailability() const;
     /** One ranked list, shaped for the page: the record, the percentage a person reads, the
         distance it came from, and the axes that agreed or did not. */
+    void handleRecordingSelection(const juce::var& payload, bool play);
     juce::Array<juce::var> matchesToVar (const juce::Array<SoundMatch>& matches,
-                                         const SonicProfile& to) const;
+                                         const SonicProfile& to, bool includeDynamics = true) const;
     void loadPresetRecord (const LibraryRecord& record, const juce::String& partId,
                            std::function<void()> afterLoaded = {}, bool newPart = false);
     /** A chain capture applied onto one part: the instrument, its MIDI modules and its
@@ -1816,7 +1817,7 @@ private:
     RecentPlay recentPlay;
     juce::String auditionPhraseMode { "recent" };   // "phrase" (the audition settings) | "recent"
     int auditionBars = 4;
-    juce::String auditioningRecordId;
+    juce::String auditioningRecordId, referencePlayback;
     // Where the hardware browser is. Off until asked for, because a surface that suddenly
     // becomes a browser under somebody's hands is a surface that stopped doing what they had
     // it doing.

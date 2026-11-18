@@ -916,6 +916,12 @@ export function onInstrumentHostVersionDiff(callback) {
 }
 
 /** The closest measured sounds to one ({ recordId, matches }). */
+export function onRecordingMatches(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token = window.__JUCE__.backend.addEventListener('instrumentHostRecordingMatches',callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+
 export function onInstrumentHostSimilar(callback) {
   if (!isJuceAvailable()) return () => {};
   const token = window.__JUCE__.backend.addEventListener('instrumentHostSimilar', callback);

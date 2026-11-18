@@ -56,7 +56,7 @@ import {
   onInstrumentHostAnalysisProgress,
   onInstrumentHostAudition,
   onInstrumentHostVersionDiff,
-  onInstrumentHostSimilar,
+  onInstrumentHostSimilar, onRecordingMatches,
   onInstrumentHostUnplayed,
   onInstrumentHostRecordFamily,
   onInstrumentHostSubstitutes,
@@ -173,6 +173,11 @@ export const hostAudition = writable({ recordId: '', stage: '', detail: '',
 /** The last parameter comparison of two saves. null until something asks for one. */
 export const hostVersionDiff = writable(null);
 /** The closest measured sounds to whatever last asked. */
+export const recordingPreviewError = writable({requestId:'',error:''});
+export const recordingMatches = writable({requestId:'', matches:[], error:''});
+export const playRecordingPreview = fields => send({cmd:'playRecordingPreview',...fields});
+export const stopRecordingPreview = requestId => send({cmd:'stopRecordingPreview',requestId});
+export const matchRecording = fields => send({cmd:'matchRecording',...fields});
 export const hostSimilar = writable({ recordId: '', measured: false, matches: [] });
 
 /** What you own and have never played, nearest first to what you actually reach for. `enough`
@@ -8708,6 +8713,10 @@ export function initInstrumentHostBridge() {
     hostLibrary.update((previous) => mergeLibraryPage(previous, normalized));
   });
   onInstrumentHostVersionDiff((payload) => hostVersionDiff.set(normalizeVersionDiff(payload)));
+  onRecordingMatches(p => {
+    if (String(p.requestId).startsWith('preview-')) recordingPreviewError.set({requestId:p.requestId,error:p.error || ''});
+    else recordingMatches.set({requestId:p.requestId,matches:(p.matches || []).map(normalizeMatch),error:p.error || ''});
+  });
   onInstrumentHostSimilar((payload) => hostSimilar.set(normalizeSimilar(payload)));
   onInstrumentHostUnplayed((payload) => hostUnplayed.set(normalizeUnplayed(payload)));
   onInstrumentHostRecordFamily((payload) => hostRecordFamily.set(normalizeRecordFamily(payload)));
@@ -9034,6 +9043,10 @@ function send(payload) {
   if (!isJuceAvailable()) {
     if (mockWorkingRegistry && !payload.cmd.startsWith('get') && !['hostNote','holdPartSound'].includes(payload.cmd))
       holdPartSound(get(hostState).heldSoundPart, false);
+    if (payload.cmd === 'matchRecording') {
+      recordingMatches.set({requestId:payload.requestId,matches:[],error:'Recording analysis requires the HoSTage audio engine.'});
+      return;
+    }
     if (payload.cmd === 'startMacroLearn') {
       hostState.update(s => s.macroLearning ? s : {...s, macroLearning:true, macroLearnRows:[]});
       return;

@@ -11,6 +11,7 @@
    * The host owns search, sort and paging; this view owns what is selected, the layout and the
    * gestures.
    */
+  import RecordingFinder from './sounds/RecordingFinder.svelte';
   import HostConfirmButton from './HostConfirmButton.svelte';
   import {
     hostLibrary, hostLibraryLoad, hostState,
@@ -63,6 +64,7 @@
   let gridHeight = $state(400);
   let gridScroll = $state(0);
   let onlyDifferences = $state(true);
+  let recordingFinder = $state(null);
   let compareOpen = $state(false);
   let rowHeight = $derived(comfortable ? 42 : 32);
 
@@ -208,7 +210,13 @@
 
 <svelte:window onkeydown={pageKey} />
 
-<div class="browser" class:page data-testid="host-sound-browser" aria-label="Sound browser" style={`--preset-row-height:${rowHeight}px`}>
+<div class="browser" class:page role="region"
+  ondragover={e => { if (recordingFinder?.accepts(e.dataTransfer)) e.preventDefault(); }}
+  ondrop={e => { if (recordingFinder?.accepts(e.dataTransfer)) {
+    e.preventDefault(); e.stopPropagation(); recordingFinder.openFile(e.dataTransfer.files[0]);
+  } }}
+ data-testid="host-sound-browser" aria-label="Sound browser" style={`--preset-row-height:${rowHeight}px`}>
+  <RecordingFinder bind:this={recordingFinder} partId={focusedPart?.partId} />
   <div class="head">
     {#if page}
       <span class="history">
@@ -222,6 +230,7 @@
            placeholder="Search sounds, chains and racks…"
            value={query.text}
            oninput={(e) => sounds.ask({ ...query, text: e.currentTarget.value })} />
+    <button type="button" class="ghost" onclick={()=>recordingFinder.choose()}>Find from recording…</button>
     <select aria-label="Preset type" value={sounds.presetKind !== 'all' ? sounds.presetKind : query.type || 'all'}
             onchange={(event) => changeKind(event.currentTarget.value)}>
       <option value="all">Everything</option><option value="preset">All presets</option>

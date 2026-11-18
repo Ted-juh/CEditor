@@ -673,6 +673,11 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         const auto requested = (bool) payload.getProperty ("enabled", true);
         if (requested)
         {
+            if (referencePlayback.isNotEmpty())
+            {
+                rack.getAuditionPlayer().stop();
+                referencePlayback.clear();
+            }
             if (macroLearning) finishMacroLearn(false, {});
             stageLocked = true;
             stageUnlockStartedMs = 0.0;
@@ -7232,6 +7237,21 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "stopRecordingPreview")
+    {
+        if (referencePlayback.isNotEmpty() && referencePlayback == payload.getProperty("requestId",{}).toString())
+        {
+            rack.getAuditionPlayer().stop();
+            referencePlayback.clear();
+        }
+        return;
+    }
+    if (cmd == "matchRecording" || cmd == "playRecordingPreview")
+    {
+        handleRecordingSelection(payload, cmd == "playRecordingPreview");
+        return;
+    }
+
     if (cmd == "similarSounds")
     {
         ensureLibrary();
@@ -13668,6 +13688,7 @@ void InstrumentHostService::playPhrase (const juce::String& partId)
 juce::String InstrumentHostService::beginAudition (const LibraryRecord& record,
                                                    const juce::String& partId)
 {
+    referencePlayback.clear();
     rack.setAuditionTarget (partId);
     auditioningRecordId = record.recordId;
 
@@ -13834,8 +13855,101 @@ juce::var InstrumentHostService::morphProjection (const RackPart& part, float am
     return juce::var (obj);
 }
 
+void InstrumentHostService::handleRecordingSelection(const juce::var& payload, bool play)
+{
+    auto* answer = new juce::DynamicObject();
+    juce::var result(answer);
+    answer->setProperty("requestId",payload.getProperty("requestId",{}));
+    const auto encoded = payload.getProperty("samples",{}).toString();
+    const int channels = payload.getProperty("channels",0);
+    constexpr int rate = 44100, maxFrames = 12 * rate;
+    juce::MemoryOutputStream bytes;
+    const juce::ScopeGuard reply { [&] {
+        if (options.emit) options.emit("instrumentHostRecordingMatches",result);
+    }};
+    if (channels < 1 || channels > 2 || encoded.length() > maxFrames*6
+        || !juce::Base64::convertFromBase64(bytes,encoded) || bytes.getDataSize() % (2*channels) != 0)
+    {
+        answer->setProperty("error","The selected audio could not be read.");
+        return;
+    }
+    const int frames = (int)(bytes.getDataSize() / (2*channels));
+    const int off = payload.getProperty("releaseFrame",0);
+    if (frames < rate/10 || frames > maxFrames || off < 1 || off >= frames)
+    {
+        answer->setProperty("error","Select between 0.1 and 12 seconds and place the release within it.");
+        return;
+    }
+    ProbeRender render;
+    render.sampleRate = rate;
+    render.noteOffSample = off;
+    render.audio.setSize(channels,frames);
+    const auto* data = static_cast<const juce::uint8*>(bytes.getData());
+    for (int ch=0; ch<channels; ++ch)
+    {
+        auto* out = render.audio.getWritePointer(ch);
+        for (int frame=0; frame<frames; ++frame)
+            out[frame] = (juce::int16)juce::ByteOrder::littleEndianShort(data + (frame*channels+ch)*2) / 32768.f;
+    }
+    if (play)
+    {
+        const auto next = payload.getProperty("nextRecordId",{}).toString();
+        if (next.isNotEmpty())
+        {
+            ensureLibrary();
+            const auto* record = library.find(next);
+            auto clip = record && snapshots ? snapshots->get(snapshotKeyFor(record->fingerprint,next))
+                                            : juce::AudioBuffer<float>();
+            if (clip.getNumSamples() < 2)
+            {
+                answer->setProperty("error","This sound has no audition snapshot. Measure it again to preview it.");
+                return;
+            }
+            const int gap = rate/5;
+            const double step = (double)SnapshotStore::snapshotSampleRate/rate;
+            const int length = (int)((clip.getNumSamples()-1)/step);
+            render.audio.setSize(channels,frames+gap+length,true,true);
+            render.audio.clear(frames,gap);
+            for (int ch=0; ch<channels; ++ch)
+            {
+                auto* dest = render.audio.getWritePointer(ch,frames+gap);
+                const auto* src = clip.getReadPointer(std::min(ch,clip.getNumChannels()-1));
+                for (int i=0;i<length;++i)
+                {
+                    const double pos = i*step;
+                    const int lo = (int)pos;
+                    dest[i] = src[lo]+(float)(pos-lo)*(src[lo+1]-src[lo]);
+                }
+            }
+        }
+        auditioningRecordId.clear();
+        referencePlayback = payload.getProperty("requestId",{}).toString();
+        rack.setAuditionTarget(rack.getPerformance().focusedPartId);
+        rack.getAuditionPlayer().start(std::move(render.audio),rate);
+        return;
+    }
+    ProbeSpec spec;
+    spec.sampleRate = rate;
+    spec.holdSeconds = off/(double)rate;
+    spec.tailSeconds = (frames-off)/(double)rate;
+    const auto profile = analyseProbe(render,{},spec);
+    if (profile.silent)
+    {
+        answer->setProperty("error","The selected audio is silent.");
+        return;
+    }
+    ensureLibrary();
+    const auto available = libraryAvailability();
+    const auto eligible = [&](const LibraryRecord& record) {
+        if (record.hidden || record.type != "preset" || !available(record)) return false;
+        const auto* cls = findClass(record.targetCeId);
+        return cls && cls->isInstrument;
+    };
+    answer->setProperty("matches",matchesToVar(nearestSounds(library,profile,12,eligible,{},false),profile,false));
+}
+
 juce::Array<juce::var> InstrumentHostService::matchesToVar (const juce::Array<SoundMatch>& matches,
-                                                            const SonicProfile& to) const
+                                                            const SonicProfile& to, bool includeDynamics) const
 {
     juce::Array<juce::var> out;
     for (const auto& match : matches)
@@ -13851,7 +13965,7 @@ juce::Array<juce::var> InstrumentHostService::matchesToVar (const juce::Array<So
         m->setProperty ("percent",    juce::roundToInt (100.0f * (1.0f - match.distance)));
 
         juce::Array<juce::var> axes;
-        for (const auto& [axis, delta] : sonicDifferences (to, match.record->sonic))
+        for (const auto& [axis, delta] : sonicDifferences (to, match.record->sonic, includeDynamics))
         {
             auto* a = new juce::DynamicObject();
             a->setProperty ("axis",  axis);

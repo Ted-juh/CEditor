@@ -2002,6 +2002,10 @@ void testSonicProbe()
            "and a slow attack draws as one");
 
     // DISTANCE, which "sounds like", the duplicate fold and (later) the substitutes all read.
+    auto sameTone = dark;
+    sameTone.dynamics = dark.dynamics < .5f ? 1.f : 0.f;
+    check(sonicDistance(dark,sameTone,false)==0 && sonicDistance(dark,sameTone)>0,
+          "recording distance excludes velocity response while preset comparison retains it");
     check (sonicDistance (dark, dark) < 0.001f, "a sound is identical to itself");
     check (sonicDistance (dark, bright) > sonicDistance (dark, tonal),
            "and further from a sound four octaves away than from one beside it");
@@ -2150,6 +2154,49 @@ void testSubstitutes()
 
         // Measure, so the library has heard the sounds this rack is about to be built from.
         h.cmd ("analyseLibrary");
+
+        {
+            juce::MemoryOutputStream pcm;
+            constexpr int frames = 8820;
+            for (int i=0; i<frames; ++i)
+            {
+                const auto sample = (short)(std::sin(i*.037)*11000);
+                pcm.writeShort(sample);
+                pcm.writeShort((short)-sample);
+            }
+            const auto encoded = juce::Base64::toBase64(pcm.getData(),pcm.getDataSize());
+            h.cmd("matchRecording",{{"requestId","clip"},{"samples",encoded},{"channels",2},{"releaseFrame",6000}});
+            const auto* result = h.emits.last("instrumentHostRecordingMatches");
+            const auto rows = result ? result->getProperty("matches",{}) : juce::var();
+            check(rows.size()>0 && rows[0]["axes"].size()==5, "a stereo excerpt finds available measured presets on five axes");
+            if (rows.size()>0) for (const auto& axis : *rows[0]["axes"].getArray())
+                check(axis["axis"].toString()!="dynamics","reference matches omit unmeasurable touch response");
+            h.cmd("playRecordingPreview",{{"requestId","preview-a"},{"samples",encoded},{"channels",2},{"releaseFrame",6000}});
+            auto& player = h.service->getRackHost().getAuditionPlayer();
+            player.prepareToPlay(44100,64);
+            juce::AudioBuffer<float> out(2,64);
+            juce::MidiBuffer midi;
+            player.processBlock(out,midi);
+            check(out.getSample(0,40)>.2f && out.getSample(1,40)<-.2f,
+                  "reference playback through the rack retains independent stereo channels");
+            if (rows.size())
+            {
+                h.cmd("playRecordingPreview",{{"requestId","preview-ab"},{"samples",encoded},{"channels",2},
+                    {"releaseFrame",6000},{"nextRecordId",rows[0]["recordId"]}});
+                int count = 0;
+                float nextPeak = 0;
+                while (player.isPlaying() && count < 44100*12)
+                {
+                    player.processBlock(out,midi);
+                    if (count >= frames+44100/5) nextPeak = std::max(nextPeak,out.getMagnitude(0,64));
+                    count += 64;
+                }
+                check(nextPeak > .0001f, "the measured candidate plays after the reference and gap without replacing a rack part");
+            }
+            h.cmd("matchRecording",{{"samples","invalid"},{"channels",2},{"releaseFrame",1}});
+            const auto* invalid = h.emits.last("instrumentHostRecordingMatches");
+            check(invalid && invalid->getProperty("error",{}).toString().isNotEmpty(),"invalid reference audio returns a readable error");
+        }
 
         // Put one of the measured programs on the part, then capture the rack.
         h.emits.clear();
@@ -3190,6 +3237,11 @@ void testInstantAudition()
         for (int i = 0; i < snapshot.getNumSamples(); ++i)
             snapshot.setSample (0, i, 0.8f);
 
+        player.start(snapshot, SnapshotStore::snapshotSampleRate);
+        player.stop();
+        run();
+        check(!player.isPlaying() && block.getMagnitude(0,64)==0,
+              "stopping before the first audio block cancels a queued preview");
         player.start (snapshot, (double) SnapshotStore::snapshotSampleRate);
         run();
         check (player.isPlaying() && block.getMagnitude (0, 64) > 0.5f,
@@ -17219,6 +17271,7 @@ int main (int argc, char* argv[])
 
     std::cout << "InstrumentHostService tests" << std::endl;
 
+    if (std::getenv ("HOSTAGE_TEST_RECORDING_MATCH")) { testSubstitutes(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PORTS")) { testStandaloneContinuity(); testLineCheck(); testInputSignalLearning(); testHardwarePortResolution(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
