@@ -639,6 +639,8 @@ public:
     /** Whether HoSTage reads Mackie Control / HUI ports as controls (the default) rather than
         passing them to the instruments as MIDI. Persisted in mackie-section.json. */
     // Message thread. The connected LIVE page consumes this row; other pages use normal mappings.
+    std::function<bool(int)> onCtrl49Bank;
+    std::function<bool (int, float, float, float)> onCtrl49Fader;
     std::function<bool (int, bool)> onCtrl49BlueButton;
     bool mackieSectionEnabled() const { return mackieSection.load(); }
 

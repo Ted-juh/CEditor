@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include "MasterEq.h"
 #include <juce_core/juce_core.h>
 #include <map>
 #include "PartMidiRules.h"
@@ -320,6 +321,7 @@ struct ControlPage
         ordinary page. The name is kept for display, as the library may not be loaded. */
     juce::String presetRecordId;
     juce::String presetName;
+    bool envelopeLayout = false;  // E1-E4 are explicitly assigned A/D/S/R slots.
 
     /** Mints a page with a fresh stable id and `numSlots` empty encoder slots ("s1".."sN",
         indexed 0..N-1). */
@@ -643,6 +645,8 @@ struct Performance
         product exposes to DAW automation beside its macros, and the fader the standalone
         always lacked. */
     float masterLevel = 1.0f;
+    MasterEqSettings masterEq;
+    juce::var controllerNavigation;
     /** How many stereo output pairs the product offers. 1 is the plain stereo instrument;
         more declares aux buses on the outer VST3 (§18.9.3, "multi-output where justified"). */
     int outputPairs = 1;

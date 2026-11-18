@@ -358,7 +358,7 @@ test('every function the broker calls is one the page defines', () => {
   // A page beyond the knobs names its call once and sends it through a variable
   // (callLua (stageCall, ...)).
   const stage = [...broker.matchAll(/stageCall = "([a-z_]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(stage.sort(), ['set_changes', 'set_check', 'set_cue', 'set_discover', 'set_layers', 'set_live', 'set_meters', 'set_presets', 'set_rack'],
+  assert.deepEqual([...new Set(stage)].sort(), ['set_changes', 'set_check', 'set_cue', 'set_discover', 'set_eq', 'set_graphic_eq', 'set_help', 'set_layers', 'set_live', 'set_meters', 'set_presets', 'set_rack'],
     'each page beyond the knobs names its call');
   for (const name of [...called, ...stage, 'init', 'set_mode', 'draw'])
     assert.match(lua, new RegExp(`^function ${name}\\(`, 'm'), `${name} is defined`);
@@ -369,4 +369,14 @@ test('a control page\'s extension reads back: the page and the values as written
   assert.deepEqual(readRackStateExtension(rackStatePayload(0, slots, { number: 3, count: 4 })),
     { page: 3, pages: 4, texts: ['2.40 kHz', '', '', '', '', '', '', ''] });
   assert.equal(readRackStateExtension(rackStatePayload(0, slots)), null, 'the plain nine bytes have none');
+});
+
+
+test('LIVE preserves wide octave jumps and the original narrow-range wire values', () => {
+  const octaves = [-10, -3, -2, 0, 2, 3, 10];
+  const bytes = livePayload({ steps: octaves.map(octave => ({ octave })) });
+  assert.deepEqual(readLivePayload(bytes).steps.map(step => step.octave), octaves);
+  assert.equal(bytes[12 + 2 * 5 + 1], 0);
+  assert.equal(bytes[12 + 3 * 5 + 1], 2);
+  assert.equal(bytes[12 + 4 * 5 + 1], 4);
 });

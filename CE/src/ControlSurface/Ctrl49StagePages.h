@@ -221,7 +221,7 @@ Bytes buildChangesPayload (const ChangesView& view);
 struct LiveStep
 {
     int velocity = 100;    // 0: a rest
-    int octave = 0;        // -2..+2
+    int octave = 0;        // -10..+10
     int ratchet = 1;       // 1..4 hits in the step
     int chance = 100;      // 0..100 %
     bool tie = false;      // held into the next step
@@ -249,6 +249,8 @@ struct LiveView
     std::vector<LiveZone> zones;      // the rack's parts, in order
     int focused = -1;                 // which zone is the part shown
     int firstKey = 36;                // the 49 keys drawn start here (C2)
+    std::vector<int> melody;            // Pattern mode pitch row (-1 is a melody rest), independent of velocity.
+    bool semitoneRows = false;
     std::vector<int> held, arpNotes;  // notes held on the keys, notes the arp plays
 };
 

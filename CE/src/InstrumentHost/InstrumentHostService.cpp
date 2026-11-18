@@ -171,7 +171,7 @@ namespace
             "getSurfaceLayout", "focusPart", "hostNote", "launchClip", "launchScene", "panic",
             "previewSupportBundle", "resetParameter", "setBusLevel",
             "setControlSlotValue", "setEffectBypassed", "setExternalClock",
-            "setMacroValue", "setMasterLevel", "setParameter", "setParameterText",
+            "setMacroValue", "setMasterLevel", "setMasterEq", "setParameter", "setParameterText",
             "setModulationRoute", "setMidiLfo", "setMidiLfoOutput", "resetMidiLfo",
             "setEnvelope", "triggerEnvelope", "resetEnvelope", "setMseg", "resetMseg",
             "setRandomModulator", "resetRandomModulator",
@@ -349,7 +349,7 @@ namespace
         };
         row ("ratchetPattern", 1, 4, arp.ratchetPattern);
         row ("tiePattern", 0, 1, arp.tiePattern);
-        row ("octavePattern", -2, 2, arp.octavePattern);
+        row ("octavePattern", -10, 10, arp.octavePattern);
         row ("chancePattern", 0, 100, arp.chancePattern);
         if (fields.hasProperty ("feel"))
         {
@@ -788,7 +788,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     static const juce::StringArray historyBoundaries {
         "loadInstrument", "addEffect", "loadLibraryRecord", "auditionLibraryRecord", "walkPartPreset",
         "startSoundComparison", "stepSoundComparison", "keepSoundComparison", "cancelSoundComparison",
-        "applyVersion", "morphVersions", "setMorph", "clearMorph", "setMacroValue", "setMasterLevel",
+        "applyVersion", "morphVersions", "setMorph", "clearMorph", "setMacroValue", "setMasterLevel", "setMasterEq",
         "setControlSlotValue", "importScalaTuning", "resetMicrotuning", "setMicrotuning", "setPartMicrotuning",
         "setHardwareConfig", "clearHardware", "clearHardwarePatch", "setHardwareRestorePolicy",
         "learnControlSlotMidi", "learnControlSlotParameter", "learnSurfaceControl", "quickLearnParameter",
@@ -908,6 +908,17 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                             part != nullptr ? part->lastPresetName : juce::String());
         savePerformance();
         emitState();
+        return;
+    }
+    if (cmd == "setControllerNavigation")
+    {
+        const auto rows = payload.getProperty ("rows", {});
+        if (! isPlayer() && ! stageLocked && rows.isArray())
+        {
+            rack.setControllerNavigation (rows);
+            schedulePerformanceSave();
+            emitState();
+        }
         return;
     }
     if (cmd == "showSurfaceStagePage")
@@ -1995,8 +2006,16 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     if (cmd == "addControlPage")
     {
         const auto name = payload.getProperty ("name", {}).toString().trim();
-        rack.addControlPage (name.isNotEmpty() ? name
-                                               : "Surface - " + juce::String (rack.getPerformance().pages.size() + 1));
+        const auto addedPage = rack.addControlPage (name.isNotEmpty() ? name
+                                               : "Surface - " + juce::String (rack.getPerformance().pages.size() + 1),
+                             (bool) payload.getProperty ("envelopeLayout", false));
+        if ((bool) payload.getProperty ("envelopeLayout", false))
+        {
+            auto* show = new juce::DynamicObject();
+            show->setProperty ("cmd", "showControlPage");
+            show->setProperty ("pageId", addedPage);
+            handleCommand (juce::var (show));
+        }
         savePerformance();
         emitState();
         return;
@@ -6175,6 +6194,13 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     // -- Stage 7: the mature generated product ------------------------------------------------
 
+    if (cmd == "setMasterEq")
+    {
+        rack.setMasterEq (payload);
+        schedulePerformanceSave();
+        emitState();
+        return;
+    }
     if (cmd == "setMasterLevel")
     {
         rack.setMasterLevel ((float) (double) payload.getProperty ("level", 1.0));
@@ -14842,6 +14868,7 @@ void InstrumentHostService::drainMackieEvents()
         switch (event.kind)
         {
             case mackie::Event::Kind::fader:
+                if (event.fromCtrl49 && onCtrl49Fader && onCtrl49Fader(event.index,event.value,queued.minimum,queued.maximum)) break;
                 moved = moveSurfaceFader (pageId, event.index, event.value, queued.minimum, queued.maximum) || moved;
                 break;
             case mackie::Event::Kind::button:
@@ -14850,7 +14877,7 @@ void InstrumentHostService::drainMackieEvents()
                 pressSurfaceControl (pageId, "button", event.index, event.down);
                 break;
             case mackie::Event::Kind::bank:
-                if (event.down)
+                if (event.down && !(event.fromCtrl49 && onCtrl49Bank && onCtrl49Bank(event.step)))
                     stepFaderLayer (pageId, event.step);
                 break;
             case mackie::Event::Kind::transport:
@@ -16173,7 +16200,7 @@ bool InstrumentHostService::isPerformanceReplayableCommand (const juce::String& 
     // it began with and then repeats what was played on it; it is not an edit-history format.
     static const juce::StringArray commands {
         "setParameter", "setParameterText", "resetParameter", "setPartMixer",
-        "setReturnLevel", "setSendLevel", "setBusLevel", "setMasterLevel",
+        "setReturnLevel", "setSendLevel", "setBusLevel", "setMasterLevel", "setMasterEq",
         "setControlSlotValue", "setMacroValue", "setEffectBypassed",
         "setModulationRoute", "setMidiLfo", "setMidiLfoOutput", "resetMidiLfo",
         "setEnvelope", "triggerEnvelope", "resetEnvelope", "setMseg", "resetMseg",
@@ -17369,6 +17396,7 @@ void InstrumentHostService::noteMidiActivity (const juce::String& deviceName,
     if (mackieSection.load() && mackie::isMackiePort (deviceName))
     {
         auto event = mackie::decode (message);
+        event.fromCtrl49 = deviceName.containsIgnoreCase ("CTRL49");
         event.ctrl49Blue = event.kind == mackie::Event::Kind::button && message.getChannel() == 1
                          && juce::isPositiveAndBelow (message.getNoteNumber() - 16, 8)
                          && deviceName.containsIgnoreCase ("CTRL49");
@@ -17376,14 +17404,18 @@ void InstrumentHostService::noteMidiActivity (const juce::String& deviceName,
             return;
         const std::scoped_lock lock (midiActivityLock);
         if (event.kind == mackie::Event::Kind::fader)
-            for (auto& queued : pendingMackie)
-                if (queued.event.kind == event.kind && queued.event.index == event.index)
+            for (auto it=pendingMackie.rbegin(); it!=pendingMackie.rend(); ++it)
+            {
+                auto& queued=*it;
+                if(queued.event.kind==mackie::Event::Kind::bank) break;
+                if (queued.event.kind == event.kind && queued.event.index == event.index && queued.event.fromCtrl49 == event.fromCtrl49)
                 {
                     queued.event.value = event.value;
                     queued.minimum = std::min (queued.minimum, event.value);
                     queued.maximum = std::max (queued.maximum, event.value);
                     return;
                 }
+            }
         if (pendingMackie.size() < 64)
             pendingMackie.push_back ({ event, event.value, event.value });
         return;
@@ -19279,6 +19311,7 @@ juce::var InstrumentHostService::buildStatePayload()
         pg->setProperty ("pageId", page.pageId);
         pg->setProperty ("name",   page.name);
         pg->setProperty ("generated", page.generated);
+        pg->setProperty ("envelopeLayout", page.envelopeLayout);
         pg->setProperty ("presetRecordId", page.presetRecordId);
         pg->setProperty ("presetName", page.presetName);
         pg->setProperty ("slots",  slots);
@@ -19540,6 +19573,8 @@ juce::var InstrumentHostService::buildStatePayload()
     rackObj->setProperty ("performanceId", performance.performanceId);
     rackObj->setProperty ("focusedPartId", performance.focusedPartId);
     rackObj->setProperty ("parts", parts);
+    rackObj->setProperty ("controllerNavigation", performance.controllerNavigation);
+    rackObj->setProperty ("masterEq", performance.masterEq.toVar());
     rackObj->setProperty ("masterEffects", effectsProjection (performance.masterEffects));
     rackObj->setProperty ("returns", returns);
     rackObj->setProperty ("buses", buses);

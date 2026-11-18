@@ -314,6 +314,18 @@ void Ctrl49Session::setAllPadsRgb (int red, int green, int blue)
                                  static_cast<std::uint8_t> (blue)));
 }
 
+void Ctrl49Session::showNavigationGroup (int group)
+{
+    std::lock_guard<std::mutex> lock (midiMutex_);
+    for (int index = 0; index < 4; ++index)
+    {
+        const auto id = static_cast<std::uint8_t> (kLedPadBankA + index);
+        // Level zero leaves these lamps dim. The 04/06 frame was measured fully dark.
+        sendLocked (index == group ? buildLedLevel (id, kLedOn)
+                                   : buildFrame (0x04, 0x06, { id, 0, 0, 0, 0, 1, 127, 0, 0 }));
+    }
+}
+
 void Ctrl49Session::setActivePadBank (int bank)
 {
     if (bank < 0 || bank > 3)

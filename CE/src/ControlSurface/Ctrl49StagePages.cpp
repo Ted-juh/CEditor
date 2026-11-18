@@ -252,7 +252,7 @@ Bytes buildLivePayload (const LiveView& view)
     {
         const auto& step = view.steps[(std::size_t) i];
         out.push_back (byte (step.velocity, 0, 127));
-        out.push_back (byte (step.octave + 2, 0, 4));
+        out.push_back (static_cast<std::uint8_t> (std::clamp (step.octave, -10, 10) + 2));
         out.push_back (byte (step.ratchet, 1, 4));
         out.push_back (byte (step.chance, 0, 100));
         out.push_back (step.tie ? 1 : 0);
@@ -273,6 +273,13 @@ Bytes buildLivePayload (const LiveView& view)
             out.push_back (byte ((*notes)[(std::size_t) i], 0, 127));
     }
     appendString (out, view.part, kLiveNameChars);
+    if (! view.melody.empty())
+    {
+        const auto count = std::min ((int) view.melody.size(), kLiveSteps);
+        out.push_back (byte (count));
+        out.push_back (view.semitoneRows ? 1 : 0);
+        for (int i = 0; i < count; ++i) out.push_back (byte (view.melody[(std::size_t) i] + 1, 0, 64));
+    }
     return out;
 }
 

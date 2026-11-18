@@ -148,6 +148,8 @@ public:
     {
         int control = 0;       // pages [0, control)
         int rack = -1;
+        int eq = -1;
+        int help = -1;
         int performance = 0;
         int cue = -1;          // -1 when the page is off
         int live = -1;
@@ -160,6 +162,16 @@ public:
         int count = 1;
     };
 
+    struct Destination
+    {
+        juce::String id, name;
+        int page, group, shortcut;
+        bool sequential;
+    };
+    std::vector<Destination> destinations (const Pages&) const;
+    void openDestination (const Destination&, const Pages&);
+    int pageGroup (const Pages&) const;
+    int chooserGroup = -1, chooserBank = 0, paintedGroup = -1;
     Pages pages() const;
     juce::String stateName() const;
     juce::String detail() const         { return statusDetail; }
@@ -238,6 +250,17 @@ private:
     std::map<juce::String, PresetBrowser::Path> presetRoutes;
     std::array<juce::String, 8> heldRackPadPages;
     int liveCursor = 0;
+    int eqBand = 0;
+    int graphicBand = 0, graphicPresetCursor = -1;
+    juce::String graphicPickupRack;
+    std::array<host::MidiPickup,8> graphicPickup {};
+    void sendEqField (const juce::String&, juce::var);
+    void setGraphicGain (int band, float gain);
+
+    int helpReturnPage = 0;
+    int octaveDetents = 0;
+    juce::String octavePart;
+    int octaveStep = -1;
     std::array<int, 8> blueLights { -1, -1, -1, -1, -1, -1, -1, -1 };
     // METERS: the first part on a strip (E7) and the strip whose encoder turned last.
     int metersFirst = 0;

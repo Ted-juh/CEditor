@@ -217,6 +217,8 @@ public:
     /** The Performance-wide fader, 0..2 linear. The one control the generated product hands
         a DAW beside its macros, and the fader the standalone always lacked. */
     bool setMasterLevel (float level);
+    void setControllerNavigation (const juce::var& rows) { model.controllerNavigation = rows.clone(); }
+    void setMasterEq (const juce::var& value);
     /** How many stereo pairs the rack renders. Pair 0 runs the master chain; the rest leave
         unprocessed, the way every multi-output instrument works. */
     bool setOutputPairs (int pairs);
@@ -302,7 +304,7 @@ public:
     // -- control pages (Stage 2) --------------------------------------------------------
     // Model-only: pages bind control slots to parameter addresses and never touch the
     // graph. They live on the Performance so they persist and travel with the rack.
-    juce::String addControlPage (const juce::String& name);
+    juce::String addControlPage (const juce::String& name, bool envelopeLayout = false);
     /** Adopts a fully built page (the automatic generator's output) as-is. */
     void adoptControlPage (ControlPage page)      { model.pages.add (std::move (page)); }
     bool removeControlPage (const juce::String& pageId);

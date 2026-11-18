@@ -4986,6 +4986,95 @@ void testCtrl49AppScreen()
     check (broker.currentPage() == 4, "and anything that is not a control change is dropped");
 }
 
+void testCtrl49GraphicEQ()
+{
+    using ceditor::ctrl49::Ctrl49SurfaceBroker;
+    Harness h (freshDataDir("graphic-fader-pickup"));
+    FakeSurface keyboard;
+    double now = 0;
+    Ctrl49SurfaceBroker::Options options;
+    options.discover = [&] { return keyboard.makeEndpoints(); };
+    options.sessionSleep = [](int) {};
+    options.loadingMilliseconds = 0;
+    options.pageLua = {'t'};
+    options.now = [&]{ return now; };
+    Ctrl49SurfaceBroker broker (*h.service, options);
+    const auto tick = [&]{ now += 150; broker.tick(); };
+    for (int i=0; i<400 && broker.state()!=Ctrl49SurfaceBroker::State::connected; ++i)
+    { tick(); std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
+    const auto fader3 = [&](float position){
+        h.service->noteMidiActivity("CTRL49 Mackie/HUI",juce::MidiMessage::pitchWheel(3,juce::roundToInt(16383*position)));
+        h.service->drainParameterEvents();
+        tick();
+    };
+    const auto& eq = h.service->getRackHost().getPerformance().masterEq;
+    h.cmd("setMasterEq",{{"mode","graphic"}});
+    h.cmd("showSurfaceStagePage",{{"kind","eq"}}); tick();
+    fader3(0.9f);
+    check(eq.graphicGain[2]==0,"entering EQ does not jump to the physical F3 position");
+    fader3(0.5f); fader3(0.75f);
+    check(eq.graphicGain[2]==6 && eq.graphicGain[1]==0,"after pickup F3 changes only 250 Hz");
+    keyboard.feed(0xb0,33,127); tick();
+    keyboard.feed(0xb0,34,1); tick();
+    check(eq.graphicGain[2]==6,"browsing EQ presets preserves the curve");
+    keyboard.feed(0xb0,33,127); tick();
+    check(eq.preset==1 && eq.graphicGain==eq.curveFor(1),"pressing dial loads highlighted Warm preset");
+    keyboard.feed(0xb0,33,127); tick();
+    keyboard.feed(0xb0,34,7); tick();
+    keyboard.feed(0xb0,33,127); tick();
+    check(eq.bandCount==32,"dial selects 32 bands");
+    const auto curve=eq.graphicGain;
+    h.service->noteMidiActivity("CTRL49 Mackie/HUI",juce::MidiMessage::noteOn(1,0x2f,(juce::uint8)127));
+    h.service->drainParameterEvents(); tick();
+    check(eq.bank==1 && eq.graphicGain==curve,"Bank Right pages the graphic EQ without changing the curve");
+    fader3(0.95f); check(eq.graphicGain==curve,"new bank waits for pickup");
+    fader3(0.0f); fader3(0.75f);
+    check(eq.graphicGain[10]==6 && eq.graphicGain[2]==curve[2],"bank two F3 adjusts only its own band");
+    h.cmd("setMasterEq",{{"bandCount",8}}); tick();
+    check(eq.graphicGain==eq.curveFor(1),"returning to eight restores the original curve");
+    h.cmd("showSurfaceStagePage",{{"kind","meters"}}); tick();
+    fader3(0.1f);
+    check(eq.graphicGain==eq.curveFor(1),"mixer faders cannot overwrite graphic EQ");
+}
+
+void testCtrl49GroupNavigation()
+{
+    using ceditor::ctrl49::Ctrl49SurfaceBroker;
+    const auto dir = freshDataDir ("group-navigation");
+    Harness h (dir);
+    double now = 0;
+    Ctrl49SurfaceBroker::Options options;
+    options.discover = []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
+    options.emit = [&h] (const juce::String& name, const juce::var& payload) { h.emits.entries.push_back ({name,payload}); };
+    options.pageLua = { 't' };
+    options.now = [&now] { return now; };
+    Ctrl49SurfaceBroker broker (*h.service, options);
+    const auto tick = [&] { now += 150; broker.tick(); };
+    const auto press = [&] (int cc, int value) {
+        h.cmd ("surfaceInput", {{"data", juce::var (juce::Array<juce::var> {0xb0, cc, value})}});
+        tick();
+    };
+    const auto kind = [&] {
+        auto* screen = h.emits.last ("instrumentHostSurfaceScreen");
+        return screen ? screen->getProperty ("pageKind", {}).toString() : juce::String();
+    };
+    tick();
+    press (58,127); press (43,127); press (43,0); press (58,0);
+    check (kind() == "chooser", "Shift+B leaves the rack chooser open after release");
+    press (74,127);
+    check (kind() == "eq", "number 3 opens Master EQ on press");
+    auto* row = new juce::DynamicObject();
+    row->setProperty ("id","eq"); row->setProperty ("shortcut",6); row->setProperty ("sequential",false);
+    h.cmd ("setControllerNavigation", {{"rows", juce::var (juce::Array<juce::var> {juce::var(row)})}});
+    tick();
+    check (kind() == "eq", "editing a shortcut leaves the current page open");
+    press (58,127); press (43,127); press (58,0); press (31,127); press (72,127);
+    check (kind() == "eq", "hidden page remains accessible in shortcut bank two");
+    ceditor::host::Performance restored;
+    check (ceditor::host::Performance::fromVar(h.service->getRackHost().getPerformance().toVar(),restored)
+        && restored.controllerNavigation[0].getProperty ("shortcut", -1) == juce::var(6), "rack round trip retains shortcut bank");
+}
+
 void testCtrl49StagePages()
 {
     std::cout << "\nthe CTRL49's stage pages: SOUNDCHECK and LAYERS, asked for and then driven" << std::endl;
@@ -16555,6 +16644,9 @@ int main (int argc, char* argv[])
 
     std::cout << "InstrumentHostService tests" << std::endl;
 
+    testCtrl49GraphicEQ();
+    testCtrl49GroupNavigation();
+    if (std::getenv ("HOSTAGE_TEST_GROUP_NAVIGATION")) return failures ? 1 : 0;
     testCommandFlow();
     testSessionWriteFailureIsReportedAndNonDestructive();
     testUnreadableSessionIsNeverOverwritten();

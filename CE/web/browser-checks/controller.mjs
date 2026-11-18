@@ -88,6 +88,15 @@ try {
     await page.screenshot({ path: process.env.CONTROLLER_SCREENSHOT.replace('.png', '-pickup.png') });
   await page.evaluate(() => window.setPickupDirection(-1));
   assert.equal(await page.getByTestId('surface-encoder-1').getByTestId('pickup-direction').innerText(), '↓');
+  await page.evaluate(() => window.flashController());
+  await page.waitForTimeout(50);
+  assert.equal(await page.locator('[data-testid="surface-encoder-1"].lit').count(), 1);
+  await page.evaluate(() => window.flashController(1235, 99));
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.setPickupDirection(-1));
+  await page.waitForTimeout(50);
+  assert.equal(await page.locator('[data-testid="surface-encoder-1"].lit').count(), 0,
+    'idle state refresh must not replay an old MIDI highlight');
   // Four modes now: absolute, and the three ways encoders send a turn. Pick 64-centre.
   const midiMode = page.getByTestId('slot-midi-mode');
   assert.equal(await midiMode.locator('button').count(), 4, 'absolute plus three relative formats');

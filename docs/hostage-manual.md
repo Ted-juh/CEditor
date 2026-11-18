@@ -471,6 +471,36 @@ more, as a list.
 In a player, and under **Try as player**, pages can be played and switched but not made or changed.
 See [Editor and player](#2-getting-around).
 
+### Master EQ
+
+Open **Rack** in the main workspace, then **Rack** in the bottom dock. Master EQ
+in **Parametric** mode has a low shelf, two bell bands and a high shelf, each with frequency, gain and
+width (Q). **Enabled** switches the EQ on; it is bypassed by default. **Output
+gain** trims the equalized mix. These settings are saved with the rack.
+
+The EQ processes the stereo master mix after master effects and before the
+master fader. Parts routed directly to additional hardware outputs do not pass
+through the stereo master EQ.
+
+**Show on CTRL49**, or **Master EQ** beside After Performance, opens its controller
+page. In Parametric mode, E1 selects the band, E2 frequency, E3 gain, E4 Q and E5 output gain. Turn E6
+clockwise to enable EQ, anticlockwise to bypass it. The cursor buttons also select
+the band. The dock and controller edit the same settings.
+
+In **Graphic** mode, choose **Bands** in the Rack tab or press the CTRL49 data
+dial, scroll past the presets to a band count, and press to select. Four bands
+give you bass and treble shelves plus two broad middle bands. Eight, sixteen
+and thirty-two bands offer progressively narrower frequency adjustments.
+Bank Left/Right selects up to eight bands at a time. The highlighted portion
+of the overview shows their place in the whole curve. Match F1–F8 to their
+markers to pick up gain, or turn E1–E8 for half-decibel adjustments. The
+four-band layout uses F1–F4 and E1–E4. Each size recalls its own edits and
+two user presets with the rack. On first use it starts from the previous curve.
+
+On Surface and ADSR pages, the four cursor buttons select among the eight encoders
+without changing their values. **Shift + Setup** opens or closes Help for the current page;
+**Main** opens the rack, including from Help. Help can also be opened from the page picker.
+
 ## 10. The CTRL49 and its screen
 
 The **M-Audio CTRL49** is a 49-key controller keyboard with a colour screen (480 × 272 pixels), eight
@@ -548,6 +578,26 @@ A CTRL49 screen in HoSTage is a control page. To make one:
 The screen updates as you go: there is nothing to upload or send. HoSTage redraws the page about ten
 times a second, with only what changed. Every page has the same layout — a title and eight labelled
 knobs with their values; you choose what is on it, not how it looks.
+
+### Manage pages and group shortcuts (Ubuntu preview 40)
+
+In **Controller**, choose **Manage pages** beside the screen’s page buttons. Select
+**A · Controls**, **B · Rack**, **C · Play** or **D · Tools**. Drag a row or use its
+arrows to change the order within that group. **In Page ‹ ›** includes the page when
+stepping through pages. Clearing it still allows direct selection. Control pages
+can be renamed here. The layout is stored with the rack.
+
+**Edit shortcuts** shows five numbered slots for each bank. Choose a destination
+for a slot or select **Unassigned** to clear it. Moving a destination into an occupied
+slot exchanges their assignments. **Done** returns to the controller drawing.
+
+On the keyboard, hold **Shift**, tap a group letter, and release Shift. The letter
+stays bright and the chooser lists the five current shortcuts. Press **0–4** to jump
+immediately. Use the left/right cursors or data dial for more banks. For example,
+the default shortcut for **Master EQ** is **Shift+B**, release, then **3**.
+The lit letter follows the destination when you use the app or the hardware.
+This uses the former Shift + pad-bank gesture. Main, Browse, Control and Shift + Setup
+remain direct shortcuts.
 
 ### The CTRL49 screen card
 

@@ -75,7 +75,7 @@ public:
         };
         storeRow (settings.ratchetPattern, ratchets, ratchetCount, 1, maxRatchet);
         storeRow (settings.tiePattern, ties, tieCount, 0, 1);
-        storeRow (settings.octavePattern, octaveJumps, octaveJumpCount, -2, 2);
+        storeRow (settings.octavePattern, octaveJumps, octaveJumpCount, -10, 10);
         storeRow (settings.chancePattern, chances, chanceCount, 0, 100);
         stepScale.store (settings.feel == "triplet" ? 2.0 / 3.0 : settings.feel == "dotted" ? 1.5 : 1.0);
     }

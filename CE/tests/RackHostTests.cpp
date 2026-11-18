@@ -1030,10 +1030,96 @@ void testPanicReachesMidiInserts()
     check (noteOffs == 1, "panic releases the note held inside the MIDI insert chain");
 }
 
+
+void testMasterEq()
+{
+    using namespace ceditor::host;
+    auto measure = [] (const MasterEqSettings& settings, double rate, double hz)
+    {
+        MasterEqDSP dsp; dsp.set(settings); dsp.prepare(rate);
+        juce::AudioBuffer<float> audio(2, 256);
+        double energy = 0; int count = 0;
+        for (int block = 0; block < 160; ++block)
+        {
+            for (int n = 0; n < 256; ++n)
+            {
+                const auto x = (float) (0.1 * std::sin(2 * juce::MathConstants<double>::pi * hz * (block * 256 + n) / rate));
+                audio.setSample(0,n,x); audio.setSample(1,n,x);
+            }
+            dsp.process(audio);
+            for (int n = 0; n < 256; ++n)
+            {
+                const auto y = audio.getSample(0,n);
+                if (!std::isfinite(y) || y != audio.getSample(1,n)) return -999.0;
+                if (block > 80) { energy += y*y; ++count; }
+            }
+        }
+        return 20 * std::log10(std::sqrt(energy/count) / (0.1/std::sqrt(2.0)));
+    };
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        MasterEqSettings settings; settings.enabled=true;
+        settings.graphic=true;
+        for (int b=0;b<8;++b)
+        {
+            settings.graphicGain[b]=6;
+            check(std::abs(measure(settings,rate,settings.centres[b])-6)<0.10,
+                  "graphic EQ applies displayed gain at its band's centre");
+            settings.graphicGain[b]=0;
+        }
+        settings.selectSize(4);
+        settings.graphicGain[0]=-9; settings.graphicGain[3]=6;
+        check(measure(settings,rate,35)<-8 && measure(settings,rate,16000)>5,
+              "four-band bass and treble shelves extend to the spectrum edges");
+        settings.selectSize(16); settings.graphicGain[10]=-7;
+        settings.selectSize(32); settings.graphicGain={}; settings.graphicGain[22]=6;
+        check(std::abs(measure(settings,rate,2500)-6)<0.1,"32-band bell reaches marked gain");
+        MasterEqSettings restored;
+        restored.update(settings.toVar());
+        restored.selectSize(16);
+        check(restored.graphicGain[10]==-7,"inactive 16-band edits survive serialization");
+        restored.selectSize(4);
+        check(restored.graphicGain[0]==-9 && restored.graphicGain[3]==6,"both shelf edits survive size changes");
+        settings.graphic=false;
+
+        check(std::abs(measure(settings,rate,500)) < 0.05, "flat EQ preserves stereo level");
+        settings.gain[1]=6;
+        check(std::abs(measure(settings,rate,500)-6) < 0.05, "bell boosts centre frequency by 6 dB");
+        settings.gain[1]=-6;
+        check(std::abs(measure(settings,rate,500)+6) < 0.05, "bell cuts centre frequency by 6 dB");
+        settings.enabled=false; settings.output=12;
+        check(std::abs(measure(settings,rate,500)) < 0.05, "bypass bypasses bands and output trim");
+        settings.enabled=true; settings.gain[1]=0; settings.output=-6;
+        check(std::abs(measure(settings,rate,500)+6) < 0.05, "EQ output trim applies once");
+    }
+    Rig rig;
+    const auto part = rig.host.addPart();
+    rig.load(part, 0.25f);
+    rig.settle();
+    const auto dry = rig.level();
+    MasterEqSettings eq; eq.enabled=true; eq.output=-6;
+    rig.host.setMasterEq(eq.toVar());
+    for (int i=0;i<240;++i) rig.process();
+    check(std::abs(rig.level() - dry * std::pow(10.0f,-6.0f/20.0f)) < 0.0001f,
+          "Master EQ is in the real master signal path");
+    eq.enabled=false; rig.host.setMasterEq(eq.toVar());
+    for (int i=0;i<240;++i) rig.process();
+    check(std::abs(rig.level()-dry)<0.0001f, "bypassing master EQ restores graph output");
+
+    Performance source = Performance::create(), restored;
+    source.masterEq.graphic=true; source.masterEq.graphicGain[5]=-7; source.masterEq.userCurves[1][2]=3;
+    source.masterEq.enabled=true; source.masterEq.gain[2]=-4.5; source.masterEq.frequency[2]=3200;
+    source.masterEq.q[2]=2.1; source.masterEq.output=-3;
+    check(Performance::fromVar(juce::JSON::parse(juce::JSON::toString(source.toVar())),restored)
+          && juce::JSON::toString(source.masterEq.toVar()) == juce::JSON::toString(restored.masterEq.toVar()),
+          "all Master EQ settings survive rack JSON round trip");
+}
+
 int main()
 {
     std::cout << "RackHost tests" << std::endl;
 
+    testMasterEq();
     testLayeringAndMixing();
     testSplitsAndRouting();
     testMuteSoloDisable();

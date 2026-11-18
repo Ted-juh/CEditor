@@ -49,6 +49,7 @@ export function rackStatePayload(activeSlot, slots, page) {
   if (page) {
     out.push(0, 0, 4, clamp127(page.number), clamp127(page.count));
     for (let i = 0; i < 8; i++) appendString(out, slots[i]?.assigned ? slots[i]?.valueText : '', MAX_VALUE_CHARACTERS);
+    if (page.envelopeLayout) out.push(1);
   }
   return out;
 }
@@ -346,7 +347,7 @@ export function livePayload(view) {
     playing >= 0 && playing < steps.length ? playing + 1 : 0, tempo & 0xff, tempo >> 8,
     clampTo(view.firstKey ?? 36, 0, 127 - 48), zones.length, focused >= 0 && focused < zones.length ? focused : 255];
   for (const step of steps)
-    out.push(clampTo(step.velocity ?? 100, 0, 127), clampTo((step.octave ?? 0) + 2, 0, 4), clampTo(step.ratchet ?? 1, 1, 4),
+    out.push(clampTo(step.velocity ?? 100, 0, 127), (clampTo(step.octave ?? 0, -10, 10) + 258) % 256, clampTo(step.ratchet ?? 1, 1, 4),
       clampTo(step.chance ?? 100, 0, 100), step.tie ? 1 : 0);
   for (const zone of zones) {
     out.push(clampTo(zone.keyLow ?? 0, 0, 127), clampTo(zone.keyHigh ?? 127, 0, 127), zone.playable === false ? 0 : 1);
@@ -357,6 +358,8 @@ export function livePayload(view) {
     out.push(list.length, ...list.map((n) => clampTo(n, 0, 127)));
   }
   appendCut(out, view.part, LIVE_NAME_CHARS);
+  const melody = view.melody?.slice(0, LIVE_STEPS);
+  if (melody?.length) out.push(melody.length, view.semitoneRows ? 1 : 0, ...melody.map(row => clampTo(row + 1, 0, 64)));
   return out;
 }
 
@@ -586,7 +589,7 @@ export function readLivePayload(bytes = []) {
   const steps = [];
   for (let i = 0; i < count; i++) {
     const [velocity, octave, ratchet, chance, tie] = [r.byte(), r.byte(), r.byte(), r.byte(), r.byte()];
-    steps.push({ velocity, octave: octave - 2, ratchet, chance, tie: tie === 1 });
+    steps.push({ velocity, octave: (octave > 127 ? octave - 256 : octave) - 2, ratchet, chance, tie: tie === 1 });
   }
   const zones = [];
   for (let i = 0; i < zoneCount; i++) {
@@ -596,9 +599,12 @@ export function readLivePayload(bytes = []) {
   const notes = () => Array.from({ length: r.byte() }, () => r.byte());
   const held = notes();
   const arpNotes = notes();
+  const part = r.text();
+  const melodyLength = r.byte();
+  const melody = melodyLength ? { semitoneRows: r.byte() === 1, melody: Array.from({ length: melodyLength }, () => r.byte() - 1) } : {};
   return { arpOn: (flags & 1) !== 0, lane: (flags & 2) !== 0, mode, stepsPerBeat, gate, steps, cursor,
            playing: playing - 1, tempo: (low + 256 * high) / 10, firstKey, zones, focused: focused === 255 ? -1 : focused,
-           held, arpNotes, part: r.text() };
+           held, arpNotes, part, ...melody };
 }
 
 /** The set_meters payload as a view: the strips (from `first`) with their bytes, and the master. */

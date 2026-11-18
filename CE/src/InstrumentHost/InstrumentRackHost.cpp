@@ -695,6 +695,13 @@ void InstrumentRackHost::clearCanvasPositions()
     model.canvasPositions.clear();
 }
 
+void InstrumentRackHost::setMasterEq (const juce::var& value)
+{
+    model.masterEq.update (value);
+    if (masterGainNode != nullptr)
+        static_cast<GainPanProcessor*> (masterGainNode->getProcessor())->setMasterEq (model.masterEq);
+}
+
 bool InstrumentRackHost::setMasterLevel (float level)
 {
     model.masterLevel = juce::jlimit (0.0f, 2.0f, level);
@@ -1345,9 +1352,10 @@ bool InstrumentRackHost::removeMacro (const juce::String& macroId)
     return false;
 }
 
-juce::String InstrumentRackHost::addControlPage (const juce::String& name)
+juce::String InstrumentRackHost::addControlPage (const juce::String& name, bool envelopeLayout)
 {
     auto page = ControlPage::create (name);
+    page.envelopeLayout = envelopeLayout;
     const auto pageId = page.pageId;
     model.pages.add (std::move (page));
     return pageId;
@@ -2159,6 +2167,7 @@ void InstrumentRackHost::rewireAudio()
     // Parts routed to another pair skip both, which is what "multi-output" means to a DAW.
     static_cast<GainPanProcessor*> (masterGainNode->getProcessor())
         ->setVolumePan (model.masterLevel, 0.0f, true);
+    static_cast<GainPanProcessor*> (masterGainNode->getProcessor())->setMasterEq (model.masterEq);
     auto* masterSink = masterNodes.isEmpty() ? masterGainNode.get() : masterNodes.getFirst();
 
     // Group buses: every head exists before anything connects, so a bus feeding another bus

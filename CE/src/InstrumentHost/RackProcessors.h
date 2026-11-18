@@ -1,5 +1,6 @@
 #pragma once
 #include "SoundcheckMeter.h"
+#include "MasterEq.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "LayerRouter.h"
@@ -372,12 +373,15 @@ public:
         partIndex = partIndexToUse;
     }
 
+    void setMasterEq (const MasterEqSettings& settings) { eqActive = true; eq.set (settings); }
+
     StereoPeakMeter::Reading drainMeter() noexcept { return meter.drain(); }
 
     void prepareToPlay (double sampleRate, int) override
     {
         // Snap on prepare: a restored mixer position must not fade in from silence.
         measurementRate = sampleRate;
+        eq.prepare (sampleRate);
         currentLeft  = targetLeft.load();
         currentRight = targetRight.load();
         meter.drain();
@@ -387,6 +391,7 @@ public:
 
     void processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override
     {
+        if (eqActive) eq.process (audio);
         const auto numSamples = audio.getNumSamples();
         const auto layerGain = layerRouter != nullptr ? layerRouter->gainForPart (partIndex) : 1.0f;
         const float newLeft  = targetLeft.load() * layerGain;
@@ -423,6 +428,8 @@ private:
     LayerRouter* layerRouter = nullptr;
     int partIndex = -1;
 
+    std::atomic<bool> eqActive { false };
+    MasterEqDSP eq;
     const bool meterEnabled;
     StereoPeakMeter meter;
     SoundcheckMeter* soundcheck = nullptr;

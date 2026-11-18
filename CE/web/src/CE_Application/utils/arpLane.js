@@ -4,7 +4,7 @@
  *   velocity  — how hard (0 = a rest). Empty = the velocities you played.
  *   repeats   — 1..4 hits inside the step (ratchets).
  *   tie       — hold into the next step (legato).
- *   octave    — -2..+2 octaves on this step.
+ *   octave    — -10..+10 octaves on this step.
  *   chance    — 0..100 % that the step plays.
  *   melody    — the drawn note per step, in "drawn" mode (degreePattern).
  *
@@ -67,7 +67,7 @@ export function setLaneCell(arp, rowName, step, value) {
 
 /** What a click on a cell steps to, per row. */
 export const nextRepeats = (n) => (n % 4) + 1;
-export const nextOctave = (o) => (o === 2 ? -2 : o + 1);
+export const nextOctave = (o) => (o >= 10 ? -10 : o + 1);
 export const nextChance = (c) => (c >= 100 ? 75 : c >= 75 ? 50 : c >= 50 ? 25 : 100);
 
 /** Clears every lane row back to plain, keeping the mode, rate and the rest. */

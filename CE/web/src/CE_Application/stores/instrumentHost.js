@@ -1,3 +1,4 @@
+import { resizeCurve } from '../screen/graphicEq.js';
 /**
  * instrumentHost.js — UI state for the Hostage workspace.
  *
@@ -330,7 +331,7 @@ export function emptySurfaceScreen() {
 
 // A stage page is one call with one payload instead of a knob page's set_labels + set_values.
 // Only these two: the name is a function the page runs, so nothing else is let through.
-export const SURFACE_STAGE_CALLS = { presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
+export const SURFACE_STAGE_CALLS = { graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
                                      changes: 'set_changes', meters: 'set_meters', live: 'set_live' };
 
 export function normalizeSurfaceScreen(payload) {
@@ -344,7 +345,8 @@ export function normalizeSurfaceScreen(payload) {
     payload: bytes(payload?.payload),
     pageIndex: Math.max(0, Math.min(count - 1, Math.trunc(Number(payload?.pageIndex ?? 0) || 0))),
     pageCount: count,
-    pageKind: ['presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
+    chooserGroup: Number(payload?.chooserGroup ?? -1),
+    pageKind: ['chooser','help','eq','presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
       .includes(payload?.pageKind)
       ? payload.pageKind : 'control',
     pageId: String(payload?.pageId ?? ''),
@@ -360,6 +362,8 @@ export const hostSurfaceScreen = writable(emptySurfaceScreen());
     1-8 pads). The broker cannot tell these from the real keyboard, which is the point. */
 /** Shows a control page: the keyboard (or its screen card) moves there, the drawing follows,
     and knobs learned on several pages drive this one. */
+export const setControllerNavigation = rows => send({cmd: 'setControllerNavigation', rows});
+export const setMasterEq = fields => send({ cmd: 'setMasterEq', ...fields });
 export const showSurfaceStagePage = (kind) => send({ cmd: 'showSurfaceStagePage', kind });
 export const showControlPage = (pageId) => send({ cmd: 'showControlPage', pageId });
 
@@ -382,8 +386,8 @@ const mockSurfaceCursor = writable({ page: 0, active: 0, turned: {}, song: -1, p
 let mockSurfaceShift = false;
 
 /** The stage pages the mock's surface has, in the broker's order: after the performance page. */
-function mockStagePages(state) {
-  return ['cue', 'live', 'layers', 'meters', 'soundcheck', 'discover', 'changes'].filter((kind) => state?.surfacePages?.[kind] === true);
+function mockStagePages(state, directKind) {
+  return ['cue', 'live', 'layers', 'meters', 'soundcheck', 'discover', 'changes'].filter((kind) => state?.surfacePages?.[kind] === true || kind === directKind).concat(['eq', 'help']);
 }
 
 const clampStage = (value, low, high) => Math.max(low, Math.min(high, Math.trunc(Number(value) || 0)));
@@ -485,6 +489,18 @@ function mockLiveLane(arp) {
 }
 
 function mockStageScreen(kind, state, cursor, library) {
+  if (kind === 'eq' || kind === 'help') {
+    const eq = state.rack.masterEq;
+    if (kind === 'eq' && eq?.mode === 'graphic')
+      return {call:SURFACE_STAGE_CALLS.graphicEq,payload:[cursor.graphicBand??0,+eq.enabled,1,eq.graphicPreset+1,(cursor.graphicMenu??-1)+1,...Array.from({length:8},(_,i)=>Math.round(2*(eq.graphicGain[eq.eqBank*8+i]??0)+24)),eq.bandCount,eq.eqBank,...eq.graphicGain.map(v=>Math.round(2*v+24))]};
+    const band = cursor.eqBand ?? 0;
+    const b = eq?.bands[band] ?? { frequency: 100, gain: 0, q: 0.707 };
+    const labels = kind === 'help' ? ['Cursors select encoders', 'Shift+Control: add ADSR', 'Shift+Setup: return  Main: rack'] : [
+      'Band|' + ['Low shelf', 'Bell 1', 'Bell 2', 'High shelf'][band], 'Frequency|' + Math.round(b.frequency) + ' Hz',
+      'Gain|' + b.gain.toFixed(1) + ' dB', 'Width Q|' + b.q.toFixed(2),
+      'Output|' + (eq?.output ?? 0).toFixed(1) + ' dB', 'EQ|' + (eq?.enabled ? 'On' : 'Bypassed')];
+    return { call: SURFACE_STAGE_CALLS[kind], payload: rackLabelPayload(kind === 'eq' ? 'MASTER EQ' : 'HELP', labels.map(label => ({label, assigned:true, resolved:true}))) };
+  }
   if (kind === 'cue') return mockCueScreen(state, cursor);
   if (kind === 'live') {
     const parts = state?.rack?.parts ?? [];
@@ -493,6 +509,7 @@ function mockStageScreen(kind, state, cursor, library) {
     const steps = mockLiveLane(arp).slice(0, 16);
     const name = (p, i) => p.presetName || p.pluginName || `Part ${i + 1}`;
     return { call: SURFACE_STAGE_CALLS.live, payload: livePayload({
+      melody: arp.mode === 'pattern' ? arp.degreePattern : [], semitoneRows: arp.patternSemitones,
       part: index >= 0 ? name(parts[index], index) : '', arpOn: arp.enabled === true,
       mode: Math.max(0, ARP_MODE_NAMES.indexOf(arp.mode)), stepsPerBeat: arp.stepsPerBeat ?? 4,
       gate: Math.round((arp.gate ?? 0.5) * 100), steps, cursor: cursor.step ?? 0,
@@ -566,7 +583,7 @@ function mockStageScreen(kind, state, cursor, library) {
 
 export function mockSurfaceScreen(state, cursor, library) {
   const pages = Array.isArray(state?.rack?.pages) ? state.rack.pages : [];
-  const stage = mockStagePages(state);
+  const stage = mockStagePages(state, cursor.directKind);
   const pageCount = pages.length + 1 + stage.length;
   const pageIndex = Math.max(0, Math.min(pageCount - 1, cursor.page));
   if (pageIndex < pages.length) {
@@ -577,7 +594,7 @@ export function mockSurfaceScreen(state, cursor, library) {
       assigned: slot.assigned, resolved: slot.resolved, valueText: slot.valueText ?? '',
     }));
     return { labels: rackLabelPayload(page.name, slots),
-             values: rackStatePayload(cursor.active, slots, { number: pageIndex + 1, count: pages.length }),
+             values: rackStatePayload(cursor.active, slots, { number: pageIndex + 1, count: pages.length, envelopeLayout: page.envelopeLayout }),
              call: '', payload: [], pageIndex, pageCount, pageKind: 'control', pageId: page.pageId,
              onKeyboard: false, received: true };
   }
@@ -612,7 +629,7 @@ function mockLiveEdit(state, cursor, turns, pad, endAtStep = 0) {
     const step = steps[cursor.step ?? 0];
     if (step) {
       step.velocity = clampStage(step.velocity + 4 * (turns[1] ?? 0), 0, 127);
-      step.octave = clampStage(step.octave + (turns[2] ?? 0), -2, 2);
+      step.octave = clampStage(step.octave + (turns[2] ?? 0), -10, 10);
       step.ratchet = clampStage(step.ratchet + (turns[3] ?? 0), 1, 4);
       step.chance = clampStage(step.chance + 5 * (turns[4] ?? 0), 0, 100);
     }
@@ -631,11 +648,41 @@ function mockLiveEdit(state, cursor, turns, pad, endAtStep = 0) {
 }
 
 function mockStageTurn(kind, state, cursor, encoder, delta) {
+  if (kind === 'eq') {
+    if (state.rack.masterEq.mode === 'graphic') {
+      if(encoder>=state.rack.masterEq.bandCount) return;
+      const band=state.rack.masterEq.eqBank*8+encoder;
+      mockSurfaceCursor.set({...cursor,graphicBand:encoder});
+      send({cmd:'setMasterEq',graphicBand:band,gainDb:Math.max(-12,Math.min(12,state.rack.masterEq.graphicGain[band]+delta*0.5))});
+      return;
+    }
+    const band = cursor.eqBand ?? 0;
+    if (encoder === 0) { mockSurfaceCursor.set({...cursor,eqBand:clampStage(band + delta,0,3)}); return; }
+    const eq = state.rack.masterEq;
+    if (encoder === 4) send({cmd:'setMasterEq', output: Math.max(-24, Math.min(12, eq.output + delta * 0.5))});
+    else if (encoder === 5) send({cmd:'setMasterEq', enabled: delta > 0});
+    else if (encoder >= 1 && encoder <= 3) {
+      const bands = eq.bands.map(b => ({...b}));
+      if (encoder === 1) bands[band].frequency = Math.max(20, Math.min(20000, bands[band].frequency * 2 ** (delta / 24)));
+      if (encoder === 2) bands[band].gain = Math.max(-18, Math.min(18, bands[band].gain + delta * 0.5));
+      if (encoder === 3) bands[band].q = Math.max(0.2, Math.min(10, bands[band].q + delta * 0.05));
+      send({cmd:'setMasterEq',bands});
+    }
+    return;
+  }
   if (kind === 'live') {
     // E1 the step, E2-E5 its velocity, octave, ratchets and chance, E6-E8 gate, rate, mode.
-    if (encoder === 0) { mockSurfaceCursor.set({ ...cursor, active: 0, step: clampStage((cursor.step ?? 0) + delta, 0, 15) }); return; }
+    if (encoder === 0) { mockSurfaceCursor.set({ ...cursor, active: 0, octaveRest: 0, step: clampStage((cursor.step ?? 0) + delta, 0, 15) }); return; }
     const turns = [0, 0, 0, 0, 0, 0, 0, 0];
-    turns[encoder] = delta;
+    if (encoder === 2) {
+      const partId = state?.rack?.parts?.[mockLivePart(state)]?.partId;
+      let rest = cursor.octavePart === partId ? cursor.octaveRest ?? 0 : 0;
+      if (rest * delta < 0) rest = 0;
+      rest += delta;
+      turns[encoder] = Math.trunc(rest / 4);
+      mockSurfaceCursor.set({ ...cursor, octavePart: partId, octaveRest: rest % 4 });
+      if (!turns[encoder]) return;
+    } else turns[encoder] = delta;
     mockLiveEdit(state, cursor, turns, -1);
     return;
   }
@@ -706,7 +753,7 @@ function mockSurfaceInput(data) {
   if ((status & 0xf0) !== 0xb0) return;
   const state = get(hostState);
   const controlPages = state?.rack?.pages?.length ?? 0;
-  const stage = mockStagePages(state);
+  const stage = mockStagePages(state, get(mockSurfaceCursor).directKind);
   const pageCount = controlPages + 1 + stage.length;
   const cursor = get(mockSurfaceCursor);
   if (cc === 1 && value > 0 && stage[cursor.page - controlPages - 1] === 'cue' && (cursor.picked ?? -1) >= 0) {
@@ -752,7 +799,7 @@ function mockSurfaceInput(data) {
 // comes back onto a page that exists, as the broker's does (Ctrl49Reducer::setPageCount): later
 // Page presses then step from there rather than from a page that is no longer counted.
 hostState.subscribe((state) => {
-  const count = (state?.rack?.pages?.length ?? 0) + 1 + mockStagePages(state).length;
+  const count = (state?.rack?.pages?.length ?? 0) + 1 + mockStagePages(state,get(mockSurfaceCursor).directKind).length;
   const cursor = get(mockSurfaceCursor);
   if (cursor.page > count - 1) mockSurfaceCursor.set({ ...cursor, page: count - 1, active: 0 });
 });
@@ -3314,7 +3361,7 @@ const normalizeArp = (a) => ({
   // The step lane's other rows (ArpSettings): empty means the plain behaviour on every step.
   ratchetPattern: laneRow(a?.ratchetPattern, 1, 4, 1),
   tiePattern: laneRow(a?.tiePattern, 0, 1, 0),
-  octavePattern: laneRow(a?.octavePattern, -2, 2, 0),
+  octavePattern: laneRow(a?.octavePattern, -10, 10, 0),
   chancePattern: laneRow(a?.chancePattern, 0, 100, 100),
   feel: ['triplet', 'dotted'].includes(a?.feel) ? a.feel : 'straight',
 });
@@ -4804,6 +4851,24 @@ export function normalizeHostState(payload) {
         recordIds: (Array.isArray(rack.soundComparison?.recordIds)
           ? rack.soundComparison.recordIds : []).map(String).filter(Boolean).slice(0, 20),
       },
+      controllerNavigation: Array.isArray(rack.controllerNavigation) ? rack.controllerNavigation : [],
+      masterEq: {
+        mode: rack.masterEq?.mode === 'graphic' ? 'graphic' : 'parametric',
+        bandCount: rack.masterEq?.bandCount ?? 8,
+        eqBank: rack.masterEq?.eqBank ?? 0,
+        sizeHistory: rack.masterEq?.sizeHistory ?? [],
+        graphicGain: Array.from({length:rack.masterEq?.bandCount ?? 8}, (_,i) => Number(rack.masterEq?.graphicGain?.[i] ?? 0)),
+        graphicPreset: Number(rack.masterEq?.graphicPreset ?? 0),
+        user1: rack.masterEq?.user1 ?? Array(8).fill(0),
+        user2: rack.masterEq?.user2 ?? Array(8).fill(0),
+        enabled: rack.masterEq?.enabled === true,
+        output: Number(rack.masterEq?.output ?? 0),
+        bands: [100, 500, 2500, 10000].map((frequency, i) => ({
+          frequency: Number(rack.masterEq?.bands?.[i]?.frequency ?? frequency),
+          gain: Number(rack.masterEq?.bands?.[i]?.gain ?? 0),
+          q: Number(rack.masterEq?.bands?.[i]?.q ?? (i === 0 || i === 3 ? 0.707 : 1)),
+        })),
+      },
       masterEffects: (Array.isArray(rack.masterEffects) ? rack.masterEffects : []).map(normalizeEffectSlot),
       buses: (Array.isArray(rack.buses) ? rack.buses : []).map((b) => ({
         busId: String(b?.busId ?? ''),
@@ -5007,6 +5072,7 @@ export function normalizeHostState(payload) {
         pageId: String(page?.pageId ?? ''),
         name: String(page?.name ?? ''),
         generated: page?.generated === true,
+        envelopeLayout: page?.envelopeLayout === true,
         generatedForPartId: String(page?.generatedForPartId ?? ''),
         // A page made for one preset: loading it shows this page (see setControlPagePreset).
         presetRecordId: String(page?.presetRecordId ?? ''),
@@ -6902,10 +6968,38 @@ export function applyMockCommand(state, payload) {
       writeMockVirtualTarget(next.rack, route.targetId, route.parameterId, route.baseValue);
     return next;
   }
+  if (cmd === 'setControllerNavigation') { next.rack.controllerNavigation = payload.rows; return next; }
+  if (cmd === 'setMasterEq') {
+    next.rack.masterEq = { ...next.rack.masterEq, ...Object.fromEntries(
+      ['enabled','output','bands','mode','eqBank','graphicGain','graphicPreset','user1','user2'].filter(key => key in payload).map(key => [key, payload[key]])) };
+    const eq=next.rack.masterEq;
+    if ([4,8,16,32].includes(payload.bandCount) && payload.bandCount!==eq.bandCount) {
+      const count=payload.bandCount;
+      const saved=eq.sizeHistory.find(row=>row.count===count);
+      const history=eq.sizeHistory.filter(row=>row.count!==count && row.count!==eq.bandCount);
+      history.push({count:eq.bandCount,gain:eq.graphicGain,user1:eq.user1,user2:eq.user2,preset:eq.graphicPreset});
+      const convert=curve=>resizeCurve(curve,eq.bandCount,count);
+      Object.assign(eq,{graphicGain:saved?.gain??convert(eq.graphicGain),user1:saved?.user1??convert(eq.user1),
+        user2:saved?.user2??convert(eq.user2),graphicPreset:saved?.preset??eq.graphicPreset,
+        bandCount:count,eqBank:0,sizeHistory:history});
+    }
+    if (Number.isInteger(payload.graphicBand)) {
+      eq.graphicGain=[...eq.graphicGain]; eq.graphicGain[payload.graphicBand]=payload.gainDb; eq.graphicPreset=-1;
+    }
+    if ('loadGraphicPreset' in payload) {
+      const curves=[Array(8).fill(0),[3,2,1,0,0,-1,-2,-2],[-2,-1,0,0,1,2,3,1],eq.user1,eq.user2];
+      eq.graphicPreset=payload.loadGraphicPreset; eq.graphicGain=eq.graphicPreset<3 ? resizeCurve(curves[eq.graphicPreset],8,eq.bandCount) : [...curves[eq.graphicPreset]];
+    }
+    if ('saveGraphicPreset' in payload) {
+      eq.graphicPreset=payload.saveGraphicPreset;eq[eq.graphicPreset===3?'user1':'user2']=[...eq.graphicGain];
+    }
+    return next;
+  }
   if (cmd === 'addControlPage') {
     const pageId = nextMockId('mock-page');
     next.rack.pages.push(normalizeHostState({ rack: { pages: [{
       pageId,
+      envelopeLayout: payload.envelopeLayout === true,
       name: payload.name || `Surface - ${next.rack.pages.length + 1}`,
       slots: Array.from({ length: 8 }, (_, i) => ({ slotId: `s${i + 1}` })),
     }] } }).rack.pages[0]);
@@ -8734,9 +8828,9 @@ function send(payload) {
     }
     if (payload?.cmd === 'showSurfaceStagePage') {
       const state = get(hostState);
-      const index = mockStagePages(state).indexOf(payload.kind);
+      const index = mockStagePages(state,payload.kind).indexOf(payload.kind);
       if (index >= 0 || payload.kind === 'performance')
-        mockSurfaceCursor.update((c) => ({ ...c, page: state.rack.pages.length + index + 1, active: 0 }));
+        mockSurfaceCursor.update((c) => ({ ...c, directKind:payload.kind, page: state.rack.pages.length + index + 1, active: 0 }));
       return;
     }
     if (payload?.cmd === 'showControlPage') {
@@ -9693,6 +9787,14 @@ function send(payload) {
         const controlPages = state?.rack?.pages?.length ?? 0;
         mockSurfaceCursor.update((c) => ({ ...c, page: controlPages + 1 + stage.indexOf(shown), active: 0 }));
       }
+      else {
+        const controlPages = state?.rack?.pages?.length ?? 0;
+        mockSurfaceCursor.update(c => {
+          const previous = stageBefore[c.page - controlPages - 1];
+          if (!previous) return c;
+          return { ...c, page: stage.includes(previous) ? controlPages + 1 + stage.indexOf(previous) : controlPages };
+        });
+      }
     }
     return;
   }
@@ -9908,6 +10010,7 @@ export const resetRandomModulator = (randomId) =>
   send({ cmd: 'resetRandomModulator', randomId });
 export const removeRandomModulator = (randomId) =>
   send({ cmd: 'removeRandomModulator', randomId });
+export const addEnvelopePage = () => send({ cmd: 'addControlPage', name: 'ADSR', envelopeLayout: true });
 export const addControlPage = (name) => send(name ? { cmd: 'addControlPage', name } : { cmd: 'addControlPage' });
 export const generateControlPages = (partId) => send({ cmd: 'generateControlPages', partId });
 export const removeControlPage = (pageId) => send({ cmd: 'removeControlPage', pageId });

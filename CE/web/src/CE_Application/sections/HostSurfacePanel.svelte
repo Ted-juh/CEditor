@@ -22,6 +22,7 @@
    * gap: the picture is of the instrument in front of you, not of the subset we drive, and a
    * fader that quietly looked mappable would be the lie worth avoiding.
    */
+  import { stageSlots } from '../screen/ctrl49StageSlots.js';
   import { onDestroy } from 'svelte';
   import PropertyToggle from '../properties/PropertyToggle.svelte';
   import Search from 'lucide-svelte/icons/search';
@@ -33,6 +34,8 @@
   import Plus from 'lucide-svelte/icons/plus';
   import Link from 'lucide-svelte/icons/link';
   import HostPartPicker from './HostPartPicker.svelte';
+  import ControllerPageManager from './ControllerPageManager.svelte';
+  let managerGroup = $state(-1);
   import Ctrl49ScreenCard from './Ctrl49ScreenCard.svelte';
   import {
     hostSurface, hostSurfaceLayout, requestSurfaceLayout, hostState, hostMidiActivity,
@@ -155,9 +158,19 @@
     if ($ctrl49Screen.pageKind === 'control' && index < pages.length) pageId = pages[index].pageId;
   });
 
-  const slotFor = (control) => surfaceControlSlot(page, control);
+  const stageControls = $derived($ctrl49Screen.received && $ctrl49Screen.pageKind !== 'control' ? stageSlots($ctrl49Screen) : null);
+  const slotFor = (control) => {
+    if (stageControls && control.kind === 'encoder') {
+      const item = stageControls[control.index];
+      return { slotId: 'stage-' + control.index, assigned: !!item && !item.unused, resolved: true,
+        displayName: item?.unused ? control.label : (item?.label ?? control.label) + '  ' + (item?.text ?? ''),
+        midiCc: -1, midiNote: -1, midiChannel: 0 };
+    }
+    return surfaceControlSlot(page, control);
+  };
   let selectedControl = $derived(
     layout.controls.find((control) => control.controlId === selectedControlId) ?? null);
+  const stageEncoder = $derived(!!stageControls && selectedControl?.kind === 'encoder');
   let selectedSlot = $derived(selectedControl ? slotFor(selectedControl) : null);
 
   // A control the runtime can reach: an encoder, a fader, a pad or a button the layout gave an
@@ -213,10 +226,13 @@
   // matching because it already holds what every slot is bound to; the native side just
   // says which controller (or note) moved.
   let litSlotId = $state('');
-  let litAt = 0;
+  let litAt = -1;
+  let lastActivitySeq = -1;
   let litTimer;
   $effect(() => {
     const activity = $hostMidiActivity;
+    if (activity.seq === lastActivitySeq) return;
+    lastActivitySeq = activity.seq;
     if ((activity.cc < 0 && activity.note < 0) || !page) return;
     const hit = page.slots.find((s) => (s.midiChannel === 0 || s.midiChannel === activity.channel)
                                        && ((activity.cc >= 0 && s.midiCc === activity.cc)
@@ -279,7 +295,7 @@
   let hoveredId = $state('');
 
   function attachDraggedParameter(control) {
-    if (player || !addressable(control) || !$hostParamDrag.parameterId) return;
+    if (player || (stageControls && control.kind === 'encoder') || !addressable(control) || !$hostParamDrag.parameterId) return;
     // By control, not by slot: a fader or a pad has no slot until this very drop. And by
     // page if there is one — with none, the drop mints it, so the drawing works from the
     // first minute rather than after a trip to the pages list.
@@ -295,6 +311,7 @@
   const usePointerDrag = (globalThis.window?.__JUCE__?.initialisationData?.__juce__platform?.[0]
     ?? globalThis.navigator?.platform ?? '').toLowerCase().includes('linux');
   let pointerDrag = null;
+  let dragPoint = $state(null);
 
   function beginNativeDrag(event, source) {
     hostParamDrag.set(source);
@@ -324,6 +341,7 @@
       pointerDrag.active = true;
       hostParamDrag.set(pointerDrag.source);
     }
+    dragPoint = { x: event.clientX + 16, y: event.clientY + 16 };
     const control = controlUnderPointer(event);
     hoveredId = control && addressable(control) ? control.controlId : '';
   }
@@ -331,6 +349,8 @@
   function cancelPointerDrag() {
     if (pointerDrag?.active) clearDragSource();
     pointerDrag = null;
+    dragPoint = null;
+    hoveredId = '';
   }
 
   function endPointerDrag(event) {
@@ -343,7 +363,7 @@
   }
 
   function dragOver(event, control) {
-    if (player || !addressable(control) || !$hostParamDrag.parameterId) return;
+    if (player || (stageControls && control.kind === 'encoder') || !addressable(control) || !$hostParamDrag.parameterId) return;
     event.preventDefault();
     // Must match the source's effectAllowed or the browser cancels the drop in silence.
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
@@ -376,6 +396,12 @@
       parameterFilter === 'favourites' ? $hostParameters.favourites : [], $hostParameters.touched);
     return parameterFilter === 'favourites' ? shortlist.pinned : shortlist.recent;
   });
+  function parameterLabel(parameter) {
+    const name = parameter.name || parameter.id;
+    const label = parameter.group ? parameter.group + ' / ' + name : name;
+    const duplicates = $hostParameters.parameters.filter(p => p.name === parameter.name && p.group === parameter.group);
+    return duplicates.length > 1 ? label + ' [' + parameter.id + ']' : label;
+  }
   let parameters = $derived(filterParameters(parameterSubset, paramQuery));
   let selectedParameter = $derived(
     parameters.find((parameter) => parameter.id === selectedParameterId) ?? null);
@@ -414,7 +440,7 @@
   }
 
   function clearSelected() {
-    if (!page || !selectedSlot?.assigned) return;
+    if (stageEncoder || !page || !selectedSlot?.assigned) return;
     if (!clearArmed) {
       clearArmed = true;
       clearTimeout(clearTimer);
@@ -427,7 +453,7 @@
   }
 
   function updateSelectedOptions(fields) {
-    if (!page || !selectedSlot) return;
+    if (stageEncoder || !page || !selectedSlot) return;
     setControlSlotOptions(page.pageId, selectedSlot.slotId, fields);
   }
 
@@ -440,6 +466,10 @@
 <svelte:window onpointermove={movePointerDrag} onpointerup={endPointerDrag}
   onpointercancel={(event) => { if (event.pointerId === pointerDrag?.id) cancelPointerDrag(); }}
   onblur={cancelPointerDrag} onkeydown={(event) => { if (event.key === 'Escape') { cancelPointerDrag(); clearTimeout(clearTimer); clearArmed = false; } }} />
+
+{#if dragPoint && $hostParamDrag.parameterId}
+  <div class="parameter-drag-label" style:left={dragPoint.x + 'px'} style:top={dragPoint.y + 'px'}>{$hostParamDrag.name}</div>
+{/if}
 
 <div class="surface" data-testid="host-surface-panel">
   <div class="workspace-title">
@@ -586,7 +616,9 @@
     </div>
   {/if}
 
-  {#if layout.controls.length === 0}
+  {#if managerGroup >= 0 && !player && !$hostState.stageLocked}
+    <ControllerPageManager initialGroup={managerGroup} close={()=>managerGroup=-1}/>
+  {:else if layout.controls.length === 0}
     <div class="empty-hint">
       {#if player}
         No drawing for this controller. Its pages and MIDI learn work without one.
@@ -618,18 +650,18 @@
           </div>
           <div class="param-scroll">
             {#each parameters as parameter (parameter.id)}
-              {@const source = { partId: focusedPart.partId, parameterId: parameter.id, name: parameter.name }}
+              {@const source = { partId: focusedPart.partId, parameterId: parameter.id, name: parameterLabel(parameter) }}
               <button type="button" class="param-chip" draggable={!usePointerDrag}
                    class:dragging={$hostParamDrag.parameterId === parameter.id}
                    class:selected={selectedParameterId === parameter.id}
                    data-testid="surface-param"
-                   title={`${parameter.name || parameter.id} — select or drag onto a control`}
+                   title={`${parameterLabel(parameter)} — select or drag onto a control`}
                    onclick={() => { selectedParameterId = parameter.id; selectedMacroId = ''; }}
                    ondragstart={(e) => beginNativeDrag(e, source)} ondragend={clearDragSource}
                    onpointerdown={(e) => beginPointerDrag(e, source)}>
                 <!-- A plug-in that reports no name for a parameter still has one to drag: its
                      id, which is at least the thing the plug-in itself calls it. -->
-                <GripVertical size={13} /><span>{parameter.name || parameter.id || `#${parameter.index}`}</span>
+                <GripVertical size={13} /><span>{parameterLabel(parameter)}</span>
               </button>
             {/each}
             {#if parameters.length === 0}
@@ -721,7 +753,7 @@
                   <i class="black" style={`left:${left}%;width:${bed.width * 0.6}%`}></i>
                 {/each}
               {:else if control.kind === 'display'}
-                <i class="glass"><b>{page?.name || control.label}</b><small>{layout.displayName}{faderLayerCount > 1
+                <i class="glass"><b>{stageControls ? ({performance:'Performance',browse:'Browse',live:'LIVE',meters:'Meters',eq:'Master EQ',help:'Help',rack:'Rack',presets:'Browse',layers:'Layers',cue:'Cue',changes:'Changes',discover:'Discover',soundcheck:'Soundcheck'}[$ctrl49Screen.pageKind] ?? control.label) : page?.name || control.label}</b><small>{layout.displayName}{faderLayerCount > 1
                   ? ` · Faders L${faderLayerActive + 1}/${faderLayerCount}` : ''}</small></i>
               {:else}
                 <i class="body"></i>
@@ -867,11 +899,11 @@
 
             <div class="inspector-actions">
               {#if !player}
-              <button type="button" disabled={!selectedMacro && (!selectedParameter || !focusedPart)}
+              <button type="button" disabled={stageEncoder || (!selectedMacro && (!selectedParameter || !focusedPart))}
                       data-testid="surface-assign-selected" onclick={assignSelected}>Assign selected</button>
               {/if}
               <button type="button" class="toggle" class:on={$hostMidiLearn.armed}
-                      data-testid="surface-learn-selected" onclick={learnSelected}>
+                      disabled={stageEncoder} data-testid="surface-learn-selected" onclick={learnSelected}>
                 {$hostMidiLearn.armed ? 'Cancel learning' : 'Learn hardware'}
               </button>
             </div>
@@ -883,7 +915,7 @@
               </span></div>
             {/if}
 
-            {#if selectedSlot?.assigned}
+            {#if selectedSlot?.assigned && !stageEncoder}
               <!-- The mapping, drawn: the control's travel across, the parameter up. Its ends are
                    rangeMin and rangeMax, swapped when the control is inverted. -->
               {#if !player}
@@ -957,10 +989,11 @@
   {/if}
 
   <!-- What the keyboard's own screen shows for these pages, keyboard or not. -->
-  <Ctrl49ScreenCard />
+  <Ctrl49ScreenCard onManage={g=>managerGroup=g}/>
 </div>
 
 <style>
+  .parameter-drag-label { position: fixed; z-index: 100000; pointer-events: none; padding: 7px 12px; border: 1px solid #57cddd; border-radius: 5px; background: #17232e; color: #fff; box-shadow: 0 3px 12px #0008; }
   .surface { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow: auto; container-type: inline-size; }
   button, input, select { font: inherit; }
   button, select, input { border: 1px solid var(--host-line); border-radius: var(--host-radius-control); background: var(--host-surface-raised); color: var(--host-text); min-height: 30px; padding: 5px 8px; box-sizing: border-box; }

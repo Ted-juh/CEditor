@@ -226,6 +226,27 @@ test('METERS draws each part\'s level and fader, holds the peak, lights a clip a
   p.close();
 });
 
+test('Neon Glass stereo meters follow the audio independently of the fader caps', async () => {
+  const p = await page();
+  p.call('set_skin', [4]);
+  const render = (left, right, volume) => {
+    p.call('set_meters', metersPayload({ parts: [{ name: 'TyrellN6', left, right, volume }], masterVolume: 1 }));
+    return p.draw().filter(c => c.kind === 'image' && c.id === 0x0241);
+  };
+  const caps = calls => calls.filter(c => c.sw === 34 && c.sh === 40);
+  const levels = calls => calls.filter(c => c.sw === 3).map(c => c.sh);
+  const left = render(0.8, 0.1, 1);
+  const right = render(0.1, 0.8, 1);
+  assert.deepEqual(caps(left), caps(right));
+  assert.deepEqual(caps(left).map(c => c.x), [16, 306], 'master stays on E6');
+  assert.ok(levels(left)[0] > levels(left)[1]);
+  assert.deepEqual(levels(right), levels(left).reverse());
+  const silent = render(0, 0, 0.1);
+  assert.deepEqual(levels(silent), []);
+  assert.ok(caps(silent)[0].y > caps(left)[0].y);
+  p.close();
+});
+
 test('LIVE draws the lane with its playhead, the zones, the held keys and the arp\'s notes', async () => {
   const p = await page();
   const steps = Array.from({ length: 16 }, (_, i) => ({ velocity: i % 4 === 3 ? 0 : 100, octave: i === 2 ? 1 : 0,
@@ -323,6 +344,38 @@ test('all live skins retain real control values and switching back restores Clas
   } finally {
     p.close();
   }
+});
+
+test('every theme separates the LIVE edit cursor, transport playhead and melody rest', async () => {
+  const p = await page();
+  const names = JSON.parse(fs.readFileSync(new URL('../../../tools/ctrl49/live_skin_names.json', import.meta.url)));
+  const steps = Array.from({ length: 12 }, () => ({ velocity: 1, ratchet: 2, chance: 75, tie: true }));
+  for (let id = 1; id < names.length; id++) {
+    p.call('set_skin', [id]);
+    p.call('set_live', livePayload({ steps, arpOn: true, mode: 7, cursor: 8, playing: 2, melody: [12,-1,19], semitoneRows: true }));
+    const calls = p.draw();
+    const texts = said(calls);
+    assert.ok(texts.includes('9 / 12') && texts.includes('REST') && texts.includes('+7') && texts.includes('x2'), names[id]);
+    assert.ok(calls.some(c => c.x === 8 + 29 * 8 && c.y === 30 && c.w === 27 && c.h === 1), 'selected step');
+    assert.ok(calls.some(c => c.x === 10 + 29 * 2 && c.y === 116 && c.h === 3), 'playing step');
+    assert.ok(texts.includes('BLUE B1-B8: STEPS 9-16     DRUM PADS: RACK ASSIGNMENTS'));
+    p.call('set_meters', metersPayload({ parts: [{ name: 'Bass', volume: 1 }], masterVolume: 1 }));
+    assert.equal(p.draw().filter(c => c.sw === 34 && c.sh === 40).length, 2);
+  }
+  p.close();
+});
+
+test('ADSR requires four resolved bindings and survives a page rename; a regular page resets the layout', async () => {
+  const p = await page();
+  const bindings = ['A','D','S','R'].map((name,i) => slot(name, i * 40, name + ' value'));
+  p.call('set_labels', rackLabelPayload('Amp 2', bindings));
+  p.call('set_values', rackStatePayload(0, bindings, { number: 2, count: 2, envelopeLayout: true }));
+  assert.ok(said(p.draw()).includes('RELEASE') && said(p.draw()).includes('R value'));
+  p.call('set_labels', rackLabelPayload('Amp 2', bindings.slice(0,3)));
+  assert.ok(said(p.draw()).some(t => t.includes('Assign Attack')));
+  p.call('set_values', rackStatePayload(0, bindings, { number: 1, count: 2 }));
+  assert.ok(!said(p.draw()).includes('RELEASE'));
+  p.close();
 });
 
 test('rack screen draws separate rows and presets for two instances of the same instrument', async () => {

@@ -683,6 +683,7 @@ juce::var Performance::toVar() const
         pg->setProperty ("surfaceNameVersion", 1);
         pg->setProperty ("generated", page.generated);
         pg->setProperty ("generatedForPartId", page.generatedForPartId);
+        if (page.envelopeLayout) pg->setProperty ("envelopeLayout", true);
         if (page.presetRecordId.isNotEmpty())
         {
             pg->setProperty ("presetRecordId", page.presetRecordId);
@@ -987,6 +988,8 @@ juce::var Performance::toVar() const
     root->setProperty ("canvasPositions", positionVars);
     root->setProperty ("schemaVersion", currentSchemaVersion);
     root->setProperty ("masterLevel",   masterLevel);
+    root->setProperty ("controllerNavigation", controllerNavigation);
+    root->setProperty ("masterEq", masterEq.toVar());
     root->setProperty ("outputPairs",   outputPairs);
     root->setProperty ("parts",         partVars);
     root->setProperty ("masterEffects", effectsToVar (masterEffects));
@@ -1047,6 +1050,8 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
     parsed.schemaVersion = juce::jlimit (1, currentSchemaVersion,
                                          (int) stored.getProperty ("schemaVersion", 1));
     parsed.masterLevel = floatOf (stored, "masterLevel", 1.0f, 0.0f, 2.0f);
+    parsed.controllerNavigation = stored.getProperty ("controllerNavigation", {});
+    parsed.masterEq.update (stored.getProperty ("masterEq", {}));
     parsed.outputPairs = intOf (stored, "outputPairs", 1, 1, 8);
 
     if (const auto audition = stored.getProperty ("presetAudition", {}); audition.isObject())
@@ -1680,6 +1685,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
                 && ((seenPageIds.size() == 1 && page.name == "Surface") || page.name == "Page " + number))
                 page.name = "Surface - " + number;
             page.generatedForPartId = pg.getProperty ("generatedForPartId", {}).toString();
+            page.envelopeLayout = (bool) pg.getProperty ("envelopeLayout", false);
             page.presetRecordId = pg.getProperty ("presetRecordId", {}).toString();
             page.presetName = pg.getProperty ("presetName", {}).toString();
 

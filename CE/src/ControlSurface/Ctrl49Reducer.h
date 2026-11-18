@@ -77,8 +77,10 @@ public:
     Bytes displayArguments() const;
 
     int page() const        { return page_; }
+    void selectSlot (int slot) { activeSlot_ = slot < 0 ? 0 : slot > 7 ? 7 : slot; }
     int activeSlot() const  { return activeSlot_; }
     int padBank() const     { return padBank_; }
+    bool shiftHeld() const { return shiftDown_; }
     int division() const    { return division_; }
 
 private:

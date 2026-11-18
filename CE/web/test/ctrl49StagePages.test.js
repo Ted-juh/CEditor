@@ -58,7 +58,7 @@ test('turning the pages on in the stand-in adds them after the performance page,
 
   const performance = mockSurfaceScreen(state, cursor(1));
   assert.equal(performance.pageKind, 'performance');
-  assert.equal(performance.pageCount, 4, 'one control page, performance, then the two');
+  assert.equal(performance.pageCount, 6, 'one control page, performance, then the two');
 
   const layers = mockSurfaceScreen(state, cursor(2));
   assert.equal(layers.pageKind, 'layers');
@@ -78,7 +78,7 @@ test('turning the pages on in the stand-in adds them after the performance page,
   state = applyMockCommand(state, { cmd: 'layersOnSurface', on: false });
   const shifted = mockSurfaceScreen(state, cursor(2));
   assert.equal(shifted.pageKind, 'soundcheck', 'with LAYERS off, SOUNDCHECK moves up to follow the performance page');
-  assert.equal(shifted.pageCount, 3);
+  assert.equal(shifted.pageCount, 5);
 });
 
 test('a zone edit from the stage page is the same command the zone editor sends', () => {

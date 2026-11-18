@@ -1,4 +1,5 @@
 <script>
+  import MasterEq from './MasterEq.svelte';
   import HostConfirmButton from './HostConfirmButton.svelte';
   import HostPickupIndicator from './HostPickupIndicator.svelte';
   import HostPartIssueIcons from './HostPartIssueIcons.svelte';
@@ -2162,6 +2163,7 @@
           </div>
         {/if}
         {:else if dockTab === 'rack'}
+        <MasterEq />
         {@render effectChain($hostState.rack.masterEffects, 'master',
                              `Master effects${latencySuffix($hostState.rack.masterLatencyMs)}`)}
         <!-- Shared send/return buses (Stage 5): each return is one more effect chain, fed by

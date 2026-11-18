@@ -1658,7 +1658,16 @@ private:
     }
 
     //==============================================================================
-    void componentPeerChanged() override {}
+    void componentPeerChanged() override
+    {
+       #if JUCE_LINUX || JUCE_BSD
+        if (getPeer() != nullptr)
+        {
+            attachPluginWindow();
+            componentMovedOrResized (true, true);
+        }
+       #endif
+    }
 
     /*  Convert from the component's coordinate system to the hosted VST3's coordinate system. */
     ViewRect componentToVST3Rect (Rectangle<int> r) const
@@ -1784,6 +1793,12 @@ private:
 
     void attachPluginWindow()
     {
+       #if JUCE_LINUX || JUCE_BSD
+        // A vendor may create a detached root window if attached before the
+        // enclosing editor has a peer. Retry from componentPeerChanged instead.
+        if (getPeer() == nullptr)
+            return;
+       #endif
         if (pluginHandle == HandleFormat{})
         {
             #if JUCE_WINDOWS

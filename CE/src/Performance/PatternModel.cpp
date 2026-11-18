@@ -1751,7 +1751,7 @@ void arpFromVar (const juce::var& stored, ArpSettings& out)
         };
         read ("ratchetPattern", 1, 4, out.ratchetPattern);
         read ("tiePattern", 0, 1, out.tiePattern);
-        read ("octavePattern", -2, 2, out.octavePattern);
+        read ("octavePattern", -10, 10, out.octavePattern);
         read ("chancePattern", 0, 100, out.chancePattern);
         const auto feel = stored.getProperty ("feel", "straight").toString();
         out.feel = feel == "triplet" || feel == "dotted" ? feel : "straight";

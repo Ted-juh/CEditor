@@ -1,6 +1,6 @@
 import { mount } from 'svelte';
 import InstrumentHostView from '../src/CE_Application/sections/InstrumentHostView.svelte';
-import { hostState, hostSurface, hostSurfaceLayout, hostParameters, hostMidiLearn,
+import { hostState, hostSurface, hostSurfaceLayout, hostParameters, hostMidiLearn, hostMidiActivity,
   normalizeHostState, normalizeSurfaceLayout, normalizeHostParameters,
   mockHostState, mockSurfaceLayout, applyMockCommand } from '../src/CE_Application/stores/instrumentHost.js';
 
@@ -35,6 +35,7 @@ window.__JUCE__ = { backend: {
       rack: { ...s.rack, focusedPartId: command.partId } }));
   },
 } };
+window.flashController = (seq = 1234, cc = 74) => hostMidiActivity.set({seq, cc, note:-1, channel:1});
 window.finishControllerLearn = () => hostMidiLearn.set({ armed: false, pageId: '', slotId: '' });
 window.setPickupDirection = (direction) => hostState.update(s => normalizeHostState({ ...s,
   rack: { ...s.rack, pages: s.rack.pages.map(p => ({ ...p, slots: p.slots.map((slot, i) =>
