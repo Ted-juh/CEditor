@@ -11188,13 +11188,44 @@ void InstrumentHostService::configureOscOutput (const juce::var& fields)
     else save (false);
 }
 
+juce::File InstrumentHostService::backingFile (const juce::String& asset) const
+{
+    if (options.dataDirectory != juce::File())
+    {
+        const auto local = options.dataDirectory.getChildFile ("Backing files").getChildFile (asset);
+        if (local.existsAsFile()) return local;
+    }
+    if (options.builtInShowsDirectory != juce::File())
+        return options.builtInShowsDirectory.getChildFile ("Backing files").getChildFile (asset);
+    return {};
+}
+
+juce::Result InstrumentHostService::collectBackingFiles (const juce::var& document, juce::Array<juce::File>& files) const
+{
+    juce::StringArray assets;
+    if (! show::backingAssets (document, assets)) return juce::Result::fail ("Invalid backing file reference.");
+    for (const auto& asset : assets)
+    {
+        auto file = backingFile (asset);
+        if (! file.existsAsFile()) return juce::Result::fail ("Missing backing file: " + asset);
+        files.addIfNotAlreadyThere (file);
+    }
+    return juce::Result::ok();
+}
+
 void InstrumentHostService::selectSongBacking (const juce::Array<perf::BackingStem>& stems)
 {
     std::vector<BackingFilePlayer::FileRegion> regions;
     for (const auto& stem : stems)
     {
-        if (options.dataDirectory == juce::File()) { rack.selectBackingFiles ({}); return; }
-        regions.push_back ({ options.dataDirectory.getChildFile ("Backing files").getChildFile (stem.asset),
+        const auto file = backingFile (stem.asset);
+        if (! file.existsAsFile())
+        {
+            rack.selectBackingFiles ({});
+            emitError ("Missing backing file: " + stem.name);
+            return;
+        }
+        regions.push_back ({ file,
                              stem.startSeconds, stem.endSeconds, stem.loop });
     }
     const auto result = rack.selectBackingFiles (regions);
@@ -23793,7 +23824,11 @@ void InstrumentHostService::createPlayer (const juce::var& payload)
             const auto file = showFile (row.getProperty ("file", {}).toString(),
                                         (bool) row.getProperty ("builtIn", false));
             if (file != juce::File())
+            {
+                const auto media = collectBackingFiles (juce::JSON::parse (file), request.backingFiles);
+                if (media.failed()) { emitError (media.getErrorMessage()); return; }
                 request.shows.add (file);
+            }
         }
 
     // Everything that would stop it is said before a folder is asked for.
@@ -23975,6 +24010,8 @@ void InstrumentHostService::buildHostProduct (const juce::var& payload)
         return;
     }
 
+    const auto media = collectBackingFiles (juce::JSON::parse (request.show), request.backingFiles);
+    if (media.failed()) { emitError (media.getErrorMessage()); return; }
     if (const auto destination = payload.getProperty ("outputDirectory", {}).toString(); destination.isNotEmpty())
     {
         if (! juce::File::isAbsolutePath (destination))

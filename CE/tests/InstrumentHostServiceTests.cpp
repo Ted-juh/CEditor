@@ -14567,8 +14567,11 @@ void testSongBackingFiles()
         }
         original.replaceWithData (wav.getData(), wav.getDataSize());
     }
+    ceditor::host::player::Template from;
+    fakePlayerTemplate ("backing-player-template", from);
     Harness h (dir, {}, [&] (auto& options)
     {
+        options.playerTemplate = from;
         options.pickDocumentFile = [&] (bool, const auto&, const auto&, const auto&, auto done)
             { done (original.getFullPathName()); };
     });
@@ -14608,6 +14611,38 @@ void testSongBackingFiles()
     check (ceditor::host::Performance::fromVar (model.toVar(), restored)
              && restored.setlist.items.getFirst().backing.getFirst().endSeconds == 0.07,
            "backing file references and trim survive rack serialization");
+    h.cmd ("saveShow", { { "name","Backing Show" } });
+    auto* selected = new juce::DynamicObject();
+    selected->setProperty ("file", "Backing Show.hostageshow");
+    juce::Array<juce::var> shows { juce::var (selected) };
+    const auto destination = freshDataDir ("backing-player-out");
+    h.cmd ("createPlayer", { { "name","Road Rig" }, { "shows", shows }, { "portable",true },
+                              { "destination", destination.getFullPathName() } });
+    for (int i = 0; i < 200 && (bool) h.emits.lastState()->getProperty ("players", {})["busy"]; ++i)
+    {
+        juce::Thread::sleep (10);
+        h.service->drainParameterEvents();
+    }
+    const auto rig = destination.getChildFile ("Road Rig");
+    const auto bundled = rig.getChildFile ("Standalone/shows");
+    const auto asset = juce::String ("Backing files/") + stems.getFirst().asset;
+    check (bundled.getChildFile (asset).existsAsFile()
+             && rig.getChildFile ("VST3").getChildFile (from.vst3Bundle.getFileName())
+                    .getChildFile ("Contents/Resources/shows").getChildFile (asset).existsAsFile(),
+           "both player forms carry the song's backing file");
+    Harness player (freshDataDir ("backing-player-fresh"), {}, [&] (auto& options)
+    {
+        options.player = true;
+        options.builtInShowsDirectory = bundled;
+    });
+    player.cmd ("getState");
+    player.service->prepareRuntime (48000, 256);
+    player.cmd ("setlistGo", { { "index",0 } });
+    player.cmd ("transportPlay");
+    audio.clear();
+    player.service->getGraph().processBlock (audio,midi);
+    check (std::abs (audio.getSample (0, 128) - 0.25f) < 0.002f,
+           "a fresh player streams from its shipped show using an independent data directory");
     h.cmd ("setlistGo", { { "index",1 } });
     render();
     check (audio.getMagnitude (0, 256) == 0, "recalling a song without stems clears the previous audio");

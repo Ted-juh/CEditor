@@ -1730,6 +1730,8 @@ private:
     int nextOscEdit = 0;
     void configureOscOutput (const juce::var&);
     void importBackingFile (const juce::String& songId);
+    juce::File backingFile (const juce::String& asset) const;
+    juce::Result collectBackingFiles (const juce::var& show, juce::Array<juce::File>& files) const;
     void selectSongBacking (const juce::Array<perf::BackingStem>&);
     std::unique_ptr<juce::ThreadPool> backingImports;
     void sendShowOscCues (const juce::Array<perf::ShowOscCue>&);

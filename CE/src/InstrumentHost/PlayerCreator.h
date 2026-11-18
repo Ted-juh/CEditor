@@ -49,6 +49,7 @@ struct Request
     bool vst3 = true;
     bool portable = false;                  // the standalone keeps its data beside it (step 6)
     juce::File destination;                 // the folder the player's folder is made in
+    juce::Array<juce::File> backingFiles;
 };
 
 struct Operation
@@ -165,6 +166,7 @@ struct Contents
     juce::Array<std::pair<juce::File, juce::String>> shows; // a show, and the file name it goes in as
     bool standalone = true;
     bool vst3 = true;
+    juce::Array<juce::File> backingFiles;
 };
 
 /** The operations that put the programs into `folder`: Standalone/ and VST3/, each with its
@@ -175,6 +177,9 @@ inline void addPrograms (Plan& result, const Template& from, const juce::File& f
     {
         for (const auto& [show, name] : contents.shows)
             result.operations.add ({ Operation::Kind::copyFile, show, into.getChildFile (name), {} });
+        for (const auto& file : contents.backingFiles)
+            result.operations.add ({ Operation::Kind::copyFile, file,
+                                     into.getChildFile ("Backing files").getChildFile (file.getFileName()), {} });
     };
     const auto addCompanions = [&result, &from] (const juce::File& into)
     {
@@ -247,6 +252,7 @@ inline Plan plan (const Template& from, const Request& request)
     contents.manifest = manifestJson (request);
     contents.standalone = request.standalone;
     contents.vst3 = request.vst3;
+    contents.backingFiles = request.backingFiles;
     for (const auto& show : request.shows)
         contents.shows.add ({ show, show.getFileName() });
     addPrograms (result, from, result.folder, contents);

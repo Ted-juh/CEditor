@@ -61,6 +61,7 @@ struct Request
     Project project;
     juce::File show;                // written by the editor just before: the rig, sounds and all
     juce::File destination;         // the folder the product's folder is made in
+    juce::Array<juce::File> backingFiles;
 };
 
 /** "1.0.0", "2", "10.4.1.7": dotted numbers, which is what an installer's version is. */
@@ -194,6 +195,7 @@ inline player::Plan plan (const player::Template& from, const Request& request)
     contents.manifest = manifestJson (project);
     contents.standalone = project.standalone;
     contents.vst3 = project.vst3;
+    contents.backingFiles = request.backingFiles;
     contents.shows.add ({ request.show, showFileName (project) });
     player::addPrograms (result, from, result.folder, contents);
 

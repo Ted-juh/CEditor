@@ -52,6 +52,30 @@ inline bool isShowFileName (const juce::String& fileName)
         && ! fileName.startsWith ("..");
 }
 
+/** A show can carry rack captures inside its library. Collect the media dependencies of each
+    included rack, using the same validation as session restore before resolving file names. */
+inline bool backingAssets (const juce::var& document, juce::StringArray& assets)
+{
+    const auto collect = [&] (const juce::var& rack)
+    {
+        if (const auto* songs = rack["setlist"]["items"].getArray())
+            for (const auto& song : *songs)
+            {
+                if (! song.hasProperty ("backing")) continue;
+                juce::Array<perf::BackingStem> stems;
+                if (! perf::readBackingStems (song["backing"], stems)) return false;
+                for (const auto& stem : stems) assets.addIfNotAlreadyThere (stem.asset);
+            }
+        return true;
+    };
+    if (! collect (document["rack"])) return false;
+    if (const auto* records = document["library"]["records"].getArray())
+        for (const auto& record : *records)
+            if (record["type"].toString() == "rack" && ! collect (juce::JSON::parse (record["rackManifest"].toString())))
+                return false;
+    return true;
+}
+
 struct PluginNeed
 {
     juce::String ceId, name, vendor;
