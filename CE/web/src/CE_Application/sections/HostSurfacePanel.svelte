@@ -1,4 +1,5 @@
 <script>
+  import { rangeCommand } from '../stores/instrumentHost.js';
   import HostConfirmButton from './HostConfirmButton.svelte';
   import SlotResponse from './SlotResponse.svelte';
   import Segmented from '../components/controls/Segmented.svelte';
@@ -919,6 +920,7 @@
               <!-- The mapping, drawn: the control's travel across, the parameter up. Its ends are
                    rangeMin and rangeMax, swapped when the control is inverted. -->
               {#if !player}
+              <button type="button" disabled={!selectedSlot.resolved} onclick={() => rangeCommand('startRangeCapture',{pageId:page.pageId,slotId:selectedSlot.slotId})}>Show the range</button>
               <SlotResponse slot={selectedSlot} onset={(fields) => updateSelectedOptions(fields)} />
               <div class="option-grid">
                 <!-- Stepped: a waveform selector with 4 shapes wants 4 positions, not 128. -->

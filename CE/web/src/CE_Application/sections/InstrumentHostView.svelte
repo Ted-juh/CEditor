@@ -1,6 +1,6 @@
 <script>
   import { isJuceAvailable } from '../bridge/bridge.js';
-  import { startMacroLearn, finishMacroLearn, cancelMacroLearn } from '../stores/instrumentHost.js';
+  import { rangeCommand, startMacroLearn, finishMacroLearn, cancelMacroLearn } from '../stores/instrumentHost.js';
   import SoundMark from './SoundMark.svelte';
   import ModulationSources from './ModulationSources.svelte';
   import ModulationTarget from './ModulationTarget.svelte';
@@ -948,6 +948,18 @@
                 onclick={() => (buildWorkspace = workspace.id)}>{workspace.label}</button>
       {/each}
     </div>
+    {#if $hostState.rangeCapture}
+      {@const range = $hostState.rangeCapture}
+      <div class="show-range" role="group" aria-label="Show the range">
+        <span>{range.name} · {range.bottom == null ? 'Move to the bottom' : 'Bottom '+Math.round(range.bottom*100)+'% · Move to the top'}</span>
+        {#if range.bottom == null}
+          <button type="button" onclick={() => rangeCommand('nextRangeCapture')}>Next</button>
+        {:else}
+          <button type="button" onclick={() => rangeCommand('finishRangeCapture')}>Done</button>
+        {/if}
+        <button type="button" onclick={() => rangeCommand('cancelRangeCapture')}>Cancel</button>
+      </div>
+    {/if}
     <div class="utility-tabs" role="group" aria-label="Utilities">
       <span class="navigation-label">Utilities</span>
       {#each hostUtilities.filter((u) => !(u.id === 'project' && (player || !creator.available))) as utility (utility.id)}
@@ -2711,6 +2723,7 @@
                       {target.displayName} — {target.targetName || 'missing'}
                     </span>
                     <!-- The range as a band: drag its ends, past each other to reverse it. -->
+                    <button type="button" disabled={!target.resolved} onclick={() => rangeCommand('startRangeCapture',{macroId:macro.macroId,targetId:target.targetId,parameterId:target.parameterId})}>Show the range</button>
                     <MacroTargetBand {target} position={macro.value}
                                      onset={(fields) => setMacroTargetOptions(
                                        macro.macroId, target.targetId, target.parameterId, fields)} />
@@ -3412,6 +3425,7 @@
                  background: #161e27; border: 1px solid #232c36; border-radius: 4px;
                  color: var(--skin-label, #aab4bd); font-size: 12px; font-weight: 600; padding: 4px 8px;
                  cursor: pointer; }
+  .show-range { display:flex; align-items:center; gap:6px; padding:4px 8px; border:1px solid var(--host-accent); border-radius:4px; }
   .macro-learning { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:6px 8px; background:#51232a; color:#ffe7e7; max-height:6rem; overflow:auto; }
   .param-row.learned { outline:1px solid #e88490; outline-offset:-1px; border-radius:4px; }
   .param-row { display: flex; align-items: center; gap: 8px; }

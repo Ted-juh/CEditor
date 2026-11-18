@@ -130,6 +130,7 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
             presetAuditionPlaying = false;
         }
         if (heldSoundPart == partId) releaseSoundMark();
+        if (rangeCapture.binding.partId == partId) rangeCapture = {};
         if (macroLearning)
         {
             std::erase_if(macroLearnMoved, [&](const auto& address){return address.first == partId;});
@@ -243,7 +244,7 @@ namespace
             "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
             "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
             "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
-            "setLayerMember", "finishMacroLearn", "addMacro", "removeMacro", "renameMacro", "addMacroTarget",
+            "setLayerMember", "finishRangeCapture", "finishMacroLearn", "addMacro", "removeMacro", "renameMacro", "addMacroTarget",
             "removeMacroTarget", "setMacroTargetOptions", "addModulationRoute", "setModulationRoute", "removeModulationRoute",
             "clearModulationRoutes", "addMidiLfo", "setMidiLfo", "removeMidiLfo", "addMidiLfoOutput",
             "setMidiLfoOutput", "removeMidiLfoOutput", "addEnvelope", "setEnvelope", "removeEnvelope",
@@ -679,6 +680,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                 referencePlayback.clear();
             }
             if (macroLearning) finishMacroLearn(false, {});
+            rangeCapture = {};
             stageLocked = true;
             stageUnlockStartedMs = 0.0;
             // The stage screen is the whole window: a docked editor left open in Build would
@@ -3349,6 +3351,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                     else
                     {
                         auto& member = group->members.getReference (memberIndex);
+                        const auto source = payload.getProperty("playedSource",{}).toString();
+                        if (source == "velocity" || source == "key")
+                        {
+                            group->source = source;
+                            group->macroId.clear();
+                        }
                         const auto* fields = payload.getDynamicObject();
                         if (fields != nullptr && fields->hasProperty ("minimum"))
                             member.minimum = juce::jlimit (
@@ -3372,6 +3380,11 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "startRangeCapture" || cmd == "nextRangeCapture" || cmd == "finishRangeCapture" || cmd == "cancelRangeCapture")
+    {
+        handleRangeCapture(cmd,payload);
+        return;
+    }
     if (cmd == "startMacroLearn")
     {
         if (!macroLearning)
@@ -9275,6 +9288,7 @@ bool InstrumentHostService::restoreLastKnownGood()
 void InstrumentHostService::applyPerformance (Performance&& performance)
 {
     if (macroLearning) finishMacroLearn(false, {});
+    rangeCapture = {};
     practiceSession.stop();
     practiceListening = false;
     editorVisits.clear();
@@ -17784,6 +17798,75 @@ void InstrumentHostService::removeMidiLoop (const juce::String& clipId)
     emitState();
 }
 
+const ControlBinding* InstrumentHostService::rangeBinding(const BindingRangeCapture& capture) const
+{
+    if (capture.macroId.isNotEmpty())
+    {
+        if (const auto* macro = rack.getPerformance().findMacro(capture.macroId))
+            for (const auto& target : macro->targets)
+                if (target.partId == capture.binding.partId && target.parameterId == capture.binding.parameterId)
+                    return &target;
+    }
+    else if (const auto* page = rack.getPerformance().findPage(capture.pageId))
+        if (const auto* slot = page->findSlot(capture.slotId)) return &slot->binding;
+    return nullptr;
+}
+
+void InstrumentHostService::handleRangeCapture(const juce::String& cmd, const juce::var& payload)
+{
+    const juce::ScopeGuard publish{[this]{emitState();}};
+    if (cmd == "cancelRangeCapture") { rangeCapture = {}; return; }
+    if (cmd == "startRangeCapture")
+    {
+        BindingRangeCapture capture;
+        capture.pageId = payload["pageId"].toString();
+        capture.slotId = payload["slotId"].toString();
+        capture.macroId = payload["macroId"].toString();
+        capture.binding.partId = payload["targetId"].toString();
+        capture.binding.parameterId = payload["parameterId"].toString();
+        if (const auto* binding = rangeBinding(capture); binding && bindingResolves(*binding))
+        {
+            capture.binding = *binding;
+            capture.name = slotDisplayName(*binding,true);
+            rangeCapture = std::move(capture);
+        }
+        else emitError("Choose a resolved control to show its range.");
+        return;
+    }
+    const auto* binding = rangeBinding(rangeCapture);
+    if (!binding || !bindingResolves(*binding) || binding->partId != rangeCapture.binding.partId
+        || binding->parameterId != rangeCapture.binding.parameterId || binding->pluginCeId != rangeCapture.binding.pluginCeId)
+    {
+        rangeCapture = {};
+        emitError("This assignment changed. Select its control again to show a range.");
+        return;
+    }
+    const auto value = isVirtualParameterId(binding->parameterId)
+        ? virtualParameterValue(binding->partId,binding->parameterId)
+        : resolveParameter(binding->partId,binding->parameterId)->getValue();
+    if (cmd == "nextRangeCapture") { rangeCapture.bottom = value; return; }
+    if (!rangeCapture.bottom.has_value()) { emitError("Show the bottom of the range first."); return; }
+    auto* options = new juce::DynamicObject();
+    options->setProperty("rangeMin",std::min(*rangeCapture.bottom,value));
+    options->setProperty("rangeMax",std::max(*rangeCapture.bottom,value));
+    options->setProperty("inverted",value < *rangeCapture.bottom);
+    if (rangeCapture.macroId.isNotEmpty())
+    {
+        options->setProperty("cmd","setMacroTargetOptions");
+        options->setProperty("macroId",rangeCapture.macroId);
+        options->setProperty("targetId",binding->partId);
+        options->setProperty("parameterId",binding->parameterId);
+    }
+    else
+    {
+        options->setProperty("cmd","setControlSlotOptions");
+        options->setProperty("pageId",rangeCapture.pageId);
+        options->setProperty("slotId",rangeCapture.slotId);
+    }
+    rangeCapture = {};
+    handleCommand(juce::var(options));
+}
+
 void InstrumentHostService::rememberMacroStart(const juce::String& targetId)
 {
     const auto remember = [&](const juce::String& parameter, float value) {
@@ -21808,6 +21891,13 @@ juce::var InstrumentHostService::buildStatePayload()
         history->setProperty(redo ? "redoSteps" : "undoSteps",labels);
     }
     root->setProperty ("editHistory", juce::var (history));
+    if (!rangeCapture.binding.isEmpty())
+    {
+        auto* capture = new juce::DynamicObject();
+        capture->setProperty("name",rangeCapture.name);
+        if (rangeCapture.bottom) capture->setProperty("bottom",*rangeCapture.bottom);
+        root->setProperty("rangeCapture",juce::var(capture));
+    }
     root->setProperty("macroLearning",macroLearning);
     juce::Array<juce::var> learned;
     for (const auto& address : macroLearnMoved)

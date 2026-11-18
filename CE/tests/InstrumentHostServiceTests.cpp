@@ -11794,6 +11794,13 @@ void testLayerGroupCommands()
                       (float) (double) groups[0].getProperty ("members", {})[0]
                           .getProperty ("crossfade", 0.0), 0.08f),
                "allocation, source and member crossfade edits return in state");
+        h.cmd("setLayerMember",{{"layerGroupId",groupId},{"partId",a},{"playedSource","velocity"},{"minimum",.25}});
+        groups = h.emits.lastState()->getProperty("rack",{}).getProperty("layerGroups",{});
+        const auto playedMember = groups[0]["members"][0];
+        check(groups[0]["source"].toString()=="velocity"
+              && std::abs((double)playedMember["minimum"]-.25)<.001
+              && std::abs((double)playedMember["crossfade"]-.08)<.001,
+              "committing the played threshold changes the source and minimum together, keeping the fade width");
 
         h.cmd ("addMacro", { { "name", "Blend" } });
         const auto macroId = h.emits.lastState()->getProperty ("rack", {})
@@ -14423,6 +14430,22 @@ void testLearnMacroByMoving()
     check(macros.size()==1 && std::abs(first->cutoff->get()-.77f)<.001f
           && std::abs(rack.getPerformance().findPart(b)->pan)<.001f,
           "Cancel restores both the vendor parameter and mapped controller target");
+    h.cmd("startRangeCapture",{{"pageId",page},{"slotId","s1"}});
+    h.cmd("setPartMixer",{{"partId",b},{"pan",.6}});
+    h.cmd("nextRangeCapture");
+    h.cmd("setPartMixer",{{"partId",b},{"pan",-.6}});
+    h.cmd("finishRangeCapture");
+    const auto& mapped = rack.getPerformance().findPage(page)->findSlot("s1")->binding;
+    check(mapped.inverted && std::abs(mapped.rangeMin-.2f)<.001f && std::abs(mapped.rangeMax-.8f)<.001f,
+          "showing a lower top reverses a page slot and retains both endpoints");
+    h.cmd("startRangeCapture",{{"macroId",macroId},{"targetId",a},{"parameterId","cutoff"}});
+    first->cutoff->setValueNotifyingHost(.11f);
+    h.cmd("nextRangeCapture");
+    first->cutoff->setValueNotifyingHost(.94f);
+    h.cmd("finishRangeCapture");
+    h.cmd("setMacroValue",{{"macroId",macroId},{"value",0}});
+    check(std::abs(first->cutoff->get()-.11f)<.001f && std::abs(second->cutoff->get()-.84f)<.001f,
+          "showing one macro target samples the vendor control and preserves the other target");
 }
 
 void testBuildEditHistory()

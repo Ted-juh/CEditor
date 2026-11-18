@@ -365,6 +365,11 @@ try {
   assert.equal(reversed.inverted, true, 'dragging the ends past each other reverses the target');
   assert.ok(reversed.rangeMin < 0.15 && reversed.rangeMax > 0.25, `and keeps both ends (${reversed.rangeMin}-${reversed.rangeMax})`);
   assert.match(await band.innerText(), /reversed/);
+  await band.locator('..').getByRole('button',{name:'Show the range'}).click();
+  const showRange = page.getByRole('group',{name:'Show the range'});
+  await showRange.getByRole('button',{name:'Next'}).click();
+  await showRange.getByRole('button',{name:'Done'}).click();
+  assert.equal((await macro()).targets[0].rangeMin,(await macro()).targets[0].rangeMax,'taking both endpoints at the same position produces a fixed range');
   if (process.env.HOST_SCREENSHOTS) await page.getByTestId('host-macros').screenshot({ path: `${process.env.HOST_SCREENSHOTS}/macros.png` });
   await page.getByTestId('macro-knob').last().press('ArrowUp');
   assert.ok((await macro()).value > 0, 'the macro knob turns');

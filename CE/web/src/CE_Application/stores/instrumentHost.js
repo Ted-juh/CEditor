@@ -2430,7 +2430,7 @@ export function emptyHostState() {
     shows: emptyShows(),
     players: emptyPlayers(),
     creator: emptyCreator(),
-    macroLearning: false, macroLearnRows: [],
+    rangeCapture: null, macroLearning: false, macroLearnRows: [],
     hasSoundMark: false, heldSoundPart: '', heldSoundDifferences: [],
     editHistory: { canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', undoSteps: [], redoSteps: [], blockedReason: '' },
     editorOpenPartId: '',
@@ -4834,6 +4834,7 @@ export function normalizeHostState(payload) {
     players: normalizePlayers(p.players),
     creator: normalizeCreator(p.creator),
     playerInstalled: p.playerInstalled === true,
+    rangeCapture: p.rangeCapture ?? null,
     macroLearning: p.macroLearning === true, macroLearnRows: p.macroLearnRows ?? [],
     hasSoundMark: p.hasSoundMark === true,
     heldSoundPart: String(p.heldSoundPart ?? ''),
@@ -6669,6 +6670,7 @@ function applyMockEdit(state, payload) {
         next.rack.layerGroups = next.rack.layerGroups.filter((candidate) => candidate !== group);
       return next;
     }
+    if (['velocity','key'].includes(payload.playedSource)) Object.assign(group,{source:payload.playedSource,macroId:''});
     if (payload.minimum !== undefined)
       member.minimum = Math.max(0, Math.min(1, Number(payload.minimum) || 0));
     if (payload.maximum !== undefined)
@@ -9047,6 +9049,31 @@ function send(payload) {
       recordingMatches.set({requestId:payload.requestId,matches:[],error:'Recording analysis requires the HoSTage audio engine.'});
       return;
     }
+    if (['startRangeCapture','nextRangeCapture','finishRangeCapture','cancelRangeCapture'].includes(payload.cmd)) {
+      const state = get(hostState);
+      const capture = payload.cmd === 'startRangeCapture' ? {...payload} : state.rangeCapture;
+      if (!capture) return;
+      const macro = state.rack.macros.find(m => m.macroId === capture.macroId);
+      const page = state.rack.pages.find(p => p.pageId === capture.pageId);
+      const binding = macro ? macro.targets.find(t => t.targetId === capture.targetId && t.parameterId === capture.parameterId)
+        : page?.slots.find(slot => slot.slotId === capture.slotId);
+      if (!binding || payload.cmd === 'cancelRangeCapture') { hostState.update(s => ({...s,rangeCapture:null})); return; }
+      if (payload.cmd === 'startRangeCapture') {
+        hostState.update(s => ({...s,rangeCapture:{...capture,name:binding.displayName,parameterId:binding.parameterId,targetId:binding.targetId ?? binding.partId}}));
+        return;
+      }
+      const p = state.rack.parts.find(p => p.partId === capture.targetId);
+      const value = capture.parameterId === '@gain' ? (p?.volume ?? 1)/2 : capture.parameterId === '@pan' ? ((p?.pan ?? 0)+1)/2 :
+        get(hostParameters).parameters.find(row => row.id === capture.parameterId)?.value ?? .5;
+      if (payload.cmd === 'nextRangeCapture') hostState.update(s => ({...s,rangeCapture:{...capture,bottom:value}}));
+      else {
+        const fields = {rangeMin:Math.min(capture.bottom,value),rangeMax:Math.max(capture.bottom,value),inverted:value<capture.bottom};
+        if (macro) setMacroTargetOptions(macro.macroId,capture.targetId,capture.parameterId,fields);
+        else setControlSlotOptions(page.pageId,capture.slotId,fields);
+        hostState.update(s => ({...s,rangeCapture:null}));
+      }
+      return;
+    }
     if (payload.cmd === 'startMacroLearn') {
       hostState.update(s => s.macroLearning ? s : {...s, macroLearning:true, macroLearnRows:[]});
       return;
@@ -10287,6 +10314,7 @@ export const compareHardwarePatch = (partId, recordId) => {
   send({ cmd: 'compareHardwarePatches', partId, recordId });
 };
 export const clearPatchCompare = () => hostPatchCompare.set(null);
+export const rangeCommand = (cmd, target = {}) => send({cmd,...target});
 export const startMacroLearn = () => send({cmd:'startMacroLearn'});
 export const finishMacroLearn = () => send({cmd:'finishMacroLearn'});
 export const cancelMacroLearn = () => send({cmd:'cancelMacroLearn'});

@@ -1573,6 +1573,14 @@ private:
     std::map<ParameterAddress, MacroMovement> macroLearnValues;
     std::set<ParameterAddress> macroLearnMoved;
     bool macroLearning = false, macroLearnDirty = false;
+    struct BindingRangeCapture
+    {
+        juce::String pageId, slotId, macroId, name;
+        ControlBinding binding;
+        std::optional<float> bottom;
+    } rangeCapture;
+    const ControlBinding* rangeBinding(const BindingRangeCapture&) const;
+    void handleRangeCapture(const juce::String& cmd, const juce::var& payload);
     void rememberMacroStart(const juce::String& targetId);
     void finishMacroLearn(bool keep, const juce::String& name);
     void recordGestureValue (const juce::String& targetId, const juce::String& parameterId,
