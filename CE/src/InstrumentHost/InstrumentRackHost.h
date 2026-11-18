@@ -108,6 +108,7 @@ public:
     juce::String addPart();
     juce::String addLiveInput();
     bool bindInputConnection (const juce::String& partId, const juce::String& name, int channel);
+    bool setInputChannelStrip (const juce::String& id, const juce::var& settings);
     bool configureLiveInput (const juce::String& partId, int channel, bool stereo, float trimDb);
     bool removePart (const juce::String& partId);
     juce::String duplicatePart (RackPart copy);

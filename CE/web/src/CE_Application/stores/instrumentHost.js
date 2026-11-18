@@ -5258,6 +5258,10 @@ export function normalizeHostState(payload) {
         latencyMs: Number(part?.latencyMs ?? 0),
         liveInput: part?.liveInput === true,
         inputTrimDb: Number(part?.inputTrimDb ?? 0),
+        channelStrip: part?.liveInput ? {
+          highPass:false,highPassHz:80,gate:false,gateDb:-50,equalizer:false,compressor:false,thresholdDb:-18,ratio:4,
+          bands:[100,500,2500,10000].map(hz=>({hz,gain:0})), ...part.channelStrip,
+        } : null,
         hardware: part?.hardware === true,
         midiConnection: String(part?.midiConnection ?? ''),
         activeMidiOutputId: String(part?.activeMidiOutputId ?? ''),
@@ -6189,6 +6193,15 @@ function applyMockEdit(state, payload) {
       target.inputConnection = String(payload.name || '').trim();
       for (const strip of next.rack.parts)
         if (strip.inputConnection === target.inputConnection) strip.audioReturnChannel = payload.channel;
+    }
+    return next;
+  }
+  if (cmd === 'setInputChannelStrip') {
+    const input = part(payload.partId);
+    if (input?.liveInput) {
+      const {trimDb,...settings} = payload.settings;
+      if (trimDb !== undefined) input.inputTrimDb=trimDb;
+      input.channelStrip = {...input.channelStrip,...settings};
     }
     return next;
   }
@@ -10258,6 +10271,7 @@ export const mapNamedMidi = (partId,name,port) => send({cmd:'mapNamedMidi',partI
 export const mapNamedOutput = (slot,name,physical) => send({cmd:'mapNamedOutput',slot,name,physical});
 export const identifyOutput = (physical,confirmMain) => send({cmd:'identifyOutput',physical,confirmMain});
 export const mapNamedInput = (partId,name,channel) => send({cmd:'mapNamedInput',partId,name,channel});
+export const setInputChannelStrip = (partId,settings) => send({cmd:'setInputChannelStrip',partId,settings});
 export const configureLiveInput = (partId, fields) => send({ cmd:'configureLiveInput', partId, ...fields });
 export const addRackPart = () => send({ cmd: 'addPart' });
 export const editSelectedParts = (partIds, field, value = 0) => send({ cmd: 'editSelectedParts', partIds, field, value });

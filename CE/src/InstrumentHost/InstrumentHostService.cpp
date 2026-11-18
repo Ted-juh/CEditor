@@ -257,7 +257,7 @@ namespace
     juce::String editLabel (const juce::String& cmd)
     {
         static const juce::StringArray edits {
-            "addPart", "addLiveInput", "configureLiveInput", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
+            "addPart", "addLiveInput", "configureLiveInput", "setInputChannelStrip", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
             "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "createTouchedPage", "addControlPage", "removeControlPage",
             "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
             "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
@@ -1342,6 +1342,14 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "setInputChannelStrip")
+    {
+        if (! rack.setInputChannelStrip (payload["partId"].toString(),payload["settings"]))
+        { emitError ("Choose a live input and valid channel strip settings."); return; }
+        schedulePerformanceSave();
+        emitState();
+        return;
+    }
     if (cmd == "configureLiveInput")
     {
         const auto id = payload.getProperty ("partId", {}).toString();
@@ -21525,7 +21533,7 @@ void InstrumentHostService::drainParameterEvents()
             channel->setProperty ("id", reading.id);
             channel->setProperty ("left", reading.left);
             channel->setProperty ("right", reading.right);
-            if (reading.id.startsWith ("@output:")) channel->setProperty ("reductionDb", reading.reductionDb);
+            if (reading.id.startsWith ("@output:") || reading.id.startsWith ("@input:")) channel->setProperty ("reductionDb", reading.reductionDb);
             if (const auto* part = rack.getPerformance().findPart (reading.id); part != nullptr && ! part->hardware)
             {
                 double total = 0.0;
@@ -22320,6 +22328,7 @@ juce::var InstrumentHostService::buildStatePayload()
             obj->setProperty ("audioReturnChannel", part.audioReturnChannel);
             obj->setProperty ("audioReturnStereo", part.audioReturnStereo);
             obj->setProperty ("inputTrimDb", part.inputTrimDb);
+            obj->setProperty ("channelStrip", part.channelStrip.toVar());
         }
         obj->setProperty ("hardware", part.hardware);
         if (part.hardware)

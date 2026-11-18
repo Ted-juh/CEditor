@@ -14,7 +14,7 @@ Working baseline: Ubuntu preview 46, Git revision `37e60168`. Build and test thr
 | 8 | Live input parts, output routing and effects | Mono/stereo input parts, trim, pre-trim meters, mute on load, insert MIDI source, failure policy, temporary Solo, pre/post sends and auxiliary monitor-return routing implemented |
 | 9 | Shows, backing files, rehearsal and practice | Practice reader, track assignment, trainer and CTRL49 page implemented. Section charts and play-only audio backing stems implemented. Portable show media and player bundling integrated. A song can also route individual MIDI backing tracks to rack instruments and hardware. Further show work remains. |
 | 10 | Hardware panels, remote control and synchronisation | MIDI clock output and standalone Ableton Link integrated. MIDI and OSC cues for songs and scenes are implemented. Hardware panel and remote work remain. |
-| 11 | Platform releases, later mixing desk and integration | Pending |
+| 11 | Platform releases, later mixing desk and integration | Desktop live-input channel strip implemented. Controller desk, monitor controls and release integration remain. |
 
 ## Decisions for the owner
 
@@ -96,3 +96,5 @@ The player and creator build plans now collect backing files from selected shows
 Exporting a show with audio creates one .hostageshow containing the ordinary show manifest and its referenced media, including stems from nested rack captures. Native file import reads media in bounded chunks and verifies length and SHA-256 before publishing the files. Shows without media retain their JSON representation. The Windows product staging planner also includes the backing files beside each requested target. A new Ubuntu host with an independent data directory played the exchanged stereo WAV. A damaged dropped document was rejected before publishing media. The full service suite, 36 product checks and Ubuntu standalone build pass. Windows execution and physical interface playback await their platform checks.
 
 Songs accept one standard type 0 or 1 MIDI backing file alongside audio stems. The file tempo map supplies playback time. Each playable track is assigned explicitly to a stable rack part. Trim and loop can start inside held notes. A three-track fixture routed separate pitches to a plug-in and simulated hardware, checked the hardware channel and controller state, and counted note releases on wrap and Stop. Chromium verified assigning a track. The Ubuntu standalone, native service suite and 36 product assembly checks pass.
+
+The input strip processes trim, high-pass, gate, four-band EQ and stereo-linked compression ahead of plug-in inserts. The desk shows its EQ response and measured compressor gain reduction. The audio fixture checked the order with a half-gain insert and compared both stereo channels. Chromium exercised the strip in the mixer. The production web bundle, Ubuntu standalone and complete native service suite pass.

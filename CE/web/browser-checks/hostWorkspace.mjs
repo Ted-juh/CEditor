@@ -581,6 +581,16 @@ try {
   await page.getByLabel('Input trim (dB)').fill('-6');
   await page.getByLabel('Input trim (dB)').press('Tab');
   assert.equal((await state()).rack.parts.at(-1).inputTrimDb, -6);
+  await page.getByRole('button', {name:'Mixer',exact:true}).first().click();
+  const channel = page.getByTestId('desk-channel');
+  await channel.getByLabel('Four-band EQ').check();
+  await channel.getByLabel('Band 2 gain').fill('6');
+  await channel.getByLabel('Band 2 gain').press('Tab');
+  assert.equal((await state()).rack.parts.at(-1).channelStrip.bands[1].gain,6);
+  assert.notEqual(await channel.locator('polyline').getAttribute('points'),'0,48 240,48');
+  await channel.getByLabel('Compressor',{exact:true}).check();
+  assert.equal((await state()).rack.parts.at(-1).channelStrip.compressor,true);
+  await page.getByRole('button', {name:'Rack',exact:true}).first().click();
   await page.evaluate(async () => {
     const s=await import('/src/CE_Application/stores/instrumentHost.js');
     window.__JUCE__={backend:{emitEvent:(name,payload)=>{

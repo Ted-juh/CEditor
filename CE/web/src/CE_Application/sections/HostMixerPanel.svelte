@@ -19,6 +19,7 @@
     addBus, removeBus, renameBus, setBusLevel, setBusDestination, setPartDestination,
     busDestinationWouldLoop,
   } from '../stores/instrumentHost.js';
+  import DeskChannelStrip from './DeskChannelStrip.svelte';
   import HostPartIdentity from './HostPartIdentity.svelte';
   import { hostPartLabel } from '../utils/hostTargetContext.js';
   import HostStereoMeter from './HostStereoMeter.svelte';
@@ -35,6 +36,7 @@
   });
 
   let parts = $derived($hostState.rack.parts);
+  const focused = $derived(parts.find(part=>part.partId === $hostState.rack.focusedPartId));
   let returns = $derived($hostState.rack.returns);
   let buses = $derived($hostState.rack.buses);
   let outputPairs = $derived($hostState.product.daw.outputPairs);
@@ -104,6 +106,7 @@
     <button type="button" class="ghost" data-testid="mixer-clear-peaks" onclick={() => resetHostMeterPeaks()}>Clear peaks</button>
   </div>
   <ModulationSources />
+  <div class="desk" class:with-channel={focused?.liveInput}>
   <div class="strips">
     {#each parts as part, index (part.partId)}
       <div class="strip" use:attachInsert={part.partId} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === part.partId} class:focused={part.partId === $hostState.rack.focusedPartId}
@@ -260,9 +263,16 @@
       <div class="empty-hint">Nothing to mix yet — add parts in the rack above.</div>
     {/if}
   </div>
+  {#if focused?.liveInput && focused.channelStrip}
+    <DeskChannelStrip part={focused} label={stripTitle(focused)} />
+  {/if}
+  </div>
 </div>
 
 <style>
+  .desk { min-width:0; }
+  .desk.with-channel { display:grid; grid-template-columns:minmax(0,1fr) minmax(14rem,18rem); gap:.6rem; }
+  @media(max-width:760px) { .desk.with-channel { grid-template-columns:minmax(0,1fr); } }
   .strip.drop-target { outline:2px solid #78badb; }
   :global(.host-workspace.host-workspace) .mixer button.part-strip-name { width: 120px; max-width: 120px; height: 76px; flex: none; padding: 6px; white-space: normal; }
   .mixer { --mixer-meter-height: 180px; min-width: 0; background: var(--host-bg-deep); border: 1px solid var(--host-line-soft); border-radius: var(--host-radius-panel); padding: 10px; }

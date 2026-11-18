@@ -14448,6 +14448,31 @@ void testLiveInputPart()
     auto stereo = render();
     check (std::abs (stereo.first - 0.125f) < 0.01f && std::abs (stereo.second - 0.0625f) < 0.01f,
            "stereo input passes through its own insert");
+    const auto strip = [&] (const juce::String& json) {
+        h.cmd ("setInputChannelStrip", {{"partId",id},{"settings",juce::JSON::parse(json)}});
+    };
+    const auto settle = [&] { for (int i = 0; i < 70; ++i) render(); return render(); };
+    strip (R"({"highPass":true,"highPassHz":100})");
+    check (settle().first < 0.001f, "the input channel high-pass rejects DC before the insert");
+    strip (R"({"highPass":false,"gate":true,"gateDb":-3})");
+    check (settle().first < 0.001f, "the linked gate closes on a stereo input below threshold");
+    strip (R"({"gate":false,"equalizer":true,"bands":[{"gain":6},{},{},{}]})");
+    check (std::abs (settle().first - 0.25f) < 0.012f, "the four-band channel EQ boosts the low shelf by 6 dB");
+    strip (R"({"equalizer":false,"compressor":true,"thresholdDb":-24,"ratio":4})");
+    const auto compressed = settle();
+    check (compressed.first > 0.040f && compressed.first < 0.050f && std::abs(compressed.second*2-compressed.first)<0.001f,
+           "the stereo compressor follows trim before the half-gain insert and preserves channel balance");
+    h.service->drainParameterEvents();
+    bool reduced = false;
+    if (const auto* packet = h.emits.last ("instrumentHostMeters"))
+        if (const auto* channels = (*packet)["channels"].getArray())
+            for (const auto& reading : *channels)
+                if (reading["id"].toString() == "@input:" + id && (double) reading["reductionDb"] > 8.0)
+                    reduced = true;
+    check (reduced,"input strip reports measured compressor reduction separately from the main limiter");
+    strip (R"({"ratio":200,"gate":true})");
+    check (!model.parts[0].channelStrip.gate && model.parts[0].channelStrip.ratio == 4,
+           "an invalid compressor ratio rejects the entire channel edit");
     h.cmd ("setStageLock", { { "enabled", true } });
     h.cmd ("muteInputs");
     check (model.parts[0].mute && render().first == 0.0f, "Mute inputs reaches audio under Stage Lock");
@@ -14460,7 +14485,8 @@ void testLiveInputPart()
         const auto& restored = reopened.service->getRackHost().getPerformance();
         check (restored.parts.size() == 1 && restored.parts[0].liveInput && restored.parts[0].mute
                && restored.parts[0].audioReturnChannel == 2 && restored.parts[0].audioReturnStereo
-               && restored.parts[0].inputTrimDb == -6.0f, "show reopens input muted and keeps its route and trim");
+               && restored.parts[0].inputTrimDb == -6.0f && restored.parts[0].channelStrip.compressor
+               && restored.parts[0].channelStrip.gain[0] == 6.0f, "reopening keeps input trim, dynamics and EQ, with the input muted");
     }
 }
 

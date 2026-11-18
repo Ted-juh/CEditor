@@ -454,6 +454,21 @@ bool InstrumentRackHost::configureLiveInput (const juce::String& id, int channel
     return true;
 }
 
+bool InstrumentRackHost::setInputChannelStrip (const juce::String& id, const juce::var& settings)
+{
+    auto* part = model.findPart (id);
+    auto* lp = findLive (id);
+    if (! part || ! lp || ! lp->inputTrimNode) return false;
+    const auto trim = settings.getProperty ("trimDb", part->inputTrimDb);
+    const double db = trim;
+    if ((! trim.isInt() && ! trim.isDouble() && ! trim.isInt64()) || ! std::isfinite (db) || db < -24 || db > 24
+        || ! part->channelStrip.update (settings)) return false;
+    if (part->inputTrimDb != (float)db)
+        configureLiveInput (id, part->audioReturnChannel, part->audioReturnStereo, (float)db);
+    static_cast<GainPanProcessor*> (lp->inputTrimNode->getProcessor())->setChannelStrip (part->channelStrip);
+    return true;
+}
+
 juce::String InstrumentRackHost::duplicatePart (RackPart copy)
 {
     const auto index = model.indexOfPart (copy.partId);
@@ -2299,6 +2314,7 @@ void InstrumentRackHost::createLiveNodes (const RackPart& part)
     if (part.liveInput)
     {
         auto trim = std::make_unique<GainPanProcessor> (true, nullptr, true);
+        trim->setChannelStrip (part.channelStrip);
         trim->setVolumePan (juce::Decibels::decibelsToGain (part.inputTrimDb), 0.0f, true);
         lp.inputTrimNode = graph.addNode (std::move (trim));
     }

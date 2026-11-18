@@ -1,6 +1,7 @@
 #pragma once
 #include "SoundcheckMeter.h"
 #include "MasterEq.h"
+#include "ChannelStrip.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "LayerRouter.h"
@@ -365,6 +366,7 @@ public:
         : juce::AudioProcessor (BusesProperties()
                                     .withInput ("In", juce::AudioChannelSet::stereo(), true)
                                     .withOutput ("Out", juce::AudioChannelSet::stereo(), true)),
+          strip (meterBeforeTrim ? std::make_unique<ChannelStripDSP>() : nullptr),
           meterEnabled (meterOutput), meterInput (meterBeforeTrim), soundcheck (soundcheckOutput)
     {
     }
@@ -387,6 +389,10 @@ public:
 
     void setMasterEq (const MasterEqSettings& settings) { eqActive = true; eq.set (settings); }
 
+    void setChannelStrip (const ChannelStripSettings& settings)
+    {
+        if (strip) strip->set (settings);
+    }
     void enableOutputLimiter() noexcept { limitOutput = true; }
     float drainReductionDb() noexcept { return worstReduction.exchange (0.0f); }
     StereoPeakMeter::Reading drainMeter() noexcept { return meter.drain(); }
@@ -398,6 +404,7 @@ public:
         releaseStep = (float) -std::expm1 (-1.0 / (0.08 * juce::jmax (1.0, sampleRate)));
         limiterGain = 1.0f;
         eq.prepare (sampleRate);
+        if (strip) strip->prepare (sampleRate);
         currentLeft  = targetLeft.load();
         currentRight = targetRight.load();
         meter.drain();
@@ -421,6 +428,7 @@ public:
 
         currentLeft  = newLeft;
         currentRight = newRight;
+        if (strip) recordReduction (strip->process (audio));
         if (limitOutput && numSamples > 0 && audio.getNumChannels() >= 2)
         {
             auto* left = audio.getWritePointer (0);
@@ -438,8 +446,7 @@ public:
                 lowest = juce::jmin (lowest, limiterGain);
             }
             const float reduction = -juce::Decibels::gainToDecibels (lowest);
-            auto seen = worstReduction.load();
-            while (seen < reduction && !worstReduction.compare_exchange_weak (seen, reduction)) {}
+            recordReduction (reduction);
         }
         if (meterEnabled && ! meterInput) meter.capture (audio);
         if (soundcheck != nullptr) soundcheck->capture (audio, measurementRate);
@@ -467,6 +474,12 @@ private:
 
     std::atomic<bool> eqActive { false };
     MasterEqDSP eq;
+    void recordReduction (float reduction) noexcept
+    {
+        auto seen = worstReduction.load();
+        while (seen < reduction && ! worstReduction.compare_exchange_weak (seen, reduction)) {}
+    }
+    std::unique_ptr<ChannelStripDSP> strip;
     const bool meterEnabled, meterInput;
     bool limitOutput = false;
     float limiterGain = 1.0f, releaseStep = 1.0f;

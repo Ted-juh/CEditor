@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include "MasterEq.h"
+#include "ChannelStrip.h"
 #include <juce_core/juce_core.h>
 #include <map>
 #include "PartMidiRules.h"
@@ -183,6 +184,7 @@ struct RackPart
 
     bool liveInput = false;
     float inputTrimDb = 0.0f;
+    ChannelStripSettings channelStrip;
     bool hardware = false;
     juce::String midiOutputId;
     juce::String midiOutputName;

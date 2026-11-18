@@ -702,6 +702,7 @@ juce::var Performance::toVar() const
             else p->setProperty ("audioReturnChannel", part.audioReturnChannel);
             p->setProperty ("audioReturnStereo", part.audioReturnStereo);
             p->setProperty ("inputTrimDb", part.inputTrimDb);
+            p->setProperty ("channelStrip", part.channelStrip.toVar());
         }
         else if (part.hardware)
         {
@@ -1339,6 +1340,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             part.audioReturnStereo = (bool) p.getProperty ("audioReturnStereo", false);
             part.inputConnection = p.getProperty ("inputConnection", {}).toString().trim().substring (0,96);
             part.audioReturnChannel = part.inputConnection.isEmpty() ? intOf (p, "audioReturnChannel", 0, 0, part.audioReturnStereo ? 62 : 63) : -1;
+            if (p.hasProperty ("channelStrip") && ! part.channelStrip.update (p["channelStrip"])) return false;
             part.inputTrimDb = floatOf (p, "inputTrimDb", 0.0f, -24.0f, 24.0f);
             part.midiChain.clear();
         }

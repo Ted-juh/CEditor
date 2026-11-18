@@ -54,6 +54,7 @@
   "setEnvelope",
   "setExternalClock",
   "setMacroValue",
+  "setInputChannelStrip",
   "setMasterEq",
   "setMasterLevel",
   "setMidiLfo",
