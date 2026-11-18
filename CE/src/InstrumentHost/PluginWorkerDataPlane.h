@@ -97,7 +97,10 @@ struct alignas (64) DataPlaneHeader
     juce::uint32 workerGeneration = 0;
     std::atomic<juce::uint64> latestInputSequence { 0 };
     std::atomic<juce::uint64> latestOutputSequence { 0 };
-    juce::uint32 reserved[2] {};
+    // One plus the smoothed processor time in tenths of a percent of the block deadline.
+    // Zero means no measured block yet. Uses a previously reserved header word.
+    std::atomic<juce::uint32> processorLoad { 0 };
+    juce::uint32 reserved = 0;
 };
 
 struct alignas (64) BlockHeader

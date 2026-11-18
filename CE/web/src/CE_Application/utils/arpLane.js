@@ -37,6 +37,11 @@ export const ARP_MODES = [
   { value: 'order', label: 'As played', shape: [3, 1, 5] },
   { value: 'random', label: 'Random', shape: [3, 5, 1, 4] },
   { value: 'chord', label: 'Chord', shape: null },
+  { value: 'up+down', label: 'Up+down', shape: [1,3,5,5,3,1] },
+  { value: 'converge', label: 'Converge', shape: [1,5,2,4,3] },
+  { value: 'diverge', label: 'Diverge', shape: [3,4,2,5,1] },
+  { value: 'pinky', label: 'Pinky', shape: [1,5,2,5,3,5] },
+  { value: 'thumb', label: 'Thumb', shape: [1,2,1,3,1,4] },
   { value: 'pattern', label: 'Drawn', shape: [1, 4, 2, 5, 3] },
 ];
 

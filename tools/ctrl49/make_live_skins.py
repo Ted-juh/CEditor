@@ -46,6 +46,11 @@ STEPS = 16
 atlas = Image.new("RGB", (SIZE * STEPS, SIZE * len(DESIGNS) + 146))
 names = ["HoSTage Classic"]
 palettes = []
+theme_roles = json.loads((ROOT.parents[1] / "CE/shared/hostagePalettes.json").read_text())
+# First seven positions are the existing Lua page colours. Named roles after them
+# supply the note lanes, keyboard and focus states without another bitmap atlas.
+role_order = ("bg", "text", "label", "warn", "dim", "grid", "card", "raised", "foot",
+              "bar", "gridS", "primary", "on", "loud", "keyW", "keyB")
 for row, directory in enumerate(DESIGNS):
     path = LAB / directory
     manifest = configparser.ConfigParser()
@@ -59,7 +64,10 @@ for row, directory in enumerate(DESIGNS):
         fg, bg, label, accent, _ = re.findall(r"0x[0-9A-F]+", next(
             line for line in lua.splitlines() if line.startswith("local WHITE, INK")))
         colors = [bg, fg, label, accent]
-    palettes.append("    { " + ", ".join(colors) + " },")
+    theme = theme_roles[row + 1]
+    if theme["name"] != names[-1]:
+        raise ValueError(f"Skin ID {row + 1} has inconsistent names")
+    palettes.append("    { " + ", ".join("0xFF" + theme[key][1:] for key in role_order) + " },")
     bg, fg, label, accent = ["#" + c[-6:] for c in colors]
     # Caps and stereo meter LEDs share one 50-pixel column per design.
     with Image.open(path / "parts.png") as parts:

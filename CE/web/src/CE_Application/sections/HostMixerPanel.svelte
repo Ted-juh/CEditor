@@ -12,7 +12,7 @@
    * else, because two representations of one fader is how mixes drift.
    */
   import {
-    hostState, focusRackPart, setPartMixer, setSendLevel, setReturnLevel,
+    hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setReturnLevel,
     setMasterLevel, setPartOutputPair,
     addBus, removeBus, renameBus, setBusLevel, setBusDestination, setPartDestination,
     busDestinationWouldLoop,
@@ -36,6 +36,34 @@
   let returns = $derived($hostState.rack.returns);
   let buses = $derived($hostState.rack.buses);
   let outputPairs = $derived($hostState.product.daw.outputPairs);
+
+  let dropTarget = $state('');
+  function attachInsert(node, id) {
+    const allowed = () => !$hostState.stageLocked && ['effect','insert'].includes($hostCanvasDrag.kind);
+    function over(event) {
+      if (!allowed()) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = $hostCanvasDrag.kind === 'insert' && !event.ctrlKey ? 'move' : 'copy';
+      dropTarget = id;
+    }
+    function leave(event) { if (!node.contains(event.relatedTarget)) dropTarget = ''; }
+    function drop(event) {
+      if (!allowed()) return;
+      event.preventDefault();
+      if ($hostCanvasDrag.kind === 'insert') transferChainBlock($hostCanvasDrag,id,event.ctrlKey);
+      else addEffect(id,$hostCanvasDrag.id);
+      dropTarget = '';
+      hostCanvasDrag.set({kind:'',id:'',label:''});
+    }
+    node.addEventListener('dragover',over);
+    node.addEventListener('dragleave',leave);
+    node.addEventListener('drop',drop);
+    return {update(value) {id = value;}, destroy() {
+      node.removeEventListener('dragover',over);
+      node.removeEventListener('dragleave',leave);
+      node.removeEventListener('drop',drop);
+    }};
+  }
 
   function db(gain) {
     if (gain <= 0.001) return '-∞';
@@ -70,7 +98,7 @@
   </div>
   <div class="strips">
     {#each parts as part, index (part.partId)}
-      <div class="strip" class:focused={part.partId === $hostState.rack.focusedPartId}
+      <div class="strip" use:attachInsert={part.partId} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === part.partId} class:focused={part.partId === $hostState.rack.focusedPartId}
            class:disabled={!part.enabled} data-testid="mixer-part-strip" data-part-id={part.partId}>
         <button type="button" class="strip-name part-strip-name" title={stripTitle(part)} aria-label={`Select ${stripTitle(part)}`}
                 aria-pressed={part.partId === $hostState.rack.focusedPartId}
@@ -133,7 +161,7 @@
     {/each}
 
     {#each buses as bus (bus.busId)}
-      <div class="strip bus" data-testid="bus-strip">
+      <div class="strip bus" use:attachInsert={bus.busId} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === bus.busId} data-testid="bus-strip">
         <div class="strip-header">
         <input type="text" class="strip-name editable-name" value={bus.name}
                aria-label="Bus name" title="Rename group bus"
@@ -163,7 +191,7 @@
     {/each}
 
     {#each returns as chain (chain.returnId)}
-      <div class="strip return">
+      <div class="strip return" use:attachInsert={chain.returnId} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === chain.returnId}>
         <div class="strip-header">
         <span class="strip-name" title={`Return — ${chain.name}`}>{chain.name}</span>
         <span class="strip-kind">return{chain.effects.length ? ` · ${chain.effects.length} fx` : ''}</span>
@@ -174,7 +202,7 @@
       </div>
     {/each}
 
-    <div class="strip master">
+    <div class="strip master" use:attachInsert={'master'} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === 'master'}>
       <div class="strip-header">
       <span class="strip-name">Master</span>
       <span class="strip-kind">{$hostState.rack.masterLatencyMs.toFixed(1)} ms</span>
@@ -199,6 +227,7 @@
 </div>
 
 <style>
+  .strip.drop-target { outline:2px solid #78badb; }
   :global(.host-workspace.host-workspace) .mixer button.part-strip-name { width: 120px; max-width: 120px; height: 76px; flex: none; padding: 6px; white-space: normal; }
   .mixer { --mixer-meter-height: 180px; min-width: 0; background: var(--host-bg-deep); border: 1px solid var(--host-line-soft); border-radius: var(--host-radius-panel); padding: 10px; }
   .mixer-heading { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }

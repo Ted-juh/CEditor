@@ -176,17 +176,25 @@ left, then buses, then the master, with returns in a band of their own.
 - Drop an effect on a part, a bus, a return or the master to add it there.
 - **Reset layout** forgets the places you dragged boxes to.
 
+Drag an instrument or sound onto a rack row to replace that part. Drop between rows to add a part there. Dropping onto a key splits the rack at that key. Bass takes the lower keys, other sounds take the upper keys, and a pad offers a layer. Hold Shift while dragging to flip the split or change the pad to a split. Drop directly on a part’s coloured keyboard band to copy its range. Undo restores the original zones and sound together.
+
+The grip reorders a part. Its Duplicate button copies the sound, zone and inserts into the row below. Tick several parts to set their channel, transpose, output or insert together. Drag an insert or MIDI module to another row to move it. Hold Ctrl during the drop to copy it.
+
+The rack shows each part’s measured plug-in worker time as a percentage of an audio block. A hardware part shows a dash. **Even it** appears when the preset’s measured peak and fader position put the part more than 6 dB from the other measured parts. Hover for the gain change and click to apply it.
+
+In **Utilities → Appearance**, choose colours independently for the CTRL49, the HoSTage window and the Stage screen. **Follow HoSTage** makes Stage use the program’s choice. The Stage daylight button still selects its high-contrast colours.
+
 ### The dock
 
-The dock along the bottom has the tabs **Sounds**, **Zone**, **MIDI**, **Inserts**, **Routing**, **Params**
-and **Rack**. Zone, MIDI, Inserts, Routing and Params appear when a part is selected. Click the open tab again to fold the dock away; drag its top edge to resize it
+The dock along the bottom has the tabs **Sounds**, **Zone**, **Chain**, **Routing**, **Params**
+and **Rack**. Zone, Chain, Routing and Params appear when a part is selected. Click the open tab again to fold the dock away; drag its top edge to resize it
 (double-click it to fit), and use **↗** to enlarge it. The part picker in the dock chooses which part
 you are editing.
 
 - **Zone** — the part's key range and velocity range, its MIDI **Channel** (Omni or 1–16) and
   **Transpose** (up to 60 semitones either way). **● learn range by playing** sets the range from the
   lowest and highest key you play; **every key** opens it up again.
-- **MIDI** — the MIDI effects in front of the instrument. **MIDI from** chooses where the part's notes
+- **Chain → MIDI** — choose a module in the signal strip to edit the notes before the instrument. **MIDI from** chooses where the part's notes
   come from: your keyboard, or the output of another part's MIDI chain (choices that would make a loop
   are greyed out). **+ Add module…** adds one of: **Arpeggiator**, **Key** (scale and transpose),
   **Chords**, **Velocity / Expression**, **Note shaping**, **Echo**, **Strum**, **Humanize**, **Chance**,

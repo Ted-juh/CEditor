@@ -211,7 +211,7 @@ namespace
             "addPart", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
             "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "addControlPage", "removeControlPage",
             "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
-            "setControlSlotOptions", "clearControlSlotMidi", "removeEffect", "moveEffect", "setEffectBypassed",
+            "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "removeEffect", "moveEffect", "setEffectBypassed",
             "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
             "setLayerMember", "addMacro", "removeMacro", "renameMacro", "addMacroTarget",
             "removeMacroTarget", "setMacroTargetOptions", "addModulationRoute", "setModulationRoute", "removeModulationRoute",
@@ -268,6 +268,10 @@ namespace
         if (fields.hasProperty ("stepsPerBeat")) arp.stepsPerBeat = juce::jlimit (1, 16, (int) payload["stepsPerBeat"]);
         if (fields.hasProperty ("gate"))         arp.gate = juce::jlimit (0.05f, 1.0f, (float) (double) payload["gate"]);
         if (fields.hasProperty ("swing"))        arp.swing = juce::jlimit (0.0f, 0.75f, (float) (double) payload["swing"]);
+        if (fields.hasProperty ("repeat")) arp.repeat = juce::jlimit (1, 4, (int) payload["repeat"]);
+        if (fields.hasProperty ("transpose")) arp.transpose = juce::jlimit (-12, 12, (int) payload["transpose"]);
+        if (fields.hasProperty ("inversion")) arp.inversion = juce::jlimit (0, 15, (int) payload["inversion"]);
+        if (fields.hasProperty ("randomPercent")) arp.randomPercent = juce::jlimit (0, 100, (int) payload["randomPercent"]);
         if (fields.hasProperty ("octaves"))      arp.octaves = juce::jlimit (1, 4, (int) payload["octaves"]);
         if (fields.hasProperty ("latch"))        arp.latch = (bool) payload["latch"];
         if (fields.hasProperty ("constrainToScale")) arp.constrainToScale = (bool) payload["constrainToScale"];
@@ -1496,6 +1500,56 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         }
         const auto field = payload["field"].toString();
         const auto value = (int) payload["value"];
+        if (field == "effect")
+        {
+            const auto ceId = payload["value"].toString();
+            {
+                const std::scoped_lock lock (catalogLock);
+                const ModuleRecord* module = nullptr;
+                const auto* plugin = findClass (ceId, &module);
+                if (plugin == nullptr || plugin->isInstrument || module == nullptr || module->unavailableReason().isNotEmpty())
+                { emitError ("Choose an available audio effect."); return; }
+            }
+            const juce::ScopedValueSetter<bool> restoring (restoringEditHistory, true);
+            for (const auto& id : selected)
+            {
+                const auto insert = rack.addEffectSlot (id);
+                if (insert.isNotEmpty()) requestEffect (insert, ceId);
+            }
+            historyRestorationPending = historyPendingLoads > 0;
+            savePerformanceModel();
+            emitState();
+            return;
+        }
+        if (field == "duplicate")
+        {
+            if (historyPendingLoads > 0) { emitError ("Wait for plug-ins to finish loading before duplicating parts."); return; }
+            int extra = 0;
+            for (const auto& id : selected) if (rack.partHasInstrument (id)) ++extra;
+            if (extra + loadedPartCount() > entitlements().maxLoadedParts)
+            { emitError ("The copies would exceed this edition's loaded plug-in limit."); return; }
+
+            juce::String error;
+            const auto captured = rack.captureState (&error);
+            if (error.isNotEmpty()) { emitError ("Could not copy the rack sound: " + error); return; }
+            // Each processor loads through the same restoration path as a saved rack. The
+            // outer edit owns history for the entire selection, including asynchronous loads.
+            const juce::ScopedValueSetter<bool> restoring (restoringEditHistory, true);
+            for (const auto& id : selected)
+            {
+                const auto copiedId = rack.duplicatePart (*captured.findPart (id));
+                const auto copy = *rack.getPerformance().findPart (copiedId);
+                if (rack.partHasInstrument (id))
+                    requestInstrument (copiedId, copy.pluginCeId, {}, {}, false, copy.stateBlobBase64);
+                if (copy.hardware) openHardwareMidi (copiedId);
+                for (const auto& slot : copy.effects)
+                    if (slot.pluginCeId.isNotEmpty()) requestEffect (slot.effectId, slot.pluginCeId);
+            }
+            historyRestorationPending = historyPendingLoads > 0;
+            savePerformanceModel();
+            emitState();
+            return;
+        }
         if (field != "remove" && field != "channel" && field != "transpose" && field != "output")
         { emitError ("Unknown part edit."); return; }
         for (const auto& id : selected)
@@ -1717,6 +1771,9 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         // do nothing until a part existed — a hidden prerequisite nobody asked for. An
         // explicit-but-unknown id is still an error: that is a stale UI, not an intention.
         const bool newPart=partId.isEmpty();
+        const auto placement = payload["placement"];
+        if (! placement.isVoid() && (! newPart || ! validRackPlacement (placement)))
+        { emitError ("The rack zones changed. Drop the instrument again."); return; }
         if (newPart)
         {
             partId = rack.addPart();
@@ -1738,11 +1795,56 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         // A plain instrument load starts from the plug-in's own default, so the preset
         // cursor clears — the walk starts at the top, and no stale name is displayed.
         const bool resetMorph=part->pluginCeId!=ceId;
-        requestInstrument (partId, ceId, [this,partId,resetMorph](juce::AudioProcessor&)
+        requestInstrument (partId, ceId, [this,partId,resetMorph,placement](juce::AudioProcessor&)
         {
             rack.setPartLastPreset(partId,{},{});
             if(resetMorph) rack.setPartMorph(partId,{},{},{},{});
+            applyRackPlacement (partId, placement);
         },{},false,std::nullopt,{"Load instrument",newPart});
+        return;
+    }
+
+    if (cmd == "loadPartFile")
+    {
+        const auto partId = payload["partId"].toString();
+        const auto name = juce::File::createLegalFileName (payload["name"].toString());
+        const auto* part = rack.getPerformance().findPart (partId);
+        if (part == nullptr) { emitError ("The target part has left the rack."); return; }
+        const auto isPatch = name.endsWithIgnoreCase (".syx");
+        if (isPatch ? ! part->hardware : ! name.endsWithIgnoreCase (".vstpreset") || ! rack.partHasInstrument (partId))
+        { emitError ("Drop a .syx file on a hardware part or a .vstpreset on its loaded instrument."); return; }
+        const auto encoded = payload["bytes"].toString();
+        juce::MemoryOutputStream decoded;
+        if (encoded.isEmpty() || (isPatch && encoded.length() > maxCapturedPatchBytes * 4 / 3 + 4)
+            || ! juce::Base64::convertFromBase64 (decoded, encoded))
+        { emitError ("Could not read the preset data."); return; }
+        if (isPatch)
+        {
+            const auto blob = decoded.getMemoryBlock();
+            const auto messages = splitSysexBlob (blob);
+            size_t size = 0;
+            for (const auto& message : messages) size += (size_t) message.getRawDataSize();
+            if (messages.empty() || messages.size() > maxCapturedPatchMessages
+                || size != blob.getSize() || size > maxCapturedPatchBytes)
+            { emitError ("The file must contain complete SysEx messages."); return; }
+            rack.setHardwarePatch (partId, blob.toBase64Encoding(), name);
+            rack.setPartLastPreset (partId, {}, name);
+            queueHardwarePatchSend (partId);
+        }
+        else
+        {
+            auto* instrument = rack.getInstrument (partId);
+            juce::TemporaryFile preset (".vstpreset");
+            if (options.applyVstPreset == nullptr || ! preset.getFile().replaceWithData (decoded.getData(), decoded.getDataSize()))
+            { emitError ("Could not open the preset for the instrument."); return; }
+            const auto before = partHistorySnapshot (partId, false);
+            if (! options.applyVstPreset (*instrument, preset.getFile()))
+            { emitError ("The instrument refused this VST3 preset."); return; }
+            rack.setPartLastPreset (partId, {}, name.upToLastOccurrenceOf (".", false, false));
+            recordPartHistory (before, "Load preset file · " + name);
+        }
+        savePerformance();
+        emitState();
         return;
     }
 
@@ -2623,7 +2725,54 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             return;
         }
 
+        if (payload.hasProperty ("index"))
+            rack.moveEffectSlot (effectId, (int) payload["index"]);
         requestEffect (effectId, ceId, {}, false, "Add insert", true);
+        return;
+    }
+
+    if (cmd == "transferChainBlock")
+    {
+        const auto id = payload["id"].toString();
+        const auto destination = payload["destination"].toString();
+        const bool copy = (bool) payload["copy"];
+        if (payload["kind"].toString() == "insert")
+        {
+            const auto newId = rack.transferEffectSlot (id, destination, copy);
+            if (newId.isEmpty()) { emitError ("The insert could not be transferred."); return; }
+            if (copy)
+                if (const auto* slot = rack.getPerformance().findEffect (newId); slot && slot->pluginCeId.isNotEmpty())
+                {
+                    const juce::ScopedValueSetter<bool> restoring (restoringEditHistory, true);
+                    requestEffect (newId, slot->pluginCeId);
+                    historyRestorationPending = historyPendingLoads > 0;
+                }
+        }
+        else if (payload["kind"].toString() == "module")
+        {
+            const auto source = payload["source"].toString();
+            const auto* from = rack.getPerformance().findPart (source);
+            const auto* to = rack.getPerformance().findPart (destination);
+            if (! from || ! to || source == destination || to->midiChain.size() >= 8)
+            { emitError ("Choose a different part with space in its MIDI chain."); return; }
+            auto sourceChain = from->midiChain;
+            auto targetChain = to->midiChain;
+            const auto found = std::find_if (sourceChain.begin(), sourceChain.end(),
+                                      [&] (const auto& slot) { return slot.slotId == id; });
+            if (found == sourceChain.end()) { emitError ("The MIDI module has left its chain."); return; }
+            auto transferred = *found;
+            if (copy) transferred.slotId = juce::Uuid().toDashedString();
+            targetChain.add (transferred);
+            if (! copy)
+            {
+                sourceChain.removeIf ([&] (const auto& slot) { return slot.slotId == id; });
+                rack.setPartMidiChain (source, std::move (sourceChain));
+            }
+            rack.setPartMidiChain (destination, std::move (targetChain));
+        }
+        else { emitError ("Unknown chain block."); return; }
+        savePerformanceModel();
+        emitState();
         return;
     }
 
@@ -8065,6 +8214,9 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (const auto* plugin = findClass (record->targetCeId))
                 effectPreset = record->type == "preset" && ! plugin->isInstrument;
         }
+        const auto placement = payload["placement"];
+        if (! placement.isVoid() && (action != "add" || effectPreset || record->type != "preset" || ! validRackPlacement (placement)))
+        { emitError ("The rack zones changed. Drop the sound again."); return; }
         if (effectPreset)
         {
             const auto target = payload.getProperty ("partId", rack.getPerformance().focusedPartId).toString();
@@ -8103,6 +8255,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             std::function<void()> afterLoaded;
             if (shouldAudition)
                 afterLoaded = [this, partId] { startPresetAudition (partId); };
+            if (! placement.isVoid())
+                afterLoaded = [this, partId, placement] { applyRackPlacement (partId, placement); };
             noteUsed();
             loadPresetRecord (*record, partId, std::move (afterLoaded), action=="add");
         }
@@ -9835,6 +9989,73 @@ juce::String InstrumentHostService::historySnapshot (bool capturePluginState)
         if (part.pluginCeId.isNotEmpty() && ! rack.partHasInstrument (part.partId)) unloaded.add (part.partId);
     snapshot.getDynamicObject()->setProperty ("historyUnloadedParts", unloaded);
     return juce::JSON::toString (snapshot);
+}
+
+bool InstrumentHostService::validRackPlacement (const juce::var& plan, const juce::String& targetId) const
+{
+    if (plan.isVoid()) return true;
+    if (plan.hasProperty ("beforePartId"))
+        return rack.getPerformance().findPart (plan["beforePartId"].toString()) != nullptr;
+    const auto validRange = [] (const juce::var& value)
+    {
+        return value["low"].isInt() && value["high"].isInt()
+            && (int) value["low"] >= 0 && (int) value["high"] <= 127 && (int) value["low"] <= (int) value["high"];
+    };
+    if (! validRange (plan) || ! plan["changes"].isArray()) return false;
+    const auto& model = rack.getPerformance();
+    const auto layerId = plan["layerId"].toString();
+    if (layerId.isNotEmpty())
+    {
+        const auto* layer = model.findPart (layerId);
+        return layer != nullptr && layer->midi.keyLow == (int) plan["low"]
+            && layer->midi.keyHigh == (int) plan["high"] && plan["changes"].size() == 0;
+    }
+    juce::StringArray changed;
+    for (const auto& row : *plan["changes"].getArray())
+    {
+        const auto id = row["id"].toString();
+        const auto* part = model.findPart (id);
+        if (part == nullptr || id == targetId || changed.contains (id) || ! validRange (row)
+            || part->midi.keyLow != (int) row["beforeLow"] || part->midi.keyHigh != (int) row["beforeHigh"])
+            return false;
+        const bool lower = (int) plan["low"] == 0 && (int) row["low"] == (int) plan["high"] + 1
+            && (int) row["high"] == part->midi.keyHigh;
+        const bool upper = (int) plan["high"] == 127 && (int) row["high"] == (int) plan["low"] - 1
+            && (int) row["low"] == part->midi.keyLow;
+        if (! lower && ! upper) return false;
+        changed.add (id);
+    }
+    for (const auto& part : model.parts)
+        if (part.partId != targetId && part.midi.keyHigh >= (int) plan["low"]
+            && part.midi.keyLow <= (int) plan["high"] && ! changed.contains (part.partId))
+            return false;
+    return true;
+}
+
+void InstrumentHostService::applyRackPlacement (const juce::String& targetId, const juce::var& plan)
+{
+    if (plan.isVoid()) return;
+    if (plan.hasProperty ("beforePartId"))
+    {
+        const auto index = rack.getPerformance().indexOfPart (plan["beforePartId"].toString());
+        if (index >= 0) rack.movePart (targetId, index);
+        return;
+    }
+    if (! validRackPlacement (plan, targetId))
+    {
+        rack.setEnabled (targetId, false);
+        emitError ("The zones changed during loading. The new part is inactive. Set its range before enabling it.");
+        return;
+    }
+    const auto setRange = [this] (const juce::String& id, const juce::var& range)
+    {
+        auto rules = rack.getPerformance().findPart (id)->midi;
+        rules.keyLow = (int) range["low"];
+        rules.keyHigh = (int) range["high"];
+        rack.setMidiRules (id, rules);
+    };
+    for (const auto& change : *plan["changes"].getArray()) setRange (change["id"].toString(), change);
+    setRange (targetId, plan);
 }
 
 juce::String InstrumentHostService::partHistorySnapshot(const juce::String& partId, bool newPart)
@@ -18765,6 +18986,21 @@ void InstrumentHostService::drainParameterEvents()
             channel->setProperty ("id", reading.id);
             channel->setProperty ("left", reading.left);
             channel->setProperty ("right", reading.right);
+            if (const auto* part = rack.getPerformance().findPart (reading.id); part != nullptr && ! part->hardware)
+            {
+                double total = 0.0;
+                bool measured = false;
+                const auto addLoad = [&] (juce::AudioProcessor* processor)
+                {
+                    if (auto* worker = dynamic_cast<PluginWorkerBoundary*> (processor))
+                        if (const auto load = worker->workerLoadPercent(); load >= 0.0)
+                        { measured = true; total += load; }
+                };
+                addLoad (rack.getInstrument (reading.id));
+                for (const auto& insert : part->effects)
+                    if (! insert.bypassed) addLoad (rack.getEffect (insert.effectId));
+                if (measured) channel->setProperty ("workerLoad", total);
+            }
             channels.add (juce::var (channel));
         }
         auto* packet = new juce::DynamicObject();
@@ -19434,6 +19670,9 @@ juce::var InstrumentHostService::buildStatePayload()
         obj->setProperty ("pluginVendor",  part.pluginVendor);
         obj->setProperty ("destinationBusId", part.destinationBusId);
         obj->setProperty ("presetRecordId", part.lastPresetRecordId);
+        if (const auto* preset = library.find (part.lastPresetRecordId); preset != nullptr
+            && preset->sonic.measured && ! preset->sonic.silent && preset->sonic.peak > 0)
+            obj->setProperty ("measuredPeak", preset->sonic.peak);
         obj->setProperty ("presetName",     part.lastPresetName);
         // Like gain and pan: the position the player set, not whatever a cable is doing
         // to it this instant.
@@ -21705,10 +21944,15 @@ bool InstrumentHostService::openFirstBuiltInShow()
 
 void InstrumentHostService::importShow (const juce::File& source)
 {
-    const auto parsed = juce::JSON::parse (source.loadFileAsString());
+    importShowDocument (source.loadFileAsString(), source.getFileName());
+}
+
+void InstrumentHostService::importShowDocument (const juce::String& document, const juce::String& sourceName)
+{
+    const auto parsed = juce::JSON::parse (document);
     if (parsed.getProperty ("format", {}).toString() != show::formatName)
     {
-        emitError ("\"" + source.getFileName() + "\" is not a HoSTage show.");
+        emitError ("\"" + sourceName + "\" is not a HoSTage show.");
         emitState();
         return;
     }
@@ -21717,7 +21961,7 @@ void InstrumentHostService::importShow (const juce::File& source)
     // the download it came from. A show of the same name already here is not overwritten.
     auto name = parsed.getProperty ("name", {}).toString().trim();
     if (name.isEmpty())
-        name = source.getFileNameWithoutExtension();
+        name = sourceName.upToLastOccurrenceOf (".", false, false);
     auto fileName = show::fileNameFor (name);
     if (fileName.isEmpty())
         fileName = "Show" + show::extension();
@@ -21726,7 +21970,7 @@ void InstrumentHostService::importShow (const juce::File& source)
         fileName = stem + " " + juce::String (n) + show::extension();
 
     const auto copy = userShowsDirectory().getChildFile (fileName);
-    if (! userShowsDirectory().createDirectory().wasOk() || ! source.copyFileTo (copy))
+    if (! userShowsDirectory().createDirectory().wasOk() || ! writeTextAtomically (copy, document))
     {
         emitError ("Could not copy the show into " + userShowsDirectory().getFullPathName() + ".");
         emitState();
@@ -21954,6 +22198,11 @@ void InstrumentHostService::handleShowCommand (const juce::String& cmd, const ju
     if (cmd == "importShow" || cmd == "exportShow")
     {
         const bool exporting = cmd == "exportShow";
+        if (! exporting && payload.hasProperty ("document"))
+        {
+            importShowDocument (payload["document"].toString(), payload["sourceName"].toString());
+            return;
+        }
         auto name = currentShowName;
         if (name.isEmpty())
             name = rack.getPerformance().name.trim();

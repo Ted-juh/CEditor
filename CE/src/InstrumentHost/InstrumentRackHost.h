@@ -84,6 +84,7 @@ public:
     const Performance& getPerformance() const             { return model; }
     juce::String addPart();
     bool removePart (const juce::String& partId);
+    juce::String duplicatePart (RackPart copy);
     bool movePart (const juce::String& partId, int newIndex);
     bool focusPart (const juce::String& partId);
 
@@ -99,6 +100,7 @@ public:
     /** Appends an empty slot to a part's chain or (chainId=="master") the master chain and
         returns its minted effectId — empty for an unknown chain. */
     juce::String addEffectSlot (const juce::String& chainId);   // partId, "master" or a returnId
+    juce::String transferEffectSlot (const juce::String& id, const juce::String& destination, bool copy);
     bool removeEffectSlot (const juce::String& effectId);
     /** Reorders within its own chain; identities and nodes stay put. */
     bool moveEffectSlot (const juce::String& effectId, int newIndex);

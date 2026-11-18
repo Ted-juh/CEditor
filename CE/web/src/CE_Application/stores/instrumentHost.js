@@ -1,3 +1,4 @@
+import { applyRackPlacement } from '../utils/rackPlacement.js';
 import {controllerPages} from '../screen/controllerPages.js';
 import { resizeCurve } from '../screen/graphicEq.js';
 /**
@@ -3370,6 +3371,10 @@ const normalizeArp = (a) => ({
   stepsPerBeat: Number(a?.stepsPerBeat ?? 4),
   gate: Number(a?.gate ?? 0.5),
   swing: Number(a?.swing ?? 0),
+  repeat: Number(a?.repeat ?? 1),
+  transpose: Number(a?.transpose ?? 0),
+  inversion: Number(a?.inversion ?? 0),
+  randomPercent: Number(a?.randomPercent ?? 0),
   octaves: Number(a?.octaves ?? 1),
   latch: a?.latch === true,
   constrainToScale: a?.constrainToScale === true,
@@ -5163,6 +5168,7 @@ export function normalizeHostState(payload) {
         pluginVendor: String(part?.pluginVendor ?? ''),
         destinationBusId: String(part?.destinationBusId ?? ''),
         presetRecordId: String(part?.presetRecordId ?? ''),
+        measuredPeak: Number(part?.measuredPeak ?? 0),
         presetName: String(part?.presetName ?? ''),
         morph: normalizeMorph(part?.morph),
         hasInstrument: part?.hasInstrument === true,
@@ -6085,10 +6091,39 @@ function applyMockEdit(state, payload) {
   if (cmd === 'editSelectedParts') {
     const ids = [...new Set(payload.partIds || [])];
     if (ids.some(id => !part(id))) return next;
+    if (payload.field === 'effect')
+      return ids.reduce((state,chainId) => applyMockCommand(state,{cmd:'addEffect',chainId,ceId:payload.value}),next);
+    if (payload.field === 'duplicate') {
+      for (const id of ids) {
+        const index = next.rack.parts.findIndex(p => p.partId === id);
+        const copy = JSON.parse(JSON.stringify(next.rack.parts[index]));
+        copy.partId = nextMockId('part');
+        for (const effect of copy.effects || []) effect.effectId = nextMockId('effect');
+        for (const module of copy.midiChain || []) module.slotId = nextMockId('module');
+        next.rack.parts.splice(index + 1, 0, copy);
+      }
+      return next;
+    }
     const fields = {channel:'setPartMidiRules', transpose:'setPartMidiRules', output:'setPartOutputPair', remove:'removePart'};
     if (!Object.hasOwn(fields, payload.field)) return next;
     return ids.reduce((state, partId) => applyMockCommand(state, {cmd:fields[payload.field], partId,
       [payload.field === 'output' ? 'pair' : payload.field]:payload.value}), next);
+  }
+  if (cmd === 'transferChainBlock') {
+    const inserts = payload.kind === 'insert';
+    const chains = new Map(next.rack.parts.map(p => [p.partId, inserts ? p.effects : p.midiChain]));
+    if (inserts) {
+      chains.set('master',next.rack.masterEffects);
+      for (const bus of next.rack.buses) chains.set(bus.busId,bus.effects);
+      for (const ret of next.rack.returns) chains.set(ret.returnId,ret.effects);
+    }
+    const from = chains.get(payload.source), to = chains.get(payload.destination);
+    const key = inserts ? 'effectId' : 'slotId';
+    const index = from?.findIndex(block => block[key] === payload.id) ?? -1;
+    if (index < 0 || !to || (!inserts && (to.length >= 8 || to === from)) || (to === from && !payload.copy)) return next;
+    const block = payload.copy ? {...from[index],[key]:nextMockId(key)} : from.splice(index,1)[0];
+    to.push(block);
+    return next;
   }
   if (cmd === 'movePart') {
     const from = next.rack.parts.findIndex((p) => p.partId === payload.partId);
@@ -6198,6 +6233,7 @@ function applyMockEdit(state, payload) {
       target.pluginCeId = instrument.ceId;
       target.pluginName = instrument.name;
       target.pluginVendor = instrument.vendor;
+      applyRackPlacement(next.rack.parts, target, payload.placement);
       target.hasInstrument = true;
       target.unresolved = false;
     }
@@ -6329,6 +6365,8 @@ function applyMockEdit(state, payload) {
       next.rack.returns.find((r) => r.returnId === payload.chainId).effects.push(slot);
     // A bus is an effect chain too, as it is in the host (InstrumentRackHost::chainFor).
     else next.rack.buses.find((b) => b.busId === payload.chainId)?.effects.push(slot);
+    if (Number.isInteger(payload.index))
+      return applyMockCommand(next, {cmd:'moveEffect',effectId:slot.effectId,index:payload.index});
     return next;
   }
   if (cmd === 'openEffectEditor') {
@@ -9734,6 +9772,7 @@ function send(payload) {
       if ((record.type === 'preset' || record.type === 'chain') && payload.action === 'add') {
         const next = applyMockCommand(get(hostState), { cmd: 'addPart' });
         const added = next.rack.parts.at(-1);
+        applyRackPlacement(next.rack.parts, added, payload.placement);
         if (record.sourceType === 'hardwarePatch') {
           // The new part becomes a hardware part with the patch on it and no port yet — the
           // port picker is one click away, exactly as native leaves it.
@@ -9887,7 +9926,7 @@ export const editSelectedParts = (partIds, field, value = 0) => send({ cmd: 'edi
 export const removeRackPart = (partId) => send({ cmd: 'removePart', partId });
 export const focusRackPart = (partId, fields = {}) => send({ cmd: 'focusPart', partId, ...fields });
 export const moveRackPart = (partId, index) => send({ cmd: 'movePart', partId, index });
-export const loadInstrument = (partId, ceId) => send({ cmd: 'loadInstrument', partId, ceId });
+export const loadInstrument = (partId, ceId, placement) => send({ cmd: 'loadInstrument', partId, ceId, ...(placement ? {placement} : {}) });
 export const unloadInstrument = (partId) => send({ cmd: 'unloadInstrument', partId });
 export const setPartMixer = (partId, fields) => send({ cmd: 'setPartMixer', partId, ...fields });
 export const setPartMidiRules = (partId, fields) => send({ cmd: 'setPartMidiRules', partId, ...fields });
@@ -9937,7 +9976,9 @@ export const quickLearnParameter = (partId, parameterId) =>
 export const resetParameter = (partId, id) => send({ cmd: 'resetParameter', partId, id });
 export const beginParameterGesture = (partId, id) => send({ cmd: 'beginParameterGesture', partId, id });
 export const endParameterGesture = (partId, id) => send({ cmd: 'endParameterGesture', partId, id });
-export const addEffect = (chainId, ceId) => send({ cmd: 'addEffect', chainId, ceId });
+export const transferChainBlock = (drag, destination, copy) =>
+  send({cmd:'transferChainBlock', id:drag.id, kind:drag.kind, source:drag.source, destination, copy});
+export const addEffect = (chainId, ceId, index) => send({ cmd: 'addEffect', chainId, ceId, ...(Number.isInteger(index) ? {index} : {}) });
 export const removeEffect = (effectId) => send({ cmd: 'removeEffect', effectId });
 export const moveEffect = (effectId, index) => send({ cmd: 'moveEffect', effectId, index });
 export const setCanvasPosition = (nodeId, x, y) =>
@@ -10310,9 +10351,9 @@ export const saveChainToLibrary = (partId, name) =>
 export const setLibraryUserMetadata = (recordId, fields) =>
   send({ cmd: 'setLibraryUserMetadata', recordId, ...fields });
 export const removeLibraryRecord = (recordId) => send({ cmd: 'removeLibraryRecord', recordId });
-export const loadLibraryRecord = (recordId, action = 'focused', partId) =>
+export const loadLibraryRecord = (recordId, action = 'focused', partId, placement) =>
   send(partId ? { cmd: 'loadLibraryRecord', recordId, action, partId }
-              : { cmd: 'loadLibraryRecord', recordId, action });
+              : { cmd: 'loadLibraryRecord', recordId, action, ...(placement ? {placement} : {}) });
 // --- Stage 6: the performance system -------------------------------------------------------
 export const transportPlay = () => send({ cmd: 'transportPlay' });
 export const transportStop = () => send({ cmd: 'transportStop' });
@@ -10440,6 +10481,8 @@ export const openShow = (file, builtIn = false) => send({ cmd: 'openShow', file,
 export const revertShow = () => send({ cmd: 'revertShow' });
 export const deleteShow = (file) => send({ cmd: 'deleteShow', file });
 export const importShow = () => send({ cmd: 'importShow' });
+export const importShowDocument = (document, sourceName) => send({ cmd:'importShow', document, sourceName });
+export const loadPartFile = (partId, name, bytes) => send({ cmd:'loadPartFile', partId, name, bytes });
 export const exportShow = () => send({ cmd: 'exportShow' });
 export const setShowChanges = (mode) => send({ cmd: 'setShowChanges', mode: mode === 'save' ? 'save' : 'keep' });
 export const refreshShows = () => send({ cmd: 'refreshShows' });

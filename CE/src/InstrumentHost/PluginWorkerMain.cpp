@@ -279,14 +279,14 @@ public:
                 {
                     prepareAudio (doubleBuffer, block, *header);
                     juce::ScopedNoDenormals noDenormals;
-                    processor.processBlock (doubleBuffer, midi);
+                    processTimed (doubleBuffer);
                     copyOutput (doubleBuffer, block, *header);
                 }
                 else
                 {
                     prepareAudio (floatBuffer, block, *header);
                     juce::ScopedNoDenormals noDenormals;
-                    processor.processBlock (floatBuffer, midi);
+                    processTimed (floatBuffer);
                     copyOutput (floatBuffer, block, *header);
                 }
 
@@ -424,6 +424,24 @@ private:
         publish (block, sequence, midiBytes, BlockStatus::processed);
     }
 
+    template <typename Sample>
+    void processTimed (juce::AudioBuffer<Sample>& buffer)
+    {
+        const auto start = juce::Time::getHighResolutionTicks();
+        processor.processBlock (buffer, midi);
+        const auto elapsed = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start);
+        const auto rate = processor.getSampleRate();
+        if (rate <= 0.0 || buffer.getNumSamples() == 0) return;
+        const auto duration = buffer.getNumSamples() / rate;
+        const auto load = elapsed / duration;
+        const auto weight = juce::jmin (1.0, duration / 0.25);
+        smoothedLoad = smoothedLoad < 0.0 ? load : smoothedLoad + weight * (load - smoothedLoad);
+        mapping.dataPlane().getHeader()->processorLoad.store (
+            1u + (juce::uint32) juce::roundToInt (juce::jlimit (0.0, 1000.0, smoothedLoad) * 1000.0),
+            std::memory_order_relaxed);
+    }
+
+    double smoothedLoad = -1.0;
     juce::AudioProcessor& processor;
     SharedDataPlaneMapping& mapping;
     const DataPlaneConfig config;

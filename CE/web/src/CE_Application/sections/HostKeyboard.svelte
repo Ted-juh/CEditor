@@ -32,9 +32,10 @@
    * never lined up with the piano above it. One keyboard, one geometry (pianoGeometry.js).
    */
   import { hardwareKeyboardNotes } from '../stores/hostMeters.js';
+  import { rackPlacement } from '../utils/rackPlacement.js';
   import { onDestroy } from 'svelte';
   import { hostNote, hostState, hostKeyboardMode, showKeyboardPlay, showPartRange,
-           setPartMidiRules, partColor } from '../stores/instrumentHost.js';
+           setPartMidiRules, partColor, hostCanvasDrag, loadInstrument, loadLibraryRecord } from '../stores/instrumentHost.js';
   import { FULL_KEYBOARD, MAX_COMPLETE_OCTAVES, isBlack, noteName, whiteCount,
            noteAtFraction, zoneExtent, maxPlayBaseOctave, playKeyboardRange,
            playKeyboardWidthPercent }
@@ -81,7 +82,28 @@
 
   const covers = (part, note) => note >= part.keyLow && note <= part.keyHigh;
   const inRange = (note) => mode === 'range' && displayedRange != null && covers(displayedRange, note);
-  const bandsOn = (note) => (mode === 'range' ? others.filter(({ part }) => covers(part, note)) : []);
+  let placing = $derived(['instrument','sound'].includes($hostCanvasDrag.kind) && !$hostState.stageLocked);
+  let dropHint = $state('');
+  const bandsOn = (note) => placing ? parts.map((part,index) => ({part,index})).filter(({part}) => covers(part,note))
+    : mode === 'range' ? others.filter(({ part }) => covers(part, note)) : [];
+  function keyboardDrop(event, key, layerId = '') {
+    if (!placing) return;
+    event.stopPropagation();
+    const plan = rackPlacement(parts, key, $hostCanvasDrag.category || '', layerId, event.shiftKey);
+    if (!plan) { dropHint = 'This split would leave a part with no keys. Drop on a band to layer.'; return; }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    const names = plan.changes.map(change => partLabel(parts.find(part => part.partId === change.id)));
+    dropHint = (plan.layerId ? 'Layer' : 'Split') + ' · ' + noteName(plan.low) + '–' + noteName(plan.high)
+      + (names.length ? ' from ' + names.join(', ') : '') + (layerId ? '' : ' · Shift to flip');
+    if (event.type === 'drop') {
+      const drag = $hostCanvasDrag;
+      if (drag.kind === 'instrument') loadInstrument('', drag.id, plan);
+      else loadLibraryRecord(drag.id, 'add', '', plan);
+      hostCanvasDrag.set({kind:'', id:'', label:''});
+      dropHint = '';
+    }
+  }
 
   const KEYMAP = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
   const noteAt = (octave, semitone) => Math.min(127, Math.max(0, (octave + 1) * 12 + semitone));
@@ -328,6 +350,7 @@
       </div>
     {/if}
 
+    {#if placing}<div class="drop-guide">{dropHint || 'Drop on a key to split or on a part band to layer'}</div>{/if}
     <div class="keys" role="presentation"
          style:width={mode === 'play' ? `${playWidth}%` : '100%'}>
       {#each slots as slot (slot.note)}
@@ -335,6 +358,7 @@
           <button type="button" class="piano-key white" class:down={pressed.has(slot.note) || $hardwareKeyboardNotes.includes(slot.note)}
                   class:in-range={inRange(slot.note)}
                   style={inRange(slot.note) ? `--part-color:${rangeColor}` : ''}
+                  ondragover={e => keyboardDrop(e, slot.note)} ondrop={e => keyboardDrop(e, slot.note)}
                   data-note={slot.note} aria-label={`Note ${slot.note}`}
                   onmousedown={(e) => keyDown(slot.note, e)}
                   onmouseenter={(e) => keyEnter(slot.note, e)}>
@@ -344,6 +368,7 @@
             {#each bandsOn(slot.note) as { part, index } (part.partId)}
               <!-- svelte-ignore a11y_no_static_element_interactions -->
               <span class="band" style={`top:${2 + index * 4}px;background:${partColor(index)}`}
+                    ondragover={e => keyboardDrop(e, slot.note, part.partId)} ondrop={e => keyboardDrop(e, slot.note, part.partId)}
                     data-testid={`key-band-${index}`}
                     title={`${partLabel(part)} · ${noteName(part.keyLow)}–${noteName(part.keyHigh)} — click to edit its range`}
                     onmousedown={(e) => { e.stopPropagation(); e.preventDefault(); showPartRange(part.partId); }}></span>
@@ -356,7 +381,8 @@
             <button type="button" class="piano-key black" class:down={pressed.has(slot.sharp) || $hardwareKeyboardNotes.includes(slot.sharp)}
                     class:in-range={inRange(slot.sharp)}
                     style={inRange(slot.sharp) ? `--part-color:${rangeColor}` : ''}
-                    data-note={slot.sharp} aria-label={`Note ${slot.sharp}`}
+                    ondragover={e => keyboardDrop(e, slot.sharp)} ondrop={e => keyboardDrop(e, slot.sharp)}
+                  data-note={slot.sharp} aria-label={`Note ${slot.sharp}`}
                     onmousedown={(e) => { e.stopPropagation(); keyDown(slot.sharp, e); }}
                     onmouseenter={(e) => keyEnter(slot.sharp, e)}></button>
           {/if}
@@ -368,6 +394,7 @@
 </div>
 
 <style>
+  .drop-guide { padding:.25rem .5rem; color:#b2e6ff; background:#223746; }
   .host-keyboard {
     display: flex;
     align-items: stretch;

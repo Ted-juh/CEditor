@@ -340,6 +340,21 @@ juce::String InstrumentRackHost::addPart()
     return partId;
 }
 
+juce::String InstrumentRackHost::duplicatePart (RackPart copy)
+{
+    const auto index = model.indexOfPart (copy.partId);
+    if (index < 0) return {};
+    copy.partId = juce::Uuid().toDashedString();
+    copy.editorOpen = false;
+    for (auto& insert : copy.effects) insert.effectId = juce::Uuid().toDashedString();
+    for (auto& module : copy.midiChain) module.slotId = juce::Uuid().toDashedString();
+    model.parts.insert (index + 1, copy);
+    createLiveNodes (copy);
+    applyMixerState();
+    syncEngineBindings();
+    return copy.partId;
+}
+
 int InstrumentRackHost::partIndexFor (const juce::String& partId) const
 {
     const auto index = model.indexOfPart (partId);
@@ -626,6 +641,29 @@ void InstrumentRackHost::destroyEffectNode (const juce::String& effectId)
         }
         liveEffects.erase (it);
     }
+}
+
+juce::String InstrumentRackHost::transferEffectSlot (const juce::String& id, const juce::String& destination, bool copy)
+{
+    juce::String owner;
+    const auto* slot = model.findEffect (id, &owner);
+    auto* target = chainFor (destination);
+    if (slot == nullptr || target == nullptr || (! copy && owner == destination)) return {};
+    auto transferred = *slot;
+    if (copy)
+    {
+        if (getEffect (id) != nullptr)
+        {
+            auto blob = captureTargetBlob (id);
+            if (! blob) return {};
+            transferred.stateBlobBase64 = std::move (*blob);
+        }
+        transferred.effectId = juce::Uuid().toDashedString();
+    }
+    else chainFor (owner)->removeIf ([&] (const EffectSlot& effect) { return effect.effectId == id; });
+    target->add (transferred);
+    rewireAudio();
+    return transferred.effectId;
 }
 
 bool InstrumentRackHost::removeEffectSlot (const juce::String& effectId)

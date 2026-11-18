@@ -14008,6 +14008,91 @@ void testBuildEditHistory()
         check (model.parts[0].midi.transpose == 0 && model.parts[1].midi.transpose == 0,
                "one undo restores both zones");
     }
+    {
+        const auto placementDir = freshDataDir ("rack-keyboard-drop");
+        seedCatalog (placementDir);
+        Harness split (placementDir);
+        split.cmd ("getState");
+        split.cmd ("addPart");
+        const auto original = split.firstPartId();
+        auto plan = juce::JSON::parse (R"({"low":0,"high":47,"changes":[{"beforeLow":0,"beforeHigh":127,"low":48,"high":127}]})");
+        plan["changes"][0].getDynamicObject()->setProperty ("id", original);
+        split.cmd ("loadInstrument", { { "ceId","VST3-good-synth" }, { "placement",plan } });
+        const auto& model = split.service->getRackHost().getPerformance();
+        check (model.parts.size() == 2 && model.parts[0].midi.keyLow == 48 && model.parts[1].midi.keyHigh == 47,
+               "a successful keyboard drop makes two non-overlapping zones");
+        split.cmd ("undoHostEdit");
+        check (model.parts.size() == 1 && model.parts[0].midi.keyLow == 0,
+               "one undo removes the dropped instrument and restores the original zone");
+        split.cmd ("redoHostEdit");
+        check (model.parts.size() == 2 && model.parts[0].midi.keyLow == 48 && model.parts[1].midi.keyHigh == 47,
+               "redo restores the instrument and both sides of the split");
+        split.cmd ("loadInstrument", { { "ceId","VST3-good-synth" }, { "placement",plan } });
+        check (model.parts.size() == 2 && split.emits.lastError().contains ("zones changed"),
+               "a stale keyboard drop cannot add a part or overwrite a changed zone");
+    }
+    {
+        const auto duplicateDir = freshDataDir ("duplicate-rack-part");
+        seedCatalog (duplicateDir);
+        Harness duplicate (duplicateDir);
+        duplicate.cmd ("getState");
+        duplicate.cmd ("loadInstrument", { { "ceId", "VST3-good-synth" } });
+        const auto originalId = duplicate.firstPartId();
+        duplicate.cmd ("setPartMidiRules", { { "partId", originalId }, { "keyHigh", 60 } });
+        auto& original = *dynamic_cast<StubSynthProcessor*> (duplicate.service->getRackHost().getInstrument (originalId));
+        original.cutoff->setValueNotifyingHost (0.63f);
+        duplicate.cmd ("addEffect", { { "chainId", originalId }, { "ceId", "VST3-good-synth" } });
+        duplicate.cmd ("editSelectedParts", { { "partIds", juce::Array<juce::var> { originalId } }, { "field", "duplicate" } });
+        const auto& model = duplicate.service->getRackHost().getPerformance();
+        check (model.parts.size() == 2, "duplicating a part adds a second row");
+        if (model.parts.size() == 2)
+        {
+            const auto& copy = model.parts[1];
+            auto* synth = dynamic_cast<StubSynthProcessor*> (duplicate.service->getRackHost().getInstrument (copy.partId));
+            check (copy.midi.keyHigh == 60 && synth != nullptr && synth != &original
+                   && std::abs (synth->cutoff->get() - 0.63f) < 0.001f,
+                   "the duplicate has its own live synth with the captured sound and zone");
+            check (copy.effects.size() == 1 && copy.effects[0].effectId != model.parts[0].effects[0].effectId
+                   && duplicate.service->getRackHost().getEffect (copy.effects[0].effectId) != nullptr,
+                   "the copied insert has its own identity and processor");
+        }
+        duplicate.cmd ("undoHostEdit");
+        check (model.parts.size() == 1 && model.parts[0].partId == originalId,
+               "one undo removes the whole duplicate");
+    }
+    {
+        const auto dir = freshDataDir ("file-and-chain-drops");
+        seedCatalog (dir);
+        Harness h (dir);
+        h.cmd ("getState");
+        h.cmd ("addPart");
+        h.cmd ("addPart");
+        const auto& model = h.service->getRackHost().getPerformance();
+        const auto first = model.parts[0].partId, second = model.parts[1].partId;
+        h.cmd ("setHardwareConfig", { { "partId",first }, { "midiOutputId","test-patch-output" } });
+        const unsigned char patch[] {0xf0, 0x7d, 0x01, 0x02, 0xf7};
+        h.cmd ("loadPartFile", { { "partId",first }, { "name","Test.syx" }, { "bytes",juce::Base64::toBase64 (patch,sizeof(patch)) } });
+        check (model.parts[0].hardwarePatchBase64 == juce::MemoryBlock (patch,sizeof(patch)).toBase64Encoding(),
+               "a dropped SysEx file is stored on the specified hardware part");
+        h.cmd ("loadPartFile", { { "partId",first }, { "name","Bad.syx" }, { "bytes","YQ==" } });
+        check (model.parts[0].hardwarePatchName == "Test.syx", "an invalid SysEx drop preserves the previous patch");
+
+        h.cmd ("addEffect", { { "chainId",first }, { "ceId","VST3-good-synth" } });
+        const auto effectId = model.parts[0].effects[0].effectId;
+        auto* originalInsert = h.service->getRackHost().getEffect (effectId);
+        h.cmd ("transferChainBlock", { { "id",effectId }, { "destination",second }, { "kind","insert" } });
+        check (model.parts[0].effects.isEmpty() && model.parts[1].effects.size() == 1
+               && h.service->getRackHost().getEffect (effectId) == originalInsert,
+               "moving an insert keeps its running processor");
+        h.cmd ("transferChainBlock", { { "id",effectId }, { "destination",first }, { "kind","insert" }, { "copy",true } });
+        check (model.parts[0].effects.size() == 1 && model.parts[0].effects[0].effectId != effectId
+               && model.parts[1].effects.size() == 1, "copying an insert gives each part its own slot");
+        const auto slotId = model.parts[0].midiChain[0].slotId;
+        const int fromCount = model.parts[0].midiChain.size(), toCount = model.parts[1].midiChain.size();
+        h.cmd ("transferChainBlock", { { "id",slotId }, { "source",first }, { "destination",second }, { "kind","module" } });
+        check (model.parts[0].midiChain.size() == fromCount - 1 && model.parts[1].midiChain.size() == toCount + 1
+               && model.parts[1].midiChain.getLast().slotId == slotId, "moving a MIDI module transfers its settings and identity");
+    }
     const auto dir = freshDataDir ("build-edit-history");
     seedCatalog (dir);
     Harness h (dir);

@@ -74,13 +74,18 @@ const char* ArpSettings::modeName (Mode mode) noexcept
         case Mode::random: return "random";
         case Mode::chord:   return "chord";
         case Mode::pattern: return "pattern";
+        case Mode::upDownDouble: return "up+down";
+        case Mode::converge: return "converge";
+        case Mode::diverge: return "diverge";
+        case Mode::pinky: return "pinky";
+        case Mode::thumb: return "thumb";
     }
     return "up";
 }
 
 ArpSettings::Mode ArpSettings::modeFromName (const juce::String& name) noexcept
 {
-    for (int i = 0; i <= (int) Mode::pattern; ++i)
+    for (int i = 0; i <= (int) Mode::thumb; ++i)
         if (name == modeName ((Mode) i))
             return (Mode) i;
     return Mode::up;
@@ -1703,6 +1708,10 @@ juce::var arpToVar (const ArpSettings& arp)
     a->setProperty ("stepsPerBeat",      arp.stepsPerBeat);
     a->setProperty ("gate",              arp.gate);
     a->setProperty ("swing",             arp.swing);
+    a->setProperty ("repeat", arp.repeat);
+    a->setProperty ("transpose", arp.transpose);
+    a->setProperty ("inversion", arp.inversion);
+    a->setProperty ("randomPercent", arp.randomPercent);
     a->setProperty ("octaves",           arp.octaves);
     a->setProperty ("latch",             arp.latch);
     a->setProperty ("constrainToScale",  arp.constrainToScale);
@@ -1737,6 +1746,10 @@ void arpFromVar (const juce::var& stored, ArpSettings& out)
     out.stepsPerBeat     = intOf (stored, "stepsPerBeat", 4, 1, 16);
     out.gate             = floatOf (stored, "gate", 0.5f, 0.05f, 1.0f);
     out.swing            = floatOf (stored, "swing", 0.0f, 0.0f, 0.75f);
+    out.repeat = intOf (stored, "repeat", 1, 1, 4);
+    out.transpose = intOf (stored, "transpose", 0, -12, 12);
+    out.inversion = intOf (stored, "inversion", 0, 0, 15);
+    out.randomPercent = intOf (stored, "randomPercent", 0, 0, 100);
     out.octaves          = intOf (stored, "octaves", 1, 1, 4);
     out.latch            = (bool) stored.getProperty ("latch", false);
     out.constrainToScale = (bool) stored.getProperty ("constrainToScale", false);

@@ -119,6 +119,14 @@
     <div class="mf"><span class="lbl">Octaves</span>
       <Segmented options={OCTAVES} value={arp.octaves} label="Arpeggiator octaves" testid="arp-octaves" onchange={(v) => set({ octaves: v })} />
     </div>
+    {#if !drawn}
+      {#each [['repeat','Repeat',1,4],['transpose','Transpose',-12,12],['inversion','Inversion',0,15],['randomPercent','Random %',0,100]] as [field,label,min,max]}
+        <div class="mf"><span class="lbl">{label}</span>
+          <ScrubValue value={arp[field]} {min} {max} step={1} label={'Arpeggiator '+label}
+                      onchange={v => set({[field]:v})} />
+        </div>
+      {/each}
+    {/if}
     <div class="mf"><span class="lbl">Gate</span>
       <ScrubValue value={Math.round(arp.gate * 100)} min={5} max={100} step={5} unit="%" label="Arpeggiator gate" testid="arp-gate"
                   onchange={(v) => set({ gate: v / 100 })} />

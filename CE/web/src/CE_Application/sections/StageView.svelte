@@ -7,6 +7,8 @@
    * Three layouts, remembered per machine: Full for the laptop, Minimal (now, next, the time)
    * for a tablet on the floor, Controls for playing mostly knobs. Daylight contrast for outdoors.
    */
+  import { skinStyle } from '../utils/hostageSkin.js';
+  let { skin = 0 } = $props();
   import { onDestroy, onMount } from 'svelte';
   import {
     hostState, hostSurface, hostMidiActivity, hostLastError, hostPanic,
@@ -179,7 +181,7 @@
 <svelte:document onfullscreenchange={onFullscreen} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<main class={`stage ${layout}`} class:daylight class:no-macros={!hasMacros} data-testid="host-stage-view" onclick={releaseClickFocus}>
+<main style={daylight ? '' : skinStyle(skin,true)} class={`stage ${layout}`} class:daylight class:no-macros={!hasMacros} data-testid="host-stage-view" onclick={releaseClickFocus}>
   <section class="stage-status" aria-label="Performance status">
    <div class="status-main">
     <span class="clock" data-testid="stage-clock">{clockText}</span>
@@ -365,7 +367,7 @@
     --stage-font: var(--host-font, 'Archivo', 'Segoe UI', sans-serif); --stage-mono: var(--host-font-mono, 'JetBrains Mono', monospace);
     position: relative; flex: 1; min-height: 0; overflow: auto; box-sizing: border-box; padding: 12px; gap: 10px;
     display: grid; color: var(--stage-text); font-family: var(--stage-font);
-    background: radial-gradient(120% 90% at 30% 0%, #16202b 0%, var(--stage-bg) 60%);
+    background: radial-gradient(120% 90% at 30% 0%, var(--stage-panel) 0%, var(--stage-bg) 60%);
   }
   .stage.daylight {
     --stage-bg: #f4f6f8; --stage-panel: #ffffff; --stage-raised: #e8edf2; --stage-field: #f0f3f6;

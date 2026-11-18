@@ -1384,6 +1384,36 @@ void testArpeggiator()
     in.addEvent (juce::MidiMessage::noteOn (1, 64, (juce::uint8) 100), 0);
     in.addEvent (juce::MidiMessage::noteOn (1, 67, (juce::uint8) 100), 0);
 
+    using Mode = ArpSettings::Mode;
+    const std::pair<Mode, std::vector<int>> walks[] {
+        { Mode::upDownDouble, {60,64,67,67,64,60} },
+        { Mode::converge, {60,67,64,60,67,64} },
+        { Mode::diverge, {64,67,60,64,67,60} },
+        { Mode::pinky, {60,67,64,67,60,67} },
+        { Mode::thumb, {60,64,60,67,60,64} }
+    };
+    for (const auto& [mode, expected] : walks)
+    {
+        ArpEngine walk;
+        ArpSettings config = settings;
+        config.mode = mode;
+        walk.setSettings (config);
+        Transport clock;
+        clock.setTempo (120.0);
+        clock.start();
+        std::vector<int> emitted;
+        for (int b = 0; b < 200 && emitted.size() < expected.size(); ++b)
+        {
+            juce::MidiBuffer notes;
+            walk.process (b == 0 ? in : juce::MidiBuffer(), notes, clock.advance (blockSize, sampleRate), blockSize);
+            for (const auto event : notes)
+                if (event.getMessage().isNoteOn()) emitted.push_back (event.getMessage().getNoteNumber());
+        }
+        check (emitted == expected, std::string (ArpSettings::modeName (mode)) + " plays its chord walk");
+        check (ArpSettings::modeFromName (ArpSettings::modeName (mode)) == mode,
+               "the walk can be reopened by name");
+    }
+
     std::vector<int> played;
     for (int b = 0; b < 93; ++b)   // one beat, less a block
     {

@@ -33,20 +33,19 @@
     midiSlotTypes, midiSlotLabels,
     addMidiSlot, removeMidiSlot, moveMidiSlot, setMidiSlotBypassed, setMidiSlotOptions,
     reorderIndexForDrop,
-    hostNote,
+    hostCanvasDrag, hostNote,
     learnKeyChord, cancelKeyChordLearn, clearKeyChord, hostChordsLive, chordPad, chordStep,
     hostMidiActivity, saveResponseProfile, removeResponseProfile, setPartKey,
     hostModuleActivity, saveModulePreset, removeModulePreset,
   } from '../stores/instrumentHost.js';
 
-  let { part } = $props();
+  let { part, openSlotId = $bindable('') } = $props();
 
   let chain = $derived(part?.midiChain ?? []);
   // The scale names the build understands come from the native side, like everywhere else.
   let scales = $derived($hostState.performance.scales);
   // The pictures label time in milliseconds at the tempo actually set.
   let tempo = $derived($hostState.performance.transport?.tempo ?? 120);
-  let openSlotId = $state('');
   let openSlot = $derived(chain.find((slot) => slot.slotId === openSlotId) ?? null);
 
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -239,12 +238,14 @@
   let slotDrag = $state({ id: '', overId: '', after: false });
 
   function slotDragStart(event, slotId) {
+    const slot = chain.find(block => block.slotId === slotId);
+    hostCanvasDrag.set({kind:'module',id:slotId,source:part.partId,label:midiSlotLabels[slot.type]});
     slotDrag = { id: slotId, overId: '', after: false };
     event.dataTransfer?.setData('text/plain', slotId);
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copyMove';
   }
 
-  function slotDragEnd() { slotDrag = { id: '', overId: '', after: false }; }
+  function slotDragEnd() { hostCanvasDrag.set({kind:'',id:'',label:''}); slotDrag = { id: '', overId: '', after: false }; }
 
   const inLowerHalf = (event) => {
     const box = event.currentTarget.getBoundingClientRect();

@@ -313,7 +313,7 @@ export const LIVE_STEPS = 16;
 export const LIVE_ZONES = 6;
 export const LIVE_NOTES = 16;
 export const LIVE_NAME_CHARS = 16;
-export const ARP_MODE_NAMES = ['up', 'down', 'upDown', 'downUp', 'order', 'random', 'chord', 'pattern'];
+export const ARP_MODE_NAMES = ['up', 'down', 'up-down', 'down-up', 'order', 'random', 'chord', 'pattern', 'up+down', 'converge', 'diverge', 'pinky', 'thumb'];
 
 /** liveNextRate: E7 on LIVE, steps per beat through 1 2 3 4 6 8 12 16. */
 export function liveNextRate(stepsPerBeat, detents) {
@@ -327,7 +327,7 @@ export function liveNextRate(stepsPerBeat, detents) {
 }
 
 /** liveNextMode: E8 on LIVE, -1 off, else the arp mode 0-7. */
-export const liveNextMode = (mode, detents) => Math.max(-1, Math.min(7, mode + detents));
+export const liveNextMode = (mode, detents) => Math.max(-1, Math.min(ARP_MODE_NAMES.length - 1, mode + detents));
 
 /**
  * buildLivePayload: the keys as played, the zones over them, and the focused part's arp lane.
@@ -342,7 +342,7 @@ export function livePayload(view) {
   const tempo = clampTo(Math.round((view.tempo ?? 120) * 10), 0, 65535);
   const playing = view.playing ?? -1;
   const focused = view.focused ?? -1;
-  const out = [(view.arpOn ? 1 : 0) | (view.lane ? 2 : 0), clampTo(view.mode ?? 0, 0, 7), clampTo(view.stepsPerBeat ?? 4, 1, 16),
+  const out = [(view.arpOn ? 1 : 0) | (view.lane ? 2 : 0), clampTo(view.mode ?? 0, 0, ARP_MODE_NAMES.length - 1), clampTo(view.stepsPerBeat ?? 4, 1, 16),
     clampTo(view.gate ?? 50, 0, 100), steps.length, clampTo(view.cursor ?? 0, 0, LIVE_STEPS - 1),
     playing >= 0 && playing < steps.length ? playing + 1 : 0, tempo & 0xff, tempo >> 8,
     clampTo(view.firstKey ?? 36, 0, 127 - 48), zones.length, focused >= 0 && focused < zones.length ? focused : 255];

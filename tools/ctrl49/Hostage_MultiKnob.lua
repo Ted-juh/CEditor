@@ -33,26 +33,31 @@ local SYM = { play = { 0, 84, 11, 12 }, stop = { 14, 85, 10, 10 }, run = { 28, 8
 
 -- BEGIN LIVE SKIN PALETTES
 local skins = {
-    { 0xFF101412, 0xFFFFF0CE, 0xFFB1B19E, 0xFFFFBD54 },
-    { 0xFFB4B9B3, 0xFF1C262B, 0xFF405053, 0xFF7B2B13 },
-    { 0xFF43281D, 0xFFF5DDB1, 0xFFCDB17F, 0xFFFFD684 },
-    { 0xFF0C172A, 0xFFDAFAFF, 0xFF7EB5CE, 0xFF4DE8FF },
-    { 0xFF111111, 0xFFFFFFFF, 0xFF9A9A9A, 0xFFF09609 },
-    { 0xFF0F1424, 0xFFE6E9F5, 0xFF8890B0, 0xFFFFB547 },
-    { 0xFFEEEDE8, 0xFF151515, 0xFF6E6D68, 0xFFFF6A13 },
-    { 0xFF1E4C8A, 0xFFE8F1FF, 0xFF9FC1EC, 0xFFFFD54A },
-    { 0xFFFFD23F, 0xFF111111, 0xFF5A503F, 0xFFE8317F },
-    { 0xFFAFBF73, 0xFF1E2913, 0xFF56653A, 0xFF0B1205 },
-    { 0xFFB8181F, 0xFFFFFFFF, 0xFFFFC9C4, 0xFFFFD447 },
-    { 0xFF2B2B2D, 0xFFF4EFE2, 0xFFC9C4B5, 0xFFF2C514 },
-    { 0xFF151515, 0xFFF4F1EA, 0xFFBEBEBE, 0xFFFFB347 },
-    { 0xFF06100A, 0xFFFFF8E6, 0xFFE3DCC6, 0xFFFFB04A },
+    { 0xFF2E2E2C, 0xFFF0EEE6, 0xFFCDCAB9, 0xFFF0EEE6, 0xFF8A887E, 0xFF151816, 0xFF0C0E0D, 0xFF3A3A37, 0xFF8A887E, 0xFF6A6A64, 0xFF232624, 0xFFFFB73E, 0xFF9CFFD0, 0xFFFF7A5A, 0xFFE4E2DA, 0xFF0C0E0D },
+    { 0xFFB4B9B3, 0xFF1C262B, 0xFF405053, 0xFFC8701E, 0xFF57605E, 0xFFDCC994, 0xFFEAD7A4, 0xFF9AA09A, 0xFF405053, 0xFF57605E, 0xFFC9B57E, 0xFF1D313E, 0xFF2F7A3A, 0xFF7B2B13, 0xFFFFFDF4, 0xFF1C262B },
+    { 0xFF43281D, 0xFFF5DDB1, 0xFFCDB17F, 0xFFFFB060, 0xFFB29463, 0xFF24170F, 0xFF19100A, 0xFF5A3A28, 0xFFCDB17F, 0xFF99743B, 0xFF3A2617, 0xFFB29463, 0xFFFFD684, 0xFFE07A3A, 0xFFF5DDB1, 0xFF19100A },
+    { 0xFF0C172A, 0xFFDAFAFF, 0xFF7EB5CE, 0xFFFFD24D, 0xFF3D85AF, 0xFF0E2238, 0xFF050E1D, 0xFF153953, 0xFF7EB5CE, 0xFF3D85AF, 0xFF153953, 0xFF3D85AF, 0xFF4DE8FF, 0xFFFF5CD6, 0xFFCFEFFF, 0xFF050E1D },
+    { 0xFF111111, 0xFFFFFFFF, 0xFF9A9A9A, 0xFFF09609, 0xFF7A7A7A, 0xFF262626, 0xFF1D1D1D, 0xFF2C2C2C, 0xFF6A6A6A, 0xFF6A6A6A, 0xFF3A3A3A, 0xFF1BA1E2, 0xFF8CBF26, 0xFFD80073, 0xFFE6E6E6, 0xFF111111 },
+    { 0xFF0F1424, 0xFFE6E9F5, 0xFF8890B0, 0xFFFFB547, 0xFF6B7393, 0xFF1F2742, 0xFF171D33, 0xFF232B48, 0xFF565E7E, 0xFF4A5378, 0xFF2B3456, 0xFF8B7CFF, 0xFF2DD4BF, 0xFFFF5C93, 0xFFD9DCE8, 0xFF1A1F33 },
+    { 0xFFEEEDE8, 0xFF151515, 0xFF6E6D68, 0xFF151515, 0xFF8C8B86, 0xFFE4E3DD, 0xFFF8F7F3, 0xFFCFCEC8, 0xFF8C8B86, 0xFF8C8B86, 0xFFCFCEC8, 0xFF2F5BEA, 0xFFFF6A13, 0xFF1A3DB8, 0xFFD2D1CB, 0xFF151515 },
+    { 0xFF1E4C8A, 0xFFE8F1FF, 0xFF9FC1EC, 0xFFFFD54A, 0xFF7FA5D6, 0xFF22508C, 0xFF183F74, 0xFF3568A9, 0xFF9FC1EC, 0xFF9FC1EC, 0xFF3568A9, 0xFF9FC1EC, 0xFFE8F1FF, 0xFFFF6B6B, 0xFFD6E6FA, 0xFF183F74 },
+    { 0xFFFFF1D0, 0xFF111111, 0xFF5A503F, 0xFFFFD23F, 0xFF7A6F5A, 0xFFEFE7D2, 0xFFFFFFFF, 0xFFE9DFC6, 0xFF5A503F, 0xFF111111, 0xFFD6CAA8, 0xFF3D7BFF, 0xFFE8317F, 0xFF111111, 0xFFEFE3C2, 0xFF111111 },
+    { 0xFFB5C57A, 0xFF1E2913, 0xFF56653A, 0xFF0B1205, 0xFF6E7E48, 0xFFA0B065, 0xFFA8B86D, 0xFF9AAA5E, 0xFF56653A, 0xFF1E2913, 0xFF93A358, 0xFF56653A, 0xFF0B1205, 0xFF1E2913, 0xFFC5D48A, 0xFF1E2913 },
+    { 0xFFC31F26, 0xFFFFFFFF, 0xFFFFC9C4, 0xFFFFD447, 0xFFF09A94, 0xFF2A1012, 0xFF1A0D0E, 0xFF7A0D12, 0xFFFFC9C4, 0xFFFF6A60, 0xFF3A1416, 0xFFFF6A60, 0xFFFFE7E2, 0xFFFF6A5A, 0xFFF2E6E4, 0xFF2A0A0C },
+    { 0xFF2D2D2F, 0xFFEDE6CF, 0xFFC9C4B5, 0xFFF2A33A, 0xFF8E8C86, 0xFF222224, 0xFF171718, 0xFF46464A, 0xFF8E8C86, 0xFF77746E, 0xFF333336, 0xFFF07F1A, 0xFFF2C514, 0xFFD7262A, 0xFFEDE6CF, 0xFF151516 },
+    { 0xFF151515, 0xFFF2F2F2, 0xFFBEBEBE, 0xFFF2F2F2, 0xFF9A9A9A, 0xFF141414, 0xFF060606, 0xFF2E2E2E, 0xFF9A9A9A, 0xFF6A6C6E, 0xFF222222, 0xFFC08A50, 0xFFFFB347, 0xFFFFC46B, 0xFFE8E4DA, 0xFF0A0A0A },
+    { 0xFF58665C, 0xFFEDE4C8, 0xFFE3DCC6, 0xFFFFB04A, 0xFFA8AE9F, 0xFF0C1A10, 0xFF040D07, 0xFF3E4840, 0xFFD2CCB6, 0xFF87958A, 0xFF163A20, 0xFF4FD46E, 0xFF9DFFB0, 0xFFF2FFF4, 0xFFEDE4C8, 0xFF1E2620 },
 }
 -- END LIVE SKIN PALETTES
 local skin, skin_decoded = 0, false
 local neon_decoded = false
 local IMAGE_WHITE = WHITE
 local classic = { BLACK, WHITE, GREY, ORANGE, DIM, DARK, ROW }
+local function role(index, fallback)
+    local palette = skins[skin]
+    if palette then return palette[index] end
+    return fallback
+end
 local function panel_colour(bg, ink)
     local colour = 0xFF000000
     for i = 0, 2 do
@@ -993,7 +998,7 @@ end
 -- lane are faint, the cursor walks them too, and a line under eight of them says which the pads are.
 local live = { flags = 0, mode = 0, spb = 4, gate = 50, steps = {}, cursor = 0, playing = 0, tempo = 0,
                key = 36, zones = {}, focused = 255, held = {}, arp = {}, part = "" }
-local ARP_MODES = { "UP", "DOWN", "UP-DOWN", "DOWN-UP", "ORDER", "RANDOM", "CHORD", "PATTERN" }
+local ARP_MODES = { "UP", "DOWN", "UP-DOWN", "DOWN-UP", "ORDER", "RANDOM", "CHORD", "PATTERN", "UP+DOWN", "CONVERGE", "DIVERGE", "PINKY", "THUMB" }
 local RATE_NAMES = { [1] = "1/4", [2] = "1/8", [3] = "1/8T", [4] = "1/16", [6] = "1/16T", [8] = "1/32",
                      [12] = "1/32T", [16] = "1/64" }
 
@@ -1643,7 +1648,7 @@ local function draw_graphic_eq()
     local pickup = get_byte(graphic,2)
     local preset = graphic_presets[get_byte(graphic,3)] or "Custom"
     local menu = get_byte(graphic,4)
-    local accent = skin == 4 and 0xFF69EDFF or ORANGE
+    local accent = role(12, ORANGE)
     if skin == 4 then
         draw_rect(0,0,480,272,0xFF071725)
         draw_image(18,0x0241,0,0,0,0,480,24,IMAGE_WHITE)
@@ -1670,7 +1675,7 @@ local function draw_graphic_eq()
     for i=0,count-1 do
         local x=34+i*w
         local active=math.floor(i/8)==bank
-        draw_rect(x,25,w-1,21,active and ROW or 0xFF172733)
+        draw_rect(x,25,w-1,21,active and ROW or role(8, 0xFF172733))
         draw_rect(x,43-math.floor(get_byte(graphic,15+i)*0.33),w-1,2,active and accent or GREY)
     end
     local strip=math.floor(440/visible)
@@ -1685,13 +1690,13 @@ local function draw_graphic_eq()
     for i=0,4 do
         local y=55+i*36
         say(SMALL,tostring(12-i*6),GREY,1,y-8,30,16)
-        draw_rect(34,y,438,1,i==2 and 0xFF85A6B8 or 0xFF334A58)
+        draw_rect(34,y,438,1,i==2 and role(11, 0xFF85A6B8) or role(6, 0xFF334A58))
     end
     for i=0,visible-1 do
         local x=34+i*strip
         local gain=(get_byte(graphic,5+i)-24)/2
         local y=127-math.floor(gain*6+0.5)
-        draw_rect(x+4,y-4,strip-10,8,0xFF267595)
+        draw_rect(x+4,y-4,strip-10,8,role(10, 0xFF267595))
         draw_rect(x+6,y-2,strip-14,2,accent)
         say(SMALL,eq_names[count][bank*8+i+1],i==selected and accent or WHITE,x,217,strip-2,18)
         if i==selected then

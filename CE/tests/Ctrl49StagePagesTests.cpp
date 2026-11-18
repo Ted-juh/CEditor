@@ -401,7 +401,7 @@ int main()
                "E7 steps the rate through 1 2 3 4 6 8 12 16, stopping at the ends");
         check (c49::liveNextRate (5, 1) == 6 && c49::liveNextRate (5, -1) == 4,
                "a rate between two goes to the next one in the turn's direction");
-        check (c49::liveNextMode (-1, 1) == 0 && c49::liveNextMode (0, -1) == -1 && c49::liveNextMode (7, 3) == 7,
+        check (c49::liveNextMode (-1, 1) == 0 && c49::liveNextMode (0, -1) == -1 && c49::liveNextMode (12, 3) == 12,
                "E8 steps the mode with off before the first");
     }
 

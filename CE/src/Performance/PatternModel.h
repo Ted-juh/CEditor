@@ -401,7 +401,8 @@ struct Setlist
     second clock: rate is in steps per beat, exactly like a lane's. */
 struct ArpSettings
 {
-    enum class Mode { up = 0, down, upDown, downUp, order, random, chord, pattern };
+    enum class Mode { up = 0, down, upDown, downUp, order, random, chord, pattern,
+                      upDownDouble, converge, diverge, pinky, thumb };
 
     bool enabled = false;
     Mode mode = Mode::up;
@@ -409,6 +410,10 @@ struct ArpSettings
     float gate = 0.5f;              // 0.05..1.0 of a step
     float swing = 0.0f;
     int octaves = 1;                // 1..4
+    int repeat = 1;
+    int transpose = 0;
+    int inversion = 0;
+    int randomPercent = 0;
     bool latch = false;             // held after release until the next fresh chord
     juce::Array<int> velocityPattern;   // accents, cycled; empty = play what was played
     // The drawn melody for Mode::pattern: per step, a GRID ROW or -1 for a rest. What a

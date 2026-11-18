@@ -711,9 +711,7 @@
   const patternRolls = (pattern) => (pattern?.lanes ?? []).some(
     (lane) => (lane.steps ?? []).some((step) => step.probability > 0 && step.probability < 100));
 
-  async function importScalaFile(event) {
-    const input = event.currentTarget;
-    const file = input.files?.[0];
+  async function readScalaFile(file) {
     if (!file) return;
     try {
       if (file.size > 1024 * 1024) throw new Error('That Scala file is too large to be a tuning table.');
@@ -723,8 +721,7 @@
       tuningFileMessage = `${preview.name} · ${preview.degreeCount} notes imported`;
     } catch (error) {
       tuningFileMessage = error?.message || 'That Scala file could not be read.';
-    } finally {
-      input.value = '';
+
     }
   }
 
@@ -1819,10 +1816,18 @@
                   onclick={() => sendMicrotuning()}>Send to enabled parts</button>
         </div>
 
-        <div class="tuning-file-row">
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="tuning-file-row" ondragover={event => {
+          if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+        }} ondrop={event => {
+          event.preventDefault(); event.stopPropagation();
+          const file = event.dataTransfer.files[0];
+          if (file && /\.scl$/i.test(file.name)) void readScalaFile(file);
+          else tuningFileMessage = 'Drop a Scala .scl file here.';
+        }}>
           <label class="scala-picker">
             <span>Import Scala .scl</span>
-            <input type="file" accept=".scl,text/plain" onchange={importScalaFile} />
+            <input type="file" accept=".scl,text/plain" onchange={event => { const input = event.currentTarget; void readScalaFile(input.files?.[0]); input.value = ''; }} />
           </label>
           {#if tuningFileMessage}<span class="tuning-file-message">{tuningFileMessage}</span>{/if}
           <span class="perf-spacer"></span>

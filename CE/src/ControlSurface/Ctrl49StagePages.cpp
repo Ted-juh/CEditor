@@ -226,7 +226,7 @@ int liveNextRate (int stepsPerBeat, int detents)
 
 int liveNextMode (int mode, int detents)
 {
-    return std::clamp (mode + detents, -1, 7);
+    return std::clamp (mode + detents, -1, 12);
 }
 
 Bytes buildLivePayload (const LiveView& view)
@@ -237,7 +237,7 @@ Bytes buildLivePayload (const LiveView& view)
 
     Bytes out;
     out.push_back ((std::uint8_t) ((view.arpOn ? 1 : 0) | (view.lane ? 2 : 0)));
-    out.push_back (byte (view.mode, 0, 7));
+    out.push_back (byte (view.mode, 0, 12));
     out.push_back (byte (view.stepsPerBeat, 1, 16));
     out.push_back (byte (view.gate, 0, 100));
     out.push_back (byte (steps));

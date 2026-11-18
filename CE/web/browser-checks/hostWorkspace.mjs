@@ -72,6 +72,26 @@ try {
     return value;
   });
 
+  await page.getByTestId('dock-tab-chain').click();
+  const chain = page.getByRole('navigation', {name:'Part signal chain'});
+  await chain.getByRole('button', {name:'Fader & sends'}).click();
+  await page.getByRole('slider', {name:'Level',exact:true}).waitFor();
+  await chain.getByTitle('Add a MIDI module').click();
+  await page.getByRole('combobox',{name:'Add a MIDI module'}).waitFor();
+  await chain.getByTitle('Add an audio insert').click();
+  await page.getByTestId('host-part-fx').waitFor();
+  await page.getByTestId('dock-tab-sounds').click();
+
+  await page.getByTestId('host-utility-appearance').click();
+  const programSwatches = page.getByRole('group',{name:'HoSTage window'});
+  const stageSwatches = page.getByRole('group',{name:'Stage screen'});
+  await programSwatches.getByRole('button',{name:'Walnut 1971'}).click();
+  await stageSwatches.getByRole('button',{name:'Swiss Flat 2011'}).click();
+  assert.equal(await page.getByTestId('instrument-host-workspace').getAttribute('data-skin'),'13');
+  assert.equal(await stageSwatches.getByRole('button',{name:'Swiss Flat 2011'}).getAttribute('aria-pressed'),'true');
+  await programSwatches.getByRole('button',{name:'HoSTage Classic'}).click();
+  await stageSwatches.getByRole('button',{name:'Follow HoSTage'}).click();
+  await page.getByTestId('host-utility-close').click();
   // Transport: drag-or-type tempo, tap tempo, beats per bar and the beat unit as toggles.
   const tempo = page.getByTestId('host-tempo');
   await tempo.press('ArrowUp');

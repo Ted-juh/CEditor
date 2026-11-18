@@ -46,6 +46,10 @@ public:
         stepsPerBeat.store (juce::jlimit (1, 16, settings.stepsPerBeat));
         gate.store (juce::jlimit (0.05f, 1.0f, settings.gate));
         swing.store (juce::jlimit (0.0f, 0.75f, settings.swing));
+        repeat.store (juce::jlimit (1, 4, settings.repeat));
+        transpose.store (juce::jlimit (-12, 12, settings.transpose));
+        inversion.store (juce::jlimit (0, 15, settings.inversion));
+        randomPercent.store (juce::jlimit (0, 100, settings.randomPercent));
         octaves.store (juce::jlimit (1, 4, settings.octaves));
         latch.store (settings.latch);
 
@@ -293,6 +297,7 @@ private:
         if (count <= 0 || total <= 0)
             return -1;
 
+        step /= repeat.load();
         int index = 0;
         switch ((ArpSettings::Mode) mode.load())
         {
@@ -347,6 +352,29 @@ private:
                 break;
             }
 
+            case ArpSettings::Mode::upDownDouble:
+            {
+                const auto pos = step % (2 * total);
+                index = pos < total ? pos : 2 * total - 1 - pos;
+                break;
+            }
+            case ArpSettings::Mode::converge:
+            case ArpSettings::Mode::diverge:
+            {
+                // Converge takes the two outer notes then moves inward. Diverge
+                // reverses that walk, including for chords with an even note count.
+                auto pos = step % total;
+                if ((ArpSettings::Mode) mode.load() == ArpSettings::Mode::diverge) pos = total - 1 - pos;
+                index = pos % 2 == 0 ? pos / 2 : total - 1 - pos / 2;
+                break;
+            }
+            case ArpSettings::Mode::pinky:
+                index = step % 2 != 0 ? total - 1 : (step / 2) % juce::jmax (1, total - 1);
+                break;
+            case ArpSettings::Mode::thumb:
+                index = total == 1 || step % 2 == 0 ? 0 : 1 + (step / 2) % (total - 1);
+                break;
+
             case ArpSettings::Mode::random:
                 index = (int) (deterministicRandom (step) % (juce::uint32) total);
                 break;
@@ -357,11 +385,15 @@ private:
                 break;
         }
 
+        if (! chordAll && randomPercent.load() > (int) (deterministicRandom (step + 32771) % 100u))
+            index = (int) (deterministicRandom (step + 8191) % (unsigned) total);
         index = juce::jlimit (0, total - 1, index);
         const auto octave = index / count;
-        const auto within = index % count;
+        const auto shift = juce::jmin (inversion.load(), count - 1);
+        const auto within = (index + shift) % count;
+        const auto lifted = within < shift ? 12 : 0;
         velocityOut = held[(size_t) within].velocity;
-        return held[(size_t) within].note + octave * 12;
+        return held[(size_t) within].note + octave * 12 + lifted;
     }
 
     static int offsetFor (double ppq, double startPpq, const Transport::BlockTime& block,
@@ -483,7 +515,7 @@ private:
         const auto scale = constrain.load() ? mask.load() : (juce::uint16) 0x0fff;
         const auto play = [&] (int n)
         {
-            const auto pitch = juce::jlimit (0, 127, constrainNoteToScale (n, scale) + jump);
+            const auto pitch = juce::jlimit (0, 127, constrainNoteToScale (n + transpose.load(), scale) + jump);
             startNote (out, pitch, velocity, releasePpq, offset);
             for (int hit = 1; hit < hits; ++hit)
                 if (pendingCount < maxPending)
@@ -496,7 +528,7 @@ private:
             const auto octaveCount = octaves.load();
             for (int octave = 0; octave < octaveCount; ++octave)
                 for (int i = 0; i < heldCount; ++i)
-                    play (held[(size_t) i].note + octave * 12);
+                    play (held[(size_t) i].note + octave * 12 + (i < juce::jmin (inversion.load(), heldCount - 1) ? 12 : 0));
             return;
         }
 
@@ -616,7 +648,7 @@ private:
     std::atomic<int> stepsPerBeat { 4 };
     std::atomic<float> gate { 0.5f };
     std::atomic<float> swing { 0.0f };
-    std::atomic<int> octaves { 1 };
+    std::atomic<int> octaves { 1 }, repeat { 1 }, transpose { 0 }, inversion { 0 }, randomPercent { 0 };
     std::atomic<bool> latch { false };
     std::atomic<bool> constrain { false };
     std::atomic<juce::uint16> mask { 0x0fff };

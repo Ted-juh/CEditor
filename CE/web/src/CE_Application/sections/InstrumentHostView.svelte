@@ -38,7 +38,7 @@
     hostParamLearn, learnControlSlotParameter, cancelLearnControlSlotParameter,
     toggleParameterFavourite, parameterShortlist,
     hostArpStep,
-    hostCanvasDrag, loadLibraryRecord,
+    hostCanvasDrag, transferChainBlock, loadLibraryRecord, loadPartFile, importShowDocument,
     hostChordLearn, learnKeyChord, cancelKeyChordLearn, clearKeyChord,
     walkPartPreset,
     setPresetAudition,
@@ -71,6 +71,19 @@
   import ScrubValue from '../components/controls/ScrubValue.svelte';
   import ParamBar from '../components/controls/ParamBar.svelte';
   import Knob from '../components/controls/Knob.svelte';
+  import HostAppearance from './HostAppearance.svelte';
+  import { skinStyle, palettes } from '../utils/hostageSkin.js';
+  import { readStoredJson, writeStoredJson } from '../utils/localStorageState.js';
+  import { setControlScreenSkin } from '../stores/instrumentHost.js';
+  const appearance = readStoredJson('hostage.appearance', {}) || {};
+  let programSkin = $state(palettes[appearance.program] ? appearance.program : 0);
+  let stageSkin = $state(palettes[appearance.stage] ? appearance.stage : -1);
+  function chooseSkin(area, id) {
+    if (area === 'controller') { setControlScreenSkin(id); return; }
+    if (area === 'program') programSkin = id;
+    if (area === 'stage') stageSkin = id;
+    writeStoredJson('hostage.appearance', {program:programSkin, stage:stageSkin});
+  }
   import HostCommandPalette from './HostCommandPalette.svelte';
   let commandPaletteOpen = $state(false);
   import HostZoneEditor from './HostZoneEditor.svelte';
@@ -81,6 +94,7 @@
   import MidiChainPanel from './MidiChainPanel.svelte';
   import HostRackCanvas from './HostRackCanvas.svelte';
   import PluginTile from './PluginTile.svelte';
+  import HostPartCost from './HostPartCost.svelte';
   import HostPartIdentity from './HostPartIdentity.svelte';
   import HostPartPicker from './HostPartPicker.svelte';
   import { hostPartTitle as partTitle, hostPartLabel, hostEffectTargets,
@@ -105,6 +119,7 @@
   import HostKeyboard from './HostKeyboard.svelte';
   import StageView from './StageView.svelte';
   import { hardwareKeyboardNotes } from '../stores/hostMeters.js';
+  import { evenLevel } from '../utils/rackLevel.js';
   import { rackNoteStatus } from '../utils/rackNote.js';
   import { noteName } from '../utils/pianoGeometry.js';
   import {
@@ -161,6 +176,7 @@
     { id: 'shows', label: 'Shows' },
     { id: 'library', label: 'Library' },
     { id: 'devices', label: 'Audio & MIDI' },
+    { id: 'appearance', label: 'Appearance' },
     { id: 'project', label: 'Project' },
     { id: 'product', label: 'Product' },
     { id: 'health', label: 'Health' },
@@ -279,6 +295,9 @@
   // rack-wide chains apply, and the parameter view appears once something is inspectable.
   let dockOpen = $state(true);
   let dockTab = $state('sounds');
+  let chainSection = $state('midi');
+  let chainSlot = $state('');
+  let chainEffect = $state('');
   let dockExpanded = $state(false);
   let soundCatalogueOpen = $state(false);
   let soundsDockActive = $derived(dockOpen && dockTab === 'sounds');
@@ -544,8 +563,7 @@
   let dockTabs = $derived([
     { id: 'sounds', label: 'Sounds' },
     ...(focusedPart
-          ? [{ id: 'zone', label: 'Zone' }, { id: 'midi', label: 'MIDI' },
-             { id: 'inserts', label: 'Inserts' }, { id: 'routing', label: 'Routing' }]
+          ? [{ id: 'zone', label: 'Zone' }, { id: 'chain', label: 'Chain' }, { id: 'routing', label: 'Routing' }]
           : []),
     ...(paramTargetId ? [{ id: 'params', label: 'Params' }] : []),
     { id: 'rack', label: 'Rack' },
@@ -657,20 +675,54 @@
     });
   });
   let hoveredPart = $state('');
-  const rowDrops = { instrument: 'Replace instrument', sound: 'Load sound', effect: 'Add insert', effectPreset: 'Add effect preset', rackPart: 'Move part here' };
+  const rowDrops = { instrument: 'Replace instrument', sound: 'Load sound', effect: 'Add insert', effectPreset: 'Add effect preset', rackPart: 'Move part here', insert: 'Move insert · Ctrl copies', module: 'Move MIDI module · Ctrl copies' };
+  const draggingFile = event => event.dataTransfer?.types.includes('Files');
+  async function dropFile(event, partId = '') {
+    const file = event.dataTransfer?.files[0];
+    if (!file) return;
+    event.preventDefault();
+    event.stopPropagation();
+    hoveredPart = '';
+    if ($hostState.stageLocked) return;
+    try {
+      if (/\.hostageshow$/i.test(file.name)) importShowDocument(await file.text(), file.name);
+      else if (partId && /\.(syx|vstpreset)$/i.test(file.name)) {
+        const reader = new FileReader();
+        reader.onload = () => loadPartFile(partId, file.name, String(reader.result).split(',')[1]);
+        reader.onerror = () => hostLastError.set('Could not read ' + file.name);
+        reader.readAsDataURL(file);
+      } else hostLastError.set('Drop a show on the window, or a preset on its rack part.');
+    } catch (error) { hostLastError.set(error.message); }
+  }
+  let canInsertPart = $derived(!$hostState.stageLocked && ['instrument','sound'].includes($hostCanvasDrag.kind));
+  function insertBetween(event, beforePartId) {
+    if (!canInsertPart) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const drag = $hostCanvasDrag;
+    const plan = beforePartId ? {beforePartId} : undefined;
+    if (drag.kind === 'instrument') loadInstrument('', drag.id, plan);
+    else loadLibraryRecord(drag.id, 'add', '', plan);
+    hostCanvasDrag.set({kind:'',id:'',label:''});
+  }
   function allowPartDrop(event, partId) {
+    if (draggingFile(event) && !$hostState.stageLocked) {
+      event.preventDefault(); hoveredPart = partId; return;
+    }
     const drag = $hostCanvasDrag;
     if (!rowDrops[drag.kind] || drag.id === partId || $hostState.stageLocked) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = drag.kind === 'rackPart' ? 'move' : 'copy';
+    event.dataTransfer.dropEffect = drag.kind === 'rackPart' || (['insert','module'].includes(drag.kind) && !event.ctrlKey) ? 'move' : 'copy';
     hoveredPart = partId;
   }
   function dropOnPart(event, partId, index) {
+    if (draggingFile(event)) { void dropFile(event, partId); return; }
     const { kind, id } = $hostCanvasDrag;
     if (!rowDrops[kind] || $hostState.stageLocked) return;
     event.preventDefault();
     hoveredPart = '';
-    if (kind === 'rackPart') moveRackPart(id, index);
+    if (kind === 'insert' || kind === 'module') transferChainBlock($hostCanvasDrag, partId, event.ctrlKey);
+    else if (kind === 'rackPart') moveRackPart(id, index);
     else if (kind === 'instrument') loadInstrument(partId, id);
     else if (kind === 'effect') addEffect(partId, id);
     else loadLibraryRecord(id, 'focused', partId);
@@ -681,13 +733,14 @@
   // the one piece of arithmetic worth a test — the off-by-one when a row travels downwards.
   let fxDrag = $state({ id: '', overId: '', after: false });
 
-  function fxDragStart(event, effectId) {
+  function fxDragStart(event, effectId, source, label) {
+    hostCanvasDrag.set({kind:'insert',id:effectId,source,label});
     fxDrag = { id: effectId, overId: '', after: false };
     event.dataTransfer?.setData('text/plain', effectId);
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copyMove';
   }
 
-  function fxDragEnd() { fxDrag = { id: '', overId: '', after: false }; }
+  function fxDragEnd() { hostCanvasDrag.set({kind:'',id:'',label:''}); fxDrag = { id: '', overId: '', after: false }; }
 
   /** Which half of the row the pointer is in — the difference between "before this" and
       "after this", which is the whole vocabulary of a reorder. */
@@ -697,6 +750,12 @@
   };
 
   function fxDragOver(event, chain, overId) {
+    if ($hostCanvasDrag.kind === 'effect') {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      fxDrag = {...fxDrag, overId, after:inLowerHalf(event)};
+      return;
+    }
     if (!fxDrag.id || !chain.some((e) => e.effectId === fxDrag.id)) return;   // not this chain
     event.preventDefault();
     // Must match the source's effectAllowed or the browser cancels the drop in silence.
@@ -704,7 +763,14 @@
     fxDrag = { ...fxDrag, overId, after: inLowerHalf(event) };
   }
 
-  function fxDrop(event, chain, overId) {
+  function fxDrop(event, chain, overId, chainId) {
+    if ($hostCanvasDrag.kind === 'effect') {
+      event.preventDefault(); event.stopPropagation();
+      const index = chain.findIndex(effect => effect.effectId === overId) + (inLowerHalf(event) ? 1 : 0);
+      addEffect(chainId,$hostCanvasDrag.id,index);
+      fxDragEnd();
+      return;
+    }
     if (!fxDrag.id || !chain.some((e) => e.effectId === fxDrag.id)) return;
     event.preventDefault();
     const index = reorderIndexForDrop(chain.findIndex((e) => e.effectId === fxDrag.id),
@@ -737,7 +803,9 @@
 }} onblur={cancelTransientInput} />
 <svelte:document onvisibilitychange={cancelBuildHoldWhenHidden} />
 
-<div class="host-workspace" data-testid="instrument-host-workspace" use:selectAllOnFocus>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="host-workspace" style={skinStyle(programSkin)} data-skin={programSkin} ondragover={e => { if (draggingFile(e)) e.preventDefault(); }}
+     ondrop={e => { if (draggingFile(e)) void dropFile(e); }} data-testid="instrument-host-workspace" use:selectAllOnFocus>
   {#if commandPaletteOpen}<HostCommandPalette onclose={() => commandPaletteOpen = false} />{/if}
   <header class="host-header">
     <div class="host-brand">
@@ -849,7 +917,7 @@
   </header>
 
   {#if hostMode === 'stage'}
-    <StageView />
+    <StageView skin={stageSkin < 0 ? programSkin : stageSkin} />
   {:else}
   <nav class="build-navigation" aria-label="Build navigation">
     <div class="workspace-tabs" role="group" aria-label="Primary workspace">
@@ -896,7 +964,9 @@
               data-testid="host-utility-close" onclick={() => (activeUtility = '')}>×</button>
     </div>
     <div class="utility-drawer-body">
-  {#if activeUtility === 'devices'}
+  {#if activeUtility === 'appearance'}
+    <HostAppearance controller={$hostState.surfacePages.skin} program={programSkin} stage={stageSkin} onchange={chooseSkin} />
+  {:else if activeUtility === 'devices'}
     <div class="device-panel" aria-label="Audio and MIDI devices">
       {#if $hostAudioDevices.deviceTypes.length}
         <label class="device-output">Driver
@@ -1269,14 +1339,30 @@
               {#each Array($hostState.product.daw.outputPairs) as _, i}<option value={i}>{i*2+1}/{i*2+2}</option>{/each}
             </select></label>
           {/if}
+          <select aria-label="Add effect to selected parts" value="" onchange={e => {
+            if(e.currentTarget.value) changeSelection('effect',e.currentTarget.value);
+            e.currentTarget.value = '';
+          }}>
+            <option value="" disabled>+ Effect</option>
+            {#each $hostState.effectClasses as effect (effect.ceId)}<option value={effect.ceId}>{effect.name}</option>{/each}
+          </select>
+          <button type="button" onclick={() => changeSelection('duplicate', 0)}>Duplicate</button>
           <button type="button" onclick={() => guardedAction('selection:' + selectedIds.join(','), () => changeSelection('remove', 0))}>
             {pendingDestructive === 'selection:' + selectedIds.join(',') ? 'Confirm removal' : 'Remove'}</button>
         </div>
       {/if}
+      {#snippet insertionGap(beforePartId)}
+        {#if canInsertPart}
+          <button type="button" class="insertion-gap" ondragover={e => e.preventDefault()}
+            ondrop={e => insertBetween(e,beforePartId)}>Add {$hostCanvasDrag.label} here</button>
+        {/if}
+      {/snippet}
       {#each rackView === 'list' ? parts : [] as part, partIndex (part.partId)}
+        {@const levelMatch = evenLevel(part, parts)}
+        {@render insertionGap(part.partId)}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="part" class:drop-ready={!!rowDrops[$hostCanvasDrag.kind] && $hostCanvasDrag.id !== part.partId}
-             class:drop-here={!!$hostCanvasDrag.kind && hoveredPart === part.partId}
+             class:drop-here={hoveredPart === part.partId}
              ondragover={(e) => allowPartDrop(e, part.partId)}
              ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hoveredPart = ''; }}
              ondrop={(e) => dropOnPart(e, part.partId, partIndex)}
@@ -1315,6 +1401,11 @@
                   } else if (['Muted','Another part is solo','Off'].includes(reason)) buildWorkspace = 'mixer';
                 }}>{reason}</button>
               {/if}
+              <HostPartCost {part} />
+              {#if levelMatch}
+                <button type="button" class="ghost" title={`Adjust gain by ${levelMatch.db.toFixed(1)} dB using the measured preset peaks`}
+                        onclick={() => setPartMixer(part.partId, {volume:levelMatch.gain})}>Even it</button>
+              {/if}
               {#if part.unresolved}<span class="part-state problem">Missing</span>{/if}
               {#if !part.enabled}<span class="part-state off">Off</span>{/if}
               {#if part.mute}<span class="part-state muted">Muted</span>{/if}
@@ -1336,6 +1427,9 @@
                  the next one. -->
             <div class="part-actions" data-testid="part-actions" role="group"
                  aria-label={`Actions for ${partTitle(part)}`}>
+              <button type="button" class="ghost icon" data-testid="part-duplicate"
+                      title="Duplicate part with its sound, zone and chain" aria-label={'Duplicate ' + partTitle(part)}
+                      onclick={() => editSelectedParts([part.partId], 'duplicate')}>⧉</button>
               <button type="button" class="ghost icon" data-testid="part-reorder" draggable="true" aria-label={'Reorder ' + partTitle(part)}
                       title="Drag to reorder · Alt + Up or Down"
                       onkeydown={(e) => { if (e.altKey && ['ArrowUp','ArrowDown'].includes(e.key)) {
@@ -1441,6 +1535,7 @@
            a part and it grows to all 128 keys with every range drawn beneath. One keyboard,
            one geometry, instead of a second strip down here that never lined up with it. -->
 
+      {#if rackView === 'list'}{@render insertionGap('')}{/if}
     </section>
 
     <section class="browser-column" aria-label="Instrument browser">
@@ -1793,8 +1888,8 @@
             <span class="target-context-path" data-testid="target-context-path">{paramContext.ownerLabel}{paramContext.effect ? ` › ${paramContext.label}` : ''}</span>
             <button type="button" class="ghost target-open-editor" disabled={paramContext.effect ? !paramContext.effect.hasProcessor : !paramContext.part?.hasInstrument}
               onclick={() => paramContext.effect ? toggleEffectEditor(paramTargetId) : toggleEditor(paramContext.part)}>{$hostState.editorOpenPartIds.includes(paramTargetId) ? 'Close editor' : 'Open editor'}</button>
-          {:else if dockTab === 'inserts'}
-            <span class="target-context-path">Insert chain</span>
+          {:else if dockTab === 'chain'}
+            <span class="target-context-path">Signal chain</span>
           {/if}
         </div>
       {/if}
@@ -1803,7 +1898,12 @@
         <!-- Declared before anything renders it: the insert chain is drawn three times
              here (a part, the master, each return) and it is one shape. -->
           {#snippet effectChain(chain, chainId, title, testId)}
-            <div class="fx-chain" data-testid={testId ?? (chainId === 'master' ? 'host-master-fx' : 'host-part-fx')}>
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="fx-chain" class:drop-ready={$hostCanvasDrag.kind === 'effect'}
+                 ondragover={e => { if ($hostCanvasDrag.kind === 'effect') e.preventDefault(); }}
+                 ondrop={e => { if ($hostCanvasDrag.kind === 'effect') {
+                   e.preventDefault(); addEffect(chainId,$hostCanvasDrag.id); fxDragEnd(); } }}
+                 data-testid={testId ?? (chainId === 'master' ? 'host-master-fx' : 'host-part-fx')}>
               <div class="fx-head">
                 <strong>{title}</strong>
                 <select value="" aria-label={`Add an effect to ${title}`}
@@ -1825,13 +1925,13 @@
                      data-testid="fx-row"
                      role="presentation"
                      ondragover={(e) => fxDragOver(e, chain, effect.effectId)}
-                     ondrop={(e) => fxDrop(e, chain, effect.effectId)}>
+                     ondrop={(e) => fxDrop(e, chain, effect.effectId, chainId)}>
                   <!-- The order of an insert chain is the order of the signal, and until now
                        it could only be set by removing everything after the mistake and
                        adding it again. Drag the grip, or use the arrows — the arrows are not
                        a leftover, they are the keyboard's version of the same move. -->
                   <span class="fx-grip" draggable="true" title="Drag to reorder" aria-hidden="true"
-                        ondragstart={(e) => fxDragStart(e, effect.effectId)}
+                        ondragstart={(e) => fxDragStart(e, effect.effectId, chainId, effect.pluginName)}
                         ondragend={fxDragEnd}>⠿</span>
                   <button type="button" class="ghost" disabled={index === 0}
                           aria-label={`Move ${effect.pluginName} earlier in the chain`}
@@ -1889,8 +1989,34 @@
                                     .map((p) => ({ partId: p.partId, name: partTitle(p), keyLow: p.keyLow, keyHigh: p.keyHigh }))}
                           onset={(fields) => setPartMidiRules(focusedPart.partId, fields)} />
         {/if}
-        {:else if dockTab === 'midi'}
+        {:else if dockTab === 'chain'}
         {#if focusedPart}
+          <nav class="signal-chain" aria-label="Part signal chain">
+            <div><small>MIDI</small><div>
+              {#each focusedPart.midiChain as slot (slot.slotId)}
+                <button type="button" class:on={chainSection === 'midi' && chainSlot === slot.slotId}
+                  aria-pressed={chainSection === 'midi' && chainSlot === slot.slotId}
+                  onclick={() => { chainSection = 'midi'; chainSlot = slot.slotId; }}>
+                  {midiSlotLabels[slot.type]}{slot.bypassed ? ' · bypassed' : ''}</button>
+              {/each}
+              <button type="button" title="Add a MIDI module" onclick={() => { chainSection = 'midi'; chainSlot = ''; }}>＋</button>
+            </div></div>
+            <div><small>Instrument</small><div>
+              <button type="button" class:on={chainSection === 'instrument'} onclick={() => chainSection = 'instrument'}>
+                {focusedPart.pluginName || (focusedPart.hardware ? 'Hardware' : 'Empty')}</button>
+            </div></div>
+            <div><small>Audio</small><div>
+              {#each focusedPart.effects as effect (effect.effectId)}
+                <button type="button" class:on={chainSection === 'audio' && effect.effectId === chainEffect}
+                  onclick={() => { chainSection = 'audio'; chainEffect = effect.effectId; }}>
+                  {effect.pluginName || 'Insert'}{effect.bypassed ? ' · bypassed' : ''}</button>
+              {/each}
+              <button type="button" title="Add an audio insert" onclick={() => { chainSection = 'audio'; chainEffect = ''; }}>＋</button>
+            </div></div>
+            <div><small>Out</small><div><button type="button" class:on={chainSection === 'output'}
+              onclick={() => chainSection = 'output'}>Fader &amp; sends</button></div></div>
+          </nav>
+          {#if chainSection === 'midi'}
           <!-- Where the part's MIDI comes from. The keyboard, or another part's chain output
                — after that part's zone, its arpeggiator, its echo — so an arp on one part can
                play the synth on another, and the source keeps playing its own instrument
@@ -1918,12 +2044,22 @@
                rules rather than in a panel of their own. -->
           <!-- The part's MIDI inserts. What used to be a fixed row of note-shaping fields
                plus one arpeggiator is a chain you compose — see MidiChainPanel. -->
-          <MidiChainPanel part={focusedPart} />
-        {/if}
-        {:else if dockTab === 'inserts'}
-        {#if focusedPart}
+          <MidiChainPanel part={focusedPart} bind:openSlotId={chainSlot} />
+          {:else if chainSection === 'audio'}
           {@render effectChain(focusedPart.effects, focusedPart.partId,
                                `Inserts — ${partTitle(focusedPart)}${latencySuffix(focusedPart.latencyMs)}`)}
+          {:else if chainSection === 'instrument'}
+            <button type="button" disabled={!focusedPart.hasInstrument} onclick={() => toggleEditor(focusedPart)}>Plug-in editor</button>
+            <button type="button" onclick={() => { paramTargetId = focusedPart.partId; dockTab = 'params'; }}>Parameters</button>
+          {:else}
+            <label>Level <input type="range" min="0" max="2" step="0.01" value={focusedPart.volume}
+              oninput={e => setPartMixer(focusedPart.partId,{volume:Number(e.currentTarget.value)})} /></label>
+            {#each $hostState.rack.returns as ret (ret.returnId)}
+              <label>{ret.name} <input type="range" min="0" max="1" step="0.01"
+                value={focusedPart.sends.find(send => send.returnId === ret.returnId)?.level ?? 0}
+                oninput={e => setSendLevel(focusedPart.partId,ret.returnId,Number(e.currentTarget.value))} /></label>
+            {/each}
+          {/if}
         {/if}
         {:else if dockTab === 'routing'}
         {#if focusedPart?.hardware}
@@ -2431,8 +2567,14 @@
 <style>
   .part.drop-ready { outline:1px dashed #67849a; outline-offset:-2px; }
   .part.drop-here { background:#223746; outline:2px solid #78badb; }
+  .signal-chain { display:flex; align-items:stretch; gap:.75rem; overflow-x:auto; padding:.35rem 0 .65rem; }
+  .signal-chain > div { display:grid; gap:.25rem; flex:none; }
+  .signal-chain > div > div { display:flex; gap:.25rem; }
+  .signal-chain small { color:var(--host-muted); }
+  .signal-chain button.on { border-color:var(--host-accent,#68b9ef); }
   .selection-tools { display:flex; gap:.6rem; padding:.4rem; align-items:center; flex-wrap:wrap; }
   .selection-tools input { width:4rem; }
+  .insertion-gap { width:100%; min-height:1.4rem; border:1px dashed #67849a; }
   .drop-hint { color:#b2e6ff; }
 
   .host-edit-actions { position:relative; }
@@ -2501,11 +2643,11 @@
   }
   .host-status-dot { flex: none; width: 6px; height: 6px; background: var(--host-text-dim); }
   .host-audio-status.on .host-status-dot { background: var(--host-active); box-shadow: 0 0 7px color-mix(in srgb, var(--host-active) 60%, transparent); }
-  .host-mode { display: inline-flex; align-items: center; padding: 2px; border: 1px solid #35424d; border-radius: 6px; background: #111519; }
-  .mode-button { min-width: 58px; border: none; border-radius: 4px; background: transparent; color: #929da7; padding: 5px 10px; font-size: 12px; cursor: pointer; }
-  .mode-button.on { background: #2b5270; color: #f0f6fa; }
+  .host-mode { display: inline-flex; align-items: center; padding: 2px; border: 1px solid var(--skin-gridS, #35424d); border-radius: 6px; background: var(--skin-bg, #111519); }
+  .mode-button { min-width: 58px; border: none; border-radius: 4px; background: transparent; color: var(--skin-label, #929da7); padding: 5px 10px; font-size: 12px; cursor: pointer; }
+  .mode-button.on { background: var(--skin-raised, #2b5270); color: var(--skin-text, #f0f6fa); }
   .mode-button.holding {
-    color: #f0f6fa;
+    color: var(--skin-text, #f0f6fa);
     animation: build-unlock-hold 1s linear forwards;
   }
   @keyframes build-unlock-hold {
@@ -2530,7 +2672,7 @@
   .host-global-actions .panic { flex: none; }
   .stage-header-actions { justify-self: end; display: flex; align-items: center; gap: 12px; }
   .stage-header-hint { color: #8b99a4; font-size: 12px; }
-  .scan-status { color: #96a2ad; font-size: 11px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scan-status { color: var(--skin-label, #96a2ad); font-size: 11px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* Below this the command area, aligned to the end, runs left under Build and Stage rather
      than past the window's edge — which a scroll-width check does not see. Measured: it starts
@@ -2583,17 +2725,17 @@
     font-size: 12px;
   }
   button.navigation-tab:hover:not(:disabled), button.utility-tab:hover:not(:disabled) {
-    border-color: #3b4652;
-    color: #d6dbe0;
+    border-color: var(--skin-gridS, #3b4652);
+    color: var(--skin-text, #d6dbe0);
   }
   button.navigation-tab.on {
     border-color: #456b89;
-    background: #21394b;
+    background: var(--skin-raised, #21394b);
     color: #edf5fa;
   }
   button.utility-tab.on {
     border-color: #4b5966;
-    background: #242b31;
+    background: var(--skin-raised, #242b31);
     color: #dce4ea;
   }
   button.utility-tab.warn { color: #e4b3b3; }
@@ -2700,12 +2842,12 @@
     gap: 24px;
     margin: 8px 14px 0;
     padding: 10px;
-    border: 1px solid #3b4652;
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 6px;
-    background: #171a1d;
+    background: var(--skin-card, #171a1d);
     flex-wrap: wrap;
   }
-  .device-output { display: flex; flex-direction: column; gap: 5px; color: #aab4bd; font-size: 12px; min-width: 260px; }
+  .device-output { display: flex; flex-direction: column; gap: 5px; color: var(--skin-label, #aab4bd); font-size: 12px; min-width: 260px; }
   .device-midi { display: flex; flex-direction: column; gap: 4px; }
   .midi-activity {
     margin-left: 10px;
@@ -2715,7 +2857,7 @@
     text-transform: none;
     letter-spacing: normal;
   }
-  .midi-activity.quiet { color: #66707b; }
+  .midi-activity.quiet { color: var(--skin-dim, #66707b); }
   .midi-dot {
     display: inline-block;
     width: 7px;
@@ -2730,18 +2872,18 @@
     to { box-shadow: none; opacity: 0.55; }
   }
 
-  .device-midi-title { color: #aab4bd; font-size: 12px; }
-  .surface-row { color: #aab4bd; font-size: 12px; align-items: center; }
+  .device-midi-title { color: var(--skin-label, #aab4bd); font-size: 12px; }
+  .surface-row { color: var(--skin-label, #aab4bd); font-size: 12px; align-items: center; }
   .surface-row { flex-wrap: wrap; }
   .surface-detail { flex-basis: 100%; color: #d6a3a3; font-size: 11px; line-height: 1.35; }
   .surface-dot { width: 7px; height: 7px; border-radius: 50%; background: #5c6672;
                  display: inline-block; flex: 0 0 auto; }
   .surface-dot.connected { background: #35c46f; }
-  .surface-dot.connecting { background: #d9a13c; }
-  .surface-dot.heldElsewhere { background: #d9a13c; }
+  .surface-dot.connecting { background: var(--skin-warn, #d9a13c); }
+  .surface-dot.heldElsewhere { background: var(--skin-warn, #d9a13c); }
   .surface-dot.failed { background: #e05656; }
-  .device-midi-empty { color: #7d8894; font-size: 12px; }
-  .device-midi-row { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 12px; color: #d6dbe0; }
+  .device-midi-empty { color: var(--skin-dim, #7d8894); font-size: 12px; }
+  .device-midi-row { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 12px; color: var(--skin-text, #d6dbe0); }
 
   .project-panel {
     display: flex;
@@ -2749,16 +2891,16 @@
     gap: 8px;
     margin: 8px 14px 0;
     padding: 10px;
-    border: 1px solid #3b4652;
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 6px;
-    background: #171a1d;
+    background: var(--skin-card, #171a1d);
   }
   .project-fields { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-  .project-field { display: flex; flex-direction: column; gap: 5px; color: #aab4bd; font-size: 12px; }
+  .project-field { display: flex; flex-direction: column; gap: 5px; color: var(--skin-label, #aab4bd); font-size: 12px; }
   .project-field input { width: 180px; }
   .project-target { display: flex; align-items: center; gap: 6px; padding-bottom: 2px; }
-  .project-appid { color: #96a2ad; font-size: 12px; }
-  .project-note { margin: 0; color: #96a2ad; font-size: 12px; line-height: 1.45; max-width: 60em; }
+  .project-appid { color: var(--skin-label, #96a2ad); font-size: 12px; }
+  .project-note { margin: 0; color: var(--skin-label, #96a2ad); font-size: 12px; line-height: 1.45; max-width: 60em; }
   .project-build-log {
     margin: 0;
     padding: 8px;
@@ -2843,29 +2985,29 @@
   }
   .dock-grip::after { content: ''; width: 44px; height: 3px; border-radius: 2px; background: var(--host-line-strong, #526170); }
   .dock-grip:hover { background: #24313d; }
-  .dock-grip:hover::after { background: #5b9bd5; }
+  .dock-grip:hover::after { background: var(--skin-primary, #5b9bd5); }
   .dock-tabs {
     display: flex;
     align-items: center;
     gap: 4px;
     padding: 4px 14px;
-    border-bottom: 1px solid #2c343d;
+    border-bottom: 1px solid var(--skin-grid, #2c343d);
   }
   .dock-tab {
     background: none;
     border: 1px solid transparent;
     border-radius: 4px 4px 0 0;
-    color: #9aa5b1;
+    color: var(--skin-label, #9aa5b1);
     padding: 3px 10px;
     font-size: 12px;
     cursor: pointer;
   }
-  .dock-tab:hover { color: #d6dbe0; }
-  .dock-tab.on { color: #fff; background: #24313d; border-color: #5b9bd5; }
+  .dock-tab:hover { color: var(--skin-text, #d6dbe0); }
+  .dock-tab.on { color: #fff; background: #24313d; border-color: var(--skin-primary, #5b9bd5); }
   .dock-subject {
     flex: 1;
     text-align: right;
-    color: #96a2ad;
+    color: var(--skin-label, #96a2ad);
     font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2911,9 +3053,9 @@
     min-width: 0;
     min-height: 0;
     overflow-y: auto;
-    border: 1px solid #3b4652;
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 6px;
-    background: #171a1d;
+    background: var(--skin-card, #171a1d);
     padding: 10px;
   }
   /* The native editor can leave Hostage exactly half a desktop window. Name the rack's
@@ -2935,7 +3077,7 @@
     max-width: 260px;
   }
 
-  .empty-hint { color: #96a2ad; padding: 12px 4px; }
+  .empty-hint { color: var(--skin-label, #96a2ad); padding: 12px 4px; }
 
   .part {
     position: relative;
@@ -2943,7 +3085,7 @@
     flex-direction: row;
     align-items: stretch;
     gap: 10px;
-    border: 1px solid #2c343d;
+    border: 1px solid var(--skin-grid, #2c343d);
     border-radius: 5px;
     padding: 8px;
     background: #1c2126;
@@ -2972,8 +3114,8 @@
   .mini { display: inline-flex; align-items: center; gap: 4px; }
   /* The part's range, as a button: it says where the part plays and opens the keyboard to
      change it, which is the same thing said twice in the right order. */
-  .range-button { font-variant-numeric: tabular-nums; min-width: 64px; border-left: 4px solid var(--part-color, #3b4652); }
-  .mini-label { font-size: 11px; color: #aab4bd; letter-spacing: 0.3px; }
+  .range-button { font-variant-numeric: tabular-nums; min-width: 64px; border-left: 4px solid var(--part-color, var(--skin-gridS, #3b4652)); }
+  .mini-label { font-size: 11px; color: var(--skin-label, #aab4bd); letter-spacing: 0.3px; }
 
   .part-main {
     flex: 1;
@@ -3028,8 +3170,8 @@
   .preset-walk { flex: 0 1 220px; min-width: 150px; display: inline-flex; align-items: center; gap: 3px; }
   .preset-walk .ghost { flex: none; padding: 0 8px; font-size: 16px; line-height: 1; }
   .preset-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-                 font-size: 12px; color: #aab4bd; }
-  .part-vendor { color: #96a2ad; font-size: 12px; }
+                 font-size: 12px; color: var(--skin-label, #aab4bd); }
+  .part-vendor { color: var(--skin-label, #96a2ad); font-size: 12px; }
 
   .part-controls { flex: 1; min-width: 290px; display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
 
@@ -3039,20 +3181,20 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    border: 1px solid #2c343d;
+    border: 1px solid var(--skin-grid, #2c343d);
     border-radius: 5px;
     padding: 6px 8px;
     background: #1c2126;
   }
   .instrument-id { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .instrument-name { font-weight: 600; }
-  .instrument-vendor { color: #96a2ad; font-size: 12px; }
+  .instrument-vendor { color: var(--skin-label, #96a2ad); font-size: 12px; }
 
   .scan-paths {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    border-top: 1px solid #2c343d;
+    border-top: 1px solid var(--skin-grid, #2c343d);
     padding-top: 8px;
   }
   .scan-path-add { display: flex; gap: 6px; }
@@ -3062,17 +3204,17 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    color: #9aa5b1;
+    color: var(--skin-label, #9aa5b1);
     font-size: 12px;
     overflow-wrap: anywhere;
   }
-  .dim { color: #96a2ad; font-size: 12px; }
+  .dim { color: var(--skin-label, #96a2ad); font-size: 12px; }
 
   .param-view {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    border-top: 1px solid #2c343d;
+    border-top: 1px solid var(--skin-grid, #2c343d);
     padding-top: 8px;
     min-height: 0;
   }
@@ -3092,7 +3234,7 @@
                  border: 1px solid #5a4020; border-radius: 9px; padding: 1px 6px; white-space: nowrap; }
   .param-group { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
                  background: #161e27; border: 1px solid #232c36; border-radius: 4px;
-                 color: #aab4bd; font-size: 12px; font-weight: 600; padding: 4px 8px;
+                 color: var(--skin-label, #aab4bd); font-size: 12px; font-weight: 600; padding: 4px 8px;
                  cursor: pointer; }
   .param-row { display: flex; align-items: center; gap: 8px; }
   .param-pin { flex: none; padding: 0 3px; color: #6d7883; font-size: 12px; line-height: 16px; }
@@ -3101,43 +3243,43 @@
      of the same list — a rule under each, and a heading small enough not to compete with the
      group headings below. */
   .param-shortlist { display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px;
-                     margin-bottom: 4px; border-bottom: 1px solid #2c343d; }
-  .param-shortlist-head { color: #96a2ad; font-size: 11px; text-transform: uppercase;
+                     margin-bottom: 4px; border-bottom: 1px solid var(--skin-grid, #2c343d); }
+  .param-shortlist-head { color: var(--skin-label, #96a2ad); font-size: 11px; text-transform: uppercase;
                           letter-spacing: 0.06em; }
   .param-segments { display: inline-flex; gap: 2px; flex: 1; min-width: 0; }
   .param-segments button { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
                            white-space: nowrap; font-size: 11px; padding: 3px 5px;
-                           background: #1c2630; color: #aab4bd; border: 1px solid #2c3742;
+                           background: #1c2630; color: var(--skin-label, #aab4bd); border: 1px solid #2c3742;
                            border-radius: 3px; cursor: pointer; }
   .param-segments button.on { background: #2c6ca8; color: #fff; border-color: #2c6ca8; }
   .param-stepper { display: inline-flex; gap: 2px; }
-  .param-stepper button { font-size: 12px; padding: 0 8px; background: #1c2630; color: #9aa5b1;
+  .param-stepper button { font-size: 12px; padding: 0 8px; background: #1c2630; color: var(--skin-label, #9aa5b1);
                           border: 1px solid #2c3742; border-radius: 3px; cursor: pointer; }
   .param-stepper button:disabled { opacity: 0.35; cursor: default; }
-  .param-group-arrow { color: #66707b; }
-  .param-group-count { margin-left: auto; color: #66707b; font-weight: 400; }
+  .param-group-arrow { color: var(--skin-dim, #66707b); }
+  .param-group-count { margin-left: auto; color: var(--skin-dim, #66707b); font-weight: 400; }
   .param-row.assigned .param-name { color: #7fb4e0; }
-  .quick-learn.armed { color: #d9a13c; border-color: #d9a13c;
+  .quick-learn.armed { color: var(--skin-warn, #d9a13c); border-color: var(--skin-warn, #d9a13c);
                        animation: midi-learn-pulse 1s ease-in-out infinite; }
   .param-value { cursor: text; }
-  .param-edit { width: 90px; font-size: 11px; background: #10161c; color: #d6dbe0;
+  .param-edit { width: 90px; font-size: 11px; background: #10161c; color: var(--skin-text, #d6dbe0);
                 border: 1px solid #3d81c4; border-radius: 3px; padding: 1px 4px; }
   .param-name { flex: 0 0 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-  .param-value { background: none; border: 0; padding: 0; font: inherit; cursor: text; flex: 0 0 92px; text-align: right; color: #aab4bd; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .param-value { background: none; border: 0; padding: 0; font: inherit; cursor: text; flex: 0 0 92px; text-align: right; color: var(--skin-label, #aab4bd); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .param-diag { color: #8795a0; font-size: 11px; margin: -2px 0 0 138px; }
 
   .transport { display: flex; align-items: center; gap: 4px; }
   .transport-action { min-width: 26px; padding: 2px 5px; }
   .transport-action:disabled { opacity: 0.35; cursor: default; }
   .beat-dots { display: inline-flex; gap: 3px; align-items: center; }
-  .beat-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--host-line, #3b4652); display: block; }
+  .beat-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--host-line, var(--skin-gridS, #3b4652)); display: block; }
   .beat-dots i.on { background: #ff9408; box-shadow: 0 0 5px #ff9408; }
   .transport-action.tap { min-width: 34px; font-size: 11px; }
-  .ts-slash { color: #7d8894; }
+  .ts-slash { color: var(--skin-dim, #7d8894); }
   .transport-position {
     min-width: 44px;
     text-align: center;
-    color: #9aa5b1;
+    color: var(--skin-label, #9aa5b1);
     font-variant-numeric: tabular-nums;
   }
   button.toggle.warn { color: #e4b3b3; border-color: #7a4a4a; }
@@ -3145,7 +3287,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    border-top: 1px solid #2c343d;
+    border-top: 1px solid var(--skin-grid, #2c343d);
     padding-top: 8px;
   }
   .send-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
@@ -3173,13 +3315,13 @@
     gap: 6px;
     margin-top: 8px;
     padding-top: 8px;
-    border-top: 1px solid #2c343d;
+    border-top: 1px solid var(--skin-grid, #2c343d);
   }
   .hw-recall-head { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
   .hw-patch-name { color: #d8e0e8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hw-patch-size, .hw-patch-none { color: #7d8894; font-size: 11px; }
+  .hw-patch-size, .hw-patch-none { color: var(--skin-dim, #7d8894); font-size: 11px; }
   .hw-recall-row, .hw-capturing { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
-  .hw-policy { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 11px; color: #9aa5b1; }
+  .hw-policy { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 11px; color: var(--skin-label, #9aa5b1); }
   /* The armed state has to read as armed from across a room: this is the moment somebody is
      standing at the synth pressing its own Send button, not looking at the screen. */
   .hw-capturing {
@@ -3192,17 +3334,17 @@
      whole dock, which reads as a place to write a paragraph. */
   .hw-capturing input[type='text'] { flex: 1; min-width: 90px; max-width: 220px; }
   .hw-listen { color: #9fd0e4; }
-  .hw-heard { color: #7d8894; font-size: 11px; }
+  .hw-heard { color: var(--skin-dim, #7d8894); font-size: 11px; }
   .hw-sending { font-size: 11px; color: #9fd0e4; }
   .hw-compare-row { display: flex; align-items: center; gap: 6px; font-size: 12px; }
   .hw-compare-row label { display: flex; align-items: center; gap: 6px; }
-  .hw-compare { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid #2c343d; border-radius: 4px; background: #14191e; font-size: 12px; }
+  .hw-compare { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--skin-grid, #2c343d); border-radius: 4px; background: #14191e; font-size: 12px; }
   .hw-compare-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .hw-compare-head .ghost { margin-left: auto; }
   /* Offsets read as a table without being one: fixed-width pairs that wrap. */
   .hw-compare-list { display: flex; flex-wrap: wrap; gap: 4px 12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; }
   .hw-diff { display: inline-flex; gap: 8px; }
-  .hw-diff-where { color: #7d8894; min-width: 80px; }
+  .hw-diff-where { color: var(--skin-dim, #7d8894); min-width: 80px; }
   .hw-diff-bytes { color: #d8e0e8; }
   /* Inset like the error and save notices beside it, which it ran edge to edge between. */
   .patch-prompt {
@@ -3229,14 +3371,14 @@
     background: none;
     cursor: pointer;
   }
-  .tile-button:hover { outline: 1px solid #5b9bd5; outline-offset: 1px; }
+  .tile-button:hover { outline: 1px solid var(--skin-primary, #5b9bd5); outline-offset: 1px; }
   .tile-revert { flex: none; padding: 0 3px; font-size: 12px; line-height: 16px; }
 
   .fx-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
   /* The insertion line is drawn on the row the pointer is over, on the side it will land —
      an inset shadow rather than a real element, so the rows never shift while you aim. */
-  .fx-row.drop-before { box-shadow: inset 0 2px 0 0 #5b9bd5; }
-  .fx-row.drop-after  { box-shadow: inset 0 -2px 0 0 #5b9bd5; }
+  .fx-row.drop-before { box-shadow: inset 0 2px 0 0 var(--skin-primary, #5b9bd5); }
+  .fx-row.drop-after  { box-shadow: inset 0 -2px 0 0 var(--skin-primary, #5b9bd5); }
   .fx-row.lifted { opacity: 0.45; }
   .fx-grip {
     flex: none;
@@ -3247,7 +3389,7 @@
     line-height: 1;
     user-select: none;
   }
-  .fx-grip:hover { color: #d6dbe0; }
+  .fx-grip:hover { color: var(--skin-text, #d6dbe0); }
   .fx-row .ghost { flex: none; padding: 2px 6px; font-size: 11px; line-height: 18px; }
   /* Running is green, bypassed is red. Struck-through text said "deleted" — the one state
      this row can never be in — and it took reading the Byp button to find out otherwise. */
@@ -3256,7 +3398,7 @@
   .fx-row.bypassed .fx-name { color: #d68a8a; }
   .fx-row.unresolved .fx-name { color: #d6a3a3; font-style: italic; }
   .macro-row { display: flex; align-items: center; gap: 8px; }
-  .macro-row.on .macro-name { color: #d6dbe0; border-color: #5b9bd5; }
+  .macro-row.on .macro-name { color: var(--skin-text, #d6dbe0); border-color: var(--skin-primary, #5b9bd5); }
   .macro-name { box-sizing: border-box; flex: 0 0 112px; min-width: 0; font-size: 12px; }
   .macro-value { font: 600 12px var(--host-font-mono, monospace); color: var(--host-text-soft); min-width: 38px; }
   /* One target a row: its name, the band it drives, remove. */
@@ -3265,11 +3407,11 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    border: 1px solid #3b4652;
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 3px;
     padding: 3px 6px;
     font-size: 11px;
-    color: #9aa5b1;
+    color: var(--skin-label, #9aa5b1);
   }
   .macro-target-name { flex: 0 0 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .macro-target.unresolved { color: #d6a3a3; border-color: #7a4a4a; }

@@ -679,6 +679,13 @@ void IsolatedPluginProxy::terminateWorker() noexcept
     }
 }
 
+double IsolatedPluginProxy::workerLoadPercent() const noexcept
+{
+    if (connection == nullptr || connection->mapping == nullptr || ! workerIsRunning()) return -1.0;
+    const auto value = connection->mapping->dataPlane().getHeader()->processorLoad.load (std::memory_order_relaxed);
+    return value == 0 ? -1.0 : (value - 1) * 0.1;
+}
+
 bool IsolatedPluginProxy::workerIsRunning() const noexcept
 {
     return ! controlFailed.load (std::memory_order_acquire)

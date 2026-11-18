@@ -6,10 +6,10 @@ Working baseline: Ubuntu preview 46, Git revision `37e60168`. Build and test thr
 | --- | --- | --- |
 | 1 | Rack history, processor loads and editor visits | In progress |
 | 2 | Command catalogue and shared screen colours | Shared Stage Lock list integrated |
-| 3 | Rack drag/drop, multi-part editing and note diagnostics | Rack row drops, grip, selection, MIDI diagnoses and dock pin implemented |
-| 4 | Chain, Layers and Controller workspaces | Pending |
+| 3 | Rack drag/drop, multi-part editing and note diagnostics | Keyboard splits and layers, row insertion, duplication, chain transfers, file drops, multi-part effects, cost, gain matching, MIDI diagnoses and dock pin implemented; integration checks in progress |
+| 4 | Chain, Layers and Controller workspaces | Combined Chain dock and five additional arp walks implemented; motion controls started |
 | 5 | Palette, learn-by-moving workflows and sound discovery | Initial Ctrl+K palette integrated |
-| 6 | Skins, custom pages and command sequences | Pending |
+| 6 | Skins, custom pages and command sequences | Appearance drawer, program and Stage selectors and shared controller palettes implemented; full theme coverage and authoring remain |
 | 7 | Audio/MIDI configuration, monitoring and recovery | Device setup and MIDI preference restore implemented |
 | 8 | Live input parts, output routing and effects | Pending |
 | 9 | Shows, backing files, rehearsal and practice | Pending |
@@ -19,6 +19,7 @@ Working baseline: Ubuntu preview 46, Git revision `37e60168`. Build and test thr
 ## Decisions for the owner
 
 - Custom page destination: the design leaves open whether an authored page appears on the controller, on the computer, or both. Keep the target bindings independent of that decision.
+- Split edge case: when a proposed split would take every key from an existing part, the preview refuses that drop and offers a layer. Decide later whether a fully covered part should instead become inactive.
 - Final platform validation requires the matching operating system and audio devices. Record each build and hardware observation separately.
 
 ## Verification
@@ -30,3 +31,6 @@ The complete service suite after the instrument history changes reproduced exact
 The full native suite including effect-preset insertion undo/redo again matched the 27 baseline assertions. The focused multi-part test verifies both zones change and are restored together. The real Chromium workspace check passes, including Ctrl+K, command recall and header widths. Rack row static checks pass except for an existing stylesheet thumb-width assertion (the stylesheet is unchanged).
 
 Audio & MIDI now exposes driver, output, supported rate and buffer, and a separate input when the driver supports one. Standalone audio preferences live in the local data directory. Buffer duration is shown in milliseconds. Round-trip measurement and connection mapping remain open. Physical audio confirmation is reserved for the combined install.
+
+
+The native tests confirm that a split returns the original zones in one Undo, that duplicate parts have independent processors, that a moved insert retains its processor, and that invalid SysEx preserves the original patch. The performance-engine tests compare all five new arpeggiator walks against emitted MIDI note sequences. The workspace browser check exercises the combined Chain dock. Physical timing, new theme colours and OS drop gestures still need verification with the combined installer.

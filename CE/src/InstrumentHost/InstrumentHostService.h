@@ -1123,6 +1123,8 @@ private:
     };
     juce::String partHistorySnapshot(const juce::String& partId, bool newPart);
     juce::String effectHistorySnapshot (const juce::String& effectId, bool newSlot);
+    bool validRackPlacement (const juce::var& plan, const juce::String& targetId = {}) const;
+    void applyRackPlacement (const juce::String& targetId, const juce::var& plan);
     void recordPartHistory(juce::String snapshot, const juce::String& label);
     void requestInstrument (const juce::String& partId, const juce::String& ceId,
                             std::function<void (juce::AudioProcessor&)> afterCommit = {},
@@ -1755,7 +1757,7 @@ private:
     // it doing.
     bool surfaceBrowsing = false;
     static constexpr int numControlSkins = 15; // Classic plus live_skin_names.json entries 1–14
-    int surfaceSkin = 0;
+    int surfaceSkin = 6; // Midnight on first launch. Existing rigs restore their saved skin ID.
     bool surfaceSoundcheckPage = false;
     bool surfaceLayersPage = false;
     bool surfaceDiscoverPage = false;
@@ -2060,6 +2062,7 @@ private:
     bool openShow (const juce::File& file, const juce::String& fileName, bool builtIn);
     bool openFirstBuiltInShow();
     void importShow (const juce::File& source);
+    void importShowDocument (const juce::String& document, const juce::String& sourceName);
     void refreshShowList();
     void loadShowState();
     void saveShowState() const;
