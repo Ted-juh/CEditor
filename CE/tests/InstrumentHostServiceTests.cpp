@@ -14494,8 +14494,53 @@ void testLearnMacroByMoving()
     check(rack.getPerformance().pages.size()==pageCount,"a repeated or stale choice cannot leave a partial page");
 }
 
+void testSongRigFromSound()
+{
+    const auto dir = freshDataDir("song-rig-from-sound");
+    seedCatalog(dir);
+    Harness h(dir);
+    h.cmd("getState");
+    h.cmd("addPart");
+    const auto part = h.firstPartId();
+    h.cmd("loadInstrument",{{"partId",part},{"ceId","VST3-good-synth"}});
+    auto* playing = h.lastStub;
+    playing->patch = 47;
+    h.cmd("saveUserPreset",{{"partId",part},{"name","Lead copy"}});
+    h.cmd("getLibrary");
+    juce::String sound;
+    const auto rows = h.emits.last("instrumentHostLibrary")->getProperty("records",{});
+    for (const auto& row : *rows.getArray())
+        if (row["name"].toString()=="Lead copy") sound=row["recordId"].toString();
+    playing->patch=14;
+    h.cmd("addPart");
+    const auto second = h.service->getRackHost().getPerformance().parts.getLast().partId;
+    h.cmd("loadInstrument",{{"partId",second},{"ceId","VST3-good-synth"}});
+    h.lastStub->patch = 83;
+    h.cmd("focusPart",{{"partId",part}});
+    h.cmd("addSetlistItem",{{"name","Outro"}});
+    const auto song = [&] { return (*h.emits.lastState())["performance"]["setlist"]["items"][0]; };
+    const auto id=song()["itemId"].toString();
+    h.cmd("makeSongRigFromSound",{{"partId",part},{"itemId",id},{"recordId",sound}});
+    const auto saved=song()["rackRecordId"].toString();
+    check(saved.isNotEmpty() && playing->patch==14,"making the song rig leaves the working patch playing");
+    h.cmd("undoHostEdit");
+    check(song()["rackRecordId"].toString().isEmpty(),"a single undo clears the song rig assignment");
+    h.deferCallbacks = true;
+    h.cmd("makeSongRigFromSound",{{"partId",part},{"itemId",id},{"recordId",sound}});
+    h.cmd("setSetlistItem",{{"itemId",id},{"rackRecordId",saved}});
+    if (!h.deferred.empty()) h.deferred.back()(std::make_unique<StubSynthProcessor>(),{});
+    check(song()["rackRecordId"].toString()==saved,"a late preset load keeps the newer song assignment");
+    h.deferCallbacks = false;
+    h.cmd("loadLibraryRecord",{{"recordId",saved}});
+    auto* recalled=dynamic_cast<StubSynthProcessor*>(h.service->getRackHost().getInstrument(part));
+    check(recalled && recalled->patch==47,"the captured song rig recalls the dropped preset");
+    auto* secondRecalled=dynamic_cast<StubSynthProcessor*>(h.service->getRackHost().getInstrument(second));
+    check(secondRecalled && secondRecalled->patch==83,"the song rig recalls the other instance with its own patch");
+}
+
 void testBuildEditHistory()
 {
+    testSongRigFromSound();
     testLearnMacroByMoving();
     std::cout << "\nBuild edit history" << std::endl;
     {
@@ -14654,6 +14699,7 @@ void testBuildEditHistory()
     h.cmd("markPartSound", {{"partId",part}});
     if (edited) edited->cutoff->setValueNotifyingHost(.64f);
     h.cmd("holdPartSound", {{"partId",part},{"held",true}});
+    h.cmd("pollPluginFolders");
     check(edited && std::abs(edited->cutoff->get()-.37f)<.001f
           && h.emits.lastState()->getProperty("heldSoundDifferences",{}).size()>0,
           "holding the explicit mark recalls cutoff and names the change");

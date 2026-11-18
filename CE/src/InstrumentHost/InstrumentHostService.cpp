@@ -647,6 +647,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     const auto cmd = payload.getProperty ("cmd", {}).toString();
     const auto outermostCommand = ! handlingCommand;
     const juce::ScopedValueSetter<bool> handlingScope (handlingCommand, true);
+    // Background filesystem observation must never release a held comparison or record a performance action.
+    if (cmd == "pollPluginFolders")
+    {
+        if (!stageLocked) pollPluginFolders();
+        return;
+    }
     if (cmd == "markPartSound" || cmd == "holdPartSound")
     {
         handleSoundMark(cmd, payload);
@@ -683,6 +689,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (macroLearning) finishMacroLearn(false, {});
             rangeCapture = {};
             stageLocked = true;
+            pendingSongRigs.clear();
             stageUnlockStartedMs = 0.0;
             // The stage screen is the whole window: a docked editor left open in Build would
             // take half of it, and opening one is a Build action. Floating windows stay put.
@@ -815,7 +822,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         && editHistory.expectedModel != beforeModel)
         editHistory.clear();
     juce::String group;
-    if (label.isNotEmpty() && cmd.startsWith ("set") && ! cmd.startsWith ("setStep") && cmd != "setSceneClip")
+    if (label.isNotEmpty() && cmd.startsWith ("set") && ! cmd.startsWith ("setStep") && cmd != "setSceneClip"
+        && !(bool) payload.getProperty("discreteAssignment", false))
     {
         group = cmd;
         if (const auto* object = payload.getDynamicObject())
@@ -1088,11 +1096,6 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
-    if (cmd == "pollPluginFolders")
-    {
-        pollPluginFolders();
-        return;
-    }
     if (cmd == "dismissPluginNotice")
     {
         noticedModules.clear();
@@ -6494,6 +6497,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             for (int i = 0; i < setlist.items.size(); ++i)
                 if (setlist.items.getReference (i).itemId == currentId) setlist.currentIndex = i;
         };
+        if (cmd == "removeSetlistItem" || (cmd == "setSetlistItem" && payload.hasProperty("rackRecordId")))
+            pendingSongRigs.erase(itemId);
         if (cmd == "removeSetlistItem")
         {
             if (arrangementPlaying && setlist.items.getReference (index).itemId == currentId)
@@ -8375,16 +8380,18 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "makeSongRigFromSound")
+    {
+        if (requireFeature(licensing::Feature::scenesAndSetlists))
+            makeSongRigFromSound(payload["itemId"].toString(),payload["partId"].toString(),payload["recordId"].toString());
+        return;
+    }
+
     if (cmd == "saveRackToLibrary")
     {
         ensureLibrary();
-        LibraryRecord record;
-        record.type = "rack";
-        record.sourceType = "rackCapture";
-        record.name = payload.getProperty ("name", {}).toString().trim();
-        if (record.name.isEmpty())
-            record.name = rack.getPerformance().name.isNotEmpty() ? rack.getPerformance().name
-                                                                  : juce::String ("Rack capture");
+        auto name = payload["name"].toString().trim();
+        if (name.isEmpty()) name = rack.getPerformance().name.isNotEmpty() ? rack.getPerformance().name : juce::String("Rack capture");
         juce::String captureError;
         const auto captured = rack.captureState (&captureError);
         if (captureError.isNotEmpty())
@@ -8392,31 +8399,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             emitError ("Rack was not saved: " + captureError);
             return;
         }
-        record.rackManifestJson = juce::JSON::toString (captured.toVar());
-        record.fingerprint = juce::String::toHexString (record.rackManifestJson.hashCode64());
-
-        // What each part sounded like, harvested from the library record it was playing. This
-        // is the whole of what makes a substitute possible later: a rack that knows only which
-        // plug-in it wanted can do nothing when that plug-in is gone.
-        for (const auto& part : rack.getPerformance().parts)
-        {
-            if (part.pluginCeId.isEmpty())
-                continue;
-
-            CapturedPart captured;
-            captured.partId = part.partId;
-            captured.pluginCeId = part.pluginCeId;
-            captured.pluginName = part.pluginName;
-            if (const auto* source = library.find (part.lastPresetRecordId); source != nullptr)
-            {
-                captured.presetName = source->name;
-                captured.sonic = source->sonic;
-            }
-            record.parts.add (std::move (captured));
-        }
-
-        if (saveCapturedLibraryRecord (std::move (record)).isEmpty())
-            return;
+        if (saveRackCapture(captured,name).isEmpty()) return;
         emitLibrary (libraryView);
         return;
     }
@@ -9311,6 +9294,7 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
     if (macroLearning) finishMacroLearn(false, {});
     rangeCapture = {};
     pageTouches.clear();
+    pendingSongRigs.clear();
     practiceSession.stop();
     practiceListening = false;
     editorVisits.clear();
@@ -14263,6 +14247,134 @@ bool InstrumentHostService::saveCatalog()
                  : "Could not save the plug-in catalogue to \""
                      + catalogFile().getFullPathName() + "\".");
     return false;
+}
+
+juce::String InstrumentHostService::saveRackCapture(const Performance& captured,const juce::String& name)
+{
+    LibraryRecord record;
+    record.type = "rack";
+    record.sourceType = "rackCapture";
+    record.name = name;
+    record.rackManifestJson = juce::JSON::toString (captured.toVar());
+    record.fingerprint = juce::String::toHexString (record.rackManifestJson.hashCode64());
+
+    // What each part sounded like, harvested from the library record it was playing. This
+    // is the whole of what makes a substitute possible later: a rack that knows only which
+    // plug-in it wanted can do nothing when that plug-in is gone.
+    for (const auto& part : captured.parts)
+    {
+        if (part.pluginCeId.isEmpty())
+            continue;
+
+        CapturedPart description;
+        description.partId = part.partId;
+        description.pluginCeId = part.pluginCeId;
+        description.pluginName = part.pluginName;
+        if (const auto* source = library.find (part.lastPresetRecordId); source != nullptr)
+        {
+            description.presetName = source->name;
+            description.sonic = source->sonic;
+        }
+        record.parts.add (std::move (description));
+    }
+
+    return saveCapturedLibraryRecord(std::move(record));
+}
+
+void InstrumentHostService::makeSongRigFromSound(const juce::String& itemId,const juce::String& partId,
+                                                 const juce::String& recordId)
+{
+    ensureLibrary();
+    const auto& model = rack.getPerformance();
+    const auto* part = model.findPart(partId);
+    const auto* sound = library.find(recordId);
+    const auto& songs = model.setlist.items;
+    const auto song = std::find_if(songs.begin(),songs.end(),[&](const auto& item){ return item.itemId == itemId; });
+    if (song == songs.end() || !part || part->hardware || part->liveInput || !sound || sound->type != "preset"
+        || !options.instantiate || !recordUnavailableReason(*sound).isEmpty())
+    {
+        emitError("Choose an available instrument sound, an instrument part and a song.");
+        return;
+    }
+    PluginClassRecord plugin;
+    juce::String modulePath;
+    {
+        const std::scoped_lock lock(catalogLock);
+        const ModuleRecord* module = nullptr;
+        if (const auto* found = findClass(sound->targetCeId,&module); found && found->isInstrument && module)
+        {
+            plugin = *found;
+            modulePath = module->path;
+        }
+    }
+    if (modulePath.isEmpty() || safeModeRefusal(modulePath).isNotEmpty())
+    {
+        emitError("The sound's instrument is unavailable for this rig.");
+        return;
+    }
+    juce::String error;
+    auto captured = rack.captureState(&error);
+    if (error.isNotEmpty()) { emitError(error); return; }
+    const auto serial = ++songRigSerial;
+    pendingSongRigs[itemId] = serial;
+    options.instantiate(plugin.descriptionXml,options.sampleRate,options.blockSize,
+        [this,token=alive,serial,itemId,partId,prior=song->rackRecordId,title=song->name+" · "+sound->name,
+         sound=*sound,plugin,modulePath,captured=std::move(captured)]
+        (std::unique_ptr<juce::AudioProcessor> processor,const juce::String& failure) mutable
+        {
+            if (!token->load()) return;
+            const auto pending = pendingSongRigs.find(itemId);
+            if (pending == pendingSongRigs.end() || pending->second != serial) return;
+            pendingSongRigs.erase(pending);
+            if (stageLocked) return;
+            const auto& items = rack.getPerformance().setlist.items;
+            const auto target = std::find_if(items.begin(),items.end(),[&](const auto& item){ return item.itemId==itemId; });
+            if (target == items.end() || target->rackRecordId != prior) return;
+            if (!processor) { emitError("Could not prepare the song rig. "+failure); return; }
+            juce::MemoryBlock blob;
+            try
+            {
+                processor->prepareToPlay(options.sampleRate,options.blockSize);
+                if (const auto message = applyRecordState(*processor,sound); message.isNotEmpty()) { emitError(message); return; }
+                if (auto* worker = dynamic_cast<PluginWorkerBoundary*>(processor.get()))
+                {
+                    juce::String reason;
+                    if (!worker->readFreshState(blob,reason)) { emitError("Could not capture the song sound. "+reason); return; }
+                }
+                else processor->getStateInformation(blob);
+            }
+            catch (...) { emitError("The plug-in failed while preparing the song rig."); return; }
+            if (blob.isEmpty())
+            {
+                emitError("The plug-in did not return a restorable preset for this song.");
+                return;
+            }
+            auto* dest = captured.findPart(partId);
+            dest->pluginCeId = plugin.ceId;
+            dest->pluginName = plugin.name;
+            dest->pluginVendor = plugin.vendor;
+            dest->pluginModulePath = modulePath;
+            dest->lastPresetName = sound.name;
+            dest->lastPresetRecordId = sound.recordId;
+            dest->morphRecordIdA.clear(); dest->morphRecordIdB.clear();
+            dest->morphNameA.clear(); dest->morphNameB.clear(); dest->morphAmount = 0;
+            dest->stateBlobBase64 = juce::Base64::toBase64(blob.getData(),blob.getSize());
+            dest->stateBlobHash = SessionRecovery::hashState(dest->stateBlobBase64);
+            const auto id = saveRackCapture(captured,title);
+            if (id.isEmpty()) return;
+            auto* assign = new juce::DynamicObject();
+            assign->setProperty("cmd","setSetlistItem");
+            assign->setProperty("itemId",itemId);
+            assign->setProperty("rackRecordId",id);
+            assign->setProperty("discreteAssignment",true);
+            // The factory may complete inline or on a later message-loop turn. Give the
+            // actual assignment its own undo boundary in both cases.
+            const juce::ScopedValueSetter<bool> commitScope(handlingCommand,false);
+            handleCommand(juce::var(assign));
+            LibraryQuery racks;
+            racks.type = "rack";
+            emitLibrary(racks,"setlist");
+        });
 }
 
 juce::String InstrumentHostService::saveCapturedLibraryRecord (LibraryRecord record)

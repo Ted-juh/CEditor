@@ -6,7 +6,7 @@
    * things done to the whole set before the show, so they sit together at the bottom.
    */
   import {
-    hostState, addSetlistItem, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
+    hostState, makeSongRigFromSound, setSceneOptions, addSetlistItem, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
     setlistGo, checkSetlistSoundcheck, startSoundcheck, finishSoundcheck,
     addArrangementItem, removeArrangementItem, setArrangementItem, moveArrangementItem,
     setArrangementOptions, startArrangement, stopArrangement,
@@ -15,6 +15,8 @@
   import { parseSongLength } from '../../utils/stageScreen.js';
   import ScrubValue from '../../components/controls/ScrubValue.svelte';
   import Segmented from '../../components/controls/Segmented.svelte';
+  import { hostPartLabel } from "../../utils/hostTargetContext.js";
+  import AssignmentLibrary from "./AssignmentLibrary.svelte";
   import ControllerPagePick from './ControllerPagePick.svelte';
   import PropertyToggle from '../../properties/PropertyToggle.svelte';
   import HostConfirmButton from '../HostConfirmButton.svelte';
@@ -51,6 +53,39 @@
     if (!song) return;
     if (songIndex !== current) setlistGo(songIndex);
     if (song.sections.length > 0 && fromTop) startArrangement(0);
+  }
+
+  let assignment = $state(null);
+  let hover = $state('');
+  let rigOffer = $state(null);
+  const focusedInstrument = $derived($hostState.rack.parts.find(p=>p.partId===$hostState.rack.focusedPartId && !p.hardware && !p.liveInput));
+  const acceptsSong = $derived(assignment && (assignment.kind!=='sound' || focusedInstrument));
+  function pick(source) {
+    assignment = source;
+    hover = '';
+  }
+  function over(event,id) {
+    if (!acceptsSong) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'copy';
+    hover = id;
+  }
+  function drop(event,id,scene = false) {
+    if (!assignment || (scene && assignment.kind !== 'page')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (scene) setSceneOptions(id,{pageId:assignment.id,discreteAssignment:true});
+    else if (assignment.kind==='sound' && focusedInstrument) {
+      rigOffer = {itemId:id,song:songs.find(s=>s.itemId===id)?.name,partId:focusedInstrument.partId,
+        part:hostPartLabel(focusedInstrument,$hostState.rack.parts.indexOf(focusedInstrument)),recordId:assignment.id,sound:assignment.name};
+    }
+    else if (assignment.kind!=='sound') setSetlistItem(id,assignment.kind === 'rack' ? {rackRecordId:assignment.id,discreteAssignment:true} : {pageId:assignment.id,discreteAssignment:true});
+    pick(null);
+  }
+  function songScenes(item) {
+    const ids = new Set([item.sceneId,...item.sections.map(s => s.sceneId)]);
+    return performance.scenes.filter(s => ids.has(s.sceneId));
   }
 
   // ---- the set: drag a song by its grip to reorder, or Alt+arrows on a focused row --------
@@ -138,6 +173,14 @@
 </script>
 
 <div class="perf-body setlist-body songs-page" data-testid="perf-setlist">
+  <AssignmentLibrary onpick={pick} />
+  {#if rigOffer}
+    <div class="song-head" role="group" aria-label="Make a rig for this song">
+      <span>Make a rig for {rigOffer.song} with {rigOffer.sound} on {rigOffer.part}?</span>
+      <button type="button" onclick={()=>{makeSongRigFromSound(rigOffer.itemId,rigOffer.partId,rigOffer.recordId);rigOffer=null;}}>Make rig</button>
+      <button type="button" onclick={()=>rigOffer=null}>Cancel</button>
+    </div>
+  {/if}
   <div class="songs-grid">
     <!-- The set ---------------------------------------------------------------------------- -->
     <section class="set" aria-label="The set">
@@ -152,6 +195,9 @@
         {#each songs as item, index (item.itemId)}
           {@const preload = preloadFor(item)}
           <div class="song-row" class:picked={song?.itemId === item.itemId} class:now={current === index}
+               class:accept={!!acceptsSong} class:over={hover === item.itemId}
+               ondragover={e=>over(e,item.itemId)} ondrop={e=>drop(e,item.itemId)}
+               ondragleave={e=>{if (!e.currentTarget.contains(e.relatedTarget) && hover===item.itemId) hover='';}}
                class:dragging={songDrag?.itemId === item.itemId}
                class:drop-above={songDrag && songDrag.to === index && songDrag.from > index}
                class:drop-below={songDrag && songDrag.to === index && songDrag.from < index}
@@ -160,13 +206,24 @@
             <span class="n">{index + 1}</span>
             <span class="song-text">
               <b>{item.name}</b>
-              <small>{songSummary(item, item.sceneName)}</small>
+              <small>{hover===item.itemId ? (assignment?.kind === 'rack' ? 'Set rig to ' : assignment?.kind === 'sound' ? 'Make rig with ' : 'Set page to ') + assignment?.name : songSummary(item, item.sceneName)}</small>
             </span>
             {#if current === index}<span class="chip now" title="The song on stage now">now</span>{/if}
             {#if preload}<span class={`chip ${preload.state}`} title={preload.error}>{preload.state === 'ready' ? 'ready' : preload.state}</span>{/if}
             <span class="grip" title="Drag to move; or Alt+↑/↓" role="presentation"
                   onpointerdown={(e) => beginSongDrag(e, item, index)} onpointermove={moveSongDrag}
                   onpointerup={endSongDrag} onpointercancel={() => (songDrag = null)}>⋮⋮</span>
+            {#if assignment?.kind === 'page'}
+              <div class="scene-targets">
+                {#each songScenes(item) as scene (scene.sceneId)}
+                  {@const key = item.itemId + '/' + scene.sceneId}
+                  <span class="accept" role="group" aria-label={scene.name} class:over={hover===key}
+                    ondragover={e=>over(e,key)} ondrop={e=>drop(e,scene.sceneId,true)}>
+                    {scene.name}{hover===key ? ' · Set page to '+assignment.name : ''}
+                  </span>
+                {/each}
+              </div>
+            {/if}
           </div>
         {/each}
       </div>
@@ -340,6 +397,11 @@
 </div>
 
 <style>
+  .scene-targets { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:4px; }
+  .scene-targets:empty { display:none; }
+  .scene-targets span { padding:4px 6px; }
+  .accept { outline:1px dashed var(--host-accent); outline-offset:-1px; }
+  .song-row.over,.scene-targets .over { background:var(--host-accent-surface,#28473d); outline-style:solid; }
   .songs-page { flex-direction: column; gap: 14px; width: 100%; }
   .songs-grid { display: grid; grid-template-columns: minmax(200px, 250px) minmax(0, 1fr); gap: 14px; width: 100%; align-items: start; }
   .set, .song, .before-show { border: 1px solid var(--host-line); border-radius: var(--host-radius-panel, 8px); background: var(--host-bg-deep, #12171b); padding: 10px; min-width: 0; }

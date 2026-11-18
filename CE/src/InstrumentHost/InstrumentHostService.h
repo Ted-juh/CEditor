@@ -1260,6 +1260,10 @@ private:
         one slice still knows how long the list is. */
     void emitLibrary (const LibraryQuery& query, const juce::String& consumer = {},
                       int offset = 0, int limit = 0);
+    juce::uint64 songRigSerial = 0;
+    std::map<juce::String,juce::uint64> pendingSongRigs;
+    juce::String saveRackCapture(const Performance&,const juce::String& name);
+    void makeSongRigFromSound(const juce::String& itemId,const juce::String& partId,const juce::String& recordId);
     juce::String saveCapturedLibraryRecord (LibraryRecord record);
     void scanVstPresets();
     void scanCataloguePrograms (std::shared_ptr<juce::Array<PluginClassRecord>>, int index);

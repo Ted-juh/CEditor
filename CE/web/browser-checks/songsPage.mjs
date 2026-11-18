@@ -32,6 +32,7 @@ try {
   });
   await page.evaluate(async () => {
     const s = await import('/src/CE_Application/stores/instrumentHost.js');
+    s.addControlPage();
     for (const name of ['Pad', 'Keys', 'Full']) s.addScene(name);
   });
   await page.getByRole('button', { name: 'Performance', exact: true }).first().click();
@@ -49,6 +50,34 @@ try {
   await page.getByTestId('setlist-song-name').press('Tab');
   const songId = (await perf()).setlist.items[0].itemId;
   assert.equal((await perf()).setlist.items[0].name, 'Glass Harbour');
+
+  await songsPage.locator('.library summary').click();
+  const sources = songsPage.locator('.source');
+  const control = sources.filter({has:page.locator('small',{hasText:/^page$/})}).first();
+  await control.dragTo(page.getByTestId('song-row').first());
+  assert.ok((await perf()).setlist.items[0].pageId,'dropping a control page assigns the song');
+  const sound = sources.filter({has:page.locator('small',{hasText:/^sound$/})}).first();
+  await sound.dragTo(page.getByTestId('song-row').first());
+  const offer=songsPage.getByRole('group',{name:'Make a rig for this song'});
+  await offer.getByRole('button',{name:'Cancel'}).click();
+  assert.equal((await perf()).setlist.items[0].rackRecordId,'','cancel leaves the rig alone');
+  await sound.dragTo(page.getByTestId('song-row').first());
+  await offer.getByRole('button',{name:'Make rig'}).click();
+  assert.ok((await perf()).setlist.items[0].rackRecordId,'confirming assigns the captured rig');
+  const madeRig=(await perf()).setlist.items[0].rackRecordId;
+  const rack=sources.filter({has:page.locator('small',{hasText:/^rack$/})}).filter({hasText:'Glass Harbour'}).first();
+  await rack.dragTo(page.getByTestId('song-row').nth(1));
+  assert.equal((await perf()).setlist.items[1].rackRecordId,madeRig);
+  await songsPage.locator('.library summary').click();
+  await page.getByTestId('perf-tab-clips').click();
+  const launcher=page.getByTestId('perf-launcher');
+  await launcher.locator('.library summary').click();
+  await launcher.locator('.source').first().dragTo(launcher.getByTestId('launch-scene').nth(1));
+  const assignedScenes=(await perf()).scenes;
+  assert.equal(assignedScenes[1].pageId,(await perf()).setlist.items[0].pageId);
+  assert.equal(assignedScenes[0].pageId,'','the other scene keeps its binding');
+  await page.getByTestId('perf-tab-setlist').click();
+  await page.getByTestId('song-row').first().click();
 
   // Sections from scenes, drawn to scale.
   for (const scene of ['Pad', 'Keys', 'Full']) await page.getByTestId('song-add-section').selectOption({ label: scene });

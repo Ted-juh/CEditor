@@ -152,6 +152,9 @@ const parameterRequestsInFlight = new Set();
 const parameterRequestsPending = new Set();
 export const hostLibrary = writable(emptyHostLibrary());
 export const hostRackCaptures = writable([]);
+export const assignmentSounds = writable({query:'',records:[]});
+export const requestAssignmentSounds = query => send({cmd:'getLibrary',type:'preset',consumer:'assignments',query,limit:80});
+export const makeSongRigFromSound = (itemId,partId,recordId) => send({cmd:'makeSongRigFromSound',itemId,partId,recordId});
 export const hostPaletteSounds = writable({ query: null, records: [] });
 export const hostLibraryLoad = writable(normalizeLibraryLoad());
 
@@ -8712,6 +8715,10 @@ export function initInstrumentHostBridge() {
   onInstrumentHostMeters(receiveHostMeters);
   onInstrumentHostLibrary((payload) => {
     const normalized = normalizeHostLibrary(payload);
+    if (payload?.consumer === 'assignments') {
+      assignmentSounds.set({query:payload.query || '',records:normalized.records});
+      return;
+    }
     if (payload?.consumer === 'palette') {
       hostPaletteSounds.set({ query: payload.query || '', records: normalized.records });
       return;
@@ -9452,7 +9459,9 @@ function send(payload) {
       if (!payload.consumer) mockLibraryView = requestedView;
       const page = { offset: payload.offset, limit: payload.limit };
       const library = mockHostLibrary(requestedView, '', payload.cmd === 'getLibrary' ? page : {});
-      if (payload.consumer === 'palette')
+      if (payload.consumer === 'assignments')
+        assignmentSounds.set({query:payload.query || '',records:library.records});
+      else if (payload.consumer === 'palette')
         hostPaletteSounds.set({ query: payload.query || '', records: library.records });
       else if (payload.consumer === 'setlist')
         hostRackCaptures.set(library.records.filter((record) => record.type === 'rack'));
@@ -9801,6 +9810,20 @@ function send(payload) {
       }
       setMockSmartCollections(kept);
       hostLibrary.set(mockHostLibrary(mockLibraryView));
+      return;
+    }
+    if (payload.cmd === 'makeSongRigFromSound') {
+      const current = get(hostState);
+      const song = current.performance.setlist.items.find(s=>s.itemId===payload.itemId);
+      const part = current.rack.parts.find(p=>p.partId===payload.partId);
+      const sound = get(assignmentSounds).records.find(r=>r.recordId===payload.recordId);
+      if (!song || !part || part.hardware || part.liveInput || !sound || current.stageLocked) return;
+      send({cmd:'saveRackToLibrary',name:song.name+' · '+sound.name});
+      const saved = get(hostLibrary).records.at(-1);
+      if (saved?.type==='rack') {
+        hostRackCaptures.update(rows=>[...rows,saved]);
+        send({cmd:'setSetlistItem',itemId:song.itemId,rackRecordId:saved.recordId});
+      }
       return;
     }
     if (payload?.cmd === 'saveUserPreset' || payload?.cmd === 'saveRackToLibrary'

@@ -1,5 +1,6 @@
 <script>
   import { onDestroy, onMount } from 'svelte';
+  import AssignmentLibrary from "./performance/AssignmentLibrary.svelte";
   import SongsPage from './performance/SongsPage.svelte';
   import HostConfirmButton from './HostConfirmButton.svelte';
   /**
@@ -61,6 +62,9 @@
   // The Launcher: scenes are rows and clips columns, so what a scene starts is visible at a
   // glance. Picking a column or a row shows that clip's or scene's settings under the grid.
   let pickedClipId = $state('');
+  let assignmentPage = $state(null);
+  let hoverScene = $state('');
+  function pickAssignmentPage(page) { assignmentPage=page; hoverScene=''; }
   let pickedSceneId = $state('');
   let knownSceneCount = 0;
   const pickedClip = $derived(performance.clips.find((c) => c.clipId === pickedClipId) ?? performance.clips[0] ?? null);
@@ -1932,6 +1936,7 @@
         <button type="button" onclick={() => addScene()} data-testid="perf-add-scene"
                 title="A new scene with the rig as it is now">+ Scene from the rig</button>
       </div>
+      <AssignmentLibrary pagesOnly onpick={pickAssignmentPage} />
       {#if performance.snapshotMorph.active}
         <div class="snapshot-morph-status" data-testid="snapshot-morph-status">
           <span>Morphing to <strong>{performance.snapshotMorph.name}</strong></span>
@@ -1960,7 +1965,11 @@
           {/each}
           <span class="lg-corner lg-used">Used in</span>
           {#each performance.scenes as scene, index (scene.sceneId)}
-            <div class="lg-scene" class:picked={pickedScene?.sceneId === scene.sceneId}
+            <div class="lg-scene" role="group" aria-label={scene.name} class:accept-page={!!assignmentPage} class:drop-page={hoverScene===scene.sceneId}
+                 ondragover={e=>{if(assignmentPage){e.preventDefault();e.dataTransfer.dropEffect='copy';hoverScene=scene.sceneId;}}}
+                 ondragleave={e=>{if (!e.currentTarget.contains(e.relatedTarget)) hoverScene='';}}
+                 ondrop={e=>{if(assignmentPage){e.preventDefault();setSceneOptions(scene.sceneId,{pageId:assignmentPage.id,discreteAssignment:true});pickAssignmentPage(null);}}}
+                 class:picked={pickedScene?.sceneId === scene.sceneId}
                  class:now={performance.currentSceneId === scene.sceneId}
                  class:queued={performance.queuedSceneId === scene.sceneId} data-testid="launch-scene">
               <button type="button" class="lg-play" data-testid="launch-scene-play"
@@ -1969,7 +1978,7 @@
               <span class="lg-swatch" style={`background:${sceneColour(index)}`}></span>
               <button type="button" class="lg-name" title="Show this scene's settings below"
                       onclick={() => (pickedSceneId = scene.sceneId)}>
-                <b>{scene.name}</b>{#if scene.variationLabel}<small>variation {scene.variationLabel}</small>{/if}</button>
+                <b>{scene.name}</b>{#if hoverScene===scene.sceneId && assignmentPage}<small>Set page to {assignmentPage.name}</small>{/if}{#if scene.variationLabel}<small>variation {scene.variationLabel}</small>{/if}</button>
             </div>
             {#each performance.clips as clip (clip.clipId)}
               {@const on = scene.clipIds.includes(clip.clipId)}
@@ -2222,6 +2231,8 @@
 </div>
 
 <style>
+  .lg-scene.accept-page { outline:1px dashed var(--host-accent); outline-offset:-1px; }
+  .lg-scene.drop-page { background:var(--host-accent-surface,#28473d); outline-style:solid; }
   .perf-panel {
     display: flex;
     flex-direction: column;
