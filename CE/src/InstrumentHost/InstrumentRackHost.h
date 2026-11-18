@@ -433,6 +433,9 @@ public:
 
     // -- state --------------------------------------------------------------------------
     /** The document with every live instrument's state freshly captured into its blob. */
+    bool markPartSound(const juce::String& id);
+    bool hasPartSoundMark(const juce::String& id) const;
+    bool holdPartSoundMark(const juce::String& id, bool held);
     std::optional<juce::String> captureTargetBlob(const juce::String& id);
     Performance captureState (juce::String* freshCaptureError = nullptr);
 
@@ -465,6 +468,7 @@ private:
         MidiSendProcessor* midiSend = nullptr;                 // owned by midiSendNode
         std::map<juce::String, juce::AudioProcessorGraph::Node::Ptr> sendNodes;     // per returnId
         std::map<int, juce::AudioProcessorGraph::Node::Ptr> extraOutNodes;          // per pairIndex
+        std::optional<juce::String> markedSound, workingSound;
         int loadGeneration = 0;
     };
 

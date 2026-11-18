@@ -1208,6 +1208,11 @@ private:
     static juce::Array<ParameterReading> readParameters (juce::AudioProcessor& instrument);
 
     // -- CHANGES (surfaceChanges) --------------------------------------------------------------
+    juce::String heldSoundPart;
+    juce::Array<juce::var> heldSoundDifferences;
+    void releaseSoundMark();
+    void handleSoundMark(const juce::String& cmd, const juce::var& payload);
+
     struct ChangesTarget
     {
         juce::String key, name;

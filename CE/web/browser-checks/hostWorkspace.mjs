@@ -234,10 +234,24 @@ try {
   // the answer comes it reads the old one, which on a loaded machine is still there when read.
   await page.waitForFunction((el) => Number(el.getAttribute('aria-valuenow')) > 0.7, await cutoff.elementHandle(), { timeout: 5000 })
     .catch(() => {});
-  const moved = Number(await cutoff.getAttribute('aria-valuenow'));
-  assert.ok(moved > 0.7, `dragging the bar right raises the value (${moved})`);
+  await page.getByRole('button', {name:'Mark',exact:true}).click();
+  const markedCutoff = Number(await cutoff.getAttribute('aria-valuenow'));
   await cutoff.dblclick();
-  assert.ok(Math.abs(Number(await cutoff.getAttribute('aria-valuenow')) - 0.5) < 0.02, 'a double-click resets to the default');
+  const compare = page.getByRole('button', {name:'Hold to compare', exact:true});
+  await compare.focus();
+  await page.keyboard.down('Backquote');
+  await page.getByText('Changed since Mark', {exact:true}).waitFor();
+  assert.equal(Number(await cutoff.getAttribute('aria-valuenow')),markedCutoff);
+  await page.keyboard.up('Backquote');
+  assert.equal(Number(await cutoff.getAttribute('aria-valuenow')),0.5);
+  const compareBox = await compare.boundingBox();
+  await page.mouse.move(compareBox.x + 5, compareBox.y + 5);
+  await page.mouse.down();
+  await page.getByText('Changed since Mark', {exact:true}).waitFor();
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.mouse.up();
+  assert.equal(Number(await cutoff.getAttribute('aria-valuenow')),0.5, 'leaving the window releases a held comparison');
+  assert.ok(markedCutoff > 0.7, 'dragging the parameter bar raises cutoff before marking');
   await params.getByTestId('param-bar-value').first().click();
   assert.equal(await params.getByLabel('Type a value for Cutoff').count(), 1, 'one click on the number opens typing');
   await page.keyboard.press('Escape');

@@ -1,4 +1,6 @@
 <script>
+  import { isJuceAvailable } from '../bridge/bridge.js';
+  import SoundMark from './SoundMark.svelte';
   import ModulationSources from './ModulationSources.svelte';
   import ModulationTarget from './ModulationTarget.svelte';
   import MasterEq from './MasterEq.svelte';
@@ -486,9 +488,11 @@
   });
   // Re-request on target change AND when the returns roster changes — each return adds a
   // send address to every part's registry, and a stale list would hide it until a refocus.
+  let nativeHeldSound = $derived(isJuceAvailable() ? $hostState.heldSoundPart : '');
   let returnsStamp = $derived($hostState.rack.returns.map((r) => r.returnId).join(','));
   $effect(() => {
     returnsStamp;
+    nativeHeldSound;
     // Controller uses the same parameter store for its instrument source. Reclaim the
     // selected insert's registry when returning to Rack, and don't compete while away.
     if (buildWorkspace !== 'rack') return;
@@ -1917,7 +1921,7 @@
        rack column: the part's zone, its MIDI modules, its inserts, its routing, the
        parameter view, and the rack-wide chains. The column above is a list of parts you
        pick from; this is what you picked. Tabs, not scrolling, is the whole point. -->
-  <div class="host-dock" class:collapsed={!dockOpen} class:sounds-dock={dockTab === 'sounds'} data-testid="host-dock"
+  <div class="host-dock" class:comparing={!!$hostState.heldSoundPart} class:collapsed={!dockOpen} class:sounds-dock={dockTab === 'sounds'} data-testid="host-dock"
        style={dockOpen ? `height:${dockHeight}px` : null} aria-label="Editor dock">
     {#if dockOpen}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1944,6 +1948,9 @@
         <button type="button" class="manage-library" data-testid="sounds-manage-library"
           aria-expanded={activeUtility === 'library'} onclick={() => activeUtility = 'library'}>Manage library</button>
       {/if}
+      {#if focusedPart?.hasInstrument && !$hostState.stageLocked}
+        <SoundMark partId={focusedPart.partId} />
+      {/if}
       <button type="button" class="ghost dock-expand" data-testid="dock-expand"
               aria-label={dockExpanded ? 'Restore dock height' : 'Expand dock'} aria-pressed={dockExpanded}
               onclick={toggleDockExpanded}>{dockExpanded ? '↙' : '↗'}</button>
@@ -1952,6 +1959,14 @@
               onclick={() => (dockOpen = !dockOpen)}>{dockOpen ? '▾' : '▴'}</button>
     </div>
 
+    {#if $hostState.heldSoundPart}
+      <div class="sound-differences" role="status">
+        <strong>Changed since Mark</strong>
+        {#each $hostState.heldSoundDifferences as row (row.id)}
+          <span>{row.name} <s>{row.working}</s> {row.marked}</span>
+        {:else}<span>No parameter changes</span>{/each}
+      </div>
+    {/if}
     {#if dockOpen}
       {#if dockTab !== 'rack'}
         <div class="dock-target-context" data-testid="dock-target-context">
@@ -2466,6 +2481,10 @@
                      }}
                      ondragend={() => hostParamDrag.set({ partId: '', parameterId: '', name: '' })}>
                   <span class="param-name" title={`${parameter.name} — drag onto a knob in the Surface tab`}>{parameter.name}</span>
+                  {#if $hostState.heldSoundPart === paramTargetId}
+                    {@const change = $hostState.heldSoundDifferences.find(row => row.id === parameter.id)}
+                    {#if change}<s title="Working value">{change.working}</s>{/if}
+                  {/if}
                   {#if parameterControlKind(parameter) === 'toggle'}
                     <PropertyToggle compact value={parameter.value >= 0.5} ariaLabel={parameter.name}
                                     onchange={(on) => setParameter(paramTargetId, parameter.id, on ? 1 : 0)} />
@@ -3125,6 +3144,8 @@
   .dock-grip::after { content: ''; width: 44px; height: 3px; border-radius: 2px; background: var(--host-line-strong, #526170); }
   .dock-grip:hover { background: #24313d; }
   .dock-grip:hover::after { background: var(--skin-primary, #5b9bd5); }
+  .host-dock.comparing { outline: 2px solid #d9a652; outline-offset: -2px; }
+  .sound-differences { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 5px 8px; background: #49371e; color: #ffdfa4; max-height: 5rem; overflow-y: auto; }
   .dock-tabs {
     display: flex;
     align-items: center;

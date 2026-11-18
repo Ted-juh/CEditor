@@ -129,6 +129,7 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
             presetAuditionPartId = {};
             presetAuditionPlaying = false;
         }
+        if (heldSoundPart == partId) releaseSoundMark();
         editorVisits.erase(partId);
         partParameters.erase (partId);
         // The morph's endpoints were read through THIS plug-in; the next one reads its own.
@@ -146,6 +147,7 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
 
 InstrumentHostService::~InstrumentHostService()
 {
+    releaseSoundMark();
     if (performanceSavePending.exchange (false))
         savePerformance();
     // Changes going into the show, not yet written: the show is written now, while its
@@ -637,6 +639,13 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     const auto cmd = payload.getProperty ("cmd", {}).toString();
     const auto outermostCommand = ! handlingCommand;
     const juce::ScopedValueSetter<bool> handlingScope (handlingCommand, true);
+    if (cmd == "markPartSound" || cmd == "holdPartSound")
+    {
+        handleSoundMark(cmd, payload);
+        return;
+    }
+    if (heldSoundPart.isNotEmpty() && !cmd.startsWith("get") && cmd != "hostNote")
+        releaseSoundMark();
     if (outermostCommand)
         recordPerformanceAction (payload);
 
@@ -15467,6 +15476,72 @@ InstrumentHostService::changesSaved (const juce::String& partId, juce::AudioProc
     return &(changesSavedReadings[key] = readings);
 }
 
+void InstrumentHostService::releaseSoundMark()
+{
+    if (heldSoundPart.isNotEmpty())
+    {
+        rack.holdPartSoundMark(heldSoundPart, false);
+        // The restore can notify every parameter. These are not user touches for
+        // learning, modulation base values, gesture recording or preset tracking.
+        if (auto it = partParameters.find(heldSoundPart); it != partParameters.end())
+        {
+            juce::SortedSet<int> restored;
+            juce::Array<PartParameterSync::Gesture> gestures;
+            it->second.sync->drain(restored, gestures);
+        }
+    }
+    heldSoundPart.clear();
+    heldSoundDifferences.clear();
+}
+
+void InstrumentHostService::handleSoundMark(const juce::String& cmd, const juce::var& payload)
+{
+    const auto id = versionTargetPart(payload);
+    if (cmd == "holdPartSound" && !(bool)payload.getProperty("held", false))
+    {
+        if (heldSoundPart == id) releaseSoundMark();
+        emitState();
+        return;
+    }
+    auto* instrument = rack.getInstrument(id);
+    if (!instrument || stageLocked || id != rack.getPerformance().focusedPartId)
+    {
+        emitError("Select a loaded instrument in Build to compare its sound.");
+        emitState();
+        return;
+    }
+    if (cmd == "holdPartSound" && heldSoundPart == id) { emitState(); return; }
+    releaseSoundMark();
+    stopChangesListen();
+    if (cmd == "markPartSound")
+    {
+        if (!rack.markPartSound(id)) emitError("This instrument could not provide a sound to mark.");
+    }
+    else
+    {
+        const auto working = readParameters(*instrument);
+        if (!rack.holdPartSoundMark(id, true)) emitError("Mark this instrument's sound first.");
+        else
+        {
+            heldSoundPart = id;
+            std::map<juce::String, ParameterReading> byId;
+            for (const auto& row : working) byId.emplace(row.definitionId, row);
+            for (const auto& before : readParameters(*instrument))
+            {
+                const auto found = byId.find(before.definitionId);
+                if (found == byId.end() || juce::approximatelyEqual(found->second.value, before.value)) continue;
+                auto* change = new juce::DynamicObject();
+                change->setProperty("id", before.definitionId);
+                change->setProperty("name", before.name);
+                change->setProperty("marked", before.text);
+                change->setProperty("working", found->second.text);
+                heldSoundDifferences.add(juce::var(change));
+            }
+        }
+    }
+    emitState();
+}
+
 void InstrumentHostService::stopChangesListen()
 {
     if (! changesListen.active)
@@ -20458,7 +20533,7 @@ void InstrumentHostService::drainParameterEvents()
 
         juce::SortedSet<int> changed;
         juce::Array<PartParameterSync::Gesture> gestures;
-        if (part.presetNameCheckDue > 0 && juce::Time::getMillisecondCounterHiRes() >= part.presetNameCheckDue)
+        if (partId != heldSoundPart && part.presetNameCheckDue > 0 && juce::Time::getMillisecondCounterHiRes() >= part.presetNameCheckDue)
         {
             part.presetNameCheckDue = 0;
             if (syncTyrellPresetName (partId)) emitState();
@@ -20470,7 +20545,7 @@ void InstrumentHostService::drainParameterEvents()
         if (processor == nullptr)
             continue;
 
-        if (changed.size() > 1 && processor->getName().equalsIgnoreCase ("TyrellN6")
+        if (partId != heldSoundPart && changed.size() > 1 && processor->getName().equalsIgnoreCase ("TyrellN6")
             && (editorTargetIds.contains (partId) || floatingEditorIds.contains (partId))
             && part.presetNameCheckDue == 0)
             part.presetNameCheckDue = juce::Time::getMillisecondCounterHiRes() + 250;
@@ -20520,7 +20595,7 @@ void InstrumentHostService::drainParameterEvents()
         for (const auto index : changed)
         {
             const auto id = idFor (index);
-            if (id.isEmpty() || parametersWrittenByUs.contains (id))
+            if (partId == heldSoundPart || id.isEmpty() || parametersWrittenByUs.contains (id))
                 continue;
 
             if (auto* parameter = processorParams[index])
@@ -21512,6 +21587,9 @@ juce::var InstrumentHostService::buildStatePayload()
         history->setProperty(redo ? "redoSteps" : "undoSteps",labels);
     }
     root->setProperty ("editHistory", juce::var (history));
+    root->setProperty ("hasSoundMark", rack.hasPartSoundMark(rack.getPerformance().focusedPartId));
+    root->setProperty ("heldSoundPart", heldSoundPart);
+    root->setProperty ("heldSoundDifferences", heldSoundDifferences);
     root->setProperty ("scanning", scanBusy.load());
     juce::Array<juce::var> dockedEditors;
     for (const auto& targetId : editorTargetIds)

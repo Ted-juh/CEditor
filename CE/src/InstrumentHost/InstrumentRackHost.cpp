@@ -2089,6 +2089,8 @@ bool InstrumentRackHost::commitLoad (const juce::String& partId, int generation,
         graph.removeNode (lp->instrumentNode->nodeID);
     }
 
+    lp->markedSound.reset();
+    lp->workingSound.reset();
     lp->instrumentNode = graph.addNode (std::move (instrument));
     if (lp->instrumentNode == nullptr)
         return false;
@@ -2131,8 +2133,45 @@ juce::AudioProcessor* InstrumentRackHost::getInstrument (const juce::String& par
              ? unwrapAvailable (lp->instrumentNode->getProcessor()) : nullptr;
 }
 
+bool InstrumentRackHost::hasPartSoundMark(const juce::String& id) const
+{
+    const auto* live = findLive(id);
+    return live && live->markedSound.has_value() && getInstrument(id);
+}
+
+bool InstrumentRackHost::markPartSound(const juce::String& id)
+{
+    auto* live = findLive(id);
+    if (!live || !getInstrument(id) || live->workingSound) return false;
+    auto blob = captureTargetBlob(id);
+    if (!blob || blob->isEmpty()) return false;
+    live->markedSound = std::move(blob);
+    return true;
+}
+
+bool InstrumentRackHost::holdPartSoundMark(const juce::String& id, bool held)
+{
+    auto* live = findLive(id);
+    if (!live || !hasPartSoundMark(id)) return false;
+    if (live->workingSound.has_value() == held) return true;
+    if (held)
+    {
+        auto blob = captureTargetBlob(id);
+        if (!blob || blob->isEmpty()) return false;
+        live->workingSound = std::move(blob);
+    }
+    juce::MemoryOutputStream decoded;
+    const auto& source = held ? live->markedSound : live->workingSound;
+    if (!juce::Base64::convertFromBase64(decoded, *source)) return false;
+    live->instrumentNode->getProcessor()->setStateInformation(decoded.getData(), (int)decoded.getDataSize());
+    if (!held) live->workingSound.reset();
+    return getInstrument(id) != nullptr;
+}
+
 std::optional<juce::String> InstrumentRackHost::captureTargetBlob(const juce::String& id)
 {
+    if (const auto* live = findLive(id); live && live->workingSound)
+        return live->workingSound;
     juce::AudioProcessor* wrapper=nullptr;
     if(auto* live=findLive(id); live && live->instrumentNode)
         wrapper=live->instrumentNode->getProcessor();
@@ -2807,7 +2846,9 @@ void InstrumentRackHost::notifyInstrumentWillBeRemoved (const juce::String& part
 
 void InstrumentRackHost::refreshStateBlob (RackPart& part, juce::String* error)
 {
-    if (auto* lp = findLive (part.partId); lp != nullptr && lp->instrumentNode != nullptr)
+    if (auto* live = findLive(part.partId); live && live->workingSound)
+        part.stateBlobBase64 = *live->workingSound;
+    else if (auto* lp = findLive (part.partId); lp != nullptr && lp->instrumentNode != nullptr)
         captureBlob (*lp->instrumentNode->getProcessor(), part.stateBlobBase64, error);
 }
 

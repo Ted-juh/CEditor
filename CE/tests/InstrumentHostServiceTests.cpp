@@ -14479,6 +14479,15 @@ void testBuildEditHistory()
     edited=dynamic_cast<StubSynthProcessor*>(h.service->getRackHost().getInstrument(part));
     check(edited && std::abs(edited->cutoff->get()-.37f)<.001f,"redo restores the edited cutoff");
     const int visitCount=history()["undoSteps"].size();
+    h.cmd("markPartSound", {{"partId",part}});
+    if (edited) edited->cutoff->setValueNotifyingHost(.64f);
+    h.cmd("holdPartSound", {{"partId",part},{"held",true}});
+    check(edited && std::abs(edited->cutoff->get()-.37f)<.001f
+          && h.emits.lastState()->getProperty("heldSoundDifferences",{}).size()>0,
+          "holding the explicit mark recalls cutoff and names the change");
+    h.cmd("holdPartSound", {{"partId",part},{"held",false}});
+    check(edited && std::abs(edited->cutoff->get()-.64f)<.001f && history()["undoSteps"].size()==visitCount,
+          "releasing the mark restores cutoff without an undo step");
     h.cmd("floatEditor",{{"partId",part}}); h.cmd("closeEditorWindow",{{"partId",part}});
     check(history()["undoSteps"].size()==visitCount,"opening and closing an unchanged floating editor adds no step");
     h.cmd ("removePart", { { "partId", part } });
@@ -15974,8 +15983,15 @@ void testParameterLearnAndFavourites()
         h.service->drainParameterEvents();
         check (slotBinding (slotId).isEmpty(), "an unarmed slot ignores what the plug-in reports");
 
+        h.cmd("markPartSound", {{"partId",partId}});
+        stub->cutoff->setValueNotifyingHost(.61f);
         // Armed: the next thing that moves lands here, and it is the parameter that moved.
         h.cmd ("learnControlSlotParameter", { { "pageId", pageId }, { "slotId", slotId } });
+        h.cmd("holdPartSound", {{"partId",partId},{"held",true}});
+        h.service->drainParameterEvents();
+        h.cmd("holdPartSound", {{"partId",partId},{"held",false}});
+        h.service->drainParameterEvents();
+        check(slotBinding(slotId).isEmpty(), "auditioning a mark does not bind an armed controller slot");
         stub->wave->setValueNotifyingHost (1.0f);
         h.service->drainParameterEvents();
         check (slotBinding (slotId) == "wave",

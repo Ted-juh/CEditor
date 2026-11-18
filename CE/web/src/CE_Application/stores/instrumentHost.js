@@ -2425,6 +2425,7 @@ export function emptyHostState() {
     shows: emptyShows(),
     players: emptyPlayers(),
     creator: emptyCreator(),
+    hasSoundMark: false, heldSoundPart: '', heldSoundDifferences: [],
     editHistory: { canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', undoSteps: [], redoSteps: [], blockedReason: '' },
     editorOpenPartId: '',
     editorOpenPartIds: [],
@@ -4827,6 +4828,9 @@ export function normalizeHostState(payload) {
     players: normalizePlayers(p.players),
     creator: normalizeCreator(p.creator),
     playerInstalled: p.playerInstalled === true,
+    hasSoundMark: p.hasSoundMark === true,
+    heldSoundPart: String(p.heldSoundPart ?? ''),
+    heldSoundDifferences: Array.isArray(p.heldSoundDifferences) ? p.heldSoundDifferences : [],
     editHistory: {
       canUndo: p.editHistory?.canUndo === true,
       canRedo: p.editHistory?.canRedo === true,
@@ -9015,12 +9019,42 @@ function mockGenericLayout(own) {
            aspect: 2.3, controls };
 }
 
+export const markPartSound = partId => send({ cmd: 'markPartSound', partId });
+export const holdPartSound = (partId, held) => send({ cmd: 'holdPartSound', partId, held });
+const mockPartMarks = new Map();
+let mockWorkingRegistry;
+
 function send(payload) {
   if (['saveUserPreset', 'saveChainToLibrary', 'saveRackToLibrary'].includes(payload?.cmd)) {
     clearSaveNotice();
     hostLastError.set('');
   }
   if (!isJuceAvailable()) {
+    if (mockWorkingRegistry && !payload.cmd.startsWith('get') && !['hostNote','holdPartSound'].includes(payload.cmd))
+      holdPartSound(get(hostState).heldSoundPart, false);
+    if (payload.cmd === 'markPartSound' || payload.cmd === 'holdPartSound') {
+      const {partId} = payload;
+      const registry = get(hostParameters);
+      if (payload.cmd === 'markPartSound') {
+        const part = get(hostState).rack.parts.find(p => p.partId === partId);
+        if (!part?.hasInstrument) return;
+        mockPartMarks.set(partId, registry.partId === partId ? registry : mockHostParameters(partId));
+        hostState.update(s => ({...s, hasSoundMark: true}));
+      } else if (payload.held && mockPartMarks.has(partId) && !mockWorkingRegistry) {
+        const marked = mockPartMarks.get(partId);
+        mockWorkingRegistry = registry;
+        const working = new Map(registry.parameters.map(p => [p.id,p]));
+        const differences = marked.parameters.filter(p => !p.id.startsWith('@') && working.has(p.id) && p.value !== working.get(p.id).value)
+          .map(p => ({id:p.id, name:p.name, marked:p.text, working:working.get(p.id).text}));
+        hostParameters.set(marked);
+        hostState.update(s => ({...s, heldSoundPart:partId, heldSoundDifferences:differences}));
+      } else if (!payload.held && mockWorkingRegistry) {
+        hostParameters.set(mockWorkingRegistry);
+        mockWorkingRegistry = null;
+        hostState.update(s => ({...s, heldSoundPart:'', heldSoundDifferences:[]}));
+      }
+      return;
+    }
     if (payload?.cmd === 'chordPad' || payload?.cmd === 'chordStep') {
       const part = (get(hostState)?.rack?.parts ?? []).find((p) => p.partId === payload.partId);
       const slot = part?.midiChain.find((s) => (payload.slotId ? s.slotId === payload.slotId : s.type === 'chord'));
@@ -9989,7 +10023,11 @@ function send(payload) {
     }
     const before = get(hostState);
     const stageBefore = mockStagePages(before);
-    hostState.set(noteMockShowChange(before, applyMockCommand(before, payload), payload));
+    const after = noteMockShowChange(before, applyMockCommand(before, payload), payload);
+    if (['loadInstrument','unloadInstrument','removePart'].includes(payload.cmd))
+      mockPartMarks.delete(payload.partId);
+    if (['openShow','newShow','loadPerformance'].includes(payload.cmd)) mockPartMarks.clear();
+    hostState.set({...after, hasSoundMark:mockPartMarks.has(after.rack.focusedPartId)});
     // A stage page switched on is shown at once, as the broker shows it on the keyboard: the
     // switch is how the page is asked for.
     if (String(payload?.cmd ?? '').endsWith('OnSurface')) {

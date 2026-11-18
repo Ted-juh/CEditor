@@ -332,7 +332,16 @@ void testStateCaptureRestore()
     const auto b = rig.host.addPart();
     auto* stubA = rig.load (a, 0.25f, "stub.alpha");
     rig.load (b, 0.5f, "stub.beta");
+    stubA->patch = 17;
+    check(!rig.host.holdPartSoundMark(a, true), "selecting a part creates no mark");
+    check(rig.host.markPartSound(a), "mark captures the current plug-in");
     stubA->patch = 42;
+    const auto working = rig.host.captureTargetBlob(a);
+    check(rig.host.holdPartSoundMark(a, true) && stubA->patch == 17, "holding recalls the marked patch");
+    check(rig.host.captureTargetBlob(a) == working && rig.host.captureState().findPart(a)->stateBlobBase64 == *working,
+          "document and history captures retain the working sound during comparison");
+    check(!rig.host.hasPartSoundMark(b), "the other part has its own mark");
+    check(rig.host.holdPartSoundMark(a, false) && stubA->patch == 42, "release recalls the working patch");
 
     PartMidiRules split;
     split.keyHigh = 59;
@@ -370,11 +379,13 @@ void testStateCaptureRestore()
            "rules and mixer values restore");
 
     // A different class must not inherit the blob.
+    check(rig2.host.markPartSound(a), "the restored instrument can acquire its own mark");
     const auto generation = rig2.host.beginLoad (a);
     auto other = std::make_unique<StubSynth>();
     auto* otherRaw = other.get();
     rig2.host.commitLoad (a, generation, std::move (other),
                           { "stub.gamma", "", "Other", "Test" });
+    check(!rig2.host.hasPartSoundMark(a), "replacing an instrument invalidates its sound mark");
     check (otherRaw->patch == 0, "a different class identity gets no restored state");
     check (rig2.host.getPerformance().findPart (a)->stateBlobBase64.isEmpty(),
            "and the stale blob is cleared rather than kept misleading");
