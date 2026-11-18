@@ -971,3 +971,9 @@ Use **Wait for me** to hold the song and accompaniment until you play the displa
 Count-in is visual by default. To hear it, open **Audio & MIDI → Count-in output** and select a spare stereo output connected to your headphones or monitor mix. Outputs 1/2 carry the main mix. Interfaces with just one stereo output offer the visual count-in.
 
 Choose **Show on CTRL49** to see upcoming notes and the current bar on the physical controller. On the Practice page pad 1 starts or stops, pad 2 restarts, pad 3 changes wait mode and pad 4 switches looping.
+
+### Monitor mixes and headphone Listen
+
+In the Mixer, route a return to an auxiliary output pair for the monitor mix. Set a part’s send to **Pre** to keep its monitor level independent of its PA fader. **Post** follows the part fader. Mute closes both kinds of send.
+
+Select a separate stereo pair under **Audio & MIDI → Headphone Listen output**. Press **Listen** on a part, bus, return or master strip to hear its signal before its fader. A muted part can be checked this way. The monitor mix on that pair drops by 12 dB while checking a strip. The count-in keeps its own level. Press Listen again to return to the monitor mix. Solo and Listen both clear when a stored rack is loaded.

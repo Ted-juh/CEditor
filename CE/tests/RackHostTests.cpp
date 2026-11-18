@@ -1219,7 +1219,16 @@ int main()
         rig.host.setMute (part,true);
         rig.settle();
         check (near (rig.level(2),0.0f), "Mute still closes the pre-fader monitor send");
+        rig.host.setListenPair (1);
+        rig.host.listenTo (part);
+        rig.settle();
+        check (near (rig.level(),0) && near (rig.level(2),0.25f), "Listen hears a muted part only in the headphones");
         rig.host.setMute (part,false);
+        rig.settle();
+        check (near (rig.level(2),0.3125f), "Headphones retain the monitor mix at quarter gain under Listen");
+        rig.host.listenTo ({});
+        rig.settle();
+        check (near (rig.level(2),0.25f), "Leaving Listen restores monitor level");
         rig.host.setPreFaderSend (part,monitor,false);
         rig.settle();
         check (near (rig.level(2),0.0f), "Post-fader monitor follows the PA fader");

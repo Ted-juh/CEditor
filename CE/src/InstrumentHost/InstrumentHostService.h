@@ -1443,7 +1443,8 @@ private:
     void hideEditor (const juce::String& targetId = {});
     void startAudio();
     void saveAudioPreferences();
-    int activeClickPair() const;
+    int activeAuxPair (const std::map<juce::String,int>& routes) const;
+    std::map<juce::String,int> listenPairByOutput;
     std::map<juce::String, int> clickPairByOutput;
     juce::StringArray disabledMidiIds;
     void stopAudio();
@@ -1451,6 +1452,7 @@ private:
         the running device has. */
     void restartAudioIfNeeded();
     /** Input channels the model's hardware returns need — 0 when none are configured. */
+    void openRequiredOutputPairs();
     int neededInputChannels() const;
     void emitAudioDevices();
 

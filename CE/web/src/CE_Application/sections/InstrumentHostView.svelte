@@ -1002,6 +1002,14 @@
           {/each}
         </select>
       </label>
+      <label class="device-output">Headphone Listen output
+        <select value={$hostAudioDevices.listenPair ?? -1} onchange={e => setAudioDevice({listenPair:Number(e.currentTarget.value)})}>
+          <option value={-1}>Unassigned</option>
+          {#each Array.from({length: Math.max(0, ($hostAudioDevices.availableOutputPairs || 0) - 1)}, (_, i) => i + 1) as pair}
+            <option value={pair}>Outputs {2 * pair + 1}/{2 * pair + 2}</option>
+          {/each}
+        </select>
+      </label>
       {#if $hostAudioDevices.inputs.length}
         <label class="device-output">Input
           <select value={$hostAudioDevices.inputName} onchange={e => setAudioDevice({inputName:e.currentTarget.value})}>

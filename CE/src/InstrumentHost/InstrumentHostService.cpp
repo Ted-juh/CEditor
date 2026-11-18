@@ -88,7 +88,7 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
             midi.addEvent (m, 0);
             rack.sendPartMidi (part, midi);
         }
-    }, [this] (bool accent) { if (activeClickPair() > 0) rack.practiceClick (accent); });
+    }, [this] (bool accent) { if (activeAuxPair (clickPairByOutput) > 0) rack.practiceClick (accent); });
     playerHasStandalone = options.playerTemplate.hasStandalone();
     playerHasVst3 = options.playerTemplate.hasVst3();
     if (options.creator)
@@ -1151,6 +1151,15 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "listenStrip")
+    {
+        rack.setListenPair (activeAuxPair (listenPairByOutput));
+        if (! rack.listenTo (payload["strip"].toString()))
+            emitError ("Choose a Listen output in Audio & MIDI first.");
+        emitState();
+        return;
+    }
+
     if (cmd == "clearSolos")
     {
         rack.clearSolos();
@@ -1386,14 +1395,16 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (auto* type = deviceManager.getCurrentDeviceTypeObject(); type != nullptr && ! type->hasSeparateInputsAndOutputs())
                 setup.inputDeviceName = setup.outputDeviceName;
         }
-        if (payload.hasProperty ("clickPair"))
+        const bool settingListen = payload.hasProperty ("listenPair");
+        const auto auxProperty = settingListen ? "listenPair" : "clickPair";
+        if (payload.hasProperty (auxProperty))
         {
             auto* device = deviceManager.getCurrentAudioDevice();
-            const int pair = (int) payload["clickPair"];
+            const int pair = (int) payload[auxProperty];
             if (device == nullptr || pair < -1 || pair == 0 || pair > 7
                 || (pair + 1) * 2 > device->getOutputChannelNames().size())
             {
-                emitError ("Choose an available auxiliary stereo output for the click.");
+                emitError ("Choose an available auxiliary stereo output.");
                 emitAudioDevices();
                 return;
             }
@@ -1405,6 +1416,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             }
         }
         rack.setPracticeClickPair (-1);
+        rack.setListenPair (-1);
         if (payload.hasProperty ("inputName")) setup.inputDeviceName = payload["inputName"].toString();
         if (payload.hasProperty ("sampleRate")) setup.sampleRate = (double) payload["sampleRate"];
         if (payload.hasProperty ("bufferSize")) setup.bufferSize = (int) payload["bufferSize"];
@@ -1418,14 +1430,16 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         }
         else
         {
-            if (payload.hasProperty ("clickPair"))
+            if (payload.hasProperty (auxProperty))
             {
                 const auto key = deviceManager.getCurrentAudioDeviceType() + "/" + deviceManager.getCurrentAudioDevice()->getName();
-                clickPairByOutput[key] = (int) payload["clickPair"];
+                (settingListen ? listenPairByOutput : clickPairByOutput)[key] = (int) payload[auxProperty];
             }
+            openRequiredOutputPairs();
             saveAudioPreferences();
         }
-        rack.setPracticeClickPair (activeClickPair());
+        rack.setPracticeClickPair (activeAuxPair (clickPairByOutput));
+        rack.setListenPair (activeAuxPair (listenPairByOutput));
 
         emitAudioDevices();
         emitState();
@@ -6586,6 +6600,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     if (cmd == "setOutputPairs")
     {
         rack.setOutputPairs ((int) payload.getProperty ("pairs", 1));
+        if (audioRunning) openRequiredOutputPairs();
         savePerformance();
         emitState();
         return;
@@ -9773,13 +9788,13 @@ void InstrumentHostService::reopenCtrl49PlayingInputs()
 }
 #endif
 
-int InstrumentHostService::activeClickPair() const
+int InstrumentHostService::activeAuxPair (const std::map<juce::String,int>& routes) const
 {
     auto* device = deviceManager.getCurrentAudioDevice();
     if (device == nullptr) return -1;
     const auto key = deviceManager.getCurrentAudioDeviceType() + "/" + device->getName();
-    const auto found = clickPairByOutput.find (key);
-    if (found == clickPairByOutput.end() || found->second < 1 || found->second > 7) return -1;
+    const auto found = routes.find (key);
+    if (found == routes.end() || found->second < 1 || found->second > 7) return -1;
     const auto mask = device->getActiveOutputChannels();
     for (int ch = 0; ch < 2 * (found->second + 1); ++ch)
         if (! mask[ch]) return -1;
@@ -9792,6 +9807,12 @@ void InstrumentHostService::saveAudioPreferences()
     auto state = deviceManager.createStateXml();
     if (! state) return;
     auto* midi = state->createNewChildElement ("HoSTageMidiPreferences");
+    for (const auto& [device, pair] : listenPairByOutput)
+    {
+        auto* item = midi->createNewChildElement ("ListenOutput");
+        item->setAttribute ("device", device);
+        item->setAttribute ("pair", pair);
+    }
     for (const auto& [device, pair] : clickPairByOutput)
     {
         auto* item = midi->createNewChildElement ("ClickOutput");
@@ -9824,6 +9845,9 @@ void InstrumentHostService::startAudio()
     if (settings)
         if (auto* midi = settings->getChildByName ("HoSTageMidiPreferences"))
         {
+            listenPairByOutput.clear();
+            for (const auto* item : midi->getChildWithTagNameIterator ("ListenOutput"))
+                listenPairByOutput[item->getStringAttribute ("device")] = item->getIntAttribute ("pair", -1);
             clickPairByOutput.clear();
             for (const auto* item : midi->getChildWithTagNameIterator ("ClickOutput"))
                 clickPairByOutput[item->getStringAttribute ("device")] = item->getIntAttribute ("pair", -1);
@@ -9847,7 +9871,9 @@ void InstrumentHostService::startAudio()
     }
     const int outputCount = 2 * rack.getPerformance().outputPairs;
     const auto error = deviceManager.initialise (inputCount, outputCount, settings.get(), true);
-    rack.setPracticeClickPair (activeClickPair());
+    openRequiredOutputPairs();
+    rack.setPracticeClickPair (activeAuxPair (clickPairByOutput));
+    rack.setListenPair (activeAuxPair (listenPairByOutput));
 
     // The graph must know the real device shape before the wiring against the input node is
     // rebuilt — prepare runs the rewire.
@@ -9876,6 +9902,32 @@ void InstrumentHostService::startAudio()
         emitError ("Audio device: " + error);
 }
 
+void InstrumentHostService::openRequiredOutputPairs()
+{
+    auto* device = deviceManager.getCurrentAudioDevice();
+    if (!device) return;
+    const auto key = deviceManager.getCurrentAudioDeviceType() + "/" + device->getName();
+    int desired = rack.getPerformance().outputPairs;
+    for (const auto* routes : { &clickPairByOutput, &listenPairByOutput })
+        if (auto it = routes->find (key); it != routes->end() && it->second > 0 && it->second <= 7)
+            desired = juce::jmax (desired, it->second + 1);
+    const auto needed = juce::jmin (desired * 2, device->getOutputChannelNames().size());
+    const auto active = device->getActiveOutputChannels();
+    auto channels = active;
+    channels.setRange (0, needed, true);
+    if (channels == active) return;
+    const auto previous = deviceManager.getAudioDeviceSetup();
+    auto setup = previous;
+    setup.useDefaultOutputChannels = false;
+    setup.outputChannels = channels;
+    const auto error = deviceManager.setAudioDeviceSetup (setup, true);
+    if (error.isNotEmpty())
+    {
+        deviceManager.setAudioDeviceSetup (previous, false);
+        emitError ("Could not open the requested outputs: " + error);
+    }
+}
+
 void InstrumentHostService::restartAudioIfNeeded()
 {
     if (! audioRunning)
@@ -9883,6 +9935,7 @@ void InstrumentHostService::restartAudioIfNeeded()
 
     auto* device = deviceManager.getCurrentAudioDevice();
     const auto have = device != nullptr ? device->getActiveInputChannels().countNumberOfSetBits() : 0;
+    if (neededInputChannels() <= have) openRequiredOutputPairs();
     if (neededInputChannels() > have)
     {
         stopAudio();
@@ -10045,7 +10098,8 @@ void InstrumentHostService::emitAudioDevices()
         if (mackie::isMackiePort (input.name))
             mackiePorts.add (input.name);
     obj->setProperty ("mackiePorts", mackiePorts);
-    obj->setProperty ("clickPair", activeClickPair());
+    obj->setProperty ("listenPair", activeAuxPair (listenPairByOutput));
+    obj->setProperty ("clickPair", activeAuxPair (clickPairByOutput));
     obj->setProperty ("availableOutputPairs", current != nullptr ? juce::jmin (8, current->getOutputChannelNames().size() / 2) : 0);
     obj->setProperty ("availableInputs", current != nullptr ? current->getInputChannelNames().size() : 0);
     obj->setProperty ("inputChannels", current != nullptr
@@ -21466,6 +21520,7 @@ juce::var InstrumentHostService::productPayload() const
     daw->setProperty ("offlineRender",   offlineRender);
     daw->setProperty ("latencySamples",  reportedLatencySamples());
     daw->setProperty ("tailSeconds",     tailLengthSeconds());
+    daw->setProperty ("listenStrip", rack.listenedStrip());
     daw->setProperty ("outputPairs",     performance.outputPairs);
     daw->setProperty ("masterLevel",     performance.masterLevel);
 

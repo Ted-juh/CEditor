@@ -2373,6 +2373,7 @@ export function normalizeAudioDevices(payload) {
       id: String(m?.id ?? ''),
       name: String(m?.name ?? ''),
     })),
+    listenPair: Number(p.listenPair ?? -1),
     clickPair: Number(p.clickPair ?? -1),
     availableOutputPairs: Number(p.availableOutputPairs ?? 0),
     availableInputs: Number(p.availableInputs ?? p.inputChannels ?? 0),
@@ -2835,6 +2836,7 @@ export function normalizeProduct(payload) {
       offlineRender: daw.offlineRender === true,
       latencySamples: Number(daw.latencySamples ?? 0),
       tailSeconds: Number(daw.tailSeconds ?? 0),
+      listenStrip: String(daw.listenStrip ?? ''),
       outputPairs: Number(daw.outputPairs ?? 1),
       masterLevel: Number(daw.masterLevel ?? 1),
       exposedMacros: (Array.isArray(daw.exposedMacros) ? daw.exposedMacros : []).map((m) => ({
@@ -6107,6 +6109,7 @@ function applyMockEdit(state, payload) {
     next.rack.focusedPartId = partId;
     return next;
   }
+  if (cmd === 'listenStrip') { next.product.daw.listenStrip = payload.strip; return next; }
   if (cmd === 'clearSolos') {
     for (const p of next.rack.parts) p.solo = false;
     return next;
@@ -9051,6 +9054,7 @@ function send(payload) {
     // Device commands mutate the device store, everything else the host state.
     if (payload?.cmd === 'setAudioDevice') {
       hostAudioDevices.update((d) => ({ ...d, current: payload.name ?? d.current,
+        clickPair: payload.clickPair ?? d.clickPair, listenPair: payload.listenPair ?? d.listenPair,
         inputName: payload.inputName ?? d.inputName, deviceType: payload.deviceType ?? d.deviceType,
         sampleRate: payload.sampleRate ?? d.sampleRate, bufferSize: payload.bufferSize ?? d.bufferSize }));
       return;
@@ -9985,6 +9989,7 @@ export const clearQuarantine = (modulePath) => send({ cmd: 'clearQuarantine', mo
 export const measureRoundTrip = () => send({ cmd:'measureRoundTrip' });
 export const cancelRoundTrip = () => send({ cmd:'cancelRoundTrip' });
 export const addLiveInput = () => send({ cmd:'addLiveInput' });
+export const listenStrip = strip => send({cmd:'listenStrip',strip});
 export const clearSolos = () => send({cmd: 'clearSolos'});
 export const muteInputs = () => send({ cmd:'muteInputs' });
 export const configureLiveInput = (partId, fields) => send({ cmd:'configureLiveInput', partId, ...fields });

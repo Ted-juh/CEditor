@@ -12,7 +12,7 @@
    * else, because two representations of one fader is how mixes drift.
    */
   import {
-    hostAudioDevices, hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setReturnLevel, setPreFaderSend, setReturnOutput,
+    hostAudioDevices, hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setReturnLevel, setPreFaderSend, setReturnOutput, listenStrip,
     setMasterLevel, setPartOutputPair,
     addBus, removeBus, renameBus, setBusLevel, setBusDestination, setPartDestination,
     busDestinationWouldLoop,
@@ -90,6 +90,9 @@
   <span class="db">Gain {db(value)} dB</span>
   <span class="peak-reading" data-testid="mixer-peak">Peak {$hostMeters.channels[id]
     ? `${meterDbText($hostMeters.channels[id].maximumDb)} dBFS` : '—'}</span>
+  <button type="button" class="toggle" class:on={$hostState.product.daw.listenStrip === id}
+    aria-label={'Listen to '+label} aria-pressed={$hostState.product.daw.listenStrip === id}
+    onclick={()=>listenStrip($hostState.product.daw.listenStrip === id ? '' : id)}>Listen</button>
 {/snippet}
 
 <div class="mixer" data-testid="host-mixer" style={`--mixer-upper-height:${40 + returns.length * 30}px`}>

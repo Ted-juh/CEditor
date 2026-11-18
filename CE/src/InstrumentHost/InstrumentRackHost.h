@@ -76,6 +76,9 @@ public:
     // Named part gone or empty: it feeds the master chain instead, which is a preview rather
     // than a rehearsal and is honest about the difference.
     AuditionPlayer& getAuditionPlayer() const;
+    void setListenPair (int pair);
+    bool listenTo (const juce::String& strip);
+    const juce::String& listenedStrip() const { return listenId; }
     void setPracticeClickPair (int pair);
     void practiceClick (bool accent);
     /** Which part's chain the preview joins. Rewires; safe to call while audio runs. */
@@ -508,6 +511,9 @@ private:
     juce::AudioProcessorGraph graph;
     juce::AudioProcessorGraph::Node::Ptr midiInNode, audioInNode, audioOutNode, engineNode;
     juce::AudioProcessorGraph::Node::Ptr masterGainNode;   // the Performance fader (Stage 7)
+    int listenPair = -1;
+    juce::String listenId;
+    juce::AudioProcessorGraph::Node::Ptr listenTap, monitorMix;
     int practiceClickPair = -1;
     juce::AudioProcessorGraph::Node::Ptr practiceClickNode;
     juce::AudioProcessorGraph::Node::Ptr auditionNode;     // the snapshot preview (Stage C)

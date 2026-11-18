@@ -279,8 +279,28 @@ InstrumentRackHost::InstrumentRackHost()
     // The audition preview. It exists from the start and is silent until something is played
     // through it, so no rewiring is needed to begin previewing — which matters, because the
     // whole point is that a click makes a sound now rather than after a graph rebuild.
+    listenTap = graph.addNode (std::make_unique<GainPanProcessor>());
+    monitorMix = graph.addNode (std::make_unique<GainPanProcessor>());
     practiceClickNode = graph.addNode (std::make_unique<AuditionPlayer>());
     auditionNode = graph.addNode (std::make_unique<AuditionPlayer>());
+}
+
+void InstrumentRackHost::setListenPair (int pair)
+{
+    const auto next = pair >= 1 && pair <= 7 ? pair : -1;
+    if (listenPair == next) return;
+    listenId.clear();
+    listenPair = next;
+    rewireAudio();
+}
+
+bool InstrumentRackHost::listenTo (const juce::String& strip)
+{
+    if (strip.isNotEmpty() && (listenPair < 1 || (strip != "@master" && ! model.findPart (strip)
+        && ! model.findBus (strip) && ! model.findReturn (strip)))) return false;
+    listenId = strip;
+    rewireAudio();
+    return true;
 }
 
 void InstrumentRackHost::setPracticeClickPair (int pair)
@@ -352,7 +372,7 @@ void InstrumentRackHost::prepare (double sampleRate, int blockSize, int numInput
     currentSampleRate = sampleRate;
     currentBlockSize = blockSize;
     graph.setPlayConfigDetails (juce::jmax (0, numInputChannels),
-                                juce::jlimit (2, 16, 2 * juce::jmax (model.outputPairs, practiceClickPair + 1)), sampleRate, blockSize);
+                                juce::jlimit (2, 16, 2 * juce::jmax (model.outputPairs, practiceClickPair + 1, listenPair + 1)), sampleRate, blockSize);
     graph.prepareToPlay (sampleRate, blockSize);
     engine.prepare (sampleRate, blockSize, perf::PerformanceEngine::maxParts);
     layerRouter.prepare (blockSize);
@@ -2075,6 +2095,7 @@ juce::Array<InstrumentRackHost::UnresolvedPart> InstrumentRackHost::loadModel (P
         graph.removeNode (lp.gainNode->nodeID);
     }
     live.clear();
+    listenId.clear();
 
     for (auto& [returnId, node] : returnLevelNodes)
     {
@@ -2205,6 +2226,11 @@ void InstrumentRackHost::connectAudioToOutputPair (juce::AudioProcessorGraph::No
     // The output IO node reports its channels only once the graph is prepared, so the pair
     // count comes from the model rather than from the node — the same reason connectAudio
     // pins the output at stereo.
+    if (pair == listenPair && from != monitorMix.get() && from != listenTap.get() && from != practiceClickNode.get())
+    {
+        connectAudio (from, monitorMix.get());
+        return;
+    }
     const auto first = juce::jlimit (0, 14, pair * 2);
     const auto outs = juce::jmax (1, from->getProcessor()->getTotalNumOutputChannels());
     const auto sourceRight = outs >= 2 ? 1 : 0;
@@ -2627,6 +2653,26 @@ void InstrumentRackHost::rewireAudio()
     if (practiceClickPair >= 1 && graph.getTotalNumOutputChannels() >= (practiceClickPair + 1) * 2)
         connectAudioToOutputPair (practiceClickNode.get(), practiceClickPair);
     connectAudioToOutputPair (masterGainNode.get(), 0);
+    if (listenPair > 0 && graph.getTotalNumOutputChannels() >= 2 * (listenPair + 1))
+    {
+        juce::AudioProcessorGraph::Node* tap = nullptr;
+        if (auto* lp = findLive (listenId)) tap = lp->preFaderNode.get();
+        else if (listenId == "@master") tap = masterGainNode.get();
+        else if (auto b = busLevelNodes.find (listenId); b != busLevelNodes.end()) tap = b->second.get();
+        else if (auto r = returnLevelNodes.find (listenId); r != returnLevelNodes.end()) tap = r->second.get();
+        if (!tap) listenId.clear();
+        else
+        {
+            // Duplicate the fader's input wires, before mute, gain and pan.
+            for (const auto& wire : graph.getConnections())
+                if (wire.destination.nodeID == tap->nodeID && wire.destination.channelIndex != midiChannel)
+                    graph.addConnection ({wire.source, {listenTap->nodeID,wire.destination.channelIndex}},
+                                         juce::AudioProcessorGraph::UpdateKind::none);
+            connectAudioToOutputPair (listenTap.get(), listenPair);
+        }
+        static_cast<GainPanProcessor*> (monitorMix->getProcessor())->setVolumePan (tap ? 0.25f : 1.0f, 0, true);
+        connectAudioToOutputPair (monitorMix.get(), listenPair);
+    }
 
     graph.rebuild();
 }
