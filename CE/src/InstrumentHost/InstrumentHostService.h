@@ -1437,6 +1437,8 @@ private:
     void showEditorFor (const juce::String& partId);
     void hideEditor (const juce::String& targetId = {});
     void startAudio();
+    void saveAudioPreferences();
+    juce::StringArray disabledMidiIds;
     void stopAudio();
     /** Reopens the device when a hardware audio return now needs more input channels than
         the running device has. */

@@ -1301,13 +1301,36 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "setAudioDevice")
     {
+        const auto previousType = deviceManager.getCurrentAudioDeviceType();
+        const auto previous = deviceManager.getAudioDeviceSetup();
+        const auto requestedType = payload["deviceType"].toString();
+        if (requestedType.isNotEmpty())
+        {
+            const auto& types = deviceManager.getAvailableDeviceTypes();
+            if (std::none_of (types.begin(), types.end(), [&] (auto* type) { return type->getTypeName() == requestedType; }))
+            { emitError ("Unknown audio device type."); emitAudioDevices(); return; }
+            deviceManager.setCurrentAudioDeviceType (requestedType, true);
+        }
         auto setup = deviceManager.getAudioDeviceSetup();
-        setup.outputDeviceName = payload.getProperty ("name", {}).toString();
-        setup.useDefaultOutputChannels = true;
-
+        if (payload.hasProperty ("name"))
+        {
+            setup.outputDeviceName = payload["name"].toString();
+            setup.useDefaultOutputChannels = true;
+            if (auto* type = deviceManager.getCurrentDeviceTypeObject(); type != nullptr && ! type->hasSeparateInputsAndOutputs())
+                setup.inputDeviceName = setup.outputDeviceName;
+        }
+        if (payload.hasProperty ("inputName")) setup.inputDeviceName = payload["inputName"].toString();
+        if (payload.hasProperty ("sampleRate")) setup.sampleRate = (double) payload["sampleRate"];
+        if (payload.hasProperty ("bufferSize")) setup.bufferSize = (int) payload["bufferSize"];
         const auto error = deviceManager.setAudioDeviceSetup (setup, true);
-        if (error.isNotEmpty())
-            emitError ("Audio device: " + error);
+        if (error.isNotEmpty() || deviceManager.getCurrentAudioDevice() == nullptr)
+        {
+            if (deviceManager.getCurrentAudioDeviceType() != previousType)
+                deviceManager.setCurrentAudioDeviceType (previousType, false);
+            deviceManager.setAudioDeviceSetup (previous, false);
+            emitError (error.isNotEmpty() ? "Audio device: " + error : "No audio device could be opened.");
+        }
+        else saveAudioPreferences();
 
         emitAudioDevices();
         emitState();
@@ -1318,6 +1341,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     {
         const auto id = payload.getProperty ("id", {}).toString();
         const bool enabled = payload.getProperty ("enabled", true);
+        if (enabled) disabledMidiIds.removeString (id);
+        else disabledMidiIds.addIfNotAlreadyThere (id);
         deviceManager.setMidiInputDeviceEnabled (id, enabled);
         for (const auto& device : juce::MidiInput::getAvailableDevices())
             if (device.identifier == id)
@@ -1345,6 +1370,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                 }
                 break;
             }
+        saveAudioPreferences();
         emitAudioDevices();
         return;
     }
@@ -9414,13 +9440,42 @@ void InstrumentHostService::reopenCtrl49PlayingInputs()
 }
 #endif
 
+void InstrumentHostService::saveAudioPreferences()
+{
+    if (options.dataDirectory == juce::File()) return;
+    auto state = deviceManager.createStateXml();
+    if (! state) return;
+    auto* midi = state->createNewChildElement ("HoSTageMidiPreferences");
+    for (const auto& id : disabledMidiIds)
+        midi->createNewChildElement ("Disabled")->setAttribute ("id", id);
+   #if JUCE_LINUX
+    for (const auto& name : disabledCtrl49Inputs)
+        midi->createNewChildElement ("Controller")->setAttribute ("name", name);
+   #endif
+    options.dataDirectory.createDirectory();
+    if (! writeTextAtomically (options.dataDirectory.getChildFile ("audio-devices.xml"), state->toString()))
+        emitError ("Could not save Audio & MIDI settings.");
+}
+
 void InstrumentHostService::startAudio()
 {
-    // The simplest honest Preview Runtime: default output (inputs only where a hardware
-    // return needs them), every MIDI input, the player driving the rack's graph. What
-    // actually opened is reported through the state payload; explicit device selection is a
-    // later step.
-    const auto error = deviceManager.initialiseWithDefaultDevices (neededInputChannels(), 2);
+    const auto file = options.dataDirectory.getChildFile ("audio-devices.xml");
+    auto settings = options.dataDirectory != juce::File() && file.existsAsFile()
+                  ? juce::parseXML (file) : nullptr;
+    if (settings)
+        if (auto* midi = settings->getChildByName ("HoSTageMidiPreferences"))
+        {
+            disabledMidiIds.clear();
+            for (const auto* item : midi->getChildWithTagNameIterator ("Disabled"))
+                disabledMidiIds.addIfNotAlreadyThere (item->getStringAttribute ("id"));
+           #if JUCE_LINUX
+            disabledCtrl49Inputs.clear();
+            for (const auto* item : midi->getChildWithTagNameIterator ("Controller"))
+                disabledCtrl49Inputs.addIfNotAlreadyThere (item->getStringAttribute ("name"));
+           #endif
+            settings->removeChildElement (midi, true);
+        }
+    const auto error = deviceManager.initialise (neededInputChannels(), 2, settings.get(), true);
 
     // The graph must know the real device shape before the wiring against the input node is
     // rebuilt — prepare runs the rewire.
@@ -9440,7 +9495,7 @@ void InstrumentHostService::startAudio()
             continue;
         if (isCtrl49PlayingInput (input.name)) openedCtrl49Inputs.addIfNotAlreadyThere (input.identifier);
        #endif
-        deviceManager.setMidiInputDeviceEnabled (input.identifier, true);
+        deviceManager.setMidiInputDeviceEnabled (input.identifier, ! disabledMidiIds.contains (input.identifier));
     }
 
     audioRunning = true;
@@ -9465,10 +9520,13 @@ void InstrumentHostService::restartAudioIfNeeded()
 
 void InstrumentHostService::emitAudioDevices()
 {
-    juce::Array<juce::var> outputs;
+    juce::Array<juce::var> outputs, inputs, types, rates, buffers;
+    for (auto* type : deviceManager.getAvailableDeviceTypes()) types.add (type->getTypeName());
     if (auto* type = deviceManager.getCurrentDeviceTypeObject())
     {
         type->scanForDevices();
+        if (type->hasSeparateInputsAndOutputs())
+            for (const auto& name : type->getDeviceNames (true)) inputs.add (name);
         for (const auto& name : type->getDeviceNames (false))
             outputs.add (name);
     }
@@ -9496,6 +9554,19 @@ void InstrumentHostService::emitAudioDevices()
 
     auto* current = deviceManager.getCurrentAudioDevice();
     auto* obj = new juce::DynamicObject();
+    if (current != nullptr)
+    {
+        for (auto rate : current->getAvailableSampleRates()) rates.add (rate);
+        for (auto size : current->getAvailableBufferSizes()) buffers.add (size);
+        obj->setProperty ("sampleRate", current->getCurrentSampleRate());
+        obj->setProperty ("bufferSize", current->getCurrentBufferSizeSamples());
+    }
+    obj->setProperty ("deviceTypes", types);
+    obj->setProperty ("deviceType", deviceManager.getCurrentAudioDeviceType());
+    obj->setProperty ("sampleRates", rates);
+    obj->setProperty ("bufferSizes", buffers);
+    obj->setProperty ("inputs", inputs);
+    obj->setProperty ("inputName", deviceManager.getAudioDeviceSetup().inputDeviceName);
     obj->setProperty ("outputs", outputs);
     obj->setProperty ("current", current != nullptr ? current->getName() : juce::String());
     obj->setProperty ("midiInputs", midiInputs);

@@ -10,7 +10,7 @@ Working baseline: Ubuntu preview 46, Git revision `37e60168`. Build and test thr
 | 4 | Chain, Layers and Controller workspaces | Pending |
 | 5 | Palette, learn-by-moving workflows and sound discovery | Initial Ctrl+K palette integrated |
 | 6 | Skins, custom pages and command sequences | Pending |
-| 7 | Audio/MIDI configuration, monitoring and recovery | Pending |
+| 7 | Audio/MIDI configuration, monitoring and recovery | Device setup and MIDI preference restore implemented |
 | 8 | Live input parts, output routing and effects | Pending |
 | 9 | Shows, backing files, rehearsal and practice | Pending |
 | 10 | Hardware panels, remote control and synchronisation | Pending |
@@ -28,3 +28,5 @@ The isolated preview 46 service-suite build reproduced 27 failures, with the sam
 The complete service suite after the instrument history changes reproduced exactly those 27 baseline failures. The palette and shared stage-permissions checks pass, including numeric limits, selected part, locked commands and setlist selection. The web bundle builds. The palette queries Sounds independently of the dock. Remaining command families need integration.
 
 The full native suite including effect-preset insertion undo/redo again matched the 27 baseline assertions. The focused multi-part test verifies both zones change and are restored together. The real Chromium workspace check passes, including Ctrl+K, command recall and header widths. Rack row static checks pass except for an existing stylesheet thumb-width assertion (the stylesheet is unchanged).
+
+Audio & MIDI now exposes driver, output, supported rate and buffer, and a separate input when the driver supports one. Standalone audio preferences live in the local data directory. Buffer duration is shown in milliseconds. Round-trip measurement and connection mapping remain open. Physical audio confirmation is reserved for the combined install.

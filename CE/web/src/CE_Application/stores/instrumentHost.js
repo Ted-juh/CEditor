@@ -2340,6 +2340,14 @@ export function emptyAudioDevices() {
 export function normalizeAudioDevices(payload) {
   const p = payload && typeof payload === 'object' ? payload : {};
   return {
+    deviceTypes: Array.isArray(p.deviceTypes) ? p.deviceTypes.map(String) : [],
+    deviceType: String(p.deviceType ?? ''),
+    inputs: Array.isArray(p.inputs) ? p.inputs.map(String) : [],
+    inputName: String(p.inputName ?? ''),
+    sampleRates: Array.isArray(p.sampleRates) ? p.sampleRates.map(Number) : [],
+    sampleRate: Number(p.sampleRate ?? 0),
+    bufferSizes: Array.isArray(p.bufferSizes) ? p.bufferSizes.map(Number) : [],
+    bufferSize: Number(p.bufferSize ?? 0),
     outputs: (Array.isArray(p.outputs) ? p.outputs : []).map(String),
     current: String(p.current ?? ''),
     midiInputs: (Array.isArray(p.midiInputs) ? p.midiInputs : []).map((m) => ({
@@ -2361,6 +2369,8 @@ export function normalizeAudioDevices(payload) {
 
 export function mockAudioDevices() {
   return normalizeAudioDevices({
+    deviceTypes: ['ALSA'], deviceType: 'ALSA',
+    sampleRates: [44100, 48000], sampleRate: 48000, bufferSizes: [64,128,256,512], bufferSize: 256,
     outputs: ['Speakers (Mock Audio Device)', 'Headphones (Mock Audio Device)'],
     current: 'Speakers (Mock Audio Device)',
     midiInputs: [
@@ -8941,7 +8951,9 @@ function send(payload) {
 
     // Device commands mutate the device store, everything else the host state.
     if (payload?.cmd === 'setAudioDevice') {
-      hostAudioDevices.update((d) => ({ ...d, current: String(payload.name ?? d.current) }));
+      hostAudioDevices.update((d) => ({ ...d, current: payload.name ?? d.current,
+        inputName: payload.inputName ?? d.inputName, deviceType: payload.deviceType ?? d.deviceType,
+        sampleRate: payload.sampleRate ?? d.sampleRate, bufferSize: payload.bufferSize ?? d.bufferSize }));
       return;
     }
     if (payload?.cmd === 'setMackieSection') {
@@ -9898,7 +9910,7 @@ export const closeEditor = (partId = '') => send(partId
 export const floatEditor = (partId) => send({ cmd: 'floatEditor', partId });
 export const closeEditorWindow = (partId) => send({ cmd: 'closeEditorWindow', partId });
 export const requestAudioDevices = () => send({ cmd: 'getAudioDevices' });
-export const setAudioDevice = (name) => send({ cmd: 'setAudioDevice', name });
+export const setAudioDevice = (choice) => send({ cmd: 'setAudioDevice', ...(typeof choice === 'string' ? {name:choice} : choice) });
 export const setMidiInputEnabled = (id, enabled) => send({ cmd: 'setMidiInputEnabled', id, enabled });
 /** Read Mackie Control / HUI ports as controls (faders, B-buttons, Bank, transport), or hand
     them back to the instruments as plain MIDI. */

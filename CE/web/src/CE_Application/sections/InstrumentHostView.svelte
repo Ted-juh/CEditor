@@ -898,6 +898,13 @@
     <div class="utility-drawer-body">
   {#if activeUtility === 'devices'}
     <div class="device-panel" aria-label="Audio and MIDI devices">
+      {#if $hostAudioDevices.deviceTypes.length}
+        <label class="device-output">Driver
+          <select value={$hostAudioDevices.deviceType} onchange={e => setAudioDevice({deviceType:e.currentTarget.value})}>
+            {#each $hostAudioDevices.deviceTypes as driver}<option value={driver}>{driver}</option>{/each}
+          </select>
+        </label>
+      {/if}
       <label class="device-output">Output
         <select value={$hostAudioDevices.current}
                 onchange={(e) => setAudioDevice(e.currentTarget.value)}>
@@ -909,6 +916,30 @@
           {/each}
         </select>
       </label>
+      {#if $hostAudioDevices.inputs.length}
+        <label class="device-output">Input
+          <select value={$hostAudioDevices.inputName} onchange={e => setAudioDevice({inputName:e.currentTarget.value})}>
+            {#each $hostAudioDevices.inputs as name}<option value={name}>{name}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      {#if $hostAudioDevices.sampleRates.length}
+        <label class="device-output">Sample rate
+          <select value={$hostAudioDevices.sampleRate} onchange={e => setAudioDevice({sampleRate:Number(e.currentTarget.value)})}>
+            {#each $hostAudioDevices.sampleRates as rate}<option value={rate}>{rate / 1000} kHz</option>{/each}
+          </select>
+        </label>
+      {/if}
+      {#if $hostAudioDevices.bufferSizes.length}
+        <label class="device-output">Buffer
+          <select value={$hostAudioDevices.bufferSize} onchange={e => setAudioDevice({bufferSize:Number(e.currentTarget.value)})}>
+            {#each $hostAudioDevices.bufferSizes as size}
+              <option value={size}>{size} samples{#if $hostAudioDevices.sampleRate > 0} · {(1000 * size / $hostAudioDevices.sampleRate).toFixed(1)} ms{/if}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
+
       <div class="device-midi">
         <span class="device-midi-title">MIDI inputs
           <!-- The "is it even plugged in" answer: the latest message from any enabled input,
