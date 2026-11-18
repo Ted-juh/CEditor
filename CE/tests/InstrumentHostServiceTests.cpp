@@ -13990,6 +13990,84 @@ void testSavedLibraryAndLoadResults()
 
 }
 
+void testPractice()
+{
+    using namespace ceditor::practice;
+    const juce::String scoreXml = R"xml(<score-partwise><work><work-title>Practice fixture</work-title></work>
+    <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">
+    <measure number="6"><attributes><divisions>4</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>
+    <barline><repeat direction="forward"/></barline><direction><sound tempo="120"/></direction>
+    <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><staff>1</staff><notations><technical><fingering>2</fingering></technical></notations></note>
+    <note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><staff>1</staff></note>
+    <backup><duration>4</duration></backup><note><pitch><step>C</step><octave>3</octave></pitch><duration>8</duration><staff>2</staff></note></measure>
+    <measure number="7"><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><staff>1</staff></note>
+    <barline><repeat direction="backward"/></barline></measure></part></score-partwise>)xml";
+    juce::MemoryBlock bytes (scoreXml.toRawUTF8(),scoreXml.getNumBytesAsUTF8());
+    Score score;
+    check (readScore ("fixture.musicxml",bytes,score).wasOk() && score.tracks.size()==2
+        && score.bars.size()==4 && score.bars[2].label=="6" && score.tracks[0].notes[0].finger==2,
+        "MusicXML retains staff hands, fingering, printed bars and expanded repeat order");
+    if (score.tracks.size()!=2) return;
+    check (score.tracks[0].notes[1].beat==0 && score.tracks[1].notes[0].pitch==48
+        && score.tracks[1].hand=="left","chords and lower-staff backup share the written onset");
+    juce::ZipFile::Builder zip;
+    auto add = [&zip](const juce::String& text,const juce::String& name)
+    {
+        zip.addEntry (new juce::MemoryInputStream (text.toRawUTF8(),text.getNumBytesAsUTF8(),true),6,name,juce::Time::getCurrentTime());
+    };
+    add ("<container><rootfiles><rootfile full-path=\"Scores/piano.xml\"/></rootfiles></container>", "META-INF/container.xml");
+    add (scoreXml,"Scores/piano.xml");
+    juce::MemoryOutputStream compressed;
+    zip.writeToStream (compressed,nullptr);
+    Score other;
+    check (readScore ("song.mxl",compressed.getMemoryBlock(),other).wasOk()
+        && juce::JSON::toString(other.toVar())==juce::JSON::toString(score.toVar()),
+        "compressed MusicXML follows the container rootfile and yields the same playable score");
+    juce::MidiFile midi; midi.setTicksPerQuarterNote (96);
+    juce::MidiMessageSequence seq;
+    seq.addEvent (juce::MidiMessage::tempoMetaEvent (750000));
+    seq.addEvent (juce::MidiMessage::noteOn (1,67,(juce::uint8)89).withTimeStamp(24));
+    seq.addEvent (juce::MidiMessage::noteOn (10,38,(juce::uint8)110).withTimeStamp(48));
+    seq.addEvent (juce::MidiMessage::noteOff (10,38).withTimeStamp(72));
+    seq.addEvent (juce::MidiMessage::noteOff (1,67).withTimeStamp(96));
+    midi.addTrack (seq);
+    juce::MemoryOutputStream smf; midi.writeTo (smf,0);
+    Score mid;
+    check (readScore ("drums.mid",smf.getMemoryBlock(),mid).wasOk() && mid.tracks.size()==2 && mid.tracks[1].drums
+        && mid.tracks[0].notes[0].beat==0.25 && mid.tracks[0].notes[0].duration==0.75 && mid.tempo[0]==80,
+        "MIDI preserves PPQ, tempo, length and channel-10 drums in a mixed track");
+
+    std::vector<int> rig;
+    Session session ([&](const juce::String& part,int pitch,int,int,bool on)
+        { if (part=="bass") rig.push_back (on?pitch:-pitch); });
+    auto settings = juce::JSON::parse (R"({"wait":true,"hands":"right","maps":[{"id":"P1-2","role":"left","part":"bass"}]})");
+    session.open (score,settings);
+    session.start (1000);
+    session.update (1400);
+    check ((bool)session.state()["waiting"] && (double)session.state()["beat"]==0 && rig.empty(),
+           "wait freezes the clock and the rig at the first chord");
+    session.attack (60,1500); session.attack (63,1501); session.attack (64,1502);
+    check (!(bool)session.state()["waiting"] && (int)session.state()["right"]==2 && (int)session.state()["wrong"]==1
+           && rig==std::vector<int>{48},"the whole chord releases the wait and plays the bass on its assigned part");
+    session.stop(); check (rig==std::vector<int>{48,-48},"stopping releases the direct-part bass");
+    session.open (score,juce::JSON::parse (R"({"hands":"right","tempo":100})"));
+    session.start (0);
+    session.attack (60,57); session.attack (64,60); session.attack (62,930);
+    session.update (4500);
+    auto result=session.state()["run"];
+    check ((int)result["late"]==2 && (int)result["early"]==1 && (int)result["missed"]==3
+        && result["worst"].size()>0,"timed practice counts early, late and missed notes against the 40 ms window");
+    const auto dir=freshDataDir ("practice-song");
+    Harness h (dir);
+    h.cmd ("getState");
+    h.cmd ("openPracticeSong",{{"name","a.musicxml"},{"bytes",juce::Base64::toBase64(bytes.getData(),bytes.getSize())}});
+    h.cmd ("setPracticeOptions",{{"tempo",70},{"loop",true},{"first",2},{"last",3}});
+    h.cmd ("openPracticeSong",{{"name","renamed.musicxml"},{"bytes",juce::Base64::toBase64(bytes.getData(),bytes.getSize())}});
+    const auto* event=h.emits.last ("instrumentHostPractice");
+    check (event && (int)(*event)["options"]["tempo"]==70 && (int)(*event)["options"]["first"]==2
+        && (*event)["song"]["bars"].size()==4,"opening the same file under a new name recalls local song settings");
+}
+
 void testLiveInputPart()
 {
     for (int delay : { 7, 64, 1733 })
@@ -16898,6 +16976,7 @@ int main (int argc, char* argv[])
 
     std::cout << "InstrumentHostService tests" << std::endl;
 
+    if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
     if (std::getenv("HOSTAGE_TEST_EDIT_HISTORY")) { testBuildEditHistory(); return failures ? 1 : 0; }
     testCtrl49GraphicEQ();
@@ -16995,6 +17074,7 @@ int main (int argc, char* argv[])
     testLibrarySaveFeedback();
     testLibraryAcrossInstances();
     testUnreadableLibraryIsNotOverwritten();
+    testPractice();
     testLiveInputPart();
     testBuildEditHistory();
     testLibraryConsumers();

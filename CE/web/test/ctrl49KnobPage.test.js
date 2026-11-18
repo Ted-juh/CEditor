@@ -399,3 +399,13 @@ test('preset screen identifies the part and distinguishes loaded from highlighte
     assert.ok(texts.some(s => s.includes('BROWSE: MENU')));
   } finally { p.close(); }
 });
+
+test('Practice draws the next notes, loop range and last run on the controller', async () => {
+  const p = await page();
+  try {
+    const labels = ['70%', '6', '12', '1', '85%', 'Bar 7   Test song', 'C4 E4', '92% right'];
+    p.call('set_practice', rackLabelPayload('PRACTICE / WAIT', labels.map(label => ({label,assigned:true,resolved:true}))));
+    const text = p.draw().filter(call=>call.kind==='text').map(call=>call.text);
+    for (const label of ['C4','E4','70%','92% right','COUNT-IN']) assert.ok(text.includes(label),label);
+  } finally { p.close(); }
+});

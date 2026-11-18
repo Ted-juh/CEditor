@@ -504,6 +504,7 @@ Ctrl49SurfaceBroker::Pages Ctrl49SurfaceBroker::pages() const
     layout.rack = next++;
     layout.eq = next++;
     layout.help = next++;
+    layout.practice = next++;
     layout.count = next;
     return layout;
 }
@@ -525,6 +526,7 @@ std::vector<Ctrl49SurfaceBroker::Destination> Ctrl49SurfaceBroker::destinations 
         { "live", "Live / Arp", l.live, 2, 0, service.liveOnSurface() },
         { "performance", "Clips & Scenes", l.performance, 2, 1, true },
         { "cue", "Cue", l.cue, 2, 2, service.cueOnSurface() }, { "layers", "Layers", l.layers, 2, 3, service.layersOnSurface() },
+        { "practice", "Practice", l.practice, 2, 4, false },
         { "soundcheck", "Soundcheck", l.soundcheck, 3, 0, service.soundcheckOnSurface() },
         { "discover", "Discover", l.discover, 3, 1, service.discoverOnSurface() },
         { "changes", "Changes", l.changes, 3, 2, service.changesOnSurface() },
@@ -558,7 +560,7 @@ int Ctrl49SurfaceBroker::pageGroup (const Pages& l) const
     const auto page = reducer.page();
     if (page < l.control) return 0;
     if (page == l.rack || page == l.meters || page == l.eq) return 1;
-    if (page == l.live || page == l.performance || page == l.cue || page == l.layers) return 2;
+    if (page == l.live || page == l.performance || page == l.cue || page == l.layers || page == l.practice) return 2;
     return 3;
 }
 
@@ -690,7 +692,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         chooserGroup = -1;
         if (shown == "cue" || shown == "soundcheck")
             if (! service.entitlements().allows (licensing::Feature::scenesAndSetlists)) return;
-        const auto target = shown == "eq" ? layout.eq : shown == "rack" ? layout.rack : shown == "cue" ? layout.cue : shown == "live" ? layout.live
+        const auto target = shown == "practice" ? layout.practice : shown == "eq" ? layout.eq : shown == "rack" ? layout.rack : shown == "cue" ? layout.cue : shown == "live" ? layout.live
                           : shown == "layers" ? layout.layers : shown == "meters" ? layout.meters
                           : shown == "soundcheck" ? layout.soundcheck : shown == "discover" ? layout.discover
                           : shown == "changes" ? layout.changes : shown == "performance" ? layout.performance
@@ -1019,6 +1021,36 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 payload->setProperty ("pad", action->pad - 1);
                 service.handleCommand (juce::var (payload));
             }
+        }
+        else if (reducer.page() == layout.practice)
+        {
+            const auto& practice = service.getPracticeSession();
+            const auto opts = practice.preferences();
+            auto request = std::make_unique<juce::DynamicObject>();
+            request->setProperty ("cmd", "setPracticeOptions");
+            if (action->encoderMoved && juce::isPositiveAndBelow (action->encoderSlot, 5))
+            {
+                constexpr const char* keys[] {"tempo","first","last","countIn","rigLevel"};
+                const auto key = keys[action->encoderSlot];
+                request->setProperty (key, (int) opts[key] + action->encoderDelta);
+            }
+            else if (action->padChanged && action->velocity > 0)
+            {
+                switch (action->pad)
+                {
+                    case 1: request->setProperty ("cmd", practice.isPlaying() ? "practiceStop" : "practicePlay"); break;
+                    case 2: request->setProperty ("cmd", "practicePlay"); request->setProperty ("bar", (bool) opts["loop"] ? (int) opts["first"] : 0); break;
+                    case 3: request->setProperty ("wait", !(bool) opts["wait"]); break;
+                    case 4: request->setProperty ("loop", !(bool) opts["loop"]); break;
+                    case 5: request->setProperty ("hands", "left"); break;
+                    case 6: request->setProperty ("hands", "right"); break;
+                    case 7: request->setProperty ("hands", "both"); break;
+                    case 8: reducer.setPage (juce::jlimit (0,layout.count-1,practiceReturnPage)); return;
+                    default: return;
+                }
+            }
+            else return;
+            service.handleCommand (juce::var (request.release()));
         }
         else if (reducer.page() == layout.soundcheck)
         {
@@ -1540,6 +1572,7 @@ void Ctrl49SurfaceBroker::emitScreen (const Bytes& labels, const Bytes& state,
                                 : reducer.page() == layout.layers        ? "layers"
                                 : reducer.page() == layout.meters        ? "meters"
                                 : reducer.page() == layout.live          ? "live"
+                                : reducer.page() == layout.practice      ? "practice"
                                 : reducer.page() == layout.soundcheck    ? "soundcheck"
                                 : reducer.page() == layout.discover      ? "discover"
                                 : reducer.page() == layout.cue           ? "cue"
@@ -1564,6 +1597,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
 
     Bytes labels, state, stage;
     std::string stageCall;
+    if (reducer.page() != layout.practice) practiceReturnPage = reducer.page();
 
     const auto pickupRack = reducer.page()==layout.eq && performance.masterEq.graphic && chooserGroup<0 && toHardware
         ? performance.performanceId + "/" + juce::String(performance.masterEq.bandCount) + "/" + juce::String(performance.masterEq.bank) : juce::String();
@@ -1671,6 +1705,30 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         for (int i = 0; i < 8; ++i) { views[i].label = text[i].toStdString(); views[i].assigned = views[i].resolved = true; }
         stage = buildRackLabelPayload ("MASTER EQ", views);
         stageCall = "set_eq";
+    }
+    else if (reducer.page() == layout.practice)
+    {
+        const auto& session = service.getPracticeSession();
+        const auto& song = session.song();
+        const auto opts = session.preferences();
+        const auto status = session.state (false);
+        const auto barName = [&] (int bar) { return juce::isPositiveAndBelow (bar, (int)song.bars.size())
+            ? song.bars[(size_t)bar].label : juce::String ("-"); };
+        RackSlotViews views {};
+        juce::StringArray lines;
+        lines.add (juce::String ((int)opts["tempo"]) + "%");
+        lines.add (barName ((int)opts["first"])); lines.add (barName ((int)opts["last"]));
+        lines.add (juce::String ((int)opts["countIn"])); lines.add (juce::String ((int)opts["rigLevel"]) + "%");
+        lines.add (song.title.isEmpty() ? "Open a song on the computer" : "Bar " + barName ((int)status["bar"]) + "   " + song.title);
+        juce::StringArray next;
+        if (auto* notes = status["next"].getArray()) for (const auto& note : *notes)
+            next.add (juce::MidiMessage::getMidiNoteName ((int)note,true,true,4));
+        lines.add (next.joinIntoString (" "));
+        const auto runs = opts["runs"];
+        lines.add (runs.size() ? juce::String ((int)runs[runs.size()-1]["accuracy"]) + "% right" : "No run yet");
+        for (int i=0; i<lines.size(); ++i) { views[(size_t)i].assigned = views[(size_t)i].resolved = true; views[(size_t)i].label = lines[i].toStdString(); }
+        stage = buildRackLabelPayload ((bool)status["waiting"] ? "PRACTICE / WAIT" : "PRACTICE",views);
+        stageCall = "set_practice";
     }
     else if (reducer.page() == layout.help)
     {

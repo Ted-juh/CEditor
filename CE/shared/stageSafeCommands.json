@@ -32,6 +32,7 @@
   "launchScene",
   "muteInputs",
   "panic",
+  "practiceStop",
   "previewSupportBundle",
   "removePerformanceTake",
   "replayPerformanceTake",

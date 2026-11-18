@@ -1164,6 +1164,29 @@ int main()
 {
     std::cout << "RackHost tests" << std::endl;
 
+    {
+        InstrumentRackHost host;
+        host.setOutputPairs (2);
+        host.prepare (48000, 256);
+        juce::AudioBuffer<float> audio (4, 256);
+        juce::MidiBuffer midi;
+        const auto renderClick = [&] (int pair)
+        {
+            host.setPracticeClickPair (pair);
+            host.practiceClick (true);
+            audio.clear();
+            host.getGraph().processBlock (audio, midi);
+        };
+        renderClick (1);
+        check (audio.getMagnitude (0, 0, 256) == 0 && audio.getMagnitude (1, 0, 256) == 0
+               && audio.getMagnitude (2, 0, 256) > 0.01 && audio.getMagnitude (3, 0, 256) > 0.01,
+               "Practice count-in reaches only its designated auxiliary pair");
+        for (int pair : { -1, 0, 7 })
+        {
+            renderClick (pair);
+            check (audio.getMagnitude (0, 256) == 0, "An unavailable or main click destination stays silent");
+        }
+    }
     testPartShortcutBanks();
     testMasterEq();
     testLayeringAndMixing();

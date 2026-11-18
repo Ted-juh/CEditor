@@ -76,6 +76,19 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
     adoptLegacyDataIfAsked();
     legacyOffered = legacyDataWorthOffering();
     loadShowState();
+    practiceSession = practice::Session ([this] (const juce::String& part, int pitch, int channel, int velocity, bool on)
+    {
+        const auto m = on ? juce::MidiMessage::noteOn (channel, pitch, (juce::uint8) velocity)
+                          : juce::MidiMessage::noteOff (channel, pitch);
+        if (part.isEmpty())
+            rack.getEngine().scheduleReplayMidi (m, rack.getEngine().midiHistorySamplePosition());
+        else
+        {
+            juce::MidiBuffer midi;
+            midi.addEvent (m, 0);
+            rack.sendPartMidi (part, midi);
+        }
+    }, [this] (bool accent) { if (activeClickPair() > 0) rack.practiceClick (accent); });
     playerHasStandalone = options.playerTemplate.hasStandalone();
     playerHasVst3 = options.playerTemplate.hasVst3();
     if (options.creator)
@@ -1366,6 +1379,25 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (auto* type = deviceManager.getCurrentDeviceTypeObject(); type != nullptr && ! type->hasSeparateInputsAndOutputs())
                 setup.inputDeviceName = setup.outputDeviceName;
         }
+        if (payload.hasProperty ("clickPair"))
+        {
+            auto* device = deviceManager.getCurrentAudioDevice();
+            const int pair = (int) payload["clickPair"];
+            if (device == nullptr || pair < -1 || pair == 0 || pair > 7
+                || (pair + 1) * 2 > device->getOutputChannelNames().size())
+            {
+                emitError ("Choose an available auxiliary stereo output for the click.");
+                emitAudioDevices();
+                return;
+            }
+            if (pair > 0)
+            {
+                setup.outputChannels = device->getActiveOutputChannels();
+                setup.outputChannels.setRange (0, 2 * (pair + 1), true);
+                setup.useDefaultOutputChannels = false;
+            }
+        }
+        rack.setPracticeClickPair (-1);
         if (payload.hasProperty ("inputName")) setup.inputDeviceName = payload["inputName"].toString();
         if (payload.hasProperty ("sampleRate")) setup.sampleRate = (double) payload["sampleRate"];
         if (payload.hasProperty ("bufferSize")) setup.bufferSize = (int) payload["bufferSize"];
@@ -1377,7 +1409,16 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             deviceManager.setAudioDeviceSetup (previous, false);
             emitError (error.isNotEmpty() ? "Audio device: " + error : "No audio device could be opened.");
         }
-        else saveAudioPreferences();
+        else
+        {
+            if (payload.hasProperty ("clickPair"))
+            {
+                const auto key = deviceManager.getCurrentAudioDeviceType() + "/" + deviceManager.getCurrentAudioDevice()->getName();
+                clickPairByOutput[key] = (int) payload["clickPair"];
+            }
+            saveAudioPreferences();
+        }
+        rack.setPracticeClickPair (activeClickPair());
 
         emitAudioDevices();
         emitState();
@@ -1445,6 +1486,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         message.setTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001);
         player.getMidiMessageCollector().addMessageToQueue (message);
         recentPlay.add (nowBeats(), message);
+        if (practiceListening && on)
+        {
+            const std::scoped_lock lock (midiActivityLock);
+            if (practiceAttackCount < practiceAttacks.size())
+                practiceAttacks[practiceAttackCount++] = {note, juce::Time::getMillisecondCounterHiRes()};
+        }
         return;
     }
 
@@ -1847,6 +1894,45 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "openPracticeSong")
+    {
+        const auto name = juce::File::createLegalFileName (payload["name"].toString());
+        const auto encoded = payload["bytes"].toString();
+        juce::MemoryOutputStream bytes;
+        if (encoded.isEmpty() || encoded.length() > 45 * 1024 * 1024
+            || ! juce::Base64::convertFromBase64 (bytes, encoded))
+        { emitError ("Choose a MIDI or MusicXML file up to 32 MiB."); return; }
+        practice::Score score;
+        const auto result = practice::readScore (name, bytes.getMemoryBlock(), score);
+        if (result.failed()) { emitError (result.getErrorMessage()); return; }
+        const auto hash = juce::SHA256 (bytes.getMemoryBlock()).toHexString();
+        practiceSettingsFile = options.dataDirectory == juce::File() ? juce::File()
+            : options.dataDirectory.getChildFile ("Practice").getChildFile (hash + ".json");
+        practiceListening = false;
+        { const std::scoped_lock lock (midiActivityLock); practiceAttackCount = 0; }
+        practiceSession.open (std::move (score), practiceSettingsFile.existsAsFile()
+              ? juce::JSON::parse (practiceSettingsFile.loadFileAsString()) : juce::var());
+        emitPractice (true, true);
+        return;
+    }
+    if (cmd == "getPractice" || cmd == "practicePlay" || cmd == "practiceStop"
+        || cmd == "practiceSeek" || cmd == "setPracticeOptions")
+    {
+        const auto now = juce::Time::getMillisecondCounterHiRes();
+        if (cmd == "practicePlay")
+        {
+            if (practiceSession.song().bars.empty()) { emitError ("Open a song in Practice first."); return; }
+            practiceSession.start (now, (int) payload.getProperty ("bar", -1));
+        }
+        if (cmd == "practiceStop") practiceSession.stop();
+        if (cmd == "practiceSeek") practiceSession.seek ((int) payload["bar"]);
+        if (cmd == "setPracticeOptions")
+        { practiceSession.configure (payload, now); savePractice(); }
+        practiceListening = practiceSession.isPlaying();
+        emitPractice (cmd == "getPractice", true);
+        return;
+    }
+
     if (cmd == "loadPartFile")
     {
         const auto partId = payload["partId"].toString();
@@ -1905,6 +1991,9 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "panic")
     {
+        practiceSession.stop();
+        practiceListening = false;
+        emitPractice (false, false);
         const auto partId = payload.getProperty ("partId", {}).toString();
         if (partId.isEmpty())
             rack.panicAll();
@@ -8912,6 +9001,8 @@ bool InstrumentHostService::restoreLastKnownGood()
 
 void InstrumentHostService::applyPerformance (Performance&& performance)
 {
+    practiceSession.stop();
+    practiceListening = false;
     editorVisits.clear();
     finishSoundcheck();
     midiPickups.clear();
@@ -9663,12 +9754,31 @@ void InstrumentHostService::reopenCtrl49PlayingInputs()
 }
 #endif
 
+int InstrumentHostService::activeClickPair() const
+{
+    auto* device = deviceManager.getCurrentAudioDevice();
+    if (device == nullptr) return -1;
+    const auto key = deviceManager.getCurrentAudioDeviceType() + "/" + device->getName();
+    const auto found = clickPairByOutput.find (key);
+    if (found == clickPairByOutput.end() || found->second < 1 || found->second > 7) return -1;
+    const auto mask = device->getActiveOutputChannels();
+    for (int ch = 0; ch < 2 * (found->second + 1); ++ch)
+        if (! mask[ch]) return -1;
+    return found->second;
+}
+
 void InstrumentHostService::saveAudioPreferences()
 {
     if (options.dataDirectory == juce::File()) return;
     auto state = deviceManager.createStateXml();
     if (! state) return;
     auto* midi = state->createNewChildElement ("HoSTageMidiPreferences");
+    for (const auto& [device, pair] : clickPairByOutput)
+    {
+        auto* item = midi->createNewChildElement ("ClickOutput");
+        item->setAttribute ("device", device);
+        item->setAttribute ("pair", pair);
+    }
     for (const auto& id : disabledMidiIds)
         midi->createNewChildElement ("Disabled")->setAttribute ("id", id);
    #if JUCE_LINUX
@@ -9695,6 +9805,9 @@ void InstrumentHostService::startAudio()
     if (settings)
         if (auto* midi = settings->getChildByName ("HoSTageMidiPreferences"))
         {
+            clickPairByOutput.clear();
+            for (const auto* item : midi->getChildWithTagNameIterator ("ClickOutput"))
+                clickPairByOutput[item->getStringAttribute ("device")] = item->getIntAttribute ("pair", -1);
             disabledMidiIds.clear();
             for (const auto* item : midi->getChildWithTagNameIterator ("Disabled"))
                 disabledMidiIds.addIfNotAlreadyThere (item->getStringAttribute ("id"));
@@ -9713,7 +9826,9 @@ void InstrumentHostService::startAudio()
         channels.setRange (0, inputCount, true);
         settings->setAttribute ("audioDeviceInChans", channels.toString (2));
     }
-    const auto error = deviceManager.initialise (inputCount, 2, settings.get(), true);
+    const int outputCount = 2 * rack.getPerformance().outputPairs;
+    const auto error = deviceManager.initialise (inputCount, outputCount, settings.get(), true);
+    rack.setPracticeClickPair (activeClickPair());
 
     // The graph must know the real device shape before the wiring against the input node is
     // rebuilt — prepare runs the rewire.
@@ -9911,6 +10026,8 @@ void InstrumentHostService::emitAudioDevices()
         if (mackie::isMackiePort (input.name))
             mackiePorts.add (input.name);
     obj->setProperty ("mackiePorts", mackiePorts);
+    obj->setProperty ("clickPair", activeClickPair());
+    obj->setProperty ("availableOutputPairs", current != nullptr ? juce::jmin (8, current->getOutputChannelNames().size() / 2) : 0);
     obj->setProperty ("availableInputs", current != nullptr ? current->getInputChannelNames().size() : 0);
     obj->setProperty ("inputChannels", current != nullptr
                                          ? current->getActiveInputChannels().countNumberOfSetBits() : 0);
@@ -18112,6 +18229,8 @@ void InstrumentHostService::noteMidiActivity (const juce::String& deviceName,
     ++midiActivitySeq;
     if (message.isNoteOn())
     {
+        if (practiceListening.load() && practiceAttackCount < practiceAttacks.size())
+            practiceAttacks[practiceAttackCount++] = {message.getNoteNumber(), nowMs};
         lastNoteDevice = deviceName;
         lastNoteKey = message.getNoteNumber();
         lastNoteVelocity = message.getVelocity();
@@ -19117,8 +19236,49 @@ void InstrumentHostService::followPresetPages()
     }
 }
 
+void InstrumentHostService::emitPractice (bool includeScore, bool includeSettings)
+{
+    if (!options.emit) return;
+    auto packet = practiceSession.state (includeSettings);
+    if (includeScore) packet.getDynamicObject()->setProperty ("song", practiceSession.song().toVar());
+    if (includeSettings) packet.getDynamicObject()->setProperty ("options", practiceSession.preferences());
+    options.emit ("instrumentHostPractice", packet);
+}
+
+void InstrumentHostService::savePractice()
+{
+    if (practiceSettingsFile == juce::File()) return;
+    auto saved = practiceSession.preferences();
+    saved.getDynamicObject()->setProperty ("lastRun",practiceSession.state()["run"]);
+    if (!practiceSettingsFile.getParentDirectory().createDirectory().wasOk()
+        || !writeTextAtomically (practiceSettingsFile, juce::JSON::toString (saved)))
+        emitError ("Could not save Practice settings and runs.");
+}
+
+void InstrumentHostService::tickPractice (double now)
+{
+    if (!practiceListening.load()) return;
+    const auto revision = practiceSession.completedRuns();
+    std::array<PracticeAttack,512> attacks;
+    size_t count;
+    {
+        const std::scoped_lock lock (midiActivityLock);
+        count = practiceAttackCount;
+        std::copy_n (practiceAttacks.begin(), count, attacks.begin());
+        practiceAttackCount = 0;
+    }
+    for (size_t i=0; i<count; ++i)
+        practiceSession.attack (attacks[i].pitch, attacks[i].time);
+    practiceSession.update (now);
+    practiceListening = practiceSession.isPlaying();
+    const auto finished = practiceSession.completedRuns() != revision;
+    if (finished) savePractice();
+    emitPractice (false, finished);
+}
+
 void InstrumentHostService::drainParameterEvents()
 {
+    tickPractice (juce::Time::getMillisecondCounterHiRes());
     if (beforeProbe && (loopbackProbe.samples() != AudioLoopbackProbe::waiting
                      || juce::Time::getMillisecondCounterHiRes() >= probeDeadline))
         finishLoopbackProbe (false);

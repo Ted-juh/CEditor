@@ -25,6 +25,22 @@ try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/host.html`, { timeout: DEV_SERVER_FIRST_LOAD_MS });
   await page.getByRole('button', { name: 'Rack', exact: true }).first().click();
 
+  await page.getByTestId('host-workspace-practice').click();
+  const practice = page.getByTestId('host-primary-practice');
+  await practice.getByText(/Open a MIDI or MusicXML song/).waitFor();
+  await page.evaluate(async () => {
+    const {hostPractice} = await import('/src/CE_Application/stores/instrumentHost.js');
+    hostPractice.set({song:{title:'Piano exercise',end:4,bars:[[0,'1']],
+      tracks:[{id:'rh',name:'Treble',notes:[[0,1,64,80,1,2]]}]},
+      beat:0,bar:0,next:[64],completed:0,options:{tempo:100,split:60,rigLevel:100,
+      hands:'both',maps:[{id:'rh',role:'right'}],first:0,last:0,countIn:0}});
+  });
+  await practice.getByRole('button',{name:'Tracks',exact:true}).click();
+  assert.equal(await practice.getByLabel('Who plays Treble').inputValue(),'right');
+  await practice.getByRole('heading',{name:'Piano exercise'}).waitFor();
+  assert.ok((await practice.locator('canvas').boundingBox()).width > 100);
+  await page.getByTestId('host-workspace-rack').click();
+
   // The dock: a grip you can see, which drags the editor taller.
   await page.keyboard.press('Control+k');
   const palette = page.getByRole('dialog', {name:'HoSTage commands'});

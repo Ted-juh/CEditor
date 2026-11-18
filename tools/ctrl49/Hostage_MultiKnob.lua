@@ -1736,6 +1736,33 @@ local function draw_eq()
     say(SMALL, "CURSORS: BAND   SHIFT+SETUP: HELP", GREY, 10, 252, 460, 16)
 end
 
+function set_practice(args)
+    set_labels(args)
+    page_kind = 15
+end
+
+local function draw_practice()
+    title_bar(title, labels[6])
+    say(SMALL, "NEXT NOTES", GREY, 10, 35, 110, 22)
+    local x = 10
+    for n in labels[7]:gmatch("%S+") do
+        draw_rect(x, 63, 53, 44, x == 10 and ORANGE or ROW)
+        say(VALM, n, WHITE, x + 3, 70, 47, 29)
+        x = x + 57
+    end
+    say(SMALL, "LAST RUN", GREY, 10, 117, 95, 21)
+    say(VALM, labels[8], WHITE, 105, 112, 300, 30)
+    local names = {"TEMPO", "FROM", "TO", "COUNT-IN", "RIG"}
+    for i = 1, 5 do
+        x = 8 + (i-1)*93
+        draw_rect(x, 154, 89, 66, ROW)
+        say(SMALL, names[i], GREY, x+3, 158, 83, 18)
+        say(VALM, labels[i], WHITE, x+3, 181, 83, 28)
+    end
+    say(SMALL, "1 PLAY   2 RESTART   3 WAIT   4 LOOP", WHITE, 8, 225, 464, 21)
+    say(SMALL, "5 LEFT   6 RIGHT   7 BOTH   8 BACK", GREY, 8, 248, 464, 21)
+end
+
 local function draw_help()
     title_bar(title, "")
     for i = 1, 8 do
@@ -1754,6 +1781,7 @@ function draw(args)
         return
     end
 
+    if page_kind == 15 then draw_practice(); return end
     if page_kind == 14 then draw_graphic_eq(); return end
     if page_kind == 12 then draw_eq(); return end
     if page_kind == 13 then draw_help(); return end

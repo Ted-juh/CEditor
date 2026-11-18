@@ -961,3 +961,13 @@ In Rack, choose **+ Audio input**. In its **Routing** tab, choose the interface 
 Add processors in **Chain → Audio**. For a vocoder or other effect that accepts notes, choose its driving part in **Chain → Insert MIDI → MIDI from**. Each insert offers **On failure**. **Pass dry** keeps the incoming sound audible. **Silence** is useful for an amp simulator whose unprocessed guitar signal should stay out of the PA. **Mute inputs** beside Panic silences all live inputs together, including in Stage.
 
 To measure the interface's round trip, connect line output 1 to line input 1 with a cable and disable hardware direct monitoring on that return. Open **Audio & MIDI → Measure round trip**. HoSTage briefly suspends rack playback, sends a quiet coded click, measures its return, and resumes playback. A successful reading belongs to the particular driver, input, output, sample rate and buffer size.
+
+## Practice with the current rack
+
+In Build, open **Practice → Open song** and choose a MIDI, MusicXML or compressed MusicXML file. Open **Tracks** to choose which hand plays each track. Choose **Rig** for accompaniment and select a destination part, or leave it set to **Through keyboard** to follow the rack’s keyboard routing. Channel 10 percussion starts switched off.
+
+Use **Wait for me** to hold the song and accompaniment until you play the displayed chord. With waiting switched off, the song keeps moving and the results include early, on-time, late and missed notes. Drag across the bar strip to practise a loop. Use **Results** to revisit difficult bars. The same song recalls its settings even after a file rename.
+
+Count-in is visual by default. To hear it, open **Audio & MIDI → Count-in output** and select a spare stereo output connected to your headphones or monitor mix. Outputs 1/2 carry the main mix. Interfaces with just one stereo output offer the visual count-in.
+
+Choose **Show on CTRL49** to see upcoming notes and the current bar on the physical controller. On the Practice page pad 1 starts or stops, pad 2 restarts, pad 3 changes wait mode and pad 4 switches looping.

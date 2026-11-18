@@ -20,7 +20,7 @@ import {
   onInstrumentHostState,
   onInstrumentHostScanProgress,
   onInstrumentHostError,
-  onInstrumentHostAudioDevices,
+  onInstrumentHostPractice, onInstrumentHostAudioDevices,
   onInstrumentHostProject,
   onInstrumentHostBuildProgress,
   onInstrumentHostParameters,
@@ -127,6 +127,16 @@ function showShowSaved(payload) {
   hostSaveNotice.set(where ? `Saved the show${name ? ` “${name}”` : ''} to ${where}.` : `Saved the show “${name}”.`);
   saveNoticeTimer = setTimeout(clearSaveNotice, 5000);
   saveNoticeTimer?.unref?.();
+}
+export const hostPractice = writable({song:null, options:{}, playing:false, beat:0, bar:0, next:[], rig:[]});
+export const practiceCommand = (cmd, fields = {}) => send({ ...fields, cmd });
+export async function openPracticeSong(file) {
+  if (!file) return;
+  if (file.size > 32 * 1024 * 1024) { hostLastError.set('Choose a song up to 32 MiB.'); return; }
+  const reader = new FileReader();
+  reader.onload = () => practiceCommand('openPracticeSong', {name:file.name, bytes:String(reader.result).split(',')[1]});
+  reader.onerror = () => hostLastError.set('Could not read ' + file.name);
+  reader.readAsDataURL(file);
 }
 export const hostAudioDevices = writable(emptyAudioDevices());
 export const hostProject = writable(emptyHostProject());
@@ -334,7 +344,7 @@ export function emptySurfaceScreen() {
 
 // A stage page is one call with one payload instead of a knob page's set_labels + set_values.
 // Only these two: the name is a function the page runs, so nothing else is let through.
-export const SURFACE_STAGE_CALLS = { graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
+export const SURFACE_STAGE_CALLS = { practice:'set_practice', graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
                                      changes: 'set_changes', meters: 'set_meters', live: 'set_live' };
 
 export function normalizeSurfaceScreen(payload) {
@@ -350,7 +360,7 @@ export function normalizeSurfaceScreen(payload) {
     pageCount: count,
     chooserGroup: Number(payload?.chooserGroup ?? -1),
     activeGroup: payload?.activeGroup,
-    pageKind: ['chooser','help','eq','presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
+    pageKind: ['practice','chooser','help','eq','presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
       .includes(payload?.pageKind)
       ? payload.pageKind : 'control',
     pageId: String(payload?.pageId ?? ''),
@@ -2363,6 +2373,8 @@ export function normalizeAudioDevices(payload) {
       id: String(m?.id ?? ''),
       name: String(m?.name ?? ''),
     })),
+    clickPair: Number(p.clickPair ?? -1),
+    availableOutputPairs: Number(p.availableOutputPairs ?? 0),
     availableInputs: Number(p.availableInputs ?? p.inputChannels ?? 0),
     inputChannels: Number(p.inputChannels ?? 0),
     // Whether HoSTage reads Mackie Control / HUI ports as controls (the default), and which
@@ -8597,6 +8609,8 @@ export function initInstrumentHostBridge() {
     return;
   }
 
+  onInstrumentHostPractice(packet => hostPractice.update(previous => ({...previous, ...packet,
+    run: packet.options ? packet.run : previous.run})));
   onInstrumentHostAudioDevices((payload) => hostAudioDevices.set(normalizeAudioDevices(payload)));
   onInstrumentHostProject((payload) => hostProject.set(normalizeHostProject(payload)));
   onInstrumentHostBuildProgress((payload) => hostBuild.update((b) => applyBuildProgress(b, payload)));

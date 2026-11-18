@@ -41,6 +41,7 @@
            playKeyboardWidthPercent }
     from '../utils/pianoGeometry.js';
 
+  let { practiceRange = null, practiceRig = [], practiceFeedback = null } = $props();
   const count = savedView?.playOctaves;
   const initialCount = count === FULL_KEYBOARD ||
     (Number.isInteger(count) && count >= 1 && count <= MAX_COMPLETE_OCTAVES) ? count : 4;
@@ -50,7 +51,7 @@
     Number.isInteger(savedView?.baseOctave) ? savedView.baseOctave : 4)));
   const PLAY_OCTAVE_OPTIONS = Array.from({ length: MAX_COMPLETE_OCTAVES }, (_, i) => i + 1);
 
-  let mode = $derived($hostKeyboardMode.mode);
+  let mode = $derived(practiceRange ? 'play' : $hostKeyboardMode.mode);
   let parts = $derived($hostState.rack.parts);
   let rangeIndex = $derived(parts.findIndex((p) => p.partId === $hostKeyboardMode.partId));
   let rangePart = $derived(rangeIndex >= 0 ? parts[rangeIndex] : null);
@@ -61,10 +62,10 @@
 
   // The keys on screen: [low, high], and the white keys among them in order, each with the
   // sharp that rides its right-hand seam (or -1 when there is none, or it is out of range).
-  let playRange = $derived(playKeyboardRange(baseOctave, playOctaves));
+  let playRange = $derived(practiceRange || playKeyboardRange(baseOctave, playOctaves));
   let low = $derived(mode === 'range' ? 0 : playRange.low);
   let high = $derived(mode === 'range' ? 127 : playRange.high);
-  let playWidth = $derived(playKeyboardWidthPercent(playOctaves));
+  let playWidth = $derived(practiceRange ? 100 : playKeyboardWidthPercent(playOctaves));
   let maxBaseOctave = $derived(maxPlayBaseOctave(playOctaves));
   let whites = $derived(whiteCount(low, high));
   let slots = $derived.by(() => {
@@ -295,8 +296,8 @@
 <svelte:window onmouseup={mouseUp} onkeydown={typeDown} onkeyup={typeUp} onblur={releaseAll} />
 <svelte:document onvisibilitychange={visibilityChanged} />
 
-<div class="host-keyboard" class:range={mode === 'range'} data-testid="host-keyboard" data-mode={mode}>
-  <div class="side">
+<div class="host-keyboard" class:practice={!!practiceRange} class:range={mode === 'range'} data-testid="host-keyboard" data-mode={mode}>
+  {#if !practiceRange}<div class="side">
     {#if mode === 'play'}
       <div class="play-controls">
         <div class="octave-controls">
@@ -327,7 +328,7 @@
         {rangePart && displayedRange ? `${partLabel(rangePart)} · ${noteName(displayedRange.keyLow)}–${noteName(displayedRange.keyHigh)}` : 'Key ranges'}
       </span>
     {/if}
-  </div>
+  </div>{/if}
 
   <div class="strip">
     {#if mode === 'range'}
@@ -356,6 +357,9 @@
       {#each slots as slot (slot.note)}
         <div class="white-slot">
           <button type="button" class="piano-key white" class:down={pressed.has(slot.note) || $hardwareKeyboardNotes.includes(slot.note)}
+                  class:rig={practiceRig.includes(slot.note)}
+                  class:correct={practiceFeedback?.pitch === slot.note && !['wrong','missed'].includes(practiceFeedback.result)}
+                  class:wrong={practiceFeedback?.pitch === slot.note && ['wrong','missed'].includes(practiceFeedback.result)}
                   class:in-range={inRange(slot.note)}
                   style={inRange(slot.note) ? `--part-color:${rangeColor}` : ''}
                   ondragover={e => keyboardDrop(e, slot.note)} ondrop={e => keyboardDrop(e, slot.note)}
@@ -379,7 +383,10 @@
           </button>
           {#if slot.sharp >= 0}
             <button type="button" class="piano-key black" class:down={pressed.has(slot.sharp) || $hardwareKeyboardNotes.includes(slot.sharp)}
-                    class:in-range={inRange(slot.sharp)}
+                    class:rig={practiceRig.includes(slot.sharp)}
+                  class:correct={practiceFeedback?.pitch === slot.sharp && !['wrong','missed'].includes(practiceFeedback.result)}
+                  class:wrong={practiceFeedback?.pitch === slot.sharp && ['wrong','missed'].includes(practiceFeedback.result)}
+                  class:in-range={inRange(slot.sharp)}
                     style={inRange(slot.sharp) ? `--part-color:${rangeColor}` : ''}
                     ondragover={e => keyboardDrop(e, slot.sharp)} ondrop={e => keyboardDrop(e, slot.sharp)}
                   data-note={slot.sharp} aria-label={`Note ${slot.sharp}`}
@@ -531,4 +538,8 @@
   .tab.high { right: -1px; }
   .tab:hover { background: #ffffff; }
 
+  .host-keyboard.practice { padding: 0; gap: 0; border: 0; }
+  .practice .piano-key.rig { background: #909da7; }
+  .practice .piano-key.correct { background: #59c991; }
+  .practice .piano-key.wrong { background: #ed6a65; }
 </style>

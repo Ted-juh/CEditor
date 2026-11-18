@@ -155,6 +155,7 @@ public:
         int live = -1;
         int layers = -1;
         int meters = -1;
+        int practice = -1;
         int soundcheck = -1;
         int discover = -1;
         int changes = -1;
@@ -234,6 +235,7 @@ private:
     std::string lastStageCall;
     // The stage pages' own cursors: the song SOUNDCHECK shows in full and the part LAYERS edits.
     // -1 until first shown, when they start on the song on stage and the rack's focused part.
+    int practiceReturnPage = 0;
     int soundcheckSong = -1;
     int layersPart = -1;
     double lastCheckMs = -1.0e12;            // E8 on SOUNDCHECK re-checks, at most once a second

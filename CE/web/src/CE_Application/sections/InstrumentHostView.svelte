@@ -121,6 +121,7 @@
   import { hardwareKeyboardNotes } from '../stores/hostMeters.js';
   import { evenLevel } from '../utils/rackLevel.js';
   import { rackNoteStatus } from '../utils/rackNote.js';
+  import PracticePanel from './PracticePanel.svelte';
   import { noteName } from '../utils/pianoGeometry.js';
   import {
     restoreHostNavigation,
@@ -159,6 +160,7 @@
     { id: 'rack', label: 'Rack' },
     { id: 'sounds', label: 'Sounds' },
     { id: 'performance', label: 'Performance' },
+    { id: 'practice', label: 'Practice' },
     { id: 'mixer', label: 'Mixer' },
     { id: 'layers', label: 'Layers' },
     { id: 'controller', label: 'Controller' },
@@ -992,6 +994,14 @@
           {/each}
         </select>
       </label>
+      <label class="device-output">Count-in output
+        <select value={$hostAudioDevices.clickPair ?? -1} onchange={e => setAudioDevice({clickPair:Number(e.currentTarget.value)})}>
+          <option value={-1}>Visual only</option>
+          {#each Array.from({length: Math.max(0, ($hostAudioDevices.availableOutputPairs || 0) - 1)}, (_, i) => i + 1) as pair}
+            <option value={pair}>Outputs {2 * pair + 1}/{2 * pair + 2}</option>
+          {/each}
+        </select>
+      </label>
       {#if $hostAudioDevices.inputs.length}
         <label class="device-output">Input
           <select value={$hostAudioDevices.inputName} onchange={e => setAudioDevice({inputName:e.currentTarget.value})}>
@@ -1295,6 +1305,8 @@
                     auditionOn={audition.enabled}
                     onToggleAudition={() => setPresetAudition({ enabled: !audition.enabled })} />
     </main>
+  {:else if buildWorkspace === 'practice'}
+    <main class="primary-workspace" data-testid="host-primary-practice"><PracticePanel /></main>
   {:else if buildWorkspace === 'performance'}
     <main class="primary-workspace" data-testid="host-primary-performance">
       <PerformancePanel onShowMixer={() => buildWorkspace = 'mixer'} />

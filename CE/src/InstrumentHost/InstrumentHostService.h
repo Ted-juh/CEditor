@@ -20,6 +20,7 @@
 #include "PluginScannerCoordinator.h"
 #include "InstrumentRackHost.h"
 #include "HostEditHistory.h"
+#include "Performance/PracticeSession.h"
 #include "AudioLoopbackProbe.h"
 #include "MidiPickup.h"
 #include "MackieControl.h"
@@ -853,6 +854,7 @@ public:
     // -- the CTRL49's stage pages (Ctrl49StagePages.h) --------------------------------------
     // Each is a page the surface has only once it is asked for, like the browser.
     int controlScreenSkin() const { return surfaceSkin; }
+    const practice::Session& getPracticeSession() const { return practiceSession; }
     bool soundcheckOnSurface() const             { return surfaceSoundcheckPage; }
     bool layersOnSurface() const                 { return surfaceLayersPage; }
     bool discoverOnSurface() const               { return surfaceDiscoverPage; }
@@ -1441,6 +1443,8 @@ private:
     void hideEditor (const juce::String& targetId = {});
     void startAudio();
     void saveAudioPreferences();
+    int activeClickPair() const;
+    std::map<juce::String, int> clickPairByOutput;
     juce::StringArray disabledMidiIds;
     void stopAudio();
     /** Reopens the device when a hardware audio return now needs more input channels than
@@ -2204,6 +2208,15 @@ private:
     // Written on the MIDI thread, drained on the controlling thread; the mutex spans a few
     // string copies, far from any audio path.
     std::mutex midiActivityLock;
+    practice::Session practiceSession;
+    juce::File practiceSettingsFile;
+    std::atomic<bool> practiceListening { false };
+    struct PracticeAttack { int pitch; double time; };
+    std::array<PracticeAttack, 512> practiceAttacks {};
+    size_t practiceAttackCount = 0;
+    void tickPractice (double now);
+    void emitPractice (bool score, bool settings);
+    void savePractice();
     std::bitset<128> keyboardAttacksSinceDrain;
 
     // -- MIDI health (see evaluateMidiHealth) --------------------------------------------

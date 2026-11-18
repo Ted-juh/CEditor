@@ -20,12 +20,16 @@ export function stageSlots({ pageKind, call, payload, labels = [], values = [] }
       return Array.from({length:8},(_,i) => ({
         label:(graphicBands[payload[13]||8][(payload[14]||0)*8+i]??'')+' Hz', text:((payload[5+i]-24)/2).toFixed(1)+' dB', unused:!!payload[4] || i>=(payload[13]||8)
       }));
-    if (pageKind === 'eq') {
+    if (pageKind === 'eq' || pageKind === 'practice') {
       let at = 1 + (payload[0] ?? 0);
-      return Array.from({ length: 8 }, () => {
+      return Array.from({ length: 8 }, (_,i) => {
         const n = payload[at++] ?? 0;
         const text = String.fromCharCode(...payload.slice(at, at + n));
         at += n;
+        if (pageKind === 'practice') {
+          const label = ['Tempo','Loop from','Loop to','Count-in','Rig level'][i];
+          return label ? {label,text,unused:false} : unused;
+        }
         const [label, value] = text.split('|');
         return { label, text: value ?? '', unused: !label };
       });

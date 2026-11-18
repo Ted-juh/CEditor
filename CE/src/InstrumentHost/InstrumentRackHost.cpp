@@ -279,7 +279,32 @@ InstrumentRackHost::InstrumentRackHost()
     // The audition preview. It exists from the start and is silent until something is played
     // through it, so no rewiring is needed to begin previewing — which matters, because the
     // whole point is that a click makes a sound now rather than after a graph rebuild.
+    practiceClickNode = graph.addNode (std::make_unique<AuditionPlayer>());
     auditionNode = graph.addNode (std::make_unique<AuditionPlayer>());
+}
+
+void InstrumentRackHost::setPracticeClickPair (int pair)
+{
+    const int next = pair >= 1 && pair < 8 ? pair : -1;
+    if (practiceClickPair == next) return;
+    static_cast<AuditionPlayer*> (practiceClickNode->getProcessor())->stop();
+    practiceClickPair = next;
+    rewireAudio();
+}
+
+void InstrumentRackHost::practiceClick (bool accent)
+{
+    if (practiceClickPair < 1 || graph.getTotalNumOutputChannels() < (practiceClickPair + 1) * 2)
+        return;
+    constexpr int samples = 640;
+    juce::AudioBuffer<float> clip (1, samples);
+    for (int i = 0; i < samples; ++i)
+    {
+        const double time = i / 32000.0;
+        clip.setSample (0, i, (float) (0.18 * std::exp (-time * 240)
+            * std::sin (time * juce::MathConstants<double>::twoPi * (accent ? 1500.0 : 1050.0))));
+    }
+    static_cast<AuditionPlayer*> (practiceClickNode->getProcessor())->start (std::move (clip), 32000);
 }
 
 AuditionPlayer& InstrumentRackHost::getAuditionPlayer() const
@@ -327,7 +352,7 @@ void InstrumentRackHost::prepare (double sampleRate, int blockSize, int numInput
     currentSampleRate = sampleRate;
     currentBlockSize = blockSize;
     graph.setPlayConfigDetails (juce::jmax (0, numInputChannels),
-                                juce::jlimit (2, 16, model.outputPairs * 2), sampleRate, blockSize);
+                                juce::jlimit (2, 16, 2 * juce::jmax (model.outputPairs, practiceClickPair + 1)), sampleRate, blockSize);
     graph.prepareToPlay (sampleRate, blockSize);
     engine.prepare (sampleRate, blockSize, perf::PerformanceEngine::maxParts);
     layerRouter.prepare (blockSize);
@@ -2561,6 +2586,8 @@ void InstrumentRackHost::rewireAudio()
         connectAudio (masterNodes[i], masterNodes[i + 1]);
     if (! masterNodes.isEmpty())
         connectAudio (masterNodes.getLast(), masterGainNode.get());
+    if (practiceClickPair >= 1 && graph.getTotalNumOutputChannels() >= (practiceClickPair + 1) * 2)
+        connectAudioToOutputPair (practiceClickNode.get(), practiceClickPair);
     connectAudioToOutputPair (masterGainNode.get(), 0);
 
     graph.rebuild();
