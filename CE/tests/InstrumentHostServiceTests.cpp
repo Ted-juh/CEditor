@@ -14555,7 +14555,7 @@ void testSongBackingFiles()
     const auto original = dir.getChildFile ("Stage stem.wav");
     {
         juce::MemoryOutputStream wav;
-        const int frames = 4800;
+        const int frames = 48000;
         wav.write ("RIFF", 4); wav.writeInt (36 + frames * 4); wav.write ("WAVEfmt ", 8);
         wav.writeInt (16); wav.writeShort (1); wav.writeShort (2); wav.writeInt (48000);
         wav.writeInt (192000); wav.writeShort (4); wav.writeShort (16);
@@ -14643,6 +14643,26 @@ void testSongBackingFiles()
     player.service->getGraph().processBlock (audio,midi);
     check (std::abs (audio.getSample (0, 128) - 0.25f) < 0.002f,
            "a fresh player streams from its shipped show using an independent data directory");
+    const auto exchanged = dir.getChildFile ("export.hostageshow");
+    h.cmd ("exportShow", { { "path", exchanged.getFullPathName() } });
+    const auto exchange = freshDataDir ("backing-show-new-editor");
+    Harness receiver (exchange);
+    receiver.cmd ("importShow", { { "path", exchanged.getFullPathName() } });
+    receiver.service->prepareRuntime (48000,256);
+    receiver.cmd ("setlistGo", { { "index",0 } });
+    receiver.cmd ("transportPlay");
+    audio.clear();
+    receiver.service->getGraph().processBlock (audio,midi);
+    check (exchange.getChildFile (asset).existsAsFile() && std::abs (audio.getSample (0,128) - 0.25f) < 0.002f,
+           "one exported show carries its stereo backing to a clean editor");
+    auto damaged = exchanged.loadFileAsString();
+    const auto checksum = juce::SHA256 (exchange.getChildFile (asset)).toHexString();
+    damaged = damaged.replace (checksum, juce::String::repeatedString ("0",64));
+    const auto rejected = freshDataDir ("backing-show-damaged");
+    Harness bad (rejected);
+    bad.cmd ("importShow", { { "document", damaged }, { "sourceName","Damaged.hostageshow" } });
+    check (bad.emits.lastError().contains ("damaged") && ! rejected.getChildFile (asset).exists(),
+           "a damaged dropped show leaves the existing rig and managed media untouched");
     h.cmd ("setlistGo", { { "index",1 } });
     render();
     check (audio.getMagnitude (0, 256) == 0, "recalling a song without stems clears the previous audio");

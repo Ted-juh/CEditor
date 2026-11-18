@@ -14,6 +14,7 @@
 #include "PluginWorkerCrashDumps.h"
 #include "Performance/MicrotuningMidi.h"
 #include "HostShow.h"
+#include "ShowMedia.h"
 #include "HoSTageStageCommands.h"
 
 #include <algorithm>
@@ -24570,11 +24571,33 @@ bool InstrumentHostService::openFirstBuiltInShow()
 
 void InstrumentHostService::importShow (const juce::File& source)
 {
-    importShowDocument (source.loadFileAsString(), source.getFileName());
+    juce::FileInputStream input (source);
+    if (! input.openedOk()) { emitError ("Could not read " + source.getFileName()); return; }
+    juce::BufferedInputStream stream (input, 131072);
+    if (show::media::hasSignature (stream))
+    {
+        juce::String manifest;
+        const auto result = show::media::read (stream, options.dataDirectory.getChildFile ("Backing files"), manifest);
+        if (result.failed()) { emitError (result.getErrorMessage()); return; }
+        importShowDocument (manifest, source.getFileName());
+        return;
+    }
+    stream.setPosition (0);
+    importShowDocument (stream.readEntireStreamAsString(), source.getFileName());
 }
 
 void InstrumentHostService::importShowDocument (const juce::String& document, const juce::String& sourceName)
 {
+    if (document.startsWith (show::media::signature))
+    {
+        juce::MemoryInputStream stream (document.toRawUTF8(), document.getNumBytesAsUTF8(), false);
+        stream.setPosition (sizeof (show::media::signature)-1);
+        juce::String manifest;
+        const auto result = show::media::read (stream, options.dataDirectory.getChildFile ("Backing files"), manifest);
+        if (result.failed()) { emitError (result.getErrorMessage()); return; }
+        importShowDocument (manifest, sourceName);
+        return;
+    }
     const auto parsed = juce::JSON::parse (document);
     if (parsed.getProperty ("format", {}).toString() != show::formatName)
     {
@@ -24844,7 +24867,11 @@ void InstrumentHostService::handleShowCommand (const juce::String& cmd, const ju
             }
             if (! chosen.hasFileExtension (show::extension()))
                 chosen = chosen.withFileExtension (show::extension());
-            if (writeShow (chosen, name.isNotEmpty() ? name : chosen.getFileNameWithoutExtension(), true))
+            const auto document = buildShow (name.isNotEmpty() ? name : chosen.getFileNameWithoutExtension(), true);
+            juce::Array<juce::File> files;
+            const auto media = collectBackingFiles (document, files);
+            if (media.failed()) { emitError (media.getErrorMessage()); return; }
+            if (show::media::write (chosen, document, files))
             {
                 if (options.emit != nullptr)
                 {

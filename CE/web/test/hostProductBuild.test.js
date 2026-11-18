@@ -16,7 +16,7 @@ import path from 'node:path';
 import {
   normalizeProject, sanitizeBaseName, artifactCandidateDirs, resolveArtifacts,
   stagePlan, privateSymbolPlan, isccArgs, TEMPLATE_DEFINES, factoryPerformance,
-  hostageManifestJson, showFileNameFor, factoryShow,
+  hostageManifestJson, showFileNameFor, factoryShow, backingFileIds,
 } from '../../../tools/scripts/build-host-product.mjs';
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -196,6 +196,20 @@ test('every target ships hostage.json, naming the product whose data folder it k
   const { project: standaloneOnly } = normalizeProject({ ...goodProject, includeVst3: false });
   assert.equal(stagePlan({ project: standaloneOnly, artifacts: foundArtifacts, stageDir: '/s' }).ops
     .filter((op) => op.to.endsWith('hostage.json')).length, 1, 'a disabled target ships none of it');
+});
+
+test('show media from songs and nested racks is staged beside both player forms', () => {
+  const { project } = normalizeProject(goodProject);
+  const asset = '0123456789abcdef0123456789abcdef.wav';
+  const rack = {setlist:{items:[{backing:[{asset}]}]}};
+  const show = {rack, library:{records:[{type:'rack', rackManifest:JSON.stringify(rack)}]}};
+  assert.deepEqual(backingFileIds(show), [asset]);
+  assert.throws(() => backingFileIds(null,{setlist:{items:[{backing:[{asset:'../a.wav'}]}]}}));
+  const {ops} = stagePlan({project, artifacts:foundArtifacts, stageDir:'/s', backingFiles:[{asset, from:'/stems/one.wav'}]});
+  assert.deepEqual(ops.filter(op => op.from === '/stems/one.wav').map(op=>op.to), [
+    path.join('/s','Standalone','shows','Backing files',asset),
+    path.join('/s','VST3','Hostage.vst3','Contents','Resources','shows','Backing files',asset),
+  ]);
 });
 
 test('a show ships in a shows folder beside each target, and is the product\'s first show', () => {
