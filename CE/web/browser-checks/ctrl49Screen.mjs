@@ -279,6 +279,25 @@ try {
   assert.ok(await canvasLit()>1000 && await card.getByTestId('ctrl49-screen-failure').count()===0);
   await processing.getByRole('button',{name:'Back to desk'}).click();
   await card.getByRole('group',{name:'Desk pads'}).waitFor();
+  const monitor = await host.evaluate(async () => {
+    const s=await import('/src/CE_Application/stores/instrumentHost.js');
+    s.addReturn('Stage left');
+    let id; s.hostState.subscribe(state=>id=state.rack.returns.at(-1).returnId)();
+    s.setReturnOutput(id,1);
+    return id;
+  });
+  for(let i=0;i<6;i++) await card.getByRole('button',{name:'Next desk bank'}).click();
+  await card.getByRole('group',{name:'Desk pads'}).getByRole('button',{name:'Stage left'}).click();
+  const mixPads=card.getByRole('group',{name:'Monitor mix controls'});
+  await mixPads.waitFor();
+  await card.getByTestId('ctrl49-encoder-1-up').click();
+  const monitorPan = await host.evaluate(async id=>{
+    const s=await import('/src/CE_Application/stores/instrumentHost.js');
+    let input; s.hostState.subscribe(state=>input=state.rack.parts.find(p=>p.liveInput))();
+    return [input.pan,input.sends.find(send=>send.returnId===id)?.pan];
+  },monitor);
+  assert.deepEqual(monitorPan,[0,.02]);
+  await mixPads.getByRole('button',{name:'Back to desk'}).click();
   await openPage('Clips & Scenes');
   await host.waitForFunction(() => /^Clips & Scenes$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
 

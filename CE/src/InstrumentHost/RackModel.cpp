@@ -675,6 +675,7 @@ juce::var Performance::toVar() const
             {
                 auto* s = new juce::DynamicObject();
                 s->setProperty ("preFader", send.preFader);
+                s->setProperty ("pan", send.pan);
             s->setProperty ("returnId", send.returnId);
                 s->setProperty ("level",    send.level);
                 sendVars.add (juce::var (s));
@@ -1511,6 +1512,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
                 PartSend send;
                 send.returnId = s.getProperty ("returnId", {}).toString();
                 send.preFader = (bool) s.getProperty ("preFader", false);
+                send.pan = floatOf (s, "pan", 0.0f, -1.0f, 1.0f);
                 send.level    = floatOf (s, "level", 0.0f, 0.0f, 2.0f);
 
                 bool duplicate = false;

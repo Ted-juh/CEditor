@@ -1792,6 +1792,7 @@ add_executable(CEditorRackHostTests
 target_compile_features(CEditorRackHostTests PRIVATE cxx_std_23)
 target_include_directories(CEditorRackHostTests PRIVATE "${CE_ROOT}/src")
 target_link_libraries(CEditorRackHostTests PRIVATE
+    juce::juce_audio_formats
     juce::juce_core
     juce::juce_audio_processors
 )

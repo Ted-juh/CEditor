@@ -1228,6 +1228,14 @@ int main()
         rig.noteOn (1,60);
         rig.settle();
         check (near (rig.level(),0.0f) && near (rig.level(2),0.25f), "Pre-fader monitor keeps sounding with the PA fader down");
+        rig.host.setMonitorPan (part,monitor,1.0f);
+        rig.settle();
+        check (near (rig.level(2),0.0f) && near (rig.level(3),0.25f), "monitor pan moves only the mix right");
+        rig.host.setSendLevel (part,monitor,0.5f);
+        rig.settle();
+        check (near (rig.level(2),0.0f) && near (rig.level(3),0.125f), "monitor send gain retains its stereo position");
+        rig.host.setMonitorPan (part,monitor,0.0f);
+        rig.host.setSendLevel (part,monitor,1.0f);
         rig.host.setMute (part,true);
         rig.settle();
         check (near (rig.level(2),0.0f), "Mute still closes the pre-fader monitor send");

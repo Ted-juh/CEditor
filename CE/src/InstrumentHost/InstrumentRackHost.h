@@ -181,6 +181,7 @@ public:
     /** Routes a part into a bus, or back to the master when `busId` is empty. */
     bool setPartDestination (const juce::String& partId, const juce::String& busId);
     /** Sets one part's send level into one return (creating the send on first use). */
+    bool setMonitorPan (const juce::String& partId, const juce::String& returnId, float pan);
     bool setSendLevel (const juce::String& partId, const juce::String& returnId, float level);
 
     // -- explicit multi-output routing (Stage 5) ----------------------------------------

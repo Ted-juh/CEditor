@@ -367,6 +367,13 @@ Bytes buildMetersPayload (const MetersView& view)
             out.push_back (byte ((int) std::lround (row.reduction)));
             out.push_back ((row.solo ? 1 : 0) | (row.listen ? 2 : 0));
         }
+        if (!view.mixId.empty())
+        {
+            appendString (out,view.mixId,64);
+            out.push_back (byte(view.mixSlot));
+            out.push_back (byte((int)view.mixNames.size(),0,6));
+            for (size_t m=0;m<std::min<size_t>(6,view.mixNames.size());++m) appendString(out,view.mixNames[m],18);
+        }
     }
     return out;
 }

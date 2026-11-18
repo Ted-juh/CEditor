@@ -14,7 +14,7 @@
    * else, because two representations of one fader is how mixes drift.
    */
   import {
-    hostAudioDevices, hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setMonitorSend, setReturnLevel, setPreFaderSend, setReturnOutput, listenStrip,
+    hostAudioDevices, hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setMonitorSend, setMonitorPan, setReturnLevel, setPreFaderSend, setReturnOutput, listenStrip,
     setMasterLevel, setPartOutputPair,
     addBus, removeBus, renameBus, setBusLevel, setBusDestination, setPartDestination,
     busDestinationWouldLoop,
@@ -93,7 +93,7 @@
   }
 </script>
 
-{#snippet levelControl(id, label, accessibleLabel, value, change, parameterId = "@gain")}
+{#snippet levelControl(id, label, accessibleLabel, value, change, parameterId = "@gain", meterId = id)}
   <div class="level-control">
     <ModulationTarget targetId={id} {parameterId} label={accessibleLabel} enabled={parts.some(part => part.partId === id)}>
     <div class="fader-slot">
@@ -102,11 +102,11 @@
         oninput={(e) => change(Number(e.currentTarget.value))} />
     </div>
     </ModulationTarget>
-    <HostStereoMeter {id} {label} reading={$hostMeters.channels[id]} />
+    <HostStereoMeter id={meterId} {label} reading={$hostMeters.channels[meterId]} />
   </div>
   <span class="db">Gain {db(value)} dB</span>
-  <span class="peak-reading" data-testid="mixer-peak">Peak {$hostMeters.channels[id]
-    ? `${meterDbText($hostMeters.channels[id].maximumDb)} dBFS` : '—'}</span>
+  <span class="peak-reading" data-testid="mixer-peak">Peak {$hostMeters.channels[meterId]
+    ? `${meterDbText($hostMeters.channels[meterId].maximumDb)} dBFS` : '—'}</span>
   <button type="button" class="toggle" class:on={$hostState.product.daw.listenStrip === id}
     aria-label={'Listen to '+label} aria-pressed={$hostState.product.daw.listenStrip === id}
     onclick={()=>listenStrip($hostState.product.daw.listenStrip === id ? '' : id)}>Listen</button>
@@ -128,6 +128,7 @@
   <div class="strips">
     {#each visibleParts as part (part.partId)}
       {@const index = parts.indexOf(part)}
+      {@const pan = mix ? part.sends.find(s=>s.returnId===mix.returnId)?.pan ?? 0 : part.pan}
       <div class="strip" use:attachInsert={part.partId} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === part.partId} class:focused={part.partId === $hostState.rack.focusedPartId}
            class:disabled={!part.enabled} data-testid="mixer-part-strip" data-part-id={part.partId}>
         <button type="button" class="strip-name part-strip-name" title={stripTitle(part)} aria-label={`Select ${stripTitle(part)}`}
@@ -154,11 +155,11 @@
             reading={$hostMeters.channels['@input:' + part.partId]} />
         {/if}
         <div class="strip-upper">
-        <ModulationTarget targetId={part.partId} parameterId="@pan" label="Pan">
+        <ModulationTarget targetId={part.partId} parameterId="@pan" label="Pan" enabled={!mix}>
         <span class="pan">
-          <Knob value={part.pan} min={-1} max={1} reset={0} size={34} label={`Pan — ${stripTitle(part)}`}
-                format={panText} testid="mixer-pan" onchange={(v) => setPartMixer(part.partId, { pan: v })} />
-          <small>{panText(part.pan)}</small>
+          <Knob value={pan} min={-1} max={1} reset={0} size={34} label={`Pan — ${stripTitle(part)}${mix ? " to "+mix.name : ""}`}
+                format={panText} testid="mixer-pan" onchange={v => mix ? setMonitorPan(part.partId,mix.returnId,v) : setPartMixer(part.partId,{pan:v})} />
+          <small>{panText(pan)}</small>
         </span>
         </ModulationTarget>
         {#if returns.length > 0}
@@ -186,7 +187,7 @@
           {@const destination = mix.returnId}
           {@render levelControl(part.partId, stripTitle(part), `Send to ${mix.name} — ${stripTitle(part)}`,
             part.sends.find(s => s.returnId === destination)?.level ?? 0,
-            level => setMonitorSend(part.partId, destination, level), '@send:' + destination)}
+            level => setMonitorSend(part.partId, destination, level), '@send:' + destination, '@send:' + part.partId + '/' + destination)}
         {:else}
         {@render levelControl(part.partId, stripTitle(part), `Volume — ${stripTitle(part)}`, part.volume,
           (volume) => setPartMixer(part.partId, { volume }))}

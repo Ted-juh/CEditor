@@ -26,7 +26,7 @@
   import Settings from 'lucide-svelte/icons/settings';
   import ChevronLeft from 'lucide-svelte/icons/chevron-left';
   import ChevronRight from 'lucide-svelte/icons/chevron-right';
-  import { ctrl49Screen, hostSurface, hostState, surfaceInput, setPartMixer, setBusLevel, setReturnLevel, setMasterLevel, setControlSlotValue, surfaceStatusText,
+  import { ctrl49Screen, hostSurface, hostState, surfaceInput, setPartMixer, setBusLevel, setReturnLevel, setMonitorSend, setMasterLevel, setControlSlotValue, surfaceStatusText,
            showControlPage, addEnvelopePage, removeControlPage, renameControlPage, showSurfaceStagePage, layersOnSurface, soundcheckOnSurface, discoverOnSurface, cueOnSurface, changesOnSurface,
            metersOnSurface, liveOnSurface, setControlScreenSkin } from '../stores/instrumentHost.js';
   import { stageSlots } from '../screen/ctrl49StageSlots.js';
@@ -187,6 +187,14 @@
 
   function deskFader(slot) {
     if ($ctrl49Screen.call !== 'set_meters') return null;
+    if (desk?.mixId) {
+      const id=desk.mixId;
+      const mix=$hostState.rack.returns.find(r=>r.returnId===id && r.outputPair>0);
+      if (!mix) return null;
+      if (slot===8) return {level:mix.level,write:level=>setReturnLevel(id,level)};
+      const part=$hostState.rack.parts.find(p=>p.partId===desk.strips[slot]?.id);
+      return part && {level:part.sends.find(s=>s.returnId===id)?.level ?? 0,write:level=>setMonitorSend(part.partId,id,level)};
+    }
     if (slot === 8) return { level:$hostState.product.daw.masterLevel, write:setMasterLevel };
     const row = readMetersPayload($ctrl49Screen.payload).strips[slot];
     if (!row?.id) return null;
@@ -339,9 +347,9 @@
   const channel = $derived($ctrl49Screen.call === 'set_channel' ? readChannelPayload($ctrl49Screen.payload) : null);
   const desk = $derived($ctrl49Screen.call === 'set_meters' ? readMetersPayload($ctrl49Screen.payload) : null);
   const deskModes = ['Mute','Solo','Listen','Select'];
-  const rowLabel = $derived(channel ? 'Channel controls' : desk ? 'Desk pads' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
+  const rowLabel = $derived(channel ? 'Channel controls' : desk?.mixId ? 'Monitor mix controls' : desk ? 'Desk pads' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
   const cuePick = $derived($ctrl49Screen.pageKind === 'cue' && readCuePayload($ctrl49Screen.payload).pickedSong !== '');
-  const padIdle = (index) => channel ? !channelPads[index] : desk ? !desk.strips[index] || (desk.strips[index].kind !== 0 && desk.padMode !== 2) : stage && !($ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
+  const padIdle = (index) => channel ? !channelPads[index] : desk?.mixId ? index !== 7 && !desk.mixNames[index] : desk ? !desk.strips[index] || (desk.strips[index].kind !== 0 && desk.padMode !== 2 && !(desk.padMode === 3 && desk.bank === 'Monitor mixes')) : stage && !($ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
                                        || (cuePick && index === 0));
   const setlists = $derived(($hostState.licence?.features ?? [])
     .find((f) => f.feature === 'scenesAndSetlists')?.allowed !== false);
@@ -509,9 +517,14 @@
           <button aria-label="Previous desk bank" onclick={() => surfaceInput(29,127)}>‹</button>
           <span>{desk.bank}{desk.bankTotal > 8 ? ` · ${desk.bankFirst+1}–${desk.bankFirst+desk.strips.length}` : ''}</span>
           <button aria-label="Next desk bank" onclick={() => surfaceInput(31,127)}>›</button>
+          {#if desk.mixId}
+            <button aria-label="Previous monitor mix" onclick={()=>surfaceInput(34,127)}>Previous mix</button>
+            <button aria-label="Next monitor mix" onclick={()=>surfaceInput(34,1)}>Next mix</button>
+          {:else}
           {#each deskModes as mode,i}
             <button aria-pressed={desk.padMode===i} onclick={() => surfaceInput(42+i,127)}>{mode}</button>
           {/each}
+          {/if}
         </div>
       {/if}
       <span class="group-label">{rowLabel}</span>
@@ -531,6 +544,7 @@
             {#if live}
               {firstStep + index + 1} · {step ? (enabled ? 'On' : 'Off') : 'Outside pattern'}
             {:else if channel}{channelPads[index] || '—'}
+            {:else if desk?.mixId}{index===7 ? 'Back to desk' : desk.mixNames[index] || '—'}
             {:else if desk}{desk.strips[index]?.name ?? '—'}
             {:else if kind === 'lineCheck'}{['OK','Identify','Skip','Again','Back'][index] || '—'}
             {:else if kind === 'practice'}{practicePads[index]}
@@ -541,7 +555,7 @@
         {/each}
       </div>
 
-      <p class="hint" data-testid="ctrl49-hint">{activePage?.envelopeLayout ? 'In Surface, assign Attack to E1, Decay to E2, Sustain to E3 and Release to E4. Drag a value here to edit it.' : $ctrl49Screen.call==='set_graphic_eq' ? 'Match a fader to its marker to adjust gain. Bank Left/Right selects frequencies. Press the dial for presets and band count.' : channel ? 'Shift and turn E3–E6 to change band frequency. The pads switch processing sections, Listen and return to the desk.' : HINT[$ctrl49Screen.pageKind]
+      <p class="hint" data-testid="ctrl49-hint">{activePage?.envelopeLayout ? 'In Surface, assign Attack to E1, Decay to E2, Sustain to E3 and Release to E4. Drag a value here to edit it.' : $ctrl49Screen.call==='set_graphic_eq' ? 'Match a fader to its marker to adjust gain. Bank Left/Right selects frequencies. Press the dial for presets and band count.' : desk?.mixId ? 'F1–F8 set sends to the selected mix. Encoders pan those sends. VOL adjusts the mix master.' : channel ? 'Shift and turn E3–E6 to change band frequency. The pads switch processing sections, Listen and return to the desk.' : HINT[$ctrl49Screen.pageKind]
         ?? 'Drag or scroll on a knob on the screen to turn it; click it to select it.'}</p>
     </div>
   </div>

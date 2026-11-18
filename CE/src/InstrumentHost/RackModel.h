@@ -89,6 +89,7 @@ struct PartSend
     juce::String returnId;
     float level = 0.0f;               // linear, 0..2
     bool preFader = false;
+    float pan = 0.0f;
 };
 
 // Explicit multi-output routing (Stage 5): one extra stereo pair of a multi-output instrument

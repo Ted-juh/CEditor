@@ -36,12 +36,14 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
         if (currentState == State::connected && reducer.page() == pages().meters && juce::isPositiveAndBelow (band, 9))
         {
             if (chooserGroup >= 0) return true;
-            const auto banks = host::deskBanks (performance);
-            const auto& bank = banks[(size_t) juce::jlimit (0, (int) banks.size() - 1, deskBankIndex)];
+            const auto banks = host::deskBanks (performance,deskMix);
+            const auto& bank = banks[(size_t) juce::jlimit (0, (int) banks.size() - 1, visibleDeskBank())];
             if (band != 8 && band >= (int) bank.strips.size()) return true;
             const auto* row = band == 8 ? nullptr : &bank.strips[(size_t) band];
-            const auto volume = row ? row->volume : performance.masterLevel;
-            const auto identity = performance.performanceId + "/" + (row ? row->id : juce::String ("@master"));
+            const auto* mix = performance.findReturn (deskMix);
+            if (deskMix.isNotEmpty() && (!mix || mix->outputPair <= 0)) return true;
+            const auto volume = row ? row->volume : mix ? mix->level : performance.masterLevel;
+            const auto identity = performance.performanceId + "/" + deskMix + "/" + (row ? row->id : juce::String ("@master"));
             auto& pickup = deskPickup[(size_t) band];
             if (identity != deskTargets[(size_t) band])
             {
@@ -53,7 +55,17 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
                 auto* command = new juce::DynamicObject();
                 juce::var message (command);
                 command->setProperty ("level", position * 2);
-                if (!row) command->setProperty ("cmd", "setMasterLevel");
+                if (mix)
+                {
+                    command->setProperty ("returnId",mix->returnId);
+                    command->setProperty ("cmd",row ? "setSendLevel" : "setReturnLevel");
+                    if (row)
+                    {
+                        command->setProperty ("partId",row->id);
+                        command->setProperty ("monitorMix",true);
+                    }
+                }
+                else if (!row) command->setProperty ("cmd", "setMasterLevel");
                 else if (row->kind == host::DeskStrip::Kind::part)
                 {
                     command->setProperty ("cmd", "setPartMixer");
@@ -159,11 +171,19 @@ bool Ctrl49SurfaceBroker::handleDeskChannel (const Ctrl49Action& action)
     return true;
 }
 
+void Ctrl49SurfaceBroker::chooseMonitorMix (const juce::String& id)
+{
+    deskMix = id;
+    mixBankIndex = 0;
+    metersTouched = -1;
+    deskTargets = {};
+}
+
 void Ctrl49SurfaceBroker::stepDeskBank (int delta)
 {
     deskChannel.clear();
-    const auto banks = host::deskBanks (service.getRackHost().getPerformance());
-    deskBankIndex = juce::jlimit (0, (int) banks.size()-1, deskBankIndex + delta);
+    const auto banks = host::deskBanks (service.getRackHost().getPerformance(),deskMix);
+    visibleDeskBank() = juce::jlimit (0, (int) banks.size()-1, visibleDeskBank() + delta);
     metersTouched = -1;
     deskTargets = {};
 }
@@ -912,10 +932,18 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             }
             if (chooserGroup >= 0 && (cc == 35 || cc == 36 || cc == 37 || cc == 65)) chooserGroup = -1;
             if (chooserGroup >= 0 && cc != 58) return;
+            if (previousPage == layout.meters && deskMix.isNotEmpty() && cc == 34)
+            {
+                juce::StringArray mixes;
+                for (const auto& ret : performance.returns) if (ret.outputPair>0) mixes.add (ret.returnId);
+                if (!mixes.isEmpty())
+                    chooseMonitorMix (mixes[juce::jlimit (0,mixes.size()-1,mixes.indexOf(deskMix)+(value<64?value:value-128))]);
+                return;
+            }
             if (previousPage == layout.meters && !reducer.shiftHeld() && value == 127)
             {
                 if (cc == 29 || cc == 31) { stepDeskBank (cc == 29 ? -1 : 1); return; }
-                if (cc >= 42 && cc <= 45) { deskChannel.clear(); deskPadMode = cc-42; return; }
+                if (cc >= 42 && cc <= 45) { if (deskMix.isNotEmpty()) chooseMonitorMix ({}); deskChannel.clear(); deskPadMode = cc-42; return; }
             }
             if (! reducer.shiftHeld() && value == 127 && (cc == 39 || cc == 40))
             {
@@ -1412,8 +1440,23 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             }
             else if (action->padChanged && action->velocity > 0 && juce::isPositiveAndBelow (action->pad - 1,8))
             {
-                const auto banks = host::deskBanks (performance);
-                const auto& bank = banks[(size_t) juce::jlimit (0, (int) banks.size()-1, deskBankIndex)];
+                const auto banks = host::deskBanks (performance,deskMix);
+                const auto& bank = banks[(size_t) juce::jlimit (0, (int) banks.size()-1, visibleDeskBank())];
+                if (deskMix.isNotEmpty())
+                {
+                    if (action->pad == 8) chooseMonitorMix ({});
+                    else if (action->pad <= 6)
+                    {
+                        int index=0, current=0;
+                        for (const auto& ret : performance.returns)
+                            if (ret.outputPair>0) { if (ret.returnId==deskMix) current=index; ++index; }
+                        index=0;
+                        for (const auto& ret : performance.returns)
+                            if (ret.outputPair>0 && index++ == (current/6)*6+action->pad-1)
+                            { chooseMonitorMix (ret.returnId); break; }
+                    }
+                    return;
+                }
                 if (action->pad > (int) bank.strips.size()) return;
                 const auto& row = bank.strips[(size_t) action->pad-1];
                 auto* command = new juce::DynamicObject();
@@ -1422,6 +1465,12 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 {
                     command->setProperty ("cmd","listenStrip");
                     command->setProperty ("strip",service.getRackHost().listenedStrip() == row.id ? juce::String() : row.id);
+                }
+                else if (deskPadMode == 3 && row.kind == host::DeskStrip::Kind::returnChain)
+                {
+                    const auto* ret=performance.findReturn (row.id);
+                    if (ret && ret->outputPair>0) chooseMonitorMix (row.id);
+                    return;
                 }
                 else if (row.kind == host::DeskStrip::Kind::part)
                 {
@@ -1508,14 +1557,15 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
 
     if (reducer.page() == layout.meters && std::any_of (meterTurns.begin(), meterTurns.end(), [] (int d){ return d != 0; }))
     {
-        const auto banks = host::deskBanks (performance);
-        const auto& bank = banks[(size_t) juce::jlimit (0, (int) banks.size()-1, deskBankIndex)];
+        const auto banks = host::deskBanks (performance,deskMix);
+        const auto& bank = banks[(size_t) juce::jlimit (0, (int) banks.size()-1, visibleDeskBank())];
         for (size_t slot = 0; slot < bank.strips.size(); ++slot)
         {
             const auto& row = bank.strips[slot];
             if (!meterTurns[slot] || row.kind != host::DeskStrip::Kind::part) continue;
             auto* command = new juce::DynamicObject();
-            command->setProperty ("cmd", "setPartMixer");
+            command->setProperty ("cmd", deskMix.isEmpty() ? "setPartMixer" : "setMonitorPan");
+            if (deskMix.isNotEmpty()) command->setProperty ("returnId", deskMix);
             command->setProperty ("partId", row.id);
             command->setProperty ("pan", juce::jlimit (-1.0f, 1.0f, row.pan + 0.02f * meterTurns[slot]));
             service.handleCommand (juce::var (command));
@@ -1681,11 +1731,21 @@ void Ctrl49SurfaceBroker::paintPads()
     std::vector<host::DeskStrip> deskRows;
     if (page == layout.meters)
     {
-        const auto banks = host::deskBanks (performance);
-        deskRows = banks[(size_t) juce::jlimit (0,(int) banks.size()-1,deskBankIndex)].strips;
+        const auto banks = host::deskBanks (performance,deskMix);
+        deskRows = banks[(size_t) juce::jlimit (0,(int) banks.size()-1,visibleDeskBank())].strips;
     }
+    juce::StringArray mixIds;
+    if (page == layout.meters && deskMix.isNotEmpty())
+        for (const auto& ret : performance.returns) if (ret.outputPair>0) mixIds.add(ret.returnId);
     const auto deskLight = [&] (size_t slot)
     {
+        if (!mixIds.isEmpty())
+        {
+            const int selection=mixIds.indexOf(deskMix);
+            if (slot==7) return 0x404040;
+            if (slot>=6 || (selection/6)*6+(int)slot>=mixIds.size()) return 0;
+            return (int)slot==selection%6 ? 0x38ea70 : 0x07200e;
+        }
         if (const auto* p = performance.findPart (deskChannel); p && page == layout.meters)
         {
             const auto& s = p->channelStrip;
@@ -1695,6 +1755,8 @@ void Ctrl49SurfaceBroker::paintPads()
         if (slot >= deskRows.size()) return 0;
         const auto& row = deskRows[slot];
         if (deskPadMode == 2) return row.id == service.getRackHost().listenedStrip() ? 0x35cdff : 0x091823;
+        if (deskPadMode == 3 && row.kind == host::DeskStrip::Kind::returnChain)
+            if (const auto* ret=performance.findReturn(row.id); ret && ret->outputPair>0) return 0x07200e;
         if (row.kind != host::DeskStrip::Kind::part) return 0;
         if (deskPadMode == 0) return row.mute ? 0xff3820 : 0x210703;
         if (deskPadMode == 1) return row.solo ? 0xffbd18 : 0x241900;
@@ -1812,6 +1874,11 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     }
     if (reducer.page() != layout.practice) practiceReturnPage = reducer.page();
 
+    if (deskMix.isNotEmpty())
+    {
+        const auto* mix = performance.findReturn (deskMix);
+        if (reducer.page() != layout.meters || !mix || mix->outputPair <= 0) chooseMonitorMix ({});
+    }
     if (reducer.page() != layout.meters || !performance.findPart (deskChannel)) deskChannel.clear();
     if (reducer.page() != layout.meters || chooserGroup >= 0 || !toHardware) deskTargets = {};
     const auto pickupRack = reducer.page()==layout.eq && performance.masterEq.graphic && chooserGroup<0 && toHardware
@@ -2095,9 +2162,9 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     else if (reducer.page() == layout.meters)
     {
         // The rack's own meters, the loudest peak since the last redraw, and the faders.
-        const auto banks = host::deskBanks (performance);
-        deskBankIndex = juce::jlimit (0, (int) banks.size()-1, deskBankIndex);
-        const auto& bank = banks[(size_t) deskBankIndex];
+        const auto banks = host::deskBanks (performance,deskMix);
+        visibleDeskBank() = juce::jlimit (0, (int) banks.size()-1, visibleDeskBank());
+        const auto& bank = banks[(size_t) visibleDeskBank()];
         const auto meters = service.takeSurfaceMeters();
         MetersView view;
         view.bank = bank.name.toStdString();
@@ -2113,7 +2180,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             row.solo = strip.solo;
             row.listen = service.getRackHost().listenedStrip() == strip.id;
             for (const auto& reading : meters.parts)
-                if (reading.id == strip.id)
+                if (reading.id == (deskMix.isEmpty() ? strip.id : "@send:"+strip.id+"/"+deskMix))
                 {
                     row.left = reading.left;
                     row.right = reading.right;
@@ -2126,6 +2193,25 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         view.masterLeft = meters.masterLeft;
         view.masterRight = meters.masterRight;
         view.masterVolume = meters.masterVolume;
+        if (const auto* mix = performance.findReturn (deskMix))
+        {
+            view.mixId = mix->returnId.toStdString();
+            view.masterLeft = view.masterRight = 0;
+            view.masterVolume = mix->level;
+            for (const auto& reading : meters.parts) if (reading.id == deskMix)
+            { view.masterLeft=reading.left; view.masterRight=reading.right; break; }
+            std::vector<std::string> names;
+            size_t selected = 0;
+            for (const auto& r : performance.returns)
+                if (r.outputPair > 0)
+                {
+                    if (r.returnId == deskMix) selected = names.size();
+                    names.push_back (r.name.toStdString());
+                }
+            view.mixSlot = (int) selected%6;
+            const auto start = selected/6*6;
+            view.mixNames.assign(names.begin()+start,names.begin()+std::min(start+6,names.size()));
+        }
         stage = buildMetersPayload (view);
         stageCall = "set_meters";
     }

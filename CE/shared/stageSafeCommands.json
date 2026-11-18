@@ -68,6 +68,7 @@
   "setRandomModulator",
   "setReturnLevel",
   "setSendLevel",
+  "setMonitorPan",
   "setSurfaceActive",
   "setTempo",
   "setTimeSignature",

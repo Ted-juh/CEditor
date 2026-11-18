@@ -269,7 +269,7 @@ namespace
             "addMseg", "setMseg", "removeMseg", "addRandomModulator", "setRandomModulator",
             "removeRandomModulator", "addBus", "removeBus", "renameBus", "setBusLevel",
             "setBusDestination", "setPartDestination", "addReturn", "removeReturn", "renameReturn",
-            "setReturnLevel", "setSendLevel", "setExtraOut", "removeExtraOut", "setPartMidiSource",
+            "setReturnLevel", "setSendLevel", "setMonitorPan", "setExtraOut", "removeExtraOut", "setPartMidiSource",
             "addMidiSlot", "removeMidiSlot", "moveMidiSlot", "setMidiSlotBypassed", "setMidiSlotOptions",
             "setPartArp", "setPartMidiFx", "addPattern", "removePattern", "renamePattern",
             "setPatternOptions", "createPatternVariations", "addLane", "removeLane", "setLaneOptions",
@@ -4706,6 +4706,17 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             emitError ("Unknown return.");
             return;
         }
+        schedulePerformanceSave();
+        emitState();
+        return;
+    }
+
+    if (cmd == "setMonitorPan")
+    {
+        if (!requireFeature (licensing::Feature::advancedRouting)) return;
+        if (!rack.setMonitorPan (payload["partId"].toString(),payload["returnId"].toString(),
+                                (float)(double)payload.getProperty ("pan",2.0)))
+        { emitError ("Choose a part and a monitor mix."); return; }
         schedulePerformanceSave();
         emitState();
         return;
@@ -16773,7 +16784,7 @@ InstrumentHostService::SurfaceMeters InstrumentHostService::takeSurfaceMeters()
     out.masterVolume = performance.masterLevel;
     for (const auto& [id, peak] : peaks)
     {
-        if (id.startsWith ("@")) continue;
+        if (id.startsWith ("@") && !id.startsWith ("@send:")) continue;
         SurfaceMeterPart reading;
         reading.id = id;
         reading.left = peak[0];
@@ -19129,7 +19140,7 @@ bool InstrumentHostService::isPerformanceReplayableCommand (const juce::String& 
     // it began with and then repeats what was played on it; it is not an edit-history format.
     static const juce::StringArray commands {
         "setParameter", "setParameterText", "resetParameter", "setPartMixer",
-        "setReturnLevel", "setSendLevel", "setBusLevel", "setMasterLevel", "setMasterEq",
+        "setReturnLevel", "setSendLevel", "setMonitorPan", "setBusLevel", "setMasterLevel", "setMasterEq",
         "setControlSlotValue", "setMacroValue", "setEffectBypassed",
         "setModulationRoute", "setMidiLfo", "setMidiLfoOutput", "resetMidiLfo",
         "setEnvelope", "triggerEnvelope", "resetEnvelope", "setMseg", "resetMseg",
@@ -22299,6 +22310,7 @@ juce::var InstrumentHostService::buildStatePayload()
         {
             auto* s = new juce::DynamicObject();
             s->setProperty ("preFader", send.preFader);
+            s->setProperty ("pan",send.pan);
             s->setProperty ("returnId", send.returnId);
             s->setProperty ("level",    modulationBaseFor (part.partId,
                                                              "@send:" + send.returnId,

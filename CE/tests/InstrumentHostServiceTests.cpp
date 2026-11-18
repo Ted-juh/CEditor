@@ -5154,6 +5154,21 @@ void testCtrl49GraphicEQ()
     check (near (desk.returns.getLast().level,1.5f) && near (desk.masterLevel,0.66f),
            "the monitor return and dedicated master fader remain independent");
 
+    const auto monitor = desk.returns.getLast().returnId;
+    keyboard.feed(0xb0,45,127); tick();
+    keyboard.feed(0xb0,1,100); tick();
+    keyboard.feed(0xb0,1,0); tick();
+    fader (1,0.0f); fader (1,0.35f);
+    keyboard.feed(0xb0,11,3); tick();
+    fader (9,0.75f); fader (9,0.4f);
+    const auto& sendList = desk.parts[0].sends;
+    check (sendList.size()==1 && sendList[0].returnId==monitor && sendList[0].preFader
+           && near(sendList[0].level,0.7f) && near(sendList[0].pan,.06f),
+           "MIX turns F1 and E1 into pre-fader send gain and pan for the selected monitor");
+    check (near(desk.parts[0].volume,1) && near(desk.parts[0].pan,0) && near(desk.masterLevel,.66f)
+           && near(desk.findReturn(monitor)->level,.8f), "MIX leaves PA gain, pan and master untouched");
+    keyboard.feed(0xb0,8,100); tick();
+    keyboard.feed(0xb0,8,0); tick();
     h.cmd ("addLiveInput");
     const auto inputId = desk.parts.getLast().partId;
     for (int i=0;i<5;++i) push (juce::MidiMessage::noteOn (1,0x2e,(juce::uint8)127));

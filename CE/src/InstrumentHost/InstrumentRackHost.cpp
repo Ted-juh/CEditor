@@ -364,6 +364,9 @@ juce::Array<InstrumentRackHost::MeterReading> InstrumentRackHost::drainMeters()
         if (auto* lp = findLive (part.partId))
         {
             append (part.partId, lp->gain);
+            for (const auto& [returnId,node] : lp->sendNodes)
+                if (const auto* r = model.findReturn (returnId); r && r->outputPair > 0)
+                    append ("@send:" + part.partId + "/" + returnId,static_cast<GainPanProcessor*>(node->getProcessor()));
             if (lp->inputTrimNode != nullptr)
                 append ("@input:" + part.partId, static_cast<GainPanProcessor*> (lp->inputTrimNode->getProcessor()));
         }
@@ -1295,6 +1298,20 @@ bool InstrumentRackHost::setReturnLevel (const juce::String& returnId, float lev
     return true;
 }
 
+bool InstrumentRackHost::setMonitorPan (const juce::String& partId, const juce::String& returnId, float pan)
+{
+    const auto* ret = model.findReturn (returnId);
+    if (!ret || ret->outputPair <= 0 || !std::isfinite (pan) || pan < -1 || pan > 1
+        || !setPreFaderSend (partId,returnId,true)) return false;
+    for (auto& send : model.findPart (partId)->sends)
+        if (send.returnId == returnId)
+        {
+            send.pan = pan;
+            return setSendLevel (partId,returnId,send.level);
+        }
+    return false;
+}
+
 bool InstrumentRackHost::setSendLevel (const juce::String& partId, const juce::String& returnId,
                                        float level)
 {
@@ -1322,7 +1339,7 @@ bool InstrumentRackHost::setSendLevel (const juce::String& partId, const juce::S
         if (const auto it = lp->sendNodes.find (returnId); it != lp->sendNodes.end())
         {
             static_cast<GainPanProcessor*> (it->second->getProcessor())
-                ->setVolumePan (send->level, 0.0f, true);
+                ->setVolumePan (send->level, send->pan, true);
             return true;
         }
     }
@@ -2480,9 +2497,9 @@ void InstrumentRackHost::syncAuxNodes()
         {
             auto& node = lp.sendNodes[send.returnId];
             if (node == nullptr)
-                node = graph.addNode (std::make_unique<GainPanProcessor>());
+                node = graph.addNode (std::make_unique<GainPanProcessor>(true));
             static_cast<GainPanProcessor*> (node->getProcessor())
-                ->setVolumePan (send.level, 0.0f, true);
+                ->setVolumePan (send.level, send.pan, true);
         }
 
         // Extra-out gains per routed pair.

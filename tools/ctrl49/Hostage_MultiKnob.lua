@@ -1234,6 +1234,18 @@ function set_meters(args)
         if not meters.parts[k] or meters.parts[k].id ~= p.id then meter_hold[k] = nil; meter_clip[k] = nil end
         meters_age(k,p.l,p.r)
     end
+    local mix
+    mix,i = read_string(args,i)
+    if mix ~= meters.mix then
+        meter_hold={}; meter_clip={}
+        for k=1,meters.strips do meters_age(k,parts[k].l,parts[k].r) end
+    end
+    meters.mix = mix
+    meters.mixSlot = get_byte(args,i)
+    meters.mixNames = {}
+    local count = get_byte(args,i+1)
+    i=i+2
+    for k=1,math.min(count,6) do meters.mixNames[k],i=read_string(args,i) end
     meters.parts = parts
     meters_age(9,meters.master[1],meters.master[2])
     page_kind = 8
@@ -1327,12 +1339,17 @@ local function draw_meters()
     if meters.total and meters.total > 8 then
         bank = bank .. "  " .. tostring(meters.first+1) .. "-" .. tostring(meters.first+meters.strips)
     end
-    title_bar("DESK",bank)
+    local mix = meters.mix and meters.mix~=""
+    title_bar(mix and "MIX" or "DESK",bank)
     for k = 1,meters.strips do
         local p = meters.parts[k]
         draw_desk_strip(k,p.name,p.l,p.r,p.fader,p.flags,p.gr,p.state)
     end
-    draw_desk_strip(9,"MAIN",meters.master[1],meters.master[2],meters.master[3],0,0,0)
+    draw_desk_strip(9,mix and "MIX" or "MAIN",meters.master[1],meters.master[2],meters.master[3],0,0,0)
+    if mix then
+        say(SMALL,"PADS 1-6 MIX     DIAL SELECT     PAD 8 DESK",GREY,8,249,464,18)
+        return
+    end
     local modes = {"A MUTE","B SOLO","C LISTEN","D SELECT"}
     say(SMALL,"PADS: " .. (modes[(meters.mode or 0)+1] or "") .. "     F1-F8 LEVEL     ENC PAN     VOL MAIN",GREY,8,249,464,18)
 end

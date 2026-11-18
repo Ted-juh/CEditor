@@ -420,6 +420,12 @@ export function metersPayload(view) {
       out.push(row.kind ?? 0,clampTo(Math.round((row.pan ?? 0)*50)+50,0,100),
         clampTo(Math.round(row.reduction ?? 0),0,255),(row.solo ? 1 : 0) | (row.listen ? 2 : 0));
     }
+    if (view.mixId) {
+      appendCut(out,view.mixId,64);
+      const names=(view.mixNames ?? []).slice(0,6);
+      out.push(view.mixSlot ?? 0,names.length);
+      for(const name of names) appendCut(out,name,18);
+    }
   }
   return out;
 }
@@ -660,7 +666,8 @@ export function readMetersPayload(bytes = []) {
     row.solo = !!(flags & 1);
     row.listen = !!(flags & 2);
   }
-  return { bank, bankFirst, bankTotal, padMode, count, first, touched: touched === 255 ? -1 : touched, strips, master: { left, right, fader } };
+  const mixId = r.text(), mixSlot = r.byte(), mixNames = Array.from({length:Math.min(6,r.byte())},()=>r.text());
+  return { mixId, mixSlot, mixNames, bank, bankFirst, bankTotal, padMode, count, first, touched: touched === 255 ? -1 : touched, strips, master: { left, right, fader } };
 }
 
 /** The set_changes payload as a view: the changes shown (from `first`) and the save they are against. */

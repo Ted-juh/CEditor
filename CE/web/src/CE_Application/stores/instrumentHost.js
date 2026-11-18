@@ -521,7 +521,7 @@ function mockLiveLane(arp) {
     tie: at(rows[4], i, 0) !== 0 }));
 }
 
-function mockDeskBanks(state) {
+function mockDeskBanks(state,mixId = '') {
   const rack = state.rack ?? {};
   const parts = (rack.parts ?? []).map((p,i) => ({
     id:p.partId, name:p.liveInput ? p.inputConnection || `Input ${p.audioReturnChannel+1}`
@@ -534,6 +534,22 @@ function mockDeskBanks(state) {
     ['Inputs',parts.filter(p=>p.liveInput)], ['Parts',parts.filter(p=>!p.liveInput)],
     ['Buses and returns',[...buses,...returns.filter(r=>!r.monitor)]], ['Monitor mixes',returns.filter(r=>r.monitor)]
   ];
+  if (mixId) {
+    const mixes=returns.filter(r=>r.monitor);
+    const at=mixes.findIndex(r=>r.id===mixId);
+    if (at<0) return [];
+    const ordered=[...groups[0][1],...groups[1][1]];
+    const metadata={bank:mixes[at].name,mixId,mixSlot:at%6,
+      mixNames:mixes.slice(at-at%6,at-at%6+6).map(r=>r.name),masterVolume:mixes[at].volume};
+    const result=[];
+    for(let first=0;first<Math.max(1,ordered.length);first+=8) {
+      result.push({...metadata,bankFirst:first,bankTotal:ordered.length,parts:ordered.slice(first,first+8).map(row=>{
+        const send=rack.parts.find(p=>p.partId===row.id).sends.find(s=>s.returnId===mixId);
+        return {...row,volume:send?.level ?? 0,pan:send?.pan ?? 0};
+      })});
+    }
+    return result;
+  }
   const banks = [];
   for (const [bank,rows] of groups) for (let first=0; first<rows.length; first+=8) {
     banks.push({bank,bankTotal:rows.length,bankFirst:first,parts:rows.slice(first,first+8).map(row=>({
@@ -544,6 +560,8 @@ function mockDeskBanks(state) {
 }
 
 function mockDeskBank(state,cursor) {
+  const mixBanks = cursor.deskMix ? mockDeskBanks(state,cursor.deskMix) : [];
+  if (mixBanks.length) return mixBanks[Math.min(cursor.mixBank ?? 0,mixBanks.length-1)];
   const banks = mockDeskBanks(state);
   return banks[Math.min(cursor.deskBank ?? 0,banks.length-1)];
 }
@@ -586,8 +604,8 @@ function mockStageScreen(kind, state, cursor, library) {
     if (channel) return {call:'set_channel', payload:channelPayload(channel,cursor.channelEncoder ?? 0,
       state.product?.daw?.listenStrip === channel.partId)};
     return { call: SURFACE_STAGE_CALLS.meters, payload: metersPayload({
-      ...mockDeskBank(state,cursor), touched:cursor.touched ?? -1, padMode:cursor.deskMode ?? 0,
       masterVolume: state?.product?.daw?.masterLevel ?? 1,
+      ...mockDeskBank(state,cursor), touched:cursor.touched ?? -1, padMode:cursor.deskMode ?? 0,
     }) };
   }
   if (kind === 'changes') {
@@ -765,7 +783,9 @@ function mockStageTurn(kind, state, cursor, encoder, delta) {
     const part = mockDeskBank(state,cursor).parts[encoder];
     if (part?.kind === 0) {
       mockSurfaceCursor.set({ ...cursor, touched:encoder });
-      send({cmd:'setPartMixer', partId:part.id, pan:Math.min(1,Math.max(-1,(part.pan ?? 0) + delta*.02))});
+      const pan=Math.min(1,Math.max(-1,(part.pan ?? 0) + delta*.02));
+      if (cursor.deskMix) setMonitorPan(part.id,cursor.deskMix,pan);
+      else setPartMixer(part.id,{pan});
     }
     return;
   }
@@ -827,16 +847,30 @@ function mockSurfaceInput(data) {
   const pageCount = controlPages + 1 + stage.length;
   const cursor = get(mockSurfaceCursor);
   if (stage[cursor.page-controlPages-1] === 'meters' && !mockSurfaceShift) {
+    const mixes = state.rack.returns.filter(r=>r.outputPair>0);
+    const mixAt=mixes.findIndex(r=>r.returnId===cursor.deskMix);
+    if (mixAt>=0 && cc===34) {
+      const delta=value<64?value:value-128;
+      const id=mixes[Math.max(0,Math.min(mixes.length-1,mixAt+delta))].returnId;
+      mockSurfaceCursor.set({...cursor,deskMix:id,mixBank:0});
+      return;
+    }
     if (value === 127 && (cc === 29 || cc === 31)) {
-      const bank = Math.min(mockDeskBanks(state).length-1,Math.max(0,(cursor.deskBank ?? 0)+(cc===29?-1:1)));
-      mockSurfaceCursor.set({...cursor,deskBank:bank,touched:-1,deskChannel:''});
+      const key=mixAt>=0?'mixBank':'deskBank';
+      const bank = Math.min(mockDeskBanks(state,cursor.deskMix).length-1,Math.max(0,(cursor[key] ?? 0)+(cc===29?-1:1)));
+      mockSurfaceCursor.set({...cursor,[key]:bank,touched:-1,deskChannel:''});
       return;
     }
     if (value === 127 && cc>=42 && cc<=45) {
-      mockSurfaceCursor.set({...cursor,deskMode:cc-42,deskChannel:''});
+      mockSurfaceCursor.set({...cursor,deskMode:cc-42,deskChannel:'',deskMix:''});
       return;
     }
     if (value > 0 && cc>=1 && cc<=8) {
+      if (mixAt>=0) {
+        if (cc===8) mockSurfaceCursor.set({...cursor,deskMix:''});
+        else if (cc<=6 && mixes[mixAt-mixAt%6+cc-1]) mockSurfaceCursor.set({...cursor,deskMix:mixes[mixAt-mixAt%6+cc-1].returnId,mixBank:0});
+        return;
+      }
       const input = state.rack.parts.find(p=>p.partId===cursor.deskChannel && p.liveInput);
       if (input) {
         const field=['highPass','gate','equalizer','compressor'][cc-1];
@@ -849,6 +883,7 @@ function mockSurfaceInput(data) {
       if (!row) return;
       const mode = cursor.deskMode ?? 0;
       if (mode===2) listenStrip(row.listen ? '' : row.id);
+      else if (row.monitor && mode===3) mockSurfaceCursor.set({...cursor,deskMix:row.id,mixBank:0});
       else if (row.kind===0 && mode===3) {
         focusRackPart(row.id,{followEditor:false});
         if (row.liveInput) mockSurfaceCursor.set({...cursor,deskChannel:row.id,channelEncoder:0});
@@ -878,7 +913,7 @@ function mockSurfaceInput(data) {
   } else if ((cc === 39 || cc === 40) && value === 127) {
     if(cursor.directKind==='help') return;
     const page = (cursor.page + (cc === 40 ? 1 : pageCount - 1)) % pageCount;
-    mockSurfaceCursor.set({ ...cursor, page, active: 0, deskChannel:'' });
+    mockSurfaceCursor.set({ ...cursor, page, active: 0, deskChannel:'',deskMix:'' });
   } else if (cc >= 19 && cc <= 26 && value === 127) {
     mockSurfaceCursor.set({ ...cursor, active: cc - 19 });
   } else if (cc >= 11 && cc <= 18) {
@@ -5316,6 +5351,7 @@ export function normalizeHostState(payload) {
           returnId: String(s?.returnId ?? ''),
           level: Number(s?.level ?? 0),
           preFader: !!s?.preFader,
+          pan:Number(s?.pan ?? 0),
         })),
         extraOuts: (Array.isArray(part?.extraOuts) ? part.extraOuts : []).map((o) => ({
           pairIndex: Number(o?.pairIndex ?? 1),
@@ -6637,6 +6673,15 @@ function applyMockEdit(state, payload) {
   if (cmd === 'setReturnLevel') {
     const ret = next.rack.returns.find((r) => r.returnId === payload.returnId);
     if (ret) ret.level = Math.min(2, Math.max(0, Number(payload.level ?? 1)));
+    return next;
+  }
+  if (cmd === 'setMonitorPan') {
+    const target=part(payload.partId);
+    const chain=next.rack.returns.find(r=>r.returnId===payload.returnId);
+    if (!target || !(chain?.outputPair>0) || !Number.isFinite(payload.pan) || Math.abs(payload.pan)>1) return next;
+    const send=target.sends.find(s=>s.returnId===chain.returnId);
+    if (send) Object.assign(send,{pan:payload.pan,preFader:true});
+    else target.sends.push({returnId:chain.returnId,level:0,preFader:true,pan:payload.pan});
     return next;
   }
   if (cmd === 'setSendLevel') {
@@ -10448,6 +10493,7 @@ export const setPartDestination = (partId, busId) =>
   send({ cmd: 'setPartDestination', partId, busId });
 export const setSendLevel = (partId, returnId, level) =>
   send({ cmd: 'setSendLevel', partId, returnId, level });
+export const setMonitorPan = (partId,returnId,pan) => send({cmd:'setMonitorPan',partId,returnId,pan});
 export const setMonitorSend = (partId, returnId, level) =>
   send({ cmd: 'setSendLevel', partId, returnId, level, monitorMix: true });
 export const setExtraOut = (partId, pairIndex, gain) =>

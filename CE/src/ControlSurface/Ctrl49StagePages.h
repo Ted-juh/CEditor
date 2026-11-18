@@ -311,7 +311,9 @@ struct MetersView
     int first = 0;                       // first strip for a flat preview list
     int touched = -1;                    // the strip whose encoder turned last: 0-7 a channel, 8 the master
     float masterLeft = 0.0f, masterRight = 0.0f, masterVolume = 1.0f;
-    std::string bank;
+    std::string bank, mixId;
+    std::vector<std::string> mixNames;
+    int mixSlot = 0;
     int bankFirst = 0, bankTotal = 0, padMode = 0;
 };
 

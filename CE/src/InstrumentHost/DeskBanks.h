@@ -22,7 +22,7 @@ struct DeskBank
     std::vector<DeskStrip> strips;
 };
 
-inline std::vector<DeskBank> deskBanks (const Performance& rack)
+inline std::vector<DeskBank> deskBanks (const Performance& rack, const juce::String& monitorId = {})
 {
     std::vector<DeskStrip> inputs, parts, buses, monitors;
     for (int i = 0; i < rack.parts.size(); ++i)
@@ -52,6 +52,22 @@ inline std::vector<DeskBank> deskBanks (const Performance& rack)
             result.push_back ({name, first, (int) strips.size(), {strips.begin() + first, strips.begin() + end}});
         }
     };
+    if (monitorId.isNotEmpty())
+    {
+        inputs.insert (inputs.end(), parts.begin(), parts.end());
+        for (auto& strip : inputs)
+        {
+            strip.volume = strip.pan = 0;
+            const auto* part = rack.findPart (strip.id);
+            for (const auto& send : part->sends)
+                if (send.returnId == monitorId) { strip.volume=send.level; strip.pan=send.pan; break; }
+        }
+        const auto* monitor = rack.findReturn (monitorId);
+        const auto name = monitor ? monitor->name : juce::String ("Monitor mix");
+        append (name.toRawUTF8(),inputs);
+        if (result.empty()) result.push_back ({name,0,0,{}});
+        return result;
+    }
     append ("Inputs", inputs);
     append ("Parts", parts);
     append ("Buses and returns", buses);
