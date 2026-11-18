@@ -401,8 +401,10 @@ struct Arrangement
 struct BackingStem
 {
     juce::String asset, name;
+    bool isMidi() const { return asset.endsWith (".mid") || asset.endsWith (".midi"); }
     double startSeconds = 0, endSeconds = 0;
     bool loop = false;
+    juce::StringArray trackNames, trackParts;
 };
 
 juce::var backingStemsToVar (const juce::Array<BackingStem>&);

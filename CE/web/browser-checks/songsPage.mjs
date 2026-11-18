@@ -105,6 +105,20 @@ try {
   await backing.getByRole('button',{name:'Remove Stage stem.wav'}).click();
   assert.equal((await perf()).setlist.items[0].backing.length,0);
 
+  const routeId = await page.evaluate(async id => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    let state;
+    store.hostState.subscribe(value => { state=value; })();
+    const route = state.rack.parts.find(part => !part.liveInput);
+    store.setSetlistItem(id,{backing:[{asset:'0123456789abcdef0123456789abcdef.mid',name:'Duo.mid',
+      start:0,end:0,loop:false,trackNames:['','Melody'],trackParts:['','']}]});
+    return route.partId;
+  },songId);
+  await backing.getByRole('combobox',{name:/Melody/}).selectOption(routeId);
+  await backing.getByRole('button',{name:'Apply'}).click();
+  assert.deepEqual((await perf()).setlist.items[0].backing[0].trackParts,['',routeId]);
+  await backing.getByRole('button',{name:'Remove Duo.mid'}).click();
+
   await songsPage.locator('.library summary').click();
   const sources = songsPage.locator('.source');
   const control = sources.filter({has:page.locator('small',{hasText:/^page$/})}).first();

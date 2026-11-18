@@ -1687,6 +1687,11 @@ juce::var backingStemsToVar (const juce::Array<BackingStem>& stems)
     {
         auto* value = new juce::DynamicObject();
         value->setProperty ("asset", stem.asset);
+        if (stem.isMidi())
+        {
+            value->setProperty ("trackNames", juce::var (stem.trackNames));
+            value->setProperty ("trackParts", juce::var (stem.trackParts));
+        }
         value->setProperty ("name", stem.name);
         value->setProperty ("start", stem.startSeconds);
         value->setProperty ("end", stem.endSeconds);
@@ -1701,6 +1706,7 @@ bool readBackingStems (const juce::var& value, juce::Array<BackingStem>& out)
     const auto* rows = value.getArray();
     if (! rows || rows->size() > 64) return false;
     juce::Array<BackingStem> stems;
+    bool hasMidi = false;
     for (const auto& row : *rows)
     {
         BackingStem stem;
@@ -1711,6 +1717,18 @@ bool readBackingStems (const juce::var& value, juce::Array<BackingStem>& out)
         if (id.length() != 32 || ! id.containsOnly ("0123456789abcdef") || ext.isEmpty()
             || ext.length() > 8 || ! ext.containsOnly ("abcdefghijklmnopqrstuvwxyz0123456789"))
             return false;
+        if (stem.isMidi())
+        {
+            const auto* names = row["trackNames"].getArray();
+            const auto* parts = row["trackParts"].getArray();
+            if (hasMidi || ! names || ! parts || names->isEmpty() || names->size() != parts->size()) return false;
+            for (int i = 0; i < names->size(); ++i)
+            {
+                stem.trackNames.add ((*names)[i].toString());
+                stem.trackParts.add ((*parts)[i].toString());
+            }
+            hasMidi = true;
+        }
         stem.startSeconds = row.getProperty ("start", 0);
         stem.endSeconds = row.getProperty ("end", 0);
         stem.loop = (bool) row.getProperty ("loop", false);

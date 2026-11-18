@@ -14549,6 +14549,95 @@ void testLearnMacroByMoving()
     check(rack.getPerformance().pages.size()==pageCount,"a repeated or stale choice cannot leave a partial page");
 }
 
+void testMidiBackingRoutes()
+{
+    const auto dir = freshDataDir ("midi-backing-routes");
+    seedCatalog (dir);
+    const auto file = dir.getChildFile ("Duo.mid");
+    {
+        juce::MidiFile smf;
+        smf.setTicksPerQuarterNote (480);
+        juce::MidiMessageSequence tempo;
+        tempo.addEvent (juce::MidiMessage::tempoMetaEvent (500000));
+        smf.addTrack (tempo);
+        for (const auto pitch : {60, 72})
+        {
+            juce::MidiMessageSequence track;
+            track.addEvent (juce::MidiMessage::textMetaEvent (3,pitch == 60 ? "Bass" : "Lead"));
+            track.addEvent (juce::MidiMessage::controllerEvent (1,1,87));
+            track.addEvent (juce::MidiMessage::noteOn (1,pitch,(juce::uint8) 100),12);
+            track.addEvent (juce::MidiMessage::noteOff (1,pitch),240);
+            smf.addTrack (track);
+        }
+        juce::FileOutputStream output (file);
+        check (smf.writeTo (output), "write the three-track MIDI fixture");
+    }
+    std::vector<juce::MidiMessage> hardware;
+    Harness h (dir, {}, [&] (auto& options)
+    {
+        options.pickDocumentFile = [&] (bool, const auto&, const auto&, const auto&, auto done)
+            { done (file.getFullPathName()); };
+        options.listMidiOutputs = [] { juce::StringPairArray ports; ports.set ("keys","Keys"); return ports; };
+        options.openMidiOutput = [&] (const auto&, auto&) -> ceditor::host::MidiSendProcessor::Sink
+        { return [&] (const juce::MidiBuffer& buffer) { for (const auto meta : buffer) hardware.push_back (meta.getMessage()); }; };
+    });
+    h.cmd ("getState");
+    auto& rack = h.service->getRackHost();
+    h.cmd ("addPart");
+    const auto bass = h.firstPartId();
+    h.cmd ("loadInstrument", {{"partId",bass},{"ceId","VST3-good-synth"}});
+    h.cmd ("addPart");
+    const auto lead = rack.getPerformance().parts.getLast().partId;
+    h.cmd ("setHardwareConfig", {{"partId",lead},{"midiOutputId","keys"},{"midiOutputName","Keys"},{"midiOutChannel",5}});
+    h.cmd ("addSetlistItem", {{"name","Duo"}});
+    const auto& song = rack.getPerformance().setlist.items.getReference (0);
+    h.cmd ("importBackingFile", {{"itemId",song.itemId}});
+    for (int i = 0; i < 100 && song.backing.isEmpty(); ++i)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+    check (song.backing.size() == 1 && song.backing[0].trackNames.joinIntoString ("|") == "|Bass|Lead",
+           "the MIDI picker identifies the playable tracks and skips the conductor track");
+    if (song.backing.isEmpty()) return;
+    auto rows = ceditor::perf::backingStemsToVar (song.backing);
+    auto* row = rows[0].getDynamicObject();
+    row->setProperty ("trackParts",juce::var (juce::StringArray { "", bass, lead }));
+    row->setProperty ("start",0.02);
+    row->setProperty ("end",0.04);
+    row->setProperty ("loop",true);
+    h.cmd ("setSetlistItem", {{"itemId",song.itemId},{"backing",rows}});
+    file.deleteFile();
+    h.service->prepareRuntime (48000,256);
+    h.cmd ("setlistGo", {{"index",0}});
+    auto* synth = dynamic_cast<StubSynthProcessor*> (rack.getInstrument (bass));
+    if (! synth) { check (false,"load MIDI backing test synth"); return; }
+    juce::AudioBuffer<float> audio (2,256);
+    juce::MidiBuffer midi;
+    const auto render = [&]{ audio.clear(); midi.clear(); h.service->getGraph().processBlock (audio,midi); };
+    render();
+    synth->received.clear();
+    hardware.clear();
+    h.cmd ("transportPlay");
+    for (int i = 0; i < 8; ++i) render();
+    const auto countNotes = [] (const auto& messages,int pitch,bool attack)
+    {
+        return std::count_if (messages.begin(),messages.end(),[=] (const auto& msg)
+            { return (attack ? msg.isNoteOn() : msg.isNoteOff()) && msg.getNoteNumber() == pitch; });
+    };
+    check (countNotes (synth->received,60,true) == 3 && countNotes (synth->received,72,true) == 0
+             && countNotes (hardware,72,true) == 3 && countNotes (hardware,60,true) == 0,
+           "trimmed MIDI loops replay their held notes to separate plug-in and hardware destinations");
+    check (std::any_of (hardware.begin(), hardware.end(), [] (const auto& m)
+             { return m.isControllerOfType (1) && m.getControllerValue() == 87 && m.getChannel() == 5; }),
+           "MIDI trim restores the controller state through the hardware part's output channel");
+    h.cmd ("transportStop");
+    render();
+    check (countNotes (synth->received,60,false) == 3 && countNotes (hardware,72,false) == 3,
+           "loop wrap and transport stop release each generated note");
+    ceditor::host::Performance restored;
+    check (ceditor::host::Performance::fromVar (rack.getPerformance().toVar(), restored)
+             && restored.setlist.items[0].backing[0].trackParts[2] == lead,
+           "track destinations survive serialization by rack part ID");
+}
+
 void testSongBackingFiles()
 {
     const auto dir = freshDataDir ("backing-files");
@@ -15097,6 +15186,7 @@ void testPluginSwapReview()
 void testBuildEditHistory()
 {
     testPluginSwapReview();
+    testMidiBackingRoutes();
     testSongBackingFiles();
     testShowOscCues();
     testShowMidiCues();
@@ -17951,7 +18041,7 @@ int main (int argc, char* argv[])
 
     if (std::getenv ("HOSTAGE_TEST_RECORDING_MATCH")) { testSubstitutes(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PORTS")) { testStandaloneContinuity(); testLineCheck(); testInputSignalLearning(); testHardwarePortResolution(); return failures ? 1 : 0; }
-    if (std::getenv ("HOSTAGE_TEST_BACKING")) { testSongBackingFiles(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_BACKING")) { testMidiBackingRoutes(); testSongBackingFiles(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
     if (std::getenv("HOSTAGE_TEST_EDIT_HISTORY")) { testBuildEditHistory(); return failures ? 1 : 0; }

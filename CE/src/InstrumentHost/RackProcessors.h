@@ -8,6 +8,7 @@
 #include "PartMidiFilterCore.h"
 #include "Performance/PerformanceEngine.h"
 #include "Performance/MidiClockOutput.h"
+#include "Performance/MidiBacking.h"
 #include "Performance/ArpEngine.h"
 #include "Performance/ArticulationManager.h"
 #include "Performance/MidiInsertRack.h"
@@ -44,6 +45,7 @@ class PartMidiFilterProcessor final : public juce::AudioProcessor
 public:
     PartMidiFilterProcessor() = default;
 
+    perf::MidiBackingPlayer backing;
     PartMidiFilterCore& getCore()                             { return core; }
     perf::MidiInsertRack& getMidiInserts()                    { return inserts; }
 
@@ -101,8 +103,9 @@ public:
         partIndex = partIndexToUse;
     }
 
-    void prepareToPlay (double, int maximumExpectedSamplesPerBlock) override
+    void prepareToPlay (double rate, int maximumExpectedSamplesPerBlock) override
     {
+        backingRate = rate;
         const auto size = (size_t) juce::jmax (256, maximumExpectedSamplesPerBlock * 4);
         scratch.ensureSize (size);
         merged.ensureSize (size);
@@ -162,7 +165,8 @@ public:
         const auto block = engine != nullptr ? engine->lastBlockTime()
                                              : perf::Transport::BlockTime();
         panicEvents.clear();
-        if (eventChainPanicRequested.exchange (false))
+        const bool panic = eventChainPanicRequested.exchange (false);
+        if (panic)
             inserts.allNotesOff (panicEvents, 0);
         inserts.process (scratch, afterFx, block, numSamples);
         // Generated articulation messages bypass note processors. A keyswitch selected as C0
@@ -180,6 +184,7 @@ public:
         // the inserts, before the instrument/hardware sender — so it sounds exactly once.
         if (engine != nullptr && partIndex >= 0)
             merged.addEvents (engine->postFxStagingFor (partIndex), 0, -1, 0);
+        backing.render (merged, block, numSamples, backingRate, panic, core.isEnabled());
         midi.swapWith (merged);
     }
 
@@ -199,6 +204,7 @@ public:
     void setStateInformation (const void*, int) override      {}
 
 private:
+    double backingRate = 44100;
     PartMidiFilterCore core;
     perf::ArticulationManagerEngine articulations;
     perf::MidiInsertRack inserts;

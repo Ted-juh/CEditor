@@ -11217,6 +11217,7 @@ juce::Result InstrumentHostService::collectBackingFiles (const juce::var& docume
 void InstrumentHostService::selectSongBacking (const juce::Array<perf::BackingStem>& stems)
 {
     std::vector<BackingFilePlayer::FileRegion> regions;
+    InstrumentRackHost::MidiBackingRoutes routes;
     for (const auto& stem : stems)
     {
         const auto file = backingFile (stem.asset);
@@ -11226,10 +11227,38 @@ void InstrumentHostService::selectSongBacking (const juce::Array<perf::BackingSt
             emitError ("Missing backing file: " + stem.name);
             return;
         }
+        if (stem.isMidi())
+        {
+            perf::MidiBackingFile midi;
+            const auto result = midi.read (file);
+            const auto end = stem.endSeconds > 0 ? juce::jmin (stem.endSeconds, midi.duration) : midi.duration;
+            if (result.failed() || stem.trackParts.size() != midi.names.size() || end <= stem.startSeconds)
+            {
+                rack.selectBackingFiles ({});
+                emitError (result.failed() ? result.getErrorMessage() : "Check the MIDI file tracks and trim times.");
+                return;
+            }
+            for (int i = 0; i < midi.names.size(); ++i)
+            {
+                const auto& partId = stem.trackParts[i];
+                if (partId.isEmpty() || midi.names[i].isEmpty()) continue;
+                if (! rack.getPerformance().findPart (partId))
+                { emitError ("Choose a rack part for MIDI track " + midi.names[i] + "."); continue; }
+                auto& route = routes[partId];
+                if (! route) route = std::make_unique<perf::MidiBackingRegion>();
+                route->seconds = end - stem.startSeconds;
+                route->loop = stem.loop;
+                route->appendTrack (*midi.midi.getTrack (i), stem.startSeconds, end);
+            }
+            for (auto& entry : routes)
+                std::stable_sort (entry.second->events.begin(), entry.second->events.end(),
+                    [] (const auto& a, const auto& b) { return a.getTimeStamp() < b.getTimeStamp(); });
+            continue;
+        }
         regions.push_back ({ file,
                              stem.startSeconds, stem.endSeconds, stem.loop });
     }
-    const auto result = rack.selectBackingFiles (regions);
+    const auto result = rack.selectBackingFiles (regions, std::move (routes));
     if (result.failed()) emitError (result.getErrorMessage());
 }
 
@@ -11238,7 +11267,7 @@ void InstrumentHostService::importBackingFile (const juce::String& songId)
     if (! options.pickDocumentFile || options.dataDirectory == juce::File())
     { emitError ("Open HoSTage on this computer to choose a backing file."); return; }
     auto directory = options.dataDirectory.getChildFile ("Backing files");
-    options.pickDocumentFile (false, "Choose a finished audio backing file", "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3", {},
+    options.pickDocumentFile (false, "Choose an audio or MIDI backing file", "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.mid;*.midi", {},
         [this, token = alive, songId, directory] (const juce::String& path)
         {
             if (! token->load() || path.isEmpty() || stageLocked) return;
@@ -11250,9 +11279,11 @@ void InstrumentHostService::importBackingFile (const juce::String& songId)
                 formats.registerBasicFormats();
                 const auto reader = std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (file));
                 const auto dest = directory.getChildFile (juce::Uuid().toString() + file.getFileExtension().toLowerCase());
-                const bool copied = reader && reader->lengthInSamples > 0 && directory.createDirectory().wasOk()
+                perf::MidiBackingFile midi;
+                const auto valid = file.hasFileExtension ("mid;midi") ? midi.read (file).wasOk() : reader && reader->lengthInSamples > 0;
+                const bool copied = valid && directory.createDirectory().wasOk()
                                  && file.copyFileTo (dest);
-                juce::MessageManager::callAsync ([this, token, songId, dest, copied, name = file.getFileName()]
+                juce::MessageManager::callAsync ([this, token, songId, dest, copied, names = midi.names, name = file.getFileName()]
                 {
                     if (token->load() && ! stageLocked && ! isPlayer())
                     {
@@ -11260,9 +11291,16 @@ void InstrumentHostService::importBackingFile (const juce::String& songId)
                         else for (const auto& item : rack.getPerformance().setlist.items)
                         {
                             if (item.itemId != songId) continue;
+                            if (! names.isEmpty() && std::any_of (item.backing.begin(), item.backing.end(), [] (const auto& stem) { return stem.isMidi(); }))
+                            { emitError ("Remove the current MIDI backing file before adding another."); break; }
                             if (item.backing.size() >= 64) { emitError ("This song already has 64 backing files."); break; }
                             auto stems = item.backing;
-                            stems.add ({ dest.getFileName(), name, 0, 0, false });
+                            perf::BackingStem imported;
+                            imported.asset = dest.getFileName();
+                            imported.name = name;
+                            imported.trackNames = names;
+                            for (int i = 0; i < names.size(); ++i) imported.trackParts.add ({});
+                            stems.add (std::move (imported));
                             auto* edit = new juce::DynamicObject();
                             edit->setProperty ("cmd", "setSetlistItem");
                             edit->setProperty ("itemId", songId);

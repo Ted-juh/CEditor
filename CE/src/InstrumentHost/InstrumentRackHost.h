@@ -77,9 +77,18 @@ public:
     // Named part gone or empty: it feeds the master chain instead, which is a preview rather
     // than a rehearsal and is honest about the difference.
     AuditionPlayer& getAuditionPlayer() const;
-    juce::Result selectBackingFiles (const std::vector<BackingFilePlayer::FileRegion>& regions)
+    using MidiBackingRoutes = std::map<juce::String, std::unique_ptr<perf::MidiBackingRegion>>;
+    juce::Result selectBackingFiles (const std::vector<BackingFilePlayer::FileRegion>& regions, MidiBackingRoutes midi = {})
     {
-        return static_cast<BackingFilePlayer*> (backingNode->getProcessor())->select (regions);
+        const auto result = static_cast<BackingFilePlayer*> (backingNode->getProcessor())->select (regions);
+        const juce::ScopedLock guard (graph.getCallbackLock());
+        for (auto& [id, part] : live)
+            if (part.filter)
+            {
+                const auto found = midi.find (id);
+                part.filter->backing.select (result.wasOk() && found != midi.end() ? std::move (found->second) : nullptr);
+            }
+        return result;
     }
     void setListenPair (int pair);
     bool listenTo (const juce::String& strip);
