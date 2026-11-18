@@ -87,6 +87,24 @@ try {
   assert.deepEqual((await perf()).setlist.items[0].oscCues,
     [{destination:'Lyrics', address:'/lyrics/song', types:'si', args:['Glass Harbour',2]}]);
 
+  await page.evaluate(async id => {
+    const s = await import('/src/CE_Application/stores/instrumentHost.js');
+    s.setSetlistItem(id,{backing:[{asset:'0123456789abcdef0123456789abcdef.wav', name:'Stage stem.wav', start:0, end:0, loop:false}]});
+  }, songId);
+  const backing = songsPage.locator('details').filter({has:page.getByText('Backing files · 1',{exact:true})}).last();
+  await backing.locator('summary').click();
+  await backing.getByLabel('Start (s)').fill('2');
+  await backing.getByLabel('End (s)').fill('1');
+  await backing.getByRole('button',{name:'Apply'}).click();
+  assert.equal((await perf()).setlist.items[0].backing[0].start,0,'a reversed trim stays in the form');
+  await backing.getByLabel('End (s)').fill('5');
+  await backing.getByLabel('Loop',{exact:true}).check();
+  await backing.getByRole('button',{name:'Apply'}).click();
+  const stem = (await perf()).setlist.items[0].backing[0];
+  assert.deepEqual([stem.start,stem.end,stem.loop],[2,5,true]);
+  await backing.getByRole('button',{name:'Remove Stage stem.wav'}).click();
+  assert.equal((await perf()).setlist.items[0].backing.length,0);
+
   await songsPage.locator('.library summary').click();
   const sources = songsPage.locator('.source');
   const control = sources.filter({has:page.locator('small',{hasText:/^page$/})}).first();

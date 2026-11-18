@@ -288,6 +288,8 @@ InstrumentRackHost::InstrumentRackHost()
     identOutputNode = graph.addNode (std::make_unique<AuditionPlayer>());
     listenTap = graph.addNode (std::make_unique<GainPanProcessor>());
     monitorMix = graph.addNode (std::make_unique<GainPanProcessor>());
+    backingNode = graph.addNode (std::make_unique<BackingFilePlayer> (engine));
+    graph.addConnection ({ { engineNode->nodeID, midiChannel }, { backingNode->nodeID, midiChannel } });
     practiceClickNode = graph.addNode (std::make_unique<AuditionPlayer>());
     auditionNode = graph.addNode (std::make_unique<AuditionPlayer>());
 }
@@ -2559,6 +2561,8 @@ void InstrumentRackHost::rewireAudio()
         ->setVolumePan (model.masterLevel, 0.0f, true);
     static_cast<GainPanProcessor*> (masterGainNode->getProcessor())->setMasterEq (model.masterEq);
     auto* masterSink = masterNodes.isEmpty() ? masterGainNode.get() : masterNodes.getFirst();
+
+    connectAudio (backingNode.get(), masterSink);
 
     // Group buses: every head exists before anything connects, so a bus feeding another bus
     // needs no ordering pass — the destinations are resolved once all the nodes are there.

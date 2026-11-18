@@ -276,7 +276,7 @@ namespace
             "setStepCcLock", "removeStepLock", "clearStepLocks", "addClip", "removeClip",
             "setClipOptions", "clearGestureLanes", "removeMidiLoop", "removePerformanceTake", "addScene",
             "removeScene", "renameScene", "captureScene", "setSceneOptions", "setSceneClip",
-            "addSetlistItem", "removeSetlistItem", "moveSetlistItem", "setSetlistItem", "setSetlistOptions",
+            "importBackingFile", "addSetlistItem", "removeSetlistItem", "moveSetlistItem", "setSetlistItem", "setSetlistOptions",
             "addArrangementItem", "removeArrangementItem", "setArrangementItem", "moveArrangementItem", "setArrangementOptions",
             "setPresetAudition", "setPadLayers", "setPadActiveLayer", "setFaderLayers", "setFaderActiveLayer",
             "setPartKey"
@@ -6561,6 +6561,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "importBackingFile")
+    {
+        if (requireFeature (licensing::Feature::scenesAndSetlists))
+            importBackingFile (payload["itemId"].toString());
+        return;
+    }
     if (cmd == "setSetlistOptions")
     {
         if (! requireFeature (licensing::Feature::scenesAndSetlists))
@@ -6608,6 +6614,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         {
             if (arrangementPlaying && setlist.items.getReference (index).itemId == currentId)
                 stopArrangementPlayback (false);
+            if (currentId == itemId) rack.selectBackingFiles ({});
             setlist.items.remove (index);
             followCurrent();
         }
@@ -6620,9 +6627,17 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         else if (const auto* fields = payload.getDynamicObject())
         {
             auto& item = setlist.items.getReference (index);
+            juce::Array<perf::BackingStem> backing;
+            if (fields->hasProperty ("backing") && ! perf::readBackingStems (payload["backing"], backing))
+            { emitError ("Check the backing files and their start and end times."); return; }
             if (const auto error = updateShowCues (payload, item); error.isNotEmpty())
             { emitError (error); return; }
             if (fields->hasProperty ("name"))    item.name = payload["name"].toString();
+            if (fields->hasProperty ("backing"))
+            {
+                item.backing.swapWith (backing);
+                if (currentId == itemId) selectSongBacking (item.backing);
+            }
             if (fields->hasProperty ("notes"))   item.notes = payload["notes"].toString();
             if (fields->hasProperty ("sceneId")) item.sceneId = payload["sceneId"].toString();
             if (fields->hasProperty ("rackRecordId")) item.rackRecordId = payload["rackRecordId"].toString();
@@ -9474,6 +9489,11 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
         if (! restoringEditHistory || ! historyUnloadedParts.contains (unresolved.partId))
             requestInstrument (unresolved.partId, unresolved.ceId);
 
+    const auto& songs = rack.getPerformance().setlist;
+    if (consumingSetlistPreloadRecordId.isEmpty() && juce::isPositiveAndBelow (songs.currentIndex, songs.items.size()))
+        selectSongBacking (songs.items.getReference (songs.currentIndex).backing);
+    else rack.selectBackingFiles ({});
+
     // The Stage 5 halves of the manifest load through their own transaction; a class that
     // fails to resolve leaves its slot unresolved-and-repairable, same as an instrument.
     const auto& model = rack.getPerformance();
@@ -11166,6 +11186,63 @@ void InstrumentHostService::configureOscOutput (const juce::var& fields)
         options.askCueNetwork ("Allow cues sent to " + name + " to use " + host + ":" + juce::String ((int) port)
             + " on this computer?", save);
     else save (false);
+}
+
+void InstrumentHostService::selectSongBacking (const juce::Array<perf::BackingStem>& stems)
+{
+    std::vector<BackingFilePlayer::FileRegion> regions;
+    for (const auto& stem : stems)
+    {
+        if (options.dataDirectory == juce::File()) { rack.selectBackingFiles ({}); return; }
+        regions.push_back ({ options.dataDirectory.getChildFile ("Backing files").getChildFile (stem.asset),
+                             stem.startSeconds, stem.endSeconds, stem.loop });
+    }
+    const auto result = rack.selectBackingFiles (regions);
+    if (result.failed()) emitError (result.getErrorMessage());
+}
+
+void InstrumentHostService::importBackingFile (const juce::String& songId)
+{
+    if (! options.pickDocumentFile || options.dataDirectory == juce::File())
+    { emitError ("Open HoSTage on this computer to choose a backing file."); return; }
+    auto directory = options.dataDirectory.getChildFile ("Backing files");
+    options.pickDocumentFile (false, "Choose a finished audio backing file", "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3", {},
+        [this, token = alive, songId, directory] (const juce::String& path)
+        {
+            if (! token->load() || path.isEmpty() || stageLocked) return;
+            const juce::File file (path);
+            if (! backingImports) backingImports = std::make_unique<juce::ThreadPool> (1);
+            backingImports->addJob ([this, token, songId, directory, file]
+            {
+                juce::AudioFormatManager formats;
+                formats.registerBasicFormats();
+                const auto reader = std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (file));
+                const auto dest = directory.getChildFile (juce::Uuid().toString() + file.getFileExtension().toLowerCase());
+                const bool copied = reader && reader->lengthInSamples > 0 && directory.createDirectory().wasOk()
+                                 && file.copyFileTo (dest);
+                juce::MessageManager::callAsync ([this, token, songId, dest, copied, name = file.getFileName()]
+                {
+                    if (token->load() && ! stageLocked && ! isPlayer())
+                    {
+                        if (! copied) emitError ("Could not import " + name + " as a backing file.");
+                        else for (const auto& item : rack.getPerformance().setlist.items)
+                        {
+                            if (item.itemId != songId) continue;
+                            if (item.backing.size() >= 64) { emitError ("This song already has 64 backing files."); break; }
+                            auto stems = item.backing;
+                            stems.add ({ dest.getFileName(), name, 0, 0, false });
+                            auto* edit = new juce::DynamicObject();
+                            edit->setProperty ("cmd", "setSetlistItem");
+                            edit->setProperty ("itemId", songId);
+                            edit->setProperty ("backing", perf::backingStemsToVar (stems));
+                            handleCommand (juce::var (edit));
+                            return;
+                        }
+                    }
+                    dest.deleteFile();
+                });
+            });
+        });
 }
 
 void InstrumentHostService::sendShowOscCues (const juce::Array<perf::ShowOscCue>& cues)
@@ -17052,6 +17129,7 @@ void InstrumentHostService::tickPendingSetlistRecall()
         if (song.itemId == recall.itemId)
         {
             sendShowMidiCues (song.midiCues);
+            selectSongBacking (song.backing);
             sendShowOscCues (song.oscCues);
         }
     }
@@ -19968,6 +20046,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
     if (! pendingSetlistRecall.active)
     {
         sendShowMidiCues (item.midiCues);
+        selectSongBacking (item.backing);
         sendShowOscCues (item.oscCues);
         noteSongLoaded (item.itemId, (juce::Time::getMillisecondCounterHiRes() - recallStartedMs) / 1000.0,
                         preloaded, false);
@@ -25434,6 +25513,7 @@ juce::var InstrumentHostService::performancePayload() const
         i->setProperty ("tempo",     item.tempo);
         i->setProperty ("plannedSeconds", item.plannedSeconds);
         i->setProperty ("midiCues", perf::midiCuesToVar (item.midiCues));
+        i->setProperty ("backing", perf::backingStemsToVar (item.backing));
         i->setProperty ("oscCues", perf::oscCuesToVar (item.oscCues));
         juce::Array<juce::var> sections;
         for (const auto& section : item.sections.items)

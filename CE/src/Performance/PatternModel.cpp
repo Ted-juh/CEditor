@@ -1680,6 +1680,49 @@ bool sceneFromVar (const juce::var& stored, Scene& out)
     return true;
 }
 
+juce::var backingStemsToVar (const juce::Array<BackingStem>& stems)
+{
+    juce::Array<juce::var> values;
+    for (const auto& stem : stems)
+    {
+        auto* value = new juce::DynamicObject();
+        value->setProperty ("asset", stem.asset);
+        value->setProperty ("name", stem.name);
+        value->setProperty ("start", stem.startSeconds);
+        value->setProperty ("end", stem.endSeconds);
+        value->setProperty ("loop", stem.loop);
+        values.add (juce::var (value));
+    }
+    return values;
+}
+
+bool readBackingStems (const juce::var& value, juce::Array<BackingStem>& out)
+{
+    const auto* rows = value.getArray();
+    if (! rows || rows->size() > 64) return false;
+    juce::Array<BackingStem> stems;
+    for (const auto& row : *rows)
+    {
+        BackingStem stem;
+        stem.asset = row["asset"].toString();
+        stem.name = row["name"].toString();
+        const auto id = stem.asset.upToFirstOccurrenceOf (".", false, false);
+        const auto ext = stem.asset.fromFirstOccurrenceOf (".", false, false);
+        if (id.length() != 32 || ! id.containsOnly ("0123456789abcdef") || ext.isEmpty()
+            || ext.length() > 8 || ! ext.containsOnly ("abcdefghijklmnopqrstuvwxyz0123456789"))
+            return false;
+        stem.startSeconds = row.getProperty ("start", 0);
+        stem.endSeconds = row.getProperty ("end", 0);
+        stem.loop = (bool) row.getProperty ("loop", false);
+        if (! std::isfinite (stem.startSeconds) || ! std::isfinite (stem.endSeconds)
+            || stem.startSeconds < 0 || (stem.endSeconds != 0 && stem.endSeconds <= stem.startSeconds))
+            return false;
+        stems.add (std::move (stem));
+    }
+    out.swapWith (stems);
+    return true;
+}
+
 juce::var setlistToVar (const Setlist& setlist)
 {
     juce::Array<juce::var> itemVars;
@@ -1696,6 +1739,7 @@ juce::var setlistToVar (const Setlist& setlist)
         i->setProperty ("midiCues", midiCuesToVar (item.midiCues));
         i->setProperty ("oscCues", oscCuesToVar (item.oscCues));
         i->setProperty ("plannedSeconds", item.plannedSeconds);
+        i->setProperty ("backing", backingStemsToVar (item.backing));
         i->setProperty ("sections", arrangementToVar (item.sections));
         itemVars.add (juce::var (i));
     }
@@ -1732,6 +1776,7 @@ bool setlistFromVar (const juce::var& stored, Setlist& out)
             if (i.hasProperty ("oscCues") && ! readOscCues (i["oscCues"], item.oscCues)) return false;
             if (i.hasProperty ("midiCues") && ! readMidiCues (i["midiCues"], item.midiCues)) return false;
             item.plannedSeconds = juce::jlimit (0, 3600, (int) i.getProperty ("plannedSeconds", 0));
+            if (i.hasProperty ("backing") && ! readBackingStems (i["backing"], item.backing)) return false;
             if (! arrangementFromVar (i.getProperty ("sections", {}), item.sections))
                 return false;
             out.items.add (std::move (item));

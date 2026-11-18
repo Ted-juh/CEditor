@@ -1729,6 +1729,9 @@ private:
     std::map<juce::String, int> oscEdits;
     int nextOscEdit = 0;
     void configureOscOutput (const juce::var&);
+    void importBackingFile (const juce::String& songId);
+    void selectSongBacking (const juce::Array<perf::BackingStem>&);
+    std::unique_ptr<juce::ThreadPool> backingImports;
     void sendShowOscCues (const juce::Array<perf::ShowOscCue>&);
     void sendShowMidiCues (const juce::Array<perf::ShowMidiCue>& cues);
     void applySceneState (const perf::Scene& scene);

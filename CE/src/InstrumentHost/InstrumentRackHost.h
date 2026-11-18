@@ -5,6 +5,7 @@
 #include "RackModel.h"
 #include "RackProcessors.h"
 #include "AuditionPlayer.h"
+#include "BackingFilePlayer.h"
 
 // InstrumentRackHost — Hostage's live multi-part rack over one AudioProcessorGraph.
 //
@@ -76,6 +77,10 @@ public:
     // Named part gone or empty: it feeds the master chain instead, which is a preview rather
     // than a rehearsal and is honest about the difference.
     AuditionPlayer& getAuditionPlayer() const;
+    juce::Result selectBackingFiles (const std::vector<BackingFilePlayer::FileRegion>& regions)
+    {
+        return static_cast<BackingFilePlayer*> (backingNode->getProcessor())->select (regions);
+    }
     void setListenPair (int pair);
     bool listenTo (const juce::String& strip);
     const juce::String& listenedStrip() const { return listenId; }
@@ -535,7 +540,7 @@ private:
     juce::String listenId;
     juce::AudioProcessorGraph::Node::Ptr listenTap, monitorMix;
     int practiceClickPair = -1;
-    juce::AudioProcessorGraph::Node::Ptr practiceClickNode;
+    juce::AudioProcessorGraph::Node::Ptr practiceClickNode, backingNode;
     juce::AudioProcessorGraph::Node::Ptr auditionNode;     // the snapshot preview (Stage C)
     juce::String auditionPartId;   // whose chain it feeds; empty = the master chain
     double currentSampleRate = 44100.0;

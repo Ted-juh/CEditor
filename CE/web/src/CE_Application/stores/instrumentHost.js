@@ -4051,6 +4051,7 @@ export function normalizePerformance(payload) {
         tempo: Number(i?.tempo ?? 0),
         // How long the song should take on stage, in seconds; 0 = not planned.
         midiCues: Array.isArray(i?.midiCues) ? i.midiCues : [],
+        backing: Array.isArray(i?.backing) ? i.backing : [],
         oscCues: Array.isArray(i?.oscCues) ? i.oscCues : [],
         plannedSeconds: Math.max(0, Math.min(3600, Math.round(Number(i?.plannedSeconds ?? 0)) || 0)),
         // The song's own structure: sections, each a scene held for a number of bars.
@@ -8349,6 +8350,7 @@ function applyMockEdit(state, payload) {
         if (payload[key] !== undefined) item[key] = String(payload[key]);
       if (payload.tempo !== undefined) item.tempo = Number(payload.tempo);
       if (Array.isArray(payload.midiCues)) item.midiCues = payload.midiCues;
+      if (Array.isArray(payload.backing)) item.backing = payload.backing;
       if (Array.isArray(payload.oscCues)) item.oscCues = payload.oscCues;
       if (payload.plannedSeconds !== undefined)
         item.plannedSeconds = Math.max(0, Math.min(3600, Math.round(Number(payload.plannedSeconds)) || 0));
@@ -9255,6 +9257,10 @@ function send(payload) {
       return;
     }
 
+    if (payload?.cmd === 'importBackingFile') {
+      hostLastError.set('Open the installed application to choose a backing file.');
+      return;
+    }
     // Device commands mutate the device store, everything else the host state.
     if (payload?.cmd === 'configureOscOutput') {
       hostAudioDevices.update(devices => {
@@ -10778,6 +10784,7 @@ export const setSceneClip = (sceneId, clipId, included) =>
 export const launchScene = (sceneId) => send({ cmd: 'launchScene', sceneId });
 export const addSetlistItem = (sceneId, name) => send({ cmd: 'addSetlistItem', sceneId, name });
 export const removeSetlistItem = (itemId) => send({ cmd: 'removeSetlistItem', itemId });
+export const importBackingFile = itemId => send({cmd:'importBackingFile', itemId});
 export const setSetlistItem = (itemId, fields) => send({ cmd: 'setSetlistItem', itemId, ...fields });
 export const moveSetlistItem = (itemId, index) => send({ cmd: 'moveSetlistItem', itemId, index });
 export const setSetlistOptions = (fields) => send({ cmd: 'setSetlistOptions', ...fields });

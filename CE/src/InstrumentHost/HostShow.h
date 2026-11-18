@@ -128,13 +128,15 @@ inline void remapRecordIds (Performance& performance, const std::map<juce::Strin
         swap (item.rackRecordId);
 }
 
-/** A setlist item's notes are "what the player needs to read on stage": somebody's own words,
-    and the only personal prose in a rack (see factoryPerformance in build-host-product.mjs). A
-    show built into a product leaves them out unless the Host Project asks for them. */
+/** Stage notes and section charts travel in a factory product only when the owner includes them. */
 inline void stripStageNotes (Performance& performance)
 {
-    for (auto& item : performance.setlist.items)
-        item.notes = {};
+    for (auto& section : performance.arrangement.items) section.chart.clear();
+    for (auto& song : performance.setlist.items)
+    {
+        song.notes.clear();
+        for (auto& section : song.sections.items) section.chart.clear();
+    }
 }
 
 } // namespace ceditor::host::show

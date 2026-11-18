@@ -18,6 +18,7 @@
   import { hostPartLabel } from "../../utils/hostTargetContext.js";
   import AssignmentLibrary from "./AssignmentLibrary.svelte";
   import ShowMidiCues from './ShowMidiCues.svelte';
+  import SongBackingFiles from './SongBackingFiles.svelte';
   import ShowOscCues from './ShowOscCues.svelte';
   import ControllerPagePick from './ControllerPagePick.svelte';
   import PropertyToggle from '../../properties/PropertyToggle.svelte';
@@ -266,6 +267,7 @@
         </div>
 
         {#key song.itemId}
+          <SongBackingFiles {song} />
           <ShowMidiCues cues={song.midiCues} onsave={midiCues => setSetlistItem(song.itemId,{midiCues})} />
           <ShowOscCues cues={song.oscCues} onsave={oscCues => setSetlistItem(song.itemId,{oscCues})} />
         {/key}

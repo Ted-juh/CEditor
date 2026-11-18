@@ -14549,6 +14549,70 @@ void testLearnMacroByMoving()
     check(rack.getPerformance().pages.size()==pageCount,"a repeated or stale choice cannot leave a partial page");
 }
 
+void testSongBackingFiles()
+{
+    const auto dir = freshDataDir ("backing-files");
+    const auto original = dir.getChildFile ("Stage stem.wav");
+    {
+        juce::MemoryOutputStream wav;
+        const int frames = 4800;
+        wav.write ("RIFF", 4); wav.writeInt (36 + frames * 4); wav.write ("WAVEfmt ", 8);
+        wav.writeInt (16); wav.writeShort (1); wav.writeShort (2); wav.writeInt (48000);
+        wav.writeInt (192000); wav.writeShort (4); wav.writeShort (16);
+        wav.write ("data", 4); wav.writeInt (frames * 4);
+        for (int i = 0; i < frames; ++i)
+        {
+            wav.writeShort (i < 2400 ? 0 : 8192);
+            wav.writeShort (i < 2400 ? 0 : -4096);
+        }
+        original.replaceWithData (wav.getData(), wav.getDataSize());
+    }
+    Harness h (dir, {}, [&] (auto& options)
+    {
+        options.pickDocumentFile = [&] (bool, const auto&, const auto&, const auto&, auto done)
+            { done (original.getFullPathName()); };
+    });
+    h.service->prepareRuntime (48000, 256);
+    h.cmd ("addSetlistItem", { { "name", "Opener" } });
+    h.cmd ("addSetlistItem", { { "name", "Unaccompanied" } });
+    const auto& model = h.service->getRackHost().getPerformance();
+    const auto song = model.setlist.items.getFirst().itemId;
+    h.cmd ("importBackingFile", { { "itemId", song } });
+    for (int i = 0; i < 100 && model.setlist.items.getFirst().backing.isEmpty(); ++i)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+    const auto stems = model.setlist.items.getFirst().backing;
+    check (stems.size() == 1, "the native picker imports a stereo backing file into its song");
+    if (stems.isEmpty()) return;
+    original.deleteFile();
+    auto values = ceditor::perf::backingStemsToVar (stems);
+    values[0].getDynamicObject()->setProperty ("start", 0.05);
+    values[0].getDynamicObject()->setProperty ("end", 0.07);
+    values[0].getDynamicObject()->setProperty ("loop", true);
+    h.cmd ("setSetlistItem", { { "itemId",song }, { "backing", values } });
+    h.cmd ("setlistGo", { { "index",0 } });
+    juce::AudioBuffer<float> audio (2, 256);
+    juce::MidiBuffer midi;
+    const auto render = [&] { audio.clear(); h.service->getGraph().processBlock (audio, midi); };
+    render();
+    check (audio.getMagnitude (0, 256) == 0, "a recalled backing file waits for the transport");
+    h.cmd ("transportPlay");
+    bool matched = true;
+    for (int i = 0; i < 10; ++i)
+    {
+        render();
+        matched &= std::abs (audio.getSample (0, 128) - 0.25f) < 0.002f
+                && std::abs (audio.getSample (1, 128) + 0.125f) < 0.002f;
+    }
+    check (matched, "the copied stereo file plays the trimmed region across loop boundaries");
+    ceditor::host::Performance restored;
+    check (ceditor::host::Performance::fromVar (model.toVar(), restored)
+             && restored.setlist.items.getFirst().backing.getFirst().endSeconds == 0.07,
+           "backing file references and trim survive rack serialization");
+    h.cmd ("setlistGo", { { "index",1 } });
+    render();
+    check (audio.getMagnitude (0, 256) == 0, "recalling a song without stems clears the previous audio");
+}
+
 void testShowOscCues()
 {
     juce::DatagramSocket listener (false);
@@ -14978,6 +15042,7 @@ void testPluginSwapReview()
 void testBuildEditHistory()
 {
     testPluginSwapReview();
+    testSongBackingFiles();
     testShowOscCues();
     testShowMidiCues();
     testLinkTransport();
@@ -17831,6 +17896,7 @@ int main (int argc, char* argv[])
 
     if (std::getenv ("HOSTAGE_TEST_RECORDING_MATCH")) { testSubstitutes(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PORTS")) { testStandaloneContinuity(); testLineCheck(); testInputSignalLearning(); testHardwarePortResolution(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_BACKING")) { testSongBackingFiles(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
     if (std::getenv("HOSTAGE_TEST_EDIT_HISTORY")) { testBuildEditHistory(); return failures ? 1 : 0; }

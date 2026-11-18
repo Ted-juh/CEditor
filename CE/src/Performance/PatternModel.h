@@ -398,6 +398,16 @@ struct Arrangement
     bool loop = false;
 };
 
+struct BackingStem
+{
+    juce::String asset, name;
+    double startSeconds = 0, endSeconds = 0;
+    bool loop = false;
+};
+
+juce::var backingStemsToVar (const juce::Array<BackingStem>&);
+bool readBackingStems (const juce::var&, juce::Array<BackingStem>&);
+
 struct SetlistItem
 {
     juce::String itemId;
@@ -411,6 +421,7 @@ struct SetlistItem
     // The song's own structure: its sections, each a scene held for a number of bars. Played
     // on bar boundaries while this song is the current one; empty = the song stays on sceneId.
     Arrangement sections;
+    juce::Array<BackingStem> backing;
     juce::Array<ShowMidiCue> midiCues;
     juce::Array<ShowOscCue> oscCues;
 };

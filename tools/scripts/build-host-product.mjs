@@ -78,22 +78,23 @@ export function factoryPerformance(raw, { includeStageNotes = false } = {}) {
   if (!raw || typeof raw !== 'object') return null;
   if (includeStageNotes) return raw;
 
-  const setlist = raw.setlist;
-  if (!setlist || !Array.isArray(setlist.items)) return raw;
-
-  // The item keeps its name, its scene, its rack and its tempo — the set is what it plays, and
-  // that half is not a confidence. Only the prose goes.
-  return {
-    ...raw,
-    setlist: {
-      ...setlist,
-      items: setlist.items.map((item) => {
-        if (!item || typeof item !== 'object') return item;
-        const { notes, ...rest } = item;
-        return notes === undefined ? item : { ...rest, notes: '' };
-      }),
-    },
-  };
+  const withoutCharts = arrangement => ({
+    ...arrangement,
+    items: arrangement.items.map(section => section?.chart ? { ...section, chart: '' } : section),
+  });
+  const shipped = { ...raw };
+  if (Array.isArray(raw.arrangement?.items))
+    shipped.arrangement = withoutCharts(raw.arrangement);
+  if (Array.isArray(raw.setlist?.items)) {
+    shipped.setlist = { ...raw.setlist, items: raw.setlist.items.map(song => {
+      if (!song || typeof song !== 'object') return song;
+      const copy = { ...song };
+      if (copy.notes !== undefined) copy.notes = '';
+      if (Array.isArray(song.sections?.items)) copy.sections = withoutCharts(song.sections);
+      return copy;
+    }) };
+  }
+  return shipped;
 }
 
 /** hostage.json: which program this is and which product (CE/src/InstrumentHost/HostageManifest.h).

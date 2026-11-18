@@ -294,6 +294,12 @@ test('stage notes are stripped from the rack a product ships', () => {
     patterns: [{ patternId: 'p1', name: 'Beat' }],
   };
 
+  const chart = { items: [{ name:'Verse', chart:'Am    F\nHold on' }] };
+  const withCharts = { ...authored, arrangement:chart, setlist:{ items:[{ notes:'Intro', sections:chart }] } };
+  const stripped = factoryPerformance(withCharts);
+  assert.equal(stripped.arrangement.items[0].chart, '');
+  assert.equal(stripped.setlist.items[0].sections.items[0].chart, '');
+  assert.equal(factoryPerformance(withCharts, {includeStageNotes:true}).arrangement.items[0].chart, chart.items[0].chart);
   const shipped = factoryPerformance(authored);
   assert.equal(shipped.setlist.items[0].notes, '', 'the prose goes');
   assert.equal(shipped.setlist.items[0].name, 'Opener', 'the song name stays — the set is what it plays');
