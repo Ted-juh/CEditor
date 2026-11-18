@@ -2371,6 +2371,7 @@ export function normalizeAudioDevices(payload) {
       id: String(m?.id ?? ''),
       name: String(m?.name ?? ''),
       enabled: m?.enabled === true,
+      ...(m?.disabledAt ? {disabledAt:String(m.disabledAt)} : {}),
     })),
     midiOutputs: (Array.isArray(p.midiOutputs) ? p.midiOutputs : []).map((m) => ({
       id: String(m?.id ?? ''),
@@ -4854,6 +4855,8 @@ export function normalizeHostState(payload) {
       bufferSize: Number(p.audio?.bufferSize ?? 0),
       inputChannels: Number(p.audio?.inputChannels ?? 0),
       cpu: Number(p.audio?.cpu ?? 0),
+      expectedDevice:String(p.audio?.expectedDevice ?? ''),
+      waitingForInterface:!!p.audio?.waitingForInterface,
       xruns: Number(p.audio?.xruns ?? 0),
     },
     performance: normalizePerformance(p.performance),

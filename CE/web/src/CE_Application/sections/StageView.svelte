@@ -193,6 +193,9 @@
       <em class:late={timers.over}>/ {formatDuration(timers.plannedMs)}</em>{/if}</span>
     <div class="status-item" class:good={$hostState.audio.running} class:warn={$hostState.audio.xruns > 0}>
       <span class="status-dot"></span>
+      {#if $hostState.audio.waitingForInterface}
+        <strong role="status">Waiting for {$hostState.audio.expectedDevice || 'audio interface'} · MIDI and transport continue</strong>
+      {/if}
       <span class="device" title={audioStatus($hostState.audio)}>{audioStatus($hostState.audio)}</span>
       {#if $hostState.audio.running && cpuHistory.length > 1}
         <svg class="spark" viewBox="0 0 80 16" aria-hidden="true"><path d={sparkPath(cpuHistory)} /></svg>

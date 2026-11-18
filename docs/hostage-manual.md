@@ -997,3 +997,7 @@ Before soundcheck, open **Audio & MIDI → Start line check**. The list covers t
 On the CTRL49 choose **Line check** in group D. Encoder 1 selects the connection. The display shows its name, level and clipping. Pads 1–5 are OK, Identify, Skip, Again and Back.
 
 On Linux, Audio & MIDI also offers JACK when a JACK client library is available. To build standalone HoSTage with JACK, install your distribution’s JACK development headers (on Ubuntu, **libjack-jackd2-dev**). For headers in a private install, set the CMake cache entry **HOSTAGE_JACK_INCLUDE_DIR** to the directory containing **jack/jack.h**. The application loads JACK at runtime.
+
+### If the interface disconnects on stage
+
+Stage shows the name of the interface HoSTage is waiting for. During that time HoSTage keeps the rack transport and hardware MIDI running with a silent audio clock. It waits for the selected driver and device. When that device returns, live input strips and hardware audio returns come back muted. Check the inputs, then unmute the strips you need.

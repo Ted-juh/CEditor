@@ -3,6 +3,7 @@
 #include "InterfaceChannelMap.h"
 #include "InterfaceMidiMap.h"
 #include "LineCheck.h"
+#include "StandaloneAudioContinuity.h"
 #include "InputSignalProbe.h"
 #include "ControlSurface/Ctrl49PresetBrowser.h"
 #include <bitset>
@@ -1454,6 +1455,7 @@ private:
     std::map<juce::String,int> listenPairByOutput;
     std::map<juce::String, int> clickPairByOutput;
     juce::StringArray disabledMidiIds;
+    std::map<juce::String,juce::String> midiDisabledAt;
     void stopAudio();
     /** Reopens the device when a hardware audio return now needs more input channels than
         the running device has. */
@@ -2212,6 +2214,19 @@ private:
     // detaches the callbacks before the graph they drive goes down.
     juce::AudioDeviceManager deviceManager;
     juce::AudioProcessorPlayer player;
+    StandaloneOutputGate deviceGate {player};
+    SilentRackClock silentClock;
+    std::mutex midiIngress;
+    bool collectorReady=false;
+    bool waitingForInterface=false;
+    juce::String expectedAudioType;
+    juce::AudioDeviceManager::AudioDeviceSetup expectedAudioSetup;
+    double lastAudioRetry=0;
+    void pollAudioConnection();
+    void rememberCurrentAudio();
+    void resumeExpectedAudio();
+    void admitExpectedAudio();
+    bool matchesExpectedAudio() const;
     AudioLoopbackProbe loopbackProbe;
     std::optional<juce::AudioDeviceManager::AudioDeviceSetup> beforeProbe;
     double probeRate = 0.0;
@@ -2247,6 +2262,7 @@ private:
         {
             if (source != nullptr && owner.mackieSection.load() && mackie::isMackiePort (source->getName()))
                 return;
+            std::lock_guard lock(owner.midiIngress);
             owner.player.handleIncomingMidiMessage (source, message);
         }
         InstrumentHostService& owner;

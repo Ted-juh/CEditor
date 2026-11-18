@@ -12021,6 +12021,79 @@ void testMidiModulesThroughTheGraph()
 // A hardware part already remembered its port, its channel, its audio return and its program
 // number — everything about the synth except the sound. This is the sound: the dump the synth
 // answers with, kept byte for byte, and sent home on the terms the owner chose.
+void testStandaloneContinuity()
+{
+    using namespace ceditor::host;
+    struct Device final : juce::AudioIODevice
+    {
+        explicit Device(juce::String name):juce::AudioIODevice(name,"Test") {}
+        juce::StringArray getOutputChannelNames() override {return {"Left","Right"};}
+        juce::StringArray getInputChannelNames() override {return {};}
+        juce::Array<double> getAvailableSampleRates() override {return {48000};}
+        juce::Array<int> getAvailableBufferSizes() override {return {64};}
+        int getDefaultBufferSize() override {return 64;}
+        juce::String open(const juce::BigInteger&,const juce::BigInteger&,double,int) override {return {};}
+        void close() override {}
+        bool isOpen() override {return true;}
+        void start(juce::AudioIODeviceCallback*) override {}
+        void stop() override {}
+        bool isPlaying() override {return true;}
+        juce::String getLastError() override {return {};}
+        int getCurrentBufferSizeSamples() override {return 64;}
+        double getCurrentSampleRate() override {return 48000;}
+        int getCurrentBitDepth() override {return 24;}
+        juce::BigInteger getActiveOutputChannels() const override {return 3;}
+        juce::BigInteger getActiveInputChannels() const override {return {};}
+        int getOutputLatencyInSamples() override {return 0;}
+        int getInputLatencyInSamples() override {return 0;}
+    } stage("Stage"),system("System");
+    struct Sink final : juce::AudioIODeviceCallback
+    {
+        void audioDeviceAboutToStart(juce::AudioIODevice*) override {}
+        void audioDeviceStopped() override {}
+        void audioDeviceIOCallbackWithContext(const float*const*,int,float*const* out,int,int count,
+                                             const juce::AudioIODeviceCallbackContext&) override
+        {std::fill_n(out[0],count,0.5f);}
+    } sink;
+    StandaloneOutputGate gate(sink);
+    float audio[32]{};float* outputs[]{audio};
+    const auto sample=[&]{gate.audioDeviceIOCallbackWithContext(nullptr,0,outputs,1,32,{});return audio[0];};
+    gate.audioDeviceAboutToStart(&stage);
+    check(sample()==0 && gate.admit(&stage) && sample()==0.5f,"Opening the confirmed interface admits the audio callback");
+    gate.audioDeviceStopped();
+    gate.audioDeviceAboutToStart(&system);
+    check(!gate.admit(&stage) && sample()==0,"A replacement system device cannot inherit the PA stream");
+    gate.audioDeviceStopped();
+    gate.audioDeviceAboutToStart(&stage);
+    check(sample()==0 && gate.admit(&stage) && sample()==0.5f,"A returning interface stays silent until the rack is ready");
+
+    InstrumentRackHost rack;
+    rack.prepare(48000,64,0);
+    auto id=rack.addPart();
+    rack.setHardwareConfig(id,{});
+    juce::WaitableEvent noteOn,noteOff;
+    rack.setHardwareMidiSink(id,[&](const juce::MidiBuffer& midi){
+        for(const auto& e:midi)
+        {
+            auto m=e.getMessage();
+            if (m.isNoteOn()) noteOn.signal();
+            if (m.isNoteOff()) noteOff.signal();
+        }
+    });
+    juce::MidiMessageCollector collector;
+    collector.reset(48000);
+    SilentRackClock clock;
+    clock.start(rack.getGraph(),collector,48000,64);
+    const auto queue=[&](juce::MidiMessage m){m.setTimeStamp(juce::Time::getMillisecondCounterHiRes()/1000);collector.addMessageToQueue(m);};
+    queue(juce::MidiMessage::noteOn(1,60,(juce::uint8)100));
+    const bool heardOn=noteOn.wait(1500);
+    queue(juce::MidiMessage::noteOff(1,60));
+    const bool heardOff=noteOff.wait(1500);
+    clock.stop();
+    check(heardOn && heardOff && rack.getEngine().midiHistorySamplePosition()>=128,
+          "Silent clock advances real rack blocks and delivers both edges of a hardware note");
+}
+
 void testLineCheck()
 {
     using namespace ceditor::host;
@@ -17079,7 +17152,7 @@ int main (int argc, char* argv[])
 
     std::cout << "InstrumentHostService tests" << std::endl;
 
-    if (std::getenv ("HOSTAGE_TEST_PORTS")) { testLineCheck(); testInputSignalLearning(); testHardwarePortResolution(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_PORTS")) { testStandaloneContinuity(); testLineCheck(); testInputSignalLearning(); testHardwarePortResolution(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
     if (std::getenv("HOSTAGE_TEST_EDIT_HISTORY")) { testBuildEditHistory(); return failures ? 1 : 0; }
@@ -17160,6 +17233,7 @@ int main (int argc, char* argv[])
     testSendsAndReturns();
     testMultiOutputRouting();
     testHardwareParts();
+    testStandaloneContinuity();
     testLineCheck();
     testInputSignalLearning();
     testHardwarePortResolution();

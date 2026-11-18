@@ -1161,6 +1161,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                 const auto error=deviceManager.setAudioDeviceSetup(expanded,false);
                 if (error.isNotEmpty()) {deviceManager.setAudioDeviceSetup(setup,false); emitError(error); return;}
             }
+            admitExpectedAudio();
             if (!rack.identifyOutput(physical)) emitError("This output is unavailable.");
             return;
         }
@@ -1595,12 +1596,16 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                 const auto key = deviceManager.getCurrentAudioDeviceType() + "/" + deviceManager.getCurrentAudioDevice()->getName();
                 (settingListen ? listenPairByOutput : clickPairByOutput)[key] = (int) payload[auxProperty];
             }
+            rememberCurrentAudio();
+            if (waitingForInterface) resumeExpectedAudio();
             openRequiredOutputPairs();
+            rememberCurrentAudio();
             saveAudioPreferences();
         }
         rack.setPracticeClickPair (activeAuxPair (clickPairByOutput));
         rack.setListenPair (activeAuxPair (listenPairByOutput));
         restartAudioIfNeeded();
+        admitExpectedAudio();
         refreshHardwarePorts();
 
         emitAudioDevices();
@@ -1612,8 +1617,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     {
         const auto id = payload.getProperty ("id", {}).toString();
         const bool enabled = payload.getProperty ("enabled", true);
-        if (enabled) disabledMidiIds.removeString (id);
-        else disabledMidiIds.addIfNotAlreadyThere (id);
+        if (enabled) { disabledMidiIds.removeString(id); midiDisabledAt.erase(id); }
+        else if (!disabledMidiIds.contains(id))
+        {
+            disabledMidiIds.add(id);
+            midiDisabledAt[id]=juce::Time::getCurrentTime().toISO8601(true);
+        }
         deviceManager.setMidiInputDeviceEnabled (id, enabled);
         for (const auto& device : juce::MidiInput::getAvailableDevices())
             if (device.identifier == id)
@@ -10103,6 +10112,7 @@ void InstrumentHostService::beginInputLearn (const juce::String& id, const juce:
     learningName=name;
     learningStarted=juce::Time::getMillisecondCounterHiRes();
     deviceManager.addAudioCallback (&inputSignalProbe);
+    admitExpectedAudio();
 }
 
 void InstrumentHostService::endInputLearn()
@@ -10118,6 +10128,7 @@ void InstrumentHostService::endInputLearn()
         const auto error = deviceManager.setAudioDeviceSetup (previous,false);
         if (error.isNotEmpty()) emitError ("Could not restore the input setup: " + error);
     }
+    admitExpectedAudio();
     if (options.emit) options.emit ("instrumentHostInputLearn", juce::var (new juce::DynamicObject()));
 }
 
@@ -10313,8 +10324,13 @@ int InstrumentHostService::activeAuxPair (const std::map<juce::String,int>& rout
 void InstrumentHostService::saveAudioPreferences()
 {
     if (options.dataDirectory == juce::File()) return;
-    auto state = deviceManager.createStateXml();
-    if (! state) return;
+    // A MIDI switch can change while the interface is absent. Preserve the selected
+    // interface even if JUCE has temporarily opened a different system device.
+    auto state = waitingForInterface || (audioRunning && !matchesExpectedAudio())
+               ? juce::parseXML(options.dataDirectory.getChildFile("audio-devices.xml"))
+               : deviceManager.createStateXml();
+    if (!state) return;
+    state->deleteAllChildElementsWithTagName("HoSTageMidiPreferences");
     auto* midi = state->createNewChildElement ("HoSTageMidiPreferences");
     for (const auto& [device, pair] : listenPairByOutput)
     {
@@ -10329,7 +10345,11 @@ void InstrumentHostService::saveAudioPreferences()
         item->setAttribute ("pair", pair);
     }
     for (const auto& id : disabledMidiIds)
-        midi->createNewChildElement ("Disabled")->setAttribute ("id", id);
+    {
+        auto* entry=midi->createNewChildElement("Disabled");
+        entry->setAttribute("id",id);
+        if (auto it=midiDisabledAt.find(id);it!=midiDisabledAt.end()) entry->setAttribute("at",it->second);
+    }
    #if JUCE_LINUX
     for (const auto& name : disabledCtrl49Inputs)
         midi->createNewChildElement ("Controller")->setAttribute ("name", name);
@@ -10337,6 +10357,114 @@ void InstrumentHostService::saveAudioPreferences()
     options.dataDirectory.createDirectory();
     if (! writeTextAtomically (options.dataDirectory.getChildFile ("audio-devices.xml"), state->toString()))
         emitError ("Could not save Audio & MIDI settings.");
+}
+
+bool InstrumentHostService::matchesExpectedAudio() const
+{
+    auto* d=deviceManager.getCurrentAudioDevice();
+    if (!d || !d->isOpen() || !d->isPlaying()) return false;
+    const auto setup=deviceManager.getAudioDeviceSetup();
+    return (expectedAudioType.isEmpty() || expectedAudioType==deviceManager.getCurrentAudioDeviceType())
+        && (expectedAudioSetup.outputDeviceName.isEmpty() || setup.outputDeviceName==expectedAudioSetup.outputDeviceName)
+        && (expectedAudioSetup.inputDeviceName.isEmpty() || setup.inputDeviceName==expectedAudioSetup.inputDeviceName);
+}
+
+void InstrumentHostService::rememberCurrentAudio()
+{
+    if (!deviceManager.getCurrentAudioDevice()) return;
+    expectedAudioType=deviceManager.getCurrentAudioDeviceType();
+    expectedAudioSetup=deviceManager.getAudioDeviceSetup();
+}
+
+void InstrumentHostService::admitExpectedAudio()
+{
+    if (waitingForInterface || deviceGate.isOpen() || !matchesExpectedAudio()) return;
+    auto* device=deviceManager.getCurrentAudioDevice();
+    if (!device) return;
+    // JUCE resets its MIDI collector on prepare. Carry pending note-offs over the switch.
+    const auto rate=device->getCurrentSampleRate();
+    std::lock_guard lock(midiIngress);
+    auto& collector=player.getMidiMessageCollector();
+    juce::MidiBuffer pending;
+    if (collectorReady) collector.removeNextBlockOfMessages(pending,juce::jmax(1,device->getCurrentBufferSizeSamples()));
+    if (deviceGate.admit(device)) collectorReady=true;
+    const auto now=juce::Time::getMillisecondCounterHiRes()/1000;
+    for (const auto& event:pending)
+    {
+        auto m=event.getMessage();
+        m.setTimeStamp(now + event.samplePosition/juce::jmax(1.0,rate));
+        collector.addMessageToQueue(m);
+    }
+}
+
+void InstrumentHostService::resumeExpectedAudio()
+{
+    auto* d=deviceManager.getCurrentAudioDevice();
+    if (!d || !matchesExpectedAudio()) return;
+    silentClock.stop();
+    for (const auto& p:rack.getPerformance().parts)
+        if (p.liveInput || (p.hardware && p.audioReturnChannel>=0)) rack.setMute(p.partId,true);
+    applyInputConnections();
+    openRequiredOutputPairs();
+    d=deviceManager.getCurrentAudioDevice();
+    if (!d) {waitingForInterface=false;return;}
+    rack.prepare(d->getCurrentSampleRate(),d->getCurrentBufferSizeSamples(),d->getActiveInputChannels().countNumberOfSetBits());
+    rack.setPracticeClickPair(activeAuxPair(clickPairByOutput));
+    rack.setListenPair(activeAuxPair(listenPairByOutput));
+    player.setProcessor(&rack.getGraph());
+    deviceManager.addAudioCallback(&deviceGate);
+    waitingForInterface=false;
+    admitExpectedAudio();
+    refreshHardwarePorts();
+    emitState();emitAudioDevices();
+}
+
+void InstrumentHostService::pollAudioConnection()
+{
+    if (!audioRunning || beforeProbe || beforeInputLearn) return;
+    if (!waitingForInterface && deviceGate.isOpen() && matchesExpectedAudio()) return;
+    const auto now=juce::Time::getMillisecondCounterHiRes();
+    if (!waitingForInterface)
+    {
+        endLineCheck();
+        deviceManager.removeAudioCallback(&deviceGate);
+        player.setProcessor(nullptr);
+        rack.setPracticeClickPair(-1);rack.setListenPair(-1);rack.clearOutputIdent();
+        const double rate=expectedAudioSetup.sampleRate>0 ? expectedAudioSetup.sampleRate : options.sampleRate;
+        const int size=expectedAudioSetup.bufferSize>0 ? expectedAudioSetup.bufferSize : options.blockSize;
+        rack.prepare(rate,size,0);
+        if (!collectorReady)
+        {
+            std::lock_guard lock(midiIngress);
+            player.getMidiMessageCollector().reset(rate);
+            collectorReady=true;
+        }
+        silentClock.start(rack.getGraph(),player.getMidiMessageCollector(),rate,size);
+        waitingForInterface=true;
+        lastAudioRetry=now-2000;
+        emitState();
+    }
+    if (now-lastAudioRetry < 2000) return;
+    lastAudioRetry=now;
+    if (matchesExpectedAudio()) {resumeExpectedAudio();return;}
+    if (expectedAudioSetup.outputDeviceName.isEmpty())
+    {
+        const auto error=deviceManager.initialise(neededInputChannels(),2*rack.requiredOutputPairs(),nullptr,true);
+        if (error.isEmpty() && matchesExpectedAudio()) {rememberCurrentAudio();resumeExpectedAudio();}
+        return;
+    }
+    for (auto* type:deviceManager.getAvailableDeviceTypes())
+    {
+        if (expectedAudioType.isNotEmpty() && type->getTypeName()!=expectedAudioType) continue;
+        type->scanForDevices();
+        if (!type->getDeviceNames(false).contains(expectedAudioSetup.outputDeviceName)) return;
+        if (expectedAudioSetup.inputDeviceName.isNotEmpty() && !type->getDeviceNames(true).contains(expectedAudioSetup.inputDeviceName)) return;
+        if (deviceManager.getCurrentAudioDeviceType()!=type->getTypeName())
+            deviceManager.setCurrentAudioDeviceType(type->getTypeName(),false);
+        if (deviceManager.setAudioDeviceSetup(expectedAudioSetup,false).isEmpty() && matchesExpectedAudio())
+            resumeExpectedAudio();
+        return;
+    }
 }
 
 void InstrumentHostService::startAudio()
@@ -10361,8 +10489,13 @@ void InstrumentHostService::startAudio()
             for (const auto* item : midi->getChildWithTagNameIterator ("ClickOutput"))
                 clickPairByOutput[item->getStringAttribute ("device")] = item->getIntAttribute ("pair", -1);
             disabledMidiIds.clear();
+            midiDisabledAt.clear();
             for (const auto* item : midi->getChildWithTagNameIterator ("Disabled"))
-                disabledMidiIds.addIfNotAlreadyThere (item->getStringAttribute ("id"));
+            {
+                auto id=item->getStringAttribute("id");
+                disabledMidiIds.addIfNotAlreadyThere(id);
+                if (item->hasAttribute("at")) midiDisabledAt[id]=item->getStringAttribute("at");
+            }
            #if JUCE_LINUX
             disabledCtrl49Inputs.clear();
             for (const auto* item : midi->getChildWithTagNameIterator ("Controller"))
@@ -10370,6 +10503,19 @@ void InstrumentHostService::startAudio()
            #endif
             settings->removeChildElement (midi, true);
         }
+    if (settings)
+    {
+        expectedAudioType=settings->getStringAttribute("deviceType");
+        const auto old=settings->getStringAttribute("audioDeviceName");
+        expectedAudioSetup.outputDeviceName=settings->getStringAttribute("audioOutputDeviceName",old);
+        expectedAudioSetup.inputDeviceName=settings->getStringAttribute("audioInputDeviceName",old);
+        expectedAudioSetup.sampleRate=settings->getDoubleAttribute("audioDeviceRate",0);
+        expectedAudioSetup.bufferSize=settings->getIntAttribute("audioDeviceBufferSize",0);
+        expectedAudioSetup.useDefaultInputChannels=!settings->hasAttribute("audioDeviceInChans");
+        expectedAudioSetup.useDefaultOutputChannels=!settings->hasAttribute("audioDeviceOutChans");
+        expectedAudioSetup.inputChannels.parseString(settings->getStringAttribute("audioDeviceInChans"),2);
+        expectedAudioSetup.outputChannels.parseString(settings->getStringAttribute("audioDeviceOutChans"),2);
+    }
     const auto inputCount = neededInputChannels();
     if (settings && inputCount > 0)
     {
@@ -10379,7 +10525,7 @@ void InstrumentHostService::startAudio()
         settings->setAttribute ("audioDeviceInChans", channels.toString (2));
     }
     const int outputCount = 2 * rack.getPerformance().outputPairs;
-    const auto error = deviceManager.initialise (inputCount, outputCount, settings.get(), true);
+    const auto error = deviceManager.initialise (inputCount, outputCount, settings.get(), settings==nullptr);
     applyInputConnections();
     openRequiredOutputPairs();
     rack.setPracticeClickPair (activeAuxPair (clickPairByOutput));
@@ -10392,7 +10538,8 @@ void InstrumentHostService::startAudio()
                       device->getActiveInputChannels().countNumberOfSetBits());
 
     player.setProcessor (&rack.getGraph());
-    deviceManager.addAudioCallback (&player);
+    deviceManager.addAudioCallback (&deviceGate);
+    admitExpectedAudio();
     deviceManager.addMidiInputDeviceCallback ({}, &playerGate);
     deviceManager.addMidiInputDeviceCallback ({}, &midiObserver);
     for (const auto& input : juce::MidiInput::getAvailableDevices())
@@ -10407,6 +10554,8 @@ void InstrumentHostService::startAudio()
     }
 
     audioRunning = true;
+    if (matchesExpectedAudio()) rememberCurrentAudio();
+    admitExpectedAudio();
     refreshHardwarePorts();
 
     if (error.isNotEmpty())
@@ -10442,6 +10591,7 @@ void InstrumentHostService::openRequiredOutputPairs()
         deviceManager.setAudioDeviceSetup (previous, false);
         emitError ("Could not open the requested audio channels: " + error);
     }
+    admitExpectedAudio();
 }
 
 void InstrumentHostService::restartAudioIfNeeded()
@@ -10497,7 +10647,7 @@ void InstrumentHostService::startLoopbackProbe()
     setup.inputChannels.setBit (0);
     setup.outputChannels.setBit (0);
     rack.panicAll();
-    deviceManager.removeAudioCallback (&player);
+    deviceManager.removeAudioCallback (&deviceGate);
     const auto error = deviceManager.setAudioDeviceSetup (setup, false);
     device = deviceManager.getCurrentAudioDevice();
     if (error.isNotEmpty() || device == nullptr)
@@ -10527,7 +10677,8 @@ void InstrumentHostService::finishLoopbackProbe (bool cancelled)
     const auto previous = *beforeProbe;
     beforeProbe.reset();
     const auto error = deviceManager.setAudioDeviceSetup (previous, false);
-    deviceManager.addAudioCallback (&player);
+    deviceManager.addAudioCallback (&deviceGate);
+    admitExpectedAudio();
     if (error.isNotEmpty()) emitError ("Restoring audio after measurement: " + error);
     else if (roundTripMs >= 0 && deviceManager.getCurrentAudioDevice() != nullptr)
     {
@@ -10579,6 +10730,8 @@ void InstrumentHostService::emitAudioDevices()
         device->setProperty ("id", input.identifier);
         device->setProperty ("name", input.name);
         device->setProperty ("enabled", deviceManager.isMidiInputDeviceEnabled (input.identifier));
+        if (auto found=midiDisabledAt.find(input.identifier); found!=midiDisabledAt.end())
+            device->setProperty("disabledAt",found->second);
         midiInputs.add (juce::var (device));
     }
 
@@ -10896,6 +11049,8 @@ void InstrumentHostService::sendMicrotuningToEnabledParts()
 
 void InstrumentHostService::stopAudio()
 {
+    silentClock.stop();
+    waitingForInterface=false;
     endLineCheck();
     endInputLearn();
     if (beforeProbe) finishLoopbackProbe (true);
@@ -10905,7 +11060,7 @@ void InstrumentHostService::stopAudio()
 
     deviceManager.removeMidiInputDeviceCallback ({}, &midiObserver);
     deviceManager.removeMidiInputDeviceCallback ({}, &playerGate);
-    deviceManager.removeAudioCallback (&player);
+    deviceManager.removeAudioCallback (&deviceGate);
     player.setProcessor (nullptr);
     audioRunning = false;
 }
@@ -20025,6 +20180,7 @@ void InstrumentHostService::tickPractice (double now)
 
 void InstrumentHostService::drainParameterEvents()
 {
+    pollAudioConnection();
     pollLineCheck();
     pollMidiPortLearn();
     pollInputLearn();
@@ -21302,7 +21458,7 @@ juce::var InstrumentHostService::buildStatePayload()
     auto* audio = new juce::DynamicObject();
     auto* device = deviceManager.getCurrentAudioDevice();
     audio->setProperty ("enabled",    options.enableAudio);
-    audio->setProperty ("running",    audioRunning && device != nullptr);
+    audio->setProperty ("running",    audioRunning && !waitingForInterface && device != nullptr);
     audio->setProperty ("deviceName", device != nullptr ? device->getName() : juce::String());
     audio->setProperty ("sampleRate", device != nullptr ? device->getCurrentSampleRate() : 0.0);
     audio->setProperty ("bufferSize", device != nullptr ? device->getCurrentBufferSizeSamples() : 0);
@@ -21311,6 +21467,8 @@ juce::var InstrumentHostService::buildStatePayload()
     // §18.7.11's resource visibility, in the simplest honest form the device layer offers:
     // whole-engine DSP load and the xrun count. Zeros while audio is off.
     audio->setProperty ("cpu",   audioRunning && device != nullptr ? deviceManager.getCpuUsage() : 0.0);
+    audio->setProperty ("waitingForInterface",waitingForInterface);
+    audio->setProperty ("expectedDevice",expectedAudioSetup.outputDeviceName);
     audio->setProperty ("xruns", audioRunning && device != nullptr ? deviceManager.getXRunCount() : 0);
 
     auto* root = new juce::DynamicObject();

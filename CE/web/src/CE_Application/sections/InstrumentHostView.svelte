@@ -983,13 +983,21 @@
     <div class="device-panel" aria-label="Audio and MIDI devices">
       {#if $hostAudioDevices.deviceTypes.length}
         <label class="device-output">Driver
-          <select value={$hostAudioDevices.deviceType} onchange={e => setAudioDevice({deviceType:e.currentTarget.value})}>
+          <select aria-label="Audio driver" value={$hostAudioDevices.deviceType} onchange={e => setAudioDevice({deviceType:e.currentTarget.value})}>
             {#each $hostAudioDevices.deviceTypes as driver}
               <option value={driver}>{{'Windows Audio':'Shared', 'Windows Audio (Low Latency Mode)':'Low latency',
                 'Windows Audio (Exclusive Mode)':'This program only'}[driver] ?? driver}</option>
             {/each}
           </select>
         </label>
+      {/if}
+      {#if $hostAudioDevices.deviceType}
+        {@const description = {'Windows Audio':'Shared audio allows other programs to use this device.',
+          'Windows Audio (Low Latency Mode)':'Shared audio with a shorter buffer where the driver supports it.',
+          'Windows Audio (Exclusive Mode)':'HoSTage takes exclusive use of this device.',
+          ASIO:'Uses the interface manufacturer’s low-latency driver.', ALSA:'Connects directly through the Linux audio driver.',
+          JACK:'Connects HoSTage to the JACK audio server.'}[$hostAudioDevices.deviceType]}
+        {#if description}<small>{description}</small>{/if}
       {/if}
       <label class="device-output">Output
         <select value={$hostAudioDevices.current}
@@ -1111,6 +1119,7 @@
             <PropertyToggle compact value={input.enabled} ariaLabel={input.name}
                             onchange={(enabled) => setMidiInputEnabled(input.id, enabled)} />
             {input.name}
+            {#if !input.enabled && input.disabledAt}<small>Off since {new Date(input.disabledAt).toLocaleString()}</small>{/if}
           </span>
         {/each}
       </div>
@@ -2173,6 +2182,8 @@
             <label><input type="checkbox" checked={focusedPart.audioReturnStereo}
               disabled={!focusedPart.audioReturnStereo && focusedPart.audioReturnChannel + 2 > $hostAudioDevices.availableInputs}
               onchange={e => configureLiveInput(focusedPart.partId, {stereo:e.currentTarget.checked})} /> Stereo pair</label>
+            <span>{#if $hostAudioDevices.roundTripMs >= 0}Input latency {($hostAudioDevices.roundTripMs+(focusedPart.latencyMs||0)).toFixed(1)} ms
+              {:else}Inserts {(focusedPart.latencyMs||0).toFixed(1)} ms · interface round trip unmeasured{/if}</span>
             <label>Input trim (dB)
               <input type="number" min="-24" max="24" step="0.5" value={focusedPart.inputTrimDb}
                 onchange={e => configureLiveInput(focusedPart.partId, {trimDb:Number(e.currentTarget.value)})} />
