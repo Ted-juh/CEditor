@@ -14473,6 +14473,22 @@ void testLiveInputPart()
     strip (R"({"ratio":200,"gate":true})");
     check (!model.parts[0].channelStrip.gate && model.parts[0].channelStrip.ratio == 4,
            "an invalid compressor ratio rejects the entire channel edit");
+    h.cmd ("addReturn", {{"name","In ears"}});
+    const auto monitorId = model.returns.getLast().returnId;
+    const auto monitorFader = [&] (double gain)
+    {
+        h.cmd ("setSendLevel", {{"partId",id},{"returnId",monitorId},{"level",gain},{"monitorMix",true}});
+    };
+    monitorFader (0.8);
+    check (model.parts[0].sends.isEmpty(), "a main return cannot be mistaken for a monitor mix");
+    h.cmd ("setOutputPairs", {{"pairs",2}});
+    h.cmd ("setReturnOutput", {{"returnId",monitorId},{"pair",1}});
+    const auto originalVolume = model.parts[0].volume;
+    monitorFader (0.8);
+    monitorFader (0.4);
+    const auto& sends = model.parts[0].sends;
+    check (sends.size() == 1 && sends[0].preFader && std::abs (sends[0].level - 0.4f) < 0.001f
+           && model.parts[0].volume == originalVolume, "the monitor fader edits one pre-fader send independently of main");
     h.cmd ("setStageLock", { { "enabled", true } });
     h.cmd ("muteInputs");
     check (model.parts[0].mute && render().first == 0.0f, "Mute inputs reaches audio under Stage Lock");

@@ -1272,6 +1272,7 @@ bool InstrumentRackHost::setPreFaderSend (const juce::String& partId, const juce
     for (auto& send : part->sends)
         if (send.returnId == id)
         {
+            if (send.preFader == pre) return true;
             send.preFader = pre;
             rewireAudio();
             return true;

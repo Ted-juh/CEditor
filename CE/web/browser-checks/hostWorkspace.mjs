@@ -590,6 +590,30 @@ try {
   assert.notEqual(await channel.locator('polyline').getAttribute('points'),'0,48 240,48');
   await channel.getByLabel('Compressor',{exact:true}).check();
   assert.equal((await state()).rack.parts.at(-1).channelStrip.compressor,true);
+  const bank = page.getByRole('combobox', {name:'Bank',exact:true});
+  await bank.selectOption('Inputs');
+  assert.equal(await page.getByTestId('mixer-part-strip').count(),1);
+  await bank.selectOption('Parts');
+  assert.equal(await channel.count(),0);
+  await bank.selectOption('Inputs');
+  const monitorId = await page.evaluate(async () => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    store.addReturn();
+    let ret;
+    store.hostState.subscribe(s => ret = s.rack.returns.at(-1))();
+    store.setReturnOutput(ret.returnId,1);
+    return ret.returnId;
+  });
+  const deskPart = (await state()).rack.parts.at(-1);
+  await page.getByLabel('Faders show').selectOption(monitorId);
+  await page.getByTestId('mixer-part-strip').locator('input.fader').press('ArrowUp');
+  const changedPart = (await state()).rack.parts.at(-1);
+  assert.equal(changedPart.volume,deskPart.volume);
+  const monitorSend = changedPart.sends.find(send => send.returnId === monitorId);
+  assert.ok(monitorSend.preFader && monitorSend.level > 0);
+  await bank.selectOption('Monitor mixes');
+  assert.equal(await page.getByTestId('mixer-part-strip').count(),0);
+  await page.getByLabel('Faders show').selectOption('');
   await page.getByRole('button', {name:'Rack',exact:true}).first().click();
   await page.evaluate(async () => {
     const s=await import('/src/CE_Application/stores/instrumentHost.js');

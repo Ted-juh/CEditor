@@ -14,7 +14,7 @@ Working baseline: Ubuntu preview 46, Git revision `37e60168`. Build and test thr
 | 8 | Live input parts, output routing and effects | Mono/stereo input parts, trim, pre-trim meters, mute on load, insert MIDI source, failure policy, temporary Solo, pre/post sends and auxiliary monitor-return routing implemented |
 | 9 | Shows, backing files, rehearsal and practice | Practice reader, track assignment, trainer and CTRL49 page implemented. Section charts and play-only audio backing stems implemented. Portable show media and player bundling integrated. A song can also route individual MIDI backing tracks to rack instruments and hardware. Further show work remains. |
 | 10 | Hardware panels, remote control and synchronisation | MIDI clock output and standalone Ableton Link integrated. MIDI and OSC cues for songs and scenes are implemented. Hardware panel and remote work remain. |
-| 11 | Platform releases, later mixing desk and integration | Desktop live-input channel strip implemented. Controller desk, monitor controls and release integration remain. |
+| 11 | Platform releases, later mixing desk and integration | Desktop live-input channel strip, desk bank filters and pre-fader monitor mix control implemented. Controller desk, monitor controls and release integration remain. |
 
 ## Decisions for the owner
 
@@ -98,3 +98,5 @@ Exporting a show with audio creates one .hostageshow containing the ordinary sho
 Songs accept one standard type 0 or 1 MIDI backing file alongside audio stems. The file tempo map supplies playback time. Each playable track is assigned explicitly to a stable rack part. Trim and loop can start inside held notes. A three-track fixture routed separate pitches to a plug-in and simulated hardware, checked the hardware channel and controller state, and counted note releases on wrap and Stop. Chromium verified assigning a track. The Ubuntu standalone, native service suite and 36 product assembly checks pass.
 
 The input strip processes trim, high-pass, gate, four-band EQ and stereo-linked compression ahead of plug-in inserts. The desk shows its EQ response and measured compressor gain reduction. The audio fixture checked the order with a half-gain insert and compared both stereo channels. Chromium exercised the strip in the mixer. The production web bundle, Ubuntu standalone and complete native service suite pass.
+
+The desktop Mixer filters Inputs, Parts, Buses and returns, or Monitor mixes, with All available. Faders show selects Main or a named return routed to an auxiliary output pair. In a monitor mix each part fader changes its pre-fader send and the master strip adjusts that return. The Chromium check exercises the bank selector and monitor send. The native input fixture checks that a stale monitor edit is rejected after its destination routes to Main and that valid sends preserve part volume.

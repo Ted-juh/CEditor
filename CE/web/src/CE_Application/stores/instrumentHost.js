@@ -6573,11 +6573,14 @@ function applyMockEdit(state, payload) {
   }
   if (cmd === 'setSendLevel') {
     const target = part(payload.partId);
-    if (!target || !next.rack.returns.some((r) => r.returnId === payload.returnId)) return next;
+    const chain = next.rack.returns.find(r => r.returnId === payload.returnId);
+    if (!target || !chain || (payload.monitorMix && !(chain.outputPair > 0))) return next;
     const level = Math.min(2, Math.max(0, Number(payload.level ?? 0)));
     const send = target.sends.find((s) => s.returnId === payload.returnId);
-    if (send) send.level = level;
-    else target.sends.push({ returnId: payload.returnId, level });
+    if (send) {
+      send.level = level;
+      if (payload.monitorMix) send.preFader = true;
+    } else target.sends.push({ returnId: payload.returnId, level, preFader: !!payload.monitorMix });
     return next;
   }
   if (cmd === 'setExtraOut') {
@@ -10377,6 +10380,8 @@ export const setPartDestination = (partId, busId) =>
   send({ cmd: 'setPartDestination', partId, busId });
 export const setSendLevel = (partId, returnId, level) =>
   send({ cmd: 'setSendLevel', partId, returnId, level });
+export const setMonitorSend = (partId, returnId, level) =>
+  send({ cmd: 'setSendLevel', partId, returnId, level, monitorMix: true });
 export const setExtraOut = (partId, pairIndex, gain) =>
   send({ cmd: 'setExtraOut', partId, pairIndex, gain });
 export const removeExtraOut = (partId, pairIndex) => send({ cmd: 'removeExtraOut', partId, pairIndex });

@@ -4722,6 +4722,16 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             emitError ("Unknown part or return.");
             return;
         }
+        if ((bool) payload.getProperty ("monitorMix", false))
+        {
+            if (! requireFeature (licensing::Feature::advancedRouting)) return;
+            if (rack.getPerformance().findReturn (returnId)->outputPair <= 0)
+            {
+                emitError ("Choose a return routed to a monitor output.");
+                return;
+            }
+            rack.setPreFaderSend (partId, returnId, true);
+        }
         writeTargetBaseValue (partId, "@send:" + returnId, level * 0.5f);
         recordGestureValue (partId, "@send:" + returnId, level * 0.5f);
         schedulePerformanceSave();
