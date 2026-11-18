@@ -75,6 +75,9 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
     // where an earlier build kept it comes over now, while nothing here holds it open.
     adoptLegacyDataIfAsked();
     legacyOffered = legacyDataWorthOffering();
+    if (options.dataDirectory != juce::File())
+        if (auto saved = juce::parseXML (options.dataDirectory.getChildFile ("input-connections.xml")))
+            inputConnections.read (*saved);
     loadShowState();
     practiceSession = practice::Session ([this] (const juce::String& part, int pitch, int channel, int velocity, bool on)
     {
@@ -1123,6 +1126,51 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "beginInputLearn")
+    {
+        beginInputLearn (payload["partId"].toString(), payload["name"].toString().trim());
+        return;
+    }
+    if (cmd == "cancelInputLearn") { endInputLearn(); return; }
+    if (cmd == "mapNamedInput")
+    {
+        endInputLearn();
+        const auto id = payload["partId"].toString();
+        const auto* part = rack.getPerformance().findPart (id);
+        const auto name = payload["name"].toString().trim();
+        const int channel = (int) payload.getProperty ("channel", -1);
+        const auto key = inputInterfaceKey();
+        auto* device = deviceManager.getCurrentAudioDevice();
+        if (!part || (!part->liveInput && !part->hardware) || name.isEmpty() || name.length() > 96
+            || key.isEmpty() || !device || channel < -1 || channel > 63
+            || (channel >= 0 && channel + (part->audioReturnStereo ? 2 : 1) > device->getInputChannelNames().size()))
+        {
+            emitError ("Choose a connection name and an available input on this interface.");
+            return;
+        }
+        for (const auto& other : rack.getPerformance().parts)
+        {
+            if (channel < 0 || other.partId == id || other.inputConnection == name
+                || (!other.liveInput && !other.hardware) || other.audioReturnChannel < 0) continue;
+            if (channel < other.audioReturnChannel + (other.audioReturnStereo ? 2 : 1)
+                && other.audioReturnChannel < channel + (part->audioReturnStereo ? 2 : 1))
+            {
+                emitError ("That input is already used by another connection.");
+                return;
+            }
+        }
+        auto next = inputConnections;
+        next.set (key, name, channel);
+        if (!saveInputConnections (next)) return;
+        rack.bindInputConnection (id, name, channel);
+        applyInputConnections();
+        restartAudioIfNeeded();
+        savePerformance();
+        emitState();
+        emitAudioDevices();
+        return;
+    }
+
     if (cmd == "addLiveInput")
     {
         const auto id = rack.addLiveInput();
@@ -1375,6 +1423,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "setAudioDevice")
     {
+        endInputLearn();
         if (beforeProbe) finishLoopbackProbe (true);
         probeStatus.clear();
         roundTripMs = -1.0;
@@ -1418,6 +1467,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         }
         rack.setPracticeClickPair (-1);
         rack.setListenPair (-1);
+        for (const auto& part : rack.getPerformance().parts)
+            if (part.inputConnection.isNotEmpty()) rack.bindInputConnection (part.partId, part.inputConnection, -1);
         if (payload.hasProperty ("inputName")) setup.inputDeviceName = payload["inputName"].toString();
         if (payload.hasProperty ("sampleRate")) setup.sampleRate = (double) payload["sampleRate"];
         if (payload.hasProperty ("bufferSize")) setup.bufferSize = (int) payload["bufferSize"];
@@ -1441,6 +1492,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         }
         rack.setPracticeClickPair (activeAuxPair (clickPairByOutput));
         rack.setListenPair (activeAuxPair (listenPairByOutput));
+        restartAudioIfNeeded();
 
         emitAudioDevices();
         emitState();
@@ -9764,6 +9816,160 @@ void InstrumentHostService::hideEditor (const juce::String& targetId)
         options.editorPane.closeAll();
 }
 
+void InstrumentHostService::beginInputLearn (const juce::String& id, const juce::String& name)
+{
+    endInputLearn();
+    auto* device = deviceManager.getCurrentAudioDevice();
+    const auto* part = rack.getPerformance().findPart (id);
+    if (!audioRunning || !device || !part || (!part->liveInput && !part->hardware) || name.isEmpty()
+        || name.length() > 96 || beforeProbe || inputInterfaceKey().isEmpty())
+    { emitError ("Select an input device and a connection name before learning."); return; }
+    const int available = juce::jmin (64,device->getInputChannelNames().size());
+    const int width = part->audioReturnStereo ? 2 : 1;
+    std::array<bool,64> allowed {};
+    for (int ch=0; ch+width<=available; ch+=width)
+    {
+        allowed[(size_t)ch] = true;
+        for (const auto& other : rack.getPerformance().parts)
+            if (other.partId != id && other.inputConnection != name && other.audioReturnChannel >= 0
+                && ch < other.audioReturnChannel + (other.audioReturnStereo ? 2 : 1) && other.audioReturnChannel < ch+width)
+                allowed[(size_t)ch] = false;
+    }
+    if (std::none_of (allowed.begin(),allowed.end(),[] (bool bit) {return bit;}))
+    { emitError ("No unused input is available for this connection."); return; }
+    beforeInputLearn = deviceManager.getAudioDeviceSetup();
+    auto setup = *beforeInputLearn;
+    setup.useDefaultInputChannels = false;
+    setup.inputChannels.clear();
+    setup.inputChannels.setRange (0,available,true);
+    learningDevice = inputInterfaceKey();
+    const auto error = deviceManager.setAudioDeviceSetup (setup,false);
+    device = deviceManager.getCurrentAudioDevice();
+    if (error.isNotEmpty() || !device || device->getActiveInputChannels() != setup.inputChannels)
+    {
+        endInputLearn();
+        emitError (error.isEmpty() ? juce::String ("The interface could not open its inputs for mapping.") : error);
+        return;
+    }
+    inputSignalProbe.arm (allowed,width);
+    learningPart=id;
+    learningName=name;
+    learningStarted=juce::Time::getMillisecondCounterHiRes();
+    deviceManager.addAudioCallback (&inputSignalProbe);
+}
+
+void InstrumentHostService::endInputLearn()
+{
+    if (!beforeInputLearn) return;
+    const auto previous = *beforeInputLearn;
+    beforeInputLearn.reset();
+    if (learningPart.isNotEmpty()) deviceManager.removeAudioCallback (&inputSignalProbe);
+    learningPart.clear();
+    learningName.clear();
+    if (deviceManager.getCurrentAudioDevice() && inputInterfaceKey() == learningDevice)
+    {
+        const auto error = deviceManager.setAudioDeviceSetup (previous,false);
+        if (error.isNotEmpty()) emitError ("Could not restore the input setup: " + error);
+    }
+    if (options.emit) options.emit ("instrumentHostInputLearn", juce::var (new juce::DynamicObject()));
+}
+
+void InstrumentHostService::pollInputLearn()
+{
+    if (!beforeInputLearn) return;
+    auto* dev = deviceManager.getCurrentAudioDevice();
+    if (stageLocked || !dev || learningDevice != inputInterfaceKey() || !rack.getPerformance().findPart (learningPart)
+        || juce::Time::getMillisecondCounterHiRes() - learningStarted >= 30000)
+    { endInputLearn(); return; }
+    const int hit = inputSignalProbe.detected();
+    if (hit >= 0)
+    {
+        auto* cmd = new juce::DynamicObject();
+        cmd->setProperty ("cmd","mapNamedInput");
+        cmd->setProperty ("partId",learningPart);
+        cmd->setProperty ("name",learningName);
+        cmd->setProperty ("channel",hit);
+        endInputLearn();
+        handleCommand (juce::var (cmd));
+        return;
+    }
+    if (options.emit)
+    {
+        juce::Array<juce::var> levels;
+        for (int ch=0;ch<juce::jmin (64,dev->getInputChannelNames().size());++ch)
+            levels.add (inputSignalProbe.takePeak(ch));
+        auto* state = new juce::DynamicObject();
+        state->setProperty ("partId",learningPart);
+        state->setProperty ("levels",levels);
+        options.emit ("instrumentHostInputLearn", juce::var (state));
+    }
+}
+
+juce::String InstrumentHostService::inputInterfaceKey() const
+{
+    const auto setup = deviceManager.getAudioDeviceSetup();
+    // With no input channels open JUCE may leave the input name empty on duplex drivers.
+    auto name = setup.inputDeviceName;
+    if (name.isEmpty())
+        if (auto* type = deviceManager.getCurrentDeviceTypeObject(); type && !type->hasSeparateInputsAndOutputs())
+            name = setup.outputDeviceName;
+    return InputConnections::deviceKey (deviceManager.getCurrentAudioDeviceType(), name);
+}
+
+bool InstrumentHostService::saveInputConnections (const InputConnections& next)
+{
+    if (options.dataDirectory == juce::File()) return false;
+    options.dataDirectory.createDirectory();
+    if (!writeTextAtomically (options.dataDirectory.getChildFile ("input-connections.xml"), next.toXml().toString()))
+    {
+        emitError ("Could not save this interface’s input connections.");
+        return false;
+    }
+    inputConnections = next;
+    return true;
+}
+
+void InstrumentHostService::applyInputConnections()
+{
+    auto* device = deviceManager.getCurrentAudioDevice();
+    const auto key = inputInterfaceKey();
+    const int available = device ? device->getInputChannelNames().size() : 0;
+    // Promote legacy numeric routes only after their originating interface is known.
+    if (key.isNotEmpty() && available > 0)
+    {
+        auto next = inputConnections;
+        std::map<juce::String,juce::String> converted;
+        for (const auto& part : rack.getPerformance().parts)
+        {
+            if ((!part.liveInput && !part.hardware) || part.inputConnection.isNotEmpty()
+                || part.audioReturnChannel < 0) continue;
+            auto base = (part.hardware && part.midiOutputName.isNotEmpty()) ? part.midiOutputName
+                      : part.pluginName.isNotEmpty() ? part.pluginName
+                      : "Input " + juce::String (part.audioReturnChannel + 1);
+            base = base.trim().substring (0,80);
+            auto name = base;
+            for (int suffix = 2; ; ++suffix)
+            {
+                const auto existing = next.resolve (key,name,1,64);
+                if (existing < 0 || existing == part.audioReturnChannel) break;
+                name = base + " (" + juce::String (suffix) + ")";
+            }
+            next.set (key,name,part.audioReturnChannel);
+            converted[part.partId] = name;
+        }
+        if (!converted.empty() && saveInputConnections (next))
+        {
+            for (const auto& [id,name] : converted)
+                rack.bindInputConnection (id,name,rack.getPerformance().findPart (id)->audioReturnChannel);
+            schedulePerformanceSave();
+        }
+    }
+    for (const auto& part : rack.getPerformance().parts)
+        if (part.inputConnection.isNotEmpty())
+            rack.bindInputConnection (part.partId, part.inputConnection,
+                inputConnections.resolve (key, part.inputConnection, part.audioReturnStereo ? 2 : 1, available));
+}
+
 int InstrumentHostService::neededInputChannels() const
 {
     // Open the channels needed by input parts and managed hardware returns.
@@ -9882,6 +10088,7 @@ void InstrumentHostService::startAudio()
     }
     const int outputCount = 2 * rack.getPerformance().outputPairs;
     const auto error = deviceManager.initialise (inputCount, outputCount, settings.get(), true);
+    applyInputConnections();
     openRequiredOutputPairs();
     rack.setPracticeClickPair (activeAuxPair (clickPairByOutput));
     rack.setListenPair (activeAuxPair (listenPairByOutput));
@@ -9926,16 +10133,20 @@ void InstrumentHostService::openRequiredOutputPairs()
     const auto active = device->getActiveOutputChannels();
     auto channels = active;
     channels.setRange (0, needed, true);
-    if (channels == active) return;
+    const auto inputs = device->getActiveInputChannels();
+    auto requiredInputs = inputs;
+    requiredInputs.setRange (0, juce::jmin (neededInputChannels(),device->getInputChannelNames().size()), true);
+    if (channels == active && requiredInputs == inputs) return;
     const auto previous = deviceManager.getAudioDeviceSetup();
     auto setup = previous;
     setup.useDefaultOutputChannels = false;
     setup.outputChannels = channels;
+    if (requiredInputs != inputs) { setup.useDefaultInputChannels = false; setup.inputChannels = requiredInputs; }
     const auto error = deviceManager.setAudioDeviceSetup (setup, true);
     if (error.isNotEmpty())
     {
         deviceManager.setAudioDeviceSetup (previous, false);
-        emitError ("Could not open the requested outputs: " + error);
+        emitError ("Could not open the requested audio channels: " + error);
     }
 }
 
@@ -9944,14 +10155,14 @@ void InstrumentHostService::restartAudioIfNeeded()
     if (! audioRunning)
         return;
 
+    applyInputConnections();
     auto* device = deviceManager.getCurrentAudioDevice();
-    const auto have = device != nullptr ? device->getActiveInputChannels().countNumberOfSetBits() : 0;
-    if (neededInputChannels() <= have) openRequiredOutputPairs();
-    if (neededInputChannels() > have)
+    if (device && neededInputChannels() > device->getActiveInputChannels().countNumberOfSetBits())
     {
         stopAudio();
         startAudio();
     }
+    else openRequiredOutputPairs();
 }
 
 juce::String InstrumentHostService::audioTimingKey() const
@@ -9966,6 +10177,7 @@ juce::String InstrumentHostService::audioTimingKey() const
 
 void InstrumentHostService::startLoopbackProbe()
 {
+    endInputLearn();
     if (beforeProbe) return;
     auto* device = deviceManager.getCurrentAudioDevice();
     if (! audioRunning || device == nullptr || device->getInputChannelNames().isEmpty())
@@ -10256,6 +10468,7 @@ void InstrumentHostService::sendMicrotuningToEnabledParts()
 
 void InstrumentHostService::stopAudio()
 {
+    endInputLearn();
     if (beforeProbe) finishLoopbackProbe (true);
     stopPresetAudition();
     if (! audioRunning)
@@ -19383,6 +19596,7 @@ void InstrumentHostService::tickPractice (double now)
 
 void InstrumentHostService::drainParameterEvents()
 {
+    pollInputLearn();
     tickPractice (juce::Time::getMillisecondCounterHiRes());
     if (beforeProbe && (loopbackProbe.samples() != AudioLoopbackProbe::waiting
                      || juce::Time::getMillisecondCounterHiRes() >= probeDeadline))
@@ -20181,6 +20395,7 @@ juce::var InstrumentHostService::buildStatePayload()
         obj->setProperty ("liveInput", part.liveInput);
         if (part.liveInput)
         {
+            obj->setProperty ("inputConnection", part.inputConnection);
             obj->setProperty ("audioReturnChannel", part.audioReturnChannel);
             obj->setProperty ("audioReturnStereo", part.audioReturnStereo);
             obj->setProperty ("inputTrimDb", part.inputTrimDb);
@@ -20193,6 +20408,7 @@ juce::var InstrumentHostService::buildStatePayload()
             obj->setProperty ("midiOutputId",       part.midiOutputId);
             obj->setProperty ("midiOutputName",     part.midiOutputName);
             obj->setProperty ("midiOutChannel",     part.midiOutChannel);
+            obj->setProperty ("inputConnection", part.inputConnection);
             obj->setProperty ("audioReturnChannel", part.audioReturnChannel);
             obj->setProperty ("audioReturnStereo",  part.audioReturnStereo);
             obj->setProperty ("programBank",        part.programBank);

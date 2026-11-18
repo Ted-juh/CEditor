@@ -89,6 +89,7 @@ public:
     const Performance& getPerformance() const             { return model; }
     juce::String addPart();
     juce::String addLiveInput();
+    bool bindInputConnection (const juce::String& partId, const juce::String& name, int channel);
     bool configureLiveInput (const juce::String& partId, int channel, bool stereo, float trimDb);
     bool removePart (const juce::String& partId);
     juce::String duplicatePart (RackPart copy);

@@ -187,6 +187,7 @@ struct RackPart
     juce::String midiOutputId;
     juce::String midiOutputName;
     int midiOutChannel = 1;           // 1..16 — the channel the external synth listens on
+    juce::String inputConnection;
     int audioReturnChannel = -1;      // first input channel of the managed return; -1 = none
     bool audioReturnStereo = true;
     int programBank = -1;             // -1 = never send bank select

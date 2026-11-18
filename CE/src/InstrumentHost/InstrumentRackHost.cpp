@@ -422,10 +422,22 @@ juce::String InstrumentRackHost::addLiveInput()
     return id;
 }
 
+bool InstrumentRackHost::bindInputConnection (const juce::String& id, const juce::String& name, int channel)
+{
+    auto* part = model.findPart (id);
+    if (!part || (!part->liveInput && !part->hardware) || name.trim().isEmpty() || name.length() > 96
+        || channel < -1 || channel + (part->audioReturnStereo ? 1 : 0) > 63) return false;
+    if (part->inputConnection == name && part->audioReturnChannel == channel) return true;
+    part->inputConnection = name;
+    part->audioReturnChannel = channel;
+    rewireAudio();
+    return true;
+}
+
 bool InstrumentRackHost::configureLiveInput (const juce::String& id, int channel, bool stereo, float trimDb)
 {
     auto* part = model.findPart (id);
-    if (part == nullptr || ! part->liveInput || channel < 0 || channel > (stereo ? 62 : 63)
+    if (part == nullptr || ! part->liveInput || channel < (part->inputConnection.isEmpty() ? 0 : -1) || channel > (stereo ? 62 : 63)
         || ! std::isfinite (trimDb) || trimDb < -24.0f || trimDb > 24.0f)
         return false;
     const bool reroute = part->audioReturnChannel != channel || part->audioReturnStereo != stereo;

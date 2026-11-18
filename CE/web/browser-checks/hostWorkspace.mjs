@@ -25,6 +25,31 @@ try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/host.html`, { timeout: DEV_SERVER_FIRST_LOAD_MS });
   await page.getByRole('button', { name: 'Rack', exact: true }).first().click();
 
+  await page.evaluate(async () => {
+    const s = await import('/src/CE_Application/stores/instrumentHost.js');
+    s.addLiveInput();
+  });
+  await page.getByTestId('host-utility-devices').click();
+  const mapInputs = page.getByRole('button',{name:'Map connections…'});
+  assert.equal(await mapInputs.getAttribute('aria-expanded'),'false');
+  await mapInputs.click();
+  const nameField = page.getByLabel('Connection name',{exact:true}).last();
+  await nameField.fill('Vocal mic');
+  await page.getByLabel('Interface input',{exact:true}).last().selectOption({label:'Not mapped'});
+  await page.getByRole('button',{name:'Apply',exact:true}).last().click();
+  await page.waitForFunction(async () => {
+    const s = await import('/src/CE_Application/stores/instrumentHost.js');
+    let ok = false;
+    s.hostState.subscribe(st => { ok = st.rack.parts.some(p=>p.inputConnection==='Vocal mic' && p.audioReturnChannel===-1); })();
+    return ok;
+  });
+  await page.getByTestId('host-utility-close').click();
+  await page.evaluate(async () => {
+    const s = await import('/src/CE_Application/stores/instrumentHost.js');
+    let id;
+    s.hostState.subscribe(st=>{id=st.rack.parts.find(p=>p.inputConnection==='Vocal mic')?.partId;})();
+    s.removeRackPart(id);
+  });
   await page.getByTestId('host-workspace-practice').click();
   const practice = page.getByTestId('host-primary-practice');
   await practice.getByText(/Open a MIDI or MusicXML song/).waitFor();

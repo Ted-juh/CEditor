@@ -698,7 +698,8 @@ juce::var Performance::toVar() const
         if (part.liveInput)
         {
             p->setProperty ("kind", "input");
-            p->setProperty ("audioReturnChannel", part.audioReturnChannel);
+            if (part.inputConnection.isNotEmpty()) p->setProperty ("inputConnection", part.inputConnection);
+            else p->setProperty ("audioReturnChannel", part.audioReturnChannel);
             p->setProperty ("audioReturnStereo", part.audioReturnStereo);
             p->setProperty ("inputTrimDb", part.inputTrimDb);
         }
@@ -708,7 +709,8 @@ juce::var Performance::toVar() const
             p->setProperty ("midiOutputId",       part.midiOutputId);
             p->setProperty ("midiOutputName",     part.midiOutputName);
             p->setProperty ("midiOutChannel",     part.midiOutChannel);
-            p->setProperty ("audioReturnChannel", part.audioReturnChannel);
+            if (part.inputConnection.isNotEmpty()) p->setProperty ("inputConnection", part.inputConnection);
+            else p->setProperty ("audioReturnChannel", part.audioReturnChannel);
             p->setProperty ("audioReturnStereo",  part.audioReturnStereo);
             p->setProperty ("programBank",        part.programBank);
             p->setProperty ("programNumber",      part.programNumber);
@@ -1325,7 +1327,8 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
         {
             part.liveInput = true;
             part.audioReturnStereo = (bool) p.getProperty ("audioReturnStereo", false);
-            part.audioReturnChannel = intOf (p, "audioReturnChannel", 0, 0, part.audioReturnStereo ? 62 : 63);
+            part.inputConnection = p.getProperty ("inputConnection", {}).toString().trim().substring (0,96);
+            part.audioReturnChannel = part.inputConnection.isEmpty() ? intOf (p, "audioReturnChannel", 0, 0, part.audioReturnStereo ? 62 : 63) : -1;
             part.inputTrimDb = floatOf (p, "inputTrimDb", 0.0f, -24.0f, 24.0f);
             part.midiChain.clear();
         }
@@ -1335,7 +1338,8 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             part.midiOutputId       = p.getProperty ("midiOutputId", {}).toString();
             part.midiOutputName     = p.getProperty ("midiOutputName", {}).toString();
             part.midiOutChannel     = intOf (p, "midiOutChannel", 1, 1, 16);
-            part.audioReturnChannel = intOf (p, "audioReturnChannel", -1, -1, 63);
+            part.inputConnection = p.getProperty ("inputConnection", {}).toString().trim().substring (0,96);
+            part.audioReturnChannel = part.inputConnection.isEmpty() ? intOf (p, "audioReturnChannel", -1, -1, 63) : -1;
             part.audioReturnStereo  = (bool) p.getProperty ("audioReturnStereo", true);
             part.programBank        = intOf (p, "programBank", -1, -1, 16383);
             part.programNumber      = intOf (p, "programNumber", -1, -1, 127);

@@ -11,6 +11,7 @@
 // one settle block before asserting a level — the same thing a listener's ear would do.
 
 #include "InstrumentHost/InstrumentRackHost.h"
+#include "InstrumentHost/InputConnections.h"
 #include "InstrumentHost/PluginWorkerBoundary.h"
 #include "StubSynthProcessor.h"
 #include <iostream>
@@ -1259,6 +1260,40 @@ int main()
         Performance saved;
         check (Performance::fromVar(rig.host.getPerformance().toVar(),saved) && near(saved.outputLevels[1],2.0f),
                "Pair trim survives rack recall");
+    }
+    {
+        using ceditor::host::InputConnections;
+        InputConnections routes;
+        const auto stage = InputConnections::deviceKey ("ALSA","Stage");
+        const auto rehearsal = InputConnections::deviceKey ("ALSA","Rehearsal");
+        routes.set (stage,"Vocal mic",3);
+        routes.set (rehearsal,"Vocal mic",0);
+        InputConnections saved;
+        saved.read(routes.toXml());
+        check (saved.resolve(stage,"Vocal mic",1,4)==3 && saved.resolve(rehearsal,"Vocal mic",2,2)==0
+               && saved.resolve(stage,"Vocal mic",2,4)==-1 && saved.resolve("unknown","Vocal mic",1,8)==-1,
+               "Named inputs resolve by interface and stay silent when missing or too narrow");
+        Rig rig;
+        rig.host.prepare(48000,64,2);
+        const auto id = rig.host.addLiveInput();
+        rig.host.bindInputConnection(id,"Vocal mic",1);
+        auto stored = rig.host.getPerformance().toVar();
+        check (stored["parts"][0]["inputConnection"].toString()=="Vocal mic"
+               && !stored["parts"][0].hasProperty("audioReturnChannel"),"A portable rack stores the input name alone");
+        Performance loaded;
+        check (Performance::fromVar(stored,loaded) && loaded.findPart(id)->audioReturnChannel==-1,
+               "A named input loads disconnected until mapped on the local interface");
+        rig.host.setMute(id,false);
+        auto block = [&] {
+            rig.buffer.clear();
+            for (int i=0;i<64;++i) rig.buffer.setSample(1,i,0.3f);
+            rig.host.getGraph().processBlock(rig.buffer,rig.midi);
+        };
+        block(); block();
+        check (near(rig.level(),0.3f),"Mapped mono input uses the specified channel");
+        rig.host.bindInputConnection(id,"Vocal mic",-1);
+        block(); block();
+        check (near(rig.level(),0) && near(rig.level(1),0),"Unmapping a named input closes both outputs");
     }
     testPartShortcutBanks();
     testMasterEq();

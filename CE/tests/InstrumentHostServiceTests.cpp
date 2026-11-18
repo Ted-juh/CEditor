@@ -12021,6 +12021,28 @@ void testMidiModulesThroughTheGraph()
 // A hardware part already remembered its port, its channel, its audio return and its program
 // number — everything about the synth except the sound. This is the sound: the dump the synth
 // answers with, kept byte for byte, and sent home on the terms the owner chose.
+void testInputSignalLearning()
+{
+    {
+        ceditor::host::InputSignalProbe probe;
+        std::array<bool,64> allowed {};
+        allowed[1]=allowed[2]=true;
+        probe.arm (allowed,1);
+        float a[16]{}, b[16]{}, c[16]{}, out[16];
+        a[0]=1.0f; b[10]=0.3f; c[3]=0.25f;
+        std::fill_n(out,16,1.0f);
+        const float* ins[]{a,b,c}; float* outs[]{out};
+        probe.audioDeviceIOCallbackWithContext(ins,3,outs,1,16,{});
+        check (probe.detected()==2 && juce::approximatelyEqual(probe.takePeak(2),0.25f) && probe.takePeak(2)==0,
+               "Learning picks the earliest eligible physical signal and reports its peak");
+        check (std::all_of(out,out+16,[](float v){return v==0;}),"The mapping probe never monitors into the audience mix");
+        allowed.fill(false); allowed[0]=true;
+        probe.arm (allowed,2); a[0]=0;
+        probe.audioDeviceIOCallbackWithContext(ins,3,outs,1,16,{});
+        check (probe.detected()==0,"The right input of a stereo pair selects its pair");
+    }
+}
+
 void testHardwarePortResolution()
 {
     const auto dir = freshDataDir ("port-resolution");
@@ -17004,7 +17026,7 @@ int main (int argc, char* argv[])
 
     std::cout << "InstrumentHostService tests" << std::endl;
 
-    if (std::getenv ("HOSTAGE_TEST_PORTS")) { testHardwarePortResolution(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_PORTS")) { testInputSignalLearning(); testHardwarePortResolution(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
     if (std::getenv("HOSTAGE_TEST_EDIT_HISTORY")) { testBuildEditHistory(); return failures ? 1 : 0; }
@@ -17085,6 +17107,7 @@ int main (int argc, char* argv[])
     testSendsAndReturns();
     testMultiOutputRouting();
     testHardwareParts();
+    testInputSignalLearning();
     testHardwarePortResolution();
     testHardwareTotalRecall();
     testHardwarePatchesInTheLibrary();

@@ -24,7 +24,7 @@
     undoHostEdit, redoHostEdit, jumpHostHistory,
     hostMidiActivity, hostSurface, hostScanLog, hostLastError, hostSaveNotice, hostAudioDevices, initInstrumentHostBridge,
     filterInstruments, filterEffects, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
-    addRackPart, addLiveInput, configureLiveInput, muteInputs, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
+    addRackPart, addLiveInput, mapNamedInput, configureLiveInput, muteInputs, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
     setPartMixer, setPartMidiRules, hostPanic, openEditor, closeEditor, floatEditor, closeEditorWindow,
     requestAudioDevices, setAudioDevice, measureRoundTrip, cancelRoundTrip, setOutputLevel, setOutputPairs, setMidiInputEnabled, setMackieSection,
     hostProject, hostBuild, requestHostProject, setHostProject, buildHostProduct, setTryAsPlayer,
@@ -121,6 +121,7 @@
   import { hardwareKeyboardNotes, hostMeters } from '../stores/hostMeters.js';
   import { evenLevel } from '../utils/rackLevel.js';
   import { rackNoteStatus } from '../utils/rackNote.js';
+  import HostInputMapping from './HostInputMapping.svelte';
   import PracticePanel from './PracticePanel.svelte';
   import { noteName } from '../utils/pianoGeometry.js';
   import {
@@ -155,6 +156,10 @@
   const restoredNavigation = restoreHostNavigation();
   let buildWorkspace = $state(restoredNavigation.workspace);
   let activeUtility = $state(restoredNavigation.utility);
+  let requiredInputs = $derived(parts.filter(p=>p.liveInput || (p.hardware && (p.inputConnection || p.audioReturnChannel >= 0))));
+  let showInputMap = $state(false);
+  function openInputMap() { activeUtility = 'devices'; showInputMap = true; }
+
 
   const buildWorkspaces = [
     { id: 'rack', label: 'Rack' },
@@ -1014,6 +1019,16 @@
           {/each}
         </fieldset>
       {/if}
+      <fieldset><legend>Show inputs</legend>
+        <span>{requiredInputs.filter(p=>p.audioReturnChannel >= 0).length} of {requiredInputs.length} mapped</span>
+        <button type="button" aria-expanded={showInputMap} onclick={()=>showInputMap=!showInputMap}>Map connections…</button>
+        {#if showInputMap}
+          {#each parts as part,index (part.partId)}
+            {#if part.liveInput || part.hardware}<HostInputMapping {part} {index} />{/if}
+          {/each}
+          {#if !parts.some(p=>p.hardware||p.liveInput)}<span>Add a live input or a hardware part to map an input.</span>{/if}
+        {/if}
+      </fieldset>
       <label class="device-output">Count-in output
         <select value={$hostAudioDevices.clickPair ?? -1} onchange={e => setAudioDevice({clickPair:Number(e.currentTarget.value)})}>
           <option value={-1}>Visual only</option>
@@ -2137,9 +2152,11 @@
         {:else if dockTab === 'routing'}
         {#if focusedPart?.liveInput}
           <div class="zone-grid">
-            <label>Input channel
+            <button type="button" onclick={openInputMap}>Map inputs…</button>
+            <label>{focusedPart.inputConnection || 'Input channel'}
               <select value={focusedPart.audioReturnChannel}
-                onchange={e => configureLiveInput(focusedPart.partId, {channel:Number(e.currentTarget.value)})}>
+                onchange={e => focusedPart.inputConnection ? mapNamedInput(focusedPart.partId,focusedPart.inputConnection,Number(e.currentTarget.value)) : configureLiveInput(focusedPart.partId, {channel:Number(e.currentTarget.value)})}>
+                {#if focusedPart.inputConnection}<option value={-1}>Not mapped</option>{/if}
                 {#each Array.from({length: Math.max(focusedPart.audioReturnChannel + 1,
                   ($hostAudioDevices.availableInputs || 1) - (focusedPart.audioReturnStereo ? 1 : 0))}, (_,i) => i) as ch}
                   <option value={ch}>{focusedPart.audioReturnStereo ? `Inputs ${ch+1}/${ch+2}` : `Input ${ch+1}`}</option>
@@ -2197,7 +2214,7 @@
               </label>
               <label>Audio return
                 <select value={focusedPart.audioReturnChannel}
-                        onchange={(e) => setHardwareConfig(focusedPart.partId, { audioReturnChannel: Number(e.currentTarget.value) })}>
+                        onchange={e => focusedPart.inputConnection ? mapNamedInput(focusedPart.partId,focusedPart.inputConnection,Number(e.currentTarget.value)) : setHardwareConfig(focusedPart.partId, {audioReturnChannel:Number(e.currentTarget.value)})}>
                   <option value={-1}>None</option>
                   {#each Array.from({ length: Math.max($hostAudioDevices.inputChannels, 8) / 2 }, (_, i) => i * 2) as ch}
                     <option value={ch}>Inputs {ch + 1}/{ch + 2}</option>

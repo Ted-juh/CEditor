@@ -979,3 +979,9 @@ In the Mixer, route a return to an auxiliary output pair for the monitor mix. Se
 Select a separate stereo pair under **Audio & MIDI → Headphone Listen output**. Press **Listen** on a part, bus, return or master strip to hear its signal before its fader. A muted part can be checked this way. The monitor mix on that pair drops by 12 dB while checking a strip. The count-in keeps its own level. Press Listen again to return to the monitor mix. Solo and Listen both clear when a stored rack is loaded.
 
 **Audio & MIDI → Output levels** selects how many stereo pairs the rack uses. Each output has a trim, a peak meter and a limiter gain-reduction readout. Limiting is linked across the two channels of that pair. An overloaded headphone mix can engage its own limiter independently of the main mix.
+
+### Named audio inputs
+
+Open **Audio & MIDI → Map connections…**. Give the input a name such as **Vocal mic**, select its mono channel or stereo pair on the current interface, and click **Apply**. The rack carries that name. HoSTage keeps the channel mapping in its local data directory for this input device and driver. A show opened on another interface leaves the named input silent until it has a mapping there. The routing dock also offers **Map inputs…**. Older numeric input routes acquire names when the original interface is available.
+
+For automatic assignment, enter the connection name and choose **Learn by playing**. Play the instrument or sing into the mic. The first available channel with a signal is selected. For stereo, either side selects the matching pair. Cancel stops listening, and the previous audio setup is restored. Learning also ends after 30 seconds.

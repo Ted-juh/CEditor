@@ -2,6 +2,7 @@
   "beginParameterGesture",
   "cancelGestureRecording",
   "cancelHardwarePatchCapture",
+  "cancelInputLearn",
   "cancelKeyChordLearn",
   "cancelLearnControlSlotParameter",
   "cancelMidiLearn",
