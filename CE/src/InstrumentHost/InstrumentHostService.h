@@ -482,11 +482,10 @@ public:
         /** Which built-in show a program opens the first time it starts, before it has a session:
             a file name in builtInShowsDirectory. Empty: the first one there. */
         juce::String firstShowFileName;
-        /** Opens the native file chooser for a show and calls back with the chosen file, empty for
-            cancel. `saving` asks where to write one. Absent (tests, plain browser): importShow and
-            exportShow refuse aloud, as pickDirectory does. */
-        std::function<void (bool saving, const juce::String& suggestedName,
-                            std::function<void (const juce::String& file)>)> pickShowFile;
+        /** Native open/save chooser. An empty result means the player cancelled. */
+        std::function<void (bool saving, const juce::String& title, const juce::String& filter,
+                            const juce::String& suggestedName,
+                            std::function<void (const juce::String& file)>)> pickDocumentFile;
         /** The programs a player is made of (PlayerCreator.h): this HoSTage's own standalone, its
             helpers and its VST3, found by the shell. Empty: this program cannot make players,
             and createPlayer says so. */

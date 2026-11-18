@@ -6,7 +6,7 @@
    * things done to the whole set before the show, so they sit together at the bottom.
    */
   import {
-    hostState, makeSongRigFromSound, setSceneOptions, addSetlistItem, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
+    hostState, exportSectionMarkers, makeSongRigFromSound, setSceneOptions, addSetlistItem, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
     setlistGo, checkSetlistSoundcheck, startSoundcheck, finishSoundcheck,
     addArrangementItem, removeArrangementItem, setArrangementItem, moveArrangementItem,
     setArrangementOptions, startArrangement, stopArrangement,
@@ -271,6 +271,7 @@
             {/if}
             <span class="spacer"></span>
             {#if song.sections.length}
+              <button type="button" onclick={() => exportSectionMarkers(song.itemId)}>Export MIDI markers…</button>
               <PropertyToggle compact label="Loop" value={song.sectionsLoop} disabled={playingThis}
                               onchange={(loop) => setArrangementOptions({ loop }, song.itemId)} />
             {/if}

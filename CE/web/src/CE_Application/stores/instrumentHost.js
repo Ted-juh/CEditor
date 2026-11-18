@@ -155,6 +155,7 @@ export const hostRackCaptures = writable([]);
 export const assignmentSounds = writable({query:'',records:[]});
 export const requestAssignmentSounds = query => send({cmd:'getLibrary',type:'preset',consumer:'assignments',query,limit:80});
 export const finishPluginSwap = (partId,token,matches,dismiss=false) => send({cmd:'finishPluginSwap',partId,token,matches,dismiss});
+export const exportSectionMarkers = (itemId) => send({ cmd: 'exportSectionMarkers', itemId });
 export const makeSongRigFromSound = (itemId,partId,recordId) => send({cmd:'makeSongRigFromSound',itemId,partId,recordId});
 export const hostPaletteSounds = writable({ query: null, records: [] });
 export const hostLibraryLoad = writable(normalizeLibraryLoad());

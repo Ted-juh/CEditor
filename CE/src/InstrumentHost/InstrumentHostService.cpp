@@ -6463,6 +6463,62 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "exportSectionMarkers")
+    {
+        if (! requireFeature (licensing::Feature::scenesAndSetlists)) return;
+        const auto& performance = rack.getPerformance();
+        const auto& songs = performance.setlist.items;
+        const auto id = payload.getProperty ("itemId", {}).toString();
+        const auto song = std::find_if (songs.begin(), songs.end(), [&] (const auto& item) { return item.itemId == id; });
+        if (song == songs.end() || song->sections.items.isEmpty())
+        {
+            emitError ("Choose a song with sections to export.");
+            return;
+        }
+        if (! options.pickDocumentFile) { emitError ("Saving MIDI files is unavailable."); return; }
+
+        const auto& transport = rack.getEngine().getTransport();
+        auto tempo = song->tempo > 0 ? song->tempo : transport.getTempo();
+        if (song->rackRecordId.isEmpty())
+            if (const auto* scene = performance.findScene (song->sceneId); scene && scene->tempo > 0) tempo = scene->tempo;
+        constexpr int ticksPerQuarter = 480;
+        juce::MidiMessageSequence track;
+        track.addEvent (juce::MidiMessage::timeSignatureMetaEvent (transport.getTimeSignatureNumerator(),
+                                                                   transport.getTimeSignatureDenominator()));
+        track.addEvent (juce::MidiMessage::textMetaEvent (3, song->name));
+        double tick = 0;
+        for (const auto& section : song->sections.items)
+        {
+            auto name = section.name;
+            const auto* scene = performance.findScene (section.sceneId);
+            if (scene && name.isEmpty()) name = scene->name;
+            const double nextTempo = scene && scene->tempo > 0 ? scene->tempo : tempo;
+            if (tick == 0 || nextTempo != tempo)
+                track.addEvent (juce::MidiMessage::tempoMetaEvent (
+                    juce::roundToInt (60000000.0 / juce::jlimit (20.0, 300.0, nextTempo))), tick);
+            tempo = nextTempo;
+            track.addEvent (juce::MidiMessage::textMetaEvent (6, name.isEmpty() ? "Section" : name), tick);
+            tick += ticksPerQuarter * transport.barLengthPpq() * juce::jmax (1, section.bars);
+        }
+        track.addEvent (juce::MidiMessage::endOfTrack(), tick);
+        juce::MidiFile midi;
+        midi.setTicksPerQuarterNote (ticksPerQuarter);
+        midi.addTrack (track);
+        juce::MemoryOutputStream output;
+        if (! midi.writeTo (output, 0)) { emitError ("Could not encode section markers."); return; }
+        const auto slug = juce::File::createLegalFileName (song->name).trim();
+        options.pickDocumentFile (true, "Export song sections as MIDI markers", "*.mid",
+            (slug.isEmpty() ? juce::String ("Song") : slug) + " markers.mid",
+            [this, aliveToken = alive, bytes = output.getMemoryBlock()] (const juce::String& path)
+            {
+                if (! aliveToken->load() || path.isEmpty()) return;
+                const juce::File target (path);
+                if (! writeBytesAtomically (target, bytes.getData(), bytes.getSize()))
+                    emitError ("Could not write section markers to " + path);
+            });
+        return;
+    }
+
     if (cmd == "setSetlistOptions")
     {
         if (! requireFeature (licensing::Feature::scenesAndSetlists))
@@ -24254,7 +24310,7 @@ juce::var InstrumentHostService::showsPayload() const
     root->setProperty ("changes", showChangesSaved ? "save" : "keep");
     root->setProperty ("list", list);
     root->setProperty ("missing", missing);
-    root->setProperty ("canPick", options.pickShowFile != nullptr);
+    root->setProperty ("canPick", options.pickDocumentFile != nullptr);
     return juce::var (root);
 }
 
@@ -24396,12 +24452,13 @@ void InstrumentHostService::handleShowCommand (const juce::String& cmd, const ju
             act (path);
             return;
         }
-        if (options.pickShowFile == nullptr)
+        if (options.pickDocumentFile == nullptr)
         {
             emitError ("Choosing a file is not available in this build.");
             return;
         }
-        options.pickShowFile (exporting, show::fileNameFor (name),
+        options.pickDocumentFile (exporting, exporting ? "Save the show as" : "Open a show",
+                              "*.hostageshow", show::fileNameFor (name),
                               [aliveToken = alive, act] (const juce::String& path)
                               {
                                   if (aliveToken->load())

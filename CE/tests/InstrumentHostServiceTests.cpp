@@ -14545,6 +14545,72 @@ void testLearnMacroByMoving()
     check(rack.getPerformance().pages.size()==pageCount,"a repeated or stale choice cannot leave a partial page");
 }
 
+void testSongMarkerExport()
+{
+    const auto dir = freshDataDir ("section-midi-export");
+    const auto target = dir.getChildFile ("song.mid");
+    std::function<void (const juce::String&)> save;
+    Harness h (dir, {}, [&] (auto& options)
+    {
+        options.pickDocumentFile = [&] (bool saving, const auto&, const auto& filter, const auto& name, auto callback)
+        {
+            check (saving && filter == "*.mid" && name == "Set opener markers.mid", "the song suggests a MIDI filename");
+            save = std::move (callback);
+        };
+    });
+    h.cmd ("addScene", { { "name", "Scene" } });
+    const auto scene = (*h.emits.lastState())["performance"]["scenes"][0]["sceneId"].toString();
+    h.cmd ("addScene", { { "name", "Faster" } });
+    const auto fast = (*h.emits.lastState())["performance"]["scenes"][1]["sceneId"].toString();
+    h.cmd ("setSceneOptions", { { "sceneId", fast }, { "tempo", 150 } });
+    h.cmd ("addSetlistItem", { { "name", "Set opener" }, { "sceneId", scene } });
+    const auto song = (*h.emits.lastState())["performance"]["setlist"]["items"][0]["itemId"].toString();
+    h.cmd ("setTimeSignature", { { "numerator", 6 }, { "denominator", 8 } });
+    h.cmd ("setSetlistItem", { { "itemId", song }, { "tempo", 100 } });
+    h.cmd ("addArrangementItem", { { "songId", song }, { "sceneId", scene }, { "name", "Intro" }, { "bars", 2 } });
+    h.cmd ("addArrangementItem", { { "songId", song }, { "sceneId", fast }, { "name", "Verse" }, { "bars", 4 } });
+    h.cmd ("exportSectionMarkers", { { "itemId", song } });
+    check ((bool) save, "export opens the chooser");
+    if (! save) return;
+    save ({});
+    check (! target.exists(), "cancelling writes no marker file");
+    h.cmd ("exportSectionMarkers", { { "itemId", song } });
+    save (target.getFullPathName());
+    juce::FileInputStream input (target);
+    juce::MidiFile parsed;
+    check (input.openedOk() && parsed.readFrom (input) && parsed.getTimeFormat() == 480,
+           "the exported MIDI file can be opened by an independent reader");
+    const auto* track = parsed.getTrack (0);
+    if (! track) return;
+    juce::StringArray names;
+    juce::Array<int> ticks;
+    bool tempo = false, tempoChange = false, signature = false;
+    for (const auto* event : *track)
+    {
+        const auto& message = event->message;
+        if (message.isTempoMetaEvent())
+        {
+            const auto seconds = message.getTempoSecondsPerQuarterNote();
+            tempo |= message.getTimeStamp() == 0 && std::abs (seconds - 0.6) < 1e-6;
+            tempoChange |= message.getTimeStamp() == 2880 && std::abs (seconds - 0.4) < 1e-6;
+        }
+        if (message.isTimeSignatureMetaEvent())
+        {
+            int n, d;
+            message.getTimeSignatureInfo (n, d);
+            signature = n == 6 && d == 8;
+        }
+        if (message.getMetaEventType() == 6)
+        {
+            names.add (message.getTextFromTextMetaEvent());
+            ticks.add (juce::roundToInt (message.getTimeStamp()));
+        }
+    }
+    check (tempo && tempoChange && signature && names == juce::StringArray { "Intro", "Verse" }
+             && ticks == juce::Array<int> { 0, 2880 } && parsed.getLastTimestamp() == 8640,
+           "the selected song exports its tempo, metre, names and exact section boundaries");
+}
+
 void testSongRigFromSound()
 {
     const auto dir = freshDataDir("song-rig-from-sound");
@@ -14661,6 +14727,7 @@ void testPluginSwapReview()
 void testBuildEditHistory()
 {
     testPluginSwapReview();
+    testSongMarkerExport();
     testSongRigFromSound();
     testLearnMacroByMoving();
     std::cout << "\nBuild edit history" << std::endl;
