@@ -10552,7 +10552,17 @@ void InstrumentHostService::finishLoopbackProbe (bool cancelled)
 void InstrumentHostService::emitAudioDevices()
 {
     juce::Array<juce::var> outputs, inputs, types, rates, buffers;
-    for (auto* type : deviceManager.getAvailableDeviceTypes()) types.add (type->getTypeName());
+    for (auto* type : deviceManager.getAvailableDeviceTypes())
+    {
+       #if JUCE_LINUX
+        if (type->getTypeName()=="JACK")
+        {
+            juce::DynamicLibrary library;
+            if (!library.open("libjack.so.0") && !library.open("libjack.so")) continue;
+        }
+       #endif
+        types.add(type->getTypeName());
+    }
     if (auto* type = deviceManager.getCurrentDeviceTypeObject())
     {
         type->scanForDevices();

@@ -747,6 +747,14 @@ if(CEDITOR_BUILD_APP)
         COMPANY_NAME "${CE_HOST_COMPANY_NAME}"
     )
 
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        option(HOSTAGE_JACK "Build the optional JACK audio backend for standalone HoSTage" ON)
+        if (HOSTAGE_JACK)
+            find_path(HOSTAGE_JACK_INCLUDE_DIR jack/jack.h REQUIRED)
+            target_include_directories(CEHostStandalone PRIVATE "${HOSTAGE_JACK_INCLUDE_DIR}")
+            target_compile_definitions(CEHostStandalone PRIVATE JUCE_JACK=1)
+        endif()
+    endif()
     if(WIN32)
         # JUCE 8.0.7 reads the target metadata to generate this resource, but
         # omits that input dependency, leaving Explorer metadata stale on rebuild.
