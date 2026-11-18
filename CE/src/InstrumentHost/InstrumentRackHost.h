@@ -92,6 +92,9 @@ public:
     }
     void setListenPair (int pair);
     bool listenTo (const juce::String& strip);
+    bool beginTalkback (int input, const juce::String& returnId);
+    void endTalkback();
+    const juce::String& talkbackMix() const { return talkReturn; }
     const juce::String& listenedStrip() const { return listenId; }
     void setClockOutput (perf::MidiClockOutput::Sink sink)
     {
@@ -548,7 +551,8 @@ private:
     juce::AudioProcessorGraph::Node::Ptr identOutputNode;
     int identPair = -1;
     int listenPair = -1;
-    juce::String listenId;
+    juce::String listenId, talkReturn;
+    int talkInput = -1, talkPair = -1;
     juce::AudioProcessorGraph::Node::Ptr listenTap, monitorMix;
     int practiceClickPair = -1;
     juce::AudioProcessorGraph::Node::Ptr practiceClickNode, backingNode;

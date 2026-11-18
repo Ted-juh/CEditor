@@ -1368,6 +1368,41 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "setTalkbackInput")
+    {
+        const auto key = inputInterfaceKey();
+        auto* device = deviceManager.getCurrentAudioDevice();
+        const int channel = (int) payload.getProperty ("channel",-1);
+        if (!device || key.isEmpty() || channel < -1 || channel >= device->getInputChannelNames().size())
+        { emitError ("Choose an input on the current audio interface."); return; }
+        rack.endTalkback();
+        talkOwner.clear();
+        const int previous = selectedTalkInput();
+        talkChannelByInput[key] = channel;
+        openRequiredOutputPairs();
+        device = deviceManager.getCurrentAudioDevice();
+        if (channel >= 0 && (!device || !device->getActiveInputChannels()[channel]))
+        { talkChannelByInput[key] = previous; emitError ("The talkback input could not be opened."); }
+        else
+        {
+            if (device && rack.getGraph().getTotalNumInputChannels() != device->getActiveInputChannels().countNumberOfSetBits())
+            {
+                const juce::ScopedLock audioLock (rack.getGraph().getCallbackLock());
+                rack.prepare (device->getCurrentSampleRate(),device->getCurrentBufferSizeSamples(),
+                              device->getActiveInputChannels().countNumberOfSetBits());
+            }
+            saveAudioPreferences();
+        }
+        emitAudioDevices(); emitState();
+        return;
+    }
+    if (cmd == "holdTalkback")
+    {
+        const auto owner=payload["owner"].toString();
+        if (owner=="mixer" || owner=="screen") holdTalkback (payload["returnId"].toString(),owner,(bool)payload["down"]);
+        return;
+    }
+
     if (cmd == "listenStrip")
     {
         rack.setListenPair (activeAuxPair (listenPairByOutput));
@@ -1616,6 +1651,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "setAudioDevice")
     {
+        rack.endTalkback(); talkOwner.clear();
         endLineCheck();
         endInputLearn();
         if (beforeProbe) finishLoopbackProbe (true);
@@ -10517,10 +10553,37 @@ void InstrumentHostService::applyInputConnections()
                 inputConnections.resolve (key, part.inputConnection, part.audioReturnStereo ? 2 : 1, available));
 }
 
+int InstrumentHostService::selectedTalkInput() const
+{
+    const auto it=talkChannelByInput.find (inputInterfaceKey());
+    return it==talkChannelByInput.end() ? -1 : it->second;
+}
+
+void InstrumentHostService::holdTalkback (const juce::String& returnId,const juce::String& owner,bool down)
+{
+    if (!down)
+    {
+        if (talkOwner != owner) return;
+        talkOwner.clear();
+        rack.endTalkback();
+    }
+    else
+    {
+        auto* device=deviceManager.getCurrentAudioDevice();
+        const int input=selectedTalkInput();
+        if (!device || waitingForInterface || input<0 || !device->getActiveInputChannels()[input])
+        { emitError ("Choose a talkback input in Audio & MIDI."); return; }
+        if (!rack.beginTalkback (input,returnId))
+        { emitError ("Choose an available monitor output separate from Main."); return; }
+        talkOwner=owner;
+    }
+    emitState();
+}
+
 int InstrumentHostService::neededInputChannels() const
 {
     // Open the channels needed by input parts and managed hardware returns.
-    int needed = 0;
+    int needed = selectedTalkInput()+1;
     for (const auto& part : rack.getPerformance().parts)
         if ((part.hardware || part.liveInput) && part.audioReturnChannel >= 0)
             needed = juce::jmax (needed, part.audioReturnChannel
@@ -10576,6 +10639,12 @@ void InstrumentHostService::saveAudioPreferences()
     if (!state) return;
     state->deleteAllChildElementsWithTagName("HoSTageMidiPreferences");
     auto* midi = state->createNewChildElement ("HoSTageMidiPreferences");
+    for (const auto& [device, channel] : talkChannelByInput)
+    {
+        auto* item=midi->createNewChildElement ("TalkInput");
+        item->setAttribute ("device",device);
+        item->setAttribute ("channel",channel);
+    }
     for (const auto& [device, pair] : listenPairByOutput)
     {
         auto* item = midi->createNewChildElement ("ListenOutput");
@@ -10732,6 +10801,9 @@ void InstrumentHostService::startAudio()
     if (settings)
         if (auto* midi = settings->getChildByName ("HoSTageMidiPreferences"))
         {
+            talkChannelByInput.clear();
+            for (const auto* item : midi->getChildWithTagNameIterator ("TalkInput"))
+                talkChannelByInput[item->getStringAttribute("device")] = juce::jlimit(-1,255,item->getIntAttribute("channel",-1));
             listenPairByOutput.clear();
             for (const auto* item : midi->getChildWithTagNameIterator ("ListenOutput"))
                 listenPairByOutput[item->getStringAttribute ("device")] = item->getIntAttribute ("pair", -1);
@@ -11031,6 +11103,7 @@ void InstrumentHostService::emitAudioDevices()
         if (mackie::isMackiePort (input.name))
             mackiePorts.add (input.name);
     obj->setProperty ("mackiePorts", mackiePorts);
+    obj->setProperty ("talkbackInput",selectedTalkInput());
     obj->setProperty ("listenPair", activeAuxPair (listenPairByOutput));
     obj->setProperty ("clickPair", activeAuxPair (clickPairByOutput));
     obj->setProperty ("availableOutputPairs", current != nullptr ? juce::jmin (8, current->getOutputChannelNames().size() / 2) : 0);
@@ -11601,6 +11674,7 @@ void InstrumentHostService::sendMicrotuningToEnabledParts()
 
 void InstrumentHostService::stopAudio()
 {
+    rack.endTalkback(); talkOwner.clear();
     clockPortListener.reset();
     openClockOutput ({});
     silentClock.stop();
@@ -23766,6 +23840,7 @@ juce::var InstrumentHostService::productPayload() const
     daw->setProperty ("offlineRender",   offlineRender);
     daw->setProperty ("latencySamples",  reportedLatencySamples());
     daw->setProperty ("tailSeconds",     tailLengthSeconds());
+    daw->setProperty ("talkbackMix",rack.talkbackMix());
     daw->setProperty ("listenStrip", rack.listenedStrip());
     juce::Array<juce::var> outputLevels;
     for (auto level : performance.outputLevels) outputLevels.add (level);

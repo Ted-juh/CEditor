@@ -19,6 +19,7 @@
     addBus, removeBus, renameBus, setBusLevel, setBusDestination, setPartDestination,
     busDestinationWouldLoop,
   } from '../stores/instrumentHost.js';
+  import DeskTalkbackButton from './DeskTalkbackButton.svelte';
   import DeskChannelStrip from './DeskChannelStrip.svelte';
   import HostPartIdentity from './HostPartIdentity.svelte';
   import { hostPartLabel } from '../utils/hostTargetContext.js';
@@ -121,6 +122,7 @@
       <option value="">Main</option>
       {#each monitors as chain (chain.returnId)}<option value={chain.returnId}>{chain.name}</option>{/each}
     </select></label>
+    {#if monitors.length}<DeskTalkbackButton mixId={mix?.returnId ?? ''} owner="mixer" />{/if}
     <button type="button" class="ghost" data-testid="mixer-clear-peaks" onclick={() => resetHostMeterPeaks()}>Clear peaks</button>
   </div>
   <ModulationSources />

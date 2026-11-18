@@ -2498,6 +2498,7 @@ export function normalizeAudioDevices(payload) {
     oscOutputs: p.oscOutputs && typeof p.oscOutputs === 'object' ? p.oscOutputs : {},
     clockOutput: String(p.clockOutput ?? ''),
     clockOutputReady: p.clockOutputReady === true,
+    talkbackInput: Number(p.talkbackInput ?? -1),
     listenPair: Number(p.listenPair ?? -1),
     clickPair: Number(p.clickPair ?? -1),
     availableOutputPairs: Number(p.availableOutputPairs ?? 0),
@@ -2964,6 +2965,7 @@ export function normalizeProduct(payload) {
       offlineRender: daw.offlineRender === true,
       latencySamples: Number(daw.latencySamples ?? 0),
       tailSeconds: Number(daw.tailSeconds ?? 0),
+      talkbackMix: String(daw.talkbackMix ?? ''),
       listenStrip: String(daw.listenStrip ?? ''),
       outputRoutes: Array.isArray(daw.outputRoutes) ? daw.outputRoutes : [],
       outputLevels: Array.from({length:8},(_,i)=>Number(daw.outputLevels?.[i] ?? 1)),
@@ -9400,6 +9402,19 @@ function send(payload) {
       });
       return;
     }
+    if (payload?.cmd === 'setTalkbackInput') {
+      hostAudioDevices.update(d=>({...d,talkbackInput:payload.channel}));
+      return;
+    }
+    if (payload?.cmd === 'holdTalkback') {
+      hostState.update(s=>{
+        const daw=s.product.daw;
+        if (payload.down && (get(hostAudioDevices).talkbackInput<0 || !s.rack.returns.some(r=>r.returnId===payload.returnId && r.outputPair>0))) return s;
+        if (!payload.down && daw.talkOwner!==payload.owner) return s;
+        return {...s,product:{...s.product,daw:{...daw,talkbackMix:payload.down?payload.returnId:'',talkOwner:payload.down?payload.owner:''}}};
+      });
+      return;
+    }
     if (payload?.cmd === 'setAudioDevice') {
       hostAudioDevices.update((d) => ({ ...d, current: payload.name ?? d.current,
         clickPair: payload.clickPair ?? d.clickPair, listenPair: payload.listenPair ?? d.listenPair,
@@ -10373,6 +10388,8 @@ export const clearQuarantine = (modulePath) => send({ cmd: 'clearQuarantine', mo
 export const measureRoundTrip = () => send({ cmd:'measureRoundTrip' });
 export const cancelRoundTrip = () => send({ cmd:'cancelRoundTrip' });
 export const addLiveInput = () => send({ cmd:'addLiveInput' });
+export const setTalkbackInput = channel => send({cmd:'setTalkbackInput',channel});
+export const holdTalkback = (returnId,owner,down) => send({cmd:'holdTalkback',returnId,owner,down});
 export const listenStrip = strip => send({cmd:'listenStrip',strip});
 export const clearSolos = () => send({cmd: 'clearSolos'});
 export const muteInputs = () => send({ cmd:'muteInputs' });

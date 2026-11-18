@@ -653,6 +653,7 @@ public:
     std::function<bool(int)> onCtrl49Bank;
     std::function<bool (int, float, float, float)> onCtrl49Fader;
     std::function<bool (int, bool)> onCtrl49BlueButton;
+    void holdTalkback (const juce::String& returnId, const juce::String& owner, bool down);
     bool mackieSectionEnabled() const { return mackieSection.load(); }
 
     /** The surface broker reports manual page changes so a captured scene can remember the
@@ -1478,7 +1479,9 @@ private:
     bool openClockOutput (const juce::String& id);
     juce::String clockOutputId, activeClockOutputId;
     int activeAuxPair (const std::map<juce::String,int>& routes) const;
-    std::map<juce::String,int> listenPairByOutput;
+    std::map<juce::String,int> listenPairByOutput, talkChannelByInput;
+    juce::String talkOwner;
+    int selectedTalkInput() const;
     std::map<juce::String, int> clickPairByOutput;
     juce::StringArray disabledMidiIds;
     std::map<juce::String,juce::String> midiDisabledAt;

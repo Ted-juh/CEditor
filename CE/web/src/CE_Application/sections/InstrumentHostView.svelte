@@ -1,4 +1,5 @@
 <script>
+  import {setTalkbackInput} from '../stores/instrumentHost.js';
   import PluginSwapReview from "./PluginSwapReview.svelte";
   import { isJuceAvailable } from '../bridge/bridge.js';
   import { rangeCommand, startMacroLearn, finishMacroLearn, cancelMacroLearn } from '../stores/instrumentHost.js';
@@ -1115,6 +1116,14 @@
           <option value={-1}>Visual only</option>
           {#each Array.from({length: Math.max(0, ($hostAudioDevices.availableOutputPairs || 0) - 1)}, (_, i) => i + 1) as pair}
             <option value={pair} disabled={pair===($hostState.product.daw.outputRoutes?.[0]?.physical ?? 0)}>Outputs {2 * pair + 1}/{2 * pair + 2}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="device-output">Talkback microphone
+        <select value={$hostAudioDevices.talkbackInput ?? -1} onchange={e=>setTalkbackInput(Number(e.currentTarget.value))}>
+          <option value={-1}>Unassigned</option>
+          {#each Array.from({length:$hostAudioDevices.availableInputs},(_,i)=>i) as input}
+            <option value={input}>Input {input+1}</option>
           {/each}
         </select>
       </label>

@@ -1347,7 +1347,7 @@ local function draw_meters()
     end
     draw_desk_strip(9,mix and "MIX" or "MAIN",meters.master[1],meters.master[2],meters.master[3],0,0,0)
     if mix then
-        say(SMALL,"PADS 1-6 MIX     DIAL SELECT     PAD 8 DESK",GREY,8,249,464,18)
+        say(SMALL,"1-6 MIX    7 HOLD TALK    8 DESK    DIAL SELECT",GREY,8,249,464,18)
         return
     end
     local modes = {"A MUTE","B SOLO","C LISTEN","D SELECT"}

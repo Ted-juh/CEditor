@@ -1255,6 +1255,42 @@ int main()
     }
     {
         Rig rig;
+        rig.host.setOutputPairs (3);
+        rig.host.prepare (48000,64,2);
+        rig.buffer.setSize (6,64);
+        const auto mix=rig.host.addReturn ("Drummer");
+        const auto other=rig.host.addReturn ("Keys");
+        rig.host.setReturnOutput (mix,1);
+        rig.host.setReturnOutput (other,2);
+        rig.host.setReturnLevel (mix,0.5f);
+        const auto speak = [&]
+        {
+            for (int n=0;n<3;++n)
+            {
+                rig.buffer.clear();
+                juce::FloatVectorOperations::fill (rig.buffer.getWritePointer(1),0.3f,64);
+                rig.host.getGraph().processBlock(rig.buffer,rig.midi);
+            }
+        };
+        check (!rig.host.beginTalkback(3,mix),"talkback rejects a missing microphone channel");
+        speak();
+        check (near(rig.level(2),0),"talkback starts silent");
+        check (rig.host.beginTalkback(1,mix),"holding TALK opens the selected mono microphone");
+        speak();
+        check (near(rig.level(0),0) && near(rig.level(1),0) && near(rig.level(2),.15f)
+               && near(rig.level(3),.15f) && near(rig.level(4),0) && near(rig.level(5),0),
+               "only the selected monitor receives speech, at its own master level");
+        rig.host.endTalkback();
+        speak();
+        check (near(rig.level(2),0) && near(rig.level(3),0),"releasing TALK closes the microphone");
+        rig.host.beginTalkback(1,mix);
+        rig.host.setReturnOutput(mix,0);
+        speak();
+        check (rig.host.talkbackMix().isEmpty() && near(rig.level(0),0) && near(rig.level(1),0)
+               && !rig.host.beginTalkback(1,mix),"rerouting a held monitor to Main cancels the microphone");
+    }
+    {
+        Rig rig;
         rig.host.setOutputPairs (2);
         rig.host.prepare (48000,64);
         rig.buffer.setSize (4,64);

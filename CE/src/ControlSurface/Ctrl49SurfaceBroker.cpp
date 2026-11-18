@@ -173,6 +173,7 @@ bool Ctrl49SurfaceBroker::handleDeskChannel (const Ctrl49Action& action)
 
 void Ctrl49SurfaceBroker::chooseMonitorMix (const juce::String& id)
 {
+    service.holdTalkback ({},"surface",false);
     deskMix = id;
     mixBankIndex = 0;
     metersTouched = -1;
@@ -203,7 +204,8 @@ Ctrl49SurfaceBroker::~Ctrl49SurfaceBroker()
     // The claim is the one piece of shared state: hand the surface back so another instance
     // (or this one, relaunched) does not wait out the heartbeat timeout.
     if (currentState == State::connected || currentState == State::connecting)
-        service.releaseHardwareSurface();
+        service.holdTalkback ({},"surface",false);
+    service.releaseHardwareSurface();
 }
 
 juce::String Ctrl49SurfaceBroker::stateName() const
@@ -381,6 +383,7 @@ void Ctrl49SurfaceBroker::disconnect (const juce::String& why, State next)
         endpoints.reset();
     }
 
+    service.holdTalkback ({},"surface",false);
     service.releaseHardwareSurface();
     startupControls.clear();
     lastLabels.clear();
@@ -905,8 +908,17 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         {
             const int cc = data[1], value = data[2];
             const bool inRack = previousPage == layout.rack;
+            if (physical && cc == 7 && value == 0)
+                service.holdTalkback ({},"surface",false);
+            if (physical && previousPage == layout.meters && deskMix.isNotEmpty()
+                && chooserGroup < 0 && cc == 7 && value > 0)
+            {
+                service.holdTalkback (deskMix,"surface",true);
+                return;
+            }
             if (value == 127 && reducer.shiftHeld() && cc >= 42 && cc <= 45)
             {
+                service.holdTalkback ({},"surface",false);
                 chooserGroup = cc - 42;
                 chooserBank = 0;
                 return;
@@ -1743,6 +1755,7 @@ void Ctrl49SurfaceBroker::paintPads()
         {
             const int selection=mixIds.indexOf(deskMix);
             if (slot==7) return 0x404040;
+            if (slot==6) return service.getRackHost().talkbackMix()==deskMix ? 0xff3820 : 0x270807;
             if (slot>=6 || (selection/6)*6+(int)slot>=mixIds.size()) return 0;
             return (int)slot==selection%6 ? 0x38ea70 : 0x07200e;
         }

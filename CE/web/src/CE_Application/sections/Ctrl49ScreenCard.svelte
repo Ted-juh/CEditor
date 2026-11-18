@@ -35,6 +35,7 @@
            channelPads, readChannelPayload, metersNudgeVolume, readMetersPayload, readLivePayload, readRackStateExtension, ARP_MODE_NAMES } from '../screen/ctrl49Payloads.js';
 
   import {groups,controllerPages} from '../screen/controllerPages.js';
+  import DeskTalkbackButton from './DeskTalkbackButton.svelte';
   import ControllerPageManager from './ControllerPageManager.svelte';
   let {onManage = null} = $props();
   const navRows = $derived(controllerPages($hostState));
@@ -532,6 +533,9 @@
         {#each Array(8) as _, index}
           {@const step = live?.steps[firstStep + index]}
           {@const enabled = step && step.velocity > 0}
+          {#if desk?.mixId && index===6}
+            <DeskTalkbackButton mixId={desk.mixId} owner="screen" />
+          {:else}
           <button type="button" class="pad" disabled={padIdle(index) || (live && !live.zones.length)}
                   class:step-on={(live && enabled) || (channel && index < 5 && (channel.flags & (1<<index)) !== 0)}
                   aria-pressed={channel && index < 5 ? !!(channel.flags & (1<<index)) : live && step ? enabled : undefined}
@@ -552,6 +556,7 @@
               {index + 1}
             {/if}
           </button>
+          {/if}
         {/each}
       </div>
 

@@ -294,6 +294,27 @@ InstrumentRackHost::InstrumentRackHost()
     auditionNode = graph.addNode (std::make_unique<AuditionPlayer>());
 }
 
+bool InstrumentRackHost::beginTalkback (int input, const juce::String& returnId)
+{
+    const auto* ret = model.findReturn (returnId);
+    if (!prepared || !ret || ret->outputPair <= 0) return false;
+    const int pair = physicalOutputPair (ret->outputPair);
+    if (input < 0 || input >= graph.getTotalNumInputChannels() || pair < 0
+        || pair == physicalOutputPair (0) || 2*pair+1 >= graph.getTotalNumOutputChannels()) return false;
+    talkInput = input;
+    talkPair = pair;
+    talkReturn = returnId;
+    rewireAudio();
+    return true;
+}
+
+void InstrumentRackHost::endTalkback()
+{
+    if (talkReturn.isEmpty()) return;
+    talkReturn.clear();
+    rewireAudio();
+}
+
 void InstrumentRackHost::setListenPair (int pair)
 {
     const auto next = pair >= 1 && pair <= 7 ? pair : -1;
@@ -383,6 +404,7 @@ juce::Array<InstrumentRackHost::MeterReading> InstrumentRackHost::drainMeters()
 
 void InstrumentRackHost::prepare (double sampleRate, int blockSize, int numInputChannels)
 {
+    talkReturn.clear();
     currentSampleRate = sampleRate;
     currentBlockSize = blockSize;
     graph.setPlayConfigDetails (juce::jmax (0, numInputChannels),
@@ -400,6 +422,7 @@ void InstrumentRackHost::prepare (double sampleRate, int blockSize, int numInput
 
 void InstrumentRackHost::release()
 {
+    endTalkback();
     graph.releaseResources();
     prepared = false;
 }
@@ -2262,6 +2285,7 @@ juce::Array<InstrumentRackHost::UnresolvedPart> InstrumentRackHost::loadModel (P
     }
     live.clear();
     listenId.clear();
+    talkReturn.clear();
 
     for (auto& [returnId, node] : returnLevelNodes)
     {
@@ -2839,6 +2863,20 @@ void InstrumentRackHost::rewireAudio()
         }
         static_cast<GainPanProcessor*> (monitorMix->getProcessor())->setVolumePan (tap ? 0.25f : 1.0f, 0, true);
         connectAudioToOutputPair (monitorMix.get(), listenPair);
+    }
+
+    // Attach after Listen has copied its taps. Speech goes only to this monitor's
+    // gain and protected output. A changed route cancels a held press.
+    if (talkReturn.isNotEmpty())
+    {
+        const auto* ret = model.findReturn (talkReturn);
+        const auto node = returnLevelNodes.find (talkReturn);
+        if (ret && node != returnLevelNodes.end() && ret->outputPair > 0
+            && physicalOutputPair (ret->outputPair) == talkPair && physicalOutputPair (0) != talkPair
+            && juce::isPositiveAndBelow (talkInput,graph.getTotalNumInputChannels())
+            && 2*talkPair+1 < graph.getTotalNumOutputChannels())
+            connectAudioPair (audioInNode.get(),talkInput,false,node->second.get());
+        else talkReturn.clear();
     }
 
     for (int pair=0; pair<juce::jmin (8, graph.getTotalNumOutputChannels()/2); ++pair)

@@ -69,6 +69,7 @@
   "setReturnLevel",
   "setSendLevel",
   "setMonitorPan",
+  "holdTalkback",
   "setSurfaceActive",
   "setTempo",
   "setTimeSignature",

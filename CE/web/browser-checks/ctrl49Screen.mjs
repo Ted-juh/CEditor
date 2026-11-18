@@ -291,6 +291,17 @@ try {
   const mixPads=card.getByRole('group',{name:'Monitor mix controls'});
   await mixPads.waitFor();
   await card.getByTestId('ctrl49-encoder-1-up').click();
+  await host.evaluate(async()=> (await import('/src/CE_Application/stores/instrumentHost.js')).setTalkbackInput(0));
+  const talk=mixPads.getByRole('button',{name:'Hold to talk'});
+  await talk.focus();
+  await host.keyboard.down('Space');
+  assert.equal(await talk.getAttribute('aria-pressed'),'true');
+  await host.keyboard.up('Space');
+  assert.equal(await talk.getAttribute('aria-pressed'),'false');
+  await talk.dispatchEvent('keydown',{key:'Enter'});
+  assert.equal(await talk.getAttribute('aria-pressed'),'true');
+  await host.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  assert.equal(await talk.getAttribute('aria-pressed'),'false','a lost window releases talkback');
   const monitorPan = await host.evaluate(async id=>{
     const s=await import('/src/CE_Application/stores/instrumentHost.js');
     let input; s.hostState.subscribe(state=>input=state.rack.parts.find(p=>p.liveInput))();
