@@ -17,6 +17,7 @@
   import Segmented from '../../components/controls/Segmented.svelte';
   import { hostPartLabel } from "../../utils/hostTargetContext.js";
   import AssignmentLibrary from "./AssignmentLibrary.svelte";
+  import ShowMidiCues from './ShowMidiCues.svelte';
   import ControllerPagePick from './ControllerPagePick.svelte';
   import PropertyToggle from '../../properties/PropertyToggle.svelte';
   import HostConfirmButton from '../HostConfirmButton.svelte';
@@ -262,6 +263,10 @@
                     onclick={() => play()}>{song.sections.length ? '▶ Play from the top' : 'Go to this song'}</button>
           {/if}
         </div>
+
+        {#key song.itemId}
+          <ShowMidiCues cues={song.midiCues} onsave={midiCues => setSetlistItem(song.itemId,{midiCues})} />
+        {/key}
 
         <div class="timeline">
           <div class="timeline-head">

@@ -1722,6 +1722,7 @@ private:
     static float deterministicRandomUnit (int seed, std::int64_t step, std::uint32_t salt);
     /** The half of a scene that is not clips — discrete state lands immediately while its
         continuous snapshot is either cut or handed to sceneMorph. */
+    void sendShowMidiCues (const juce::Array<perf::ShowMidiCue>& cues);
     void applySceneState (const perf::Scene& scene);
     void tickSceneMorph();
     /** Fills a scene from the rig as it stands right now. */

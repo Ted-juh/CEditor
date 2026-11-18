@@ -1458,6 +1458,54 @@ bool clipFromVar (const juce::var& stored, Clip& out)
     return true;
 }
 
+juce::var midiCuesToVar (const juce::Array<ShowMidiCue>& cues)
+{
+    juce::Array<juce::var> rows;
+    for (const auto& cue : cues)
+    {
+        auto* row = new juce::DynamicObject();
+        row->setProperty ("portId", cue.portId);
+        row->setProperty ("portName", cue.portName);
+        row->setProperty ("kind", cue.program ? "program" : "cc");
+        row->setProperty ("channel", cue.channel);
+        row->setProperty ("number", cue.number);
+        row->setProperty ("value", cue.value);
+        rows.add (juce::var (row));
+    }
+    return rows;
+}
+
+bool readMidiCues (const juce::var& data, juce::Array<ShowMidiCue>& result)
+{
+    const auto* rows = data.getArray();
+    if (! rows || rows->size() > 128) return false;
+    juce::Array<ShowMidiCue> parsed;
+    for (const auto& row : *rows)
+    {
+        const auto kind = row["kind"].toString();
+        ShowMidiCue cue;
+        cue.portId = row["portId"].toString();
+        cue.portName = row["portName"].toString();
+        cue.program = kind == "program";
+        const auto integer = [&row] (const char* field, int low, int high, int& into)
+        {
+            const auto v = row.getProperty (field, {});
+            if (! v.isInt() && ! v.isInt64() && ! v.isDouble()) return false;
+            const double n = v;
+            if (! std::isfinite (n) || n < low || n > high || n != std::floor (n)) return false;
+            into = (int) n;
+            return true;
+        };
+        if ((! cue.program && kind != "cc") || cue.portId.isEmpty() || cue.portId.length() > 1024
+            || cue.portName.length() > 1024 || ! integer ("channel", 1, 16, cue.channel)
+            || ! integer ("number", 0, 127, cue.number)
+            || (! cue.program && ! integer ("value", 0, 127, cue.value))) return false;
+        parsed.add (std::move (cue));
+    }
+    result.swapWith (parsed);
+    return true;
+}
+
 juce::var sceneToVar (const Scene& scene)
 {
     juce::Array<juce::var> clipVars;
@@ -1502,6 +1550,7 @@ juce::var sceneToVar (const Scene& scene)
     s->setProperty ("sceneId",        scene.sceneId);
     s->setProperty ("name",           scene.name);
     s->setProperty ("clipIds",        clipVars);
+    s->setProperty ("midiCues", midiCuesToVar (scene.midiCues));
     s->setProperty ("slots",          slotVars);
     s->setProperty ("macros",         macroVars);
     s->setProperty ("parameters",     parameterVars);
@@ -1525,6 +1574,7 @@ bool sceneFromVar (const juce::var& stored, Scene& out)
     if (out.sceneId.isEmpty())
         return false;
 
+    if (stored.hasProperty ("midiCues") && ! readMidiCues (stored["midiCues"], out.midiCues)) return false;
     out.name           = stored.getProperty ("name", {}).toString();
     out.focusPartId    = stored.getProperty ("focusPartId", {}).toString();
     out.pageId         = stored.getProperty ("pageId", {}).toString();
@@ -1601,6 +1651,7 @@ juce::var setlistToVar (const Setlist& setlist)
         i->setProperty ("pageId",       item.pageId);
         i->setProperty ("notes",   item.notes);
         i->setProperty ("tempo",   item.tempo);
+        i->setProperty ("midiCues", midiCuesToVar (item.midiCues));
         i->setProperty ("plannedSeconds", item.plannedSeconds);
         i->setProperty ("sections", arrangementToVar (item.sections));
         itemVars.add (juce::var (i));
@@ -1635,6 +1686,7 @@ bool setlistFromVar (const juce::var& stored, Setlist& out)
             item.pageId       = i.getProperty ("pageId", {}).toString();
             item.notes   = i.getProperty ("notes", {}).toString();
             item.tempo   = juce::jlimit (0.0, 300.0, (double) i.getProperty ("tempo", 0.0));
+            if (i.hasProperty ("midiCues") && ! readMidiCues (i["midiCues"], item.midiCues)) return false;
             item.plannedSeconds = juce::jlimit (0, 3600, (int) i.getProperty ("plannedSeconds", 0));
             if (! arrangementFromVar (i.getProperty ("sections", {}), item.sections))
                 return false;

@@ -51,6 +51,25 @@ try {
   const songId = (await perf()).setlist.items[0].itemId;
   assert.equal((await perf()).setlist.items[0].name, 'Glass Harbour');
 
+  await page.evaluate(async () => {
+    const {hostAudioDevices} = await import('/src/CE_Application/stores/instrumentHost.js');
+    hostAudioDevices.update(devices => ({...devices, midiOutputs:[{id:'lights',name:'Lights'}]}));
+  });
+  await songsPage.getByRole('button',{name:'MIDI cues',exact:true}).click();
+  const cues = songsPage.getByRole('group',{name:'MIDI cues',exact:true});
+  await cues.getByRole('button',{name:'Add MIDI cue'}).click();
+  await cues.getByLabel('Message').selectOption('cc');
+  await cues.getByLabel('Channel').fill('9');
+  await cues.getByLabel('CC number').fill('17');
+  await cues.getByLabel('Value').fill('108');
+  await cues.getByRole('button',{name:'Save cues'}).click();
+  assert.deepEqual((await perf()).setlist.items[0].midiCues,
+    [{kind:'cc',portId:'lights',portName:'Lights',channel:9,number:17,value:108}]);
+  await songsPage.getByRole('button',{name:'MIDI cues · 1'}).click();
+  await cues.getByRole('button',{name:'Remove MIDI cue 1'}).click();
+  await cues.getByRole('button',{name:'Cancel'}).click();
+  assert.equal((await perf()).setlist.items[0].midiCues.length,1,'Cancel preserves the saved lighting cue');
+
   await songsPage.locator('.library summary').click();
   const sources = songsPage.locator('.source');
   const control = sources.filter({has:page.locator('small',{hasText:/^page$/})}).first();

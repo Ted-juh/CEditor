@@ -4009,6 +4009,7 @@ export function normalizePerformance(payload) {
       launchQuantize: String(s?.launchQuantize ?? 'bar'),
       stopOtherClips: s?.stopOtherClips !== false,
       tempo: Number(s?.tempo ?? 0),
+      midiCues: Array.isArray(s?.midiCues) ? s.midiCues : [],
       morphBeats: Math.max(0, Math.min(32, Number(s?.morphBeats ?? 0))),
       numSlots: Number(s?.numSlots ?? (Array.isArray(s?.slots) ? s.slots.length : 0)),
       numMacros: Number(s?.numMacros ?? (Array.isArray(s?.macros) ? s.macros.length : 0)),
@@ -4046,6 +4047,7 @@ export function normalizePerformance(payload) {
         notes: String(i?.notes ?? ''),
         tempo: Number(i?.tempo ?? 0),
         // How long the song should take on stage, in seconds; 0 = not planned.
+        midiCues: Array.isArray(i?.midiCues) ? i.midiCues : [],
         plannedSeconds: Math.max(0, Math.min(3600, Math.round(Number(i?.plannedSeconds ?? 0)) || 0)),
         // The song's own structure: sections, each a scene held for a number of bars.
         sections: (Array.isArray(i?.sections) ? i.sections : []).map(normalizeSection),
@@ -8273,6 +8275,7 @@ function applyMockEdit(state, payload) {
       if (payload.stopOtherClips !== undefined) scene.stopOtherClips = payload.stopOtherClips === true;
       if (payload.tempo !== undefined) scene.tempo = Number(payload.tempo);
       if (payload.pageId !== undefined) scene.pageId = String(payload.pageId);
+      if (Array.isArray(payload.midiCues)) scene.midiCues = payload.midiCues;
       if (payload.morphBeats !== undefined)
         scene.morphBeats = Math.max(0, Math.min(32, Number(payload.morphBeats) || 0));
     }
@@ -8340,6 +8343,7 @@ function applyMockEdit(state, payload) {
       for (const key of ['name', 'notes', 'rackRecordId', 'pageId'])
         if (payload[key] !== undefined) item[key] = String(payload[key]);
       if (payload.tempo !== undefined) item.tempo = Number(payload.tempo);
+      if (Array.isArray(payload.midiCues)) item.midiCues = payload.midiCues;
       if (payload.plannedSeconds !== undefined)
         item.plannedSeconds = Math.max(0, Math.min(3600, Math.round(Number(payload.plannedSeconds)) || 0));
       if (payload.sceneId !== undefined) {

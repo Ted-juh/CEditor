@@ -6428,6 +6428,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         }
         else if (const auto* fields = payload.getDynamicObject())
         {
+            if (fields->hasProperty ("midiCues") && ! perf::readMidiCues (payload["midiCues"], scene->midiCues))
+            { emitError ("Invalid scene MIDI cue. Check its output, channel and values."); return; }
             if (fields->hasProperty ("launchQuantize"))
                 scene->launchQuantize = perf::quantizeFromName (payload["launchQuantize"].toString());
             if (fields->hasProperty ("stopOtherClips"))
@@ -6602,6 +6604,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         else if (const auto* fields = payload.getDynamicObject())
         {
             auto& item = setlist.items.getReference (index);
+            if (fields->hasProperty ("midiCues") && ! perf::readMidiCues (payload["midiCues"], item.midiCues))
+            { emitError ("Invalid song MIDI cue. Check its output, channel and values."); return; }
             if (fields->hasProperty ("name"))    item.name = payload["name"].toString();
             if (fields->hasProperty ("notes"))   item.notes = payload["notes"].toString();
             if (fields->hasProperty ("sceneId")) item.sceneId = payload["sceneId"].toString();
@@ -16441,6 +16445,7 @@ void InstrumentHostService::noteSongLoaded (const juce::String& itemId, double s
     entry.loadPreloaded = preloaded;
     entry.loadTimedOut = timedOut;
     entry.loadedAt = juce::Time::currentTimeMillis();
+
 }
 
 bool InstrumentHostService::setlistPreloadsAhead() const
@@ -16957,8 +16962,14 @@ void InstrumentHostService::tickPendingSetlistRecall()
     pendingSetlistRecall = {};
     noteSongLoaded (recall.itemId, (juce::Time::getMillisecondCounterHiRes() - recall.loadStartedMs) / 1000.0,
                     recall.preloaded, timedOut && ! rackProcessorsReady());
+    const auto& set = rack.getPerformance().setlist;
     if (recall.sceneId.isNotEmpty() && ! launchScene (recall.sceneId))
         emitError ("The song loaded, but its requested scene is no longer available.");
+    else if (rackProcessorsReady() && juce::isPositiveAndBelow (set.currentIndex, set.items.size()))
+    {
+        const auto& song = set.items.getReference (set.currentIndex);
+        if (song.itemId == recall.itemId) sendShowMidiCues (song.midiCues);
+    }
     if (recall.pageId.isNotEmpty())
     {
         currentSurfacePageId = recall.pageId;
@@ -19256,9 +19267,44 @@ void InstrumentHostService::applyAutomationValue (const juce::String& targetId,
     writeTargetBaseValue (targetId, parameterId, value);
 }
 
+void InstrumentHostService::sendShowMidiCues (const juce::Array<perf::ShowMidiCue>& cues)
+{
+    if (cues.isEmpty() || restoringEditHistory) return;
+    const auto ports = listMidiOutputsNow();
+    std::map<juce::String, MidiSendProcessor::Sink> sinks;
+    juce::StringArray unavailable;
+    for (const auto& cue : cues)
+    {
+        auto id = cue.portId;
+        if (! ports.containsKey (id))
+        {
+            juce::StringArray matches;
+            for (const auto& candidate : ports.getAllKeys())
+                if (cue.portName.isNotEmpty() && ports[candidate] == cue.portName) matches.add (candidate);
+            id = matches.size() == 1 ? matches[0] : juce::String();
+        }
+        if (id.isNotEmpty() && ! sinks.contains (id))
+        {
+            juce::String error;
+            sinks.emplace (id, openMidiOutputNow (id, error));
+        }
+        if (id.isEmpty() || ! sinks.at (id))
+        {
+            unavailable.addIfNotAlreadyThere (cue.portName.isEmpty() ? cue.portId : cue.portName);
+            continue;
+        }
+        juce::MidiBuffer packet;
+        packet.addEvent (cue.program ? juce::MidiMessage::programChange (cue.channel, cue.number)
+                                     : juce::MidiMessage::controllerEvent (cue.channel, cue.number, cue.value), 0);
+        sinks.at (id) (packet);
+    }
+    if (! unavailable.isEmpty()) emitError ("MIDI cue output unavailable or ambiguous: " + unavailable.joinIntoString (", "));
+}
+
 void InstrumentHostService::applySceneState (const perf::Scene& scene)
 {
     currentSceneId = scene.sceneId;
+    sendShowMidiCues (scene.midiCues);
     // Boolean state remains a boundary action. Crossfading a mute or half-enabling a plug-in
     // has no useful meaning, whereas levels and normalized parameters can move coherently.
     sceneMorph = {};
@@ -19834,8 +19880,11 @@ bool InstrumentHostService::goToSetlistItem (int index)
     // Ready already (a scene, or a warm rig): that is its load time. Otherwise it is measured
     // when the recall completes (tickPendingSetlistRecall).
     if (! pendingSetlistRecall.active)
+    {
+        sendShowMidiCues (item.midiCues);
         noteSongLoaded (item.itemId, (juce::Time::getMillisecondCounterHiRes() - recallStartedMs) / 1000.0,
                         preloaded, false);
+    }
 
     // A song with sections plays them from the top while the transport runs; stopped, it
     // waits on its first section's scene until Play.
@@ -25261,6 +25310,7 @@ juce::var InstrumentHostService::performancePayload() const
         s->setProperty ("stopOtherClips", scene.stopOtherClips);
         s->setProperty ("tempo",          scene.tempo);
         s->setProperty ("morphBeats",     scene.morphBeats);
+        s->setProperty ("midiCues", perf::midiCuesToVar (scene.midiCues));
         s->setProperty ("numSlots",       scene.slots.size());
         s->setProperty ("numMacros",      scene.macros.size());
         s->setProperty ("numParameters",  scene.parameters.size());
@@ -25295,6 +25345,7 @@ juce::var InstrumentHostService::performancePayload() const
         i->setProperty ("notes",     item.notes);
         i->setProperty ("tempo",     item.tempo);
         i->setProperty ("plannedSeconds", item.plannedSeconds);
+        i->setProperty ("midiCues", perf::midiCuesToVar (item.midiCues));
         juce::Array<juce::var> sections;
         for (const auto& section : item.sections.items)
         {

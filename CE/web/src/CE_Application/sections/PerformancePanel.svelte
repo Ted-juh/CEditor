@@ -1,4 +1,5 @@
 <script>
+  import ShowMidiCues from './performance/ShowMidiCues.svelte';
   import { onDestroy, onMount } from 'svelte';
   import AssignmentLibrary from "./performance/AssignmentLibrary.svelte";
   import SongsPage from './performance/SongsPage.svelte';
@@ -2214,6 +2215,9 @@
                     title="Songs in the setlist (Performance › Songs) that recall this scene">
                 {songCount(scene.sceneId) === 1 ? 'in setlist' : `in setlist ×${songCount(scene.sceneId)}`}</span>
             {/if}
+            {#key scene.sceneId}
+              <ShowMidiCues cues={scene.midiCues} onsave={midiCues => setSceneOptions(scene.sceneId,{midiCues})} />
+            {/key}
             <HostConfirmButton identity={JSON.stringify([scene.sceneId])} title="Remove scene" aria-label="Remove scene" type="button" class="ghost danger" onclick={() => removeScene(scene.sceneId)}>×</HostConfirmButton>
           </div>
         {/each}

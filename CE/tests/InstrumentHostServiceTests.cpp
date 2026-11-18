@@ -14545,6 +14545,70 @@ void testLearnMacroByMoving()
     check(rack.getPerformance().pages.size()==pageCount,"a repeated or stale choice cannot leave a partial page");
 }
 
+void testShowMidiCues()
+{
+    juce::StringPairArray ports;
+    ports.set ("lights-now", "Lights");
+    std::vector<juce::MidiMessage> sent;
+    Harness h (freshDataDir ("show-midi-cues"), {}, [&] (auto& options)
+    {
+        options.listMidiOutputs = [&] { return ports; };
+        options.openMidiOutput = [&] (const juce::String& id, juce::String&) -> ceditor::host::MidiSendProcessor::Sink
+        {
+            if (id != "lights-now") return {};
+            return [&] (const juce::MidiBuffer& packet)
+            {
+                for (const auto e : packet) sent.push_back (e.getMessage());
+            };
+        };
+    });
+    h.cmd ("addPart");
+    h.cmd ("addScene", { { "name", "Verse" } });
+    const auto& model = h.service->getRackHost().getPerformance();
+    const auto scene = model.scenes.getFirst().sceneId;
+    h.cmd ("addSetlistItem", { { "name", "First song" }, { "sceneId", scene } });
+    const auto song = model.setlist.items.getFirst().itemId;
+    const auto program = juce::JSON::parse (R"([{"kind":"program","portId":"old-id","portName":"Lights","channel":4,"number":31}])");
+    const auto cc = juce::JSON::parse (R"([{"kind":"cc","portId":"lights-now","portName":"Lights","channel":9,"number":17,"value":108}])");
+    h.cmd ("setSceneOptions", { { "sceneId", scene }, { "midiCues", program } });
+    h.cmd ("setSetlistItem", { { "itemId", song }, { "midiCues", cc } });
+    ceditor::host::Performance restored;
+    check (sent.empty() && ceditor::host::Performance::fromVar (model.toVar(), restored)
+             && restored.scenes.getFirst().midiCues.size() == 1 && restored.setlist.items.getFirst().midiCues.size() == 1,
+           "authoring and serializing song and scene cues sends nothing");
+    auto invalid = program.clone();
+    invalid[0].getDynamicObject()->setProperty ("number", 128);
+    h.cmd ("setSceneOptions", { { "sceneId", scene }, { "midiCues", invalid } });
+    check (model.scenes.getFirst().midiCues.getFirst().number == 31, "invalid replacement preserves the original cue");
+    h.cmd ("setlistGo", { { "index", 0 } });
+    check (sent.size() == 2 && sent[0].isProgramChange() && sent[0].getProgramChangeNumber() == 31
+             && sent[0].getChannel() == 4 && sent[1].isControllerOfType (17)
+             && sent[1].getControllerValue() == 108 && sent[1].getChannel() == 9,
+           "recall sends the scene program and song lighting controller on their own channels");
+    h.service->prepareRuntime (48000, 512);
+    juce::AudioBuffer<float> audio (2,512);
+    const auto render = [&]
+    {
+        juce::MidiBuffer midi;
+        audio.clear();
+        h.service->getGraph().processBlock (audio, midi);
+        h.service->drainParameterEvents();
+    };
+    h.cmd ("transportPlay");
+    render();
+    sent.clear();
+    h.cmd ("launchScene", { { "sceneId", scene } });
+    render();
+    check (sent.empty(), "queuing a quantized scene sends no early program change");
+    for (int i = 0; i < 200; ++i) render();
+    check (sent.size() == 1 && sent[0].isProgramChange(), "the scene sends once when its quantized launch lands");
+    ports.set ("lights-other", "Lights");
+    h.cmd ("transportStop"); render();
+    sent.clear();
+    h.cmd ("launchScene", { { "sceneId", scene } });
+    check (sent.empty() && h.emits.lastError().contains ("ambiguous"), "ambiguous MIDI output names never retarget a cue");
+}
+
 void testLinkTransport()
 {
     struct Peer final : ceditor::perf::LinkSession
@@ -14857,6 +14921,7 @@ void testPluginSwapReview()
 void testBuildEditHistory()
 {
     testPluginSwapReview();
+    testShowMidiCues();
     testLinkTransport();
     testOutgoingMidiClock();
     testSongMarkerExport();
