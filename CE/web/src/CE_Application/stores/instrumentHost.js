@@ -521,6 +521,33 @@ function mockLiveLane(arp) {
     tie: at(rows[4], i, 0) !== 0 }));
 }
 
+function mockDeskBanks(state) {
+  const rack = state.rack ?? {};
+  const parts = (rack.parts ?? []).map((p,i) => ({
+    id:p.partId, name:p.liveInput ? p.inputConnection || `Input ${p.audioReturnChannel+1}`
+      : p.presetName || p.pluginName || `Part ${i+1}`,
+    liveInput:p.liveInput, kind:0, volume:p.volume, pan:p.pan, muted:p.mute, solo:p.solo, enabled:p.enabled
+  }));
+  const buses = (rack.buses ?? []).map(b => ({id:b.busId,name:b.name,volume:b.level,kind:1}));
+  const returns = (rack.returns ?? []).map(r => ({id:r.returnId,name:r.name,volume:r.level,kind:2,monitor:r.outputPair>0}));
+  const groups = [
+    ['Inputs',parts.filter(p=>p.liveInput)], ['Parts',parts.filter(p=>!p.liveInput)],
+    ['Buses and returns',[...buses,...returns.filter(r=>!r.monitor)]], ['Monitor mixes',returns.filter(r=>r.monitor)]
+  ];
+  const banks = [];
+  for (const [bank,rows] of groups) for (let first=0; first<rows.length; first+=8) {
+    banks.push({bank,bankTotal:rows.length,bankFirst:first,parts:rows.slice(first,first+8).map(row=>({
+      ...row,listen:state.product?.daw?.listenStrip===row.id
+    }))});
+  }
+  return banks.length ? banks : [{bank:'Parts',bankTotal:0,bankFirst:0,parts:[]}];
+}
+
+function mockDeskBank(state,cursor) {
+  const banks = mockDeskBanks(state);
+  return banks[Math.min(cursor.deskBank ?? 0,banks.length-1)];
+}
+
 function mockStageScreen(kind, state, cursor, library) {
   if (kind === 'eq' || kind === 'help') {
     const eq = state.rack.masterEq;
@@ -555,11 +582,8 @@ function mockStageScreen(kind, state, cursor, library) {
   }
   if (kind === 'meters') {
     // The faders are the mock rack's; the demo plays no audio, so every level is silence.
-    const parts = state?.rack?.parts ?? [];
     return { call: SURFACE_STAGE_CALLS.meters, payload: metersPayload({
-      parts: parts.map((p, i) => ({ name: p.presetName || p.pluginName || `Part ${i + 1}`, volume: p.volume ?? 1,
-                                    muted: p.mute === true, enabled: p.enabled !== false })),
-      first: cursor.first ?? 0, touched: cursor.touched ?? -1,
+      ...mockDeskBank(state,cursor), touched:cursor.touched ?? -1, padMode:cursor.deskMode ?? 0,
       masterVolume: state?.product?.daw?.masterLevel ?? 1,
     }) };
   }
@@ -720,16 +744,11 @@ function mockStageTurn(kind, state, cursor, encoder, delta) {
     return;
   }
   if (kind === 'meters') {
-    // E1-E5 the faders of the parts on the strips, E6 the master, E7 which parts are on the strips.
-    const parts = state?.rack?.parts ?? [];
-    const first = metersFirstPart(parts.length, cursor.first ?? 0);
-    if (encoder === 6) { mockSurfaceCursor.set({ ...cursor, active: 0, first: metersFirstPart(parts.length, first + delta) }); return; }
-    if (encoder > 5) return;
-    mockSurfaceCursor.set({ ...cursor, active: 0, first, touched: encoder });
-    if (encoder === 5) send({ cmd: 'setMasterLevel', level: metersNudgeVolume(state?.product?.daw?.masterLevel ?? 1, delta) });
-    else if (parts[first + encoder])
-      send({ cmd: 'setPartMixer', partId: parts[first + encoder].partId,
-             volume: metersNudgeVolume(parts[first + encoder].volume ?? 1, delta) });
+    const part = mockDeskBank(state,cursor).parts[encoder];
+    if (part?.kind === 0) {
+      mockSurfaceCursor.set({ ...cursor, touched:encoder });
+      send({cmd:'setPartMixer', partId:part.id, pan:Math.min(1,Math.max(-1,(part.pan ?? 0) + delta*.02))});
+    }
     return;
   }
   if (kind === 'cue') {
@@ -789,6 +808,26 @@ function mockSurfaceInput(data) {
   const stage = mockStagePages(state, get(mockSurfaceCursor).directKind);
   const pageCount = controlPages + 1 + stage.length;
   const cursor = get(mockSurfaceCursor);
+  if (stage[cursor.page-controlPages-1] === 'meters' && !mockSurfaceShift) {
+    if (value === 127 && (cc === 29 || cc === 31)) {
+      const bank = Math.min(mockDeskBanks(state).length-1,Math.max(0,(cursor.deskBank ?? 0)+(cc===29?-1:1)));
+      mockSurfaceCursor.set({...cursor,deskBank:bank,touched:-1});
+      return;
+    }
+    if (value === 127 && cc>=42 && cc<=45) {
+      mockSurfaceCursor.set({...cursor,deskMode:cc-42});
+      return;
+    }
+    if (value > 0 && cc>=1 && cc<=8) {
+      const row = mockDeskBank(state,cursor).parts[cc-1];
+      if (!row) return;
+      const mode = cursor.deskMode ?? 0;
+      if (mode===2) listenStrip(row.listen ? '' : row.id);
+      else if (row.kind===0 && mode===3) focusRackPart(row.id,{followEditor:false});
+      else if (row.kind===0) setPartMixer(row.id,mode===0 ? {mute:!row.muted} : {solo:!row.solo});
+      return;
+    }
+  }
   if (cc === 1 && value > 0 && stage[cursor.page - controlPages - 1] === 'cue' && (cursor.picked ?? -1) >= 0) {
     // Pad 1 goes to the song E1 picked, as setlistGo does on the keyboard.
     mockSurfaceCursor.set({ ...cursor, picked: -1 });

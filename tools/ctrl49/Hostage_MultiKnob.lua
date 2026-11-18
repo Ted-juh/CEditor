@@ -1184,16 +1184,9 @@ end
 
 -- --- METERS -----------------------------------------------------------------------------------------
 
--- set_meters (Ctrl49StagePages.h has the bytes): every part's level after its fader, left and
--- right, as the loudest peak since the last redraw, its fader, and the master's. Five parts and
--- the master on strips, E1-E5 and E6 their faders, E7 the parts on the strips. Peak hold, the clip
--- lamps and the master's last seconds the page keeps itself, from the levels it is sent: a redraw
--- that comes without news (the keyboard redrawing when asked) does not age them.
-local meters = { count = 0, first = 0, strips = 0, touched = 255, parts = {}, master = { 0, 0, 0 } }
-local meter_hold = {}      -- per strip (6 the master): { level, frames left }
-local meter_clip = {}      -- per strip: frames the clip lamp stays lit
-local meter_history = {}   -- the master's loudest side, newest first
-local METER_HISTORY = 48
+-- The desk shares its eight channel positions with F1-F8. VOL is always the ninth strip.
+local meters = { strips = 0, first = 0, bank = "", touched = 255, parts = {}, master = {0,0,0} }
+local meter_hold, meter_clip = {}, {}
 local HOLD_FRAMES, CLIP_FRAMES = 15, 30   -- at the 10 redraws a second HoSTage sends: 1.5 s, 3 s
 local CLIP_BYTE = 115                     -- 0 dBFS (metersLevelByte)
 
@@ -1218,139 +1211,86 @@ local function meters_age(strip, l, r)
 end
 
 function set_meters(args)
-    local first = get_byte(args, 1)
-    if first ~= meters.first then meter_hold = {}; meter_clip = {} end   -- other parts on the strips
-    meters.count = get_byte(args, 0); meters.first = first; meters.strips = get_byte(args, 2)
-    meters.touched = get_byte(args, 3)
+    meters.strips = math.min(8,get_byte(args,2))
+    meters.touched = get_byte(args,3)
     local i = 4
-    meters.parts = {}
+    local parts = {}
     for k = 1, meters.strips do
-        local p = { l = get_byte(args, i), r = get_byte(args, i + 1), fader = get_byte(args, i + 2),
-                    flags = get_byte(args, i + 3) }
-        p.name, i = read_string(args, i + 4)
-        meters.parts[k] = p
-        meters_age(k, p.l, p.r)
+        local p = { l = get_byte(args,i), r = get_byte(args,i+1), fader = get_byte(args,i+2), flags = get_byte(args,i+3) }
+        p.name,i = read_string(args,i+4)
+        parts[k] = p
     end
-    meters.master = { get_byte(args, i), get_byte(args, i + 1), get_byte(args, i + 2) }
-    meters_age(6, meters.master[1], meters.master[2])
-    -- newest first; no table library assumed (the stress page found none promised)
-    for k = math.min(#meter_history, METER_HISTORY - 1), 1, -1 do meter_history[k + 1] = meter_history[k] end
-    meter_history[1] = math.max(meters.master[1], meters.master[2])
+    meters.master = {get_byte(args,i),get_byte(args,i+1),get_byte(args,i+2)}
+    meters.bank,i = read_string(args,i+3)
+    meters.first = get_byte(args,i)
+    meters.total = get_byte(args,i+1)
+    meters.mode = get_byte(args,i+2)
+    i = i+3
+    for k = 1, meters.strips do
+        local p = parts[k]
+        p.id,i = read_string(args,i)
+        p.kind,p.pan,p.gr,p.state = get_byte(args,i),get_byte(args,i+1),get_byte(args,i+2),get_byte(args,i+3)
+        i = i+4
+        if not meters.parts[k] or meters.parts[k].id ~= p.id then meter_hold[k] = nil; meter_clip[k] = nil end
+        meters_age(k,p.l,p.r)
+    end
+    meters.parts = parts
+    meters_age(9,meters.master[1],meters.master[2])
     page_kind = 8
 end
 
-local MX, MY, MW, MH = 8, 50, 56, 144     -- the first strip, a strip's pitch, the meters' height
-
--- A level byte's height on the meters: -48 dB at the bottom, +6 dB at the top.
-local function meter_h(b)
+local function desk_height(b)
     if b == 0 then return 0 end
-    return math.max(0, math.min(MH, math.floor((meter_db(b) + 48) * MH / 54)))
+    return math.max(0, math.min(134, math.floor((meter_db(b) + 48) * 134 / 54)))
 end
 
-local function draw_strip(k, name, l, r, fader, colour, off)
-    local x = MX + (k - 1) * MW
-    local touched = meters.touched == k - 1
-    say(SMALL, name, touched and WHITE or GREY, x, 32, MW - 4, 14)
-    draw_rect(x + 6, MY, 30, MH, ROW)
-    if (meter_clip[k] or 0) > 0 then draw_rect(x + 6, MY - 6, 30, 4, WARN) end
-    for side = 0, 1 do
-        local b = side == 0 and l or r
-        local h = meter_h(b)
-        local c = colour
-        if off then c = DARK end
-        if b > CLIP_BYTE then c = WARN end
-        if h > 0 then draw_rect(x + 8 + side * 14, MY + MH - h, 12, h, c) end
-    end
-    local hold = meter_hold[k] or { 0, 0 }
-    local hh = meter_h(hold[1])
-    if hh > 0 then draw_rect(x + 8, MY + MH - hh, 26, 2, WHITE) end
-    -- the fader, on the meters' own scale
-    local fh = meter_h(fader)
-    if fader > 0 then draw_rect(x + 38, MY + MH - fh - 1, 6, 3, touched and WHITE or colour) end
-    say(SMALL, meter_db_text(hold[1]), GREY, x, MY + MH + 4, MW - 4, 14)
-    local f = meter_db_text(fader)
-    if fader == 0 then f = "OFF" end
-    if off then f = "MUTED" end
-    say(ROWTXT, f, touched and WHITE or GREY, x, MY + MH + 22, MW - 4, 16)
-end
-
-local function draw_themed_strip(k, name, l, r, fader, off)
-    local x = 8 + (k - 1) * 58
-    local id, sx, sy, led = 0x0241, 112, 592, 148
-    if skin == 4 then
-        for half = 0, 1 do
-            draw_image(18, id, x, 34 + half * 104, half * 56, 592, 56, 104, IMAGE_WHITE)
-        end
+local function draw_desk_strip(k, name, l, r, fader, flags, gr, state)
+    local x = 4 + (k - 1) * 52
+    local accent = skin > 0 and skins[skin][2] or PART_COLOURS[(k-1)%8+1]
+    outline(x,32,50,207,meters.touched == k-1 and WHITE or ROW)
+    say(SMALL,name,WHITE,x+2,34,46,26)
+    draw_rect(x+17,63,3,134,GREY)
+    draw_rect(x+33,63,10,134,ROW)
+    local y = 196-desk_height(fader)
+    if skin > 0 then
+        local id,sx,sy = 0x0221,(skin-1)*50,616
+        if skin == 4 then id,sx,sy = 0x0241,112,592 end
+        draw_image(18,id,x+1,y-17,sx,sy,34,40,IMAGE_WHITE)
     else
-        id, sx, sy = 0x0221, (skin - 1) * 50, 616
-        led = sx + 36
-        outline(x, 34, 54, 208, ROW)
-        draw_rect(x + 23, 70, 4, 144, GREY)
-        draw_rect(x + 39, 70, 10, 144, ROW)
+        draw_rect(x+4,y-2,25,5,accent)
     end
-    say(SMALL, name, WHITE, x + 2, 36, 50, 24)
-    draw_image(18, id, x + 8, 174 - math.floor(meter_h(fader) * 110 / MH), sx, sy, 34, 40, IMAGE_WHITE)
-    for side = 0, 1 do
-        local h = meter_h(side == 0 and l or r)
+    for side = 0,1 do
+        local h = desk_height(side == 0 and l or r)
         if h > 0 then
-            draw_image(18, id, x + 40 + side * 5, 214 - h, led, sy + MH - h, 3, h, IMAGE_WHITE)
+            if skin == 4 then draw_image(18,0x0241,x+34+side*5,197-h,148,592+144-h,3,h,IMAGE_WHITE)
+            else draw_rect(x+33+side*6,197-h,4,h,accent) end
         end
     end
-    local held = meter_h(meter_hold[k][1])
-    if held > 0 then draw_rect(x + 40, 214 - held, 8, 1, WHITE) end
-    if (meter_clip[k] or 0) > 0 then draw_rect(x + 39, 64, 10, 3, WARN) end
-    local gain = fader == 0 and "OFF" or meter_db_text(fader)
-    say(SMALL, off and "MUTED" or gain, WHITE, x + 2, 219, 50, 20)
-    if meters.touched == k - 1 then outline(x, 34, 54, 208, ORANGE) end
+    local held = desk_height(meter_hold[k][1])
+    if held > 0 then draw_rect(x+33,197-held,10,1,WHITE) end
+    if (meter_clip[k] or 0) > 0 then draw_rect(x+32,60,12,3,WARN) end
+    if gr > 0 then draw_rect(x+45,63,2,math.min(134,gr*4),WARN) end
+    say(SMALL,meter_db_text(fader),WHITE,x+1,202,48,15)
+    local status = ""
+    if flags % 2 == 1 then status = "M " end
+    if state % 2 == 1 then status = status .. "S " end
+    if state >= 2 then status = status .. "L" end
+    say(SMALL,status,accent,x+2,220,46,15)
 end
 
 local function draw_meters()
-    -- the loudest part now, at the top right
-    local loudest, top = nil, 0
-    for k = 1, meters.strips do
+    local bank = meters.bank or ""
+    if meters.total and meters.total > 8 then
+        bank = bank .. "  " .. tostring(meters.first+1) .. "-" .. tostring(meters.first+meters.strips)
+    end
+    title_bar("DESK",bank)
+    for k = 1,meters.strips do
         local p = meters.parts[k]
-        if math.max(p.l, p.r) > top then loudest, top = p, math.max(p.l, p.r) end
+        draw_desk_strip(k,p.name,p.l,p.r,p.fader,p.flags,p.gr,p.state)
     end
-    local right = "NOTHING PLAYING"
-    if loudest ~= nil then right = loudest.name .. "  " .. meter_db_text(top) .. " dB" end
-    if meters.count > meters.strips then
-        right = tostring(meters.first + 1) .. "-" .. tostring(meters.first + meters.strips) .. " OF "
-                .. tostring(meters.count) .. "   " .. right
-    end
-    local neon = skin == 4
-    if neon then
-        draw_rect(0, 0, 480, 272, skins[4][1])
-        draw_image(18, 0x0241, 0, 0, 0, 0, 480, 24, IMAGE_WHITE)
-        draw_image(18, 0x0241, 0, 250, 0, 252, 480, 20, IMAGE_WHITE)
-        say(HEAD, "METERS", skins[4][2], 12, 0, 108, 23)
-        say(ROWNUM, right, skins[4][3], 124, 0, 342, 23)
-    else
-        title_bar("METERS", right)
-    end
-    for k = 1, meters.strips do
-        local p = meters.parts[k]
-        local off = p.flags % 2 == 1 or math.floor(p.flags / 2) % 2 == 1
-        if skin ~= 0 then draw_themed_strip(k, p.name, p.l, p.r, p.fader, off)
-        else draw_strip(k, p.name, p.l, p.r, p.fader, PART_COLOURS[(meters.first + k - 1) % 8 + 1], off) end
-    end
-    -- the master in the sixth place whatever the rack holds, so E6 is always the master
-    if skin ~= 0 then draw_themed_strip(6, "MASTER", meters.master[1], meters.master[2], meters.master[3], false)
-    else draw_strip(6, "MASTER", meters.master[1], meters.master[2], meters.master[3], WHITE, false) end
-    -- what the encoders do, under the fader values
-    local more = ""
-    if meters.count > 5 then more = "   E7 MORE PARTS" end
-    say(SMALL, "FADERS   E1-E5 THE PARTS   E6 THE MASTER" .. more, neon and skins[4][3] or DIM, 8, 250, 464, 14)
-    -- the master's last seconds, newest on the right
-    local hx = skin ~= 0 and 364 or MX + 6 * MW + 4
-    say(SMALL, neon and "MASTER / 5 s" or "MASTER, LAST 5 S", GREY, hx, 32, 470 - hx, 14)
-    draw_rect(hx, MY, 2 * METER_HISTORY, MH, ROW)
-    for i = 1, #meter_history do
-        local h = meter_h(meter_history[i])
-        if h > 0 then
-            local x = hx + (METER_HISTORY - i) * 2
-            draw_rect(x, MY + MH - h, 2, h, meter_history[i] > CLIP_BYTE and WARN or (neon and skins[4][4] or DIM))
-        end
-    end
+    draw_desk_strip(9,"MAIN",meters.master[1],meters.master[2],meters.master[3],0,0,0)
+    local modes = {"A MUTE","B SOLO","C LISTEN","D SELECT"}
+    say(SMALL,"PADS: " .. (modes[(meters.mode or 0)+1] or "") .. "     F1-F8 LEVEL     ENC PAN     VOL MAIN",GREY,8,249,464,18)
 end
 
 -- --- the knob pages -------------------------------------------------------------------------------

@@ -250,15 +250,20 @@ try {
   // x=322 is inside the master strip for both the classic and Neon Glass layouts.
   const masterPoint = await metersCanvas.evaluate(c => {
     const box = c.getBoundingClientRect();
-    return { x: box.left + c.clientLeft + 322 * c.clientWidth / 480,
+    return { x: box.left + c.clientLeft + 444 * c.clientWidth / 480,
              y: box.top + c.clientTop + 100 * c.clientHeight / 272 };
   });
-  const beforeDrag = await liveValue(6).innerText();
+  const mainLevel = () => host.evaluate(async () => {
+    const {hostState} = await import('/src/CE_Application/stores/instrumentHost.js');
+    let value; hostState.subscribe(s => value = s.product.daw.masterLevel)();
+    return value;
+  });
+  const beforeDrag = await mainLevel();
   await host.mouse.move(masterPoint.x, masterPoint.y);
   await host.mouse.down();
   await host.mouse.move(masterPoint.x, masterPoint.y + 24, { steps: 6 });
   await host.mouse.up();
-  await host.waitForFunction(before => document.querySelector('[data-testid=ctrl49-encoder-6-value]').innerText !== before, beforeDrag);
+  assert.ok(await mainLevel() < beforeDrag, 'dragging Main with the mouse lowers the master level');
   if (process.env.CTRL49_SCREENSHOT) await card.screenshot({ path: `${process.env.CTRL49_SCREENSHOT}ctrl49-host-meters.png` });
   await openPage('Clips & Scenes');
   await host.waitForFunction(() => /^Clips & Scenes$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));

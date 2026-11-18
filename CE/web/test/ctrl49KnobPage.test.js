@@ -195,34 +195,23 @@ test('LAYERS draws the picked part\'s range on top of the keys, and greys the ke
   p.close();
 });
 
-test('METERS draws each part\'s level and fader, holds the peak, lights a clip and keeps the master\'s history', async () => {
+test('DESK fits eight channel strips and Main, holds peaks and clip lamps across redraws', async () => {
   const p = await page();
-  const view = (left, master = 0.5) => metersPayload({
-    parts: [{ name: 'Bass', left, right: left / 2, volume: 1 }, { name: 'Keys', left: 0.1, right: 0.1, volume: 0.5, muted: true }],
-    touched: 0, masterLeft: master, masterRight: master, masterVolume: 1,
-  });
-  p.call('set_meters', view(1.2));        // over 0 dB: a clip
-  let calls = p.draw();
-  let texts = said(calls);
-  assert.ok(texts[0] === 'METERS' && texts.some((t) => t.startsWith('Bass')), 'the title, and the loudest part');
-  assert.ok(texts.includes('MASTER') && texts.includes('MUTED'), 'the master strip, and a muted part says so');
-  assert.ok(texts.includes('0.0'), 'the fader at unity reads 0.0');
-  const clip = (cs) => cs.filter((c) => c.kind === 'rect' && c.c === 0xFFFF4D6A);
-  assert.ok(clip(calls).length >= 2, 'a clip lamp and a red bar');
-  // quieter: the peak holds, the clip lamp stays lit for a while
-  p.call('set_meters', view(0.1));
-  calls = p.draw();
-  texts = said(calls);
-  assert.ok(texts.includes('+1.5'), 'the held peak (+1.6 dB, in half decibels) is still written under the strip');
-  assert.ok(clip(calls).length >= 1, 'and the clip lamp is still lit');
-  // a redraw without news does not age the hold
-  for (let i = 0; i < 20; i++) p.draw();
-  assert.ok(said(p.draw()).includes('+1.5'), 'redraws alone do not move the hold');
-  for (let i = 0; i < 20; i++) p.call('set_meters', view(0.1));
-  texts = said(p.draw());
-  assert.ok(!texts.includes('+1.5') && texts.includes('-20.0'), 'twenty frames later it has fallen to the level');
-  const history = p.draw().filter((c) => c.kind === 'rect' && c.w === 2);
-  assert.ok(history.length >= 20, 'the master history has a column a frame');
+  const view = left => metersPayload({bank:'Parts',parts:Array.from({length:8},(_,i) => ({
+    name:'Part '+(i+1),id:'part-'+i,left:i===0?left:0,volume:1,muted:i===3})),masterVolume:1});
+  p.call('set_meters',view(1.2));
+  const texts = said(p.draw());
+  for (const name of ['DESK','Parts','Part 8','MAIN','0.0']) assert.ok(texts.includes(name),name);
+  const clip = () => p.draw().some(c=>c.kind==='rect' && c.x===36 && c.y===60 && c.w===12);
+  const hold = () => p.draw().find(c=>c.kind==='rect' && c.x===37 && c.h===1 && c.w===10)?.y;
+  const high = hold();
+  assert.ok(high !== undefined && clip());
+  p.call('set_meters',view(0.1));
+  for(let i=0;i<20;i++) p.draw();
+  assert.equal(hold(),high);
+  assert.ok(clip());
+  for(let i=0;i<34;i++) p.call('set_meters',view(0.1));
+  assert.ok(hold()>high && !clip());
   p.close();
 });
 
@@ -238,7 +227,7 @@ test('Neon Glass stereo meters follow the audio independently of the fader caps'
   const left = render(0.8, 0.1, 1);
   const right = render(0.1, 0.8, 1);
   assert.deepEqual(caps(left), caps(right));
-  assert.deepEqual(caps(left).map(c => c.x), [16, 306], 'master stays on E6');
+  assert.deepEqual(caps(left).map(c => c.x), [5, 421], 'Main stays on its dedicated ninth strip');
   assert.ok(levels(left)[0] > levels(left)[1]);
   assert.deepEqual(levels(right), levels(left).reverse());
   const silent = render(0, 0, 0.1);

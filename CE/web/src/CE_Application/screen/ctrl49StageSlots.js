@@ -77,15 +77,12 @@ export function stageSlots({ pageKind, call, payload, labels = [], values = [] }
     }
     if (pageKind === 'meters') {
       const view = readMetersPayload(payload);
-      // a fader as the page writes it: half decibels from -57, 0 off
-      const db = (b) => (b === 0 ? 'Off' : `${((b - 1) / 2 - 57).toFixed(1)} dB`);
-      const strips = Array.from({ length: 5 }, (_, i) => {
+      return Array.from({length:8}, (_, i) => {
         const strip = view.strips[i];
-        return strip ? { label: strip.name || `Part ${strip.index + 1}`, text: strip.muted ? 'Muted' : db(strip.fader) } : unused;
+        if (!strip || strip.kind > 0) return unused;
+        const pan = strip.pan ?? 0;
+        return { label: strip.name, text: pan === 0 ? 'Centre' : (pan < 0 ? 'L' : 'R') + Math.round(Math.abs(pan) * 100) };
       });
-      return [...strips, { label: 'Master', text: db(view.master.fader) },
-              { label: 'Parts shown', text: view.count ? `${view.first + 1}-${view.first + view.strips.length} of ${view.count}` : 'No parts',
-                unused: view.count <= 5 }, unused];
     }
     if (pageKind === 'changes') {
       const view = readChangesPayload(payload);

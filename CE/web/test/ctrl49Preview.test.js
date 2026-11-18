@@ -187,7 +187,7 @@ test('meters: the golden the C++ test pins', () => {
   assert.deepEqual(read.master, { left: 91, right: 94, fader: 122 });
   assert.equal(metersLevelByte(Infinity), 127, 'an infinite peak is a clip');
   const many = metersPayload({ parts: Array.from({ length: 8 }, (_, i) => ({ name: `P${i + 1}` })), first: 6 });
-  assert.deepEqual(many.slice(0, 4), [8, 3, 5, 255], 'five strips always, no strip marked');
+  assert.deepEqual(many.slice(0, 4), [8, 0, 8, 255], 'eight strips fill one bank, no strip marked');
   assert.ok(Math.abs(metersNudgeVolume(1, 2) - 10 ** (1 / 20)) < 1e-6);
   assert.equal(metersNudgeVolume(10 ** (-57 / 20), -1), 0);
   assert.ok(Math.abs(metersNudgeVolume(1.9, 40) - 2) < 1e-9);
@@ -358,7 +358,7 @@ test('every function the broker calls is one the page defines', () => {
   // A page beyond the knobs names its call once and sends it through a variable
   // (callLua (stageCall, ...)).
   const stage = [...broker.matchAll(/stageCall = "([a-z_]+)"/g)].map((m) => m[1]);
-  assert.deepEqual([...new Set(stage)].sort(), ['set_changes', 'set_check', 'set_cue', 'set_discover', 'set_eq', 'set_graphic_eq', 'set_help', 'set_layers', 'set_live', 'set_meters', 'set_presets', 'set_rack'],
+  assert.deepEqual([...new Set(stage)].sort(), ['set_changes', 'set_check', 'set_cue', 'set_discover', 'set_eq', 'set_graphic_eq', 'set_help', 'set_layers', 'set_live', 'set_meters', 'set_practice', 'set_presets', 'set_rack'],
     'each page beyond the knobs names its call');
   for (const name of [...called, ...stage, 'init', 'set_mode', 'draw'])
     assert.match(lua, new RegExp(`^function ${name}\\(`, 'm'), `${name} is defined`);

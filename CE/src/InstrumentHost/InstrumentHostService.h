@@ -883,7 +883,7 @@ public:
     {
         juce::String id, name;
         float left = 0.0f, right = 0.0f;   // linear peak, 1 = 0 dBFS
-        float volume = 1.0f;
+        float volume = 1.0f, reduction = 0.0f;
         bool muted = false, enabled = true;
     };
     struct SurfaceMeters
@@ -1879,7 +1879,7 @@ private:
     bool surfaceLivePage = false;
     // The loudest peak per meter id since the METERS page last took them (takeSurfaceMeters),
     // filled by the pump from the readings it drains for the app.
-    std::map<juce::String, std::pair<float, float>> surfaceMeterPeaks;
+    std::map<juce::String, std::array<float,3>> surfaceMeterPeaks;
     std::mutex surfaceMeterLock;
     surface::BrowseCursor browseCursor;
     const double freeRunEpoch = juce::Time::getMillisecondCounterHiRes() * 0.001;

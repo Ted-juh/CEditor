@@ -435,8 +435,8 @@ int main()
         for (int i = 0; i < 8; ++i) many.parts.push_back ({ "P" + std::to_string (i + 1), 0.0f, 0.0f, 1.0f, false, true });
         many.first = 6;
         const auto scrolled = c49::buildMetersPayload (many);
-        check (scrolled[0] == 8 && scrolled[1] == 3 && scrolled[2] == 5,
-               "with eight parts the strips start no later than the fourth, so five are always shown");
+        check (scrolled[0] == 8 && scrolled[1] == 0 && scrolled[2] == 8,
+               "all eight parts fit on one desk bank");
         check (scrolled[3] == 255, "no encoder turned: no strip marked");
         check (scrolled.size() < c49::kMaxPayloadBytes, "and the whole page fits one frame");
 

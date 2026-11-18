@@ -334,6 +334,22 @@ Bytes buildMetersPayload (const MetersView& view)
     out.push_back (metersLevelByte (view.masterLeft));
     out.push_back (metersLevelByte (view.masterRight));
     out.push_back (metersLevelByte (view.masterVolume));
+    if (!view.bank.empty())
+    {
+        appendString (out, view.bank, 20);
+        out.push_back (byte (view.bankFirst));
+        out.push_back (byte (view.bankTotal));
+        out.push_back (byte (view.padMode,0,3));
+        for (int i = first; i < first + strips; ++i)
+        {
+            const auto& row = view.parts[(size_t) i];
+            appendString (out, row.id, 64);
+            out.push_back (byte (row.kind));
+            out.push_back (byte ((int) std::lround (row.pan * 50) + 50, 0, 100));
+            out.push_back (byte ((int) std::lround (row.reduction)));
+            out.push_back ((row.solo ? 1 : 0) | (row.listen ? 2 : 0));
+        }
+    }
     return out;
 }
 

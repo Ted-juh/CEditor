@@ -365,7 +365,7 @@ export function livePayload(view) {
 
 // --- METERS (Ctrl49StagePages.h) ----------------------------------------------------------------
 
-export const METERS_STRIPS = 5;
+export const METERS_STRIPS = 8;
 export const METERS_NAME_CHARS = 12;
 
 /** metersLevelByte: 0 silence (below -57 dB, or a fader at zero), else 1-127 for -57..+6 dB in
@@ -412,6 +412,15 @@ export function metersPayload(view) {
   }
   out.push(metersLevelByte(view.masterLeft ?? 0), metersLevelByte(view.masterRight ?? 0),
     metersLevelByte(view.masterVolume ?? 1));
+  if (view.bank) {
+    appendCut(out, view.bank, 20);
+    out.push(clampTo(view.bankFirst ?? 0,0,255), clampTo(view.bankTotal ?? parts.length,0,255),view.padMode ?? 0);
+    for (const row of parts.slice(first,first+strips)) {
+      appendCut(out,row.id ?? '',64);
+      out.push(row.kind ?? 0,clampTo(Math.round((row.pan ?? 0)*50)+50,0,100),
+        clampTo(Math.round(row.reduction ?? 0),0,255),(row.solo ? 1 : 0) | (row.listen ? 2 : 0));
+    }
+  }
   return out;
 }
 
@@ -617,7 +626,17 @@ export function readMetersPayload(bytes = []) {
     strips.push({ index: first + i, left, right, fader, muted: (flags & 1) !== 0, off: (flags & 2) !== 0, name: r.text() });
   }
   const [left, right, fader] = [r.byte(), r.byte(), r.byte()];
-  return { count, first, touched: touched === 255 ? -1 : touched, strips, master: { left, right, fader } };
+  const bank = r.text(), bankFirst = r.byte(), bankTotal = r.byte(), padMode = r.byte();
+  if (bank) for (const row of strips) {
+    row.id = r.text();
+    row.kind = r.byte();
+    row.pan = (r.byte()-50)/50;
+    row.reduction = r.byte();
+    const flags = r.byte();
+    row.solo = !!(flags & 1);
+    row.listen = !!(flags & 2);
+  }
+  return { bank, bankFirst, bankTotal, padMode, count, first, touched: touched === 255 ? -1 : touched, strips, master: { left, right, fader } };
 }
 
 /** The set_changes payload as a view: the changes shown (from `first`) and the save they are against. */

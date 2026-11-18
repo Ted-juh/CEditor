@@ -288,24 +288,30 @@ struct MetersPartView
     float left = 0.0f, right = 0.0f;   // linear peak since the last redraw, 1 = 0 dBFS
     float volume = 1.0f;               // the fader, linear 0..2
     bool muted = false, enabled = true;
+    std::string id;
+    float pan = 0, reduction = 0;
+    int kind = 0;
+    bool solo = false, listen = false;
 };
 
 struct MetersView
 {
     std::vector<MetersPartView> parts;   // the rack's parts, in order
-    int first = 0;                       // the first part on a strip; E7 moves it
-    int touched = -1;                    // the strip whose encoder turned last: 0-4 a part, 5 the master
+    int first = 0;                       // first strip for a flat preview list
+    int touched = -1;                    // the strip whose encoder turned last: 0-7 a channel, 8 the master
     float masterLeft = 0.0f, masterRight = 0.0f, masterVolume = 1.0f;
+    std::string bank;
+    int bankFirst = 0, bankTotal = 0, padMode = 0;
 };
 
-inline constexpr int kMetersStrips = 5;              // part strips; the master is a sixth
+inline constexpr int kMetersStrips = 8;              // F1–F8, plus the dedicated master
 inline constexpr std::size_t kMetersNameChars = 12;
 
 /** A level or a fader as one byte: 0 silence (or below -57 dB, or a fader at zero), else 1-127 for
     -57..+6 dB in half decibels; 0 dB is 115, and anything over it is a clip. */
 std::uint8_t metersLevelByte (float linear);
 
-/** The first part on a strip, kept so that there are five where the rack has them. */
+/** The first part on a strip, bounded to the available eight strips. */
 int metersFirstPart (int parts, int first);
 
 /** A fader turned on METERS: half a decibel a detent, from off (0) to +6 dB (2.0, the mixer's
@@ -313,10 +319,12 @@ int metersFirstPart (int parts, int first);
 float metersNudgeVolume (float volume, int detents);
 
 /** set_meters payload:
-      [0] parts in the rack   [1] first part on a strip   [2] strips that follow (0-5)
-      [3] the strip turned last (0-4, 5 the master, 255 none)
+      [0] parts in the rack   [1] first part on a strip   [2] strips that follow (0-8)
+      [3] the strip turned last (0-7, 8 the master, 255 none)
       then each strip: [left][right][fader][flags: 1 muted, 2 off][name]
       then the master: [left][right][fader]
+      desk extension: [bank name][bank offset][count][pad mode], then per strip
+      [stable target id][type][pan 0..100][reduction in dB][solo/listen flags]
     Levels and faders are metersLevelByte; names stop at 12 characters. */
 Bytes buildMetersPayload (const MetersView& view);
 

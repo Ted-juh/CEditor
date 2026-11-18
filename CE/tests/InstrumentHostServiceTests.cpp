@@ -5124,6 +5124,36 @@ void testCtrl49GraphicEQ()
     h.cmd("showSurfaceStagePage",{{"kind","meters"}}); tick();
     fader3(0.1f);
     check(eq.graphicGain==eq.curveFor(1),"mixer faders cannot overwrite graphic EQ");
+    for (int i = 0; i < 10; ++i) h.cmd ("addPart");
+    h.cmd ("addBus", {{"name","Band"}});
+    h.cmd ("setOutputPairs", {{"pairs",2}});
+    h.cmd ("addReturn", {{"name","In ears"}});
+    const auto& desk = h.service->getRackHost().getPerformance();
+    h.cmd ("setReturnOutput", {{"returnId",desk.returns.getLast().returnId},{"pair",1}});
+    h.cmd ("metersOnSurface", {{"on",true}});
+    h.cmd ("showSurfaceStagePage", {{"kind","meters"}}); tick();
+    const auto push = [&] (const juce::MidiMessage& message)
+    {
+        h.service->noteMidiActivity ("CTRL49 Mackie/HUI", message);
+        h.service->drainParameterEvents(); tick();
+    };
+    const auto fader = [&] (int channel, float value)
+    { push (juce::MidiMessage::pitchWheel (channel, juce::roundToInt (16383*value))); };
+    const auto next = [&] { push (juce::MidiMessage::noteOn (1,0x2f,(juce::uint8)127)); };
+    const auto near = [] (float v, float expected) { return std::abs(v-expected)<0.001f; };
+    fader (8,0.9f);
+    check (near (desk.parts[7].volume,1), "F8 waits for pickup on entering the desk");
+    fader (8,0.5f); fader (8,0.7f);
+    check (near (desk.parts[7].volume,1.4f), "F8 reaches the eighth visible part");
+    next(); fader (1,0.5f); fader (1,0.3f);
+    check (near (desk.parts[8].volume,0.6f) && near (desk.parts[0].volume,1), "Bank Right advances eight parts");
+    next(); fader (1,0.5f); fader (1,0.25f);
+    check (near (desk.buses[0].level,0.5f), "the bus bank uses its own level");
+    next(); fader (1,0.5f); fader (1,0.75f);
+    fader (9,0.5f); fader (9,0.33f);
+    check (near (desk.returns.getLast().level,1.5f) && near (desk.masterLevel,0.66f),
+           "the monitor return and dedicated master fader remain independent");
+
 }
 
 void testCtrl49GroupNavigation()
@@ -6519,16 +6549,20 @@ void testCtrl49Meters()
            "both parts on strips, none turned yet");
     check (at (bytes, 6) == 115 && at (bytes, 4) == 0, "a fresh part's fader at unity (0 dB is 115), and silent");
 
-    press (11, 2);                                   // E1: the first part up a decibel
-    press (16, 127);                                 // E6: the master down half a decibel
+    press (11, 2);
     tickPast();
-    check (near (performance.parts.getReference (0).volume, std::pow (10.0f, 1.0f / 20.0f)),
-           "E1 turns the first part's fader, half a decibel a detent");
-    check (near (performance.masterLevel, std::pow (10.0f, -0.5f / 20.0f)), "E6 turns the master");
-    check (near (performance.parts.getReference (1).volume, 1.0f), "and the other part is left alone");
+    check (near (performance.parts[0].pan, 0.04f) && near (performance.parts[1].pan, 0.0f),
+           "E1 pans only the first channel");
+    check (near (performance.parts[0].volume, 1.0f) && near (performance.masterLevel, 1.0f),
+           "a pan gesture preserves channel and master gain");
     bytes = payload();
-    check (at (bytes, 3) == 5 && at (bytes, 6) == 117, "the page shows the strip turned last, and the fader where it is now");
-
+    check (at (bytes, 3) == 0 && at (bytes, 6) == 115, "the desk marks the encoder's strip");
+    press (42,127); press (2,100); press (2,0); tickPast();
+    check (performance.parts[1].mute && !performance.parts[0].mute, "desk pad A2 toggles only the second mute");
+    press (43,127); press (1,100); press (1,0); tickPast();
+    check (performance.parts[0].solo && !performance.parts[1].solo, "desk pad B1 toggles first solo independently");
+    press (45,127); press (2,100); press (2,0); tickPast();
+    check (performance.focusedPartId == performance.parts[1].partId, "desk pad D2 selects the second channel");
     h.cmd ("setPartMixer", { { "partId", performance.parts.getReference (1).partId }, { "mute", true } });
     tickPast();
     bytes = payload();

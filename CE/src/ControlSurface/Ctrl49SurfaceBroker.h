@@ -258,7 +258,10 @@ private:
     int octaveStep = -1;
     std::array<int, 8> blueLights { -1, -1, -1, -1, -1, -1, -1, -1 };
     // METERS: the first part on a strip (E7) and the strip whose encoder turned last.
-    int metersFirst = 0;
+    void stepDeskBank (int delta);
+    int deskBankIndex = 0, deskPadMode = 0;
+    std::array<host::MidiPickup,9> deskPickup {};
+    std::array<juce::String,9> deskTargets {};
     int metersTouched = -1;
     // DISCOVER's cursor and the kind it keeps to, and what it last read from the library. A read
     // walks the whole library, so it is kept for two seconds, or until a turn changes what it

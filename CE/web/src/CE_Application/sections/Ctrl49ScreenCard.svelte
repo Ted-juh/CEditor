@@ -26,13 +26,13 @@
   import Settings from 'lucide-svelte/icons/settings';
   import ChevronLeft from 'lucide-svelte/icons/chevron-left';
   import ChevronRight from 'lucide-svelte/icons/chevron-right';
-  import { ctrl49Screen, hostSurface, hostState, surfaceInput, setControlSlotValue, surfaceStatusText,
+  import { ctrl49Screen, hostSurface, hostState, surfaceInput, setPartMixer, setBusLevel, setReturnLevel, setMasterLevel, setControlSlotValue, surfaceStatusText,
            showControlPage, addEnvelopePage, removeControlPage, renameControlPage, showSurfaceStagePage, layersOnSurface, soundcheckOnSurface, discoverOnSurface, cueOnSurface, changesOnSurface,
            metersOnSurface, liveOnSurface, setControlScreenSkin } from '../stores/instrumentHost.js';
   import { stageSlots } from '../screen/ctrl49StageSlots.js';
   import { createCtrl49Screen } from '../screen/ctrl49Runtime.js';
   import { readLayersPayload, readSoundcheckPayload, readDiscoverPayload, readCuePayload, readChangesPayload,
-           readMetersPayload, readLivePayload, readRackStateExtension, ARP_MODE_NAMES } from '../screen/ctrl49Payloads.js';
+           metersNudgeVolume, readMetersPayload, readLivePayload, readRackStateExtension, ARP_MODE_NAMES } from '../screen/ctrl49Payloads.js';
 
   import {groups,controllerPages} from '../screen/controllerPages.js';
   import ControllerPageManager from './ControllerPageManager.svelte';
@@ -137,12 +137,10 @@
     const x = ((event.clientX - box.left - canvas.clientLeft) * 480) / canvas.clientWidth;
     const y = ((event.clientY - box.top - canvas.clientTop) * 272) / canvas.clientHeight;
     if ($ctrl49Screen.pageKind === 'meters') {
-      const glass = !!$hostState.surfacePages?.skin;
-      const pitch = glass ? 58 : 56;
-      const slot = Math.floor((x - 8) / pitch);
-      if (slot < 0 || slot > 5 || slots[slot]?.unused) return -1;
-      if (y < (glass ? 64 : 46) || y > (glass ? 214 : 198)) return -1;
-      return (x - 8) % pitch < pitch - 4 ? slot : -1;
+      const slot = Math.floor((x - 4) / 52);
+      const view = readMetersPayload($ctrl49Screen.payload);
+      if (slot < 0 || slot > 8 || (slot < 8 && !view.strips[slot]?.id)) return -1;
+      return y >= 60 && y <= 199 && (x-4)%52 < 50 ? slot : -1;
     }
     if ($ctrl49Screen.pageKind === 'live' && y >= 210 && y < 247 && x >= 4 && x < 476) {
       const slot = Math.floor((x - 4) / 59);
@@ -180,6 +178,21 @@
       surfaceInput(11 + slot, detents > 0 ? 0x01 : 0x7f);
   };
 
+  function deskFader(slot) {
+    if (kind !== 'meters') return null;
+    if (slot === 8) return { level:$hostState.product.daw.masterLevel, write:setMasterLevel };
+    const row = readMetersPayload($ctrl49Screen.payload).strips[slot];
+    if (!row?.id) return null;
+    const rack = $hostState.rack;
+    if (row.kind === 0) {
+      const part = rack.parts.find(p => p.partId === row.id);
+      return part && { level:part.volume, write:volume => setPartMixer(row.id,{volume}) };
+    }
+    const bus = row.kind === 1;
+    const chain = bus ? rack.buses.find(b => b.busId === row.id) : rack.returns.find(r => r.returnId === row.id);
+    return chain && { level:chain.level, write:level => (bus ? setBusLevel : setReturnLevel)(row.id,level) };
+  }
+
   // A wheel notch is one detent, as on the hardware; a trackpad's stream of small deltas adds up
   // to detents rather than firing one per event.
   let wheelRest = 0;
@@ -191,7 +204,9 @@
     const detents = Math.max(-8, Math.min(8, Math.trunc(wheelRest)));
     if (detents === 0) return;
     wheelRest -= detents;
-    turn(slot, -detents);
+    const fader = deskFader(slot);
+    if (fader) fader.write(metersNudgeVolume(fader.level,-detents));
+    else turn(slot, -detents);
   }
 
   $effect(() => {
@@ -226,7 +241,7 @@
     }
     const slot = slotAt(event);
     if (slot < 0) return;
-    drag = { slot, lastY: event.clientY, moved: false };
+    drag = { slot, fader:deskFader(slot), lastY: event.clientY, moved: false };
     canvas.setPointerCapture(event.pointerId);
     event.preventDefault();
   }
@@ -236,7 +251,10 @@
     if (detents === 0) return;
     drag.lastY -= detents * DRAG_STEP;
     drag.moved = true;
-    turn(drag.slot, detents);
+    if (drag.fader) {
+      drag.fader.level = metersNudgeVolume(drag.fader.level,detents);
+      drag.fader.write(drag.fader.level);
+    } else turn(drag.slot, detents);
   }
   function knobUp(event) {
     if (!drag) return;
@@ -311,9 +329,11 @@
   const live = $derived($ctrl49Screen.pageKind === 'live' ? readLivePayload($ctrl49Screen.payload) : null);
   const firstStep = $derived(live && live.cursor >= 8 ? 8 : 0);
   const practicePads = ['Play / stop','Restart','Wait','Loop','Left hand','Right hand','Both hands','Back'];
-  const rowLabel = $derived($ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
+  const desk = $derived($ctrl49Screen.call === 'set_meters' ? readMetersPayload($ctrl49Screen.payload) : null);
+  const deskModes = ['Mute','Solo','Listen','Select'];
+  const rowLabel = $derived(desk ? 'Desk pads' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
   const cuePick = $derived($ctrl49Screen.pageKind === 'cue' && readCuePayload($ctrl49Screen.payload).pickedSong !== '');
-  const padIdle = (index) => stage && !($ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
+  const padIdle = (index) => desk ? !desk.strips[index] || (desk.strips[index].kind !== 0 && desk.padMode !== 2) : stage && !($ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
                                        || (cuePick && index === 0));
   const setlists = $derived(($hostState.licence?.features ?? [])
     .find((f) => f.feature === 'scenesAndSetlists')?.allowed !== false);
@@ -352,7 +372,7 @@
     layers: 'Encoder 1 picks the part; 2–6 set its lowest and highest key, transpose and velocity range.',
     soundcheck: 'Encoder 1 walks the set; encoder 8 checks it again.',
     live: 'Octave takes four detents per octave (−10 to +10). Click a step to select it. Drag or scroll its controls below the keys. Encoder 1 picks a step; 2–5 set its velocity, octave, ratchets and chance; 6–8 the gate, rate and mode. Blue B1–B8 below the faders toggle steps. The drum pads play their rack assignments. Shift-click a step to set the pattern length.',
-    meters: 'Drag a fader up or down, or scroll over it to adjust gain. Encoders 1–5 are the faders of the parts shown, 6 the master; 7 shows the next parts when there are more than five.',
+    meters: 'F1–F8 adjust the eight strips. VOL adjusts Main. Drag or scroll a fader here to change its level. Encoders pan input and instrument strips. Bank Left and Right switch banks.',
     cue: 'Encoder 1 picks a song; pad 1 goes to it. Shift + Page steps the set from any page.',
     changes: 'Encoder 1 listens between the save and now, 2 picks a change, 3 puts it back (the other way takes it back), 4 walks back through the saves.',
     discover: 'Encoder 1 picks, 2 reaches further, 3 keeps to one kind, 4 keeps a sound as a favourite. Pad N plays row N.',
@@ -476,6 +496,16 @@
         {/each}
       </div>
 
+      {#if desk}
+        <div class="desk-navigation">
+          <button aria-label="Previous desk bank" onclick={() => surfaceInput(29,127)}>‹</button>
+          <span>{desk.bank}{desk.bankTotal > 8 ? ` · ${desk.bankFirst+1}–${desk.bankFirst+desk.strips.length}` : ''}</span>
+          <button aria-label="Next desk bank" onclick={() => surfaceInput(31,127)}>›</button>
+          {#each deskModes as mode,i}
+            <button aria-pressed={desk.padMode===i} onclick={() => surfaceInput(42+i,127)}>{mode}</button>
+          {/each}
+        </div>
+      {/if}
       <span class="group-label">{rowLabel}</span>
       <div class="pads" role="group" aria-label={rowLabel}>
         {#each Array(8) as _, index}
@@ -492,6 +522,7 @@
                   onclick={(event) => pad(index, event.shiftKey)}>
             {#if live}
               {firstStep + index + 1} · {step ? (enabled ? 'On' : 'Off') : 'Outside pattern'}
+            {:else if desk}{desk.strips[index]?.name ?? '—'}
             {:else if kind === 'lineCheck'}{['OK','Identify','Skip','Again','Back'][index] || '—'}
             {:else if kind === 'practice'}{practicePads[index]}
             {:else}
@@ -520,6 +551,8 @@
 </section>
 
 <style>
+  .desk-navigation { display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap; }
+  .desk-navigation [aria-pressed=true] { border-color:var(--host-accent,#68a9d3); }
   .nav-cluster {display:flex;align-items:center;flex-wrap:wrap;gap:.3rem;padding-right:.5rem}
   .ctrl49-screen .nav-label {
     flex: none; padding: 4px 8px; margin: 0; border-inline-start: 4px solid transparent;

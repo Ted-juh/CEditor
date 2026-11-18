@@ -16757,37 +16757,31 @@ std::vector<std::pair<int, int>> InstrumentHostService::surfaceHeldNotes()
 
 InstrumentHostService::SurfaceMeters InstrumentHostService::takeSurfaceMeters()
 {
-    std::map<juce::String, std::pair<float, float>> peaks;
+    decltype(surfaceMeterPeaks) peaks;
     {
         const std::scoped_lock lock (surfaceMeterLock);
         peaks.swap (surfaceMeterPeaks);
     }
-    const auto peakOf = [&peaks] (const juce::String& id)
-    {
-        const auto at = peaks.find (id);
-        return at != peaks.end() ? at->second : std::pair<float, float> { 0.0f, 0.0f };
-    };
-
     SurfaceMeters out;
     const auto& performance = rack.getPerformance();
-    for (int i = 0; i < performance.parts.size(); ++i)
+    const auto master = peaks.find ("@master");
+    if (master != peaks.end())
     {
-        const auto& part = performance.parts.getReference (i);
-        SurfaceMeterPart row;
-        row.id = part.partId;
-        // A part has no name of its own: its sound, else its plug-in, else its port (as LAYERS).
-        row.name = part.lastPresetName.isNotEmpty() ? part.lastPresetName
-                 : part.pluginName.isNotEmpty()     ? part.pluginName
-                 : part.midiOutputName.isNotEmpty() ? part.midiOutputName
-                                                    : "Part " + juce::String (i + 1);
-        std::tie (row.left, row.right) = peakOf (part.partId);
-        row.volume = part.volume;
-        row.muted = part.mute;
-        row.enabled = part.enabled;
-        out.parts.push_back (row);
+        out.masterLeft = master->second[0];
+        out.masterRight = master->second[1];
     }
-    std::tie (out.masterLeft, out.masterRight) = peakOf ("@master");
     out.masterVolume = performance.masterLevel;
+    for (const auto& [id, peak] : peaks)
+    {
+        if (id.startsWith ("@")) continue;
+        SurfaceMeterPart reading;
+        reading.id = id;
+        reading.left = peak[0];
+        reading.right = peak[1];
+        const auto input = peaks.find ("@input:" + id);
+        if (input != peaks.end()) reading.reduction = input->second[2];
+        out.parts.push_back (std::move (reading));
+    }
     return out;
 }
 
@@ -21530,8 +21524,9 @@ void InstrumentHostService::drainParameterEvents()
         for (const auto& reading : meterReadings)
         {
             auto& peak = surfaceMeterPeaks[reading.id];
-            peak.first = juce::jmax (peak.first, reading.left);
-            peak.second = juce::jmax (peak.second, reading.right);
+            peak[0] = juce::jmax (peak[0], reading.left);
+            peak[1] = juce::jmax (peak[1], reading.right);
+            peak[2] = juce::jmax (peak[2], reading.reductionDb);
         }
     }
     if (options.emit != nullptr)

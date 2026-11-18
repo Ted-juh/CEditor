@@ -3,6 +3,7 @@
 #include "Ctrl49RackDisplay.h"
 #include "Ctrl49PerformanceDisplay.h"
 #include "Ctrl49StagePages.h"
+#include "../InstrumentHost/DeskBanks.h"
 
 #include <algorithm>
 
@@ -15,6 +16,11 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
 {
     service.onCtrl49Bank = [this](int delta)
     {
+        if (currentState == State::connected && reducer.page() == pages().meters)
+        {
+            if (chooserGroup < 0) stepDeskBank (delta);
+            return true;
+        }
         const auto& eq=service.getRackHost().getPerformance().masterEq;
         if(currentState!=State::connected || !eq.graphic || reducer.page()!=pages().eq) return false;
         if(chooserGroup<0 && graphicPresetCursor<0)
@@ -27,6 +33,49 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
     service.onCtrl49Fader = [this](int band,float position,float minimum,float maximum)
     {
         const auto& performance = service.getRackHost().getPerformance();
+        if (currentState == State::connected && reducer.page() == pages().meters && juce::isPositiveAndBelow (band, 9))
+        {
+            if (chooserGroup >= 0) return true;
+            const auto banks = host::deskBanks (performance);
+            const auto& bank = banks[(size_t) juce::jlimit (0, (int) banks.size() - 1, deskBankIndex)];
+            if (band != 8 && band >= (int) bank.strips.size()) return true;
+            const auto* row = band == 8 ? nullptr : &bank.strips[(size_t) band];
+            const auto volume = row ? row->volume : performance.masterLevel;
+            const auto identity = performance.performanceId + "/" + (row ? row->id : juce::String ("@master"));
+            auto& pickup = deskPickup[(size_t) band];
+            if (identity != deskTargets[(size_t) band])
+            {
+                deskTargets[(size_t) band] = identity;
+                pickup = {};
+            }
+            if (pickup.accept (position, volume * 0.5f, minimum, maximum))
+            {
+                auto* command = new juce::DynamicObject();
+                juce::var message (command);
+                command->setProperty ("level", position * 2);
+                if (!row) command->setProperty ("cmd", "setMasterLevel");
+                else if (row->kind == host::DeskStrip::Kind::part)
+                {
+                    command->setProperty ("cmd", "setPartMixer");
+                    command->setProperty ("partId", row->id);
+                    command->setProperty ("volume", position * 2);
+                }
+                else if (row->kind == host::DeskStrip::Kind::bus)
+                {
+                    command->setProperty ("cmd", "setBusLevel");
+                    command->setProperty ("busId", row->id);
+                }
+                else
+                {
+                    command->setProperty ("cmd", "setReturnLevel");
+                    command->setProperty ("returnId", row->id);
+                }
+                service.handleCommand (message);
+                pickup.written (position);
+                metersTouched = band;
+            }
+            return true;
+        }
         const auto& eq = performance.masterEq;
         if (currentState != State::connected || !eq.graphic || reducer.page()!=pages().eq
             || !juce::isPositiveAndBelow(band,8)) return false;
@@ -54,6 +103,14 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
         return true;
     };
     emitStatus();
+}
+
+void Ctrl49SurfaceBroker::stepDeskBank (int delta)
+{
+    const auto banks = host::deskBanks (service.getRackHost().getPerformance());
+    deskBankIndex = juce::jlimit (0, (int) banks.size()-1, deskBankIndex + delta);
+    metersTouched = -1;
+    deskTargets = {};
 }
 
 Ctrl49SurfaceBroker::~Ctrl49SurfaceBroker()
@@ -730,8 +787,8 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
     // LAYERS edits a part's zone by turning; the turns of one pump are summed and sent as one
     // edit, so a fast turn is one save of the rack rather than one a detent.
     std::array<int, 8> zoneTurns {};
-    // METERS likewise: E1-E5 the faders of the parts on its strips, E6 the master.
-    std::array<int, 6> meterTurns {};
+    // Each desk encoder pans its visible input or instrument.
+    std::array<int, 8> meterTurns {};
     // LIVE likewise: E2-E8 edit the arp, a pad turns a step on or off (-1 none), and Shift + pad
     // makes a step the lane's last (counted from 1; 0 none).
     std::array<int, 8> liveTurns {};
@@ -800,6 +857,11 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             }
             if (chooserGroup >= 0 && (cc == 35 || cc == 36 || cc == 37 || cc == 65)) chooserGroup = -1;
             if (chooserGroup >= 0 && cc != 58) return;
+            if (previousPage == layout.meters && !reducer.shiftHeld() && value == 127)
+            {
+                if (cc == 29 || cc == 31) { stepDeskBank (cc == 29 ? -1 : 1); return; }
+                if (cc >= 42 && cc <= 45) { deskPadMode = cc-42; return; }
+            }
             if (! reducer.shiftHeld() && value == 127 && (cc == 39 || cc == 40))
             {
                 const auto rows = destinations (layout);
@@ -1287,15 +1349,35 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         }
         else if (reducer.page() == layout.meters)
         {
-            // E1-E5 the faders of the five parts on the strips, E6 the master, E7 which parts are
-            // on the strips (when the rack has more than five).
-            if (action->encoderMoved && action->encoderSlot >= 0 && action->encoderSlot <= 5)
+            if (action->encoderMoved && juce::isPositiveAndBelow (action->encoderSlot, 8))
             {
-                meterTurns[(std::size_t) action->encoderSlot] += action->encoderDelta;
+                meterTurns[(size_t) action->encoderSlot] += action->encoderDelta;
                 metersTouched = action->encoderSlot;
             }
-            else if (action->encoderMoved && action->encoderSlot == 6)
-                metersFirst = metersFirstPart (performance.parts.size(), metersFirst + action->encoderDelta);
+            else if (action->padChanged && action->velocity > 0 && juce::isPositiveAndBelow (action->pad - 1,8))
+            {
+                const auto banks = host::deskBanks (performance);
+                const auto& bank = banks[(size_t) juce::jlimit (0, (int) banks.size()-1, deskBankIndex)];
+                if (action->pad > (int) bank.strips.size()) return;
+                const auto& row = bank.strips[(size_t) action->pad-1];
+                auto* command = new juce::DynamicObject();
+                juce::var message (command);
+                if (deskPadMode == 2)
+                {
+                    command->setProperty ("cmd","listenStrip");
+                    command->setProperty ("strip",service.getRackHost().listenedStrip() == row.id ? juce::String() : row.id);
+                }
+                else if (row.kind == host::DeskStrip::Kind::part)
+                {
+                    command->setProperty ("partId",row.id);
+                    command->setProperty ("cmd",deskPadMode == 3 ? "focusPart" : "setPartMixer");
+                    if (deskPadMode == 0) command->setProperty ("mute",!row.mute);
+                    if (deskPadMode == 1) command->setProperty ("solo",!row.solo);
+                }
+                else return;
+                service.handleCommand (message);
+                metersTouched = action->pad - 1;
+            }
         }
         else if (reducer.page() == layout.layers)
         {
@@ -1365,30 +1447,19 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         && (livePad >= 0 || liveEnd > 0 || std::any_of (liveTurns.begin(), liveTurns.end(), [] (int turn) { return turn != 0; })))
         applyLiveTurns (liveTurns, livePad, liveEnd);
 
-    if (reducer.page() == layout.meters)
+    if (reducer.page() == layout.meters && std::any_of (meterTurns.begin(), meterTurns.end(), [] (int d){ return d != 0; }))
     {
-        // Through the command surface, as the app's mixer sends them: the stage lock refuses
-        // them there, gestures are recorded there and the rack is saved there.
-        const auto& parts = performance.parts;
-        const auto first = metersFirstPart (parts.size(), metersFirst);
-        for (int strip = 0; strip < kMetersStrips; ++strip)
+        const auto banks = host::deskBanks (performance);
+        const auto& bank = banks[(size_t) juce::jlimit (0, (int) banks.size()-1, deskBankIndex)];
+        for (size_t slot = 0; slot < bank.strips.size(); ++slot)
         {
-            const auto turn = meterTurns[(std::size_t) strip];
-            if (turn == 0 || first + strip >= parts.size())
-                continue;
-            const auto& part = parts.getReference (first + strip);
-            auto* payload = new juce::DynamicObject();
-            payload->setProperty ("cmd", "setPartMixer");
-            payload->setProperty ("partId", part.partId);
-            payload->setProperty ("volume", metersNudgeVolume (part.volume, turn));
-            service.handleCommand (juce::var (payload));
-        }
-        if (meterTurns[5] != 0)
-        {
-            auto* payload = new juce::DynamicObject();
-            payload->setProperty ("cmd", "setMasterLevel");
-            payload->setProperty ("level", metersNudgeVolume (performance.masterLevel, meterTurns[5]));
-            service.handleCommand (juce::var (payload));
+            const auto& row = bank.strips[slot];
+            if (!meterTurns[slot] || row.kind != host::DeskStrip::Kind::part) continue;
+            auto* command = new juce::DynamicObject();
+            command->setProperty ("cmd", "setPartMixer");
+            command->setProperty ("partId", row.id);
+            command->setProperty ("pan", juce::jlimit (-1.0f, 1.0f, row.pan + 0.02f * meterTurns[slot]));
+            service.handleCommand (juce::var (command));
         }
     }
 
@@ -1548,12 +1619,29 @@ void Ctrl49SurfaceBroker::paintPads()
     const auto padPage = onControlPage ? performance.pages.getReference (page).pageId : rackPadPage();
     const bool paintBlue = page == layout.live && service.mackieSectionEnabled() && endpoints->setBlueButtonLight;
     if (! paintBlue) blueLights.fill (-1);
+    std::vector<host::DeskStrip> deskRows;
+    if (page == layout.meters)
+    {
+        const auto banks = host::deskBanks (performance);
+        deskRows = banks[(size_t) juce::jlimit (0,(int) banks.size()-1,deskBankIndex)].strips;
+    }
+    const auto deskLight = [&] (size_t slot)
+    {
+        if (slot >= deskRows.size()) return 0;
+        const auto& row = deskRows[slot];
+        if (deskPadMode == 2) return row.id == service.getRackHost().listenedStrip() ? 0x35cdff : 0x091823;
+        if (row.kind != host::DeskStrip::Kind::part) return 0;
+        if (deskPadMode == 0) return row.mute ? 0xff3820 : 0x210703;
+        if (deskPadMode == 1) return row.solo ? 0xffbd18 : 0x241900;
+        return row.id == performance.focusedPartId ? 0x38ea70 : 0x07200e;
+    };
     for (int pad = 1; pad <= 8; ++pad)
     {
         const auto liveStep = (liveCursor < 8 ? 0 : 8) + pad - 1;
         const bool stepOn = liveStep < (int) liveSteps.size() && liveSteps[(std::size_t) liveStep].velocity > 0;
         const auto rgb = (onControlPage || page == layout.live) ? service.padLight (padPage, pad, reducer.padBank())
-                       : page == layout.layers || page == layout.meters || page == layout.soundcheck
+                       : page == layout.meters ? deskLight ((size_t) pad-1)
+                       : page == layout.layers || page == layout.soundcheck
                          || page == layout.changes ? 0
                        : page == layout.cue ? (pad == 1 && cuePicked >= 0 ? 0xFFA500 : 0)
                        : page == layout.discover ? (pad <= discoverRows ? 0xFFA500 : 0)
@@ -1659,6 +1747,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     }
     if (reducer.page() != layout.practice) practiceReturnPage = reducer.page();
 
+    if (reducer.page() != layout.meters || chooserGroup >= 0 || !toHardware) deskTargets = {};
     const auto pickupRack = reducer.page()==layout.eq && performance.masterEq.graphic && chooserGroup<0 && toHardware
         ? performance.performanceId + "/" + juce::String(performance.masterEq.bandCount) + "/" + juce::String(performance.masterEq.bank) : juce::String();
     if (pickupRack != graphicPickupRack)
@@ -1911,13 +2000,33 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     else if (reducer.page() == layout.meters)
     {
         // The rack's own meters, the loudest peak since the last redraw, and the faders.
+        const auto banks = host::deskBanks (performance);
+        deskBankIndex = juce::jlimit (0, (int) banks.size()-1, deskBankIndex);
+        const auto& bank = banks[(size_t) deskBankIndex];
         const auto meters = service.takeSurfaceMeters();
         MetersView view;
-        for (const auto& part : meters.parts)
-            view.parts.push_back ({ part.name.toStdString(), part.left, part.right, part.volume,
-                                    part.muted, part.enabled });
-        metersFirst = metersFirstPart ((int) view.parts.size(), metersFirst);
-        view.first = metersFirst;
+        view.bank = bank.name.toStdString();
+        view.padMode = deskPadMode;
+        view.bankFirst = bank.first;
+        view.bankTotal = bank.total;
+        for (const auto& strip : bank.strips)
+        {
+            MetersPartView row {strip.name.toStdString(), 0, 0, strip.volume, strip.mute, strip.enabled};
+            row.id = strip.id.toStdString();
+            row.pan = strip.pan;
+            row.kind = (int) strip.kind;
+            row.solo = strip.solo;
+            row.listen = service.getRackHost().listenedStrip() == strip.id;
+            for (const auto& reading : meters.parts)
+                if (reading.id == strip.id)
+                {
+                    row.left = reading.left;
+                    row.right = reading.right;
+                    row.reduction = reading.reduction;
+                    break;
+                }
+            view.parts.push_back (std::move (row));
+        }
         view.touched = metersTouched;
         view.masterLeft = meters.masterLeft;
         view.masterRight = meters.masterRight;
@@ -2183,7 +2292,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     // Only bytes that changed travel — the display link is slow and redraws flicker.
     if (toHardware && session != nullptr)
     {
-        const auto group = chooserGroup >= 0 ? chooserGroup : pageGroup (layout);
+        const auto group = chooserGroup >= 0 ? chooserGroup : reducer.page() == layout.meters ? deskPadMode : pageGroup (layout);
         if (paintedGroup != group) { session->showNavigationGroup (group); paintedGroup = group; }
         const auto skin = service.controlScreenSkin();
         if (skin != lastSkin)
