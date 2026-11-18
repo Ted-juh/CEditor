@@ -4355,11 +4355,11 @@ test('mock reducer: master level, output pairs, hardware focus and the incident 
   state = applyMockCommand(state, { cmd: 'setPartOutputPair', partId: 'mock-part-2', pair: 99 });
   assert.equal(state.rack.parts[1].outputPair, 3, 'a pair past the end clamps to the last one');
 
-  // Narrowing the rack's outputs cannot leave a part pointing at a pair that no longer exists.
+  // A temporarily missing monitor destination must not fall through to main.
   state = applyMockCommand(state, { cmd: 'setOutputPairs', pairs: 1 });
   assert.equal(state.product.daw.outputPairs, 1);
-  assert.equal(state.rack.parts[0].outputPair, 0, 'a part routed past the new end falls back');
-  assert.equal(state.rack.parts[1].outputPair, 0);
+  assert.equal(state.rack.parts[0].outputPair, 3, 'unavailable output retained for reconnection');
+  assert.equal(state.rack.parts[1].outputPair, 3);
 
   state = applyMockCommand(state, { cmd: 'setOutputPairs', pairs: 99 });
   assert.equal(state.product.daw.outputPairs, 8, 'output pairs clamp too');

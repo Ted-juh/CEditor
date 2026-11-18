@@ -8397,9 +8397,6 @@ function applyMockEdit(state, payload) {
   }
   if (cmd === 'setOutputPairs') {
     next.product.daw.outputPairs = Math.min(8, Math.max(1, Number(payload.pairs ?? 1)));
-    // The native rule, mirrored: a part routed past the new end falls back to the main pair.
-    for (const p of next.rack.parts)
-      p.outputPair = Math.min(next.product.daw.outputPairs - 1, p.outputPair);
     return next;
   }
   if (cmd === 'setPartOutputPair') {

@@ -164,9 +164,10 @@
             {/each}
           </select>
         {/if}
-        {#if outputPairs > 1 && !part.hardware}
+        {#if (outputPairs > 1 || part.outputPair >= outputPairs) && !part.hardware}
           <select class="out" title="Output pair" value={part.outputPair}
                   onchange={(e) => setPartOutputPair(part.partId, Number(e.currentTarget.value))}>
+            {#if part.outputPair >= outputPairs}<option value={part.outputPair} disabled>Not mapped · Out {2*part.outputPair+1}/{2*part.outputPair+2}</option>{/if}
             {#each Array.from({ length: outputPairs }, (_, i) => i) as pair}
               <option value={pair}>{pair === 0 ? 'Main' : `Out ${pair + 1}`}</option>
             {/each}

@@ -1250,6 +1250,12 @@ int main()
         check (near(rig.level(),0.25f) && near(rig.level(2),1.0f) && peak != readings.end()
                && peak->reductionDb > 4.9f && peak->left <= 1.00001f,
                "Aux limiter meters the protected signal and leaves the main pair independent");
+        rig.host.setOutputPairs (1);
+        rig.settle();
+        check (near(rig.level(),0.25f) && near(rig.level(2),0), "An unavailable auxiliary part stays off the main mix");
+        rig.host.setOutputPairs (2);
+        rig.settle();
+        check (near(rig.level(2),1.0f), "Restoring the output pairs reconnects the saved auxiliary route");
         Performance saved;
         check (Performance::fromVar(rig.host.getPerformance().toVar(),saved) && near(saved.outputLevels[1],2.0f),
                "Pair trim survives rack recall");

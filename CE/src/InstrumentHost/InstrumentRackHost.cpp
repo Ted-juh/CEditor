@@ -860,10 +860,6 @@ bool InstrumentRackHost::setOutputLevel (int pair, float level)
 bool InstrumentRackHost::setOutputPairs (int pairs)
 {
     model.outputPairs = juce::jlimit (1, 8, pairs);
-    // Parts routed past the new end fall back to the main pair rather than silently vanishing
-    // into a bus that no longer exists.
-    for (auto& part : model.parts)
-        part.outputPair = juce::jlimit (0, model.outputPairs - 1, part.outputPair);
     rewireAudio();
     return true;
 }
@@ -2609,7 +2605,7 @@ void InstrumentRackHost::rewireAudio()
         // unprocessed by the master chain and untouched by the Performance fader. On the
         // main pair a part joins its group bus when it names one — that is the whole of
         // "these two instruments become one thing I then process".
-        const auto pair = juce::jlimit (0, juce::jmax (0, model.outputPairs - 1), part->outputPair);
+        const auto pair = part->outputPair;
         if (pair == 0)
         {
             auto* destination = masterSink;
@@ -2618,7 +2614,7 @@ void InstrumentRackHost::rewireAudio()
                     destination = head->second;
             connectAudio (lp.gainNode.get(), destination);
         }
-        else
+        else if (pair < model.outputPairs)
         {
             connectAudioToOutputPair (lp.gainNode.get(), pair);
         }

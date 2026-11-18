@@ -1392,9 +1392,10 @@
           </select></label>
           <label>Transpose <input type="number" min="-60" max="60" placeholder="—" value={sharedField('transpose')}
             onchange={e => { if(e.currentTarget.value && e.currentTarget.validity.valid) changeSelection('transpose', Number(e.currentTarget.value)); }} /></label>
-          {#if $hostState.product.daw.outputPairs > 1}
+          {#if $hostState.product.daw.outputPairs > 1 || sharedField('outputPair') >= $hostState.product.daw.outputPairs}
             <label>Output <select value={sharedField('outputPair')} onchange={e => changeSelection('output', Number(e.currentTarget.value))}>
               <option value="" disabled>—</option>
+              {#if sharedField('outputPair') >= $hostState.product.daw.outputPairs}<option value={sharedField('outputPair')} disabled>Not mapped</option>{/if}
               {#each Array($hostState.product.daw.outputPairs) as _, i}<option value={i}>{i*2+1}/{i*2+2}</option>{/each}
             </select></label>
           {/if}

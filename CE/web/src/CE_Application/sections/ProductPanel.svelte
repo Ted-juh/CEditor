@@ -69,13 +69,14 @@
         </select>
       </label>
 
-      {#if product.daw.outputPairs > 1}
+      {#if product.daw.outputPairs > 1 || parts.some(p=>p.outputPair >= product.daw.outputPairs)}
         <div class="routing" data-testid="product-routing">
           {#each parts as part (part.partId)}
             <div class="readout">
               <span class="label">{part.pluginName || 'Empty part'}</span>
               <select value={part.outputPair} aria-label={`Output pair for ${part.pluginName || 'part'}`}
                       onchange={(e) => setPartOutputPair(part.partId, Number(e.currentTarget.value))}>
+                {#if part.outputPair >= product.daw.outputPairs}<option value={part.outputPair} disabled>Not mapped</option>{/if}
                 {#each Array.from({ length: product.daw.outputPairs }, (_, i) => i) as pair (pair)}
                   <option value={pair}>{pair === 0 ? 'Main (1/2)' : `Out ${pair * 2 + 1}/${pair * 2 + 2}`}</option>
                 {/each}
