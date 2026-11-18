@@ -16,6 +16,7 @@
 
 #include "Ctrl49Protocol.h"
 
+#include <array>
 #include <string>
 #include <vector>
 #include <utility>
@@ -281,6 +282,16 @@ Bytes buildLivePayload (const LiveView& view);
 // Every part's level after its inserts and fader, left and right, and the master's, as the rack
 // meters them for the app; the faders on E1-E5 and the master on E6. Peak hold, clip and the
 // master's last seconds the page keeps itself, from the levels it is sent.
+
+struct ChannelView
+{
+    std::string name, inserts;
+    int enabled = 0, selected = 0;
+    std::array<std::string,8> values;
+    std::array<int,8> positions {};
+    std::array<int,4> frequencies {};
+};
+Bytes buildChannelPayload (const ChannelView& view);
 
 struct MetersPartView
 {

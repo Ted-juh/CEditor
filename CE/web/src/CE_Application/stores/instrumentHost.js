@@ -66,7 +66,7 @@ import { stageCommandAllowed } from '../utils/stageLock.js';
 import { editorOnlyCommand, editorOnlyRefusal } from '../utils/hostageRole.js';
 import { rackLabelPayload, rackStatePayload, performanceLabelPayload, performanceStatePayload,
          soundcheckPayload, layersPayload, discoverPayload, discoverFirstRow, cuePayload,
-         changesPayload, metersPayload, metersFirstPart, metersNudgeVolume, livePayload, liveNextRate, liveNextMode,
+         changesPayload, channelPayload, metersPayload, metersFirstPart, metersNudgeVolume, livePayload, liveNextRate, liveNextMode,
          ARP_MODE_NAMES } from '../screen/ctrl49Payloads.js';
 import { receiveHostMeters, resetHostMeters } from './hostMeters.js';
 import {
@@ -362,7 +362,7 @@ export function emptySurfaceScreen() {
 
 // A stage page is one call with one payload instead of a knob page's set_labels + set_values.
 // Only these two: the name is a function the page runs, so nothing else is let through.
-export const SURFACE_STAGE_CALLS = { lineCheck:'set_linecheck', practice:'set_practice', graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
+export const SURFACE_STAGE_CALLS = { channel:'set_channel', lineCheck:'set_linecheck', practice:'set_practice', graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
                                      changes: 'set_changes', meters: 'set_meters', live: 'set_live' };
 
 export function normalizeSurfaceScreen(payload) {
@@ -582,6 +582,9 @@ function mockStageScreen(kind, state, cursor, library) {
   }
   if (kind === 'meters') {
     // The faders are the mock rack's; the demo plays no audio, so every level is silence.
+    const channel = state.rack.parts.find(p=>p.partId===cursor.deskChannel && p.liveInput);
+    if (channel) return {call:'set_channel', payload:channelPayload(channel,cursor.channelEncoder ?? 0,
+      state.product?.daw?.listenStrip === channel.partId)};
     return { call: SURFACE_STAGE_CALLS.meters, payload: metersPayload({
       ...mockDeskBank(state,cursor), touched:cursor.touched ?? -1, padMode:cursor.deskMode ?? 0,
       masterVolume: state?.product?.daw?.masterLevel ?? 1,
@@ -744,6 +747,21 @@ function mockStageTurn(kind, state, cursor, encoder, delta) {
     return;
   }
   if (kind === 'meters') {
+    const input = state.rack.parts.find(p=>p.partId===cursor.deskChannel && p.liveInput);
+    if (input) {
+      const s=input.channelStrip;
+      const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+      let fields;
+      if (encoder===0) fields={trimDb:clamp(input.inputTrimDb+delta*.5,-24,24)};
+      else if (encoder===1) fields={gateDb:clamp(s.gateDb+delta,-90,0)};
+      else if (encoder===6) fields={thresholdDb:clamp(s.thresholdDb+delta,-60,0)};
+      else if (encoder===7) fields={ratio:clamp(s.ratio+delta*.1,1,20)};
+      else fields={bands:s.bands.map((b,i)=>i!==encoder-2?b:mockSurfaceShift
+        ? {...b,hz:clamp(b.hz*2**(delta/24),20,20000)} : {...b,gain:clamp(b.gain+delta*.5,-18,18)})};
+      mockSurfaceCursor.set({...cursor,channelEncoder:encoder});
+      setInputChannelStrip(input.partId,fields);
+      return;
+    }
     const part = mockDeskBank(state,cursor).parts[encoder];
     if (part?.kind === 0) {
       mockSurfaceCursor.set({ ...cursor, touched:encoder });
@@ -811,19 +829,30 @@ function mockSurfaceInput(data) {
   if (stage[cursor.page-controlPages-1] === 'meters' && !mockSurfaceShift) {
     if (value === 127 && (cc === 29 || cc === 31)) {
       const bank = Math.min(mockDeskBanks(state).length-1,Math.max(0,(cursor.deskBank ?? 0)+(cc===29?-1:1)));
-      mockSurfaceCursor.set({...cursor,deskBank:bank,touched:-1});
+      mockSurfaceCursor.set({...cursor,deskBank:bank,touched:-1,deskChannel:''});
       return;
     }
     if (value === 127 && cc>=42 && cc<=45) {
-      mockSurfaceCursor.set({...cursor,deskMode:cc-42});
+      mockSurfaceCursor.set({...cursor,deskMode:cc-42,deskChannel:''});
       return;
     }
     if (value > 0 && cc>=1 && cc<=8) {
+      const input = state.rack.parts.find(p=>p.partId===cursor.deskChannel && p.liveInput);
+      if (input) {
+        const field=['highPass','gate','equalizer','compressor'][cc-1];
+        if (field) setInputChannelStrip(input.partId,{[field]:!input.channelStrip[field]});
+        if (cc===5) listenStrip(state.product.daw.listenStrip===input.partId?'':input.partId);
+        if (cc===8) mockSurfaceCursor.set({...cursor,deskChannel:''});
+        return;
+      }
       const row = mockDeskBank(state,cursor).parts[cc-1];
       if (!row) return;
       const mode = cursor.deskMode ?? 0;
       if (mode===2) listenStrip(row.listen ? '' : row.id);
-      else if (row.kind===0 && mode===3) focusRackPart(row.id,{followEditor:false});
+      else if (row.kind===0 && mode===3) {
+        focusRackPart(row.id,{followEditor:false});
+        if (row.liveInput) mockSurfaceCursor.set({...cursor,deskChannel:row.id,channelEncoder:0});
+      }
       else if (row.kind===0) setPartMixer(row.id,mode===0 ? {mute:!row.muted} : {solo:!row.solo});
       return;
     }
@@ -849,7 +878,7 @@ function mockSurfaceInput(data) {
   } else if ((cc === 39 || cc === 40) && value === 127) {
     if(cursor.directKind==='help') return;
     const page = (cursor.page + (cc === 40 ? 1 : pageCount - 1)) % pageCount;
-    mockSurfaceCursor.set({ ...cursor, page, active: 0 });
+    mockSurfaceCursor.set({ ...cursor, page, active: 0, deskChannel:'' });
   } else if (cc >= 19 && cc <= 26 && value === 127) {
     mockSurfaceCursor.set({ ...cursor, active: cc - 19 });
   } else if (cc >= 11 && cc <= 18) {

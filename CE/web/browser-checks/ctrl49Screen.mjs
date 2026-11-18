@@ -265,6 +265,20 @@ try {
   await host.mouse.up();
   assert.ok(await mainLevel() < beforeDrag, 'dragging Main with the mouse lowers the master level');
   if (process.env.CTRL49_SCREENSHOT) await card.screenshot({ path: `${process.env.CTRL49_SCREENSHOT}ctrl49-host-meters.png` });
+  await host.evaluate(async () => (await import('/src/CE_Application/stores/instrumentHost.js')).addLiveInput());
+  await card.getByRole('button',{name:'Select',exact:true}).click();
+  await card.getByRole('group',{name:'Desk pads'}).getByRole('button').first().click();
+  const processing = card.getByRole('group',{name:'Channel controls'});
+  await processing.getByRole('button',{name:'EQ',exact:true}).click();
+  assert.equal(await processing.getByRole('button',{name:'EQ',exact:true}).getAttribute('aria-pressed'),'true');
+  const band = liveValue(3);
+  await card.getByTestId('ctrl49-encoder-3-up').click();
+  assert.match(await band.innerText(),/0.5 dB/);
+  await card.getByTestId('ctrl49-encoder-3-up').click({modifiers:['Shift']});
+  assert.match(await band.innerText(),/0.5 dB.*103 Hz/);
+  assert.ok(await canvasLit()>1000 && await card.getByTestId('ctrl49-screen-failure').count()===0);
+  await processing.getByRole('button',{name:'Back to desk'}).click();
+  await card.getByRole('group',{name:'Desk pads'}).waitFor();
   await openPage('Clips & Scenes');
   await host.waitForFunction(() => /^Clips & Scenes$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
 

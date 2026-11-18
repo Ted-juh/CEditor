@@ -617,6 +617,30 @@ export function readLivePayload(bytes = []) {
 }
 
 /** The set_meters payload as a view: the strips (from `first`) with their bytes, and the master. */
+export const channelLabels = ['Trim','Gate','Low shelf','Low mid','High mid','High shelf','Threshold','Ratio'];
+export const channelPads = ['High-pass','Gate','EQ','Compressor','Listen','','','Back to desk'];
+export function channelPayload(part,selected,listen) {
+  const s = part.channelStrip;
+  const values = [part.inputTrimDb,s.gateDb,...s.bands.map(b=>b.gain),s.thresholdDb,s.ratio];
+  const lo=[-24,-90,-18,-18,-18,-18,-60,1], hi=[24,0,18,18,18,18,0,20];
+  const out = [(+s.highPass) + 2*s.gate + 4*s.equalizer + 8*s.compressor + 16*listen,selected];
+  appendCut(out,part.inputConnection || `Input ${part.audioReturnChannel+1}`,36);
+  appendCut(out,(part.effects ?? []).map(f=>f.pluginName+(f.bypassed?' (bypass)':'')).join(' > '),64,true);
+  values.forEach((v,i) => {
+    out.push(clampTo(Math.round((v-lo[i])*100/(hi[i]-lo[i])),0,100));
+    appendCut(out,Number(v).toFixed(1)+(i===7?':1':' dB'),18);
+  });
+  for (const b of s.bands) { const hz=Math.round(b.hz); out.push(hz&255,hz>>8); }
+  return out;
+}
+export function readChannelPayload(bytes) {
+  const r=reader(bytes);
+  const flags=r.byte(), selected=r.byte(), name=r.text(), inserts=r.text();
+  const slots=channelLabels.map(label=>({label,position:r.byte(),text:r.text()}));
+  for(let i=2;i<6;i++) slots[i].hz=r.byte()+256*r.byte();
+  return {flags,selected,name,inserts,slots};
+}
+
 export function readMetersPayload(bytes = []) {
   const r = reader(bytes);
   const [count, first, stripCount, touched] = [r.byte(), r.byte(), r.byte(), r.byte()];

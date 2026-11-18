@@ -32,7 +32,7 @@
   import { stageSlots } from '../screen/ctrl49StageSlots.js';
   import { createCtrl49Screen } from '../screen/ctrl49Runtime.js';
   import { readLayersPayload, readSoundcheckPayload, readDiscoverPayload, readCuePayload, readChangesPayload,
-           metersNudgeVolume, readMetersPayload, readLivePayload, readRackStateExtension, ARP_MODE_NAMES } from '../screen/ctrl49Payloads.js';
+           channelPads, readChannelPayload, metersNudgeVolume, readMetersPayload, readLivePayload, readRackStateExtension, ARP_MODE_NAMES } from '../screen/ctrl49Payloads.js';
 
   import {groups,controllerPages} from '../screen/controllerPages.js';
   import ControllerPageManager from './ControllerPageManager.svelte';
@@ -136,6 +136,10 @@
     const box = canvas.getBoundingClientRect();
     const x = ((event.clientX - box.left - canvas.clientLeft) * 480) / canvas.clientWidth;
     const y = ((event.clientY - box.top - canvas.clientTop) * 272) / canvas.clientHeight;
+    if ($ctrl49Screen.call === 'set_channel') {
+      if (x<6 || x>=478 || y<31 || y>=173 || (x-6)%118>=112 || (y-31)%74>=68) return -1;
+      return Math.floor((x-6)/118)+4*Math.floor((y-31)/74);
+    }
     if ($ctrl49Screen.pageKind === 'meters') {
       const slot = Math.floor((x - 4) / 52);
       const view = readMetersPayload($ctrl49Screen.payload);
@@ -173,13 +177,16 @@
     return row * 4 + col;
   }
 
-  const turn = (slot, detents) => {
+  const turn = (slot, detents, shift = false) => {
+    const frequency = shift && channel && slot >= 2 && slot <= 5;
+    if (frequency) surfaceInput(58,127);
     for (let i = 0; i < Math.min(127, Math.abs(detents)); i++)
       surfaceInput(11 + slot, detents > 0 ? 0x01 : 0x7f);
+    if (frequency) surfaceInput(58,0);
   };
 
   function deskFader(slot) {
-    if (kind !== 'meters') return null;
+    if ($ctrl49Screen.call !== 'set_meters') return null;
     if (slot === 8) return { level:$hostState.product.daw.masterLevel, write:setMasterLevel };
     const row = readMetersPayload($ctrl49Screen.payload).strips[slot];
     if (!row?.id) return null;
@@ -206,7 +213,7 @@
     wheelRest -= detents;
     const fader = deskFader(slot);
     if (fader) fader.write(metersNudgeVolume(fader.level,-detents));
-    else turn(slot, -detents);
+    else turn(slot, -detents,event.shiftKey);
   }
 
   $effect(() => {
@@ -254,7 +261,7 @@
     if (drag.fader) {
       drag.fader.level = metersNudgeVolume(drag.fader.level,detents);
       drag.fader.write(drag.fader.level);
-    } else turn(drag.slot, detents);
+    } else turn(drag.slot, detents,event.shiftKey);
   }
   function knobUp(event) {
     if (!drag) return;
@@ -277,7 +284,7 @@
     if (detents === 0) return;
     valueDrag.lastY -= detents * DRAG_STEP;
     valueDrag.moved = true;
-    turn(valueDrag.slot, detents);
+    turn(valueDrag.slot, detents,event.shiftKey);
   }
   function valueUp(event) {
     if (!valueDrag) return;
@@ -329,11 +336,12 @@
   const live = $derived($ctrl49Screen.pageKind === 'live' ? readLivePayload($ctrl49Screen.payload) : null);
   const firstStep = $derived(live && live.cursor >= 8 ? 8 : 0);
   const practicePads = ['Play / stop','Restart','Wait','Loop','Left hand','Right hand','Both hands','Back'];
+  const channel = $derived($ctrl49Screen.call === 'set_channel' ? readChannelPayload($ctrl49Screen.payload) : null);
   const desk = $derived($ctrl49Screen.call === 'set_meters' ? readMetersPayload($ctrl49Screen.payload) : null);
   const deskModes = ['Mute','Solo','Listen','Select'];
-  const rowLabel = $derived(desk ? 'Desk pads' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
+  const rowLabel = $derived(channel ? 'Channel controls' : desk ? 'Desk pads' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
   const cuePick = $derived($ctrl49Screen.pageKind === 'cue' && readCuePayload($ctrl49Screen.payload).pickedSong !== '');
-  const padIdle = (index) => desk ? !desk.strips[index] || (desk.strips[index].kind !== 0 && desk.padMode !== 2) : stage && !($ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
+  const padIdle = (index) => channel ? !channelPads[index] : desk ? !desk.strips[index] || (desk.strips[index].kind !== 0 && desk.padMode !== 2) : stage && !($ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
                                        || (cuePick && index === 0));
   const setlists = $derived(($hostState.licence?.features ?? [])
     .find((f) => f.feature === 'scenesAndSetlists')?.allowed !== false);
@@ -468,7 +476,7 @@
             <span class="label" title={s.label || `Encoder ${slot + 1}`}>{s.label || `Encoder ${slot + 1}`}</span>
             <div class="stepper">
               <button type="button" aria-label={`Encoder ${slot + 1} down`} title="Turn down" disabled={s.unused}
-                      onclick={() => turn(slot, -1)}>−</button>
+                      onclick={e => turn(slot, -1,e.shiftKey)}>−</button>
               {#if editingSlot === slot && !stage}
                 <input type="text" inputmode="numeric" class="value" value={s.value} use:focusAndSelect
                        aria-label={`Encoder ${slot + 1} value`} data-testid={`ctrl49-encoder-${slot + 1}-input`}
@@ -490,7 +498,7 @@
                       }}>{s.text}</span>
               {/if}
               <button type="button" aria-label={`Encoder ${slot + 1} up`} title="Turn up" disabled={s.unused}
-                      data-testid={`ctrl49-encoder-${slot + 1}-up`} onclick={() => turn(slot, 1)}>+</button>
+                      data-testid={`ctrl49-encoder-${slot + 1}-up`} onclick={e => turn(slot, 1,e.shiftKey)}>+</button>
             </div>
           </div>
         {/each}
@@ -512,8 +520,8 @@
           {@const step = live?.steps[firstStep + index]}
           {@const enabled = step && step.velocity > 0}
           <button type="button" class="pad" disabled={padIdle(index) || (live && !live.zones.length)}
-                  class:step-on={live && enabled}
-                  aria-pressed={live && step ? enabled : undefined}
+                  class:step-on={(live && enabled) || (channel && index < 5 && (channel.flags & (1<<index)) !== 0)}
+                  aria-pressed={channel && index < 5 ? !!(channel.flags & (1<<index)) : live && step ? enabled : undefined}
                   title={padIdle(index) ? 'The pads do nothing on this page'
                          : $ctrl49Screen.pageKind === 'discover' ? `Audition row ${index + 1}`
                          : $ctrl49Screen.pageKind === 'cue' ? 'Go to the song encoder 1 picked'
@@ -522,6 +530,7 @@
                   onclick={(event) => pad(index, event.shiftKey)}>
             {#if live}
               {firstStep + index + 1} · {step ? (enabled ? 'On' : 'Off') : 'Outside pattern'}
+            {:else if channel}{channelPads[index] || '—'}
             {:else if desk}{desk.strips[index]?.name ?? '—'}
             {:else if kind === 'lineCheck'}{['OK','Identify','Skip','Again','Back'][index] || '—'}
             {:else if kind === 'practice'}{practicePads[index]}
@@ -532,7 +541,7 @@
         {/each}
       </div>
 
-      <p class="hint" data-testid="ctrl49-hint">{activePage?.envelopeLayout ? 'In Surface, assign Attack to E1, Decay to E2, Sustain to E3 and Release to E4. Drag a value here to edit it.' : $ctrl49Screen.call==='set_graphic_eq' ? 'Match a fader to its marker to adjust gain. Bank Left/Right selects frequencies. Press the dial for presets and band count.' : HINT[$ctrl49Screen.pageKind]
+      <p class="hint" data-testid="ctrl49-hint">{activePage?.envelopeLayout ? 'In Surface, assign Attack to E1, Decay to E2, Sustain to E3 and Release to E4. Drag a value here to edit it.' : $ctrl49Screen.call==='set_graphic_eq' ? 'Match a fader to its marker to adjust gain. Bank Left/Right selects frequencies. Press the dial for presets and band count.' : channel ? 'Shift and turn E3–E6 to change band frequency. The pads switch processing sections, Listen and return to the desk.' : HINT[$ctrl49Screen.pageKind]
         ?? 'Drag or scroll on a knob on the screen to turn it; click it to select it.'}</p>
     </div>
   </div>

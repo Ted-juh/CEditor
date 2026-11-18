@@ -1278,6 +1278,50 @@ local function draw_desk_strip(k, name, l, r, fader, flags, gr, state)
     say(SMALL,status,accent,x+2,220,46,15)
 end
 
+local channel = {values={},positions={},hz={}}
+function set_channel(args)
+    channel.flags = get_byte(args,0)
+    channel.selected = get_byte(args,1)
+    local i = 2
+    channel.name,i = read_string(args,i)
+    channel.inserts,i = read_string(args,i)
+    for k=1,8 do
+        channel.positions[k] = get_byte(args,i)
+        channel.values[k],i = read_string(args,i+1)
+    end
+    for k=1,4 do
+        channel.hz[k] = get_byte(args,i)+256*get_byte(args,i+1)
+        i=i+2
+    end
+    page_kind=17
+end
+
+local function draw_channel()
+    local labels={"Trim","Gate","Low shelf","Low mid","High mid","High shelf","Threshold","Ratio"}
+    local pads={"HP","Gate","EQ","Comp","Listen"}
+    local accent = skin > 0 and skins[skin][2] or WHITE
+    title_bar("CHANNEL",channel.name)
+    for k=1,8 do
+        local x=6+((k-1)%4)*118
+        local y=31+math.floor((k-1)/4)*74
+        local selected=channel.selected==k-1
+        outline(x,y,112,68,selected and accent or ROW)
+        say(SMALL,labels[k],GREY,x+4,y+3,102,14)
+        say(ROWTXT,channel.values[k],WHITE,x+4,y+18,102,24)
+        if k>=3 and k<=6 then say(SMALL,tostring(channel.hz[k-2]).." Hz",accent,x+4,y+42,102,14) end
+        draw_rect(x+4,y+61,102,2,ROW)
+        if channel.positions[k]>0 then draw_rect(x+4,y+61,channel.positions[k],2,accent) end
+    end
+    for k=1,5 do
+        local on=math.floor(channel.flags/2^(k-1))%2==1
+        local x=6+(k-1)*92
+        outline(x,184,86,23,on and accent or ROW)
+        say(SMALL,pads[k],on and WHITE or GREY,x+4,188,78,15)
+    end
+    say(SMALL,channel.inserts=="" and "No plug-in inserts" or "Inserts: "..channel.inserts,GREY,8,218,464,22)
+    say(SMALL,"SHIFT + E3-E6: BAND FREQUENCY      PAD 8: DESK",GREY,8,250,464,18)
+end
+
 local function draw_meters()
     local bank = meters.bank or ""
     if meters.total and meters.total > 8 then
@@ -1739,6 +1783,7 @@ function draw(args)
         return
     end
 
+    if page_kind == 17 then draw_channel(); return end
     if page_kind == 16 then draw_linecheck(); return end
     if page_kind == 15 then draw_practice(); return end
     if page_kind == 14 then draw_graphic_eq(); return end

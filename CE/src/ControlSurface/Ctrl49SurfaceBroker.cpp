@@ -105,8 +105,63 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
     emitStatus();
 }
 
+bool Ctrl49SurfaceBroker::handleDeskChannel (const Ctrl49Action& action)
+{
+    const auto& rack = service.getRackHost();
+    const auto* part = rack.getPerformance().findPart (deskChannel);
+    if (!part || !part->liveInput) { deskChannel.clear(); return false; }
+    const auto& strip = part->channelStrip;
+    juce::var settings (new juce::DynamicObject());
+    if (action.encoderMoved && juce::isPositiveAndBelow (action.encoderSlot,8))
+    {
+        channelEncoder = action.encoderSlot;
+        const float delta = (float) action.encoderDelta;
+        if (channelEncoder == 0) settings.getDynamicObject()->setProperty ("trimDb", juce::jlimit (-24.f,24.f,part->inputTrimDb + 0.5f*delta));
+        else if (channelEncoder == 1) settings.getDynamicObject()->setProperty ("gateDb", juce::jlimit (-90.f,0.f,strip.gateDb + delta));
+        else if (channelEncoder == 6) settings.getDynamicObject()->setProperty ("thresholdDb", juce::jlimit (-60.f,0.f,strip.thresholdDb + delta));
+        else if (channelEncoder == 7) settings.getDynamicObject()->setProperty ("ratio", juce::jlimit (1.f,20.f,strip.ratio + delta*0.1f));
+        else
+        {
+            const auto band = (size_t) channelEncoder-2;
+            auto next = strip;
+            if (reducer.shiftHeld())
+                next.hz[band] = juce::jlimit (20.f,20000.f,strip.hz[band] * std::exp2 (delta / 24.f));
+            else next.gain[band] = juce::jlimit (-18.f,18.f,strip.gain[band] + delta*0.5f);
+            settings.getDynamicObject()->setProperty ("bands",next.toVar()["bands"]);
+        }
+    }
+    else if (action.padChanged && action.velocity > 0)
+    {
+        switch (action.pad)
+        {
+            case 1: settings.getDynamicObject()->setProperty ("highPass",!strip.highPass); break;
+            case 2: settings.getDynamicObject()->setProperty ("gate",!strip.gate); break;
+            case 3: settings.getDynamicObject()->setProperty ("equalizer",!strip.equalizer); break;
+            case 4: settings.getDynamicObject()->setProperty ("compressor",!strip.compressor); break;
+            case 5:
+            {
+                juce::var command (new juce::DynamicObject());
+                command.getDynamicObject()->setProperty ("cmd","listenStrip");
+                command.getDynamicObject()->setProperty ("strip",rack.listenedStrip() == deskChannel ? juce::String() : deskChannel);
+                service.handleCommand (command);
+                return true;
+            }
+            case 8: deskChannel.clear(); return true;
+            default: return true;
+        }
+    }
+    else return true;
+    juce::var command (new juce::DynamicObject());
+    command.getDynamicObject()->setProperty ("cmd","setInputChannelStrip");
+    command.getDynamicObject()->setProperty ("partId",deskChannel);
+    command.getDynamicObject()->setProperty ("settings",settings);
+    service.handleCommand (command);
+    return true;
+}
+
 void Ctrl49SurfaceBroker::stepDeskBank (int delta)
 {
+    deskChannel.clear();
     const auto banks = host::deskBanks (service.getRackHost().getPerformance());
     deskBankIndex = juce::jlimit (0, (int) banks.size()-1, deskBankIndex + delta);
     metersTouched = -1;
@@ -860,7 +915,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             if (previousPage == layout.meters && !reducer.shiftHeld() && value == 127)
             {
                 if (cc == 29 || cc == 31) { stepDeskBank (cc == 29 ? -1 : 1); return; }
-                if (cc >= 42 && cc <= 45) { deskPadMode = cc-42; return; }
+                if (cc >= 42 && cc <= 45) { deskChannel.clear(); deskPadMode = cc-42; return; }
             }
             if (! reducer.shiftHeld() && value == 127 && (cc == 39 || cc == 40))
             {
@@ -1349,6 +1404,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         }
         else if (reducer.page() == layout.meters)
         {
+            if (deskChannel.isNotEmpty() && handleDeskChannel (*action)) return;
             if (action->encoderMoved && juce::isPositiveAndBelow (action->encoderSlot, 8))
             {
                 meterTurns[(size_t) action->encoderSlot] += action->encoderDelta;
@@ -1371,6 +1427,9 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 {
                     command->setProperty ("partId",row.id);
                     command->setProperty ("cmd",deskPadMode == 3 ? "focusPart" : "setPartMixer");
+                    if (deskPadMode == 3)
+                        if (const auto* part = performance.findPart (row.id); part && part->liveInput)
+                        { deskChannel = row.id; channelEncoder = 0; }
                     if (deskPadMode == 0) command->setProperty ("mute",!row.mute);
                     if (deskPadMode == 1) command->setProperty ("solo",!row.solo);
                 }
@@ -1627,6 +1686,12 @@ void Ctrl49SurfaceBroker::paintPads()
     }
     const auto deskLight = [&] (size_t slot)
     {
+        if (const auto* p = performance.findPart (deskChannel); p && page == layout.meters)
+        {
+            const auto& s = p->channelStrip;
+            const bool on[] {s.highPass,s.gate,s.equalizer,s.compressor,service.getRackHost().listenedStrip()==deskChannel};
+            return slot < 5 ? (on[slot] ? 0x36c9ed : 0x092431) : slot == 7 ? 0x404040 : 0;
+        }
         if (slot >= deskRows.size()) return 0;
         const auto& row = deskRows[slot];
         if (deskPadMode == 2) return row.id == service.getRackHost().listenedStrip() ? 0x35cdff : 0x091823;
@@ -1747,6 +1812,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     }
     if (reducer.page() != layout.practice) practiceReturnPage = reducer.page();
 
+    if (reducer.page() != layout.meters || !performance.findPart (deskChannel)) deskChannel.clear();
     if (reducer.page() != layout.meters || chooserGroup >= 0 || !toHardware) deskTargets = {};
     const auto pickupRack = reducer.page()==layout.eq && performance.masterEq.graphic && chooserGroup<0 && toHardware
         ? performance.performanceId + "/" + juce::String(performance.masterEq.bandCount) + "/" + juce::String(performance.masterEq.bank) : juce::String();
@@ -1996,6 +2062,35 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         view.tempo = service.surfaceTransport().tempo;
         stage = buildLivePayload (view);
         stageCall = "set_live";
+    }
+    else if (reducer.page() == layout.meters && deskChannel.isNotEmpty())
+    {
+        const auto& part = *performance.findPart (deskChannel);
+        const auto& strip = part.channelStrip;
+        ChannelView view;
+        view.name = (part.inputConnection.isNotEmpty() ? part.inputConnection : "Input " + juce::String (part.audioReturnChannel+1)).toStdString();
+        juce::StringArray inserts;
+        for (const auto& fx : part.effects) inserts.add (fx.pluginName + (fx.bypassed ? " (bypass)" : ""));
+        view.inserts = inserts.joinIntoString (" > ").toStdString();
+        view.enabled = (strip.highPass ? 1 : 0) | (strip.gate ? 2 : 0) | (strip.equalizer ? 4 : 0)
+                     | (strip.compressor ? 8 : 0) | (service.getRackHost().listenedStrip() == deskChannel ? 16 : 0);
+        view.selected = channelEncoder;
+        const auto field = [&] (size_t i,float value,float lo,float hi,const char* unit)
+        {
+            view.values[i] = (juce::String(value,1) + unit).toStdString();
+            view.positions[i] = juce::roundToInt ((value-lo)*100/(hi-lo));
+        };
+        field (0,part.inputTrimDb,-24,24," dB");
+        field (1,strip.gateDb,-90,0," dB");
+        for (size_t b=0;b<4;++b)
+        {
+            field (2+b,strip.gain[b],-18,18," dB");
+            view.frequencies[b] = juce::roundToInt (strip.hz[b]);
+        }
+        field (6,strip.thresholdDb,-60,0," dB");
+        field (7,strip.ratio,1,20,":1");
+        stage = buildChannelPayload (view);
+        stageCall = "set_channel";
     }
     else if (reducer.page() == layout.meters)
     {

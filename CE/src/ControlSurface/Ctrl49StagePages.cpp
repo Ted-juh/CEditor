@@ -311,6 +311,24 @@ int metersFirstPart (int parts, int first)
     return std::clamp (first, 0, std::max (0, parts - kMetersStrips));
 }
 
+Bytes buildChannelPayload (const ChannelView& view)
+{
+    Bytes out {byte (view.enabled), byte (view.selected,0,7)};
+    appendString (out,view.name,36);
+    appendString (out,view.inserts,64,true);
+    for (size_t i = 0; i < view.values.size(); ++i)
+    {
+        out.push_back (byte (view.positions[i],0,100));
+        appendString (out,view.values[i],18);
+    }
+    for (int hz : view.frequencies)
+    {
+        out.push_back (byte (hz & 255));
+        out.push_back (byte (hz >> 8));
+    }
+    return out;
+}
+
 Bytes buildMetersPayload (const MetersView& view)
 {
     const int count = (int) view.parts.size();

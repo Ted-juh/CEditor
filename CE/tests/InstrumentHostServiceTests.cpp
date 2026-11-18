@@ -5154,6 +5154,26 @@ void testCtrl49GraphicEQ()
     check (near (desk.returns.getLast().level,1.5f) && near (desk.masterLevel,0.66f),
            "the monitor return and dedicated master fader remain independent");
 
+    h.cmd ("addLiveInput");
+    const auto inputId = desk.parts.getLast().partId;
+    for (int i=0;i<5;++i) push (juce::MidiMessage::noteOn (1,0x2e,(juce::uint8)127));
+    const auto key = [&] (int cc, int value) { keyboard.feed(0xb0,cc,value); tick(); };
+    key(45,127); key(1,100); key(1,0);
+    const auto& input = *desk.findPart(inputId);
+    key(11,2); key(12,1); key(13,3); key(17,2); key(18,5);
+    check (near(input.inputTrimDb,1) && near(input.channelStrip.gateDb,-49)
+           && near(input.channelStrip.gain[0],1.5f) && near(input.channelStrip.thresholdDb,-16)
+           && near(input.channelStrip.ratio,4.5f), "CHANNEL encoders reach trim, gate, band gain and compressor");
+    const float startHz = input.channelStrip.hz[0];
+    key(58,127); key(13,2); key(58,0);
+    check (input.channelStrip.hz[0]>startHz && near(input.channelStrip.gain[0],1.5f),
+           "shifted band movement changes frequency independently of gain");
+    key(3,100); key(3,0);
+    fader(1,0.5f); fader(1,0.7f);
+    check (input.channelStrip.equalizer && near(input.volume,1.4f),"CHANNEL toggles EQ and keeps the physical fader on its input");
+    key(8,100); key(8,0); key(11,1);
+    check (near(input.pan,.02f) && near(input.inputTrimDb,1),"Back to desk restores the pan encoder");
+
 }
 
 void testCtrl49GroupNavigation()

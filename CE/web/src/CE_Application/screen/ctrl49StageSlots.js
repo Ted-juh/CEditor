@@ -1,6 +1,6 @@
 import { graphicBands } from './graphicEq.js';
 import { readLayersPayload, readSoundcheckPayload, readDiscoverPayload, readCuePayload, readChangesPayload,
-  readMetersPayload, readLivePayload, readRackStateExtension, ARP_MODE_NAMES } from './ctrl49Payloads.js';
+  readChannelPayload, readMetersPayload, readLivePayload, readRackStateExtension, ARP_MODE_NAMES } from './ctrl49Payloads.js';
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1);
 export function stageSlots({ pageKind, call, payload, labels = [], values = [] }) {
@@ -75,6 +75,9 @@ export function stageSlots({ pageKind, call, payload, labels = [], values = [] }
         { label: 'Mode', text: view.arpOn ? (ARP_MODE_NAMES[view.mode] ?? '?') : 'Off', unused: off },
       ];
     }
+    if (call === 'set_channel') return readChannelPayload(payload).slots.map(s=>({
+      label:s.label, text:s.hz ? s.text + ' · '+s.hz+' Hz' : s.text
+    }));
     if (pageKind === 'meters') {
       const view = readMetersPayload(payload);
       return Array.from({length:8}, (_, i) => {
