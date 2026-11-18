@@ -195,6 +195,36 @@ try {
   await params.getByRole('button', { name: /Filter/ }).click().catch(() => {});
   const cutoff = params.getByRole('slider', { name: 'Cutoff' });
   await cutoff.waitFor();
+  const wheel = params.getByRole('button', { name: 'Mod wheel', exact: true });
+  async function dragSource(source, target) {
+    await source.scrollIntoViewIfNeeded();
+    await target.scrollIntoViewIfNeeded();
+    const from = await source.boundingBox();
+    const to = await target.boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2, {steps: 3});
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {steps: 12});
+    await page.mouse.move(to.x + to.width / 2 + 2, to.y + to.height / 2);
+    await page.mouse.up();
+  }
+  await dragSource(wheel, cutoff);
+  const depth = params.getByRole('button', { name: 'Depth MW on Cutoff' });
+  await depth.waitFor();
+  assert.match(await depth.innerText(), /25%/);
+  await dragSource(params.getByRole('button', { name: 'Velocity', exact: true }), cutoff);
+  const velocityDepth = params.getByRole('button', { name: 'Depth VEL on Cutoff' });
+  await velocityDepth.waitFor();
+  const ring = await depth.boundingBox();
+  await page.mouse.move(ring.x + 4, ring.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(ring.x + 4, ring.y + 64, {steps: 4});
+  await page.mouse.up();
+  assert.ok((await state()).rack.modulationRoutes.some(r => r.sourceType === 'modWheel' && r.amount < 0));
+  await depth.dblclick();
+  await depth.waitFor({state: 'detached'});
+  await velocityDepth.dblclick();
+  await velocityDepth.waitFor({state: 'detached'});
   const cbox = await cutoff.boundingBox();
   await page.mouse.move(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2);
   await page.mouse.down();

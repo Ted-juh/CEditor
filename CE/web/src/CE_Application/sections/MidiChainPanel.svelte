@@ -323,7 +323,7 @@
       {#if openSlotId === slot.slotId}
         <div class="slot-body">
           {#if slot.type !== 'articulation'}
-            <ModuleBar {slot} presets={$hostState.modulePresets.filter((p) => p.type === slot.type)}
+            <ModuleBar {slot} partId={part.partId} presets={$hostState.modulePresets.filter((p) => p.type === slot.type)}
                        set={(fields) => set(slot, fields)}
                        onsave={(name, settings) => saveModulePreset(slot.type, name, settings)}
                        onremove={(name) => removeModulePreset(slot.type, name)} />

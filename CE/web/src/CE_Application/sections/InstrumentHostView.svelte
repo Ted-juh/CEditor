@@ -1,4 +1,6 @@
 <script>
+  import ModulationSources from './ModulationSources.svelte';
+  import ModulationTarget from './ModulationTarget.svelte';
   import MasterEq from './MasterEq.svelte';
   import HostConfirmButton from './HostConfirmButton.svelte';
   import HostPickupIndicator from './HostPickupIndicator.svelte';
@@ -2156,12 +2158,17 @@
             <button type="button" disabled={!focusedPart.hasInstrument} onclick={() => toggleEditor(focusedPart)}>Plug-in editor</button>
             <button type="button" onclick={() => { paramTargetId = focusedPart.partId; dockTab = 'params'; }}>Parameters</button>
           {:else}
+            <ModulationSources />
+            <ModulationTarget targetId={focusedPart.partId} parameterId="@gain" label="Level">
             <label>Level <input type="range" min="0" max="2" step="0.01" value={focusedPart.volume}
               oninput={e => setPartMixer(focusedPart.partId,{volume:Number(e.currentTarget.value)})} /></label>
+            </ModulationTarget>
             {#each $hostState.rack.returns as ret (ret.returnId)}
+              <ModulationTarget targetId={focusedPart.partId} parameterId={'@send:' + ret.returnId} label={ret.name}>
               <label>{ret.name} <input type="range" min="0" max="1" step="0.01"
                 value={focusedPart.sends.find(send => send.returnId === ret.returnId)?.level ?? 0}
                 oninput={e => setSendLevel(focusedPart.partId,ret.returnId,Number(e.currentTarget.value))} /></label>
+              </ModulationTarget>
             {/each}
           {/if}
         {/if}
@@ -2432,6 +2439,7 @@
                       title="Show native IDs and indices"
                       onclick={() => (paramDiagnostics = !paramDiagnostics)}>ID</button>
             </div>
+            <ModulationSources />
             {#each $hostParameters.warnings as warning (warning)}
               <div class="param-warning">{warning}</div>
             {/each}
@@ -2446,6 +2454,7 @@
                 <!-- Draggable onto the controller drawing in the Surface tab: assigning
                      hardware is spatial work, and "this knob" is a position rather than a row
                      in a list. The row keeps working exactly as it did for everything else. -->
+                <ModulationTarget targetId={paramTargetId} parameterId={parameter.id} label={parameter.name} enabled={parameter.automatable}>
                 <div class="param-row" class:assigned={assignedIds.has(parameter.id)}
                      role="group" aria-label={`${parameter.name} parameter`}
                      draggable="true"
@@ -2541,6 +2550,7 @@
                           onclick={() => toggleParameterFavourite(paramTargetId, parameter.id)}
                           >{$hostParameters.favourites.includes(parameter.id) ? '★' : '☆'}</button>
                 </div>
+                </ModulationTarget>
                 {#if paramDiagnostics}
                   <div class="param-diag">{parameter.id} · index {parameter.index}{parameter.automatable ? '' : ' · not automatable'}{parameter.meta ? ' · meta' : ''}</div>
                 {/if}

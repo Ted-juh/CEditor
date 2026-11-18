@@ -10,11 +10,13 @@
    * rack), an A/B switch to compare two versions while playing, and for Strum, Humanize, Echo and
    * Chance an Amount that scales the effect, which a control-page knob can ride.
    */
+  import ModulationTarget from '../ModulationTarget.svelte';
+  import ModulationSources from '../ModulationSources.svelte';
   import ScrubValue from '../../components/controls/ScrubValue.svelte';
   import Segmented from '../../components/controls/Segmented.svelte';
   import HostConfirmButton from '../HostConfirmButton.svelte';
 
-  let { slot, presets = [], set, onsave = () => {}, onremove = () => {} } = $props();
+  let { slot, partId, presets = [], set, onsave = () => {}, onremove = () => {} } = $props();
 
   const NOTE_MODULES = ['echo', 'strum', 'humanize', 'chance', 'length', 'latch', 'mpe', 'articulation'];
   const AMOUNT = ['strum', 'humanize', 'echo', 'chance'];
@@ -67,12 +69,15 @@
   <Segmented options={[{ value: 'A', label: 'A', title: 'Version A' }, { value: 'B', label: 'B', title: 'Version B: starts as a copy of A' }]}
              value={side} label="Compare A and B" testid="module-ab" onchange={flip} />
   {#if AMOUNT.includes(slot.type)}
+    <ModulationSources />
+    <ModulationTarget targetId={partId} parameterId={'@amount:' + slot.slotId} label="Module amount">
     <span class="amount">
       <span class="lbl">Amount</span>
       <ScrubValue value={Math.round(slot.amount * 100)} min={0} max={100} step={5} unit="%" label="Module amount"
                   testid="module-amount" title="How much of its effect this module applies. A control-page knob can ride it."
                   onchange={(v) => set({ amount: v / 100 })} />
     </span>
+    </ModulationTarget>
   {/if}
 </div>
 

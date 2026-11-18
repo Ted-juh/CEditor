@@ -1,4 +1,6 @@
 <script>
+  import ModulationSources from './ModulationSources.svelte';
+  import ModulationTarget from './ModulationTarget.svelte';
   import HostConfirmButton from './HostConfirmButton.svelte';
   import { onMount } from 'svelte';
   /**
@@ -80,11 +82,13 @@
 
 {#snippet levelControl(id, label, accessibleLabel, value, change)}
   <div class="level-control">
+    <ModulationTarget targetId={id} parameterId="@gain" label={accessibleLabel} enabled={parts.some(part => part.partId === id)}>
     <div class="fader-slot">
       <input class="fader" aria-orientation="vertical" type="range" min="0" max="2" step="0.01" {value}
       aria-label={accessibleLabel} ondblclick={() => change(1)}
         oninput={(e) => change(Number(e.currentTarget.value))} />
     </div>
+    </ModulationTarget>
     <HostStereoMeter {id} {label} reading={$hostMeters.channels[id]} />
   </div>
   <span class="db">Gain {db(value)} dB</span>
@@ -99,6 +103,7 @@
   <div class="mixer-heading"><h2>Mixer</h2><span>OUTPUT · dBFS</span>
     <button type="button" class="ghost" data-testid="mixer-clear-peaks" onclick={() => resetHostMeterPeaks()}>Clear peaks</button>
   </div>
+  <ModulationSources />
   <div class="strips">
     {#each parts as part, index (part.partId)}
       <div class="strip" use:attachInsert={part.partId} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === part.partId} class:focused={part.partId === $hostState.rack.focusedPartId}
@@ -118,11 +123,13 @@
             reading={$hostMeters.channels['@input:' + part.partId]} />
         {/if}
         <div class="strip-upper">
+        <ModulationTarget targetId={part.partId} parameterId="@pan" label="Pan">
         <span class="pan">
           <Knob value={part.pan} min={-1} max={1} reset={0} size={34} label={`Pan — ${stripTitle(part)}`}
                 format={panText} testid="mixer-pan" onchange={(v) => setPartMixer(part.partId, { pan: v })} />
           <small>{panText(part.pan)}</small>
         </span>
+        </ModulationTarget>
         {#if returns.length > 0}
           <!-- One send row per RETURN, whether the part sends there yet or not: moving a
                silent row's slider creates the send natively (setSendLevel is create-or-
@@ -130,6 +137,7 @@
           <div class="sends">
             {#each returns as chain (chain.returnId)}
               {@const pre = !!part.sends.find(s => s.returnId === chain.returnId)?.preFader}
+              <ModulationTarget targetId={part.partId} parameterId={'@send:' + chain.returnId} label={chain.name}>
               <span class="send" title={`Send to ${chain.name}`}>
                 <Knob value={part.sends.find((s) => s.returnId === chain.returnId)?.level ?? 0} min={0} max={2} reset={0}
                       size={26} label={`Send to ${chain.name} — ${stripTitle(part)}`} testid="mixer-send"
@@ -138,6 +146,7 @@
                 <button type="button" aria-label={'Pre-fader send to '+chain.name} aria-pressed={pre}
                   onclick={()=>setPreFaderSend(part.partId,chain.returnId,!pre)}>{pre?'Pre':'Post'}</button>
               </span>
+              </ModulationTarget>
             {/each}
           </div>
         {/if}
