@@ -4925,6 +4925,7 @@ export function normalizeHostState(payload) {
         returnId: String(r?.returnId ?? ''),
         name: String(r?.name ?? ''),
         level: Number(r?.level ?? 1),
+        outputPair: Number(r?.outputPair ?? 0),
         effects: (Array.isArray(r?.effects) ? r.effects : []).map(normalizeEffectSlot),
       })),
       macros: (Array.isArray(rack.macros) ? rack.macros : []).map((m) => ({
@@ -5200,6 +5201,7 @@ export function normalizeHostState(payload) {
         sends: (Array.isArray(part?.sends) ? part.sends : []).map((s) => ({
           returnId: String(s?.returnId ?? ''),
           level: Number(s?.level ?? 0),
+          preFader: !!s?.preFader,
         })),
         extraOuts: (Array.isArray(part?.extraOuts) ? part.extraOuts : []).map((o) => ({
           pairIndex: Number(o?.pairIndex ?? 1),
@@ -6459,6 +6461,19 @@ function applyMockEdit(state, payload) {
   if (cmd === 'renameReturn') {
     const ret = next.rack.returns.find((r) => r.returnId === payload.returnId);
     if (ret) ret.name = String(payload.name ?? ret.name);
+    return next;
+  }
+  if (cmd === 'setReturnOutput') {
+    const chain = next.rack.returns.find(r => r.returnId === payload.returnId);
+    if (chain) chain.outputPair = payload.pair;
+    return next;
+  }
+  if (cmd === 'setPreFaderSend') {
+    const target = part(payload.partId);
+    if (!target) return next;
+    const send = target.sends.find(s => s.returnId === payload.returnId);
+    if (send) send.preFader = payload.pre;
+    else target.sends.push({returnId:payload.returnId,level:0,preFader:payload.pre});
     return next;
   }
   if (cmd === 'setReturnLevel') {
@@ -10045,6 +10060,8 @@ export const openEffectEditor = (effectId) => send({ cmd: 'openEffectEditor', ef
 export const addReturn = (name) => send(name ? { cmd: 'addReturn', name } : { cmd: 'addReturn' });
 export const removeReturn = (returnId) => send({ cmd: 'removeReturn', returnId });
 export const renameReturn = (returnId, name) => send({ cmd: 'renameReturn', returnId, name });
+export const setReturnOutput = (returnId, pair) => send({cmd:'setReturnOutput', returnId, pair});
+export const setPreFaderSend = (partId, returnId, pre) => send({cmd:'setPreFaderSend', partId, returnId, pre});
 export const setReturnLevel = (returnId, level) => send({ cmd: 'setReturnLevel', returnId, level });
 export const addBus = (name) => send(name ? { cmd: 'addBus', name } : { cmd: 'addBus' });
 export const removeBus = (busId) => send({ cmd: 'removeBus', busId });

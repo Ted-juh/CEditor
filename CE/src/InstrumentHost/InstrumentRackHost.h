@@ -143,6 +143,8 @@ public:
         into it, and heals the wiring. */
     bool removeReturn (const juce::String& returnId);
     bool renameReturn (const juce::String& returnId, const juce::String& name);
+    bool setReturnOutput (const juce::String& returnId, int pair);
+    bool setPreFaderSend (const juce::String& partId, const juce::String& returnId, bool pre);
     bool setReturnLevel (const juce::String& returnId, float level);
 
     // -- group buses (Stage 8) ----------------------------------------------------------
@@ -443,7 +445,7 @@ private:
     struct LivePart
     {
         juce::AudioProcessorGraph::Node::Ptr filterNode;
-        juce::AudioProcessorGraph::Node::Ptr gainNode;
+        juce::AudioProcessorGraph::Node::Ptr gainNode, preFaderNode;
         juce::AudioProcessorGraph::Node::Ptr instrumentNode;   // may be null
         juce::AudioProcessorGraph::Node::Ptr midiSendNode;     // hardware parts only
         juce::AudioProcessorGraph::Node::Ptr inputTrimNode;

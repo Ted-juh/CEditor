@@ -674,7 +674,8 @@ juce::var Performance::toVar() const
             for (const auto& send : part.sends)
             {
                 auto* s = new juce::DynamicObject();
-                s->setProperty ("returnId", send.returnId);
+                s->setProperty ("preFader", send.preFader);
+            s->setProperty ("returnId", send.returnId);
                 s->setProperty ("level",    send.level);
                 sendVars.add (juce::var (s));
             }
@@ -977,6 +978,7 @@ juce::var Performance::toVar() const
         r->setProperty ("returnId", chain.returnId);
         r->setProperty ("name",     chain.name);
         r->setProperty ("level",    chain.level);
+        r->setProperty ("outputPair", chain.outputPair);
         r->setProperty ("effects",  effectsToVar (chain.effects));
         returnVars.add (juce::var (r));
     }
@@ -1432,6 +1434,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             seenReturnIds.add (chain.returnId);
 
             chain.name  = r.getProperty ("name", {}).toString();
+            chain.outputPair = intOf (r, "outputPair", 0, 0, 7);
             chain.level = floatOf (r, "level", 1.0f, 0.0f, 2.0f);
             if (! effectsFromVar (r.getProperty ("effects", {}), chain.effects, seenEffectIds))
                 return false;
@@ -1484,6 +1487,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             {
                 PartSend send;
                 send.returnId = s.getProperty ("returnId", {}).toString();
+                send.preFader = (bool) s.getProperty ("preFader", false);
                 send.level    = floatOf (s, "level", 0.0f, 0.0f, 2.0f);
 
                 bool duplicate = false;

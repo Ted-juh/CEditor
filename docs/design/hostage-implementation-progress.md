@@ -11,7 +11,7 @@ Working baseline: Ubuntu preview 46, Git revision `37e60168`. Build and test thr
 | 5 | Palette, learn-by-moving workflows and sound discovery | Initial Ctrl+K palette integrated |
 | 6 | Skins, custom pages and command sequences | Appearance drawer, program and Stage selectors and shared controller palettes implemented; full theme coverage and authoring remain |
 | 7 | Audio/MIDI configuration, monitoring and recovery | Device setup, MIDI preference restore and measured cable round trip implemented |
-| 8 | Live input parts, output routing and effects | Mono/stereo input parts, trim, pre-trim meters, mute on load, insert MIDI source and failure policy implemented |
+| 8 | Live input parts, output routing and effects | Mono/stereo input parts, trim, pre-trim meters, mute on load, insert MIDI source, failure policy, temporary Solo, pre/post sends and auxiliary monitor-return routing implemented |
 | 9 | Shows, backing files, rehearsal and practice | Practice reader, track assignment, trainer and CTRL49 page implemented. Show and backing-file work remains. |
 | 10 | Hardware panels, remote control and synchronisation | Pending |
 | 11 | Platform releases, later mixing desk and integration | Pending |
@@ -38,3 +38,5 @@ The native tests confirm that a split returns the original zones in one Undo, th
 The audio graph tests exercise live mono and stereo inputs at known signal levels, pre-trim metering while muted, insert processing, Stage Lock emergency mute and muted recall. The loopback detector measures simulated cable returns with delays of 7, 64 and 1,733 samples and rejects unrelated transients. The latency of a physical interface is still unmeasured. The VST3 wrapper now declares an optional mono/stereo input. DAW host routing still needs a plug-in integration check.
 
 Practice imports MIDI and both plain and compressed MusicXML. Native fixtures cover chord timing, staff assignments, repeats, fingering, MIDI tempo, wait-mode accompaniment, stop, scoring and saved song settings. The real Chromium workspace opens Practice and displays the playable keyboard and track roles. A four-channel graph test confirms that the count-in is silent on both main channels and reaches the chosen auxiliary stereo pair. No physical click-output check or comparison with notation-vendor exports has been run. The full service run during Practice development reported 23 failures, all reproduced on the preview 46 baseline.
+
+The four-output graph test confirms that a pre-fader monitor remains audible when the PA part fader is down, mute closes that send and a post-fader send follows the fader. Older shows reopen with Solo cleared. The Stage banner clears all solos in one operation. The rack graph, rack model, Chromium Stage and Build checks pass.

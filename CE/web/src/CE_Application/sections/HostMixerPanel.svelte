@@ -12,7 +12,7 @@
    * else, because two representations of one fader is how mixes drift.
    */
   import {
-    hostAudioDevices, hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setReturnLevel,
+    hostAudioDevices, hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setReturnLevel, setPreFaderSend, setReturnOutput,
     setMasterLevel, setPartOutputPair,
     addBus, removeBus, renameBus, setBusLevel, setBusDestination, setPartDestination,
     busDestinationWouldLoop,
@@ -126,11 +126,14 @@
                update), which is exactly how a desk's aux knobs behave at zero. -->
           <div class="sends">
             {#each returns as chain (chain.returnId)}
+              {@const pre = !!part.sends.find(s => s.returnId === chain.returnId)?.preFader}
               <span class="send" title={`Send to ${chain.name}`}>
                 <Knob value={part.sends.find((s) => s.returnId === chain.returnId)?.level ?? 0} min={0} max={2} reset={0}
                       size={26} label={`Send to ${chain.name} — ${stripTitle(part)}`} testid="mixer-send"
                       format={(v) => `${db(v)} dB`} onchange={(v) => setSendLevel(part.partId, chain.returnId, v)} />
                 <span>{chain.name.slice(0, 6)}</span>
+                <button type="button" aria-label={'Pre-fader send to '+chain.name} aria-pressed={pre}
+                  onclick={()=>setPreFaderSend(part.partId,chain.returnId,!pre)}>{pre?'Pre':'Post'}</button>
               </span>
             {/each}
           </div>
@@ -205,7 +208,18 @@
         <span class="strip-name" title={`Return — ${chain.name}`}>{chain.name}</span>
         <span class="strip-kind">return{chain.effects.length ? ` · ${chain.effects.length} fx` : ''}</span>
         </div>
-        <div class="strip-upper"></div>
+        <div class="strip-upper">
+          {#if outputPairs > 1 || chain.outputPair > 0}
+            <select aria-label={'Output for '+chain.name} value={chain.outputPair || 0}
+              onchange={e=>setReturnOutput(chain.returnId,Number(e.currentTarget.value))}>
+              <option value={0}>Main</option>
+              {#each Array.from({length:outputPairs-1},(_,i)=>i+1) as pair}
+                <option value={pair}>Out {pair*2+1}/{pair*2+2}</option>
+              {/each}
+              {#if chain.outputPair >= outputPairs}<option value={chain.outputPair}>Output unavailable</option>{/if}
+            </select>
+          {/if}
+        </div>
         {@render levelControl(chain.returnId, `Return · ${chain.name}`, `Return level — ${chain.name}`, chain.level,
           (level) => setReturnLevel(chain.returnId, level))}
       </div>

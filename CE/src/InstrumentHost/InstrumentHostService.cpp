@@ -4371,6 +4371,18 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "setReturnOutput" || cmd == "setPreFaderSend")
+    {
+        if (! requireFeature (licensing::Feature::advancedRouting)) return;
+        const auto id = payload["returnId"].toString();
+        const bool ok = cmd == "setReturnOutput" ? rack.setReturnOutput (id, (int) payload["pair"])
+            : rack.setPreFaderSend (payload["partId"].toString(), id, (bool) payload["pre"]);
+        if (! ok) emitError ("Unknown part, return or output pair.");
+        else schedulePerformanceSave();
+        emitState();
+        return;
+    }
+
     if (cmd == "setReturnLevel")
     {
         if (! rack.setReturnLevel (payload.getProperty ("returnId", {}).toString(),
@@ -20051,6 +20063,7 @@ juce::var InstrumentHostService::buildStatePayload()
         for (const auto& send : part.sends)
         {
             auto* s = new juce::DynamicObject();
+            s->setProperty ("preFader", send.preFader);
             s->setProperty ("returnId", send.returnId);
             s->setProperty ("level",    modulationBaseFor (part.partId,
                                                              "@send:" + send.returnId,
@@ -20450,6 +20463,7 @@ juce::var InstrumentHostService::buildStatePayload()
         r->setProperty ("returnId", chain.returnId);
         r->setProperty ("name",     chain.name);
         r->setProperty ("level",    chain.level);
+        r->setProperty ("outputPair", chain.outputPair);
         r->setProperty ("effects",  effectsProjection (chain.effects));
         returns.add (juce::var (r));
     }

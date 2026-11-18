@@ -1201,6 +1201,29 @@ int main()
         host.clearSolos();
         check (! host.getPerformance().findPart (part)->solo, "Stage can clear every solo in one action");
     }
+    {
+        Rig rig;
+        rig.host.setOutputPairs (2);
+        rig.host.prepare (48000,64);
+        rig.buffer.setSize (4,64);
+        auto part = rig.host.addPart();
+        rig.load (part);
+        auto monitor = rig.host.addReturn ("In-ears");
+        rig.host.setReturnOutput (monitor,1);
+        rig.host.setSendLevel (part,monitor,1.0f);
+        rig.host.setPreFaderSend (part,monitor,true);
+        rig.host.setVolume (part,0.0f);
+        rig.noteOn (1,60);
+        rig.settle();
+        check (near (rig.level(),0.0f) && near (rig.level(2),0.25f), "Pre-fader monitor keeps sounding with the PA fader down");
+        rig.host.setMute (part,true);
+        rig.settle();
+        check (near (rig.level(2),0.0f), "Mute still closes the pre-fader monitor send");
+        rig.host.setMute (part,false);
+        rig.host.setPreFaderSend (part,monitor,false);
+        rig.settle();
+        check (near (rig.level(2),0.0f), "Post-fader monitor follows the PA fader");
+    }
     testPartShortcutBanks();
     testMasterEq();
     testLayeringAndMixing();

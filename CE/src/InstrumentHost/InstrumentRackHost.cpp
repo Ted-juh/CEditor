@@ -1138,6 +1138,31 @@ bool InstrumentRackHost::renameReturn (const juce::String& returnId, const juce:
     return false;
 }
 
+bool InstrumentRackHost::setReturnOutput (const juce::String& id, int pair)
+{
+    auto* chain = model.findReturn (id);
+    if (! chain || pair < 0 || pair >= model.outputPairs) return false;
+    chain->outputPair = pair;
+    rewireAudio();
+    return true;
+}
+
+bool InstrumentRackHost::setPreFaderSend (const juce::String& partId, const juce::String& id, bool pre)
+{
+    auto* part = model.findPart (partId);
+    if (! part || ! model.findReturn (id)) return false;
+    for (auto& send : part->sends)
+        if (send.returnId == id)
+        {
+            send.preFader = pre;
+            rewireAudio();
+            return true;
+        }
+    part->sends.add ({ id, 0.0f, pre });
+    rewireAudio();
+    return true;
+}
+
 bool InstrumentRackHost::setReturnLevel (const juce::String& returnId, float level)
 {
     auto* chain = model.findReturn (returnId);
@@ -1770,6 +1795,7 @@ bool InstrumentRackHost::removePart (const juce::String& partId)
 
     destroyAuxNodes (*lp);
     graph.removeNode (lp->filterNode->nodeID);
+    graph.removeNode (lp->preFaderNode->nodeID);
     graph.removeNode (lp->gainNode->nodeID);
 
     live.erase (partId);
@@ -2045,6 +2071,7 @@ juce::Array<InstrumentRackHost::UnresolvedPart> InstrumentRackHost::loadModel (P
         }
         destroyAuxNodes (lp);
         graph.removeNode (lp.filterNode->nodeID);
+        graph.removeNode (lp.preFaderNode->nodeID);
         graph.removeNode (lp.gainNode->nodeID);
     }
     live.clear();
@@ -2125,6 +2152,7 @@ void InstrumentRackHost::createLiveNodes (const RackPart& part)
 
     auto gain = std::make_unique<GainPanProcessor> (true);
     lp.gain = gain.get();
+    lp.preFaderNode = graph.addNode (std::make_unique<GainPanProcessor>());
     lp.gainNode = graph.addNode (std::move (gain));
 
     // Live MIDI reaches a part through the engine node, never around it: one path in means
@@ -2437,7 +2465,10 @@ void InstrumentRackHost::rewireAudio()
             connectAudio (fx[i], fx[i + 1]);
         if (! fx.isEmpty())
             connectAudio (fx.getLast(), levelNode);
-        connectAudio (levelNode, masterSink);
+        if (chain.outputPair == 0)
+            connectAudio (levelNode, masterSink);
+        else if (chain.outputPair < model.outputPairs)
+            connectAudioToOutputPair (levelNode, chain.outputPair);
     }
 
     // Per part: the audio source is the loaded instrument (software) or the configured
@@ -2500,7 +2531,7 @@ void InstrumentRackHost::rewireAudio()
                     graph.addConnection ({ { source->filterNode->nodeID, midiChannel }, { insert->nodeID, midiChannel } },
                                          juce::AudioProcessorGraph::UpdateKind::none);
 
-        auto* chainHead = inserts.isEmpty() ? lp.gainNode.get() : inserts.getFirst();
+        auto* chainHead = inserts.isEmpty() ? lp.preFaderNode.get() : inserts.getFirst();
 
         // The preview joins here, where the instrument would: through this part's inserts, its
         // fader and its sends. A part with no instrument yet is the ordinary case — you are
@@ -2533,7 +2564,8 @@ void InstrumentRackHost::rewireAudio()
             for (int i = 0; i + 1 < inserts.size(); ++i)
                 connectAudio (inserts[i], inserts[i + 1]);
             if (! inserts.isEmpty())
-                connectAudio (inserts.getLast(), lp.gainNode.get());
+                connectAudio (inserts.getLast(), lp.preFaderNode.get());
+            connectAudio (lp.preFaderNode.get(), lp.gainNode.get());
         }
 
         // Pair 0 is the master path; any other pair leaves straight through the output node,
@@ -2561,7 +2593,7 @@ void InstrumentRackHost::rewireAudio()
                 if (const auto headIt = returnHeads.find (send.returnId);
                     headIt != returnHeads.end())
                 {
-                    connectAudio (lp.gainNode.get(), nodeIt->second.get());
+                    connectAudio (send.preFader ? lp.preFaderNode.get() : lp.gainNode.get(), nodeIt->second.get());
                     connectAudio (nodeIt->second.get(), headIt->second);
                 }
 
@@ -2618,6 +2650,7 @@ void InstrumentRackHost::applyMixerState()
         {
             const bool audible = part.enabled && ! part.mute && (! anySolo || part.solo);
             lp->gain->setVolumePan (part.volume, part.pan, audible);
+            static_cast<GainPanProcessor*> (lp->preFaderNode->getProcessor())->setVolumePan (1.0f, 0.0f, audible);
         }
     }
 }
