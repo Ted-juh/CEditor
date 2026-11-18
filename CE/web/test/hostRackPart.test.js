@@ -23,14 +23,14 @@ test('rack parts separate identity, live controls and secondary actions', () => 
   assert.doesNotMatch(source, /part-action-menu/);
   const strip = source.match(/<div class="part-actions"[\s\S]*?\n {12}<\/div>/)?.[0] ?? '';
   assert.ok(strip, 'the action strip is in the part head');
-  for (const id of ['part-move-up', 'part-move-down', 'part-open-editor', 'part-float-editor',
+  for (const id of ['part-reorder', 'part-open-editor', 'part-float-editor',
                     'part-unload', 'part-remove']) {
     assert.match(strip, new RegExp(`data-testid="${id}"`), id);
   }
   // Every word the menu carried is still there for the tooltip and the screen reader.
   assert.match(strip, /title="Show the plug-in's own interface in the native pane"/);
   assert.match(strip, /own window/);
-  assert.match(strip, /aria-label=\{`Move \$\{partTitle\(part\)\} up`\}/);
+  assert.match(strip, /Drag to reorder · Alt \+ Up or Down/);
   // The two destructive ones keep click-again-to-confirm through the same guard the menu
   // used; with no words to change, the button says so in its tooltip and turns red.
   assert.match(strip, /guardedAction\(`unload:\$\{part\.partId\}`/);

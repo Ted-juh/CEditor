@@ -1,6 +1,6 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import { hostState, hostLibrary, undoHostEdit, redoHostEdit, hostPanic, transportPlay, transportStop,
+  import { hostState, hostPaletteSounds, requestPaletteSounds, undoHostEdit, redoHostEdit, hostPanic, transportPlay, transportStop,
     addRackPart, focusRackPart, setTempo, setPartMidiRules, loadInstrument, loadLibraryRecord, setlistGo } from '../stores/instrumentHost.js';
   import { paletteResults } from '../utils/hostCommandPalette.js';
   import { readStoredJson, writeStoredJson } from '../utils/localStorageState.js';
@@ -12,7 +12,15 @@
   let active = $state(0);
   const stored = readStoredJson('hostage.palette.recent', []);
   const recent = Array.isArray(stored) ? stored : [];
-  let results = $derived(paletteResults(query, $hostState, $hostLibrary.records, recent));
+  let soundQuery = $derived(query.trim().replace(/^load(?:\s+|$)/i, '').trim());
+  $effect(() => {
+    const search = soundQuery;
+    if (!search) return;
+    const timer = setTimeout(() => requestPaletteSounds(search), 100);
+    return () => clearTimeout(timer);
+  });
+  let results = $derived(paletteResults(query, $hostState,
+    $hostPaletteSounds.query === soundQuery ? $hostPaletteSounds.records : [], recent));
   let part = $derived($hostState.rack.parts.find(p => p.partId === $hostState.rack.focusedPartId));
   onMount(() => { dialog.showModal(); field.focus(); });
   function run(row) {

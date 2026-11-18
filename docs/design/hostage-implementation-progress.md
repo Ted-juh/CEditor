@@ -6,7 +6,7 @@ Working baseline: Ubuntu preview 46, Git revision `37e60168`. Build and test thr
 | --- | --- | --- |
 | 1 | Rack history, processor loads and editor visits | In progress |
 | 2 | Command catalogue and shared screen colours | Shared Stage Lock list integrated |
-| 3 | Rack drag/drop, multi-part editing and note diagnostics | Pending |
+| 3 | Rack drag/drop, multi-part editing and note diagnostics | Rack row drops, grip, selection, MIDI diagnoses and dock pin implemented |
 | 4 | Chain, Layers and Controller workspaces | Pending |
 | 5 | Palette, learn-by-moving workflows and sound discovery | Initial Ctrl+K palette integrated |
 | 6 | Skins, custom pages and command sequences | Pending |
@@ -25,4 +25,6 @@ Working baseline: Ubuntu preview 46, Git revision `37e60168`. Build and test thr
 
 The isolated preview 46 service-suite build reproduced 27 failures, with the same assertion messages as the initial history run. They concern existing controller navigation, page counts and gestures. The focused rack-history suite exercises history jumps, plug-in load undo/redo, changed and unchanged editor visits, asynchronous restore, Stage Lock and memory limits.
 
-The complete service suite after the instrument history changes reproduced exactly those 27 baseline failures. The palette and shared stage-permissions checks pass, including numeric limits, selected part, locked commands and setlist selection. The web bundle builds. Effect-load history, whole-library palette queries and the remaining command families still need integration.
+The complete service suite after the instrument history changes reproduced exactly those 27 baseline failures. The palette and shared stage-permissions checks pass, including numeric limits, selected part, locked commands and setlist selection. The web bundle builds. The palette queries Sounds independently of the dock. Remaining command families need integration.
+
+The full native suite including effect-preset insertion undo/redo again matched the 27 baseline assertions. The focused multi-part test verifies both zones change and are restored together. The real Chromium workspace check passes, including Ctrl+K, command recall and header widths. Rack row static checks pass except for an existing stylesheet thumb-width assertion (the stylesheet is unchanged).

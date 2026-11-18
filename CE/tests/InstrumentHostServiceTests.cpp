@@ -13862,6 +13862,12 @@ void testCataloguePresetScopeAndEffects()
     h.cmd ("loadLibraryRecord", { { "recordId", effectRecord }, { "action", "add" } });
     check (parts().size() == 1 && parts()[0].getProperty ("effects", {}).size() == 2,
            "effect add appends an insert without creating an empty instrument part");
+    h.cmd ("undoHostEdit");
+    check (parts()[0].getProperty ("effects", {}).size() == 1,
+           "undoing an effect-preset insertion removes just the new insert");
+    h.cmd ("redoHostEdit");
+    check (parts()[0].getProperty ("effects", {}).size() == 2,
+           "redoing an effect-preset insertion restores its slot");
     h.cmd ("scanLibrary");
     check (h.emits.last ("instrumentHostLibrary")->getProperty ("records", {}).size() == 8,
            "rescanning merges catalogue programs without duplicates");
@@ -13987,6 +13993,21 @@ void testSavedLibraryAndLoadResults()
 void testBuildEditHistory()
 {
     std::cout << "\nBuild edit history" << std::endl;
+    {
+        const auto selectionDir = freshDataDir ("selected-part-edits");
+        Harness selection (selectionDir);
+        selection.cmd ("getState");
+        selection.cmd ("addPart");
+        selection.cmd ("addPart");
+        const auto& model = selection.service->getRackHost().getPerformance();
+        juce::Array<juce::var> ids { model.parts[0].partId, model.parts[1].partId };
+        selection.cmd ("editSelectedParts", { { "partIds", ids }, { "field", "transpose" }, { "value", 12 } });
+        check (model.parts[0].midi.transpose == 12 && model.parts[1].midi.transpose == 12,
+               "one multi-part edit changes both zones");
+        selection.cmd ("undoHostEdit");
+        check (model.parts[0].midi.transpose == 0 && model.parts[1].midi.transpose == 0,
+               "one undo restores both zones");
+    }
     const auto dir = freshDataDir ("build-edit-history");
     seedCatalog (dir);
     Harness h (dir);

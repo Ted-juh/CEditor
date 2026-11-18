@@ -1122,6 +1122,7 @@ private:
         bool newPart;
     };
     juce::String partHistorySnapshot(const juce::String& partId, bool newPart);
+    juce::String effectHistorySnapshot (const juce::String& effectId, bool newSlot);
     void recordPartHistory(juce::String snapshot, const juce::String& label);
     void requestInstrument (const juce::String& partId, const juce::String& ceId,
                             std::function<void (juce::AudioProcessor&)> afterCommit = {},
@@ -1276,7 +1277,8 @@ private:
     /** Mirrors requestInstrument for an effect slot, through the rack's effect transaction. */
     void requestEffect (const juce::String& effectId, const juce::String& ceId,
                         std::function<void (bool, const juce::String&)> completion = {},
-                        bool failoverAttempt = false);
+                        bool failoverAttempt = false,
+                        juce::String historyLabel = {}, bool newSlot = false);
     /** The live processor behind any target id — a part's instrument or an effect. */
     juce::AudioProcessor* targetProcessor (const juce::String& targetId) const;
     /** After initial parameter/state traffic settles, asks an idle isolated worker to construct
@@ -2264,6 +2266,9 @@ private:
                              const juce::String& parameterId);
 
     juce::String midiActivityDevice, midiActivityText;
+    juce::String lastNoteDevice;
+    int lastNoteKey = -1, lastNoteVelocity = 0, lastNoteChannel = 0;
+    bool noteAttackPending = false;
     // The controller behind the readout, when the message was one. The surface drawing lights
     // the knob you are turning, and it can only find it by matching the controller against
     // what the control slots are bound to — which the frontend already has. So the event

@@ -24,7 +24,7 @@
     undoHostEdit, redoHostEdit, jumpHostHistory,
     hostMidiActivity, hostSurface, hostScanLog, hostLastError, hostSaveNotice, hostAudioDevices, initInstrumentHostBridge,
     filterInstruments, filterEffects, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
-    addRackPart, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
+    addRackPart, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
     setPartMixer, setPartMidiRules, hostPanic, openEditor, closeEditor, floatEditor, closeEditorWindow,
     requestAudioDevices, setAudioDevice, setMidiInputEnabled, setMackieSection,
     hostProject, hostBuild, requestHostProject, setHostProject, buildHostProduct, setTryAsPlayer,
@@ -38,7 +38,7 @@
     hostParamLearn, learnControlSlotParameter, cancelLearnControlSlotParameter,
     toggleParameterFavourite, parameterShortlist,
     hostArpStep,
-    hostCanvasDrag,
+    hostCanvasDrag, loadLibraryRecord,
     hostChordLearn, learnKeyChord, cancelKeyChordLearn, clearKeyChord,
     walkPartPreset,
     setPresetAudition,
@@ -104,6 +104,8 @@
   import LicencePanel from './LicencePanel.svelte';
   import HostKeyboard from './HostKeyboard.svelte';
   import StageView from './StageView.svelte';
+  import { hardwareKeyboardNotes } from '../stores/hostMeters.js';
+  import { rackNoteStatus } from '../utils/rackNote.js';
   import { noteName } from '../utils/pianoGeometry.js';
   import {
     restoreHostNavigation,
@@ -614,6 +616,66 @@
   // all: no arrows, no drag, nothing. The only fix for putting the compressor after the
   // reverb was to delete both and add them back the other way round.
   //
+  let selectedIds = $state([]);
+  let selectionAnchor = '';
+  let selectedParts = $derived(parts.filter(part => selectedIds.includes(part.partId)));
+  const sharedField = key => selectedParts.every(p => p[key] === selectedParts[0]?.[key]) ? selectedParts[0]?.[key] : '';
+  function selectRow(event, partId, toggle = false) {
+    if (event.shiftKey && selectionAnchor && parts.some(part => part.partId === selectionAnchor)) {
+      const indices = [selectionAnchor, partId].map(id => parts.findIndex(part => part.partId === id)).sort((a,b) => a-b);
+      selectedIds = parts.slice(indices[0], indices[1]+1).map(part => part.partId);
+    } else if (toggle || event.ctrlKey || event.metaKey) {
+      selectedIds = selectedIds.includes(partId) ? selectedIds.filter(id => id !== partId) : [...selectedIds, partId];
+      selectionAnchor = partId;
+    } else {
+      selectedIds = [];
+      selectionAnchor = partId;
+      focusRackPart(partId);
+    }
+  }
+  function changeSelection(field, value) {
+    editSelectedParts(selectedParts.map(part => part.partId), field, value);
+    if (field === 'remove') selectedIds = [];
+  }
+  let lastRackNote = $state(null);
+  let pinDock = $state(false);
+  let soloActive = $derived(parts.some(part => part.solo));
+  $effect(() => {
+    if (!lastRackNote || $hardwareKeyboardNotes.includes(lastRackNote.note)) return;
+    const timer = setTimeout(() => lastRackNote = null, 4000);
+    return () => clearTimeout(timer);
+  });
+  $effect(() => {
+    const hit = $hostMidiActivity.attack;
+    if (!hit) return;
+    untrack(() => {
+      if (hostMode !== 'build' || buildWorkspace !== 'rack') return;
+      lastRackNote = hit;
+      const first = parts.find(part => rackNoteStatus(part, hit, soloActive) === 'Sounding');
+      if (!pinDock && first && first.partId !== focusedPartId)
+        focusRackPart(first.partId, { followEditor: false });
+    });
+  });
+  let hoveredPart = $state('');
+  const rowDrops = { instrument: 'Replace instrument', sound: 'Load sound', effect: 'Add insert', effectPreset: 'Add effect preset', rackPart: 'Move part here' };
+  function allowPartDrop(event, partId) {
+    const drag = $hostCanvasDrag;
+    if (!rowDrops[drag.kind] || drag.id === partId || $hostState.stageLocked) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = drag.kind === 'rackPart' ? 'move' : 'copy';
+    hoveredPart = partId;
+  }
+  function dropOnPart(event, partId, index) {
+    const { kind, id } = $hostCanvasDrag;
+    if (!rowDrops[kind] || $hostState.stageLocked) return;
+    event.preventDefault();
+    hoveredPart = '';
+    if (kind === 'rackPart') moveRackPart(id, index);
+    else if (kind === 'instrument') loadInstrument(partId, id);
+    else if (kind === 'effect') addEffect(partId, id);
+    else loadLibraryRecord(id, 'focused', partId);
+    hostCanvasDrag.set({ kind: '', id: '', label: '' });
+  }
   // The grip is what is draggable, not the whole row: a row full of buttons that also drags
   // makes every button press feel like it might do something else. reorderIndexForDrop owns
   // the one piece of arithmetic worth a test — the off-by-one when a row travels downwards.
@@ -661,7 +723,7 @@
     return;
   }
   if (commandPaletteOpen) return;
-  if (event.key === 'Escape') { clearTimeout(destructiveTimer); pendingDestructive = ''; }
+  if (event.key === 'Escape') { selectedIds = []; clearTimeout(destructiveTimer); pendingDestructive = ''; }
   if (hostMode !== 'build' || !(event.ctrlKey || event.metaKey) || event.altKey
       || !event.target?.closest?.('[data-testid="instrument-host-workspace"]')
       || event.target?.closest?.('input, textarea, [contenteditable="true"], .cm-editor')) return;
@@ -1136,6 +1198,9 @@
     <section class="rack-column" aria-label="Instrument rack">
       <div class="column-head">
         <strong>Rack</strong>
+        <button type="button" class="toggle" class:on={pinDock} aria-pressed={pinDock}
+          title="Keep the dock on this part while playing" onclick={() => pinDock = !pinDock}>Pin dock</button>
+        {#if lastRackNote}<span>{noteName(lastRackNote.note)} · vel {lastRackNote.velocity} · ch {lastRackNote.channel} · {lastRackNote.device}</span>{/if}
         {#if soundsDockActive}
           <button type="button" class="toggle" class:on={soundCatalogueOpen} aria-expanded={soundCatalogueOpen}
                   data-testid="sounds-show-plugins" onclick={() => (soundCatalogueOpen = !soundCatalogueOpen)}>Plug-ins</button>
@@ -1158,8 +1223,33 @@
         <HostRackCanvas onInspectPart={inspectPartIssue} />
       {/if}
 
+      {#if selectedParts.length && rackView === 'list'}
+        <div class="selection-tools" role="group" aria-label="Selected parts">
+          <strong>{selectedParts.length} selected</strong>
+          <label>Channel <select value={sharedField('channel')} onchange={e => changeSelection('channel', Number(e.currentTarget.value))}>
+            <option value="" disabled>—</option><option value={0}>All</option>
+            {#each Array(16) as _, i}<option value={i+1}>{i+1}</option>{/each}
+          </select></label>
+          <label>Transpose <input type="number" min="-60" max="60" placeholder="—" value={sharedField('transpose')}
+            onchange={e => { if(e.currentTarget.value && e.currentTarget.validity.valid) changeSelection('transpose', Number(e.currentTarget.value)); }} /></label>
+          {#if $hostState.product.daw.outputPairs > 1}
+            <label>Output <select value={sharedField('outputPair')} onchange={e => changeSelection('output', Number(e.currentTarget.value))}>
+              <option value="" disabled>—</option>
+              {#each Array($hostState.product.daw.outputPairs) as _, i}<option value={i}>{i*2+1}/{i*2+2}</option>{/each}
+            </select></label>
+          {/if}
+          <button type="button" onclick={() => guardedAction('selection:' + selectedIds.join(','), () => changeSelection('remove', 0))}>
+            {pendingDestructive === 'selection:' + selectedIds.join(',') ? 'Confirm removal' : 'Remove'}</button>
+        </div>
+      {/if}
       {#each rackView === 'list' ? parts : [] as part, partIndex (part.partId)}
-        <div class="part" class:focused={part.partId === focusedPartId} class:disabled={!part.enabled}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="part" class:drop-ready={!!rowDrops[$hostCanvasDrag.kind] && $hostCanvasDrag.id !== part.partId}
+             class:drop-here={!!$hostCanvasDrag.kind && hoveredPart === part.partId}
+             ondragover={(e) => allowPartDrop(e, part.partId)}
+             ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hoveredPart = ''; }}
+             ondrop={(e) => dropOnPart(e, part.partId, partIndex)}
+             class:focused={part.partId === focusedPartId} class:disabled={!part.enabled}
              data-rack-part-id={part.partId}
              data-testid={soundsDockActive ? 'sounds-rack-part' : undefined}>
           <!-- The plug-in's face fills the row's whole height on the left, beside everything
@@ -1174,12 +1264,26 @@
             </button>
           {/if}
           <div class="part-body">
+          {#if hoveredPart === part.partId && rowDrops[$hostCanvasDrag.kind]}
+            <span class="drop-hint">{rowDrops[$hostCanvasDrag.kind]} · {$hostCanvasDrag.label}</span>
+          {/if}
           <div class="part-head">
-            <button type="button" class="part-main" onclick={() => focusRackPart(part.partId)}>
+            <input type="checkbox" checked={selectedIds.includes(part.partId)} aria-label={'Select ' + partTitle(part)}
+                   onclick={e => selectRow(e, part.partId, true)} />
+            <button type="button" class="part-main" onclick={e => selectRow(e, part.partId)}>
               <span class="part-name"><HostPartIdentity {part} index={partIndex} thumbnail={false} /></span>
               <span class="part-vendor">{part.pluginVendor || (part.hardware ? part.midiOutputName : 'Ready for an instrument')}</span>
             </button>
             <span class="part-states" aria-label="Part state">
+              {#if lastRackNote}
+                {@const reason = rackNoteStatus(part, lastRackNote, soloActive)}
+                <button type="button" class="ghost" onclick={() => {
+                  focusRackPart(part.partId, { followEditor:false });
+                  if (['Outside key range','Too soft','Too hard','Other channel'].includes(reason)) {
+                    dockTab = 'zone'; dockOpen = true;
+                  } else if (['Muted','Another part is solo','Off'].includes(reason)) buildWorkspace = 'mixer';
+                }}>{reason}</button>
+              {/if}
               {#if part.unresolved}<span class="part-state problem">Missing</span>{/if}
               {#if !part.enabled}<span class="part-state off">Off</span>{/if}
               {#if part.mute}<span class="part-state muted">Muted</span>{/if}
@@ -1201,14 +1305,13 @@
                  the next one. -->
             <div class="part-actions" data-testid="part-actions" role="group"
                  aria-label={`Actions for ${partTitle(part)}`}>
-              <button type="button" class="ghost icon" disabled={partIndex === 0}
-                      data-testid="part-move-up"
-                      aria-label={`Move ${partTitle(part)} up`} title="Move up"
-                      onclick={() => moveRackPart(part.partId, partIndex - 1)}><ChevronUp size={20} strokeWidth={2} /></button>
-              <button type="button" class="ghost icon" disabled={partIndex === parts.length - 1}
-                      data-testid="part-move-down"
-                      aria-label={`Move ${partTitle(part)} down`} title="Move down"
-                      onclick={() => moveRackPart(part.partId, partIndex + 1)}><ChevronDown size={20} strokeWidth={2} /></button>
+              <button type="button" class="ghost icon" data-testid="part-reorder" draggable="true" aria-label={'Reorder ' + partTitle(part)}
+                      title="Drag to reorder · Alt + Up or Down"
+                      onkeydown={(e) => { if (e.altKey && ['ArrowUp','ArrowDown'].includes(e.key)) {
+                        e.preventDefault(); moveRackPart(part.partId, Math.min(parts.length - 1, Math.max(0, partIndex + (e.key === 'ArrowUp' ? -1 : 1)))); } }}
+                      ondragstart={(e) => { hostCanvasDrag.set({kind:'rackPart', id:part.partId, label:partTitle(part)});
+                        e.dataTransfer.setData('text/plain', partTitle(part)); e.dataTransfer.effectAllowed = 'move'; }}
+                      ondragend={() => { hoveredPart = ''; hostCanvasDrag.set({kind:'', id:'', label:''}); }}>⠿</button>
               <span class="action-sep" aria-hidden="true"></span>
               <button type="button" class="toggle icon" disabled={!part.hasInstrument}
                       class:on={$hostState.editorOpenPartIds.includes(part.partId)}
@@ -2295,6 +2398,12 @@
 </div>
 
 <style>
+  .part.drop-ready { outline:1px dashed #67849a; outline-offset:-2px; }
+  .part.drop-here { background:#223746; outline:2px solid #78badb; }
+  .selection-tools { display:flex; gap:.6rem; padding:.4rem; align-items:center; flex-wrap:wrap; }
+  .selection-tools input { width:4rem; }
+  .drop-hint { color:#b2e6ff; }
+
   .host-edit-actions { position:relative; }
   .edit-history-list { position:absolute; z-index:20; top:100%; left:0; display:grid; min-width:14rem; max-height:18rem; overflow:auto; background:var(--host-surface,#19222a); padding:.4rem; border:1px solid var(--host-line,#44515c); }
   .edit-history-list button { text-align:left; }
@@ -2395,7 +2504,7 @@
   /* Below this the command area, aligned to the end, runs left under Build and Stage rather
      than past the window's edge — which a scroll-width check does not see. Measured: it starts
      to overlap at about 1270 px. */
-  @media (max-width: 1270px) {
+  @media (max-width: 1400px) {
     .host-header { grid-template-columns: minmax(260px, 1fr) auto; }
     .host-command-area {
       grid-column: 1 / -1;

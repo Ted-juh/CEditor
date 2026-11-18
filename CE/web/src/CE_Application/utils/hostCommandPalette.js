@@ -16,12 +16,15 @@ export function paletteResults(query, state, records, recent = []) {
   add('transportPlay', 'Play transport', 'Transport');
   add('transportStop', 'Stop transport', 'Transport');
   add('addPart', 'Add empty part', 'Rack');
-  const tempo = /^(?:tempo|bpm)\s+(\d+(?:\.\d+)?)$/.exec(term);
+  const recentValue = prefix => recent.find(id => typeof id === 'string' && id.startsWith(prefix + '/'))?.split('/')[1];
+  const tempoQuery = term || 'tempo ' + (recentValue('tempo') ?? '');
+  const tempo = /^(?:tempo|bpm)\s+(\d+(?:\.\d+)?)$/.exec(tempoQuery);
   if (tempo && +tempo[1] >= 20 && +tempo[1] <= 300)
-    add('setTempo', 'Tempo ' + tempo[1] + ' BPM', 'Transport', [+tempo[1]]);
-  const transpose = /^transpose\s+([+-]?\d+)$/.exec(term);
+    add('setTempo', 'Tempo ' + tempo[1] + ' BPM', 'Transport', [+tempo[1]], '', 'tempo/' + tempo[1]);
+  const transposeQuery = term || 'transpose ' + (recentValue('transpose') ?? '');
+  const transpose = /^transpose\s+([+-]?\d+)$/.exec(transposeQuery);
   if (partId && transpose && Math.abs(+transpose[1]) <= 60)
-    add('setPartMidiRules', 'Transpose ' + transpose[1], 'Part MIDI rules · semitones', [partId, { transpose: +transpose[1] }]);
+    add('setPartMidiRules', 'Transpose ' + transpose[1], 'Part MIDI rules · semitones', [partId, { transpose: +transpose[1] }], '', 'transpose/' + transpose[1]);
   for (const [i, part] of state.rack.parts.entries()) {
     const label = part.name || part.pluginName || 'Empty';
     add('focusPart', 'Select part ' + (i + 1) + ' · ' + label, 'Rack', [part.partId], part.presetName || '', 'part/' + part.partId);

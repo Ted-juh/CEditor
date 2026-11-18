@@ -15,7 +15,7 @@
   import {
     hostLibrary, hostLibraryLoad, hostState,
     startSoundComparison, stepSoundComparison, keepSoundComparison, cancelSoundComparison,
-    setLibraryUserMetadata, loadLibraryRecord, hostVersionDiff, auditionRecord, stopAudition, hostAudition,
+    setLibraryUserMetadata, hostCanvasDrag, loadLibraryRecord, hostVersionDiff, auditionRecord, stopAudition, hostAudition,
     setMorph, setLibraryRecordHidden, hostSurfaceBrowse, browseOnSurface, browseTurn, browsePad,
     LIBRARY_SORTS,
   } from '../stores/instrumentHost.js';
@@ -165,6 +165,10 @@
   }
   function dragRecords(event, record) {
     const ids = selection.has(record.recordId) ? [...selection] : [record.recordId];
+    if (ids.length === 1 && record.available && record.type === 'preset') {
+      hostCanvasDrag.set({ kind: record.isEffect ? 'effectPreset' : 'sound', id: record.recordId,
+        label: record.name, category: record.category });
+    }
     event.dataTransfer.setData(RECORDS_MIME, JSON.stringify(ids));
     event.dataTransfer.setData('text/plain', ids.map((id) => records.find((r) => r.recordId === id)?.name ?? id).join('\n'));
     event.dataTransfer.effectAllowed = 'copy';
@@ -356,7 +360,7 @@
             <div class="preset-row" role="listitem" class:sel={record.recordId === selected?.recordId} class:picked={selection.has(record.recordId)}
                  class:unavailable={!record.available}
                  data-testid="preset-row" data-row-index={windowRows.start + offset}
-                 draggable="true" ondragstart={(e) => dragRecords(e, record)}>
+                 draggable="true" ondragstart={(e) => dragRecords(e, record)} ondragend={() => hostCanvasDrag.set({ kind: '', id: '', label: '' })}>
               <button type="button" class="preset-star" data-favourite aria-label={`${record.favourite ? 'Remove' : 'Add'} favourite: ${record.name}`}
                       aria-pressed={record.favourite} onclick={() => setLibraryUserMetadata(record.recordId, { favourite: !record.favourite })}>{record.favourite ? '★' : '☆'}</button>
               <button type="button" class="preset-pick" aria-pressed={record.recordId === selected?.recordId}
@@ -390,7 +394,7 @@
           <div class="grid-space" style={`height:${gridRows.before}px`} aria-hidden="true"></div>
           {#each records.slice(gridRows.start * gridColumns, gridRows.end * gridColumns) as record (record.recordId)}
             <div class="tile" role="listitem" class:sel={record.recordId === selected?.recordId} class:picked={selection.has(record.recordId)}
-                 class:unavailable={!record.available} draggable="true" ondragstart={(e) => dragRecords(e, record)}>
+                 class:unavailable={!record.available} draggable="true" ondragstart={(e) => dragRecords(e, record)} ondragend={() => hostCanvasDrag.set({ kind: '', id: '', label: '' })}>
               <!-- Every tile keeps the thumbprint's space whether or not there is one yet, so the
                    grid does not reflow as the auditioner works through it. -->
               {#if record.sonic}

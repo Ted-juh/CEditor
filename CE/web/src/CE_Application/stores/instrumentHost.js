@@ -138,6 +138,7 @@ const parameterRequestsInFlight = new Set();
 const parameterRequestsPending = new Set();
 export const hostLibrary = writable(emptyHostLibrary());
 export const hostRackCaptures = writable([]);
+export const hostPaletteSounds = writable({ query: null, records: [] });
 export const hostLibraryLoad = writable(normalizeLibraryLoad());
 
 export function normalizeLibraryLoad(payload = {}) {
@@ -6071,6 +6072,14 @@ function applyMockEdit(state, payload) {
     if (!next.rack.focusedPartId) next.rack.focusedPartId = partId;
     return next;
   }
+  if (cmd === 'editSelectedParts') {
+    const ids = [...new Set(payload.partIds || [])];
+    if (ids.some(id => !part(id))) return next;
+    const fields = {channel:'setPartMidiRules', transpose:'setPartMidiRules', output:'setPartOutputPair', remove:'removePart'};
+    if (!Object.hasOwn(fields, payload.field)) return next;
+    return ids.reduce((state, partId) => applyMockCommand(state, {cmd:fields[payload.field], partId,
+      [payload.field === 'output' ? 'pair' : payload.field]:payload.value}), next);
+  }
   if (cmd === 'movePart') {
     const from = next.rack.parts.findIndex((p) => p.partId === payload.partId);
     if (from < 0) return next;
@@ -8528,6 +8537,10 @@ export function initInstrumentHostBridge() {
   onInstrumentHostMeters(receiveHostMeters);
   onInstrumentHostLibrary((payload) => {
     const normalized = normalizeHostLibrary(payload);
+    if (payload?.consumer === 'palette') {
+      hostPaletteSounds.set({ query: payload.query || '', records: normalized.records });
+      return;
+    }
     if (payload?.consumer === 'setlist') {
       hostRackCaptures.set(normalized.records.filter((record) => record.type === 'rack'));
       return;
@@ -8571,6 +8584,7 @@ export function initInstrumentHostBridge() {
     note: Number.isInteger(payload?.note) ? payload.note : -1,
     channel: Number(payload?.channel ?? 0),
     value: Number(payload?.value ?? 0),
+    attack: payload?.attack ?? null,
     // Every touch since the last tick ([kind, a, b]): 0 note-on (note, velocity), 1 controller
     // (number, value), 2 channel pressure (-, value), 3 poly aftertouch (note, value).
     touch: (Array.isArray(payload?.touch) ? payload.touch : [])
@@ -9131,7 +9145,9 @@ function send(payload) {
       if (!payload.consumer) mockLibraryView = requestedView;
       const page = { offset: payload.offset, limit: payload.limit };
       const library = mockHostLibrary(requestedView, '', payload.cmd === 'getLibrary' ? page : {});
-      if (payload.consumer === 'setlist')
+      if (payload.consumer === 'palette')
+        hostPaletteSounds.set({ query: payload.query || '', records: library.records });
+      else if (payload.consumer === 'setlist')
         hostRackCaptures.set(library.records.filter((record) => record.type === 'rack'));
       else
         hostLibrary.update((previous) => mergeLibraryPage(previous, library));
@@ -9855,6 +9871,7 @@ export const browseScanPath = () => send({ cmd: 'browseScanPath' });
 export const removeScanPath = (path) => send({ cmd: 'removeScanPath', path });
 export const clearQuarantine = (modulePath) => send({ cmd: 'clearQuarantine', modulePath });
 export const addRackPart = () => send({ cmd: 'addPart' });
+export const editSelectedParts = (partIds, field, value = 0) => send({ cmd: 'editSelectedParts', partIds, field, value });
 export const removeRackPart = (partId) => send({ cmd: 'removePart', partId });
 export const focusRackPart = (partId, fields = {}) => send({ cmd: 'focusPart', partId, ...fields });
 export const moveRackPart = (partId, index) => send({ cmd: 'movePart', partId, index });
@@ -10152,6 +10169,7 @@ export const requestLibrary = (query = '', type = '') =>
     one continues it (mergeLibraryPage). */
 export const requestLibraryPage = (query, offset, limit) =>
   send({ cmd: 'getLibrary', ...normalizeLibraryQuery(query), offset, limit });
+export const requestPaletteSounds = (query) => send({ cmd: 'getLibrary', type: 'preset', consumer: 'palette', query });
 export const requestRackCaptures = () => send({ cmd: 'getLibrary', type: 'rack', consumer: 'setlist' });
 
 /** Save the view you are looking at as a rail entry. Omitting the query means "what is on

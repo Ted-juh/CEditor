@@ -26,6 +26,17 @@ try {
   await page.getByRole('button', { name: 'Rack', exact: true }).first().click();
 
   // The dock: a grip you can see, which drags the editor taller.
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', {name:'HoSTage commands'});
+  await palette.getByRole('combobox').fill('tempo 96');
+  await palette.getByRole('option', {name:/Tempo 96 BPM/}).waitFor();
+  await page.keyboard.press('Enter');
+  await page.locator('dialog[aria-label="HoSTage commands"]').waitFor({state:'detached'});
+  await page.keyboard.press('Control+k');
+  assert.match(await palette.getByRole('option').first().textContent(), /Tempo 96 BPM/);
+  await palette.getByRole('combobox').fill('tempo 120');
+  await page.keyboard.press('Enter');
+  await page.locator('dialog[aria-label="HoSTage commands"]').waitFor({state:'detached'});
   const dock = page.getByTestId('host-dock');
   const grip = dock.getByRole('separator', { name: 'Resize the dock' });
   const gripBg = await grip.evaluate((el) => getComputedStyle(el).backgroundColor);
