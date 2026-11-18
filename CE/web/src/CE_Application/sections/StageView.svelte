@@ -11,7 +11,7 @@
   let { skin = 0 } = $props();
   import { onDestroy, onMount } from 'svelte';
   import {
-    hostState, hostSurface, hostMidiActivity, hostLastError, hostPanic, muteInputs,
+    hostState, hostSurface, hostMidiActivity, hostLastError, hostPanic, muteInputs, clearSolos,
     hostSurfaceLayout, hostAudioDevices, requestSurfaceLayout, requestAudioDevices,
     setlistPrev, setlistNext, setlistGo, transportPlay, transportStop, launchScene, resetSetlistClock,
   } from '../stores/instrumentHost.js';
@@ -45,7 +45,7 @@
   // different things, and leaving one out made it look missing.
   let sceneLabel = $derived(currentScene?.name ?? '');
   let hasMacros = $derived($hostState.rack.macros.length > 0);
-  let activeParts = $derived($hostState.rack.parts.filter((part) => part.hasInstrument || part.hardware || part.unresolved));
+  let activeParts = $derived($hostState.rack.parts.filter((part) => part.hasInstrument || part.hardware || part.liveInput || part.unresolved));
   let troubles = $derived(stageTroubles($hostState.reliability));
   let troubledParts = $derived(new Set(troubles.filter((t) => t.kind === 'note')
     .flatMap((t) => t.actions.filter((a) => a.partId).map((a) => a.partId))));
@@ -230,6 +230,9 @@
     <span class="stage-lock" class:pending={!$hostState.stageLocked}>
       {$hostState.stageLocked ? 'STAGE LOCKED' : 'LOCKING…'}
     </span>
+    {#if $hostState.rack.parts.some(part => part.solo)}
+      <button type="button" class="ctl" data-testid="stage-clear-solos" onclick={clearSolos}>Solo active · Clear solos</button>
+    {/if}
     {#if $hostState.rack.parts.some(part => part.liveInput)}
       <button type="button" class="ctl stage-panic" onclick={muteInputs}>Mute inputs</button>
     {/if}

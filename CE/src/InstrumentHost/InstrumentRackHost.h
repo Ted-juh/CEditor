@@ -378,6 +378,7 @@ public:
     bool setMidiRules (const juce::String& partId, const PartMidiRules& rules);
     bool setEnabled (const juce::String& partId, bool enabled);
     bool setMute (const juce::String& partId, bool mute);
+    void clearSolos();
     bool setSolo (const juce::String& partId, bool solo);
     bool setVolume (const juce::String& partId, float volume);
     bool setPan (const juce::String& partId, float pan);

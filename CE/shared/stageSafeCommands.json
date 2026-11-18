@@ -10,6 +10,7 @@
   "cancelSoundComparison",
   "chordPad",
   "chordStep",
+  "clearSolos",
   "closeEditor",
   "disarmCapture",
   "dismissFailoverEvent",

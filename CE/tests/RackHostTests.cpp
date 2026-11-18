@@ -1187,6 +1187,20 @@ int main()
             check (audio.getMagnitude (0, 256) == 0, "An unavailable or main click destination stays silent");
         }
     }
+    {
+        InstrumentRackHost host;
+        const auto part = host.addPart();
+        host.setSolo (part, true);
+        auto stored = host.getPerformance().toVar();
+        auto& parts = *stored["parts"].getArray();
+        check (! parts.getLast().hasProperty ("solo"), "Solo is excluded from stored racks");
+        parts.getReference (parts.size()-1).getDynamicObject()->setProperty ("solo", true);
+        Performance restored;
+        check (Performance::fromVar (stored, restored) && ! restored.parts.getLast().solo,
+               "A legacy solo flag cannot silence the restored show");
+        host.clearSolos();
+        check (! host.getPerformance().findPart (part)->solo, "Stage can clear every solo in one action");
+    }
     testPartShortcutBanks();
     testMasterEq();
     testLayeringAndMixing();

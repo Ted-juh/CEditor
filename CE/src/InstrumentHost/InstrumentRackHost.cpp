@@ -1853,6 +1853,12 @@ bool InstrumentRackHost::setMute (const juce::String& partId, bool mute)
     return true;
 }
 
+void InstrumentRackHost::clearSolos()
+{
+    for (auto& part : model.parts) part.solo = false;
+    applyMixerState();
+}
+
 bool InstrumentRackHost::setSolo (const juce::String& partId, bool solo)
 {
     auto* part = model.findPart (partId);

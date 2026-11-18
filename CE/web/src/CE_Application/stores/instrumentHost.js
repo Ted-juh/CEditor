@@ -6105,6 +6105,10 @@ function applyMockEdit(state, payload) {
     next.rack.focusedPartId = partId;
     return next;
   }
+  if (cmd === 'clearSolos') {
+    for (const p of next.rack.parts) p.solo = false;
+    return next;
+  }
   if (cmd === 'muteInputs') {
     for (const input of next.rack.parts.filter(p => p.liveInput)) input.mute = true;
     return next;
@@ -9966,6 +9970,7 @@ export const clearQuarantine = (modulePath) => send({ cmd: 'clearQuarantine', mo
 export const measureRoundTrip = () => send({ cmd:'measureRoundTrip' });
 export const cancelRoundTrip = () => send({ cmd:'cancelRoundTrip' });
 export const addLiveInput = () => send({ cmd:'addLiveInput' });
+export const clearSolos = () => send({cmd: 'clearSolos'});
 export const muteInputs = () => send({ cmd:'muteInputs' });
 export const configureLiveInput = (partId, fields) => send({ cmd:'configureLiveInput', partId, ...fields });
 export const addRackPart = () => send({ cmd: 'addPart' });

@@ -628,7 +628,6 @@ juce::var Performance::toVar() const
         p->setProperty ("transpose",        part.midi.transpose);
         p->setProperty ("enabled",          part.enabled);
         p->setProperty ("mute",             part.mute);
-        p->setProperty ("solo",             part.solo);
         p->setProperty ("volume",           part.volume);
         p->setProperty ("pan",              part.pan);
         p->setProperty ("editorOpen",       part.editorOpen);
@@ -1282,7 +1281,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
 
         part.enabled    = (bool) p.getProperty ("enabled", true);
         part.mute       = (bool) p.getProperty ("mute", false);
-        part.solo       = (bool) p.getProperty ("solo", false);
+        part.solo       = false; // Solo is a temporary live mix choice, including for older shows.
         part.volume     = floatOf (p, "volume", 1.0f, 0.0f, 2.0f);
         part.pan        = floatOf (p, "pan", 0.0f, -1.0f, 1.0f);
         part.editorOpen = (bool) p.getProperty ("editorOpen", false);

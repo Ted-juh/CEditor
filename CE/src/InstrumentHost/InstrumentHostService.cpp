@@ -1151,6 +1151,13 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "clearSolos")
+    {
+        rack.clearSolos();
+        emitState();
+        return;
+    }
+
     if (cmd == "muteInputs")
     {
         for (const auto& part : rack.getPerformance().parts)
