@@ -2425,6 +2425,7 @@ export function emptyHostState() {
     shows: emptyShows(),
     players: emptyPlayers(),
     creator: emptyCreator(),
+    macroLearning: false, macroLearnRows: [],
     hasSoundMark: false, heldSoundPart: '', heldSoundDifferences: [],
     editHistory: { canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', undoSteps: [], redoSteps: [], blockedReason: '' },
     editorOpenPartId: '',
@@ -4828,6 +4829,7 @@ export function normalizeHostState(payload) {
     players: normalizePlayers(p.players),
     creator: normalizeCreator(p.creator),
     playerInstalled: p.playerInstalled === true,
+    macroLearning: p.macroLearning === true, macroLearnRows: p.macroLearnRows ?? [],
     hasSoundMark: p.hasSoundMark === true,
     heldSoundPart: String(p.heldSoundPart ?? ''),
     heldSoundDifferences: Array.isArray(p.heldSoundDifferences) ? p.heldSoundDifferences : [],
@@ -9032,6 +9034,28 @@ function send(payload) {
   if (!isJuceAvailable()) {
     if (mockWorkingRegistry && !payload.cmd.startsWith('get') && !['hostNote','holdPartSound'].includes(payload.cmd))
       holdPartSound(get(hostState).heldSoundPart, false);
+    if (payload.cmd === 'startMacroLearn') {
+      hostState.update(s => s.macroLearning ? s : {...s, macroLearning:true, macroLearnRows:[]});
+      return;
+    }
+    if (['finishMacroLearn','cancelMacroLearn'].includes(payload.cmd)) {
+      const {macroLearnRows:rows} = get(hostState);
+      hostState.update(s => ({...s,macroLearning:false,macroLearnRows:[]}));
+      if (payload.cmd === 'cancelMacroLearn') {
+        for (const row of rows) send({cmd:'setParameter',partId:row.targetId,id:row.parameterId,value:row.from});
+      } else if (rows.length) {
+        send({cmd:'addMacro'});
+        const macroId = get(hostState).rack.macros.at(-1).macroId;
+        for (const row of rows) {
+          const target = {macroId,targetId:row.targetId,parameterId:row.parameterId};
+          send({cmd:'addMacroTarget',...target});
+          send({cmd:'setMacroTargetOptions',...target,rangeMin:Math.min(row.from,row.to),
+            rangeMax:Math.max(row.from,row.to),inverted:row.to < row.from});
+        }
+        send({cmd:'setMacroValue',macroId,value:1,final:true});
+      }
+      return;
+    }
     if (payload.cmd === 'markPartSound' || payload.cmd === 'holdPartSound') {
       const {partId} = payload;
       const registry = get(hostParameters);
@@ -9246,6 +9270,19 @@ function send(payload) {
       return;
     }
     if (payload?.cmd === 'setParameter' || payload?.cmd === 'resetParameter') {
+      if (get(hostState).macroLearning) {
+        const registry = get(hostParameters);
+        const p = registry.partId === payload.partId && registry.parameters.find(p => p.id === payload.id);
+        if (p) hostState.update(state => {
+          const rows = [...state.macroLearnRows];
+          const ix = rows.findIndex(r => r.targetId === payload.partId && r.parameterId === p.id);
+          const from = ix < 0 ? p.value : rows[ix].from;
+          const to = payload.cmd === 'resetParameter' ? p.defaultValue : Number(payload.value);
+          if (ix >= 0) rows.splice(ix,1);
+          if (from !== to) rows.push({targetId:payload.partId,parameterId:p.id,name:p.name,from,to});
+          return {...state,macroLearnRows:rows};
+        });
+      }
       hostParameters.update((registry) => {
         if (registry.partId !== payload.partId) return registry;
         return {
@@ -10237,6 +10274,9 @@ export const compareHardwarePatch = (partId, recordId) => {
   send({ cmd: 'compareHardwarePatches', partId, recordId });
 };
 export const clearPatchCompare = () => hostPatchCompare.set(null);
+export const startMacroLearn = () => send({cmd:'startMacroLearn'});
+export const finishMacroLearn = () => send({cmd:'finishMacroLearn'});
+export const cancelMacroLearn = () => send({cmd:'cancelMacroLearn'});
 export const addMacro = (name) => send(name ? { cmd: 'addMacro', name } : { cmd: 'addMacro' });
 export const removeMacro = (macroId) => send({ cmd: 'removeMacro', macroId });
 export const renameMacro = (macroId, name) => send({ cmd: 'renameMacro', macroId, name });

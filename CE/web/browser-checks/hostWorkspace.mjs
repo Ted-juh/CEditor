@@ -195,6 +195,17 @@ try {
   await params.getByRole('button', { name: /Filter/ }).click().catch(() => {});
   const cutoff = params.getByRole('slider', { name: 'Cutoff' });
   await cutoff.waitFor();
+  await params.getByRole('button',{name:'Learn macro',exact:true}).click();
+  const learner = page.getByRole('group',{name:'Learning macro'});
+  const initial = Number(await cutoff.getAttribute('aria-valuenow'));
+  const learnBox = await cutoff.boundingBox();
+  await page.mouse.move(learnBox.x+learnBox.width/2,learnBox.y+learnBox.height/2);
+  await page.mouse.down();
+  await page.mouse.move(learnBox.x+learnBox.width*.72,learnBox.y+learnBox.height/2,{steps:5});
+  await page.mouse.up();
+  await learner.getByText(/Cutoff/).waitFor();
+  await learner.getByRole('button',{name:'Cancel'}).click();
+  assert.equal(Number(await cutoff.getAttribute('aria-valuenow')),initial,'cancel restores the learned knob');
   const wheel = params.getByRole('button', { name: 'Mod wheel', exact: true });
   async function dragSource(source, target) {
     await source.scrollIntoViewIfNeeded();

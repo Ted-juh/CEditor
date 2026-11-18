@@ -1567,6 +1567,13 @@ private:
     void clearGestureLanes (const juce::String& clipId);
     /** Captures a human-originated normalized value while the gesture recorder is armed.
         Automation playback deliberately never calls this path, so it cannot record itself. */
+    struct MacroMovement { float start = 0, last = 0; };
+    using ParameterAddress = std::pair<juce::String, juce::String>;
+    std::map<ParameterAddress, MacroMovement> macroLearnValues;
+    std::set<ParameterAddress> macroLearnMoved;
+    bool macroLearning = false, macroLearnDirty = false;
+    void rememberMacroStart(const juce::String& targetId);
+    void finishMacroLearn(bool keep, const juce::String& name);
     void recordGestureValue (const juce::String& targetId, const juce::String& parameterId,
                              float value);
     /** Writes one automation value to its target. No gestures: automation is a continuous
@@ -2340,7 +2347,7 @@ private:
     /** Parameters CEditor itself wrote since the last drain. Excluded from "touched", because
         a list of what you just dragged in CEditor answers a question nobody asked — the point
         is what moved in the VENDOR's window. */
-    juce::StringArray parametersWrittenByUs;
+    std::map<ParameterAddress,float> parametersWrittenByUs;
     /** Live source positions are performance state, not document state. */
     std::map<juce::String, float> modulationSourceValues;
     bool applyingModulation = false;

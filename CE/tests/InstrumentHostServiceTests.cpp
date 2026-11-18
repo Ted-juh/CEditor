@@ -14323,8 +14323,59 @@ void testLiveInputPart()
     }
 }
 
+void testLearnMacroByMoving()
+{
+    const auto dir = freshDataDir("learn-macro-by-moving");
+    seedCatalog(dir);
+    Harness h(dir);
+    h.cmd("getState");
+    auto& rack = h.service->getRackHost();
+    h.cmd("addPart");
+    const auto a = h.firstPartId();
+    h.cmd("addPart");
+    const auto b = rack.getPerformance().parts.getLast().partId;
+    for (const auto& id : {a,b})
+        h.cmd("loadInstrument", {{"partId",id},{"ceId","VST3-good-synth"}});
+    auto* first = dynamic_cast<StubSynthProcessor*>(rack.getInstrument(a));
+    auto* second = dynamic_cast<StubSynthProcessor*>(rack.getInstrument(b));
+    check(first && second, "two independent synths are available for macro learn");
+    if (!first || !second) return;
+    first->cutoff->setValueNotifyingHost(.22f);
+    second->cutoff->setValueNotifyingHost(.84f);
+    h.service->drainParameterEvents();
+    h.cmd("startMacroLearn");
+    h.cmd("setParameter",{{"partId",a},{"id","cutoff"},{"value",.77}});
+    second->cutoff->setValueNotifyingHost(.35f);
+    h.cmd("finishMacroLearn");
+    const auto& macros = rack.getPerformance().macros;
+    check(macros.size()==1 && macros[0].targets.size()==2 && macros[0].value==1,
+          "a dock edit and a vendor edit on different instances make one two-target macro");
+    if (macros.isEmpty()) return;
+    const auto macroId = macros[0].macroId;
+    h.cmd("setMacroValue",{{"macroId",macroId},{"value",0}});
+    check(std::abs(first->cutoff->get()-.22f)<.001f && std::abs(second->cutoff->get()-.84f)<.001f,
+          "zero recalls both starting values including the inverted target");
+    h.cmd("setMacroValue",{{"macroId",macroId},{"value",1}});
+    check(std::abs(first->cutoff->get()-.77f)<.001f && std::abs(second->cutoff->get()-.35f)<.001f,
+          "full macro recalls both ending values");
+    h.service->drainParameterEvents();
+    h.cmd("addControlPage");
+    const auto page = rack.getPerformance().pages.getLast().pageId;
+    h.cmd("assignControlSlot",{{"pageId",page},{"slotId","s1"},{"partId",b},{"parameterId","@pan"}});
+    h.cmd("startMacroLearn");
+    h.cmd("setControlSlotValue",{{"pageId",page},{"slotId","s1"},{"value",.9}});
+    check(std::abs(rack.getPerformance().findPart(b)->pan-.8f)<.001f,
+          "a mapped control moves the second part while learning");
+    first->cutoff->setValueNotifyingHost(.92f);
+    h.cmd("cancelMacroLearn");
+    check(macros.size()==1 && std::abs(first->cutoff->get()-.77f)<.001f
+          && std::abs(rack.getPerformance().findPart(b)->pan)<.001f,
+          "Cancel restores both the vendor parameter and mapped controller target");
+}
+
 void testBuildEditHistory()
 {
+    testLearnMacroByMoving();
     std::cout << "\nBuild edit history" << std::endl;
     {
         const auto selectionDir = freshDataDir ("selected-part-edits");

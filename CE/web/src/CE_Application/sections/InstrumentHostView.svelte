@@ -1,5 +1,6 @@
 <script>
   import { isJuceAvailable } from '../bridge/bridge.js';
+  import { startMacroLearn, finishMacroLearn, cancelMacroLearn } from '../stores/instrumentHost.js';
   import SoundMark from './SoundMark.svelte';
   import ModulationSources from './ModulationSources.svelte';
   import ModulationTarget from './ModulationTarget.svelte';
@@ -1959,6 +1960,18 @@
               onclick={() => (dockOpen = !dockOpen)}>{dockOpen ? '▾' : '▴'}</button>
     </div>
 
+    {#if $hostState.macroLearning}
+      <div class="macro-learning" role="group" aria-label="Learning macro">
+        <strong>Learning macro</strong>
+        {#each $hostState.macroLearnRows as row ([row.targetId,row.parameterId].join('/'))}
+          {@const index = parts.findIndex(p => p.partId === row.targetId)}
+          <span>{index >= 0 ? hostPartLabel(parts[index],index) : allEffects.find(e => e.effectId === row.targetId)?.pluginName || 'Insert'} ·
+            {row.name} {Math.round(row.from*100)}% → {Math.round(row.to*100)}%</span>
+        {:else}<span>Move the controls to their ending values.</span>{/each}
+        <button type="button" disabled={!$hostState.macroLearnRows.length} onclick={finishMacroLearn}>Done</button>
+        <button type="button" onclick={cancelMacroLearn}>Cancel</button>
+      </div>
+    {/if}
     {#if $hostState.heldSoundPart}
       <div class="sound-differences" role="status">
         <strong>Changed since Mark</strong>
@@ -2445,6 +2458,9 @@
           <div class="param-view" data-testid="host-parameters">
             <div class="param-head">
               <strong>Parameters</strong>
+              {#if !$hostState.macroLearning}
+                <button type="button" disabled={$hostState.stageLocked} onclick={startMacroLearn}>Learn macro</button>
+              {/if}
               <input type="search" placeholder="Search parameters…" bind:value={paramSearch} />
               <button type="button" class="toggle" class:on={paramAssignedOnly}
                       title="Only parameters already on a knob slot or macro"
@@ -2470,7 +2486,7 @@
                      hardware is spatial work, and "this knob" is a position rather than a row
                      in a list. The row keeps working exactly as it did for everything else. -->
                 <ModulationTarget targetId={paramTargetId} parameterId={parameter.id} label={parameter.name} enabled={parameter.automatable}>
-                <div class="param-row" class:assigned={assignedIds.has(parameter.id)}
+                <div class="param-row" class:learned={$hostState.macroLearnRows.some(row => row.targetId === paramTargetId && row.parameterId === parameter.id)} class:assigned={assignedIds.has(parameter.id)}
                      role="group" aria-label={`${parameter.name} parameter`}
                      draggable="true"
                      ondragstart={(e) => {
@@ -3396,6 +3412,8 @@
                  background: #161e27; border: 1px solid #232c36; border-radius: 4px;
                  color: var(--skin-label, #aab4bd); font-size: 12px; font-weight: 600; padding: 4px 8px;
                  cursor: pointer; }
+  .macro-learning { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:6px 8px; background:#51232a; color:#ffe7e7; max-height:6rem; overflow:auto; }
+  .param-row.learned { outline:1px solid #e88490; outline-offset:-1px; border-radius:4px; }
   .param-row { display: flex; align-items: center; gap: 8px; }
   .param-pin { flex: none; padding: 0 3px; color: #6d7883; font-size: 12px; line-height: 16px; }
   .param-pin.on { color: #e0c060; }

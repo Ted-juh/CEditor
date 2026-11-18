@@ -130,6 +130,12 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
             presetAuditionPlaying = false;
         }
         if (heldSoundPart == partId) releaseSoundMark();
+        if (macroLearning)
+        {
+            std::erase_if(macroLearnMoved, [&](const auto& address){return address.first == partId;});
+            std::erase_if(macroLearnValues, [&](const auto& row){return row.first.first == partId;});
+            macroLearnDirty = true;
+        }
         editorVisits.erase(partId);
         partParameters.erase (partId);
         // The morph's endpoints were read through THIS plug-in; the next one reads its own.
@@ -237,7 +243,7 @@ namespace
             "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
             "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
             "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
-            "setLayerMember", "addMacro", "removeMacro", "renameMacro", "addMacroTarget",
+            "setLayerMember", "finishMacroLearn", "addMacro", "removeMacro", "renameMacro", "addMacroTarget",
             "removeMacroTarget", "setMacroTargetOptions", "addModulationRoute", "setModulationRoute", "removeModulationRoute",
             "clearModulationRoutes", "addMidiLfo", "setMidiLfo", "removeMidiLfo", "addMidiLfoOutput",
             "setMidiLfoOutput", "removeMidiLfoOutput", "addEnvelope", "setEnvelope", "removeEnvelope",
@@ -667,6 +673,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         const auto requested = (bool) payload.getProperty ("enabled", true);
         if (requested)
         {
+            if (macroLearning) finishMacroLearn(false, {});
             stageLocked = true;
             stageUnlockStartedMs = 0.0;
             // The stage screen is the whole window: a docked editor left open in Build would
@@ -2348,13 +2355,6 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         const auto partId = payload.getProperty ("partId", {}).toString();
         const auto id = payload.getProperty ("id", {}).toString();
 
-        // Remembered so the drain can tell OUR write from the user's hand on the plug-in's own
-        // knob. Both arrive as the same change event; only one of them answers "which
-        // parameter did you just reach for", and a list full of whatever you last dragged in
-        // CEditor is a list nobody needs.
-        if (cmd == "setParameter" || cmd == "resetParameter")
-            parametersWrittenByUs.addIfNotAlreadyThere (id);
-
         if (isVirtualParameterId (id))
         {
             if (! virtualParameterExists (partId, id))
@@ -2467,7 +2467,6 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         }
 
         parameter->beginChangeGesture();
-        parametersWrittenByUs.addIfNotAlreadyThere (id);
         writeTargetBaseValue (partId, id,
                               juce::jlimit (0.0f, 1.0f, parameter->getValueForText (text)));
         recordGestureValue (partId, id, parameter->getValue());
@@ -3364,6 +3363,30 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
         rack.refreshLayerRouting();
         savePerformance();
+        emitState();
+        return;
+    }
+
+    if (cmd == "startMacroLearn")
+    {
+        if (!macroLearning)
+        {
+            macroLearning = true;
+            for (const auto& part : rack.getPerformance().parts) rememberMacroStart(part.partId);
+            for (const auto& [id, params] : partParameters)
+                if (!rack.getPerformance().findPart(id)) rememberMacroStart(id);
+        }
+        emitState();
+        return;
+    }
+    if (cmd == "finishMacroLearn" || cmd == "cancelMacroLearn")
+    {
+        if (macroLearning)
+        {
+            // A vendor drag and the Done click may arrive within the same UI tick.
+            drainParameterEvents();
+            finishMacroLearn(cmd == "finishMacroLearn", payload.getProperty("name", {}).toString().trim());
+        }
         emitState();
         return;
     }
@@ -9231,6 +9254,7 @@ bool InstrumentHostService::restoreLastKnownGood()
 
 void InstrumentHostService::applyPerformance (Performance&& performance)
 {
+    if (macroLearning) finishMacroLearn(false, {});
     practiceSession.stop();
     practiceListening = false;
     editorVisits.clear();
@@ -11453,6 +11477,7 @@ void InstrumentHostService::attachParameters (const juce::String& partId)
                 entry.lastKnownValues[descriptor.definitionId] = parameter->getValue();
     entry.sync = std::make_unique<PartParameterSync> (partId, *processor);
     partParameters[partId] = std::move (entry);
+    if (macroLearning) rememberMacroStart(partId);
 
     juce::StringArray parameterIds;
     for (const auto& route : rack.getPerformance().modulationRoutes)
@@ -11753,10 +11778,10 @@ void InstrumentHostService::writeTargetValueRaw (const juce::String& targetId,
 
     if (auto* parameter = resolveParameter (targetId, parameterId))
     {
-        parametersWrittenByUs.addIfNotAlreadyThere (parameterId);
         if (wrapGesture)
             parameter->beginChangeGesture();
         parameter->setValueNotifyingHost (normalized);
+        parametersWrittenByUs[{targetId,parameterId}] = parameter->getValue();
         if (const auto found = partParameters.find (targetId); found != partParameters.end())
             found->second.lastKnownValues[parameterId] = parameter->getValue();
         if (wrapGesture)
@@ -17645,9 +17670,87 @@ void InstrumentHostService::removeMidiLoop (const juce::String& clipId)
     emitState();
 }
 
+void InstrumentHostService::rememberMacroStart(const juce::String& targetId)
+{
+    const auto remember = [&](const juce::String& parameter, float value) {
+        macroLearnValues.try_emplace({targetId,parameter}, MacroMovement{value,value});
+    };
+    if (auto it = partParameters.find(targetId); it != partParameters.end())
+        if (auto* processor = targetProcessor(targetId))
+            for (const auto& d : it->second.inventory.descriptors)
+                if (d.automatable && juce::isPositiveAndBelow(d.index, processor->getParameters().size()))
+                    remember(d.definitionId, processor->getParameters()[d.index]->getValue());
+    if (auto* part = rack.getPerformance().findPart(targetId))
+    {
+        const auto mixer = [&](const juce::String& id){remember(id, virtualParameterValue(targetId,id));};
+        mixer("@gain"); mixer("@pan");
+        if (part->hasMorph()) mixer("@morph");
+        for (const auto& ret : rack.getPerformance().returns) mixer("@send:" + ret.returnId);
+        for (const auto& slot : part->midiChain)
+            if (perf::MidiSlot::hasAmount(slot.type)) mixer("@amount:" + slot.slotId);
+    }
+    for (const auto& route : rack.getPerformance().modulationRoutes)
+        if (route.targetId == targetId)
+            if (auto it = macroLearnValues.find({targetId,route.parameterId}); it != macroLearnValues.end())
+                it->second = {route.baseValue,route.baseValue};
+}
+
+void InstrumentHostService::finishMacroLearn(bool keep, const juce::String& name)
+{
+    macroLearning = false;
+    Macro* macro = nullptr;
+    for (const auto& address : macroLearnMoved)
+    {
+        const auto& [target,parameter] = address;
+        if (!targetParameterExists(target, parameter)) continue;
+        const auto movement = macroLearnValues.at(address);
+        if (!keep) { writeTargetBaseValue(target, parameter, movement.start); continue; }
+        if (!macro)
+        {
+            const auto id = rack.addMacro(name.isEmpty() ? "Macro " + juce::String(rack.getPerformance().macros.size()+1) : name);
+            macro = rack.findMutableMacro(id);
+            if (!macro) break;
+            macro->value = 1;
+        }
+        ControlBinding binding;
+        binding.partId = target;
+        binding.pluginCeId = targetClassCeId(target);
+        binding.parameterId = parameter;
+        binding.rangeMin = std::min(movement.start,movement.last);
+        binding.rangeMax = std::max(movement.start,movement.last);
+        binding.inverted = movement.last < movement.start;
+        macro->targets.add(binding);
+    }
+    if (!macroLearnMoved.empty()) savePerformance();
+    macroLearnValues.clear();
+    macroLearnMoved.clear();
+    macroLearnDirty = false;
+}
+
 void InstrumentHostService::recordGestureValue (const juce::String& targetId,
                                                 const juce::String& parameterId, float value)
 {
+    if (macroLearning)
+    {
+        const ParameterAddress address{targetId,parameterId};
+        if (auto it = macroLearnValues.find(address); it != macroLearnValues.end())
+        {
+            auto learnedValue = value;
+            for (const auto& route : rack.getPerformance().modulationRoutes)
+                if (route.targetId == targetId && route.parameterId == parameterId)
+                {
+                    learnedValue = route.baseValue;
+                    break;
+                }
+            if (!juce::approximatelyEqual(it->second.last,learnedValue))
+            {
+                it->second.last = learnedValue;
+                if (juce::approximatelyEqual(it->second.start,learnedValue)) macroLearnMoved.erase(address);
+                else macroLearnMoved.insert(address);
+                macroLearnDirty = true;
+            }
+        }
+    }
     if (! gestureRecording || targetId.isEmpty() || parameterId.isEmpty()
         || ! targetParameterExists (targetId, parameterId))
         return;
@@ -20595,12 +20698,15 @@ void InstrumentHostService::drainParameterEvents()
         for (const auto index : changed)
         {
             const auto id = idFor (index);
-            if (partId == heldSoundPart || id.isEmpty() || parametersWrittenByUs.contains (id))
+            if (partId == heldSoundPart || id.isEmpty())
                 continue;
 
             if (auto* parameter = processorParams[index])
             {
                 const auto baseValue = parameter->getValue();
+                if (const auto ours = parametersWrittenByUs.find({partId,id});
+                    ours != parametersWrittenByUs.end() && juce::approximatelyEqual(ours->second,baseValue))
+                    continue;
                 if (updateModulationBase (partId, id, baseValue))
                     applyModulationTarget (partId, id);
                 recordGestureValue (partId, id, baseValue);
@@ -20662,6 +20768,7 @@ void InstrumentHostService::drainParameterEvents()
     // Cleared at the END of the drain: a write made during this cycle is answered by a change
     // event in this cycle, and clearing earlier would let it through as a touch.
     parametersWrittenByUs.clear();
+    if (std::exchange(macroLearnDirty,false)) emitState();
     refreshMidiPickups();
     tickSoundcheck();
 }
@@ -21587,6 +21694,25 @@ juce::var InstrumentHostService::buildStatePayload()
         history->setProperty(redo ? "redoSteps" : "undoSteps",labels);
     }
     root->setProperty ("editHistory", juce::var (history));
+    root->setProperty("macroLearning",macroLearning);
+    juce::Array<juce::var> learned;
+    for (const auto& address : macroLearnMoved)
+    {
+        const auto& [target, parameter] = address;
+        const auto& movement = macroLearnValues.at(address);
+        auto* row = new juce::DynamicObject();
+        row->setProperty("targetId",target);
+        row->setProperty("parameterId",parameter);
+        juce::String name = parameter;
+        if (isVirtualParameterId(parameter)) name = virtualParameterName(target,parameter);
+        else if (auto it = partParameters.find(target); it != partParameters.end())
+            if (const auto* d = it->second.inventory.find(parameter)) name = d->name;
+        row->setProperty("name",name);
+        row->setProperty("from",movement.start);
+        row->setProperty("to",movement.last);
+        learned.add(juce::var(row));
+    }
+    root->setProperty("macroLearnRows",learned);
     root->setProperty ("hasSoundMark", rack.hasPartSoundMark(rack.getPerformance().focusedPartId));
     root->setProperty ("heldSoundPart", heldSoundPart);
     root->setProperty ("heldSoundDifferences", heldSoundDifferences);
