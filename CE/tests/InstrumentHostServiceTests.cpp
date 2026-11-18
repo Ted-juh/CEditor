@@ -9425,6 +9425,13 @@ void testChainPresets()
         check (partById (h, partB).getProperty ("effects", {}).size() == 1,
                "the second part starts with an insert of its own");
 
+        const auto oldInsert=partById(h,partB)["effects"][0]["effectId"].toString();
+        h.failInstantiation=true;
+        h.cmd("loadLibraryRecord",{{"recordId",chainId},{"action","replace"},{"partId",partB}});
+        h.failInstantiation=false;
+        h.cmd("getState");
+        check(partById(h,partB)["effects"][0]["effectId"].toString()==oldInsert && (int)partById(h,partB)["keyLow"]==0,
+              "a refused chain replacement preserves the old insert and keyboard zone");
         h.cmd ("loadLibraryRecord", { { "recordId", chainId }, { "action", "replace" },
                                       { "partId", partB } });
         h.cmd ("getState");
@@ -9449,6 +9456,11 @@ void testChainPresets()
 
         auto* stub = dynamic_cast<StubSynthProcessor*> (h.service->getRackHost().getInstrument (partB));
         check (stub != nullptr && stub->patch == 7, "the captured sound arrives with the chain");
+        h.cmd("undoHostEdit");
+        check(partById(h,partB)["pluginCeId"].toString()=="VST3-other-synth"
+              && partById(h,partB)["effects"][0]["effectId"].toString()==oldInsert,
+              "one undo of a chain replacement restores the original instrument and insert");
+        h.cmd("redoHostEdit");
     }
 
     {
@@ -14538,8 +14550,78 @@ void testSongRigFromSound()
     check(secondRecalled && secondRecalled->patch==83,"the song rig recalls the other instance with its own patch");
 }
 
+void testPluginSwapReview()
+{
+    using namespace ceditor::host;
+    ParameterInventory names;
+    ParameterDescriptor from, candidate;
+    from.name = "Resonance";
+    candidate.name = "Emphasis"; candidate.definitionId = "q";
+    names.descriptors.add(candidate);
+    check(suggestSwapParameter(from,names).kind==SwapMatchKind::alias,"a resonance to emphasis swap is a known alias");
+    from.name="Filter Freq"; names.descriptors.getReference(0).name="Filter Cutoff";
+    check(suggestSwapParameter(from,names).kind==SwapMatchKind::alias,"frequency aliases keep the filter qualifier");
+    from.name="Cutoff"; names.descriptors.getReference(0).name="Cutoff A";
+    check(suggestSwapParameter(from,names).kind==SwapMatchKind::guess,"a close control name needs review");
+    from.name="Attack"; names.descriptors.getReference(0).name="Attack";
+    candidate.name="Attack"; candidate.group="ENV 2"; candidate.definitionId="att2"; names.descriptors.add(candidate);
+    check(suggestSwapParameter(from,names).kind==SwapMatchKind::none,"two identically named attacks need a manual choice");
+    from.group="ENV 2";
+    check(suggestSwapParameter(from,names).definitionId=="att2","an exact envelope group distinguishes its Attack");
+    const auto dir=freshDataDir("swap-mapping-review");
+    seedTwoSynthCatalog(dir);
+    Harness h(dir);
+    h.cmd("getState"); h.cmd("addPart");
+    const auto part=h.firstPartId();
+    h.cmd("loadInstrument",{{"partId",part},{"ceId","VST3-good-synth"}});
+    h.lastStub->patch=73;
+    h.cmd("addControlPage");
+    const auto& model=h.service->getRackHost().getPerformance();
+    const auto page=model.pages.getLast().pageId;
+    h.cmd("assignControlSlot",{{"partId",part},{"pageId",page},{"slotId","s1"},{"parameterId","cutoff"}});
+    h.cmd("setControlSlotOptions",{{"pageId",page},{"slotId","s1"},{"inverted",true},{"rangeMax",0.77}});
+    h.cmd("assignControlSlot",{{"partId",part},{"pageId",page},{"slotId","s2"},{"parameterId","@pan"}});
+    h.cmd("addMacro",{{"name","Colour"}});
+    h.cmd("addMacroTarget",{{"macroId",model.macros[0].macroId},{"targetId",part},{"parameterId","wave"}});
+    h.cmd("addModulationRoute",{{"sourceType","modWheel"},{"targetId",part},{"parameterId","cutoff"},{"amount",-0.38}});
+    h.cmd("toggleParameterFavourite",{{"partId",part},{"parameterId","drive"}});
+    h.cmd("loadInstrument",{{"partId",part},{"ceId","VST3-other-synth"}});
+    const auto review=(*h.emits.lastState())["swapReview"];
+    check(review["rows"].size()==4,"replacement offers page, macro, modulation and pin, leaving mixer pan alone");
+    if (review["rows"].size()!=4) return;
+    juce::Array<juce::var> matches;
+    for (const auto& row : *review["rows"].getArray())
+    {
+        if (row["oldId"].toString()=="wave") continue; // deliberately leave this macro unresolved
+        auto* match=new juce::DynamicObject();
+        match->setProperty("key",row["key"]);
+        match->setProperty("oldId",row["oldId"]);
+        match->setProperty("id",row["suggested"]);
+        matches.add(juce::var(match));
+    }
+    h.cmd("finishPluginSwap",{{"partId",part},{"token",review["token"]},{"matches",matches}});
+    const auto& slot=model.findPage(page)->findSlot("s1")->binding;
+    check(slot.pluginCeId=="VST3-other-synth" && slot.inverted && std::abs(slot.rangeMax-.77f)<.001f,
+          "transferring the knob keeps the original range and inversion");
+    check(model.macros[0].targets[0].pluginCeId=="VST3-good-synth" && model.modulationRoutes[0].targetCeId=="VST3-other-synth"
+          && std::abs(model.modulationRoutes[0].amount+.38f)<.001f,"an unchecked macro stays unresolved and the accepted route keeps its signed depth");
+    const auto pinned=[&]{ h.cmd("getParameters",{{"partId",part}}); return (*h.emits.last("instrumentHostParameters"))["favourites"].size(); };
+    check(pinned()==1,"the replacement class receives the checked pin");
+    h.cmd("undoHostEdit");
+    auto* restored=dynamic_cast<StubSynthProcessor*>(h.service->getRackHost().getInstrument(part));
+    check(model.findPart(part)->pluginCeId=="VST3-good-synth" && restored && restored->patch==73
+          && model.findPage(page)->findSlot("s1")->binding.pluginCeId=="VST3-good-synth" && pinned()==1,
+          "one undo restores the instrument sound, original page mapping and its pin");
+    const auto pinFile=dir.getChildFile("parameter-favourites.json");
+    check(juce::JSON::parse(pinFile)["VST3-other-synth"].size()==0,"undo removes only the newly copied pin from the replacement class");
+    h.cmd("redoHostEdit");
+    check(model.findPart(part)->pluginCeId=="VST3-other-synth" && pinned()==1 && (*h.emits.lastState())["swapReview"].isVoid(),
+          "redo restores the transferred configuration without proposing the swap again");
+}
+
 void testBuildEditHistory()
 {
+    testPluginSwapReview();
     testSongRigFromSound();
     testLearnMacroByMoving();
     std::cout << "\nBuild edit history" << std::endl;

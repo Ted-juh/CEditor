@@ -581,6 +581,26 @@ try {
   await page.getByLabel('Input trim (dB)').fill('-6');
   await page.getByLabel('Input trim (dB)').press('Tab');
   assert.equal((await state()).rack.parts.at(-1).inputTrimDb, -6);
+  await page.evaluate(async () => {
+    const s=await import('/src/CE_Application/stores/instrumentHost.js');
+    window.__JUCE__={backend:{emitEvent:(name,payload)=>{
+      if(payload.cmd==='finishPluginSwap') window.submittedSwap=payload;
+    }}};
+    s.hostState.update(state=>({...state,swapReview:{partId:state.rack.focusedPartId,token:'review01',from:'Old synth',to:'New synth',
+      choices:[{id:'osc',name:'Oscillator'},{id:'filter',name:'Cutoff'}],
+      rows:[{key:'knob',location:'Knob 1',oldId:'a',oldName:'Cutoff',quality:'Same name',checked:true,suggested:'filter'},
+            {key:'pin',location:'Pin',oldId:'b',oldName:'Wave',quality:'Check guess',checked:false,suggested:'osc'}]}}));
+  });
+  const swap=page.getByRole('region',{name:'Review plug-in mappings'});
+  assert.ok(await swap.getByLabel('Keep Knob 1').isChecked());
+  assert.equal(await swap.getByLabel('Keep Pin').isChecked(),false);
+  await swap.getByLabel('Keep Knob 1').uncheck();
+  await swap.getByLabel('New parameter for Pin').focus();
+  await swap.getByLabel('New parameter for Pin').selectOption('filter');
+  await swap.getByRole('button',{name:'Keep these'}).click();
+  assert.deepEqual((await page.evaluate(()=>window.submittedSwap)).matches,[{key:'pin',oldId:'b',id:'filter'}]);
+  await swap.getByRole('button',{name:'Leave all unresolved'}).click();
+  assert.equal((await page.evaluate(()=>window.submittedSwap)).dismiss,true);
   assert.deepEqual(errors, [], 'no uncaught page errors');
   console.log('hostWorkspace: the dock, select-all, transport, Params, Zone, part rows, mixer, macros, returns, bus effects, Try as player, shows, making a player, the data folder and Build product work as drawn');
 } finally {

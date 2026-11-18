@@ -1132,8 +1132,9 @@ private:
     {
         juce::String label;
         bool newPart;
+        bool replacesChain;
     };
-    juce::String partHistorySnapshot(const juce::String& partId, bool newPart);
+    juce::String partHistorySnapshot(const juce::String& partId, bool newPart, bool includeInserts=false);
     juce::String effectHistorySnapshot (const juce::String& effectId, bool newSlot);
     bool validRackPlacement (const juce::var& plan, const juce::String& targetId = {}) const;
     void applyRackPlacement (const juce::String& targetId, const juce::var& plan);
@@ -1289,7 +1290,8 @@ private:
         insert chain, all at once. The instrument and every effect load through the same
         transactions a plain load uses — a capture is a shortcut for the player, never a
         second path into the rack. */
-    void loadChainRecord (const LibraryRecord& record, const juce::String& partId);
+    void loadChainRecord (const LibraryRecord& record, const juce::String& partId, bool newPart);
+    void applyChainInserts(const RackPart& source,const juce::String& partId,const juce::String& name);
     /** Layer B of the preset engine: enumerates the live instrument's program list into
         the library as vendor records, scoped to its class. No-op below two programs. */
     /** True when the plug-in had a list and it went into the library - the caller re-emits
@@ -1304,7 +1306,7 @@ private:
     void requestEffect (const juce::String& effectId, const juce::String& ceId,
                         std::function<void (bool, const juce::String&)> completion = {},
                         bool failoverAttempt = false,
-                        juce::String historyLabel = {}, bool newSlot = false);
+                        juce::String historyLabel = {}, bool newSlot = false,bool partOfChain=false);
     /** The live processor behind any target id — a part's instrument or an effect. */
     juce::AudioProcessor* targetProcessor (const juce::String& targetId) const;
     /** After initial parameter/state traffic settles, asks an idle isolated worker to construct
@@ -2241,6 +2243,23 @@ private:
         std::map<juce::String, float> lastKnownValues;
     };
     std::map<juce::String, PartParameters> partParameters;
+    struct SwapTarget
+    {
+        juce::String key, location, oldId;
+        ControlBinding* binding = nullptr;
+        ModulationRoute* route = nullptr;
+    };
+    struct SwapReview
+    {
+        juce::String partId, oldClass, newClass, token;
+        juce::var view;
+        double loadHistoryTime = -1;
+    };
+    std::map<juce::String,SwapReview> swapReviews;
+    std::vector<SwapTarget> swapTargets(const juce::String& partId, const juce::String& oldClass);
+    void offerSwap(const juce::String& partId,const juce::String& oldClass,const juce::String& oldName,
+                   const ParameterInventory& oldInventory,double historyTime);
+    void finishSwap(const juce::var& payload);
 
     // Declared after the rack so destruction stops them first; stopAudio() in the destructor
     // detaches the callbacks before the graph they drive goes down.

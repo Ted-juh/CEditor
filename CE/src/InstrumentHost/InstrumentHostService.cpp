@@ -129,6 +129,7 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
             presetAuditionPartId = {};
             presetAuditionPlaying = false;
         }
+        swapReviews.erase(partId);
         if (heldSoundPart == partId) releaseSoundMark();
         std::erase_if(pageTouches,[&](const auto& row){return row.first.first == partId && !isVirtualParameterId(row.first.second);});
         if (rangeCapture.binding.partId == partId) rangeCapture = {};
@@ -2083,6 +2084,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
         schedulePerformanceSave();
         emitState();
+        return;
+    }
+
+    if (cmd == "finishPluginSwap")
+    {
+        finishSwap(payload);
         return;
     }
 
@@ -8693,7 +8700,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                 return;
             }
             noteUsed();
-            loadChainRecord (*record, partId);
+            loadChainRecord (*record, partId, action=="add");
         }
         else
         {
@@ -9294,6 +9301,7 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
     if (macroLearning) finishMacroLearn(false, {});
     rangeCapture = {};
     pageTouches.clear();
+    swapReviews.clear();
     pendingSongRigs.clear();
     practiceSession.stop();
     practiceListening = false;
@@ -9588,7 +9596,14 @@ void InstrumentHostService::requestInstrument (const juce::String& partId, const
             // so the card can come straight back without disturbing the rest of the stack.
             const bool editorWasHere = editorTargetIds.contains (partId);
 
-            const auto before=edit.label.isNotEmpty() && !historyLoad ? partHistorySnapshot(partId,edit.newPart) : juce::String();
+            const auto before=edit.label.isNotEmpty() && !historyLoad ? partHistorySnapshot(partId,edit.newPart,edit.replacesChain) : juce::String();
+            const auto* previous = rack.getPerformance().findPart(partId);
+            const bool review = previous && previous->pluginCeId.isNotEmpty() && previous->pluginCeId != info.ceId
+                && edit.label.isNotEmpty() && !edit.newPart && !stageLocked && !historyLoad && !isPlayer();
+            const auto oldClass = review ? previous->pluginCeId : juce::String();
+            const auto oldName = review ? previous->pluginName : juce::String();
+            ParameterInventory oldInventory;
+            if (review && partParameters.contains(partId)) oldInventory = partParameters.at(partId).inventory;
             if (! rack.commitLoad (partId, generation, std::move (instrument),
                                    { info.ceId, info.modulePath, info.name, info.vendor },
                                    primedState))
@@ -9636,6 +9651,9 @@ void InstrumentHostService::requestInstrument (const juce::String& partId, const
                 showEditorFor (partId);
 
             recordPartHistory(before,edit.label+" · "+info.name);
+            if (review)
+                offerSwap(partId,oldClass,oldName,oldInventory,
+                          before.isNotEmpty() && !editHistory.undo.empty() ? editHistory.undo.back().time : -1);
             if (completion != nullptr)
                 completion (true, {});
             savePerformance();
@@ -9667,7 +9685,7 @@ void InstrumentHostService::requestInstrument (const juce::String& partId, const
 void InstrumentHostService::requestEffect (
     const juce::String& effectId, const juce::String& ceId,
     std::function<void (bool, const juce::String&)> completion,
-    bool failoverAttempt, juce::String historyLabel, bool newSlot)
+    bool failoverAttempt, juce::String historyLabel, bool newSlot,bool partOfChain)
 {
     juce::String descriptionXml, refusal;
     ClassInfoForCommit info;
@@ -9730,7 +9748,7 @@ void InstrumentHostService::requestEffect (
         return;
     }
 
-    if (! restoringEditHistory && historyLabel.isEmpty()) editHistory.clear();
+    if (! restoringEditHistory && !partOfChain && historyLabel.isEmpty()) editHistory.clear();
     ++historyPendingLoads;
     emitState();
     auto finishLoad = [this, aliveToken = alive, effectId, generation, info, historyLabel, newSlot,
@@ -11330,13 +11348,23 @@ void InstrumentHostService::applyRackPlacement (const juce::String& targetId, co
     setRange (targetId, plan);
 }
 
-juce::String InstrumentHostService::partHistorySnapshot(const juce::String& partId, bool newPart)
+juce::String InstrumentHostService::partHistorySnapshot(const juce::String& partId, bool newPart,bool includeInserts)
 {
     if(restoringEditHistory || historyRestorationPending || historyBlockedReason(false).isNotEmpty()) return {};
     auto captured=rack.getPerformance();
     juce::Array<juce::var> unloaded;
     for(const auto& part:captured.parts)
         if(part.pluginCeId.isNotEmpty() && !rack.partHasInstrument(part.partId)) unloaded.add(part.partId);
+    if (includeInserts && !newPart)
+        if (auto* p=captured.findPart(partId))
+            for (auto& slot : p->effects)
+                if (rack.getEffect(slot.effectId))
+                {
+                    const auto blob=rack.captureTargetBlob(slot.effectId);
+                    if (!blob) return {};
+                    slot.stateBlobBase64=*blob;
+                    slot.stateBlobHash=SessionRecovery::hashState(*blob);
+                }
     if(newPart) captured.removePart(partId);
     else if(auto* part=captured.findPart(partId); part && rack.partHasInstrument(partId))
     {
@@ -11419,6 +11447,7 @@ void InstrumentHostService::restoreEditHistory (bool redo, int steps)
     juce::StringArray unloaded;
     for (const auto& part : current.parts)
         if (part.pluginCeId.isNotEmpty() && !rack.partHasInstrument(part.partId)) unloaded.add(part.partId);
+    std::map<juce::String,juce::StringArray> restoredPins;
     std::vector<HostEditHistory::Entry> reverse;
     for (int i=0; i<steps; ++i)
     {
@@ -11431,6 +11460,26 @@ void InstrumentHostService::restoreEditHistory (bool redo, int steps)
         inverse.getDynamicObject()->setProperty("historyUnloadedParts",unloaded);
         const auto target=checkpoint["historyRestoreTarget"].toString();
         if(target.isNotEmpty()) inverse.getDynamicObject()->setProperty("historyRestoreTarget",target);
+        const auto pinClass=checkpoint["swapPinClass"].toString();
+        if (pinClass.isNotEmpty())
+        {
+            loadParameterFavourites();
+            auto& pins=restoredPins.try_emplace(pinClass,parameterFavourites[pinClass]).first->second;
+            inverse.getDynamicObject()->setProperty("swapPinClass",pinClass);
+            for (bool add : {false,true})
+            {
+                juce::Array<juce::var> changed;
+                if (const auto* ids=checkpoint[add ? "swapAddPins" : "swapRemovePins"].getArray())
+                    for (const auto& value : *ids)
+                    {
+                        const auto id=value.toString();
+                        if (pins.contains(id)==add) continue;
+                        if (add) pins.add(id); else pins.removeString(id);
+                        changed.add(id);
+                    }
+                inverse.getDynamicObject()->setProperty(add ? "swapRemovePins" : "swapAddPins",changed);
+            }
+        }
         reverse.push_back({juce::JSON::toString(inverse),entry.label,{},0});
         // Keep surviving processors at their current sound, except the processor this
         // checkpoint explicitly restores after a load or vendor-editor visit.
@@ -11461,6 +11510,25 @@ void InstrumentHostService::restoreEditHistory (bool redo, int steps)
         if (const auto* ids=checkpoint["historyUnloadedParts"].getArray())
             for (const auto& id:*ids) unloaded.add(id.toString());
         current=std::move(restored);
+    }
+    if (!restoredPins.empty())
+    {
+        const bool saved=updateSharedJsonObject(parameterFavouritesFile(),[&](juce::DynamicObject& root)
+        {
+            for (const auto& [ceId,after] : restoredPins)
+            {
+                juce::StringArray ids;
+                if (const auto* stored=root.getProperty(ceId).getArray())
+                    for (const auto& id : *stored) ids.addIfNotAlreadyThere(id.toString());
+                for (const auto& id : parameterFavourites[ceId]) if (!after.contains(id)) ids.removeString(id);
+                for (const auto& id : after) if (!parameterFavourites[ceId].contains(id)) ids.addIfNotAlreadyThere(id);
+                juce::Array<juce::var> values;
+                for (const auto& id : ids) values.add(id);
+                if (values.isEmpty()) root.removeProperty(ceId); else root.setProperty(ceId,values);
+            }
+        });
+        if (!saved) { emitError("Could not restore parameter pins. Try undo or redo again."); return; }
+        for (auto& [ceId,pins] : restoredPins) parameterFavourites[ceId]=std::move(pins);
     }
     source.resize(source.size()-steps);
     for(auto& entry:reverse) destination.push_back(std::move(entry));
@@ -11500,6 +11568,148 @@ void InstrumentHostService::restoreFromVar (const juce::var& state)
     applyPerformance (std::move (restored));
     savePerformance();
     emitState();
+}
+
+std::vector<InstrumentHostService::SwapTarget> InstrumentHostService::swapTargets(
+    const juce::String& partId,const juce::String& oldClass)
+{
+    auto& model = const_cast<Performance&>(rack.getPerformance());
+    std::vector<SwapTarget> result;
+    const auto key = [](const juce::String& kind,const juce::String& owner,const juce::String& slot)
+    {
+        return juce::JSON::toString(juce::var(juce::Array<juce::var>{kind,owner,slot}),true);
+    };
+    const auto add = [&](ControlBinding& binding,const juce::String& id,const juce::String& location)
+    {
+        if (binding.partId==partId && binding.pluginCeId==oldClass && !binding.isEmpty() && !isVirtualParameterId(binding.parameterId))
+            result.push_back({id,location,binding.parameterId,&binding,nullptr});
+    };
+    for (auto& page : model.pages)
+        for (auto& slot : page.slots)
+            add(slot.binding,key("page",page.pageId,slot.slotId),page.name+" · "+slot.kind+" "+juce::String(slot.index+1));
+    for (auto& macro : model.macros)
+        for (int i=0;i<macro.targets.size();++i)
+            add(macro.targets.getReference(i),key("macro",macro.macroId,juce::String(i)),"Macro · "+macro.name);
+    for (auto& route : model.modulationRoutes)
+        if (route.targetId==partId && route.targetCeId==oldClass && !isVirtualParameterId(route.parameterId))
+            result.push_back({key("route",route.routeId,{}),"Modulation · "+route.sourceType,route.parameterId,nullptr,&route});
+    loadParameterFavourites();
+    for (const auto& pin : parameterFavourites[oldClass])
+        if (!isVirtualParameterId(pin)) result.push_back({key("pin",oldClass,pin),"Pinned parameter",pin});
+    return result;
+}
+
+void InstrumentHostService::offerSwap(const juce::String& partId,const juce::String& oldClass,
+                                      const juce::String& oldName,const ParameterInventory& oldInventory,double historyTime)
+{
+    const auto targets = swapTargets(partId,oldClass);
+    if (targets.empty() || !partParameters.contains(partId)) return;
+    const auto& replacement = partParameters.at(partId).inventory;
+    const auto token = juce::Uuid().toString();
+    const auto display = [](const ParameterDescriptor& p)
+    {
+        return (p.group.isEmpty() ? juce::String() : p.group+" / ")+p.name+" ["+p.definitionId+"]";
+    };
+    juce::Array<juce::var> rows, choices;
+    for (const auto& p : replacement.descriptors)
+    {
+        auto* choice = new juce::DynamicObject();
+        choice->setProperty("id",p.definitionId);
+        choice->setProperty("name",display(p));
+        choices.add(juce::var(choice));
+    }
+    std::map<juce::String,SwapMatch> suggestions;
+    for (const auto& target : targets)
+    {
+        const auto* source = oldInventory.find(target.oldId);
+        auto [entry,needsMatch] = suggestions.try_emplace(target.oldId);
+        if (source && needsMatch) entry->second = suggestSwapParameter(*source,replacement);
+        const auto& match = entry->second;
+        auto* row = new juce::DynamicObject();
+        row->setProperty("key",target.key);
+        row->setProperty("location",target.location);
+        row->setProperty("oldId",target.oldId);
+        row->setProperty("oldName",source ? display(*source) : target.oldId);
+        row->setProperty("suggested",match.definitionId);
+        row->setProperty("quality",match.kind==SwapMatchKind::exact ? "Same name" :
+            match.kind==SwapMatchKind::alias ? "Known alias" : match.kind==SwapMatchKind::guess ? "Check guess" : "No unique match");
+        row->setProperty("checked",match.kind==SwapMatchKind::exact || match.kind==SwapMatchKind::alias);
+        rows.add(juce::var(row));
+    }
+    auto* view = new juce::DynamicObject();
+    view->setProperty("token",token);
+    view->setProperty("partId",partId);
+    view->setProperty("from",oldName);
+    view->setProperty("to",targetDisplayName(partId));
+    view->setProperty("rows",rows);
+    view->setProperty("choices",choices);
+    swapReviews[partId] = {partId,oldClass,targetClassCeId(partId),token,juce::var(view),historyTime};
+}
+
+void InstrumentHostService::finishSwap(const juce::var& payload)
+{
+    const auto found = swapReviews.find(payload["partId"].toString());
+    if (found==swapReviews.end() || found->second.token!=payload["token"].toString()) return;
+    const auto& review = found->second;
+    const auto partId = review.partId;
+    if ((bool)payload["dismiss"]) { swapReviews.erase(found); emitState(); return; }
+    if (!payload["matches"].isArray() || targetClassCeId(partId)!=review.newClass) return;
+    auto live = swapTargets(partId,review.oldClass);
+    struct Selection { SwapTarget* target; juce::String id; float base; };
+    std::vector<Selection> selected;
+    std::set<juce::String> used;
+    for (const auto& row : *payload["matches"].getArray())
+    {
+        const auto key=row["key"].toString(), id=row["id"].toString();
+        const auto it=std::find_if(live.begin(),live.end(),[&](const auto& t){return t.key==key && t.oldId==row["oldId"].toString();});
+        auto* parameter=resolveParameter(partId,id);
+        if (it==live.end() || !used.insert(key).second || !parameter)
+        { emitError("A mapping changed during review. Leave it unchecked and try again."); return; }
+        selected.push_back({&*it,id,parameter->getValue()});
+    }
+    if (selected.empty()) { swapReviews.erase(found); emitState(); return; }
+    const bool joinLoad = !editHistory.undo.empty() && editHistory.undo.back().time==review.loadHistoryTime
+        && editHistory.redo.empty() && editHistory.expectedModel==historyModel();
+    const auto before = !joinLoad && historyBlockedReason().isEmpty() ? historySnapshot(false) : juce::String();
+    auto& pins = parameterFavourites[review.newClass];
+    const auto previousPins = pins;
+    juce::Array<juce::var> addedPins;
+    for (const auto& s : selected)
+        if (!s.target->route && !s.target->binding && !pins.contains(s.id))
+        {
+            pins.add(s.id);
+            addedPins.add(s.id);
+        }
+    if (!addedPins.isEmpty() && !saveParameterFavouriteClass(review.newClass))
+    {
+        pins=previousPins;
+        emitError("The new pins could not be saved. The mappings are ready to retry.");
+        return;
+    }
+    for (const auto& s : selected)
+    {
+        if (auto* b=s.target->binding) { b->pluginCeId=review.newClass; b->parameterId=s.id; }
+        if (auto* r=s.target->route) { r->targetCeId=review.newClass; r->parameterId=s.id; r->baseValue=s.base; }
+    }
+    if (!joinLoad && before.isNotEmpty()) recordPartHistory(before,"Keep plug-in mappings");
+    if ((joinLoad || before.isNotEmpty()) && !addedPins.isEmpty() && !editHistory.undo.empty())
+    {
+        auto checkpoint=juce::JSON::parse(editHistory.undo.back().state);
+        checkpoint.getDynamicObject()->setProperty("swapPinClass",review.newClass);
+        checkpoint.getDynamicObject()->setProperty("swapRemovePins",addedPins);
+        editHistory.undo.back().state=juce::JSON::toString(checkpoint);
+        editHistory.trim();
+    }
+    swapReviews.erase(found);
+    refreshMidiPickups();
+    applyAllModulationRoutes();
+    editHistory.expectedModel=historyModel();
+    savePerformance();
+    emitState();
+    auto* registry=new juce::DynamicObject();
+    registry->setProperty("cmd","getParameters");
+    registry->setProperty("partId",partId);
+    handleCommand(juce::var(registry));
 }
 
 void InstrumentHostService::attachParameters (const juce::String& partId)
@@ -15484,7 +15694,7 @@ void InstrumentHostService::loadPresetRecord (const LibraryRecord& record,
                            }, completion, false, primedState, {"Load preset · "+record.name,newPart});
 }
 
-void InstrumentHostService::loadChainRecord (const LibraryRecord& record, const juce::String& partId)
+void InstrumentHostService::loadChainRecord (const LibraryRecord& record, const juce::String& partId,bool newPart)
 {
     Performance captured;
     if (! Performance::fromVar (juce::JSON::parse (record.rackManifestJson), captured)
@@ -15502,22 +15712,27 @@ void InstrumentHostService::loadChainRecord (const LibraryRecord& record, const 
         return;
     }
 
-    // The instrument is resolved BEFORE anything is torn down. A chain whose instrument is
-    // gone must leave the part exactly as it was — half a chain over the previous sound is
-    // worse than a refusal, because it looks like it worked.
-    if (source.pluginCeId.isNotEmpty())
+    if (source.pluginCeId.isEmpty())
     {
-        const std::scoped_lock lock (catalogLock);
-        const ModuleRecord* module = nullptr;
-        if (findClass (source.pluginCeId, &module) == nullptr || module == nullptr)
-        {
-            emitError ("Requires " + (source.pluginName.isNotEmpty() ? source.pluginName
-                                                                     : source.pluginCeId)
-                       + ", which is not in the catalogue.");
-            return;
-        }
+        applyChainInserts(source,partId,record.name);
+        savePerformance();
+        emitState();
+        return;
     }
+    // Defer destructive insert and zone changes until the instrument has committed. A
+    // failed or superseded load leaves the entire old chain playable.
+    requestInstrument(partId,source.pluginCeId,
+        [this,partId,source,name=record.name](juce::AudioProcessor&)
+        {
+            applyChainInserts(source,partId,name);
+            rack.setPartLastPreset(partId,source.lastPresetRecordId,source.lastPresetName);
+            rack.setPartMorph(partId,source.morphRecordIdA,source.morphNameA,source.morphRecordIdB,source.morphNameB);
+            rack.setPartMorphAmount(partId,source.morphAmount);
+        },{},false,source.stateBlobBase64,{"Load chain · "+record.name,newPart,true});
+}
 
+void InstrumentHostService::applyChainInserts(const RackPart& source,const juce::String& partId,const juce::String& name)
+{
     // The part's own identity, place and mix stay: dropping a chain onto part 3 must not
     // move it, rename it, or take its fader with it. Everything that describes the VOICE
     // travels — the zone rules included, because where a sound sits on the keyboard is part
@@ -15543,7 +15758,7 @@ void InstrumentHostService::loadChainRecord (const LibraryRecord& record, const 
             {
                 // Degraded, not silent: an effect the machine does not have is named, and the
                 // rest of the chain still loads — the same honesty a restored session has.
-                emitError ("Missing effect in " + record.name + ": "
+                emitError ("Missing effect in " + name + ": "
                            + (slot.pluginName.isNotEmpty() ? slot.pluginName : slot.pluginCeId));
                 continue;
             }
@@ -15555,24 +15770,18 @@ void InstrumentHostService::loadChainRecord (const LibraryRecord& record, const 
         {
             // Only reachable if the part went away underneath us, which the check above makes
             // very unlikely — but "loaded without its effects" must never pass silently.
-            emitError ("The rack part went away while " + record.name + " was loading.");
+            emitError ("The rack part went away while " + name + " was loading.");
             break;
         }
 
         rack.primeEffectSlot (effectId, { info.ceId, info.modulePath, info.name, info.vendor },
                               slot.stateBlobBase64);
-        requestEffect (effectId, slot.pluginCeId);
+        rack.setEffectBypassed(effectId,slot.bypassed);
+        rack.setEffectFailSilent(effectId,slot.failSilent);
+        requestEffect (effectId, slot.pluginCeId, {}, false, {}, false, true);
     }
 
-    // The instrument last, through the one load transaction: its commit restores the captured
-    // blob, so the captured sound arrives with the captured chain already around it. The blob
-    // rides with the load rather than being written into the part first, so an instrument
-    // that never arrives leaves the part named as the one still playing.
-    if (source.pluginCeId.isNotEmpty())
-        requestInstrument (partId, source.pluginCeId, {}, {}, false, source.stateBlobBase64);
 
-    savePerformance();
-    emitState();
 }
 
 void InstrumentHostService::loadRackRecord (const LibraryRecord& record)
@@ -22144,6 +22353,7 @@ juce::var InstrumentHostService::buildStatePayload()
         if (rangeCapture.bottom) capture->setProperty("bottom",*rangeCapture.bottom);
         root->setProperty("rangeCapture",juce::var(capture));
     }
+    if (!swapReviews.empty()) root->setProperty("swapReview",swapReviews.begin()->second.view);
     root->setProperty("macroLearning",macroLearning);
     juce::Array<juce::var> learned;
     for (const auto& address : macroLearnMoved)

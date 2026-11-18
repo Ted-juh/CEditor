@@ -1,4 +1,5 @@
 <script>
+  import PluginSwapReview from "./PluginSwapReview.svelte";
   import { isJuceAvailable } from '../bridge/bridge.js';
   import { rangeCommand, startMacroLearn, finishMacroLearn, cancelMacroLearn } from '../stores/instrumentHost.js';
   import SoundMark from './SoundMark.svelte';
@@ -953,6 +954,11 @@
       <button type="button" disabled={$hostState.scanning} onclick={scanNoticedModules}>Scan them</button>
       <button type="button" onclick={dismissPluginNotice}>Not now</button>
     </aside>
+  {/if}
+  {#if $hostState.swapReview && !$hostState.stageLocked}
+    {#key $hostState.swapReview.token}
+      <PluginSwapReview review={$hostState.swapReview} />
+    {/key}
   {/if}
   <nav class="build-navigation" aria-label="Build navigation">
     <div class="workspace-tabs" role="group" aria-label="Primary workspace">

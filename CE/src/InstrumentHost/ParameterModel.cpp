@@ -4,6 +4,85 @@
 namespace ceditor::host
 {
 
+namespace
+{
+juce::String words(const juce::String& name)
+{
+    juce::String result;
+    for (auto ch : name.toLowerCase())
+        result += juce::CharacterFunctions::isLetterOrDigit(ch) ? ch : (juce::juce_wchar)' ';
+    auto tokens = juce::StringArray::fromTokens(result, " ", {});
+    tokens.removeEmptyStrings();
+    return tokens.joinIntoString(" ");
+}
+
+juce::String aliasName(const juce::String& name)
+{
+    auto tokens = juce::StringArray::fromTokens(name, " ", {});
+    tokens.removeEmptyStrings();
+    for (auto& token : tokens)
+    {
+        if (token == "emphasis" || token == "reso") token = "resonance";
+        else if (token == "portamento") token = "glide";
+        else if (token == "freq" || token == "frequency") token = "cutoff";
+    }
+    return tokens.joinIntoString(" ");
+}
+
+// Sørensen–Dice over adjacent letters. A close spelling is offered only for review.
+double similarity(const juce::String& a, const juce::String& b)
+{
+    if (a.length() < 3 || b.length() < 3) return 0;
+    std::map<juce::String,int> pairs;
+    for (int i = 1; i < a.length(); ++i) ++pairs[a.substring(i-1,i+1)];
+    int shared = 0;
+    for (int i = 1; i < b.length(); ++i)
+        if (auto it = pairs.find(b.substring(i-1,i+1)); it != pairs.end() && it->second > 0)
+        {
+            --it->second;
+            ++shared;
+        }
+    return 2.0 * shared / (a.length()+b.length()-2);
+}
+}
+
+SwapMatch suggestSwapParameter(const ParameterDescriptor& source,const ParameterInventory& replacement)
+{
+    const auto name = words(source.name);
+    if (name.isEmpty()) return {};
+    const auto alias = aliasName(name);
+    const auto group = words(source.group);
+    SwapMatch best;
+    double bestScore = 0;
+    bool tied = false;
+    for (const auto& candidate : replacement.descriptors)
+    {
+        const auto other = words(candidate.name);
+        if (other.isEmpty()) continue;
+        SwapMatchKind kind = SwapMatchKind::exact;
+        double score = 3;
+        if (other != name)
+        {
+            if (aliasName(other) == alias) { kind = SwapMatchKind::alias; score = 2; }
+            else
+            {
+                kind = SwapMatchKind::guess;
+                score = similarity(name,other);
+                if (score < 0.55) continue;
+            }
+        }
+        if (group.isNotEmpty() && group == words(candidate.group)) score += 0.05;
+        if (score > bestScore)
+        {
+            best = {kind,candidate.definitionId};
+            bestScore = score;
+            tied = false;
+        }
+        else if (juce::approximatelyEqual(score,bestScore)) tied = true;
+    }
+    return tied ? SwapMatch{} : best;
+}
+
 // The group path comes from the parameter tree, which is optional and shallow or deep as the
 // plug-in likes; the walk records the path to every parameter it finds so lookup is O(1) per
 // descriptor afterwards.

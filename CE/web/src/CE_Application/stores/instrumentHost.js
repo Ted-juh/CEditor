@@ -154,6 +154,7 @@ export const hostLibrary = writable(emptyHostLibrary());
 export const hostRackCaptures = writable([]);
 export const assignmentSounds = writable({query:'',records:[]});
 export const requestAssignmentSounds = query => send({cmd:'getLibrary',type:'preset',consumer:'assignments',query,limit:80});
+export const finishPluginSwap = (partId,token,matches,dismiss=false) => send({cmd:'finishPluginSwap',partId,token,matches,dismiss});
 export const makeSongRigFromSound = (itemId,partId,recordId) => send({cmd:'makeSongRigFromSound',itemId,partId,recordId});
 export const hostPaletteSounds = writable({ query: null, records: [] });
 export const hostLibraryLoad = writable(normalizeLibraryLoad());
@@ -4844,6 +4845,7 @@ export function normalizeHostState(payload) {
     players: normalizePlayers(p.players),
     creator: normalizeCreator(p.creator),
     playerInstalled: p.playerInstalled === true,
+    swapReview: p.swapReview ?? null,
     rangeCapture: p.rangeCapture ?? null,
     macroLearning: p.macroLearning === true, macroLearnRows: p.macroLearnRows ?? [],
     hasSoundMark: p.hasSoundMark === true,

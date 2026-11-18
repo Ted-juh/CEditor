@@ -58,6 +58,14 @@ struct ParameterInventory
     }
 };
 
+enum class SwapMatchKind { none, guess, alias, exact };
+struct SwapMatch
+{
+    SwapMatchKind kind = SwapMatchKind::none;
+    juce::String definitionId;
+};
+SwapMatch suggestSwapParameter(const ParameterDescriptor& oldParameter, const ParameterInventory& replacement);
+
 /** Walks a live processor's host-visible parameters into descriptors. */
 ParameterInventory describeParameters (juce::AudioProcessor& processor);
 
