@@ -12,6 +12,7 @@
 #include <atomic>
 #include <deque>
 #include <functional>
+#include <future>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -1144,7 +1145,9 @@ private:
                             std::optional<juce::String> primedState = std::nullopt,
                             PartHistoryEdit edit = {{},false});
 
-    void runScanNow();
+    juce::Array<juce::File> scanRoots() const;
+    void pollPluginFolders();
+    void runScanNow(const juce::Array<juce::File>& roots, const juce::StringArray& selected);
     void restoreSessionImpl (bool includePerformance);
     void ensureHostProject();
     void ensureLibrary();
@@ -2584,6 +2587,10 @@ private:
     juce::String performanceBaselineText;
     juce::File performanceConflictCopy;
 
+    using FolderSnapshot = std::map<juce::String, juce::String>;
+    std::future<FolderSnapshot> folderObservation;
+    std::optional<FolderSnapshot> previousFolders;
+    juce::StringArray noticedModules;
     std::thread scanThread;
     std::thread libraryScanThread;
     bool checkedTyrellPresetLibrary = false;

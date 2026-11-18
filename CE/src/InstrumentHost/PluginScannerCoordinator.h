@@ -87,7 +87,9 @@ public:
         records every outcome in the catalogue. Blocking — the caller owns threading (the
         bridge job runs this off the message thread; tests call it directly). Saving the
         catalogue is the caller's decision, after this returns. */
-    ScanOutcome scanModules (const juce::StringArray& modulePaths, PluginCatalog& catalog);
+    enum class ScanScope { allFolders, selectedModules };
+    ScanOutcome scanModules (const juce::StringArray& modulePaths, PluginCatalog& catalog,
+                             ScanScope scope = ScanScope::allFolders);
 
     static juce::File markerFile (const juce::File& markerDirectory);
 
@@ -98,9 +100,9 @@ public:
         without descending into a bundle. Sorted, deduplicated. */
     static juce::StringArray enumerateVst3Candidates (const juce::Array<juce::File>& roots);
 
-    /** The standard Windows VST3 locations (baseline §8.6.5) that exist on this machine,
+    /** The standard platform VST3 locations that exist on this machine,
         before any user-added paths. */
-    static juce::Array<juce::File> defaultWindowsVst3Roots();
+    static juce::Array<juce::File> defaultVst3Roots();
 
 private:
     Options options;

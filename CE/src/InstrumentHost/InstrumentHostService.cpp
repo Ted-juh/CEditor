@@ -1088,8 +1088,21 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
-    if (cmd == "scan")
+    if (cmd == "pollPluginFolders")
     {
+        pollPluginFolders();
+        return;
+    }
+    if (cmd == "dismissPluginNotice")
+    {
+        noticedModules.clear();
+        emitState();
+        return;
+    }
+    if (cmd == "scan" || cmd == "scanNoticedModules")
+    {
+        if (cmd == "scanNoticedModules" && noticedModules.isEmpty())
+            return;
         if (scanBusy.exchange (true))
         {
             emitError ("A scan is already running.");
@@ -1099,7 +1112,9 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         if (scanThread.joinable())
             scanThread.join();   // a finished previous scan; reclaim it
 
-        auto body = [this] { runScanNow(); };
+        const auto selected = cmd == "scanNoticedModules" ? noticedModules : juce::StringArray{};
+        noticedModules.clear();
+        auto body = [this, roots = scanRoots(), selected] { runScanNow(roots, selected); };
         if (options.scanExecutor != nullptr)
             options.scanExecutor (body);
         else
@@ -21182,7 +21197,53 @@ void InstrumentHostService::offerEditorSnapshot (const juce::String& targetId,
     emitState();
 }
 
-void InstrumentHostService::runScanNow()
+juce::Array<juce::File> InstrumentHostService::scanRoots() const
+{
+    juce::Array<juce::File> roots;
+    if (options.includeDefaultScanRoots)
+        roots = PluginScannerCoordinator::defaultVst3Roots();
+    for (const auto& path : userScanPaths)
+        roots.add (juce::File (path));
+
+    return roots;
+}
+
+void InstrumentHostService::pollPluginFolders()
+{
+    if (scanBusy.load())
+        return;
+    if (folderObservation.valid())
+    {
+        if (folderObservation.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            return;
+        auto current = folderObservation.get();
+        const auto before = noticedModules;
+        if (previousFolders)
+        {
+            const std::scoped_lock lock(catalogLock);
+            for (const auto& [path, fingerprint] : current)
+            {
+                const auto old = previousFolders->find(path);
+                if ((old == previousFolders->end() || old->second != fingerprint)
+                    && catalog.needsRescan(path, fingerprint))
+                    noticedModules.addIfNotAlreadyThere(path);
+            }
+            for (int i = noticedModules.size(); --i >= 0;)
+                if (!current.contains(noticedModules[i])) noticedModules.remove(i);
+        }
+        previousFolders = std::move(current);
+        if (before != noticedModules) emitState();
+    }
+    folderObservation = std::async(std::launch::async, [roots = scanRoots()]
+    {
+        FolderSnapshot files;
+        for (const auto& path : PluginScannerCoordinator::enumerateVst3Candidates(roots))
+            files.emplace(path, PluginCatalog::fingerprintFor(juce::File(path)));
+        return files;
+    });
+}
+
+void InstrumentHostService::runScanNow(const juce::Array<juce::File>& roots, const juce::StringArray& selected)
 {
     if (options.emit != nullptr)
         options.emit ("instrumentHostScanProgress", scanProgressPayload ("Scan started.", false));
@@ -21196,14 +21257,7 @@ void InstrumentHostService::runScanNow()
         working = catalog;
     }
 
-    juce::Array<juce::File> roots;
-    if (options.includeDefaultScanRoots)
-        roots = PluginScannerCoordinator::defaultWindowsVst3Roots();
-    for (const auto& path : userScanPaths)
-        if (juce::File (path).isDirectory())
-            roots.add (juce::File (path));
-
-    const auto candidates = PluginScannerCoordinator::enumerateVst3Candidates (roots);
+    const auto candidates = selected.isEmpty() ? PluginScannerCoordinator::enumerateVst3Candidates(roots) : selected;
 
     PluginScannerCoordinator::Options scanOptions;
     scanOptions.workerExecutable = options.workerExecutable;
@@ -21216,7 +21270,8 @@ void InstrumentHostService::runScanNow()
     };
 
     PluginScannerCoordinator coordinator (scanOptions);
-    const auto outcome = coordinator.scanModules (candidates, working);
+    const auto outcome = coordinator.scanModules (candidates, working, selected.isEmpty()
+        ? PluginScannerCoordinator::ScanScope::allFolders : PluginScannerCoordinator::ScanScope::selectedModules);
 
     {
         const std::scoped_lock lock (catalogLock);
@@ -21999,6 +22054,21 @@ juce::var InstrumentHostService::buildStatePayload()
     root->setProperty ("hasSoundMark", rack.hasPartSoundMark(rack.getPerformance().focusedPartId));
     root->setProperty ("heldSoundPart", heldSoundPart);
     root->setProperty ("heldSoundDifferences", heldSoundDifferences);
+    juce::Array<juce::var> folderNotices;
+    {
+        const std::scoped_lock lock(catalogLock);
+        for (const auto& path : noticedModules)
+        {
+            auto label = juce::File(path).getFileNameWithoutExtension();
+            if (const auto* known = catalog.findModule(path); known && !known->classes.isEmpty())
+            {
+                const auto& previous = known->classes.getReference(0);
+                label += " (replaces " + (previous.name + " " + previous.version).trim() + ")";
+            }
+            folderNotices.add(label);
+        }
+    }
+    root->setProperty("noticedModules", folderNotices);
     root->setProperty ("scanning", scanBusy.load());
     juce::Array<juce::var> dockedEditors;
     for (const auto& targetId : editorTargetIds)

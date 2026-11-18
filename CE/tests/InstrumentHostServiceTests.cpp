@@ -7987,6 +7987,7 @@ void testScan (const juce::File& stubWorker)
 
     Harness h (dir, stubWorker);
     h.cmd ("getState");
+    h.cmd ("pollPluginFolders"); // establish the initial snapshot before adding the test root
     h.cmd ("addScanPath", { { "path", moduleDir.getFullPathName() } });
     check (h.emits.lastState()->getProperty ("scanPaths", {}).size() == 1,
            "addScanPath answers with the path in state");
@@ -8025,6 +8026,32 @@ void testScan (const juce::File& stubWorker)
 
     check (instrumentCount == 1,
            "the stub module's instrument class arrives in the catalogue");
+
+    const auto added = moduleDir.getChildFile("New arrival.vst3");
+    const auto waitForNotice = [&]
+    {
+        for (int i = 0; i < 100; ++i)
+        {
+            h.cmd("pollPluginFolders");
+            h.cmd("getState");
+            if (h.emits.lastState()->getProperty("noticedModules", {}).size() == 1) return true;
+            juce::Thread::sleep(5);
+        }
+        return false;
+    };
+    added.replaceWithText("new instrument");
+    check(waitForNotice(), "a new VST3 is offered after a folder change");
+    check(h.emits.lastState()->getProperty("instruments", {}).size() == 1,
+          "watching a folder does not scan or load the new instrument");
+    h.cmd("dismissPluginNotice");
+    check(h.emits.lastState()->getProperty("noticedModules", {}).size() == 0,
+          "Not now dismisses the folder notice");
+    added.appendText(" updated");
+    check(waitForNotice(), "changing the dismissed module offers it again");
+    h.cmd("scanNoticedModules");
+    h.cmd("getState");
+    check(h.emits.lastState()->getProperty("instruments", {}).size() == 2,
+          "scanning the notice preserves the previously installed instrument");
 
     // Busy guard: hold the scan body un-run and ask again.
     h.captureScanBody = true;

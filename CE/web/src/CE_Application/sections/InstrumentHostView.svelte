@@ -28,7 +28,7 @@
     hostState,
     undoHostEdit, redoHostEdit, jumpHostHistory,
     hostMidiActivity, hostSurface, hostScanLog, hostLastError, hostSaveNotice, hostAudioDevices, initInstrumentHostBridge,
-    filterInstruments, filterEffects, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
+    filterInstruments, filterEffects, pollPluginFolders, scanNoticedModules, dismissPluginNotice, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
     addRackPart, addLiveInput, mapNamedInput, configureLiveInput, muteInputs, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
     setPartMixer, setPartMidiRules, hostPanic, openEditor, closeEditor, floatEditor, closeEditorWindow,
     requestAudioDevices, setAudioDevice, measureRoundTrip, cancelRoundTrip, setOutputLevel, setOutputPairs, setMidiInputEnabled, setMackieSection,
@@ -155,6 +155,13 @@
   let audition = $derived($hostState.rack.presetAudition);
   let soundBrowser = $state(null);
   let hostMode = $state('build');
+  let observePluginFolders = $derived(hostMode === 'build' && !$hostState.stageLocked);
+  $effect(() => {
+    if (!observePluginFolders || !isJuceAvailable()) return;
+    const timer = window.setInterval(pollPluginFolders, 15000);
+    pollPluginFolders();
+    return () => window.clearInterval(timer);
+  });
   let buildHold = $state(false);
   let unlockRequested = $state(false);
   let buildHoldTimer;
@@ -939,6 +946,14 @@
   {#if hostMode === 'stage'}
     <StageView skin={stageSkin < 0 ? programSkin : stageSkin} />
   {:else}
+  {#if $hostState.noticedModules?.length && !$hostState.stageLocked}
+    <aside class="folder-notice" aria-label="Plug-in folders changed">
+      <strong>{$hostState.noticedModules.length} new or updated plug-in{$hostState.noticedModules.length === 1 ? '' : 's'}</strong>
+      <span>{$hostState.noticedModules.join(', ')}</span>
+      <button type="button" disabled={$hostState.scanning} onclick={scanNoticedModules}>Scan them</button>
+      <button type="button" onclick={dismissPluginNotice}>Not now</button>
+    </aside>
+  {/if}
   <nav class="build-navigation" aria-label="Build navigation">
     <div class="workspace-tabs" role="group" aria-label="Primary workspace">
       {#each buildWorkspaces as workspace (workspace.id)}
@@ -2752,6 +2767,8 @@
 </div>
 
 <style>
+  .folder-notice { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:6px 10px; }
+  .folder-notice span { overflow-wrap:anywhere; }
   .part.drop-ready { outline:1px dashed #67849a; outline-offset:-2px; }
   .part.drop-here { background:#223746; outline:2px solid #78badb; }
   .signal-chain { display:flex; align-items:stretch; gap:.75rem; overflow-x:auto; padding:.35rem 0 .65rem; }

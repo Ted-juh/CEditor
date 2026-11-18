@@ -2425,6 +2425,7 @@ export function emptyHostState() {
     instruments: [],
     effectClasses: [],
     modules: [],
+    noticedModules: [],
     scanPaths: [],
     scanning: false,
     stageLocked: false,
@@ -4831,6 +4832,7 @@ export function normalizeHostState(payload) {
       numClasses: Number(m?.numClasses ?? 0),
       numInstruments: Number(m?.numInstruments ?? 0),
     })),
+    noticedModules: (Array.isArray(p.noticedModules) ? p.noticedModules : []).map(String),
     scanPaths: (Array.isArray(p.scanPaths) ? p.scanPaths : []).map(String),
     scanning: p.scanning === true,
     stageLocked: p.stageLocked === true,
@@ -5332,6 +5334,7 @@ export function mockHostState() {
       { path: 'C:\\Program Files\\Common Files\\VST3\\Rusty.vst3', quarantined: true, failureCount: 2, lastFailureReason: 'scanner exited with code 3', numClasses: 0, unavailableReason: 'quarantined (scanner exited with code 3)' },
       { path: 'C:\\Program Files (x86)\\Common Files\\VST3\\Vintage.vst3', numClasses: 1, architectures: ['x86'], unavailableReason: 'built for x86, this host is x86_64' },
     ],
+    noticedModules: [],
     scanPaths: [],
     rack: {
       performanceId: 'mock-performance',
@@ -10171,6 +10174,9 @@ export const setStageLock = (enabled) => send({ cmd: 'setStageLock', enabled: en
 export const setTryAsPlayer = (on) => send({ cmd: 'setTryAsPlayer', on: on === true });
 export const beginStageUnlock = () => send({ cmd: 'beginStageUnlock' });
 export const cancelStageUnlock = () => send({ cmd: 'cancelStageUnlock' });
+export const pollPluginFolders = () => send({cmd:'pollPluginFolders'});
+export const scanNoticedModules = () => send({cmd:'scanNoticedModules'});
+export const dismissPluginNotice = () => send({cmd:'dismissPluginNotice'});
 export const scanForInstruments = () => send({ cmd: 'scan' });
 export const jumpHostHistory = (redo,steps) => send({cmd:redo?'redoHostEdit':'undoHostEdit',steps});
 export const undoHostEdit = () => send({ cmd: 'undoHostEdit' });
