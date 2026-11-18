@@ -4874,6 +4874,26 @@ void testCtrl49DiscoveryReasons()
            "and unplugging it afterwards clears the old explanation");
 }
 
+// Walk the same Page Right route a player takes. A shortcut-only starting page
+// disappears from the cycle after the first press.
+template <typename Tick>
+juce::Array<int> sequentialSurfacePages (Harness& h, ceditor::ctrl49::Ctrl49SurfaceBroker& broker, Tick tick)
+{
+    tick();
+    const int start = broker.currentPage();
+    juce::Array<int> visited;
+    for (int i = 0; i <= broker.pages().count; ++i)
+    {
+        h.cmd ("surfaceInput", { { "data", juce::var (juce::Array<juce::var> { 0xb0, 40, 127 }) } });
+        tick();
+        const int page = broker.currentPage();
+        if (visited.contains (page)) break;
+        visited.add (page);
+        if (page == start) break;
+    }
+    return visited;
+}
+
 void testCtrl49AppScreen()
 {
     std::cout << "\nthe CTRL49 screen in the app: pages walked and painted with no keyboard" << std::endl;
@@ -4924,7 +4944,7 @@ void testCtrl49AppScreen()
     const auto* screen = h.emits.last ("instrumentHostSurfaceScreen");
     check (screen != nullptr
              && ! (bool) screen->getProperty ("onKeyboard", true)
-             && (int) screen->getProperty ("pageCount", 0) == 7
+             && (int) screen->getProperty ("pageCount", 0) == broker.pages().count
              && screen->getProperty ("pageKind", {}).toString() == "control"
              && screen->getProperty ("values", {}).size() >= 14 + 8
              && (int) screen->getProperty ("values", {})[12] == 1
@@ -5017,8 +5037,10 @@ void testCtrl49AppScreen()
     press (40, 127);                            // past the last control page
     tickPast();
     screen = h.emits.last ("instrumentHostSurfaceScreen");
-    check (screen != nullptr && screen->getProperty ("pageKind", {}).toString() == "performance",
-           "and on to the performance page after them");
+    check (screen != nullptr && screen->getProperty ("pageKind", {}).toString() == "rack",
+           "Rack follows the last control page");
+    h.cmd ("showSurfaceStagePage", { { "kind", "performance" } });
+    tickPast();
 
     const auto masterBefore = h.service->getRackHost().getPerformance().masterLevel;
     const auto tempoBefore = h.service->surfaceTransport().tempo;
@@ -5036,7 +5058,7 @@ void testCtrl49AppScreen()
     h.emits.clear();
     press (39, 127);                            // Page Left, while playing
     tickPast();
-    check (broker.currentPage() == 4 && h.emits.lastError().isEmpty(),
+    check (broker.currentPage() == broker.pages().eq && h.emits.lastError().isEmpty(),
            "the app's screen stays playable under Stage Lock, like the keyboard it stands in for");
 
     juce::Array<juce::var> noteOn { 0x90, 60, 100 };
@@ -5044,7 +5066,7 @@ void testCtrl49AppScreen()
     juce::Array<juce::var> tooLong { 0xB0, 40, 127, 0 };
     h.cmd ("surfaceInput", { { "data", juce::var (tooLong) } });
     tickPast();
-    check (broker.currentPage() == 4, "and anything that is not a control change is dropped");
+    check (broker.currentPage() == broker.pages().eq, "and anything that is not a control change is dropped");
 }
 
 void testCtrl49GraphicEQ()
@@ -5071,6 +5093,12 @@ void testCtrl49GraphicEQ()
     const auto& eq = h.service->getRackHost().getPerformance().masterEq;
     h.cmd("setMasterEq",{{"mode","graphic"}});
     h.cmd("showSurfaceStagePage",{{"kind","eq"}}); tick();
+    h.cmd ("browseOnSurface", { { "on", true } });
+    tick();
+    check (broker.currentPage() == broker.pages().eq, "enabling the browser keeps Master EQ selected");
+    h.cmd ("browseOnSurface", { { "on", false } });
+    tick();
+    check (broker.currentPage() == broker.pages().eq, "disabling the browser keeps Master EQ selected");
     fader3(0.9f);
     check(eq.graphicGain[2]==0,"entering EQ does not jump to the physical F3 position");
     fader3(0.5f); fader3(0.75f);
@@ -5235,15 +5263,17 @@ void testCtrl49StagePages()
     const auto zone = [&h] (int part) { return h.service->getRackHost().getPerformance().parts.getReference (part).midi; };
 
     tickPast();
-    check (broker.pages().layers < 0 && broker.pages().soundcheck < 0
-             && broker.pages().count == broker.pages().performance + 2,
+    const auto initialPages = sequentialSurfacePages (h, broker, tickPast);
+    check (! initialPages.contains (broker.pages().layers) && ! initialPages.contains (broker.pages().soundcheck),
            "neither page is on the surface until it is asked for");
 
     h.cmd ("layersOnSurface", { { "on", true } });
     h.cmd ("soundcheckOnSurface", { { "on", true } });
     const auto layout = broker.pages();
-    check (layout.layers == layout.performance + 1 && layout.soundcheck == layout.performance + 2
-             && layout.count == layout.performance + 4,
+    const auto enabledPages = sequentialSurfacePages (h, broker, tickPast);
+    const auto layersIndex = enabledPages.indexOf (layout.layers);
+    check (layersIndex > 0 && enabledPages[layersIndex - 1] == layout.performance
+             && enabledPages[(layersIndex + 1) % enabledPages.size()] == layout.soundcheck,
            "asked for, they follow the performance page: LAYERS, then SOUNDCHECK");
     const auto surfacePages = h.emits.lastState()->getProperty ("surfacePages", {});
     check ((bool) surfacePages.getProperty ("layers", false) && (bool) surfacePages.getProperty ("soundcheck", false),
@@ -5367,17 +5397,14 @@ void testCtrl49StagePages()
     tickPast();
     check (at (payload(), 7) == 0, "and a second later it checks again");
 
-    // Off again while it is up: the surface steps back to a page that exists.
     h.cmd ("soundcheckOnSurface", { { "on", false } });
-    tickPast();
-    check (broker.pages().soundcheck < 0 && broker.currentPage() < broker.pages().count
-             && screenSays ("pageKind").toString() == "layers",
-           "turning SOUNDCHECK off while it is up leaves the surface on the page before it");
+    check (! sequentialSurfacePages (h, broker, tickPast).contains (layout.soundcheck),
+           "Page Right skips SOUNDCHECK once hidden");
     h.cmd ("layersOnSurface", { { "on", false } });
-    tickPast();
-    check (screenSays ("pageKind").toString() == "performance"
-             && screenSays ("values").size() == 12,
-           "and with LAYERS off too, the performance page is sent whole again");
+    check (! sequentialSurfacePages (h, broker, tickPast).contains (layout.layers),
+           "Page Right skips LAYERS once hidden");
+    check (walkTo (layout.performance) && screenSays ("pageKind").toString() == "performance"
+             && screenSays ("values").size() == 12, "the performance page is still sent whole");
 
     // Without the setlist feature there is no set to check, and no page to check it on.
     const auto freeDir = freshDataDir ("surface-stage-pages-free");
@@ -6468,12 +6495,14 @@ void testCtrl49Meters()
     const auto near = [] (float a, float b) { return std::abs (a - b) < 1.0e-3f; };
 
     tickPast();
-    check (broker.pages().meters < 0, "METERS is not on the surface until it is asked for");
+    check (! sequentialSurfacePages (h, broker, tickPast).contains (broker.pages().meters), "METERS is not on the surface until it is asked for");
     h.cmd ("layersOnSurface", { { "on", true } });
     h.cmd ("metersOnSurface", { { "on", true } });
     const auto layout = broker.pages();
-    check (layout.meters == layout.layers + 1 && layout.count == layout.meters + 2,
-           "asked for, it follows LAYERS: the pages read on stage first");
+    const auto enabledPages = sequentialSurfacePages (h, broker, tickPast);
+    const auto index = enabledPages.indexOf (layout.meters);
+    check (index >= 0 && enabledPages[(index + 1) % enabledPages.size()] == layout.eq,
+           "Mixer and Master EQ are consecutive rack destinations");
     check ((bool) h.emits.lastState()->getProperty ("surfacePages", {}).getProperty ("meters", false),
            "and the app's state says it is on");
 
@@ -6508,8 +6537,8 @@ void testCtrl49Meters()
 
     h.cmd ("metersOnSurface", { { "on", false } });
     tickPast();
-    check (broker.pages().meters < 0 && screen()->getProperty ("pageKind", {}).toString() == "layers",
-           "turned off while it is up, the surface steps back to the page before it");
+    check (! sequentialSurfacePages (h, broker, tickPast).contains (layout.meters),
+           "Page Right skips the hidden mixer");
 }
 
 void testCtrl49Live()
@@ -6580,7 +6609,7 @@ void testCtrl49Live()
         std::this_thread::sleep_for (std::chrono::milliseconds (2));
     }
     check (broker.state() == Ctrl49SurfaceBroker::State::connected, "connected for blue step feedback");
-    check (broker.pages().live < 0, "LIVE is not on the surface until it is asked for");
+    check (! sequentialSurfacePages (h, broker, tickPast).contains (broker.pages().live), "LIVE is not on the surface until it is asked for");
     h.cmd ("cueOnSurface", { { "on", true } });
     h.cmd ("layersOnSurface", { { "on", true } });
     h.cmd ("liveOnSurface", { { "on", true } });
@@ -6654,7 +6683,10 @@ void testCtrl49Live()
     check (at (bytes, 0) == 3 && at (bytes, 12) == 108, "the page shows the arp on, the lane drawn, the step as it now is");
 
     press (11, 3);                                   // E1: step four
-    press (13, 1);                                   // E3: an octave up
+    press (13, 1);
+    tickPast();
+    check (focusedArp().octavePattern[3] == 0, "a single detent leaves the octave stable");
+    press (13, 3);                                   // four detents per octave
     press (14, 2);                                   // E4: three hits
     press (15, 127);                                 // E5: a little less likely
     tickPast();
@@ -6777,7 +6809,7 @@ void testCtrl49Changes()
     const auto near = [] (float a, float b) { return std::abs (a - b) < 0.01f; };
 
     h.cmd ("changesOnSurface", { { "on", true } });
-    check (broker.pages().changes == broker.pages().performance + 1, "asked for, CHANGES is on the surface");
+    check (sequentialSurfacePages (h, broker, tickPast).contains (broker.pages().changes), "asked for, CHANGES is on the surface");
     for (int i = 0; i < broker.pages().count && broker.currentPage() != broker.pages().changes; ++i)
     {
         press (40, 127);
@@ -6919,11 +6951,14 @@ void testCtrl49Cue()
 
     h.cmd ("layersOnSurface", { { "on", true } });
     h.cmd ("cueOnSurface", { { "on", true } });
-    check (broker.pages().cue == broker.pages().performance + 1 && broker.pages().layers == broker.pages().cue + 1,
-           "asked for, CUE comes straight after the performance page, before LAYERS");
+
     tickPast();
     check (broker.currentPage() == broker.pages().cue,
            "and the page switched on last is on the keyboard at once, with no Page Right");
+    const auto enabledPages = sequentialSurfacePages (h, broker, tickPast);
+    const auto cueIndex = enabledPages.indexOf (broker.pages().cue);
+    check (cueIndex >= 0 && enabledPages[(cueIndex + 1) % enabledPages.size()] == broker.pages().layers,
+           "Page Right visits Layers after Cue");
     press (39, 127);                                // Page Left, then back
     tickPast();
     check (broker.currentPage() == broker.pages().performance, "Page Left leaves it as it leaves any page");
@@ -7110,9 +7145,9 @@ void testCtrl49Discover()
     const auto kindString = [&payload, &read] { std::string kind; read (payload(), kind); return kind; };
 
     tickPast();
-    check (broker.pages().discover < 0, "DISCOVER is not on the surface until it is asked for");
+    check (! sequentialSurfacePages (h, broker, tickPast).contains (broker.pages().discover), "DISCOVER is not on the surface until it is asked for");
     h.cmd ("discoverOnSurface", { { "on", true } });
-    check (broker.pages().discover == broker.pages().performance + 1
+    check (sequentialSurfacePages (h, broker, tickPast).contains (broker.pages().discover)
              && (bool) h.emits.lastState()->getProperty ("surfacePages", {}).getProperty ("discover", false),
            "asked for, it follows the performance page, and the state says it is on");
     for (int i = 0; i < broker.pages().count && broker.currentPage() != broker.pages().discover; ++i)
@@ -7189,8 +7224,8 @@ void testCtrl49Discover()
 
     h.cmd ("discoverOnSurface", { { "on", false } });
     tickPast();
-    check (broker.pages().discover < 0 && broker.currentPage() < broker.pages().count,
-           "and off again, the surface steps back onto a page that exists");
+    check (! sequentialSurfacePages (h, broker, tickPast).contains (broker.pages().discover),
+           "Page Right skips DISCOVER when disabled");
 
     // Too few sounds played to have a taste: the page says so rather than guessing.
     {
@@ -7572,10 +7607,14 @@ void testCtrl49Broker()
             fake.feed (0xB0, 40, 127);        // Page Right
             broker.tick();
         }
-        check (visited.size() == broker.pages().count,
-               "and Page Right walks through every one of them");
+        bool allControlsVisited = true;
+        for (int i = 0; i < controlPages; ++i)
+            allControlsVisited &= visited.contains (i);
+        check (allControlsVisited && visited.contains (broker.pages().rack)
+                 && visited.contains (broker.pages().performance) && ! visited.contains (broker.pages().help),
+               "Page Right visits each control page, Rack and Performance, and skips Help");
 
-        while (broker.currentPage() != 5)
+        for (int i = 0; i < broker.pages().count && broker.currentPage() != 5; ++i)
         {
             fake.feed (0xB0, 40, 127);
             broker.tick();

@@ -134,16 +134,8 @@ public:
         than inferring it from bytes it cannot decode. */
     int currentPage() const noexcept    { return reducer.page(); }
 
-    /** Where the pages are. The control pages come first, then the performance page, then the
-        stage pages (CUE, LIVE, LAYERS, METERS, SOUNDCHECK: Ctrl49StagePages.h), then DISCOVER, CHANGES and the browser
-        (Sound Browser Stage F) — last because they are the ones you go to deliberately rather
-        than the ones you play from, and Page Right walks towards them.
-
-        The pages after the performance page are only THERE when they have been asked for
-        (cueOnSurface, liveOnSurface, layersOnSurface, metersOnSurface, soundcheckOnSurface, discoverOnSurface, changesOnSurface,
-        browsingOnSurface). A surface that quietly grew
-        an extra page under somebody's hands is a surface that stopped doing what they had it
-        doing, which is the same rule each flag itself follows. */
+    /** Internal screen indices. Manage pages controls the Page Left/Right sequence
+        separately, so a hidden page can still be reached by shortcut. */
     struct Pages
     {
         int control = 0;       // pages [0, control)
@@ -151,7 +143,7 @@ public:
         int eq = -1;
         int help = -1;
         int performance = 0;
-        int cue = -1;          // -1 when the page is off
+        int cue = -1;
         int live = -1;
         int layers = -1;
         int meters = -1;
@@ -244,7 +236,7 @@ private:
     juce::String rackPadPage() const;
     juce::String lastControlPage;
     juce::String rackCursorPart;
-    int previousRackPage = -1;
+    std::optional<Pages> previousPages;
     int rackCursorIndex() const;
     void openPartPresets();
     bool browsingPartPresets = false;

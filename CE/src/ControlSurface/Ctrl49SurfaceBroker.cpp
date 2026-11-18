@@ -642,27 +642,32 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
     const auto layout = pages();
     const auto controlPages = layout.control;
     const auto performancePage = layout.performance;
-    if (reducer.page() < controlPages)
-        lastControlPage = performance.pages.getReference (reducer.page()).pageId;
     const auto pageBeforeCountChange = reducer.page();
     reducer.setPageCount (layout.count);
-    // Rack stays last as optional pages appear or disappear. Closing a stage page
-    // still falls back to the preceding page, as it did before Rack was added.
-    if (previousRackPage >= 0 && previousRackPage != layout.rack)
+    if (previousPages && (previousPages->control != controlPages || previousPages->browse != layout.browse))
     {
-        if (pageBeforeCountChange == previousRackPage) reducer.setPage (layout.rack);
-        else if (pageBeforeCountChange >= layout.rack) reducer.setPage (layout.rack - 1);
+        const auto& old = *previousPages;
+        const auto remap = [&] (int page)
+        {
+            if (page < old.control) return juce::jlimit (0, juce::jmax (0, controlPages - 1), page);
+            if (page == old.browse) return layout.browse >= 0 ? layout.browse : layout.rack;
+            if (page >= old.rack) return layout.rack + (page - old.rack);
+            return layout.performance + (page - old.performance);
+        };
+        int nextPage = remap (pageBeforeCountChange);
+        if (pageBeforeCountChange < old.control)
+            for (int i = 0; i < controlPages; ++i)
+                if (performance.pages.getReference (i).pageId == lastControlPage) { nextPage = i; break; }
+        reducer.setPage (nextPage);
+        helpReturnPage = remap (helpReturnPage);
+        practiceReturnPage = remap (practiceReturnPage);
+        lineCheckReturnPage = remap (lineCheckReturnPage);
     }
-    previousRackPage = layout.rack;
+    previousPages = layout;
+    if (reducer.page() < controlPages)
+        lastControlPage = performance.pages.getReference (reducer.page()).pageId;
     if (pageBeforeCountChange != reducer.page())
         emitStatus();
-    // Listening on CHANGES is only while the page is up: off it, the part plays as it is.
-    if (changesListen < 1.0f && reducer.page() != layout.changes)
-    {
-        service.surfaceChangesListen (changesBack, 1.0f);
-        changesListen = 1.0f;
-    }
-
     // Scene/setlist page recall is intentionally consumed once. It moves the hardware to
     // the requested layout, then gets out of the way so the player's next Page press wins.
     // A song gone to while CUE is up leaves CUE up: whoever is there is reading the set, and the
@@ -712,6 +717,13 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         }
     }
 
+    // Listening on CHANGES is only while the page is up: off it, the part plays as it is.
+    if (changesListen < 1.0f && reducer.page() != layout.changes)
+    {
+        service.surfaceChangesListen (changesBack, 1.0f);
+        changesListen = 1.0f;
+    }
+
     service.noteSurfacePage (reducer.page() < controlPages
         ? performance.pages.getReference (reducer.page()).pageId : juce::String());
 
@@ -736,6 +748,26 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         const auto previousPage = reducer.page();
         const auto previousSlot = reducer.activeSlot();
         const auto previousBank = reducer.padBank();
+        const juce::ScopeGuard pageTransition { [&]
+        {
+            if (previousPage == reducer.page()) return;
+            if (reducer.page() != layout.rack) browsingPartPresets = false;
+            if (reducer.page() == layout.rack)
+                rackCursorPart = performance.focusedPartId;
+            if (reducer.page() < controlPages)
+                lastControlPage = performance.pages.getReference (reducer.page()).pageId;
+            service.noteSurfacePage (reducer.page() < controlPages
+                ? performance.pages.getReference (reducer.page()).pageId : juce::String());
+            switchDownAt.fill (-1.0);   // a hold does not carry over to another page's pads
+            discoverStale = true;       // DISCOVER opens on what the library holds now
+            changesStale = true;
+            if (changesListen < 1.0f)   // and CHANGES stops listening when it is left
+            {
+                service.surfaceChangesListen (changesBack, 1.0f);
+                changesListen = 1.0f;
+            }
+            emitStatus();
+        } };
         std::optional<Ctrl49Action> action;
         if (size == 3 && (data[0] & 0xf0) == 0xb0)
         {
@@ -923,28 +955,9 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             ++movementSequence;
         }
 
-        if (previousPage != reducer.page() || previousSlot != reducer.activeSlot()
-            || previousBank != reducer.padBank() || encoderMoved)
+        if (previousPage == reducer.page() && (previousSlot != reducer.activeSlot()
+            || previousBank != reducer.padBank() || encoderMoved))
             emitStatus();
-
-        if (previousPage != reducer.page())
-        {
-            if (reducer.page() != layout.rack) browsingPartPresets = false;
-            if (reducer.page() == layout.rack)
-                rackCursorPart = performance.focusedPartId;
-            if (reducer.page() < controlPages)
-                lastControlPage = performance.pages.getReference (reducer.page()).pageId;
-            service.noteSurfacePage (reducer.page() < controlPages
-                ? performance.pages.getReference (reducer.page()).pageId : juce::String());
-            switchDownAt.fill (-1.0);   // a hold does not carry over to another page's pads
-            discoverStale = true;       // DISCOVER opens on what the library holds now
-            changesStale = true;
-            if (changesListen < 1.0f)   // and CHANGES stops listening when it is left
-            {
-                service.surfaceChangesListen (changesBack, 1.0f);
-                changesListen = 1.0f;
-            }
-        }
 
         if (action->switchChanged && action->switchSlot >= 0 && action->switchSlot < 8)
         {
