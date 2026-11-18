@@ -294,6 +294,16 @@ struct SceneParameterValue
     float value = 0.0f;
 };
 
+struct ShowOscCue
+{
+    juce::String destination, address, types;
+    juce::Array<juce::var> arguments;
+    juce::MemoryBlock packet;
+};
+
+juce::var oscCuesToVar (const juce::Array<ShowOscCue>&);
+bool readOscCues (const juce::var&, juce::Array<ShowOscCue>&);
+
 struct ShowMidiCue
 {
     juce::String portId, portName;
@@ -309,6 +319,7 @@ struct Scene
     juce::String sceneId;
     juce::String name;
     juce::Array<ShowMidiCue> midiCues;
+    juce::Array<ShowOscCue> oscCues;
     juce::StringArray clipIds;      // launched together, on the scene's quantization
     juce::Array<SceneSlot> slots;
     juce::Array<SceneMacroValue> macros;
@@ -400,6 +411,7 @@ struct SetlistItem
     // on bar boundaries while this song is the current one; empty = the song stays on sceneId.
     Arrangement sections;
     juce::Array<ShowMidiCue> midiCues;
+    juce::Array<ShowOscCue> oscCues;
 };
 
 struct Setlist

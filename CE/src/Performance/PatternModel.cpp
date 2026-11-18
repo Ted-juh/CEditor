@@ -1,3 +1,4 @@
+#include "Osc/OscCodec.h"
 #include "PatternModel.h"
 #include <algorithm>
 #include <cmath>
@@ -1458,6 +1459,45 @@ bool clipFromVar (const juce::var& stored, Clip& out)
     return true;
 }
 
+juce::var oscCuesToVar (const juce::Array<ShowOscCue>& cues)
+{
+    juce::Array<juce::var> rows;
+    for (const auto& cue : cues)
+    {
+        auto* row = new juce::DynamicObject();
+        row->setProperty ("destination", cue.destination);
+        row->setProperty ("address", cue.address);
+        row->setProperty ("types", cue.types);
+        row->setProperty ("args", cue.arguments);
+        rows.add (juce::var (row));
+    }
+    return rows;
+}
+
+bool readOscCues (const juce::var& data, juce::Array<ShowOscCue>& result)
+{
+    const auto* rows = data.getArray();
+    if (! rows || rows->size() > 128) return false;
+    juce::Array<ShowOscCue> parsed;
+    for (const auto& row : *rows)
+    {
+        ShowOscCue cue;
+        cue.destination = row["destination"].toString().trim();
+        cue.address = row["address"].toString().trim();
+        cue.types = row["types"].toString();
+        const auto* args = row["args"].getArray();
+        if (cue.destination.isEmpty() || cue.destination.length() > 80 || cue.address.length() > 256
+            || cue.address.containsAnyOf (" \t\n\r") || ! args || args->size() > 32) return false;
+        cue.arguments = *args;
+        juce::String error;
+        cue.packet = osc::encodeMessage (cue.address, cue.arguments, cue.types, error);
+        if (error.isNotEmpty() || cue.packet.isEmpty() || cue.packet.getSize() > 65507) return false;
+        parsed.add (std::move (cue));
+    }
+    result.swapWith (parsed);
+    return true;
+}
+
 juce::var midiCuesToVar (const juce::Array<ShowMidiCue>& cues)
 {
     juce::Array<juce::var> rows;
@@ -1551,6 +1591,7 @@ juce::var sceneToVar (const Scene& scene)
     s->setProperty ("name",           scene.name);
     s->setProperty ("clipIds",        clipVars);
     s->setProperty ("midiCues", midiCuesToVar (scene.midiCues));
+    s->setProperty ("oscCues", oscCuesToVar (scene.oscCues));
     s->setProperty ("slots",          slotVars);
     s->setProperty ("macros",         macroVars);
     s->setProperty ("parameters",     parameterVars);
@@ -1574,6 +1615,7 @@ bool sceneFromVar (const juce::var& stored, Scene& out)
     if (out.sceneId.isEmpty())
         return false;
 
+    if (stored.hasProperty ("oscCues") && ! readOscCues (stored["oscCues"], out.oscCues)) return false;
     if (stored.hasProperty ("midiCues") && ! readMidiCues (stored["midiCues"], out.midiCues)) return false;
     out.name           = stored.getProperty ("name", {}).toString();
     out.focusPartId    = stored.getProperty ("focusPartId", {}).toString();
@@ -1652,6 +1694,7 @@ juce::var setlistToVar (const Setlist& setlist)
         i->setProperty ("notes",   item.notes);
         i->setProperty ("tempo",   item.tempo);
         i->setProperty ("midiCues", midiCuesToVar (item.midiCues));
+        i->setProperty ("oscCues", oscCuesToVar (item.oscCues));
         i->setProperty ("plannedSeconds", item.plannedSeconds);
         i->setProperty ("sections", arrangementToVar (item.sections));
         itemVars.add (juce::var (i));
@@ -1686,6 +1729,7 @@ bool setlistFromVar (const juce::var& stored, Setlist& out)
             item.pageId       = i.getProperty ("pageId", {}).toString();
             item.notes   = i.getProperty ("notes", {}).toString();
             item.tempo   = juce::jlimit (0.0, 300.0, (double) i.getProperty ("tempo", 0.0));
+            if (i.hasProperty ("oscCues") && ! readOscCues (i["oscCues"], item.oscCues)) return false;
             if (i.hasProperty ("midiCues") && ! readMidiCues (i["midiCues"], item.midiCues)) return false;
             item.plannedSeconds = juce::jlimit (0, 3600, (int) i.getProperty ("plannedSeconds", 0));
             if (! arrangementFromVar (i.getProperty ("sections", {}), item.sections))

@@ -14545,6 +14545,59 @@ void testLearnMacroByMoving()
     check(rack.getPerformance().pages.size()==pageCount,"a repeated or stale choice cannot leave a partial page");
 }
 
+void testShowOscCues()
+{
+    juce::DatagramSocket listener (false);
+    if (! listener.bindToPort (0, "127.0.0.1"))
+    { check (false, "bind the local OSC verification port"); return; }
+    std::function<void (bool)> consent;
+    const auto dir = freshDataDir ("show-osc-cues");
+    Harness h (dir, {}, [&] (auto& options)
+    {
+        options.askCueNetwork = [&] (const auto&, auto callback) { consent = std::move (callback); };
+    });
+    h.cmd ("addScene", { { "name", "Bridge" } });
+    const auto& model = h.service->getRackHost().getPerformance();
+    const auto scene = model.scenes.getFirst().sceneId;
+    h.cmd ("addSetlistItem", { { "name", "Opener" }, { "sceneId", scene } });
+    const auto song = model.setlist.items.getFirst().itemId;
+    const auto sceneCues = juce::JSON::parse (R"([{"destination":"Lyrics","address":"/lyrics/section","types":"si","args":["Bridge",3]}])");
+    const auto songCues = juce::JSON::parse (R"([{"destination":"Lyrics","address":"/lyrics/song","types":"s","args":["Opener"]}])");
+    h.cmd ("setSceneOptions", { { "sceneId", scene }, { "oscCues", sceneCues } });
+    h.cmd ("setSetlistItem", { { "itemId", song }, { "oscCues", songCues } });
+    const auto configure = [&] { h.cmd ("configureOscOutput", { { "name","Lyrics" }, { "host","127.0.0.1" }, { "port",listener.getBoundPort() } }); };
+    configure();
+    h.cmd ("setlistGo", { { "index",0 } });
+    check (consent && listener.waitUntilReady (true, 30) == 0, "an imported show cannot send OSC before the local output is allowed");
+    if (! consent) return;
+    consent (true);
+    check (listener.waitUntilReady (true, 30) == 0, "approval never sends cues from an earlier song");
+    check (! juce::JSON::toString (model.toVar()).contains ("127.0.0.1"), "OSC destination names travel in the show and network addresses stay local");
+    h.cmd ("setlistGo", { { "index",0 } });
+    const auto receive = [&]() -> juce::var
+    {
+        if (listener.waitUntilReady (true, 1500) != 1) return {};
+        char buffer[512];
+        const int bytes = listener.read (buffer, sizeof (buffer), false);
+        if (bytes < 1) return {};
+        int bad = 0;
+        juce::String why;
+        const auto messages = ceditor::osc::decodePacket (buffer, (size_t) bytes, bad, why);
+        return ! bad && messages.size() == 1 ? messages.getFirst() : juce::var();
+    };
+    const auto first = receive(), second = receive();
+    check (first["address"].toString() == "/lyrics/section" && first["types"].toString() == "si"
+             && first["args"][0].toString() == "Bridge" && (int) first["args"][1] == 3
+             && second["address"].toString() == "/lyrics/song" && second["args"][0].toString() == "Opener",
+           "the OSC receiver gets the scene and song with ordered, typed arguments");
+    configure();
+    const auto stale = consent;
+    h.cmd ("configureOscOutput", { { "name","Lyrics" }, { "remove",true } });
+    stale (true);
+    h.cmd ("launchScene", { { "sceneId",scene } });
+    check (listener.waitUntilReady (true, 30) == 0, "forgetting the mapping also cancels an earlier approval request");
+}
+
 void testShowMidiCues()
 {
     juce::StringPairArray ports;
@@ -14921,6 +14974,7 @@ void testPluginSwapReview()
 void testBuildEditHistory()
 {
     testPluginSwapReview();
+    testShowOscCues();
     testShowMidiCues();
     testLinkTransport();
     testOutgoingMidiClock();

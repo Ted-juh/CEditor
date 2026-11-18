@@ -70,6 +70,23 @@ try {
   await cues.getByRole('button',{name:'Cancel'}).click();
   assert.equal((await perf()).setlist.items[0].midiCues.length,1,'Cancel preserves the saved lighting cue');
 
+  await page.evaluate(async () => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    store.configureOscOutput({name:'Lyrics', host:'127.0.0.1', port:8000});
+  });
+  await songsPage.getByRole('button',{name:'OSC cues',exact:true}).click();
+  const osc = songsPage.getByRole('group',{name:'OSC cues',exact:true});
+  await osc.getByRole('button',{name:'Add OSC cue'}).click();
+  await osc.getByLabel('OSC address').fill('/lyrics/song');
+  await osc.getByRole('button',{name:'Add argument'}).click();
+  await osc.getByLabel('Text',{exact:true}).fill('Glass Harbour');
+  await osc.getByRole('button',{name:'Add argument'}).click();
+  await osc.getByRole('combobox',{name:/^Argument 2/}).selectOption('i');
+  await osc.getByLabel('Value',{exact:true}).fill('2');
+  await osc.getByRole('button',{name:'Save OSC cues'}).click();
+  assert.deepEqual((await perf()).setlist.items[0].oscCues,
+    [{destination:'Lyrics', address:'/lyrics/song', types:'si', args:['Glass Harbour',2]}]);
+
   await songsPage.locator('.library summary').click();
   const sources = songsPage.locator('.source');
   const control = sources.filter({has:page.locator('small',{hasText:/^page$/})}).first();

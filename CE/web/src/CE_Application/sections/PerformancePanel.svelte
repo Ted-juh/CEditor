@@ -1,5 +1,6 @@
 <script>
   import ShowMidiCues from './performance/ShowMidiCues.svelte';
+  import ShowOscCues from './performance/ShowOscCues.svelte';
   import { onDestroy, onMount } from 'svelte';
   import AssignmentLibrary from "./performance/AssignmentLibrary.svelte";
   import SongsPage from './performance/SongsPage.svelte';
@@ -2217,6 +2218,7 @@
             {/if}
             {#key scene.sceneId}
               <ShowMidiCues cues={scene.midiCues} onsave={midiCues => setSceneOptions(scene.sceneId,{midiCues})} />
+              <ShowOscCues cues={scene.oscCues} onsave={oscCues => setSceneOptions(scene.sceneId,{oscCues})} />
             {/key}
             <HostConfirmButton identity={JSON.stringify([scene.sceneId])} title="Remove scene" aria-label="Remove scene" type="button" class="ghost danger" onclick={() => removeScene(scene.sceneId)}>×</HostConfirmButton>
           </div>

@@ -139,6 +139,12 @@ HostPluginProcessor::HostPluginProcessor()
     addProductParameters();
 
     InstrumentHostService::Options options;
+    options.askCueNetwork = [] (const juce::String& question, std::function<void (bool)> answer)
+    {
+        auto dialog = juce::MessageBoxOptions().withTitle ("HoSTage · Allow OSC output?")
+            .withMessage (question).withButton ("Allow").withButton ("Cancel");
+        juce::AlertWindow::showAsync (dialog, [answer = std::move (answer)] (int choice) { answer (choice == 1); });
+    };
 
     // The same per-user product directory as the standalone: one catalogue, one scan-path
     // list, whichever wrapper scanned. The SESSION file is deliberately not shared —

@@ -34,6 +34,7 @@
 #include "ParameterModel.h"
 #include "Library.h"
 #include "ProductBuilder.h"
+#include "Osc/OscService.h"
 #include "LibraryStore.h"
 #include "SnapshotStore.h"
 #include "RecentPlay.h"
@@ -453,6 +454,7 @@ public:
         bool persistSession = true;
         std::function<std::unique_ptr<perf::LinkSession> (double)> joinLink;
         std::function<void (std::function<void (bool)>)> askLinkNetwork;
+        std::function<void (const juce::String&, std::function<void (bool)>)> askCueNetwork;
         bool confirmRackChangesOnClose = false;
         /** Whether a scan also sweeps the standard system VST3 folders (§8.6.5) on top of the
             user's own scan paths. The product wants them; a TEST must not, because a test that
@@ -1722,6 +1724,12 @@ private:
     static float deterministicRandomUnit (int seed, std::int64_t step, std::uint32_t salt);
     /** The half of a scene that is not clips — discrete state lands immediately while its
         continuous snapshot is either cut or handed to sceneMorph. */
+    osc::OscService showOsc;
+    juce::var oscOutputs() const;
+    std::map<juce::String, int> oscEdits;
+    int nextOscEdit = 0;
+    void configureOscOutput (const juce::var&);
+    void sendShowOscCues (const juce::Array<perf::ShowOscCue>&);
     void sendShowMidiCues (const juce::Array<perf::ShowMidiCue>& cues);
     void applySceneState (const perf::Scene& scene);
     void tickSceneMorph();

@@ -1722,6 +1722,12 @@ void ValueTreeBridge::ensureInstrumentHost()
         return;
 
     ceditor::host::InstrumentHostService::Options options;
+    options.askCueNetwork = [] (const juce::String& question, std::function<void (bool)> answer)
+    {
+        auto dialog = juce::MessageBoxOptions().withTitle ("HoSTage · Allow OSC output?")
+            .withMessage (question).withButton ("Allow").withButton ("Cancel");
+        juce::AlertWindow::showAsync (dialog, [answer = std::move (answer)] (int choice) { answer (choice == 1); });
+    };
 
     options.dataDirectory = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
                                 .getChildFile ("CEditor").getChildFile ("instrument-host");

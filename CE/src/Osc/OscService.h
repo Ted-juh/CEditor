@@ -48,6 +48,10 @@ public:
         args, types }, bundle { to, messages, time }, reset. `panel` names the panel a yes is for. */
     juce::var command (const juce::var& q);
 
+    /** The host already obtained permission for this local output mapping. Panel commands
+        go through queueSend's own consent check. Both use the same ordered sender. */
+    bool sendToConfiguredOutput (const juce::String& host, int port, juce::MemoryBlock packet);
+
     /** The panel went: stop listening, forget the targets and what was counted. */
     void reset();
 

@@ -129,6 +129,7 @@
   import { rackNoteStatus } from '../utils/rackNote.js';
   import HostLineCheck from './HostLineCheck.svelte';
   import HostMidiMapping from './HostMidiMapping.svelte';
+  import HostOscOutputs from './HostOscOutputs.svelte';
   import HostOutputMapping from './HostOutputMapping.svelte';
   import HostInputMapping from './HostInputMapping.svelte';
   import PracticePanel from './PracticePanel.svelte';
@@ -1079,6 +1080,7 @@
           {#if transport.linkPeers >= 0}<span>{transport.linkPeers} {transport.linkPeers === 1 ? 'peer' : 'peers'}</span>{/if}
         </label>
       {/if}
+      <HostOscOutputs />
       <label>MIDI clock out
         <select value={$hostAudioDevices.clockOutput ?? ''} onchange={e => setMidiClockOutput(e.currentTarget.value)}>
           <option value="">Off</option>

@@ -60,6 +60,20 @@ bool withHardwareClaimLock (const juce::File& file, Callback&& callback)
 
 namespace
 {
+template <typename Row>
+juce::String updateShowCues (const juce::var& fields, Row& row)
+{
+    decltype (row.oscCues) osc;
+    decltype (row.midiCues) midi;
+    if (fields.hasProperty ("oscCues") && ! perf::readOscCues (fields["oscCues"], osc))
+        return "Invalid OSC message.";
+    if (fields.hasProperty ("midiCues") && ! perf::readMidiCues (fields["midiCues"], midi))
+        return "Invalid MIDI cue. Check its output, channel and values.";
+    if (fields.hasProperty ("oscCues")) row.oscCues = std::move (osc);
+    if (fields.hasProperty ("midiCues")) row.midiCues = std::move (midi);
+    return {};
+}
+
 bool prewarmWorkerEditorIfIdle (juce::AudioProcessor* processor, int quietMs)
 {
     if (auto* worker = dynamic_cast<PluginWorkerBoundary*> (processor))
@@ -1557,6 +1571,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         emitState();
         return;
     }
+
+    if (cmd == "configureOscOutput") { configureOscOutput (payload); return; }
 
     if (cmd == "setAbletonLink") { setLinkEnabled ((bool) payload["enabled"]); return; }
 
@@ -6428,8 +6444,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         }
         else if (const auto* fields = payload.getDynamicObject())
         {
-            if (fields->hasProperty ("midiCues") && ! perf::readMidiCues (payload["midiCues"], scene->midiCues))
-            { emitError ("Invalid scene MIDI cue. Check its output, channel and values."); return; }
+            if (const auto error = updateShowCues (payload, *scene); error.isNotEmpty())
+            { emitError (error); return; }
             if (fields->hasProperty ("launchQuantize"))
                 scene->launchQuantize = perf::quantizeFromName (payload["launchQuantize"].toString());
             if (fields->hasProperty ("stopOtherClips"))
@@ -6604,8 +6620,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         else if (const auto* fields = payload.getDynamicObject())
         {
             auto& item = setlist.items.getReference (index);
-            if (fields->hasProperty ("midiCues") && ! perf::readMidiCues (payload["midiCues"], item.midiCues))
-            { emitError ("Invalid song MIDI cue. Check its output, channel and values."); return; }
+            if (const auto error = updateShowCues (payload, item); error.isNotEmpty())
+            { emitError (error); return; }
             if (fields->hasProperty ("name"))    item.name = payload["name"].toString();
             if (fields->hasProperty ("notes"))   item.notes = payload["notes"].toString();
             if (fields->hasProperty ("sceneId")) item.sceneId = payload["sceneId"].toString();
@@ -10952,6 +10968,7 @@ void InstrumentHostService::emitAudioDevices()
     obj->setProperty ("current", current != nullptr ? current->getName() : juce::String());
     obj->setProperty ("midiInputs", midiInputs);
     obj->setProperty ("midiOutputs", midiOutputs);
+    obj->setProperty ("oscOutputs", oscOutputs());
     obj->setProperty ("clockOutput", clockOutputId);
     obj->setProperty ("clockOutputReady", activeClockOutputId.isNotEmpty());
     // The Mackie section: whether HoSTage reads it, and which inputs it would read — so the
@@ -11099,6 +11116,68 @@ void InstrumentHostService::pollMidiPortLearn()
     cmd->setProperty("port",id);
     stopMidiPortLearn("Heard "+name+" ("+id+").");
     handleCommand(juce::var(cmd));
+}
+
+juce::var InstrumentHostService::oscOutputs() const
+{
+    if (options.dataDirectory == juce::File()) return {};
+    return juce::JSON::parse (options.dataDirectory.getChildFile ("show-osc-outputs.json"));
+}
+
+void InstrumentHostService::configureOscOutput (const juce::var& fields)
+{
+    const auto name = fields["name"].toString().trim();
+    if (name.isEmpty() || name.length() > 80 || options.dataDirectory == juce::File())
+    { emitError ("Give this OSC output a name on this computer."); return; }
+    const bool remove = (bool) fields.getProperty ("remove", false);
+    const auto host = fields["host"].toString().trim();
+    const auto portValue = fields["port"];
+    const double port = portValue;
+    if (! remove && (host.isEmpty() || host.length() > 253 || ! host.containsOnly (
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-") || (! portValue.isInt() && ! portValue.isInt64() && ! portValue.isDouble()) || ! std::isfinite (port)
+        || port < 1 || port > 65535 || port != std::floor (port)))
+    { emitError ("Enter an IPv4 address or hostname and a UDP port from 1 to 65535."); return; }
+
+    const int request = ++nextOscEdit;
+    oscEdits[name] = request;
+    const auto save = [this, token = alive, name, host, port, remove, request] (bool allowed)
+    {
+        if (! token->load()) return;
+        const auto pending = oscEdits.find (name);
+        if (pending == oscEdits.end() || pending->second != request) return;
+        oscEdits.erase (pending);
+        if (! allowed || stageLocked) return;
+        const bool ok = updateSharedJsonObject (options.dataDirectory.getChildFile ("show-osc-outputs.json"),
+            [&] (juce::DynamicObject& outputs)
+            {
+                if (remove) { outputs.removeProperty (name); return; }
+                auto* endpoint = new juce::DynamicObject();
+                endpoint->setProperty ("host", host);
+                endpoint->setProperty ("port", (int) port);
+                outputs.setProperty (name, juce::var (endpoint));
+            });
+        if (! ok) emitError ("Could not save OSC output mappings.");
+        emitAudioDevices();
+    };
+    if (remove) { save (true); return; }
+    if (options.askCueNetwork)
+        options.askCueNetwork ("Allow cues sent to " + name + " to use " + host + ":" + juce::String ((int) port)
+            + " on this computer?", save);
+    else save (false);
+}
+
+void InstrumentHostService::sendShowOscCues (const juce::Array<perf::ShowOscCue>& cues)
+{
+    if (cues.isEmpty() || restoringEditHistory) return;
+    const auto outputs = oscOutputs();
+    juce::StringArray unavailable;
+    for (const auto& cue : cues)
+    {
+        const auto endpoint = outputs.getProperty (cue.destination, {});
+        if (! showOsc.sendToConfiguredOutput (endpoint["host"].toString(), (int) endpoint["port"], cue.packet))
+            unavailable.addIfNotAlreadyThere (cue.destination);
+    }
+    if (! unavailable.isEmpty()) emitError ("Map OSC output in Audio & MIDI: " + unavailable.joinIntoString (", "));
 }
 
 void InstrumentHostService::setLinkEnabled (bool enabled)
@@ -16968,7 +17047,11 @@ void InstrumentHostService::tickPendingSetlistRecall()
     else if (rackProcessorsReady() && juce::isPositiveAndBelow (set.currentIndex, set.items.size()))
     {
         const auto& song = set.items.getReference (set.currentIndex);
-        if (song.itemId == recall.itemId) sendShowMidiCues (song.midiCues);
+        if (song.itemId == recall.itemId)
+        {
+            sendShowMidiCues (song.midiCues);
+            sendShowOscCues (song.oscCues);
+        }
     }
     if (recall.pageId.isNotEmpty())
     {
@@ -19305,6 +19388,7 @@ void InstrumentHostService::applySceneState (const perf::Scene& scene)
 {
     currentSceneId = scene.sceneId;
     sendShowMidiCues (scene.midiCues);
+    sendShowOscCues (scene.oscCues);
     // Boolean state remains a boundary action. Crossfading a mute or half-enabling a plug-in
     // has no useful meaning, whereas levels and normalized parameters can move coherently.
     sceneMorph = {};
@@ -19882,6 +19966,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
     if (! pendingSetlistRecall.active)
     {
         sendShowMidiCues (item.midiCues);
+        sendShowOscCues (item.oscCues);
         noteSongLoaded (item.itemId, (juce::Time::getMillisecondCounterHiRes() - recallStartedMs) / 1000.0,
                         preloaded, false);
     }
@@ -25311,6 +25396,7 @@ juce::var InstrumentHostService::performancePayload() const
         s->setProperty ("tempo",          scene.tempo);
         s->setProperty ("morphBeats",     scene.morphBeats);
         s->setProperty ("midiCues", perf::midiCuesToVar (scene.midiCues));
+        s->setProperty ("oscCues", perf::oscCuesToVar (scene.oscCues));
         s->setProperty ("numSlots",       scene.slots.size());
         s->setProperty ("numMacros",      scene.macros.size());
         s->setProperty ("numParameters",  scene.parameters.size());
@@ -25346,6 +25432,7 @@ juce::var InstrumentHostService::performancePayload() const
         i->setProperty ("tempo",     item.tempo);
         i->setProperty ("plannedSeconds", item.plannedSeconds);
         i->setProperty ("midiCues", perf::midiCuesToVar (item.midiCues));
+        i->setProperty ("oscCues", perf::oscCuesToVar (item.oscCues));
         juce::Array<juce::var> sections;
         for (const auto& section : item.sections.items)
         {

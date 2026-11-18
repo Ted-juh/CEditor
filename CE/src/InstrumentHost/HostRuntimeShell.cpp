@@ -144,6 +144,12 @@ HostRuntimeShell::HostRuntimeShell()
     configureForThisProgram (options);
     const auto keyboardViewFile = options.dataDirectory.getChildFile ("keyboard-view.json");
     options.confirmRackChangesOnClose = true;
+    options.askCueNetwork = [this] (const juce::String& question, std::function<void (bool)> answer)
+    {
+        auto* dialog = confirmationDialog (*this, "Allow OSC output?", question, "Allow", false);
+        dialog->enterModalState (true, juce::ModalCallbackFunction::create (
+            [answer = std::move (answer)] (int choice) { answer (choice == 1); }), true);
+    };
     options.joinLink = perf::joinAbletonLink;
     options.askLinkNetwork = [this] (std::function<void (bool)> answer)
     {
