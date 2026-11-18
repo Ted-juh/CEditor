@@ -32,7 +32,7 @@
     filterInstruments, filterEffects, pollPluginFolders, scanNoticedModules, dismissPluginNotice, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
     addRackPart, addLiveInput, mapNamedInput, configureLiveInput, muteInputs, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
     setPartMixer, setPartMidiRules, hostPanic, openEditor, closeEditor, floatEditor, closeEditorWindow,
-    requestAudioDevices, setAudioDevice, measureRoundTrip, cancelRoundTrip, setOutputLevel, setOutputPairs, setMidiInputEnabled, setMackieSection,
+    requestAudioDevices, setMidiClockOutput, setAudioDevice, measureRoundTrip, cancelRoundTrip, setOutputLevel, setOutputPairs, setMidiInputEnabled, setMackieSection,
     hostProject, hostBuild, requestHostProject, setHostProject, buildHostProduct, setTryAsPlayer,
     creatorCanBuild, installCreatorLicence, removeCreatorLicence,
     adoptLegacyData, declineLegacyData,
@@ -1070,6 +1070,21 @@
           {/each}
         </fieldset>
       {/if}
+      <label>MIDI clock out
+        <select value={$hostAudioDevices.clockOutput ?? ''} onchange={e => setMidiClockOutput(e.currentTarget.value)}>
+          <option value="">Off</option>
+          {#if $hostAudioDevices.clockOutput && !$hostAudioDevices.midiOutputs.some(p => p.id === $hostAudioDevices.clockOutput)}
+            <option value={$hostAudioDevices.clockOutput}>Disconnected · {$hostAudioDevices.clockOutput}</option>
+          {/if}
+          {#each $hostAudioDevices.midiOutputs as port (port.id)}
+            <option value={port.id}>{port.name}</option>
+          {/each}
+        </select>
+        {#if $hostAudioDevices.clockOutput}
+          {#if !$hostAudioDevices.clockOutputReady}<span>Waiting for MIDI output</span>
+          {:else if transport.externalClock}<span>Paused while following external MIDI clock</span>{/if}
+        {/if}
+      </label>
       <HostLineCheck openMap={openInputMap}/>
       <fieldset><legend>Show connections</legend>
         <span>{requiredInputs.filter(p=>p.audioReturnChannel >= 0).length} of {requiredInputs.length} inputs mapped</span>

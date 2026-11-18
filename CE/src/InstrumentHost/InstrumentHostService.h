@@ -1465,6 +1465,10 @@ private:
     void hideEditor (const juce::String& targetId = {});
     void startAudio();
     void saveAudioPreferences();
+    void refreshClockOutput();
+    juce::MidiDeviceListConnection clockPortListener;
+    bool openClockOutput (const juce::String& id);
+    juce::String clockOutputId, activeClockOutputId;
     int activeAuxPair (const std::map<juce::String,int>& routes) const;
     std::map<juce::String,int> listenPairByOutput;
     std::map<juce::String, int> clickPairByOutput;
@@ -1518,7 +1522,9 @@ private:
 
     // -- hardware-part MIDI (Stage 5) ---------------------------------------------------
     juce::StringPairArray listMidiOutputsNow() const;
-    MidiSendProcessor::Sink openMidiOutputNow (const juce::String& deviceId, juce::String& errorOut) const;
+    std::map<juce::String, std::weak_ptr<juce::MidiOutput>> openMidiPorts;
+    std::shared_ptr<juce::MidiOutput> sharedMidiPort (const juce::String& id);
+    MidiSendProcessor::Sink openMidiOutputNow (const juce::String& deviceId, juce::String& errorOut);
     /** (Re)opens the part's configured MIDI output into its sender; failures land in
         `hardwareMidiErrors` and the state payload, never in silence. */
     void openHardwareMidi (const juce::String& partId);

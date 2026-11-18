@@ -79,6 +79,10 @@ public:
     void setListenPair (int pair);
     bool listenTo (const juce::String& strip);
     const juce::String& listenedStrip() const { return listenId; }
+    void setClockOutput (perf::MidiClockOutput::Sink sink)
+    {
+        static_cast<PerformanceEngineProcessor*> (engineNode->getProcessor())->setClockOutput (std::move (sink));
+    }
     void setPracticeClickPair (int pair);
     void practiceClick (bool accent);
     /** Which part's chain the preview joins. Rewires; safe to call while audio runs. */

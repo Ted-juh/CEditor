@@ -7,6 +7,7 @@
 #include "StereoPeakMeter.h"
 #include "PartMidiFilterCore.h"
 #include "Performance/PerformanceEngine.h"
+#include "Performance/MidiClockOutput.h"
 #include "Performance/ArpEngine.h"
 #include "Performance/ArticulationManager.h"
 #include "Performance/MidiInsertRack.h"
@@ -227,19 +228,23 @@ public:
     {
     }
 
-    void prepareToPlay (double, int maximumExpectedSamplesPerBlock) override
+    void setClockOutput (perf::MidiClockOutput::Sink sink) { clockOutput.setDestination (std::move (sink)); }
+
+    void prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock) override
     {
         // A replay can legitimately put dense controller streams beside live input. Reserve
         // once here so merging them never grows storage on the audio thread.
+        clockOutput.prepare (sampleRate, maximumExpectedSamplesPerBlock);
         combined.ensureSize ((size_t) juce::jmax (262144, maximumExpectedSamplesPerBlock * 32));
     }
-    void releaseResources() override {}
+    void releaseResources() override { clockOutput.release(); }
 
     void processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) override
     {
         combined.clear();
         combined.addEvents (midi, 0, -1, 0);
         engine.processBlock (juce::jmax (1, audio.getNumSamples()), combined);
+        clockOutput.render (engine.lastBlockTime(), audio.getNumSamples(), engine.getTransport().isExternalClockEnabled());
         layerRouter.process (combined);
         midi.swapWith (combined);
     }
@@ -262,6 +267,7 @@ public:
 private:
     perf::PerformanceEngine& engine;
     LayerRouter& layerRouter;
+    perf::MidiClockOutput clockOutput;
     juce::MidiBuffer combined;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PerformanceEngineProcessor)

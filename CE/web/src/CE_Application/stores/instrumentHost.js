@@ -2392,6 +2392,8 @@ export function normalizeAudioDevices(payload) {
       id: String(m?.id ?? ''),
       name: String(m?.name ?? ''),
     })),
+    clockOutput: String(p.clockOutput ?? ''),
+    clockOutputReady: p.clockOutputReady === true,
     listenPair: Number(p.listenPair ?? -1),
     clickPair: Number(p.clickPair ?? -1),
     availableOutputPairs: Number(p.availableOutputPairs ?? 0),
@@ -10255,6 +10257,7 @@ export const closeEditor = (partId = '') => send(partId
   : { cmd: 'closeEditor' });
 export const floatEditor = (partId) => send({ cmd: 'floatEditor', partId });
 export const closeEditorWindow = (partId) => send({ cmd: 'closeEditorWindow', partId });
+export const setMidiClockOutput = (id) => send({ cmd: 'setMidiClockOutput', id });
 export const requestAudioDevices = () => send({ cmd: 'getAudioDevices' });
 export const setAudioDevice = (choice) => send({ cmd: 'setAudioDevice', ...(typeof choice === 'string' ? {name:choice} : choice) });
 export const setMidiInputEnabled = (id, enabled) => send({ cmd: 'setMidiInputEnabled', id, enabled });

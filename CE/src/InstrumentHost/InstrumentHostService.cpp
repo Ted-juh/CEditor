@@ -156,6 +156,7 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
 
 InstrumentHostService::~InstrumentHostService()
 {
+    clockPortListener.reset();
     releaseSoundMark();
     if (performanceSavePending.exchange (false))
         savePerformance();
@@ -1554,6 +1555,26 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
         savePerformanceModel();
         emitState();
+        return;
+    }
+
+    if (cmd == "setMidiClockOutput")
+    {
+        const auto id = payload.getProperty ("id", {}).toString();
+        if (openClockOutput (id))
+        {
+            clockOutputId = id;
+            if (options.dataDirectory != juce::File())
+            {
+                juce::XmlElement setting ("ClockOutput");
+                setting.setAttribute ("port", id);
+                if (! writeTextAtomically (options.dataDirectory.getChildFile ("midi-clock.xml"), setting.toString()))
+                    emitError ("Could not remember the MIDI clock output.");
+            }
+            refreshClockOutput();
+        }
+        else emitError ("Could not open the selected MIDI clock output.");
+        emitAudioDevices();
         return;
     }
 
@@ -10623,6 +10644,9 @@ void InstrumentHostService::startAudio()
                 const auto value = row->getDoubleAttribute ("ms", -1.0);
                 if (value >= 0 && value <= 1500.0) measuredRoundTrips[row->getStringAttribute ("setup")] = value;
             }
+    if (options.dataDirectory != juce::File())
+        if (auto saved = juce::parseXML (options.dataDirectory.getChildFile ("midi-clock.xml")))
+            clockOutputId = saved->getStringAttribute ("port");
     const auto file = options.dataDirectory.getChildFile ("audio-devices.xml");
     auto settings = options.dataDirectory != juce::File() && file.existsAsFile()
                   ? juce::parseXML (file) : nullptr;
@@ -10917,6 +10941,8 @@ void InstrumentHostService::emitAudioDevices()
     obj->setProperty ("current", current != nullptr ? current->getName() : juce::String());
     obj->setProperty ("midiInputs", midiInputs);
     obj->setProperty ("midiOutputs", midiOutputs);
+    obj->setProperty ("clockOutput", clockOutputId);
+    obj->setProperty ("clockOutputReady", activeClockOutputId.isNotEmpty());
     // The Mackie section: whether HoSTage reads it, and which inputs it would read — so the
     // setting can say what it is about, or that nothing connected has one.
     obj->setProperty ("mackieSection", mackieSection.load());
@@ -10947,14 +10973,24 @@ juce::StringPairArray InstrumentHostService::listMidiOutputsNow() const
     return out;
 }
 
+// Clock and notes can address the same hardware, including exclusive-access Windows ports.
+std::shared_ptr<juce::MidiOutput> InstrumentHostService::sharedMidiPort (const juce::String& id)
+{
+    if (auto it = openMidiPorts.find (id); it != openMidiPorts.end())
+        if (auto existing = it->second.lock()) return existing;
+    std::shared_ptr<juce::MidiOutput> output = juce::MidiOutput::openDevice (id);
+    if (output) openMidiPorts[id] = output;
+    return output;
+}
+
 MidiSendProcessor::Sink InstrumentHostService::openMidiOutputNow (const juce::String& deviceId,
-                                                                  juce::String& errorOut) const
+                                                                  juce::String& errorOut)
 {
     if (options.openMidiOutput != nullptr)
         return options.openMidiOutput (deviceId, errorOut);
 
-    auto device = juce::MidiOutput::openDevice (deviceId);
-    if (device == nullptr)
+    auto shared = sharedMidiPort (deviceId);
+    if (shared == nullptr)
     {
         errorOut = "Cannot open MIDI output.";
         return {};
@@ -10963,7 +10999,6 @@ MidiSendProcessor::Sink InstrumentHostService::openMidiOutputNow (const juce::St
     // sendMessageNow from the audio thread is the pragmatic choice for a live rig's note
     // traffic — MIDI ports drain far faster than a block lasts; the shared_ptr keeps the
     // device alive as long as any sender still holds the sink.
-    std::shared_ptr<juce::MidiOutput> shared (std::move (device));
     return [shared] (const juce::MidiBuffer& messages)
     {
         for (const auto metadata : messages)
@@ -11055,8 +11090,67 @@ void InstrumentHostService::pollMidiPortLearn()
     handleCommand(juce::var(cmd));
 }
 
+bool InstrumentHostService::openClockOutput (const juce::String& id)
+{
+    if (id == activeClockOutputId) return true;
+    perf::MidiClockOutput::Sink sink;
+    if (id.isNotEmpty())
+    {
+        if (! listMidiOutputsNow().containsKey (id)) return false;
+        if (options.openMidiOutput)
+        {
+            juce::String error;
+            auto destination = options.openMidiOutput (id, error);
+            if (! destination) return false;
+            sink = [send = std::move (destination)] (const auto& messages, double) { send (messages); };
+        }
+        else
+        {
+            auto output = sharedMidiPort (id);
+            if (! output) return false;
+            output->startBackgroundThread();
+            sink = [output] (const juce::MidiBuffer& messages, double rate)
+            {
+                const auto first = (*messages.begin()).getMessage();
+                if (first.isMidiStop())
+                {
+                    output->clearAllPendingMessages();
+                    if (messages.getNumEvents() == 1) { output->sendMessageNow (first); return; }
+                }
+                output->sendBlockOfMessages (messages, juce::Time::getMillisecondCounterHiRes() + 1, rate);
+            };
+        }
+    }
+    rack.setClockOutput (std::move (sink));
+    activeClockOutputId = id;
+    return true;
+}
+
+void InstrumentHostService::refreshClockOutput()
+{
+    clockPortListener.reset();
+    if (clockOutputId.isEmpty()) { openClockOutput ({}); return; }
+    const auto reconnect = [this]
+    {
+        if (listMidiOutputsNow().containsKey (clockOutputId)) openClockOutput (clockOutputId);
+        else
+        {
+            openMidiPorts.erase (clockOutputId);
+            openClockOutput ({});
+        }
+    };
+    reconnect();
+    if (! options.listMidiOutputs)
+        clockPortListener = juce::MidiDeviceListConnection::make ([this, reconnect]
+        {
+            reconnect();
+            emitAudioDevices();
+        });
+}
+
 void InstrumentHostService::refreshHardwarePorts()
 {
+    refreshClockOutput();
     for (const auto& part : rack.getPerformance().parts)
         if (part.hardware) openHardwareMidi(part.partId);
 }
@@ -11196,6 +11290,8 @@ void InstrumentHostService::sendMicrotuningToEnabledParts()
 
 void InstrumentHostService::stopAudio()
 {
+    clockPortListener.reset();
+    openClockOutput ({});
     silentClock.stop();
     waitingForInterface=false;
     endLineCheck();

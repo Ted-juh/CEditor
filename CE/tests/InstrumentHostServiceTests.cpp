@@ -14545,6 +14545,72 @@ void testLearnMacroByMoving()
     check(rack.getPerformance().pages.size()==pageCount,"a repeated or stale choice cannot leave a partial page");
 }
 
+void testOutgoingMidiClock()
+{
+    std::vector<juce::MidiMessage> sent;
+    std::vector<int> tickSamples;
+    int samples = 0;
+    const auto dir = freshDataDir ("midi-clock-output");
+    Harness h (dir, {}, [&] (auto& options)
+    {
+        options.listMidiOutputs = [] { juce::StringPairArray ports; ports.set ("drums", "Drums"); return ports; };
+        options.openMidiOutput = [&] (const auto&, auto&)
+        {
+            return [&] (const juce::MidiBuffer& midi)
+            {
+                for (const auto event : midi)
+                {
+                    const auto msg = event.getMessage();
+                    sent.push_back (msg);
+                    if (msg.isMidiClock()) tickSamples.push_back (samples + event.samplePosition);
+                }
+            };
+        };
+    });
+    h.cmd ("addPart");
+    h.service->prepareRuntime (48000, 512);
+    juce::AudioBuffer<float> audio (2, 512);
+    const auto render = [&]
+    {
+        juce::MidiBuffer midi;
+        audio.clear();
+        h.service->getGraph().processBlock (audio, midi);
+        samples += audio.getNumSamples();
+    };
+    h.cmd ("setMidiClockOutput", { { "id", "drums" } });
+    const auto pref = dir.getChildFile ("midi-clock.xml");
+    const auto saved = juce::parseXML (pref);
+    check (saved && saved->getStringAttribute ("port") == "drums", "the clock output is remembered without an active audio device");
+    h.cmd ("setMidiClockOutput", { { "id", "unavailable" } });
+    const auto* devices = h.emits.last ("instrumentHostAudioDevices");
+    check (devices && devices->getProperty ("clockOutput", {}).toString() == "drums"
+             && (bool) devices->getProperty ("clockOutputReady", false), "an unavailable destination leaves the previous clock running");
+    h.cmd ("setTempo", { { "tempo", 120 } });
+    h.cmd ("transportPlay");
+    for (int i = 0; i < 48; ++i) render();
+    bool regular = tickSamples.size() == 25;
+    for (size_t i = 0; i < tickSamples.size(); ++i)
+        regular &= std::abs (tickSamples[i] - (int) i * 1000) <= 1;
+    check (regular && ! sent.empty() && sent.front().isMidiStart(),
+           "MIDI clock out sends Start and 24 evenly spaced ticks per quarter across block boundaries");
+    h.cmd ("transportStop");
+    render();
+    check (! sent.empty() && sent.back().isMidiStop(), "stopping the transport stops the external device");
+    sent.clear();
+    h.cmd ("setTransportPosition", { { "ppq", 2.0 } });
+    h.cmd ("transportContinue");
+    render();
+    check (sent.size() >= 3 && sent[0].isSongPositionPointer() && sent[0].getSongPositionPointerMidiBeat() == 8
+             && sent[1].isMidiContinue(), "continuing from beat three sends the matching song position before Continue");
+    h.cmd ("setExternalClock", { { "enabled", true } });
+    render();
+    check (! sent.empty() && sent.back().isMidiStop(), "following external MIDI stops clock output");
+    sent.clear();
+    render();
+    check (sent.empty(), "the follower sends no clock pulses back to its source");
+    h.cmd ("setMidiClockOutput", { { "id", "" } });
+}
+
 void testSongMarkerExport()
 {
     const auto dir = freshDataDir ("section-midi-export");
@@ -14727,6 +14793,7 @@ void testPluginSwapReview()
 void testBuildEditHistory()
 {
     testPluginSwapReview();
+    testOutgoingMidiClock();
     testSongMarkerExport();
     testSongRigFromSound();
     testLearnMacroByMoving();
