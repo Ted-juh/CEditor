@@ -218,12 +218,86 @@ juce::String Performance::addPart()
     return part.partId;
 }
 
+juce::Array<int> Performance::controlShortcuts() const
+{
+    juce::Array<int> slots;
+    for (int i=0;i<pages.size();++i) slots.add(-2);
+    if (auto* rows=controllerNavigation.getArray())
+        for (const auto& row:*rows)
+            for (int i=0;i<pages.size();++i)
+                if (pages[i].pageId==row["id"].toString())
+                    slots.set(i,juce::jlimit(-1,999,(int)row["shortcut"]));
+    for (int i=0;i<pages.size();++i)
+    {
+        if (slots[i]!=-2) continue;
+        int key=i;
+        while (key<1000)
+        {
+            bool reserved=false;
+            for (const auto& bank:shortcutBanks)
+                if (bank.index==key/5) { reserved=true; break; }
+            if (!reserved && !slots.contains(key)) break;
+            ++key;
+        }
+        slots.set(i,key<1000 ? key : -1);
+    }
+    return slots;
+}
+
+void Performance::ensurePartBank(const RackPart& part)
+{
+    if (part.hardware || part.pluginCeId.isEmpty()) return;
+    bool occupied[200]{};
+    for (const auto& bank:shortcutBanks)
+    {
+        if(bank.partId==part.partId) return;
+        occupied[bank.index]=true;
+    }
+    for(int slot:controlShortcuts())
+        if(slot>=0) occupied[slot/5]=true;
+    for(int i=0;i<200;++i)
+        if(!occupied[i]) { shortcutBanks.add({i,part.partId,{}}); return; }
+}
+
+juce::String Performance::bankName(const ShortcutBank& bank) const
+{
+    if(bank.customName.isNotEmpty()) return bank.customName;
+    if(const auto* part=findPart(bank.partId)) return part->pluginName;
+    return {};
+}
+
+juce::var Performance::bankState() const
+{
+    juce::Array<juce::var> result;
+    for(const auto& bank:shortcutBanks)
+    {
+        auto* row=new juce::DynamicObject();
+        row->setProperty("index",bank.index);
+        row->setProperty("partId",bank.partId);
+        row->setProperty("customName",bank.customName);
+        row->setProperty("name",bankName(bank));
+        result.add(row);
+    }
+    return result;
+}
+
 bool Performance::removePart (const juce::String& partId)
 {
     const auto index = indexOfPart (partId);
     if (index < 0)
         return false;
 
+    const auto shortcuts=controlShortcuts();
+    for(int i=shortcutBanks.size(); --i>=0;)
+    {
+        auto& bank=shortcutBanks.getReference(i);
+        if(bank.partId!=partId) continue;
+        bool used=false;
+        for(int slot:shortcuts)
+            if(slot>=0 && slot/5==bank.index) used=true;
+        if(used) { bank.customName=bankName(bank); bank.partId.clear(); }
+        else shortcutBanks.remove(i);
+    }
     parts.remove (index);
 
     // A layer cannot retain a destination that no longer exists. A one-member group is no
@@ -988,6 +1062,7 @@ juce::var Performance::toVar() const
     root->setProperty ("canvasPositions", positionVars);
     root->setProperty ("schemaVersion", currentSchemaVersion);
     root->setProperty ("masterLevel",   masterLevel);
+    root->setProperty("shortcutBanks",bankState());
     root->setProperty ("controllerNavigation", controllerNavigation);
     root->setProperty ("masterEq", masterEq.toVar());
     root->setProperty ("outputPairs",   outputPairs);
@@ -1930,6 +2005,18 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
         }
     }
 
+    if(const auto* banks=stored["shortcutBanks"].getArray())
+        for(const auto& row:*banks)
+        {
+            const int index=(int)row.getProperty("index",-1);
+            const auto id=row["partId"].toString();
+            if(!juce::isPositiveAndBelow(index,200) || (id.isNotEmpty() && !parsed.findPart(id))) continue;
+            bool duplicate=false;
+            for(const auto& bank:parsed.shortcutBanks)
+                if(bank.index==index || (id.isNotEmpty() && bank.partId==id)) duplicate=true;
+            if(!duplicate) parsed.shortcutBanks.add({index,id,row["customName"].toString()});
+        }
+    for(const auto& part:parsed.parts) parsed.ensurePartBank(part);
     out = std::move (parsed);
     return true;
 }

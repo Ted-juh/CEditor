@@ -27,7 +27,7 @@
   import ChevronLeft from 'lucide-svelte/icons/chevron-left';
   import ChevronRight from 'lucide-svelte/icons/chevron-right';
   import { ctrl49Screen, hostSurface, hostState, surfaceInput, setControlSlotValue, surfaceStatusText,
-           showControlPage, addEnvelopePage, renameControlPage, showSurfaceStagePage, layersOnSurface, soundcheckOnSurface, discoverOnSurface, cueOnSurface, changesOnSurface,
+           showControlPage, addEnvelopePage, removeControlPage, renameControlPage, showSurfaceStagePage, layersOnSurface, soundcheckOnSurface, discoverOnSurface, cueOnSurface, changesOnSurface,
            metersOnSurface, liveOnSurface, setControlScreenSkin } from '../stores/instrumentHost.js';
   import { stageSlots } from '../screen/ctrl49StageSlots.js';
   import { createCtrl49Screen } from '../screen/ctrl49Runtime.js';
@@ -38,7 +38,7 @@
   import ControllerPageManager from './ControllerPageManager.svelte';
   let {onManage = null} = $props();
   const navRows = $derived(controllerPages($hostState));
-  const navGroup = $derived(kind==='chooser' ? $ctrl49Screen.chooserGroup : navRows.find(r=>r.id===(kind==='control'?$ctrl49Screen.pageId:kind))?.group ?? 0);
+  const navGroup = $derived($ctrl49Screen.activeGroup ?? (kind==='chooser' ? $ctrl49Screen.chooserGroup : navRows.find(r=>r.id===(kind==='control'?$ctrl49Screen.pageId:kind))?.group ?? (kind==='help' || kind==='browse' ? 3 : 0)));
   const KIND = { chooser:'Page shortcuts', presets: 'Presets', rack: 'Rack', control: 'Controls', performance: 'Clips & Scenes', browse: 'Sound browser',
                  layers: 'Layers', soundcheck: 'Soundcheck', discover: 'Discover', cue: 'Cue', changes: 'Changes',
                  meters: 'Mixer', live: 'Live', eq: 'Master EQ', help: 'Help' };
@@ -322,6 +322,8 @@
   let strip = $state();
   let editingPage = $state('');
   let draft = $state('');
+  let removing = $state('');
+  $effect(() => { if (removing && removing !== activePage?.pageId) removing = ''; });
   let managing = $state(false);
   $effect(() => {
     const id = activePage?.pageId;
@@ -391,7 +393,7 @@
         </span>
         <button type="button" title="Page Right" aria-label="Page Right" data-testid="ctrl49-page-right"
                 onclick={() => surfaceInput(40, 127)}><ChevronRight size={16} /></button>
-        <span class="group-label" class:current={navGroup===0}>A · Controls</span>
+        <span class="group-label nav-label" aria-current={navGroup===0 ? "true" : undefined}>A · Controls</span>
         {#if pages.length}
         <div class="page-strip" bind:this={strip} role="group" aria-label="Control pages">
           {#each navRows.filter(r=>r.group===0).map(r=>pages.find(p=>p.pageId===r.id)) as p (p.pageId)}
@@ -408,14 +410,26 @@
           {/if}
         {/if}
         {#if !$hostState.player && !$hostState.stageLocked}
-          <button title="Add an envelope page. Assign Attack, Decay, Sustain and Release to E1–E4 in Surface. Hardware shortcut: Shift + Control." onclick={addEnvelopePage}>+ ADSR</button>
+          <div class="adsr-tools" role="group" aria-label="ADSR pages">
+            <button type="button" aria-label="Add ADSR page" title="Add ADSR page (Shift + Control)" onclick={addEnvelopePage}>+</button>
+            <button type="button" aria-label="Remove selected ADSR page" disabled={!activePage?.envelopeLayout}
+                    title={activePage?.envelopeLayout ? 'Remove '+activePage.name : 'Select an ADSR page to remove it'}
+                    onclick={() => removing = activePage.pageId}>−</button>
+            <span>ADSR</span>
+          </div>
+          {#if removing && removing === activePage?.pageId}
+            <div class="adsr-tools" role="group" aria-label="Confirm ADSR removal">
+              <button type="button" onclick={() => { const id = removing; removing = ''; removeControlPage(id); }}>Remove {activePage.name}?</button>
+              <button type="button" onclick={() => removing = ''}>Cancel</button>
+            </div>
+          {/if}
         {/if}
       </div>
 
       <div class="page-tools" role="group" aria-label="Stage pages">
         {#each groups.slice(1) as name,index}
           {@const g = index+1}
-          <div class="nav-cluster"><span class="group-label" class:current={navGroup===g}>{name}</span>
+          <div class="nav-cluster"><span class="group-label nav-label" aria-current={navGroup===g ? "true" : undefined}>{name}</span>
           {#each navRows.filter(r=>r.group===g && g>0) as r}
             <button aria-pressed={kind===r.id} disabled={r.locked} onclick={()=>r.id==='rack'?surfaceInput(35,127):r.id==='presets'?surfaceInput(36,127):showSurfaceStagePage(r.id)}>{r.name}</button>
           {/each}</div>
@@ -504,7 +518,15 @@
 
 <style>
   .nav-cluster {display:flex;align-items:center;flex-wrap:wrap;gap:.3rem;padding-right:.5rem}
-  .group-label.current {color:var(--host-accent,#ffa54b);font-weight:700}
+  .ctrl49-screen .nav-label {
+    flex: none; padding: 4px 8px; margin: 0; border-inline-start: 4px solid transparent;
+    border-radius: 3px; line-height: 1.3; font-size: 12px; font-weight: 600;
+  }
+  .ctrl49-screen .nav-label[aria-current="true"] {
+    border-inline-start-color: var(--host-accent, #ff9408);
+    background: var(--host-accent-surface, #382b1b);
+    color: var(--host-text, #edf5fa);
+  }
   .ctrl49-screen {
     flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px;
     border: 1px solid var(--host-line, #2d343e); border-radius: var(--host-radius-panel, 8px);
@@ -571,6 +593,8 @@
     --host-text: #fff;
     background: var(--host-surface-raised); color: var(--host-text); border-color: var(--host-line);
   }
+  .adsr-tools { display: inline-flex; flex: none; align-items: center; gap: 4px; }
+  .adsr-tools span { margin-left: 2px; }
   .page-tools, .page-strip { display: flex; align-items: center; gap: 6px; }
   .page-tools { flex-wrap: wrap; }
   .page-tools .group-label { margin: 0; }

@@ -913,6 +913,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     if (cmd == "setControllerNavigation")
     {
         const auto rows = payload.getProperty ("rows", {});
+        if (!isPlayer() && !stageLocked && payload.hasProperty("bankIndex"))
+        {
+            if(rack.renameShortcutBank((int)payload["bankIndex"],payload["partId"].toString(),payload["name"].toString()))
+            { schedulePerformanceSave(); emitState(); }
+            return;
+        }
         if (! isPlayer() && ! stageLocked && rows.isArray())
         {
             rack.setControllerNavigation (rows);
@@ -923,6 +929,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     }
     if (cmd == "showSurfaceStagePage")
     {
+        if(payload["kind"].toString()=="help") return;
         requestedSurfaceStagePage = payload.getProperty ("kind", {}).toString();
         requestedSurfacePageId.clear();
         return;
@@ -2024,6 +2031,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     if (cmd == "removeControlPage" || cmd == "renameControlPage")
     {
         const auto pageId = payload.getProperty ("pageId", {}).toString();
+        const bool removingActive=cmd=="removeControlPage" && (currentSurfacePageId==pageId || requestedSurfacePageId==pageId);
         const auto ok = cmd == "removeControlPage"
                           ? rack.removeControlPage (pageId)
                           : rack.renameControlPage (pageId, payload.getProperty ("name", {}).toString().trim());
@@ -2031,6 +2039,13 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         {
             emitError ("Unknown control page.");
             return;
+        }
+        if(removingActive)
+        {
+            const auto& pages=rack.getPerformance().pages;
+            currentSurfacePageId=pages.isEmpty() ? juce::String{} : pages[0].pageId;
+            requestedSurfacePageId=currentSurfacePageId;
+            requestedSurfaceStagePage=pages.isEmpty() ? "rack" : "";
         }
         savePerformance();
         emitState();
@@ -19573,6 +19588,7 @@ juce::var InstrumentHostService::buildStatePayload()
     rackObj->setProperty ("performanceId", performance.performanceId);
     rackObj->setProperty ("focusedPartId", performance.focusedPartId);
     rackObj->setProperty ("parts", parts);
+    rackObj->setProperty("shortcutBanks",performance.bankState());
     rackObj->setProperty ("controllerNavigation", performance.controllerNavigation);
     rackObj->setProperty ("masterEq", performance.masterEq.toVar());
     rackObj->setProperty ("masterEffects", effectsProjection (performance.masterEffects));

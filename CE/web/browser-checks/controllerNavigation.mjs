@@ -42,6 +42,31 @@ try {
   await manager.getByRole('button',{name:'B · Rack'}).click();
   assert.match(await manager.locator('tr').filter({hasText:'Master EQ'}).innerText(),/Bank 2 · 0/);
   assert.equal(await manager.getByRole('checkbox',{name:'Include Master EQ in Page Left and Right'}).isChecked(),false);
+  await manager.getByRole('button',{name:'D · Tools'}).click();
+  assert.equal(await manager.getByRole('row').filter({hasText:'Help'}).count(),0);
+  await manager.getByRole('button',{name:'A · Controls'}).click();
+  await manager.getByRole('button',{name:'+ ADSR page'}).click();
+  const envelope=manager.getByRole('button',{name:'Remove ADSR',exact:true}).last();
+  await envelope.click();
+  await manager.getByRole('button',{name:'Cancel',exact:true}).click();
+  await envelope.click();
+  await manager.getByRole('button',{name:'Remove ADSR?',exact:true}).click();
+  await manager.getByLabel('Rename ADSR',{exact:true}).waitFor({state:'detached'});
+  await page.evaluate(async()=>{
+    const {hostState}=await import('/src/CE_Application/stores/instrumentHost.js');
+    hostState.update(state=>({...state,rack:{...state.rack,
+      parts:['first','second'].map(partId=>({partId,pluginName:'TyrellN6',pluginCeId:'tyrell'})),
+      shortcutBanks:['first','second'].map((partId,i)=>({partId,index:i+2,name:'TyrellN6',customName:''}))}}));
+  });
+  if(await manager.getByRole('button',{name:'Edit shortcuts'}).getAttribute('aria-pressed')!=='true')
+    await manager.getByRole('button',{name:'Edit shortcuts'}).click();
+  const selector=manager.getByLabel('Part bank',{exact:true});
+  await selector.selectOption({label:'Part 02 · TyrellN6 (Bank 4)'});
+  assert.equal(await manager.getByLabel('Bank name',{exact:true}).inputValue(),'TyrellN6');
+  assert.equal(await selector.getByRole('option',{name:'Select bank'}).count(),0);
+  await manager.getByLabel('Bank name',{exact:true}).fill('Tyrell Lead');
+  await manager.getByLabel('Bank name',{exact:true}).press('Tab');
+  assert.equal(await selector.locator('option:checked').textContent(),'Part 02 · Tyrell Lead (Bank 4)');
   assert.deepEqual(errors,[]);
   console.log('Page manager: ordering, sequence inclusion and banked shortcut editing passed.');
 } finally {await browser.close(); await server.close();}

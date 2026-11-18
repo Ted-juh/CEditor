@@ -512,10 +512,11 @@ std::vector<Ctrl49SurfaceBroker::Destination> Ctrl49SurfaceBroker::destinations 
 {
     const auto& rack = service.getRackHost().getPerformance();
     std::vector<Destination> rows;
+    const auto slots=rack.controlShortcuts();
     for (int i = 0; i < rack.pages.size(); ++i)
     {
         const auto& page = rack.pages.getReference (i);
-        rows.push_back ({ page.pageId, page.name, i, 0, i, true });
+        rows.push_back ({ page.pageId, page.name, i, 0, slots[i], true });
     }
     const bool setlists = service.entitlements().allows (licensing::Feature::scenesAndSetlists);
     const Destination fixed[] = {
@@ -526,7 +527,7 @@ std::vector<Ctrl49SurfaceBroker::Destination> Ctrl49SurfaceBroker::destinations 
         { "cue", "Cue", l.cue, 2, 2, service.cueOnSurface() }, { "layers", "Layers", l.layers, 2, 3, service.layersOnSurface() },
         { "soundcheck", "Soundcheck", l.soundcheck, 3, 0, service.soundcheckOnSurface() },
         { "discover", "Discover", l.discover, 3, 1, service.discoverOnSurface() },
-        { "changes", "Changes", l.changes, 3, 2, service.changesOnSurface() }, { "help", "Help", l.help, 3, 3, true },
+        { "changes", "Changes", l.changes, 3, 2, service.changesOnSurface() },
         { "browse", "Sound browser", l.browse, 3, 4, true }
     };
     for (const auto& d : fixed)
@@ -545,7 +546,7 @@ std::vector<Ctrl49SurfaceBroker::Destination> Ctrl49SurfaceBroker::destinations 
         }
     for (auto d : rows)
     {
-        while (std::any_of (ordered.begin(), ordered.end(), [&] (const auto& item) { return item.group == d.group && item.shortcut == d.shortcut; })) ++d.shortcut;
+        while (d.group!=0 && std::any_of (ordered.begin(), ordered.end(), [&] (const auto& item) { return item.group == d.group && item.shortcut == d.shortcut; })) ++d.shortcut;
         ordered.push_back (d);
     }
     std::stable_sort (ordered.begin(), ordered.end(), [] (const auto& a, const auto& b) { return a.group < b.group; });
@@ -685,11 +686,11 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
     // A stage page switched on in the app is shown at once: the switch is how it is asked for.
     if (const auto shown = service.consumeSurfaceStagePageRequest(); shown.isNotEmpty())
     {
-        if (shown == "help" && reducer.page() != layout.help) helpReturnPage = reducer.page();
+
         chooserGroup = -1;
         if (shown == "cue" || shown == "soundcheck")
             if (! service.entitlements().allows (licensing::Feature::scenesAndSetlists)) return;
-        const auto target = shown == "eq" ? layout.eq : shown == "help" ? layout.help : shown == "cue" ? layout.cue : shown == "live" ? layout.live
+        const auto target = shown == "eq" ? layout.eq : shown == "rack" ? layout.rack : shown == "cue" ? layout.cue : shown == "live" ? layout.live
                           : shown == "layers" ? layout.layers : shown == "meters" ? layout.meters
                           : shown == "soundcheck" ? layout.soundcheck : shown == "discover" ? layout.discover
                           : shown == "changes" ? layout.changes : shown == "performance" ? layout.performance
@@ -746,6 +747,8 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             {
                 const auto rows = destinations (layout);
                 int maxBank = 0;
+                if(chooserGroup==0)
+                    for(const auto& bank:performance.shortcutBanks) maxBank=juce::jmax(maxBank,bank.index);
                 for (const auto& d : rows)
                     if (d.group == chooserGroup) maxBank = juce::jmax (maxBank, d.shortcut / 5);
                 if (cc == 29 || cc == 31 || cc == 34)
@@ -1530,6 +1533,7 @@ void Ctrl49SurfaceBroker::emitScreen (const Bytes& labels, const Bytes& state,
     obj->setProperty ("pageIndex", reducer.page());
     obj->setProperty ("pageCount", layout.count);
     obj->setProperty ("chooserGroup", chooserGroup);
+    obj->setProperty ("activeGroup", chooserGroup >= 0 ? chooserGroup : pageGroup (layout));
     obj->setProperty ("pageKind", chooserGroup >= 0 ? "chooser" : reducer.page() == layout.eq ? "eq" : reducer.page() == layout.help ? "help" : reducer.page() == layout.rack          ? (browsingPartPresets ? "presets" : "rack")
                                 : reducer.page() == layout.browse        ? "browse"
                                 : reducer.page() == layout.performance   ? "performance"
@@ -1584,7 +1588,12 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         }
         views[6].assigned = views[6].resolved = true;
         views[6].label = "Left / Right: bank";
-        stage = buildRackLabelPayload (std::string (groups[chooserGroup]) + "   Bank " + std::to_string (chooserBank + 1), views);
+        auto title=std::string(groups[chooserGroup])+"   Bank "+std::to_string(chooserBank+1);
+        if(chooserGroup==0)
+            for(const auto& bank:performance.shortcutBanks)
+                if(bank.index==chooserBank)
+                    title="A"+std::to_string(bank.index+1)+"  "+performance.bankName(bank).toStdString();
+        stage = buildRackLabelPayload(title,views);
         stageCall = "set_help";
     }
     else if (reducer.page() == layout.rack && browsingPartPresets)

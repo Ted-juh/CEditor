@@ -217,6 +217,13 @@ public:
     /** The Performance-wide fader, 0..2 linear. The one control the generated product hands
         a DAW beside its macros, and the fader the standalone always lacked. */
     bool setMasterLevel (float level);
+    bool renameShortcutBank(int index, const juce::String& partId, const juce::String& name)
+    {
+        for(auto& bank:model.shortcutBanks)
+            if(bank.index==index && bank.partId==partId)
+            { bank.customName=name.trim().substring(0,48); return true; }
+        return false;
+    }
     void setControllerNavigation (const juce::var& rows) { model.controllerNavigation = rows.clone(); }
     void setMasterEq (const juce::var& value);
     /** How many stereo pairs the rack renders. Pair 0 runs the master chain; the rest leave

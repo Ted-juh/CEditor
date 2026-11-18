@@ -5041,6 +5041,7 @@ void testCtrl49GroupNavigation()
 {
     using ceditor::ctrl49::Ctrl49SurfaceBroker;
     const auto dir = freshDataDir ("group-navigation");
+    seedCatalog(dir);
     Harness h (dir);
     double now = 0;
     Ctrl49SurfaceBroker::Options options;
@@ -5070,9 +5071,41 @@ void testCtrl49GroupNavigation()
     check (kind() == "eq", "editing a shortcut leaves the current page open");
     press (58,127); press (43,127); press (58,0); press (31,127); press (72,127);
     check (kind() == "eq", "hidden page remains accessible in shortcut bank two");
+    h.cmd("showSurfaceStagePage",{{"kind","help"}}); tick();
+    check(kind()=="eq","Help cannot open through the picker");
+    press(58,127); press(65,127); press(58,0);
+    check(kind()=="help","Shift Setup opens contextual Help");
+    press(58,127); press(65,127); press(58,0);
+    check(kind()=="eq","Shift Setup returns to the originating page");
+    press(35,127);
+    const auto* mainScreen=h.emits.last("instrumentHostSurfaceScreen");
+    check(kind()=="rack" && mainScreen && (int)mainScreen->getProperty("activeGroup",-1)==1,
+          "pressing hardware Main publishes the Rack group for the desktop highlight");
     ceditor::host::Performance restored;
     check (ceditor::host::Performance::fromVar(h.service->getRackHost().getPerformance().toVar(),restored)
         && restored.controllerNavigation[0].getProperty ("shortcut", -1) == juce::var(6), "rack round trip retains shortcut bank");
+    h.cmd("getState");
+    h.cmd("addPart");
+    const auto id=h.firstPartId();
+    h.cmd("loadInstrument",{{"partId",id},{"ceId","VST3-good-synth"}});
+    const auto& banks=h.service->getRackHost().getPerformance().shortcutBanks;
+    check(!banks.isEmpty(),"loading an instrument through the service creates a bank");
+    if(!banks.isEmpty())
+    {
+        const int bank=banks[0].index;
+        h.cmd("setControllerNavigation",{{"bankIndex",bank},{"partId",id},{"name","Lead"}});
+        press(58,127); press(42,127); press(58,0);
+        for(int i=0;i<bank;++i) press(31,127);
+        auto* screen=h.emits.last("instrumentHostSurfaceScreen");
+        juce::String name;
+        if(screen)
+        {
+            const auto data=screen->getProperty("payload",{});
+            for(int i=1;i<data.size() && i<=(int)data[0];++i) name+=juce::String::charToString((juce::juce_wchar)(int)data[i]);
+        }
+        check(name.contains("Lead"),"CTRL49 chooser reaches an empty named part bank");
+    }
+
 }
 
 void testCtrl49StagePages()

@@ -647,6 +647,12 @@ struct Performance
     float masterLevel = 1.0f;
     MasterEqSettings masterEq;
     juce::var controllerNavigation;
+    struct ShortcutBank { int index; juce::String partId, customName; };
+    juce::Array<ShortcutBank> shortcutBanks;
+    juce::Array<int> controlShortcuts() const;
+    void ensurePartBank(const RackPart&);
+    juce::String bankName(const ShortcutBank&) const;
+    juce::var bankState() const;
     /** How many stereo output pairs the product offers. 1 is the plain stereo instrument;
         more declares aux buses on the outer VST3 (§18.9.3, "multi-output where justified"). */
     int outputPairs = 1;

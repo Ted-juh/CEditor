@@ -721,7 +721,7 @@ encoder touch sensing: no touch-only messages were observed in the hardware capt
 From preview 39, Shift + Setup opens contextual Help; the same shortcut returns
 to the page that opened it. Main always opens the rack, including from Help.
 Captured on Ubuntu: Shift sends CC58 and Setup CC65, each 127 on press and 0
-on release, on CTRL49 MIDI 3. Help is also available beside the After Performance pages.
+on release, on CTRL49 MIDI 3. Preview 43 reserves Help for Shift + Setup.
 The large controller drawing uses the active page's function labels and values.
 Stage encoder functions cannot be reassigned as rack parameters; drum-pad and
 fader mappings remain separately assignable. Idle state refreshes no longer replay
@@ -758,3 +758,9 @@ their own bank. Show the bank number and part name on the CTRL49, and let
 the user rename the bank in **Manage pages**. By default the bank name
 follows the part name. A custom bank name belongs to the bank and is saved
 with the rack. Allocate banks without overwriting existing page shortcuts.
+
+Ubuntu preview 46 gives the active group a persistent accent bar and tinted
+background in the desktop Controller view. The desktop reads the same group
+state that drives the CTRL49 group lights. Opening an ADSR page highlights
+A · Controls. Pressing Main on the physical CTRL49 moves the desktop marker
+to B · Rack.

@@ -279,13 +279,26 @@ try {
   await card.getByRole('button', { name: 'Clips & Scenes', exact: true }).click();
   await host.waitForFunction(() => document.querySelector('[data-testid=ctrl49-page]').innerText === 'Clips & Scenes');
 
-  await card.getByRole('button', { name: '+ ADSR', exact: true }).click();
+  const minus = card.getByRole('button', { name: 'Remove selected ADSR page' });
+  assert.equal(await minus.isDisabled(), true);
+  await card.getByRole('button', { name: 'Add ADSR page', exact: true }).click();
   await tabs.getByRole('button', { name: 'ADSR', exact: true }).click();
   assert.match(await card.getByTestId('ctrl49-hint').innerText(), /assign Attack to E1/i);
   assert.equal(await card.getByTestId('ctrl49-screen-failure').count(), 0);
 
+  const groupMarker=card.locator('.nav-label[aria-current="true"]');
+  assert.equal(await groupMarker.innerText(),'A · Controls');
+  assert.equal(await groupMarker.evaluate(el=>getComputedStyle(el).borderInlineStartWidth),'4px');
+  await minus.click();
+  const confirmation = card.getByRole('group',{name:'Confirm ADSR removal'});
+  await confirmation.getByRole('button',{name:'Cancel'}).click();
+  await minus.click();
+  await confirmation.getByRole('button',{name:'Remove ADSR?'}).click();
+  await tabs.getByRole('button',{name:'ADSR',exact:true}).waitFor({state:'detached'});
+
   await card.getByRole('button', { name: 'Master EQ', exact: true }).click();
   await host.waitForFunction(() => document.querySelector('[data-testid=ctrl49-page]').innerText === 'Master EQ');
+  assert.equal(await groupMarker.innerText(),'B · Rack');
   assert.equal(await encoderOne.locator('.label').innerText(), 'Band');
   assert.match(await host.getByTestId('surface-encoder-1').getAttribute('title'), /Band/);
   assert.equal(await card.getByTestId('ctrl49-screen-failure').count(), 0);
@@ -297,7 +310,11 @@ try {
   }), 0.5, 'EQ preview turns the selected band gain');
   await card.getByRole('button', { name: 'Encoder 6 up', exact: true }).click();
   if (process.env.CTRL49_SCREENSHOT) await card.screenshot({ path: `${process.env.CTRL49_SCREENSHOT}ctrl49-host-eq.png` });
-  await card.getByRole('button', { name: 'Help', exact: true }).click();
+  assert.equal(await card.getByRole('button',{name:'Help',exact:true}).count(),0);
+  await host.evaluate(async()=>{
+    const {surfaceInput}=await import('/src/CE_Application/stores/instrumentHost.js');
+    for(const [cc,v] of [[58,127],[65,127],[58,0]]) surfaceInput(cc,v);
+  });
   await host.waitForFunction(() => document.querySelector('[data-testid=ctrl49-page]').innerText === 'Help');
   assert.equal(await card.getByTestId('ctrl49-screen-failure').count(), 0);
   if (process.env.CTRL49_SCREENSHOT) await card.screenshot({ path: `${process.env.CTRL49_SCREENSHOT}ctrl49-host-help.png` });

@@ -1366,6 +1366,29 @@ bool InstrumentRackHost::removeControlPage (const juce::String& pageId)
     for (int i = 0; i < model.pages.size(); ++i)
         if (model.pages.getReference (i).pageId == pageId)
         {
+            const auto slots=model.controlShortcuts();
+            juce::Array<juce::var> navigation;
+            juce::StringArray saved;
+            if(const auto* rows=model.controllerNavigation.getArray())
+                for(const auto& row:*rows)
+                    if(row["id"].toString()!=pageId)
+                    {
+                        navigation.add(row);
+                        saved.add(row["id"].toString());
+                    }
+            for(int n=0;n<model.pages.size();++n)
+            {
+                const auto& id=model.pages.getReference(n).pageId;
+                if(id==pageId || saved.contains(id)) continue;
+                auto* row=new juce::DynamicObject();
+                row->setProperty("id",id);
+                row->setProperty("shortcut",slots[n]);
+                row->setProperty("sequential",true);
+                navigation.add(row);
+            }
+            model.controllerNavigation=navigation;
+            for(auto& scene:model.scenes) if(scene.pageId==pageId) scene.pageId.clear();
+            for(auto& item:model.setlist.items) if(item.pageId==pageId) item.pageId.clear();
             model.pages.remove (i);
             return true;
         }
@@ -1803,6 +1826,7 @@ bool InstrumentRackHost::commitLoad (const juce::String& partId, int generation,
     part->pluginModulePath = info.modulePath;
     part->pluginName       = info.name;
     part->pluginVendor     = info.vendor;
+    model.ensurePartBank(*part);
     return true;
 }
 

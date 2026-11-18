@@ -1031,6 +1031,40 @@ void testPanicReachesMidiInserts()
 }
 
 
+void testPartShortcutBanks()
+{
+    Rig r;
+    const auto page=r.host.addControlPage("Manual",true);
+    auto* row=new juce::DynamicObject();
+    const juce::var keepRowAlive(row);
+    row->setProperty("id",page);
+    row->setProperty("shortcut",0);
+    row->setProperty("sequential",true);
+    r.host.setControllerNavigation(juce::var(juce::Array<juce::var>{juce::var(row)}));
+    const auto first=r.host.addPart(), second=r.host.addPart();
+    r.load(first); r.load(second);
+    const auto& rack=r.host.getPerformance();
+    check(rack.shortcutBanks.size()==2 && rack.shortcutBanks[0].index==1 && rack.shortcutBanks[1].index==2,
+          "two instances get distinct banks and preserve the manual bank");
+    check(r.host.renameShortcutBank(2,second,"Lead") && !r.host.renameShortcutBank(2,first,"wrong"),
+          "bank renaming addresses the instance");
+    r.load(second);
+    ceditor::host::Performance recalled;
+    check(ceditor::host::Performance::fromVar(rack.toVar(),recalled) && recalled.shortcutBanks.size()==2
+          && recalled.bankName(recalled.shortcutBanks[1])=="Lead" && recalled.bankName(recalled.shortcutBanks[0])=="Stub Synth",
+          "replacing and recalling instruments retains independent bank names");
+    auto legacy=rack.toVar();
+    legacy.getDynamicObject()->removeProperty("shortcutBanks");
+    check(ceditor::host::Performance::fromVar(legacy,recalled) && recalled.shortcutBanks.size()==2
+          && recalled.controlShortcuts()==rack.controlShortcuts(),"older racks gain banks without moving shortcuts");
+    row->setProperty("shortcut",10);
+    r.host.setControllerNavigation(juce::var(juce::Array<juce::var>{juce::var(row)}));
+    r.host.removePart(second);
+    check(rack.shortcutBanks[1].partId.isEmpty() && rack.controlShortcuts().contains(10),"deleting a part retains assigned bank as manual");
+    r.host.removeControlPage(page);
+    check(!rack.controlShortcuts().contains(10) && !rack.findPage(page),"removing ADSR clears the shortcut");
+}
+
 void testMasterEq()
 {
     using namespace ceditor::host;
@@ -1119,6 +1153,7 @@ int main()
 {
     std::cout << "RackHost tests" << std::endl;
 
+    testPartShortcutBanks();
     testMasterEq();
     testLayeringAndMixing();
     testSplitsAndRouting();

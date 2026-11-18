@@ -499,7 +499,18 @@ two user presets with the rack. On first use it starts from the previous curve.
 
 On Surface and ADSR pages, the four cursor buttons select among the eight encoders
 without changing their values. **Shift + Setup** opens or closes Help for the current page;
-**Main** opens the rack, including from Help. Help can also be opened from the page picker.
+**Main** opens the rack, including from Help. Help opens only with **Shift + Setup**. Page Left and Right skip it.
+
+In **Manage pages → A · Controls → Edit shortcuts**, choose a part bank to assign
+its five keys or edit its name. Clearing the custom name restores the instrument
+name. Each plug-in part gets a separate bank, including two copies of the same
+instrument. Existing shortcuts keep their places. On the keyboard, press **Shift +
+A**, release, select the bank with the data dial or left/right cursor and press
+**0–4**.
+
+On the **A · Controls** bar, click **+** beside **ADSR** to add an envelope
+page. Select an envelope page to enable **−**, then confirm its name or click
+**Cancel**. You can also remove an envelope from **Manage pages**.
 
 ## 10. The CTRL49 and its screen
 

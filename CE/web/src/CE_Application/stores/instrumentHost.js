@@ -1,3 +1,4 @@
+import {controllerPages} from '../screen/controllerPages.js';
 import { resizeCurve } from '../screen/graphicEq.js';
 /**
  * instrumentHost.js — UI state for the Hostage workspace.
@@ -346,6 +347,7 @@ export function normalizeSurfaceScreen(payload) {
     pageIndex: Math.max(0, Math.min(count - 1, Math.trunc(Number(payload?.pageIndex ?? 0) || 0))),
     pageCount: count,
     chooserGroup: Number(payload?.chooserGroup ?? -1),
+    activeGroup: payload?.activeGroup,
     pageKind: ['chooser','help','eq','presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
       .includes(payload?.pageKind)
       ? payload.pageKind : 'control',
@@ -362,6 +364,7 @@ export const hostSurfaceScreen = writable(emptySurfaceScreen());
     1-8 pads). The broker cannot tell these from the real keyboard, which is the point. */
 /** Shows a control page: the keyboard (or its screen card) moves there, the drawing follows,
     and knobs learned on several pages drive this one. */
+export const renameShortcutBank = (bankIndex,partId,name) => send({cmd:"setControllerNavigation",bankIndex,partId,name});
 export const setControllerNavigation = rows => send({cmd: 'setControllerNavigation', rows});
 export const setMasterEq = fields => send({ cmd: 'setMasterEq', ...fields });
 export const showSurfaceStagePage = (kind) => send({ cmd: 'showSurfaceStagePage', kind });
@@ -387,7 +390,7 @@ let mockSurfaceShift = false;
 
 /** The stage pages the mock's surface has, in the broker's order: after the performance page. */
 function mockStagePages(state, directKind) {
-  return ['cue', 'live', 'layers', 'meters', 'soundcheck', 'discover', 'changes'].filter((kind) => state?.surfacePages?.[kind] === true || kind === directKind).concat(['eq', 'help']);
+  return ['cue', 'live', 'layers', 'meters', 'soundcheck', 'discover', 'changes'].filter((kind) => state?.surfacePages?.[kind] === true || kind === directKind).concat(directKind === 'help' ? ['eq','help'] : ['eq']);
 }
 
 const clampStage = (value, low, high) => Math.max(low, Math.min(high, Math.trunc(Number(value) || 0)));
@@ -762,6 +765,9 @@ function mockSurfaceInput(data) {
     send({ cmd: 'setlistGo', index: cursor.picked });
   } else if (cc === 58) {
     mockSurfaceShift = value === 127;
+  } else if (cc === 65 && value === 127 && mockSurfaceShift) {
+    if(cursor.directKind==='help') mockSurfaceCursor.set({...cursor,page:cursor.helpReturnPage,directKind:cursor.helpReturnKind});
+    else mockSurfaceCursor.set({...cursor,page:controlPages+mockStagePages(state,'help').length,directKind:'help',helpReturnPage:cursor.page,helpReturnKind:cursor.directKind});
   } else if (cc >= 1 && cc <= 8 && value > 0 && stage[cursor.page - controlPages - 1] === 'live') {
     // A pad turns a step of the cursor's half on or off; with Shift held it ends the lane there.
     const step = ((cursor.step ?? 0) < 8 ? 0 : 8) + cc;
@@ -772,6 +778,7 @@ function mockSurfaceInput(data) {
     const row = d.sounds[discoverFirstRow(d.sounds.length, d.selected) + cc - 1];
     if (row) send({ cmd: 'auditionRecord', recordId: row.recordId });
   } else if ((cc === 39 || cc === 40) && value === 127) {
+    if(cursor.directKind==='help') return;
     const page = (cursor.page + (cc === 40 ? 1 : pageCount - 1)) % pageCount;
     mockSurfaceCursor.set({ ...cursor, page, active: 0 });
   } else if (cc >= 19 && cc <= 26 && value === 127) {
@@ -4851,6 +4858,7 @@ export function normalizeHostState(payload) {
         recordIds: (Array.isArray(rack.soundComparison?.recordIds)
           ? rack.soundComparison.recordIds : []).map(String).filter(Boolean).slice(0, 20),
       },
+      shortcutBanks: Array.isArray(rack.shortcutBanks) ? rack.shortcutBanks : [],
       controllerNavigation: Array.isArray(rack.controllerNavigation) ? rack.controllerNavigation : [],
       masterEq: {
         mode: rack.masterEq?.mode === 'graphic' ? 'graphic' : 'parametric',
@@ -5930,6 +5938,25 @@ export function noteMockShowChange(before, after, payload) {
 }
 
 export function applyMockCommand(state, payload) {
+  const next=applyMockEdit(state,payload);
+  if(!next.rack?.parts) return next;
+  const banks=(next.rack.shortcutBanks??[]).map(bank=>{
+    const part=next.rack.parts.find(p=>p.partId===bank.partId);
+    return {...bank, partId:part?.partId??'',name:bank.customName || part?.pluginName || bank.name};
+  }).filter(bank=>bank.partId || next.rack.controllerNavigation.some(r=>r.shortcut>=0 && Math.floor(r.shortcut/5)===bank.index && next.rack.pages.some(p=>p.pageId===r.id)));
+  next.rack.shortcutBanks=banks;
+  for(const part of next.rack.parts) {
+    if(part.hardware || !part.pluginCeId || banks.some(b=>b.partId===part.partId)) continue;
+    const used=new Set(controllerPages(next).filter(r=>r.group===0 && r.shortcut>=0).map(r=>Math.floor(r.shortcut/5)));
+    banks.forEach(b=>used.add(b.index));
+    let index=0;
+    while(index<200 && used.has(index)) index++;
+    if(index<200) banks.push({index,partId:part.partId,customName:'',name:part.pluginName});
+  }
+  return next;
+}
+
+function applyMockEdit(state, payload) {
   const cmd = payload?.cmd;
   const next = normalizeHostState(state);
   const part = (id) => next.rack.parts.find((p) => p.partId === id);
@@ -6968,7 +6995,15 @@ export function applyMockCommand(state, payload) {
       writeMockVirtualTarget(next.rack, route.targetId, route.parameterId, route.baseValue);
     return next;
   }
-  if (cmd === 'setControllerNavigation') { next.rack.controllerNavigation = payload.rows; return next; }
+  if (cmd === 'setControllerNavigation') {
+    if(Array.isArray(payload.rows)) next.rack.controllerNavigation=payload.rows;
+    else next.rack.shortcutBanks=next.rack.shortcutBanks.map(b=>{
+      if(b.index!==payload.bankIndex || b.partId!==payload.partId) return b;
+      const customName=String(payload.name??'').trim().slice(0,48);
+      return {...b,customName,name:customName || part(b.partId)?.pluginName || ''};
+    });
+    return next;
+  }
   if (cmd === 'setMasterEq') {
     next.rack.masterEq = { ...next.rack.masterEq, ...Object.fromEntries(
       ['enabled','output','bands','mode','eqBank','graphicGain','graphicPreset','user1','user2'].filter(key => key in payload).map(key => [key, payload[key]])) };
@@ -7007,6 +7042,7 @@ export function applyMockCommand(state, payload) {
   }
   if (cmd === 'removeControlPage') {
     next.rack.pages = next.rack.pages.filter((p) => p.pageId !== payload.pageId);
+    next.rack.controllerNavigation=next.rack.controllerNavigation.filter(r=>r.id!==payload.pageId);
     return next;
   }
   if (cmd === 'generateControlPages') {
@@ -8827,6 +8863,7 @@ function send(payload) {
       return;
     }
     if (payload?.cmd === 'showSurfaceStagePage') {
+      if(payload.kind==='help') return;
       const state = get(hostState);
       const index = mockStagePages(state,payload.kind).indexOf(payload.kind);
       if (index >= 0 || payload.kind === 'performance')
