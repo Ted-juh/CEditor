@@ -3908,6 +3908,8 @@ export function normalizePerformance(payload) {
       bar: Number(t.bar ?? 1),
       beat: Number(t.beat ?? 1),
       beatFraction: Number(t.beatFraction ?? 0),
+      linkAvailable: t.linkAvailable === true,
+      linkPeers: Number(t.linkPeers ?? -1),
       externalClock: t.externalClock === true,
       clockLost: t.clockLost === true,
       defaultQuantize: String(t.defaultQuantize ?? 'bar'),
@@ -10221,6 +10223,7 @@ export const clearSolos = () => send({cmd: 'clearSolos'});
 export const muteInputs = () => send({ cmd:'muteInputs' });
 export const beginInputLearn = (partId,name) => send({cmd:'beginInputLearn',partId,name});
 export const cancelInputLearn = () => send({cmd:'cancelInputLearn'});
+export const requestLineCheck = () => send({cmd:'getLineCheck'});
 export const startLineCheck = () => send({cmd:'startLineCheck'});
 export const lineCheckAction = (action,index) => send({cmd:'lineCheckAction',action,index});
 export const beginMidiPortLearn = (partId,name) => send({cmd:'beginMidiPortLearn',partId,name});
@@ -10257,6 +10260,7 @@ export const closeEditor = (partId = '') => send(partId
   : { cmd: 'closeEditor' });
 export const floatEditor = (partId) => send({ cmd: 'floatEditor', partId });
 export const closeEditorWindow = (partId) => send({ cmd: 'closeEditorWindow', partId });
+export const setAbletonLink = enabled => send({ cmd: 'setAbletonLink', enabled });
 export const setMidiClockOutput = (id) => send({ cmd: 'setMidiClockOutput', id });
 export const requestAudioDevices = () => send({ cmd: 'getAudioDevices' });
 export const setAudioDevice = (choice) => send({ cmd: 'setAudioDevice', ...(typeof choice === 'string' ? {name:choice} : choice) });

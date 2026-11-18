@@ -822,7 +822,8 @@ void PerformanceEngine::captureFrom (const juce::MidiBuffer& liveInput, const Co
         // Where the note landed in this lane's own grid, rounded to the nearest step: played
         // material is quantized once, here, and the document is edited on the message thread
         // from what this reports.
-        const auto at = block.startPpq + block.ppqPerSample * (double) metadata.samplePosition;
+        if (metadata.samplePosition < block.leadingSamples) continue;
+        const auto at = block.startPpq + block.ppqPerSample * (metadata.samplePosition - block.leadingSamples);
         const auto local = std::fmod (juce::jmax (0.0, at - state.startPpq), laneLength);
         const auto stepIndex = ((int) std::llround (local / stepPpq)) % stepCount;
 

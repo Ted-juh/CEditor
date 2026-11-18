@@ -46,12 +46,12 @@ public:
         {
             if (running) messages.addEvent (juce::MidiMessage::midiStop(), 0);
             if (block.startPpq < 1e-8)
-                messages.addEvent (juce::MidiMessage::midiStart(), 0);
+                messages.addEvent (juce::MidiMessage::midiStart(), block.leadingSamples);
             else
             {
                 const auto position = static_cast<int> (std::fmod (block.startPpq * 4.0, 16384.0));
-                messages.addEvent (juce::MidiMessage::songPositionPointer (position), 0);
-                messages.addEvent (juce::MidiMessage::midiContinue(), 0);
+                messages.addEvent (juce::MidiMessage::songPositionPointer (position), block.leadingSamples);
+                messages.addEvent (juce::MidiMessage::midiContinue(), block.leadingSamples);
             }
             nextTick = static_cast<juce::int64> (std::ceil (block.startPpq * 24.0 - 1e-9));
             running = true;

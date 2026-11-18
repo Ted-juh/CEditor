@@ -32,7 +32,7 @@
     filterInstruments, filterEffects, pollPluginFolders, scanNoticedModules, dismissPluginNotice, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
     addRackPart, addLiveInput, mapNamedInput, configureLiveInput, muteInputs, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
     setPartMixer, setPartMidiRules, hostPanic, openEditor, closeEditor, floatEditor, closeEditorWindow,
-    requestAudioDevices, setMidiClockOutput, setAudioDevice, measureRoundTrip, cancelRoundTrip, setOutputLevel, setOutputPairs, setMidiInputEnabled, setMackieSection,
+    requestAudioDevices, setAbletonLink, setMidiClockOutput, setAudioDevice, measureRoundTrip, cancelRoundTrip, setOutputLevel, setOutputPairs, setMidiInputEnabled, setMackieSection,
     hostProject, hostBuild, requestHostProject, setHostProject, buildHostProduct, setTryAsPlayer,
     creatorCanBuild, installCreatorLicence, removeCreatorLicence,
     adoptLegacyData, declineLegacyData,
@@ -1069,6 +1069,15 @@
             </label>
           {/each}
         </fieldset>
+      {/if}
+      {#if transport.linkAvailable}
+        <label>Ableton Link
+          <button type="button" disabled={transport.externalClock}
+            aria-pressed={transport.linkPeers >= 0} onclick={() => setAbletonLink(transport.linkPeers < 0)}>
+            {transport.linkPeers < 0 ? 'Join local network' : 'Leave session'}
+          </button>
+          {#if transport.linkPeers >= 0}<span>{transport.linkPeers} {transport.linkPeers === 1 ? 'peer' : 'peers'}</span>{/if}
+        </label>
       {/if}
       <label>MIDI clock out
         <select value={$hostAudioDevices.clockOutput ?? ''} onchange={e => setMidiClockOutput(e.currentTarget.value)}>

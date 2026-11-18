@@ -38,7 +38,7 @@
   const command = practiceCommand;
   const set = fields => command('setPracticeOptions',fields);
   const playing = () => $hostPractice.playing;
-  const toggle = () => command(playing() ? 'practiceStop' : 'practicePlay');
+  const toggle = () => playing() ? command('practiceStop') : command('practicePlay');
   const clamp = (x,min,max) => Math.min(max,Math.max(min,x));
 
   let prepared = $derived.by(() => tracks.map(t => {

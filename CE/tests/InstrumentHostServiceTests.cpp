@@ -14545,6 +14545,70 @@ void testLearnMacroByMoving()
     check(rack.getPerformance().pages.size()==pageCount,"a repeated or stale choice cannot leave a partial page");
 }
 
+void testLinkTransport()
+{
+    struct Peer final : ceditor::perf::LinkSession
+    {
+        double tempo = 120, beat = 0, lastAnchor = -1, requestedTempo = 0;
+        int peers() const override { return 2; }
+        ceditor::perf::LinkBeat read (double, double anchor, double change, int) override
+        {
+            lastAnchor = anchor;
+            if (change > 0) tempo = requestedTempo = change;
+            return {tempo, beat};
+        }
+    };
+    Peer* peer = nullptr;
+    int joined = 0;
+    std::function<void (bool)> consent;
+    Harness h (freshDataDir ("link-transport"), {}, [&] (auto& options)
+    {
+        options.askLinkNetwork = [&] (auto callback) { consent = std::move (callback); };
+        options.joinLink = [&] (double)
+        {
+            auto session = std::make_unique<Peer>();
+            peer = session.get();
+            ++joined;
+            return session;
+        };
+    });
+    h.cmd ("setAbletonLink", { { "enabled", true } });
+    check (consent && joined == 0, "Link opens only after the musician grants local network access");
+    if (! consent) return;
+    consent (false);
+    check (joined == 0, "declining Link leaves the network closed");
+    h.cmd ("setAbletonLink", { { "enabled", true } });
+    consent (true);
+    auto& transport = h.service->getEngine().getTransport();
+    check (joined == 1 && transport.linkPeers() == 2, "joining exposes the session peer count");
+    if (! peer) return;
+    peer->beat = -0.12;
+    transport.start();
+    auto block = transport.advance (480, 48000);
+    check (! block.playing && transport.isPlayingOrPending() && peer->lastAnchor == 0,
+           "Play requests beat zero at the next matching peer phase");
+    peer->beat = -0.01;
+    block = transport.advance (480, 48000);
+    check (block.playing && block.justStarted && block.sampleFor (0, 480) == 240
+             && std::abs (block.endPpq - 0.01) < 1e-8, "a quantized start lands half way into the audio block");
+    peer->beat = block.endPpq;
+    peer->tempo = 150;
+    block = transport.advance (480, 48000);
+    check (transport.getTempo() == 150 && std::abs (block.endPpq - 0.035) < 1e-8,
+           "a peer tempo change reaches the native musical timeline");
+    transport.setTempo (96);
+    transport.advance (480, 48000);
+    check (peer->requestedTempo == 96, "local tempo changes reach Link");
+    h.cmd ("setExternalClock", { { "enabled", true } });
+    check (transport.linkPeers() < 0 && transport.isExternalClockEnabled(), "following MIDI leaves the Link session");
+    h.cmd ("setAbletonLink", { { "enabled", true } });
+    check (joined == 1, "joining is refused while MIDI owns the transport");
+    h.cmd ("setExternalClock", { { "enabled", false } });
+    consent = {};
+    h.cmd ("setAbletonLink", { { "enabled", true } });
+    check (! consent && joined == 2, "the remembered local grant allows an explicit rejoin");
+}
+
 void testOutgoingMidiClock()
 {
     std::vector<juce::MidiMessage> sent;
@@ -14793,6 +14857,7 @@ void testPluginSwapReview()
 void testBuildEditHistory()
 {
     testPluginSwapReview();
+    testLinkTransport();
     testOutgoingMidiClock();
     testSongMarkerExport();
     testSongRigFromSound();

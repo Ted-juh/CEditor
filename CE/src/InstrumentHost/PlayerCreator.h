@@ -187,6 +187,9 @@ inline void addPrograms (Plan& result, const Template& from, const juce::File& f
     {
         const auto standalone = folder.getChildFile ("Standalone");
         result.operations.add ({ Operation::Kind::copyProgram, from.standalone, standalone.getChildFile (contents.programName), {} });
+        const auto linkLicenses = from.standalone.getSiblingFile ("Link-Licenses.txt");
+        if (linkLicenses.existsAsFile())
+            result.operations.add ({ Operation::Kind::copyFile, linkLicenses, standalone.getChildFile (linkLicenses.getFileName()), {} });
         addCompanions (standalone);
         result.operations.add ({ Operation::Kind::writeText, {}, standalone.getChildFile ("hostage.json"), contents.manifest });
         addShows (standalone.getChildFile ("shows"));

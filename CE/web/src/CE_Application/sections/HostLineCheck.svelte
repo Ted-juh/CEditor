@@ -1,5 +1,7 @@
 <script>
-  import {hostLineCheck, lineCheckAction, startLineCheck, showSurfaceStagePage} from '../stores/instrumentHost.js';
+  import {onMount} from 'svelte';
+  import {requestLineCheck, hostLineCheck, lineCheckAction, startLineCheck, showSurfaceStagePage} from '../stores/instrumentHost.js';
+  onMount(requestLineCheck);
   let {openMap}=$props();
   let check=$derived($hostLineCheck);
   let row=$derived(check.rows?.[check.index]);

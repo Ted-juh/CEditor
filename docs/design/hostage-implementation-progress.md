@@ -13,7 +13,7 @@ Working baseline: Ubuntu preview 46, Git revision `37e60168`. Build and test thr
 | 7 | Audio/MIDI configuration, monitoring and recovery | Named input, output and MIDI mappings, learn by playing, output identification, desktop and CTRL49 line checks, software device recovery, JACK support and measured round trip implemented. Physical interface validation remains |
 | 8 | Live input parts, output routing and effects | Mono/stereo input parts, trim, pre-trim meters, mute on load, insert MIDI source, failure policy, temporary Solo, pre/post sends and auxiliary monitor-return routing implemented |
 | 9 | Shows, backing files, rehearsal and practice | Practice reader, track assignment, trainer and CTRL49 page implemented. Show and backing-file work remains. |
-| 10 | Hardware panels, remote control and synchronisation | MIDI clock output integrated. Link, show cues and remote work remain. |
+| 10 | Hardware panels, remote control and synchronisation | MIDI clock output and standalone Ableton Link integrated. Show cues and remote work remain. |
 | 11 | Platform releases, later mixing desk and integration | Pending |
 
 ## Decisions for the owner
@@ -80,3 +80,5 @@ The full Ubuntu instrument-host service suite now passes. The CTRL49 broker repo
 Performance → Songs exports the selected song’s sections as standard MIDI markers. The native Save dialog suggests the song name. The file records time signature, tempo changes from section scenes, marker positions in musical time and the complete final bar. The regression reads the exported file back and checks a two-section song in 6/8 with a tempo change. The production web bundle, Ubuntu standalone and full service suite pass.
 
 Audio & MIDI can now send clock to a selected MIDI output. Audio-block timing drives 24 pulses per quarter note, Start, Stop, and Song Position followed by Continue on a seek. Following external MIDI stops outgoing clock. The port preference stays on this computer. Clock and hardware parts share an opened system port. The transport test captures samples across block boundaries, a non-zero start, stop and external follow. The Ubuntu standalone, web build and full native suite pass. Physical MIDI timing and reconnect still need the combined preview.
+
+Standalone Audio & MIDI can join an Ableton Link session. The first join asks for local network permission in the HoSTage dialog. Launch remains local and quantizes to the peer beat. Peer tempo reaches the native scheduler, and local tempo changes reach peers. External MIDI takes precedence. The service tests cover permission, peer counts, tempo, a launch inside an audio block and switching to external MIDI. Two instances of the production SDK adapter discovered each other on an isolated Ubuntu network, shared 135 BPM and agreed on beat phase. Cross-device acoustic alignment remains a hardware check. The Ubuntu standalone, production web build, full native service suite and 35 product assembly tests pass.

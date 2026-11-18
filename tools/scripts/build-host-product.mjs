@@ -199,6 +199,7 @@ export function resolveArtifacts({ candidateDirs, listDir }) {
       return lower.endsWith('.exe') && !lower.includes('scanner')
         && lower !== 'ceditorpluginworker.exe';
     }),
+    linkLicenses: firstMatch(candidateDirs.standalone, (n) => n === 'Link-Licenses.txt'),
     vst3Bundle: firstMatch(candidateDirs.vst3, (n) => n.toLowerCase().endsWith('.vst3')),
     scannerExe: firstMatch(candidateDirs.scanner, (n) => n.toLowerCase() === 'ceditorpluginscanner.exe'),
     liveWorkerExe: firstMatch(candidateDirs.scanner, (n) => n.toLowerCase() === 'ceditorpluginworker.exe'),
@@ -227,6 +228,8 @@ export function stagePlan({ project, artifacts, stageDir, performanceJson = null
     if (!artifacts.standaloneExe) missing.push('CEHostStandalone (no .exe under its artefacts directory)');
     else {
       ops.push({ kind: 'copyFile', from: artifacts.standaloneExe, to: path.join(stageDir, 'Standalone', path.basename(artifacts.standaloneExe)) });
+      if (artifacts.linkLicenses)
+        ops.push({ kind: 'copyFile', from: artifacts.linkLicenses, to: path.join(stageDir, 'Standalone', 'Link-Licenses.txt') });
       if (artifacts.scannerExe)
         ops.push({ kind: 'copyFile', from: artifacts.scannerExe, to: path.join(stageDir, 'Standalone', 'CEditorPluginScanner.exe') });
       if (artifacts.liveWorkerExe)

@@ -644,6 +644,22 @@ test('the isolated worker fixture repeatedly covers every representative support
     'the fixture must prove that every planned block completed the one-block pipeline');
 });
 
+// Follow component imports from the standalone entry point, including Svelte state
+// modules used by child components. Exclude store definitions from evidence of UI use.
+function hostageComponentSources() {
+  const pending = [path.join(repoRoot, 'CE/web/src/HostRuntime.svelte')];
+  const sources = new Map();
+  while (pending.length) {
+    const file = pending.pop();
+    if (sources.has(file)) continue;
+    const source = readFileSync(file, 'utf8');
+    sources.set(file, source);
+    for (const [, specifier] of source.matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*)['"](\.[^'"]+\.svelte(?:\.js)?)['"]/g))
+      pending.push(path.resolve(path.dirname(file), specifier));
+  }
+  return [...sources.values()].join('\n');
+}
+
 test('every command exposed by the Hostage store has a native service handler', () => {
   const store = readFileSync(path.join(
     repoRoot, 'CE', 'web', 'src', 'CE_Application', 'stores', 'instrumentHost.js'), 'utf8');
@@ -651,7 +667,13 @@ test('every command exposed by the Hostage store has a native service handler', 
     repoRoot, 'CE', 'src', 'InstrumentHost', 'InstrumentHostService.cpp'), 'utf8');
 
   const storeCommands = new Set(
-    [...store.matchAll(/cmd:\s*'([^']+)'/g)].map((match) => match[1]));
+    [...store.matchAll(/cmd:\s*['"]([^'"]+)['"]/g)].map((match) => match[1]));
+  const ui = hostageComponentSources();
+  for (const [, cmd] of (store + ui).matchAll(/\b(?:practiceCommand|rangeCommand)\(\s*['"](\w+)['"]/g))
+    storeCommands.add(cmd);
+  const practice = readFileSync(path.join(repoRoot, 'CE/web/src/CE_Application/sections/PracticePanel.svelte'), 'utf8');
+  for (const [, cmd] of practice.matchAll(/\bcommand\(\s*['"](\w+)['"]/g))
+    storeCommands.add(cmd);
   const nativeCommands = new Set(
     [...service.matchAll(/cmd\s*==\s*"([^"]+)"/g)].map((match) => match[1]));
   const missing = [...storeCommands].filter((command) => !nativeCommands.has(command)).sort();
@@ -694,21 +716,7 @@ test('persisted rack and performance lists expose their native edit operations',
 test('every command-sending store export is reachable from Svelte or deliberately internal', () => {
   const store = readFileSync(path.join(
     repoRoot, 'CE', 'web', 'src', 'CE_Application', 'stores', 'instrumentHost.js'), 'utf8');
-  const ui = [
-    'InstrumentHostView.svelte', 'HostMixerPanel.svelte', 'PerformancePanel.svelte',
-    'MidiChainPanel.svelte', 'LayerGroupsPanel.svelte', 'LayerGroupEditor.svelte', 'HostRackCanvas.svelte',
-    'ProductPanel.svelte', 'ReliabilityPanel.svelte', 'LicencePanel.svelte',
-    'StageView.svelte', 'HostSurfacePanel.svelte', 'SoundBrowser.svelte', 'HostLibraryPanel.svelte',
-    'Ctrl49ScreenCard.svelte', 'HostShowsPanel.svelte',
-    // The Performance modulators each own their card, and the commands it sends.
-    'performance/LfoCard.svelte', 'performance/EnvelopeCard.svelte', 'performance/MsegCard.svelte',
-    'performance/RandomCard.svelte', 'performance/SongsPage.svelte',
-    // The sound browser's parts, and the state they share.
-    'sounds/SoundsRail.svelte', 'sounds/SoundsInspector.svelte', 'sounds/SoundsMap.svelte',
-    'sounds/SoundsAuditionBar.svelte', 'sounds/SoundsBulkBar.svelte', 'sounds/SoundsShootout.svelte',
-    'sounds/soundsBrowser.svelte.js',
-  ].map((name) => readFileSync(path.join(
-    repoRoot, 'CE', 'web', 'src', 'CE_Application', 'sections', name), 'utf8')).join('\n');
+  const ui = hostageComponentSources();
 
   const commandExports = store.split(/(?=export const\s+)/).flatMap((source) => {
     const name = source.match(/^export const\s+(\w+)/)?.[1];

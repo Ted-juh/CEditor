@@ -739,6 +739,23 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/InstrumentHost/EditorSnapshot.cpp"
     )
 
+    set(host_link_archive "${CE_ROOT}/thirdparty/ableton-link/link-3.1.3-headers.tar.xz")
+    set(host_link_sdk "${CMAKE_CURRENT_BINARY_DIR}/host-link-sdk")
+    file(SHA256 "${host_link_archive}" host_link_hash)
+    if(NOT host_link_hash STREQUAL "b11c7d356c3d0608f8731272719ff3218cb53572cb3950ac81870bc1d5f4c8c1")
+        message(FATAL_ERROR "Unexpected HoSTage Ableton Link SDK archive")
+    endif()
+    if(NOT EXISTS "${host_link_sdk}/${host_link_hash}")
+        file(ARCHIVE_EXTRACT INPUT "${host_link_archive}" DESTINATION "${host_link_sdk}")
+        file(TOUCH "${host_link_sdk}/${host_link_hash}")
+    endif()
+    include("${host_link_sdk}/AbletonLinkConfig.cmake")
+    add_library(hostage_link STATIC "${CE_ROOT}/src/Performance/LinkSession.cpp")
+    target_link_libraries(hostage_link PRIVATE Ableton::Link)
+    if(WIN32)
+        target_link_libraries(hostage_link PRIVATE ws2_32 iphlpapi)
+    endif()
+
     juce_add_gui_app(CEHostStandalone
         NEEDS_WEB_BROWSER TRUE
         NEEDS_CURL TRUE
@@ -778,6 +795,11 @@ if(CEDITOR_BUILD_APP)
         ${CE_HOST_COMMON_SOURCES}
     )
 
+    add_custom_command(TARGET CEHostStandalone POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CE_ROOT}/thirdparty/ableton-link/Link-Licenses.txt"
+            "$<TARGET_FILE_DIR:CEHostStandalone>/Link-Licenses.txt")
+
     target_compile_definitions(CEHostStandalone PRIVATE
         JUCE_WEB_BROWSER=1
         $<$<PLATFORM_ID:Windows>:JUCE_USE_WIN_WEBVIEW2=1>
@@ -794,7 +816,7 @@ if(CEDITOR_BUILD_APP)
         "${CMAKE_BINARY_DIR}/PlayerWebData"
     )
 
-    target_link_libraries(CEHostStandalone PRIVATE ce_sqlite
+    target_link_libraries(CEHostStandalone PRIVATE hostage_link ce_sqlite
         $<$<PLATFORM_ID:Windows>:winmm>   # CTRL49 WinMM transport, see the test target's note
         juce::juce_core
         # The licence check (Licensing/*.cpp in the shared host sources above) uses RSAKey and

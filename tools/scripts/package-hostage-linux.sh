@@ -12,6 +12,7 @@ root="$stage/package"
 app="$root/usr/lib/hostage"
 mkdir -p "$app/web-libs" "$root/usr/bin" "$root/usr/share/applications" "$root/DEBIAN" "$stage/debian" "$out"
 install -m755 "$build/CEHostStandalone_artefacts/Release/HoSTage" "$build/CEditorPluginScanner" "$build/CEditorPluginWorker" "$app/"
+install -m644 "$build/CEHostStandalone_artefacts/Release/Link-Licenses.txt" "$app/"
 python3 - "$repo/tools/installer/hostage-windows.json" "$app/hostage.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as src, open(sys.argv[2], 'w') as dest:

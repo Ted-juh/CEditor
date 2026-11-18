@@ -451,6 +451,8 @@ public:
         // mutation; the outer VST3 sets this false because the DAW owns the session through
         // get/setStateInformation — a host file would fight the project file over the truth.
         bool persistSession = true;
+        std::function<std::unique_ptr<perf::LinkSession> (double)> joinLink;
+        std::function<void (std::function<void (bool)>)> askLinkNetwork;
         bool confirmRackChangesOnClose = false;
         /** Whether a scan also sweeps the standard system VST3 folders (§8.6.5) on top of the
             user's own scan paths. The product wants them; a TEST must not, because a test that
@@ -1467,6 +1469,10 @@ private:
     void saveAudioPreferences();
     void refreshClockOutput();
     juce::MidiDeviceListConnection clockPortListener;
+    void setLinkEnabled (bool enabled);
+    bool linkConsentPending = false;
+    int linkRequest = 0, displayedLinkPeers = -1;
+    double nextLinkStatus = 0, displayedLinkTempo = 0;
     bool openClockOutput (const juce::String& id);
     juce::String clockOutputId, activeClockOutputId;
     int activeAuxPair (const std::map<juce::String,int>& routes) const;

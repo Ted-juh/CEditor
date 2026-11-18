@@ -141,7 +141,7 @@ public:
 
         // Position: locked to the transport while it runs, free-counting from the same tempo
         // when it does not.
-        const auto blockPpq = block.ppqPerSample * (double) numSamples;
+        const auto blockPpq = block.ppqPerSample * (numSamples - block.leadingSamples);
         const auto startPpq = block.playing ? block.startPpq : localPpq;
         const auto endPpq = startPpq + blockPpq;
         localPpq = endPpq;

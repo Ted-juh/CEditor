@@ -2,6 +2,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <atomic>
+#include "LinkSession.h"
 
 // Transport — Hostage's one timing authority.
 //
@@ -91,6 +92,7 @@ public:
         bool justStarted = false;
         /** True on the block where playback stopped — the scheduler flushes its notes here. */
         bool justStopped = false;
+        int leadingSamples = 0;
 
         /** The sample offset inside this block for a position in the window; clamped so a
             boundary exactly at endPpq lands on the last sample rather than the next block. */
@@ -99,7 +101,7 @@ public:
             if (ppqPerSample <= 0.0)
                 return 0;
             const auto offset = (int) ((ppq - startPpq) / ppqPerSample);
-            return juce::jlimit (0, juce::jmax (0, numSamples - 1), offset);
+            return juce::jlimit (0, juce::jmax (0, numSamples - 1), leadingSamples + offset);
         }
 
         bool contains (double ppq) const noexcept   { return ppq >= startPpq && ppq < endPpq; }
@@ -109,8 +111,29 @@ public:
 
     void setTempo (double bpm) noexcept
     {
-        tempoBpm.store (juce::jlimit (20.0, 300.0, bpm));
+        const auto tempo = juce::jlimit (20.0, 300.0, bpm);
+        tempoBpm.store (tempo);
+        if (linkActive.load()) linkTempo.store (tempo);
     }
+
+    void setLinkSession (std::unique_ptr<LinkSession> session)
+    {
+        // Destroy the previous network session after releasing the audio-thread lock.
+        const juce::SpinLock::ScopedLockType lock (linkLock);
+        linkSession.swap (session);
+        linkActive.store (linkSession != nullptr);
+        linkTempo.store (0);
+        linkNeedsAnchor = true;
+        linkWaiting.store (false);
+    }
+
+    int linkPeers() const
+    {
+        const juce::SpinLock::ScopedLockType lock (linkLock);
+        return linkSession ? linkSession->peers() : -1;
+    }
+
+    void setLinkLatency (int micros) { linkLatency.store (juce::jmax (0, micros)); }
 
     double getTempo() const noexcept                { return tempoBpm.load(); }
 
@@ -222,7 +245,7 @@ public:
             return hostPlaying.load();
         if (stopRequested.load())
             return false;
-        return playing.load() || startRequested.load();
+        return playing.load() || startRequested.load() || linkWaiting.load();
     }
     double getPositionPpq() const noexcept          { return positionPpq.load(); }
 
@@ -247,12 +270,13 @@ public:
     // -- audio thread ---------------------------------------------------------------------
 
     /** Consumes any pending transport requests and advances the playhead by one block.
-        Nothing here allocates or locks. */
+        A session change on the message thread never blocks this callback. */
     BlockTime advance (int numSamples, double sampleRate) noexcept
     {
         BlockTime block;
 
-        if (positionRequested.exchange (false))
+        const bool seek = positionRequested.exchange (false);
+        if (seek)
         {
             positionPpq.store (requestedPosition.load());
             jumped.store (true);
@@ -274,9 +298,13 @@ public:
         }
 
         if (! followingHost && stopRequested.exchange (false))
+        {
             playing.store (false);
+            linkWaiting.store (false);
+        }
 
-        if (! followingHost && startRequested.exchange (false))
+        const bool localStart = ! followingHost && startRequested.exchange (false);
+        if (localStart)
         {
             // "Start" rewinds, "continue" does not — the MIDI verbs, kept apart because a
             // player pressing start expects the top of the pattern.
@@ -303,15 +331,18 @@ public:
             externalClockLost.store (false);
         }
 
+        const double phaseCorrection = linkActive.load()
+            ? syncLinkBlock (block, localStart, seek, followingHost, sampleRate, numSamples) : 0.0;
+
         const bool nowPlaying = playing.load();
         block.playing = nowPlaying;
         block.justStarted = nowPlaying && ! wasPlaying;
         block.justStopped = wasPlaying && ! nowPlaying;
 
         const auto bpm = tempoBpm.load();
-        block.ppqPerSample = sampleRate > 0.0 ? bpm / 60.0 / sampleRate : 0.0;
+        block.ppqPerSample = sampleRate > 0.0 ? bpm / 60.0 * (1.0 + phaseCorrection) / sampleRate : 0.0;
         block.startPpq = positionPpq.load();
-        block.endPpq = nowPlaying ? block.startPpq + block.ppqPerSample * (double) numSamples
+        block.endPpq = nowPlaying ? block.startPpq + block.ppqPerSample * (numSamples - block.leadingSamples)
                                   : block.startPpq;
 
         if (followingHost)
@@ -440,6 +471,59 @@ public:
     static constexpr double clockTimeoutMs = 500.0;
 
 private:
+    double syncLinkBlock (BlockTime& block, bool localStart, bool seek, bool followingHost,
+                          double sampleRate, int numSamples)
+    {
+        const juce::SpinLock::ScopedTryLockType lock (linkLock);
+        if (! lock.isLocked() || ! linkSession || sampleRate <= 0) return 0;
+        if (followingHost || externalClock.load())
+        {
+            linkWaiting.store (false);
+            linkNeedsAnchor = true;
+            return 0;
+        }
+        double phaseCorrection = 0;
+        const bool anchor = localStart || (playing.load() && (seek || linkNeedsAnchor))
+                            || (linkWaiting.load() && seek);
+        linkNeedsAnchor = false;
+        const double target = anchor ? positionPpq.load() : -1.0;
+        const auto clock = linkSession->read (barLengthPpq(), target, linkTempo.exchange (0), linkLatency.load());
+        const double bpm = juce::jlimit (20.0, 300.0, clock.tempo);
+        tempoBpm.store (bpm);
+        if (anchor)
+        {
+            linkStartBeat = target;
+            linkWaiting.store (true);
+        }
+        if (linkWaiting.load())
+        {
+            const auto wait = (linkStartBeat - clock.beat) * 60.0 * sampleRate / bpm;
+            if (std::ceil (wait) >= numSamples) playing.store (false);
+            else
+            {
+                block.leadingSamples = juce::jlimit (0, numSamples, (int) std::ceil (juce::jmax (0.0, wait)));
+                playing.store (true);
+                linkWaiting.store (false);
+            }
+        }
+        else if (playing.load())
+        {
+            // Adjust the slope, preserving contiguous musical windows and held notes
+            // while the peer clock drifts against the audio interface's crystal.
+            phaseCorrection = juce::jlimit (-0.05, 0.05, (clock.beat - positionPpq.load()) * 2.0);
+        }
+        return phaseCorrection;
+    }
+
+    std::atomic<bool> linkActive { false };
+    mutable juce::SpinLock linkLock;
+    std::unique_ptr<LinkSession> linkSession;
+    std::atomic<double> linkTempo { 0 };
+    std::atomic<int> linkLatency { 0 };
+    std::atomic<bool> linkWaiting { false };
+    bool linkNeedsAnchor = false;
+    double linkStartBeat = 0;
+
     std::atomic<double> tempoBpm { 120.0 };
     std::atomic<int> tsNumerator { 4 };
     std::atomic<int> tsDenominator { 4 };

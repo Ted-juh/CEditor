@@ -1558,6 +1558,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "setAbletonLink") { setLinkEnabled ((bool) payload["enabled"]); return; }
+
     if (cmd == "setMidiClockOutput")
     {
         const auto id = payload.getProperty ("id", {}).toString();
@@ -5099,6 +5101,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     if (cmd == "setExternalClock")
     {
         const auto enabled = (bool) payload.getProperty ("enabled", false);
+        if (enabled && (linkConsentPending || rack.getEngine().getTransport().linkPeers() >= 0)) setLinkEnabled (false);
         rack.getEngine().getTransport().setExternalClockEnabled (enabled);
         const_cast<Performance&> (rack.getPerformance()).transport.externalClock = enabled;
         savePerformance();
@@ -9478,6 +9481,7 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
     transport.setTempo (model.transport.tempo);
     transport.setTimeSignature (model.transport.timeSignatureNumerator,
                                 model.transport.timeSignatureDenominator);
+    if (model.transport.externalClock && (linkConsentPending || transport.linkPeers() >= 0)) setLinkEnabled (false);
     transport.setExternalClockEnabled (model.transport.externalClock);
     recompilePerformance();
 
@@ -10539,7 +10543,10 @@ bool InstrumentHostService::matchesExpectedAudio() const
 
 void InstrumentHostService::rememberCurrentAudio()
 {
-    if (!deviceManager.getCurrentAudioDevice()) return;
+    auto* device = deviceManager.getCurrentAudioDevice();
+    if (! device) return;
+    rack.getEngine().getTransport().setLinkLatency (juce::roundToInt (
+        1000000.0 * device->getOutputLatencyInSamples() / juce::jmax (1.0, device->getCurrentSampleRate())));
     expectedAudioType=deviceManager.getCurrentAudioDeviceType();
     expectedAudioSetup=deviceManager.getAudioDeviceSetup();
 }
@@ -11088,6 +11095,49 @@ void InstrumentHostService::pollMidiPortLearn()
     cmd->setProperty("port",id);
     stopMidiPortLearn("Heard "+name+" ("+id+").");
     handleCommand(juce::var(cmd));
+}
+
+void InstrumentHostService::setLinkEnabled (bool enabled)
+{
+    auto& transport = rack.getEngine().getTransport();
+    if (! enabled)
+    {
+        ++linkRequest;
+        linkConsentPending = false;
+        transport.setLinkSession ({});
+        emitState();
+        return;
+    }
+    if (transport.linkPeers() >= 0 || linkConsentPending) return;
+    if (! options.joinLink || transport.isExternalClockEnabled() || transport.isHostSyncEnabled())
+    {
+        emitError ("Ableton Link requires the standalone internal transport.");
+        return;
+    }
+    const auto grant = options.dataDirectory.getChildFile ("link-network-permission");
+    const auto request = ++linkRequest;
+    const auto join = [this, token = alive, request, grant] (bool allowed)
+    {
+        if (! token->load() || request != linkRequest) return;
+        linkConsentPending = false;
+        auto& clock = rack.getEngine().getTransport();
+        if (allowed && ! stageLocked && ! clock.isExternalClockEnabled() && ! clock.isHostSyncEnabled())
+        {
+            if (options.dataDirectory != juce::File() && grant.loadFileAsString() != "allow"
+                && ! writeTextAtomically (grant, "allow"))
+                emitError ("Could not remember the Link permission on this computer.");
+            try { clock.setLinkSession (options.joinLink (clock.getTempo())); }
+            catch (const std::exception& e) { emitError ("Could not join Ableton Link: " + juce::String (e.what())); }
+        }
+        emitState();
+    };
+    if (options.dataDirectory != juce::File() && grant.loadFileAsString() == "allow") join (true);
+    else if (options.askLinkNetwork)
+    {
+        linkConsentPending = true;
+        options.askLinkNetwork (join);
+    }
+    else emitError ("A local confirmation is required to join Ableton Link.");
 }
 
 bool InstrumentHostService::openClockOutput (const juce::String& id)
@@ -21123,6 +21173,19 @@ void InstrumentHostService::tickPractice (double now)
 void InstrumentHostService::drainParameterEvents()
 {
     pollAudioConnection();
+    const auto linkNow = juce::Time::getMillisecondCounterHiRes();
+    if (options.joinLink && linkNow >= nextLinkStatus)
+    {
+        nextLinkStatus = linkNow + 400;
+        const auto& clock = rack.getEngine().getTransport();
+        const int peers = clock.linkPeers();
+        if (peers != displayedLinkPeers || (peers >= 0 && std::abs (displayedLinkTempo - clock.getTempo()) >= 0.05))
+        {
+            displayedLinkPeers = peers;
+            displayedLinkTempo = clock.getTempo();
+            emitState();
+        }
+    }
     pollLineCheck();
     pollMidiPortLearn();
     pollInputLearn();
@@ -25055,6 +25118,8 @@ juce::var InstrumentHostService::performancePayload() const
     transportObj->setProperty ("beat",          beat);
     transportObj->setProperty ("beatFraction",  fraction);
     transportObj->setProperty ("externalClock", transport.isExternalClockEnabled());
+    transportObj->setProperty ("linkAvailable", (bool) options.joinLink);
+    transportObj->setProperty ("linkPeers", transport.linkPeers());
     transportObj->setProperty ("clockLost",     transport.hasLostExternalClock());
     transportObj->setProperty ("defaultQuantize", perf::quantizeName (performance.transport.defaultQuantize));
 

@@ -8,19 +8,19 @@ namespace ceditor::host
 
 namespace
 {
-class RackClosePanel final : public juce::Component
+class ConfirmationPanel final : public juce::Component
 {
 public:
-    RackClosePanel()
+    ConfirmationPanel (const juce::String& title, const juce::String& message, const juce::String& accept, bool canDiscard)
     {
         using namespace ctrl49::assets;
         icon = juce::Drawable::createFromImageData (kHostageIconSvg, kHostageIconSvgSize);
         configureLabel (brand, "HoSTage", 16.0f, true, 0xffff922f);
-        configureLabel (heading, "Save rack changes?", 23.0f, true, 0xfff1f4f6);
-        configureLabel (description, "Save to reopen this rack with its current plug-in settings. "
-                                     "Discard to restore the rack you started with.", 15.0f, false, 0xffcad1d8);
+        configureLabel (heading, title, 23.0f, true, 0xfff1f4f6);
+        configureLabel (description, message, 15.0f, false, 0xffcad1d8);
         configureButton (cancel, 0);
-        configureButton (discard, 2);
+        if (canDiscard) configureButton (discard, 2);
+        save.setButtonText (accept);
         configureButton (save, 1);
         setSize (450, 218);
     }
@@ -73,6 +73,24 @@ private:
     juce::Label brand, heading, description;
     juce::TextButton save { "Save rack" }, discard { "Discard" }, cancel { "Cancel" };
 };
+
+juce::DialogWindow* confirmationDialog (juce::Component& owner, const juce::String& title,
+                                        const juce::String& message, const juce::String& accept, bool canDiscard)
+{
+    juce::DialogWindow::LaunchOptions options;
+    options.dialogTitle = "HoSTage";
+    options.dialogBackgroundColour = juce::Colour (0xff181e23);
+    options.componentToCentreAround = &owner;
+    options.resizable = false;
+    options.useNativeTitleBar = false;
+    options.content.setOwned (new ConfirmationPanel (title, message, accept, canDiscard));
+    auto* dialog = options.create();
+    dialog->setTitleBarHeight (0);
+    dialog->setContentComponentSize (dialog->getContentComponent()->getWidth(), dialog->getContentComponent()->getHeight());
+    dialog->centreAroundComponent (&owner, dialog->getWidth(), dialog->getHeight());
+    return dialog;
+}
+
 }
 
 void HostRuntimeShell::requestClose()
@@ -92,17 +110,9 @@ void HostRuntimeShell::requestClose()
     }
 
     closePromptOpen = true;
-    juce::DialogWindow::LaunchOptions options;
-    options.dialogTitle = "HoSTage";
-    options.dialogBackgroundColour = juce::Colour (0xff181e23);
-    options.componentToCentreAround = this;
-    options.resizable = false;
-    options.useNativeTitleBar = false;
-    options.content.setOwned (new RackClosePanel());
-    auto* dialog = options.create();
-    dialog->setTitleBarHeight (0);
-    dialog->setContentComponentSize (dialog->getContentComponent()->getWidth(), dialog->getContentComponent()->getHeight());
-    dialog->centreAroundComponent (this, dialog->getWidth(), dialog->getHeight());
+    auto* dialog = confirmationDialog (*this, "Save rack changes?",
+        "Save to reopen this rack with its current plug-in settings. Discard to restore the rack you started with.",
+        "Save rack", true);
     dialog->enterModalState (true, juce::ModalCallbackFunction::create (
             [safe = juce::Component::SafePointer<HostRuntimeShell> (this)] (int choice)
             {
@@ -134,6 +144,15 @@ HostRuntimeShell::HostRuntimeShell()
     configureForThisProgram (options);
     const auto keyboardViewFile = options.dataDirectory.getChildFile ("keyboard-view.json");
     options.confirmRackChangesOnClose = true;
+    options.joinLink = perf::joinAbletonLink;
+    options.askLinkNetwork = [this] (std::function<void (bool)> answer)
+    {
+        auto* dialog = confirmationDialog (*this, "Allow Ableton Link?",
+            "HoSTage will discover music apps on your local network and share tempo and beat. Remember this permission on this computer.",
+            "Allow", false);
+        dialog->enterModalState (true, juce::ModalCallbackFunction::create (
+            [answer = std::move (answer)] (int choice) { answer (choice == 1); }), true);
+    };
     options.workerExecutable = findHostScannerWorker ({ options.dataDirectory });
     options.factoryPerformanceFile = findFactoryPerformance();
 
