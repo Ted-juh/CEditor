@@ -409,3 +409,13 @@ test('Practice draws the next notes, loop range and last run on the controller',
     for (const label of ['C4','E4','70%','92% right','COUNT-IN']) assert.ok(text.includes(label),label);
   } finally { p.close(); }
 });
+
+test('Line check shows the physical connection, clip status and main output confirmation',async()=>{
+  const p=await page();
+  try {
+    const labels=['1/4','Input','Vocal mic','Clip','0 dBFS','CLIPPED','Press IDENT again for MAIN','2 passed'];
+    p.call('set_linecheck',rackLabelPayload('LINE CHECK',labels.map(label=>({label,assigned:true,resolved:true}))));
+    const text=p.draw().filter(c=>c.kind==='text').map(c=>c.text);
+    for (const label of labels) assert.ok(text.includes(label),label);
+  } finally {p.close();}
+});

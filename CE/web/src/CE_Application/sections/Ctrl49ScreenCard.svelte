@@ -311,9 +311,9 @@
   const live = $derived($ctrl49Screen.pageKind === 'live' ? readLivePayload($ctrl49Screen.payload) : null);
   const firstStep = $derived(live && live.cursor >= 8 ? 8 : 0);
   const practicePads = ['Play / stop','Restart','Wait','Loop','Left hand','Right hand','Both hands','Back'];
-  const rowLabel = $derived(live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
+  const rowLabel = $derived($ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
   const cuePick = $derived($ctrl49Screen.pageKind === 'cue' && readCuePayload($ctrl49Screen.payload).pickedSong !== '');
-  const padIdle = (index) => stage && !($ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
+  const padIdle = (index) => stage && !($ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
                                        || (cuePick && index === 0));
   const setlists = $derived(($hostState.licence?.features ?? [])
     .find((f) => f.feature === 'scenesAndSetlists')?.allowed !== false);
@@ -492,6 +492,7 @@
                   onclick={(event) => pad(index, event.shiftKey)}>
             {#if live}
               {firstStep + index + 1} · {step ? (enabled ? 'On' : 'Off') : 'Outside pattern'}
+            {:else if kind === 'lineCheck'}{['OK','Identify','Skip','Again','Back'][index] || '—'}
             {:else if kind === 'practice'}{practicePads[index]}
             {:else}
               {index + 1}

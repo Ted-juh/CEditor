@@ -958,6 +958,12 @@ export function onInstrumentHostError(callback) {
   return () => window.__JUCE__.backend.removeEventListener(token);
 }
 
+export function onInstrumentHostLineCheck(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token = window.__JUCE__.backend.addEventListener('instrumentHostLineCheck', callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+
 export function onInstrumentHostMidiPortLearn(callback) {
   if (!isJuceAvailable()) return () => {};
   const token = window.__JUCE__.backend.addEventListener('instrumentHostMidiPortLearn', callback);

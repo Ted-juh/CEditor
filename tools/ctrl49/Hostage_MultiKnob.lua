@@ -1741,6 +1741,24 @@ function set_practice(args)
     page_kind = 15
 end
 
+function set_linecheck(args)
+    set_labels(args)
+    page_kind = 16
+end
+
+local function draw_linecheck()
+    title_bar(title, labels[1])
+    say(SMALL, labels[2], GREY, 12, 36, 235, 22)
+    say(VALM, labels[3], WHITE, 12, 66, 455, 32)
+    draw_rect(8, 106, 462, 62, ROW)
+    say(VALM, labels[4], WHITE, 15, 115, 168, 33)
+    say(VALM, labels[5], WHITE, 185, 115, 155, 33)
+    say(SMALL, labels[6], ORANGE, 345, 122, 112, 25)
+    say(SMALL, labels[7], WHITE, 12, 180, 460, 22)
+    say(SMALL, labels[8], GREY, 12, 207, 460, 22)
+    say(SMALL, "1 OK   2 IDENT   3 SKIP   4 AGAIN   5 BACK", GREY, 8, 246, 466, 22)
+end
+
 local function draw_practice()
     title_bar(title, labels[6])
     say(SMALL, "NEXT NOTES", GREY, 10, 35, 110, 22)
@@ -1781,6 +1799,7 @@ function draw(args)
         return
     end
 
+    if page_kind == 16 then draw_linecheck(); return end
     if page_kind == 15 then draw_practice(); return end
     if page_kind == 14 then draw_graphic_eq(); return end
     if page_kind == 12 then draw_eq(); return end

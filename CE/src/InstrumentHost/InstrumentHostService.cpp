@@ -1184,6 +1184,9 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "getLineCheck") {emitLineCheck();return;}
+    if (cmd == "startLineCheck") {startLineCheck();return;}
+    if (cmd == "lineCheckAction") {lineCheckAction(payload);return;}
     if (cmd == "cancelMidiPortLearn") { stopMidiPortLearn(); return; }
     if (cmd == "beginMidiPortLearn")
     {
@@ -1521,6 +1524,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "setAudioDevice")
     {
+        endLineCheck();
         endInputLearn();
         if (beforeProbe) finishLoopbackProbe (true);
         probeStatus.clear();
@@ -9927,6 +9931,138 @@ void InstrumentHostService::hideEditor (const juce::String& targetId)
         options.editorPane.closeAll();
 }
 
+void InstrumentHostService::emitLineCheck()
+{
+    if (options.emit) options.emit("instrumentHostLineCheck",lineCheck.state());
+}
+
+void InstrumentHostService::endLineCheck()
+{
+    if (!lineCheck.active) return;
+    watchLineMidi.store(false);
+    if (watchingLineAudio) deviceManager.removeAudioCallback(&lineCheckProbe);
+    watchingLineAudio=false;
+    lineCheck.active=false;
+    emitLineCheck();
+}
+
+void InstrumentHostService::startLineCheck()
+{
+    endLineCheck();
+    lineCheck={};
+    auto* device=deviceManager.getCurrentAudioDevice();
+    auto active=device ? device->getActiveInputChannels() : juce::BigInteger{};
+    auto outputs=device ? device->getActiveOutputChannels() : juce::BigInteger{};
+    const auto& show=rack.getPerformance();
+    auto add=[&](LineCheckRow row)
+    {
+        if (std::none_of(lineCheck.rows.begin(),lineCheck.rows.end(),[&](const auto& old){
+            return old.kind==row.kind && old.name==row.name;})) lineCheck.rows.push_back(std::move(row));
+    };
+    for (const auto& p:show.parts)
+        if (p.liveInput || (p.hardware && (p.inputConnection.isNotEmpty() || p.audioReturnChannel>=0)))
+        {
+            LineCheckRow row;
+            row.kind="Input";row.name=p.inputConnection.isEmpty() ? "Input "+juce::String(p.audioReturnChannel+1) : p.inputConnection;
+            row.channel=p.audioReturnChannel;row.width=p.audioReturnStereo?2:1;
+            row.mapped=row.channel>=0 && active[row.channel] && (row.width==1 || active[row.channel+1]);
+            add(row);
+        }
+    for (int slot=0;slot<show.outputPairs;++slot)
+    {
+        LineCheckRow row;
+        row.kind="Output";row.name=show.outputNames[(size_t)slot];
+        if (row.name.isEmpty()) row.name=slot==0?"Main":"Output "+juce::String(2*slot+1)+"/"+juce::String(2*slot+2);
+        row.channel=rack.physicalOutputPair(slot);
+        row.mapped=row.channel>=0 && outputs[2*row.channel] && outputs[2*row.channel+1];
+        add(row);
+    }
+    const auto ports=listMidiOutputsNow();
+    for (const auto& p:show.parts)
+        if (p.hardware)
+        {
+            LineCheckRow row;
+            row.kind="MIDI";row.name=p.midiConnection.isNotEmpty()?p.midiConnection:p.midiOutputName;
+            if (row.name.isEmpty()) row.name="Hardware "+juce::String(show.indexOfPart(p.partId)+1);
+            if (auto found=resolvedHardwareOutputs.find(p.partId);found!=resolvedHardwareOutputs.end())
+            {row.portId=found->second;row.portName=ports[row.portId];row.mapped=true;}
+            add(row);
+        }
+    lineMidiSources.clear();
+    for (const auto& input:juce::MidiInput::getAvailableDevices()) lineMidiSources.set(input.identifier,input.name);
+    {std::scoped_lock lock(lineMidiLock);pendingLineMidi.clear();pendingLineMidi.reserve(64);}
+    lineCheck.active=true;
+    lineCheck.clearResults();
+    watchLineMidi.store(true);
+    if (audioRunning && device)
+    {
+        lineCheckProbe.arm({},1);
+        deviceManager.addAudioCallback(&lineCheckProbe);
+        watchingLineAudio=true;
+    }
+    emitLineCheck();
+}
+
+void InstrumentHostService::pollLineCheck()
+{
+    if (!lineCheck.active) return;
+    if (stageLocked) {endLineCheck();return;}
+    const auto now=juce::Time::getMillisecondCounterHiRes();
+    if (now-lastLineUpdate<100) return;
+    lastLineUpdate=now;
+    bool change=false;
+    for (auto& r:lineCheck.rows)
+        if (r.kind=="Input" && r.peak>0) {r.peak=0;change=true;}
+    if (watchingLineAudio)
+        for (int ch=0;ch<64;++ch)
+        {
+            const float peak=lineCheckProbe.takePeak(ch);
+            if (peak>0.0001f) {lineCheck.observeInput(ch,peak);change=true;}
+        }
+    {
+        std::scoped_lock lock(lineMidiLock);
+        for (const auto& port:pendingLineMidi)
+        {
+            int duplicates=0;
+            for (const auto& name:lineMidiSources.getAllValues()) if (name==port.name) ++duplicates;
+            int sameOutput=0;
+            for (const auto& r:lineCheck.rows) if (r.kind=="MIDI" && r.portName==port.name) ++sameOutput;
+            lineCheck.observeMidi(port.id,port.name,duplicates==1 && sameOutput==1);
+            change=true;
+        }
+        pendingLineMidi.clear();
+    }
+    if (change) emitLineCheck();
+}
+
+void InstrumentHostService::lineCheckAction(const juce::var& payload)
+{
+    auto action=payload["action"].toString();
+    if (action=="close") {endLineCheck();return;}
+    if (!lineCheck.active || action=="restart") {startLineCheck();if(action=="restart") return;}
+    auto* row=lineCheck.current();
+    if (!row) return;
+    if (action=="select") lineCheck.select((int)payload["index"]);
+    else if (action=="next") lineCheck.select(lineCheck.index+1);
+    else if (action=="retry") {row->result=row->mapped?"Pending":"Not mapped";row->peak=0;row->identified=false;lineCheck.confirmMain=false;}
+    else if (action=="skip") {row->result="Skipped";lineCheck.select(lineCheck.index+1);}
+    else if (action=="ident" && row->kind=="Output" && row->mapped)
+    {
+        if (row->channel==rack.physicalOutputPair(0) && !lineCheck.confirmMain) lineCheck.confirmMain=true;
+        else
+        {
+            lineCheck.confirmMain=false;
+            row->identified=rack.identifyOutput(row->channel);
+        }
+    }
+    else if (action=="ok")
+    {
+        if (row->kind=="Output" && row->mapped && row->identified) row->result="OK";
+        if (row->result=="OK") lineCheck.select(lineCheck.index+1);
+    }
+    emitLineCheck();
+}
+
 void InstrumentHostService::beginInputLearn (const juce::String& id, const juce::String& name)
 {
     endInputLearn();
@@ -10543,7 +10679,14 @@ bool InstrumentHostService::saveMidiConnections (const InterfaceMidiMap& next)
 
 void InstrumentHostService::observeMidiEndpoint (const juce::String& id,const juce::String& name,const juce::MidiMessage& message)
 {
-    if (!midiPortLearnArmed.load() || (!message.isNoteOn() && !message.isController())) return;
+    if (!message.isNoteOn() && !message.isController()) return;
+    if (watchLineMidi.load())
+    {
+        std::scoped_lock lock(lineMidiLock);
+        if (pendingLineMidi.size()<64 && std::none_of(pendingLineMidi.begin(),pendingLineMidi.end(),
+            [&](const auto& port){return port.id==id;})) pendingLineMidi.push_back({id,name});
+    }
+    if (!midiPortLearnArmed.load()) return;
     std::scoped_lock lock(midiPortLearnLock);
     if (midiPortLearnArmed.exchange(false))
     {
@@ -10743,6 +10886,7 @@ void InstrumentHostService::sendMicrotuningToEnabledParts()
 
 void InstrumentHostService::stopAudio()
 {
+    endLineCheck();
     endInputLearn();
     if (beforeProbe) finishLoopbackProbe (true);
     stopPresetAudition();
@@ -19871,6 +20015,7 @@ void InstrumentHostService::tickPractice (double now)
 
 void InstrumentHostService::drainParameterEvents()
 {
+    pollLineCheck();
     pollMidiPortLearn();
     pollInputLearn();
     tickPractice (juce::Time::getMillisecondCounterHiRes());

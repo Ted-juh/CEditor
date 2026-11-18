@@ -121,6 +121,7 @@
   import { hardwareKeyboardNotes, hostMeters } from '../stores/hostMeters.js';
   import { evenLevel } from '../utils/rackLevel.js';
   import { rackNoteStatus } from '../utils/rackNote.js';
+  import HostLineCheck from './HostLineCheck.svelte';
   import HostMidiMapping from './HostMidiMapping.svelte';
   import HostOutputMapping from './HostOutputMapping.svelte';
   import HostInputMapping from './HostInputMapping.svelte';
@@ -1021,6 +1022,7 @@
           {/each}
         </fieldset>
       {/if}
+      <HostLineCheck openMap={openInputMap}/>
       <fieldset><legend>Show connections</legend>
         <span>{requiredInputs.filter(p=>p.audioReturnChannel >= 0).length} of {requiredInputs.length} inputs mapped</span>
         <button type="button" aria-expanded={showInputMap} onclick={()=>showInputMap=!showInputMap}>Map connections…</button>

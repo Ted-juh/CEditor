@@ -30,6 +30,17 @@ try {
     s.addLiveInput();
   });
   await page.getByTestId('host-utility-devices').click();
+  await page.evaluate(async()=>{
+    const {hostLineCheck}=await import('/src/CE_Application/stores/instrumentHost.js');
+    hostLineCheck.set({active:true,index:0,passed:0,confirmMain:true,rows:[
+      {kind:'Output',name:'Main PA',peak:0,mapped:true,status:'Pending',identified:false}]});
+  });
+  await page.getByRole('button',{name:'Play tone on main outputs'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Heard it · OK'}).isEnabled(),false);
+  await page.evaluate(async()=>{
+    const {hostLineCheck}=await import('/src/CE_Application/stores/instrumentHost.js');
+    hostLineCheck.set({active:false,index:0,rows:[]});
+  });
   const mapInputs = page.getByRole('button',{name:'Map connections…'});
   assert.equal(await mapInputs.getAttribute('aria-expanded'),'false');
   await mapInputs.click();

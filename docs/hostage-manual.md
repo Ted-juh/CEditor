@@ -989,3 +989,9 @@ For automatic assignment, enter the connection name and choose **Learn by playin
 The same mapper names the rack’s stereo outputs and assigns them to the physical pairs on this interface. Use **Identify** to play a short, quiet tone on the selected pair. The main output asks for a second click before sounding. If the main connection is unavailable it uses outputs 1/2. An unavailable monitor connection stays silent.
 
 For a hardware synth, name its MIDI connection in the mapper. Choose a port or press **Learn from synth** and play a key or move a knob. HoSTage selects a matching duplex endpoint or a uniquely named output. When the driver gives several outputs the same name and different input identifiers, the mapper displays the input it heard and asks you to choose the output.
+
+### Run a line check
+
+Before soundcheck, open **Audio & MIDI → Start line check**. The list covers the rack’s audio inputs, stereo outputs and hardware MIDI connections. Play into an audio input to check for signal. A clipped input stays marked **Clip** until you choose **Again**. Play a key or turn a knob on a hardware synth to check its MIDI connection. For an output, choose **Identify**, listen on that pair and select **Heard it · OK**. The main pair asks for confirmation before the tone. Use **Map connections…** for an unresolved connection or **Skip** to carry on.
+
+On the CTRL49 choose **Line check** in group D. Encoder 1 selects the connection. The display shows its name, level and clipping. Pads 1–5 are OK, Identify, Skip, Again and Back.

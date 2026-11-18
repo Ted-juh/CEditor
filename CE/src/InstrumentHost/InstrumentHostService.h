@@ -2,6 +2,7 @@
 
 #include "InterfaceChannelMap.h"
 #include "InterfaceMidiMap.h"
+#include "LineCheck.h"
 #include "InputSignalProbe.h"
 #include "ControlSurface/Ctrl49PresetBrowser.h"
 #include <bitset>
@@ -857,6 +858,8 @@ public:
     // -- the CTRL49's stage pages (Ctrl49StagePages.h) --------------------------------------
     // Each is a page the surface has only once it is asked for, like the browser.
     int controlScreenSkin() const { return surfaceSkin; }
+    const LineCheck& getLineCheck() const { return lineCheck; }
+    void startLineCheck();
     const practice::Session& getPracticeSession() const { return practiceSession; }
     bool soundcheckOnSurface() const             { return surfaceSoundcheckPage; }
     bool layersOnSurface() const                 { return surfaceLayersPage; }
@@ -1462,6 +1465,18 @@ private:
     juce::String outputInterfaceKey() const;
     bool saveOutputConnections (const InterfaceChannelMap&);
 
+    InputSignalProbe lineCheckProbe;
+    LineCheck lineCheck;
+    std::atomic<bool> watchLineMidi {false};
+    bool watchingLineAudio=false;
+    std::mutex lineMidiLock;
+    std::vector<MappedMidiPort> pendingLineMidi;
+    juce::StringPairArray lineMidiSources;
+    double lastLineUpdate=0;
+    void endLineCheck();
+    void emitLineCheck();
+    void pollLineCheck();
+    void lineCheckAction (const juce::var&);
     InputSignalProbe inputSignalProbe;
     std::optional<juce::AudioDeviceManager::AudioDeviceSetup> beforeInputLearn;
     juce::String learningPart, learningName, learningDevice;

@@ -2,7 +2,7 @@ export const groups = ['A · Controls', 'B · Rack', 'C · Play', 'D · Tools'];
 const builtins = [
   [['rack','Rack'],['presets','Browse'],['meters','Mixer'],['eq','Master EQ']],
   [['live','Live / Arp'],['performance','Clips & Scenes'],['cue','Cue'],['layers','Layers'],['practice','Practice']],
-  [['soundcheck','Soundcheck'],['discover','Discover'],['changes','Changes']],
+  [['soundcheck','Soundcheck'],['discover','Discover'],['changes','Changes'],['lineCheck','Line check']],
 ];
 export function controllerPages(state) {
   const rows = new Map();

@@ -12021,6 +12021,34 @@ void testMidiModulesThroughTheGraph()
 // A hardware part already remembered its port, its channel, its audio return and its program
 // number — everything about the synth except the sound. This is the sound: the dump the synth
 // answers with, kept byte for byte, and sent home on the terms the owner chose.
+void testLineCheck()
+{
+    using namespace ceditor::host;
+    LineCheck checkList;
+    LineCheckRow input; input.kind="Input";input.name="Vocal";input.mapped=true;input.channel=2;input.width=2;
+    LineCheckRow port;port.kind="MIDI";port.name="Bass";port.portId="duplex-1";port.portName="Juno";port.mapped=true;
+    checkList.rows={input,port};checkList.clearResults();
+    checkList.observeInput(0,1);checkList.observeInput(3,0.2f);
+    check(checkList.rows[0].result=="OK","Line check accepts a clean signal on either mapped stereo channel");
+    checkList.observeInput(2,1.01f);checkList.observeInput(3,0.5f);
+    check(checkList.rows[0].result=="Clip","Line check holds a clipped input until explicitly retried");
+    checkList.observeMidi("wrong","Juno",false);
+    check(checkList.rows[1].result=="Pending","An ambiguous MIDI name cannot pass a line check");
+    checkList.observeMidi("duplex-1","Juno",false);
+    check(checkList.rows[1].result=="OK","A physical key from the mapped endpoint passes the MIDI line check");
+    Harness h(freshDataDir("line-check"));
+    h.cmd("startLineCheck");
+    auto state=h.emits.last("instrumentHostLineCheck");
+    check(state && (bool)state->getProperty("active",false) && state->getProperty("rows",{})[0]["kind"].toString()=="Output",
+        "Native Line check enumerates the rack outputs without an audio device");
+    h.cmd("lineCheckAction",{{"action","ok"}});
+    h.cmd("lineCheckAction",{{"action","skip"}});
+    state=h.emits.last("instrumentHostLineCheck");
+    check(state && state->getProperty("rows",{})[0]["status"].toString()=="Skipped","An absent output can be skipped without claiming the ident was heard");
+    h.cmd("lineCheckAction",{{"action","close"}});
+    check(!(bool)h.emits.last("instrumentHostLineCheck")->getProperty("active",true),"Finishing releases the line check");
+}
+
 void testInputSignalLearning()
 {
     {
@@ -17051,7 +17079,7 @@ int main (int argc, char* argv[])
 
     std::cout << "InstrumentHostService tests" << std::endl;
 
-    if (std::getenv ("HOSTAGE_TEST_PORTS")) { testInputSignalLearning(); testHardwarePortResolution(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_PORTS")) { testLineCheck(); testInputSignalLearning(); testHardwarePortResolution(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
     if (std::getenv("HOSTAGE_TEST_EDIT_HISTORY")) { testBuildEditHistory(); return failures ? 1 : 0; }
@@ -17132,6 +17160,7 @@ int main (int argc, char* argv[])
     testSendsAndReturns();
     testMultiOutputRouting();
     testHardwareParts();
+    testLineCheck();
     testInputSignalLearning();
     testHardwarePortResolution();
     testHardwareTotalRecall();

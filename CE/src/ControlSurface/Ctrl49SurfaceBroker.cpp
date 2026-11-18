@@ -505,6 +505,7 @@ Ctrl49SurfaceBroker::Pages Ctrl49SurfaceBroker::pages() const
     layout.eq = next++;
     layout.help = next++;
     layout.practice = next++;
+    layout.lineCheck = next++;
     layout.count = next;
     return layout;
 }
@@ -530,6 +531,7 @@ std::vector<Ctrl49SurfaceBroker::Destination> Ctrl49SurfaceBroker::destinations 
         { "soundcheck", "Soundcheck", l.soundcheck, 3, 0, service.soundcheckOnSurface() },
         { "discover", "Discover", l.discover, 3, 1, service.discoverOnSurface() },
         { "changes", "Changes", l.changes, 3, 2, service.changesOnSurface() },
+        { "lineCheck", "Line check", l.lineCheck, 3, 3, false },
         { "browse", "Sound browser", l.browse, 3, 4, true }
     };
     for (const auto& d : fixed)
@@ -692,7 +694,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         chooserGroup = -1;
         if (shown == "cue" || shown == "soundcheck")
             if (! service.entitlements().allows (licensing::Feature::scenesAndSetlists)) return;
-        const auto target = shown == "practice" ? layout.practice : shown == "eq" ? layout.eq : shown == "rack" ? layout.rack : shown == "cue" ? layout.cue : shown == "live" ? layout.live
+        const auto target = shown == "lineCheck" ? layout.lineCheck : shown == "practice" ? layout.practice : shown == "eq" ? layout.eq : shown == "rack" ? layout.rack : shown == "cue" ? layout.cue : shown == "live" ? layout.live
                           : shown == "layers" ? layout.layers : shown == "meters" ? layout.meters
                           : shown == "soundcheck" ? layout.soundcheck : shown == "discover" ? layout.discover
                           : shown == "changes" ? layout.changes : shown == "performance" ? layout.performance
@@ -1021,6 +1023,26 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 payload->setProperty ("pad", action->pad - 1);
                 service.handleCommand (juce::var (payload));
             }
+        }
+        else if (reducer.page() == layout.lineCheck)
+        {
+            auto* request=new juce::DynamicObject();
+            juce::var payload(request);
+            request->setProperty("cmd","lineCheckAction");
+            if (action->encoderMoved && action->encoderSlot==0)
+            {
+                request->setProperty("action","select");
+                request->setProperty("index",service.getLineCheck().index+action->encoderDelta);
+            }
+            else if (action->padChanged && action->velocity>0)
+            {
+                static const char* actions[]{"ok","ident","skip","retry","close"};
+                if (action->pad<1 || action->pad>5) return;
+                request->setProperty("action",actions[action->pad-1]);
+                if (action->pad==5) reducer.setPage(juce::jlimit(0,layout.count-1,lineCheckReturnPage));
+            }
+            else return;
+            service.handleCommand(payload);
         }
         else if (reducer.page() == layout.practice)
         {
@@ -1572,6 +1594,7 @@ void Ctrl49SurfaceBroker::emitScreen (const Bytes& labels, const Bytes& state,
                                 : reducer.page() == layout.layers        ? "layers"
                                 : reducer.page() == layout.meters        ? "meters"
                                 : reducer.page() == layout.live          ? "live"
+                                : reducer.page() == layout.lineCheck     ? "lineCheck"
                                 : reducer.page() == layout.practice      ? "practice"
                                 : reducer.page() == layout.soundcheck    ? "soundcheck"
                                 : reducer.page() == layout.discover      ? "discover"
@@ -1597,6 +1620,30 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
 
     Bytes labels, state, stage;
     std::string stageCall;
+    if (reducer.page()!=layout.lineCheck)
+    {
+        if (lineCheckPageOpen && lineCheckStartedOnScreen && service.getLineCheck().active)
+        {
+            auto* cmd=new juce::DynamicObject();
+            cmd->setProperty("cmd","lineCheckAction");
+            cmd->setProperty("action","close");
+            service.handleCommand(juce::var(cmd));
+        }
+        lineCheckStartedOnScreen=false;
+        lineCheckPageOpen=false;
+        lineCheckReturnPage=reducer.page();
+    }
+    else if (!lineCheckPageOpen)
+    {
+        lineCheckPageOpen=true;
+        if (!service.getLineCheck().active)
+        {
+            lineCheckStartedOnScreen=true;
+            auto* command=new juce::DynamicObject();
+            command->setProperty("cmd","startLineCheck");
+            service.handleCommand(juce::var(command));
+        }
+    }
     if (reducer.page() != layout.practice) practiceReturnPage = reducer.page();
 
     const auto pickupRack = reducer.page()==layout.eq && performance.masterEq.graphic && chooserGroup<0 && toHardware
@@ -1705,6 +1752,27 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         for (int i = 0; i < 8; ++i) { views[i].label = text[i].toStdString(); views[i].assigned = views[i].resolved = true; }
         stage = buildRackLabelPayload ("MASTER EQ", views);
         stageCall = "set_eq";
+    }
+    else if (reducer.page()==layout.lineCheck)
+    {
+        const auto& check=service.getLineCheck();
+        RackSlotViews views {};
+        juce::StringArray fields;
+        if (!check.rows.empty())
+        {
+            const auto& row=check.rows[(size_t)check.index];
+            fields.add(juce::String(check.index+1)+"/"+juce::String((int)check.rows.size()));
+            fields.add(row.kind);
+            fields.add(row.name);
+            fields.add(row.result);
+            fields.add(row.kind=="Input"?juce::String(juce::roundToInt(juce::Decibels::gainToDecibels(row.peak,-90.0f)))+" dBFS":"");
+            fields.add(row.result=="Clip"?"CLIPPED":"");
+            fields.add(check.confirmMain?"Press IDENT again for MAIN":row.kind=="Output"?"Identify, then press OK":"Play into the connection");
+            fields.add(juce::String((int)std::count_if(check.rows.begin(),check.rows.end(),[](const auto& r){return r.result=="OK";}))+" passed");
+        }
+        for (int i=0;i<fields.size();++i) {views[(size_t)i].assigned=views[(size_t)i].resolved=true;views[(size_t)i].label=fields[i].toStdString();}
+        stage=buildRackLabelPayload("LINE CHECK",views);
+        stageCall="set_linecheck";
     }
     else if (reducer.page() == layout.practice)
     {

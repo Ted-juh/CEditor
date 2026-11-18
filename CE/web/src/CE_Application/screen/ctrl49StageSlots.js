@@ -20,18 +20,25 @@ export function stageSlots({ pageKind, call, payload, labels = [], values = [] }
       return Array.from({length:8},(_,i) => ({
         label:(graphicBands[payload[13]||8][(payload[14]||0)*8+i]??'')+' Hz', text:((payload[5+i]-24)/2).toFixed(1)+' dB', unused:!!payload[4] || i>=(payload[13]||8)
       }));
-    if (pageKind === 'eq' || pageKind === 'practice') {
+    if (['eq','practice','lineCheck'].includes(pageKind)) {
       let at = 1 + (payload[0] ?? 0);
-      return Array.from({ length: 8 }, (_,i) => {
-        const n = payload[at++] ?? 0;
-        const text = String.fromCharCode(...payload.slice(at, at + n));
-        at += n;
-        if (pageKind === 'practice') {
-          const label = ['Tempo','Loop from','Loop to','Count-in','Rig level'][i];
+      const fields = Array.from({length:8}, () => {
+        const length = payload[at++] ?? 0;
+        const value = String.fromCharCode(...payload.slice(at,at+length));
+        at += length;
+        return value;
+      });
+      if (pageKind==='lineCheck') {
+        const slots = [['Connection',0],['Level',4],['Clip',5]];
+        return fields.map((_,i)=>slots[i]?{label:slots[i][0],text:fields[slots[i][1]],unused:false}:unused);
+      }
+      return fields.map((text,i)=>{
+        if (pageKind==='practice') {
+          const label=['Tempo','Loop from','Loop to','Count-in','Rig level'][i];
           return label ? {label,text,unused:false} : unused;
         }
-        const [label, value] = text.split('|');
-        return { label, text: value ?? '', unused: !label };
+        const [label,value]=text.split('|');
+        return {label,text:value ?? '',unused:!label};
       });
     }
     if (pageKind === 'presets' || pageKind === 'rack') return Array.from({ length: 8 }, () => unused);

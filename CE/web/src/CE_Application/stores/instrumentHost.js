@@ -20,7 +20,7 @@ import {
   onInstrumentHostState,
   onInstrumentHostScanProgress,
   onInstrumentHostError,
-  onInstrumentHostMidiPortLearn, onInstrumentHostInputLearn, onInstrumentHostPractice, onInstrumentHostAudioDevices,
+  onInstrumentHostLineCheck, onInstrumentHostMidiPortLearn, onInstrumentHostInputLearn, onInstrumentHostPractice, onInstrumentHostAudioDevices,
   onInstrumentHostProject,
   onInstrumentHostBuildProgress,
   onInstrumentHostParameters,
@@ -138,6 +138,7 @@ export async function openPracticeSong(file) {
   reader.onerror = () => hostLastError.set('Could not read ' + file.name);
   reader.readAsDataURL(file);
 }
+export const hostLineCheck = writable({active:false,rows:[],index:0});
 export const hostMidiPortLearn = writable({});
 export const hostInputLearn = writable({});
 export const hostAudioDevices = writable(emptyAudioDevices());
@@ -346,7 +347,7 @@ export function emptySurfaceScreen() {
 
 // A stage page is one call with one payload instead of a knob page's set_labels + set_values.
 // Only these two: the name is a function the page runs, so nothing else is let through.
-export const SURFACE_STAGE_CALLS = { practice:'set_practice', graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
+export const SURFACE_STAGE_CALLS = { lineCheck:'set_linecheck', practice:'set_practice', graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
                                      changes: 'set_changes', meters: 'set_meters', live: 'set_live' };
 
 export function normalizeSurfaceScreen(payload) {
@@ -362,7 +363,7 @@ export function normalizeSurfaceScreen(payload) {
     pageCount: count,
     chooserGroup: Number(payload?.chooserGroup ?? -1),
     activeGroup: payload?.activeGroup,
-    pageKind: ['practice','chooser','help','eq','presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
+    pageKind: ['lineCheck','practice','chooser','help','eq','presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
       .includes(payload?.pageKind)
       ? payload.pageKind : 'control',
     pageId: String(payload?.pageId ?? ''),
@@ -8668,6 +8669,7 @@ export function initInstrumentHostBridge() {
 
   onInstrumentHostPractice(packet => hostPractice.update(previous => ({...previous, ...packet,
     run: packet.options ? packet.run : previous.run})));
+  onInstrumentHostLineCheck(payload=>hostLineCheck.set(payload));
   onInstrumentHostMidiPortLearn(payload=>hostMidiPortLearn.set(payload || {}));
   onInstrumentHostInputLearn(payload=>hostInputLearn.set(payload || {}));
   onInstrumentHostAudioDevices((payload) => hostAudioDevices.set(normalizeAudioDevices(payload)));
@@ -10031,6 +10033,8 @@ export const clearSolos = () => send({cmd: 'clearSolos'});
 export const muteInputs = () => send({ cmd:'muteInputs' });
 export const beginInputLearn = (partId,name) => send({cmd:'beginInputLearn',partId,name});
 export const cancelInputLearn = () => send({cmd:'cancelInputLearn'});
+export const startLineCheck = () => send({cmd:'startLineCheck'});
+export const lineCheckAction = (action,index) => send({cmd:'lineCheckAction',action,index});
 export const beginMidiPortLearn = (partId,name) => send({cmd:'beginMidiPortLearn',partId,name});
 export const cancelMidiPortLearn = () => send({cmd:'cancelMidiPortLearn'});
 export const mapNamedMidi = (partId,name,port) => send({cmd:'mapNamedMidi',partId,name,port});
