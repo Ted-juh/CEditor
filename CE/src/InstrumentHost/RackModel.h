@@ -649,6 +649,7 @@ struct Performance
     /** Master level, 0..2 linear (Stage 7): the one Performance-wide control the generated
         product exposes to DAW automation beside its macros, and the fader the standalone
         always lacked. */
+    std::array<float,8> outputLevels { 1,1,1,1,1,1,1,1 };
     float masterLevel = 1.0f;
     MasterEqSettings masterEq;
     juce::var controllerNavigation;

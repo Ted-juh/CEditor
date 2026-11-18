@@ -1080,6 +1080,9 @@ juce::var Performance::toVar() const
 
     root->setProperty ("canvasPositions", positionVars);
     root->setProperty ("schemaVersion", currentSchemaVersion);
+    juce::Array<juce::var> outputTrims;
+    for (auto level : outputLevels) outputTrims.add (level);
+    root->setProperty ("outputLevels", outputTrims);
     root->setProperty ("masterLevel",   masterLevel);
     root->setProperty("shortcutBanks",bankState());
     root->setProperty ("controllerNavigation", controllerNavigation);
@@ -1143,6 +1146,9 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
     // so a future migration that needs more than defaults can tell the difference.
     parsed.schemaVersion = juce::jlimit (1, currentSchemaVersion,
                                          (int) stored.getProperty ("schemaVersion", 1));
+    if (auto* levels = stored["outputLevels"].getArray())
+        for (int i=0; i<juce::jmin (8,levels->size()); ++i)
+            parsed.outputLevels[(size_t)i] = juce::jlimit (0.0f,2.0f,(float)(double)levels->getReference(i));
     parsed.masterLevel = floatOf (stored, "masterLevel", 1.0f, 0.0f, 2.0f);
     parsed.controllerNavigation = stored.getProperty ("controllerNavigation", {});
     parsed.masterEq.update (stored.getProperty ("masterEq", {}));

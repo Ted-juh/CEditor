@@ -2837,6 +2837,7 @@ export function normalizeProduct(payload) {
       latencySamples: Number(daw.latencySamples ?? 0),
       tailSeconds: Number(daw.tailSeconds ?? 0),
       listenStrip: String(daw.listenStrip ?? ''),
+      outputLevels: Array.from({length:8},(_,i)=>Number(daw.outputLevels?.[i] ?? 1)),
       outputPairs: Number(daw.outputPairs ?? 1),
       masterLevel: Number(daw.masterLevel ?? 1),
       exposedMacros: (Array.isArray(daw.exposedMacros) ? daw.exposedMacros : []).map((m) => ({
@@ -8388,6 +8389,11 @@ function applyMockEdit(state, payload) {
     next.product.daw.masterLevel = Math.min(2, Math.max(0, Number(payload.level ?? 1)));
     return next;
   }
+  if (cmd === 'setOutputLevel') {
+    const levels = next.product.daw.outputLevels ??= Array(8).fill(1);
+    if (payload.pair >= 0 && payload.pair < 8) levels[payload.pair] = Math.min(2,Math.max(0,payload.level));
+    return next;
+  }
   if (cmd === 'setOutputPairs') {
     next.product.daw.outputPairs = Math.min(8, Math.max(1, Number(payload.pairs ?? 1)));
     // The native rule, mirrored: a part routed past the new end falls back to the main pair.
@@ -10544,6 +10550,7 @@ export const setPartMidiFx = (partId, fields) => send({ cmd: 'setPartMidiFx', pa
 
 // --- Stage 7: the mature generated product --------------------------------------------------
 export const setMasterLevel = (level) => send({ cmd: 'setMasterLevel', level });
+export const setOutputLevel = (pair,level) => send({cmd:'setOutputLevel',pair,level});
 export const setOutputPairs = (pairs) => send({ cmd: 'setOutputPairs', pairs });
 export const setPartOutputPair = (partId, pair) => send({ cmd: 'setPartOutputPair', partId, pair });
 export const claimHardwareSurface = () => send({ cmd: 'claimHardwareSurface' });

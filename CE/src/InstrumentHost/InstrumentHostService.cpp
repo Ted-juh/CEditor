@@ -6597,6 +6597,14 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "setOutputLevel")
+    {
+        if (rack.setOutputLevel ((int) payload["pair"], (float)(double) payload["level"]))
+            schedulePerformanceSave();
+        emitState();
+        return;
+    }
+
     if (cmd == "setOutputPairs")
     {
         rack.setOutputPairs ((int) payload.getProperty ("pairs", 1));
@@ -19402,6 +19410,7 @@ void InstrumentHostService::drainParameterEvents()
             channel->setProperty ("id", reading.id);
             channel->setProperty ("left", reading.left);
             channel->setProperty ("right", reading.right);
+            if (reading.id.startsWith ("@output:")) channel->setProperty ("reductionDb", reading.reductionDb);
             if (const auto* part = rack.getPerformance().findPart (reading.id); part != nullptr && ! part->hardware)
             {
                 double total = 0.0;
@@ -21521,6 +21530,9 @@ juce::var InstrumentHostService::productPayload() const
     daw->setProperty ("latencySamples",  reportedLatencySamples());
     daw->setProperty ("tailSeconds",     tailLengthSeconds());
     daw->setProperty ("listenStrip", rack.listenedStrip());
+    juce::Array<juce::var> outputLevels;
+    for (auto level : performance.outputLevels) outputLevels.add (level);
+    daw->setProperty ("outputLevels", outputLevels);
     daw->setProperty ("outputPairs",     performance.outputPairs);
     daw->setProperty ("masterLevel",     performance.masterLevel);
 

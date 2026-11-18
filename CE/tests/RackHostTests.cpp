@@ -954,7 +954,7 @@ void testStereoMeters()
     rig.host.removeBus (bus);
     rig.host.removeReturn (send);
     const auto remaining = rig.host.drainMeters();
-    check (remaining.size() == 1 && remaining[0].id == "@master", "removed channels leave no dangling meter entries");
+    check (remaining.size() == 2 && remaining[0].id == "@master" && remaining[1].id == "@output:0", "removed channels leave no dangling meter entries");
 }
 
 void testSoundcheckMeter()
@@ -1232,6 +1232,27 @@ int main()
         rig.host.setPreFaderSend (part,monitor,false);
         rig.settle();
         check (near (rig.level(2),0.0f), "Post-fader monitor follows the PA fader");
+    }
+    {
+        Rig rig;
+        rig.host.setOutputPairs (2);
+        rig.host.prepare (48000,64);
+        rig.buffer.setSize (4,64);
+        auto main = rig.host.addPart(), aux = rig.host.addPart();
+        rig.load(main,0.25f);
+        rig.load(aux,0.9f);
+        rig.host.setPartOutputPair (aux,1);
+        rig.host.setOutputLevel (1,2.0f);
+        rig.noteOn(1,60);
+        rig.settle();
+        auto readings = rig.host.drainMeters();
+        const auto* peak = std::find_if (readings.begin(),readings.end(),[] (const auto& r) {return r.id == "@output:1";});
+        check (near(rig.level(),0.25f) && near(rig.level(2),1.0f) && peak != readings.end()
+               && peak->reductionDb > 4.9f && peak->left <= 1.00001f,
+               "Aux limiter meters the protected signal and leaves the main pair independent");
+        Performance saved;
+        check (Performance::fromVar(rig.host.getPerformance().toVar(),saved) && near(saved.outputLevels[1],2.0f),
+               "Pair trim survives rack recall");
     }
     testPartShortcutBanks();
     testMasterEq();

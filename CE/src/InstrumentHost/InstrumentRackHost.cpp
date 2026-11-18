@@ -279,6 +279,12 @@ InstrumentRackHost::InstrumentRackHost()
     // The audition preview. It exists from the start and is silent until something is played
     // through it, so no rewiring is needed to begin previewing — which matters, because the
     // whole point is that a click makes a sound now rather than after a graph rebuild.
+    for (auto& stage : outputStages)
+    {
+        auto limiter = std::make_unique<GainPanProcessor> (true);
+        limiter->enableOutputLimiter();
+        stage = graph.addNode (std::move (limiter));
+    }
     listenTap = graph.addNode (std::make_unique<GainPanProcessor>());
     monitorMix = graph.addNode (std::make_unique<GainPanProcessor>());
     practiceClickNode = graph.addNode (std::make_unique<AuditionPlayer>());
@@ -349,7 +355,7 @@ juce::Array<InstrumentRackHost::MeterReading> InstrumentRackHost::drainMeters()
     {
         if (processor == nullptr) return;
         const auto peak = processor->drainMeter();
-        readings.add ({ id, peak.left, peak.right });
+        readings.add ({ id, peak.left, peak.right, processor->drainReductionDb() });
     };
     for (const auto& part : model.parts)
         if (auto* lp = findLive (part.partId))
@@ -364,6 +370,8 @@ juce::Array<InstrumentRackHost::MeterReading> InstrumentRackHost::drainMeters()
         append (id, static_cast<GainPanProcessor*> (node->getProcessor()));
     if (masterGainNode != nullptr)
         append ("@master", static_cast<GainPanProcessor*> (masterGainNode->getProcessor()));
+    for (int i=0; i<juce::jmin (8,graph.getTotalNumOutputChannels()/2); ++i)
+        append ("@output:" + juce::String (i), static_cast<GainPanProcessor*> (outputStages[(size_t)i]->getProcessor()));
     return readings;
 }
 
@@ -837,6 +845,15 @@ bool InstrumentRackHost::setMasterLevel (float level)
     if (masterGainNode != nullptr)
         static_cast<GainPanProcessor*> (masterGainNode->getProcessor())
             ->setVolumePan (model.masterLevel, 0.0f, true);
+    return true;
+}
+
+bool InstrumentRackHost::setOutputLevel (int pair, float level)
+{
+    if (pair < 0 || pair >= 8 || !std::isfinite (level)) return false;
+    const auto trim = juce::jlimit (0.0f, 2.0f, level);
+    model.outputLevels[(size_t)pair] = trim;
+    static_cast<GainPanProcessor*> (outputStages[(size_t)pair]->getProcessor())->setVolumePan (trim, 0, true);
     return true;
 }
 
@@ -2231,14 +2248,8 @@ void InstrumentRackHost::connectAudioToOutputPair (juce::AudioProcessorGraph::No
         connectAudio (from, monitorMix.get());
         return;
     }
-    const auto first = juce::jlimit (0, 14, pair * 2);
-    const auto outs = juce::jmax (1, from->getProcessor()->getTotalNumOutputChannels());
-    const auto sourceRight = outs >= 2 ? 1 : 0;
-
-    graph.addConnection ({ { from->nodeID, 0 },           { audioOutNode->nodeID, first } },
-                         juce::AudioProcessorGraph::UpdateKind::none);
-    graph.addConnection ({ { from->nodeID, sourceRight }, { audioOutNode->nodeID, first + 1 } },
-                         juce::AudioProcessorGraph::UpdateKind::none);
+    if (pair >= 0 && pair < 8)
+        connectAudio (from, outputStages[(size_t)pair].get());
 }
 
 void InstrumentRackHost::destroyAuxNodes (LivePart& lp)
@@ -2674,6 +2685,14 @@ void InstrumentRackHost::rewireAudio()
         connectAudioToOutputPair (monitorMix.get(), listenPair);
     }
 
+    for (int pair=0; pair<juce::jmin (8, graph.getTotalNumOutputChannels()/2); ++pair)
+    {
+        auto* stage = outputStages[(size_t)pair].get();
+        static_cast<GainPanProcessor*> (stage->getProcessor())->setVolumePan (model.outputLevels[(size_t)pair], 0, true);
+        for (int side=0; side<2; ++side)
+            graph.addConnection ({{stage->nodeID,side},{audioOutNode->nodeID,2*pair+side}},
+                                 juce::AudioProcessorGraph::UpdateKind::none);
+    }
     graph.rebuild();
 }
 

@@ -375,12 +375,16 @@ public:
 
     void setMasterEq (const MasterEqSettings& settings) { eqActive = true; eq.set (settings); }
 
+    void enableOutputLimiter() noexcept { limitOutput = true; }
+    float drainReductionDb() noexcept { return worstReduction.exchange (0.0f); }
     StereoPeakMeter::Reading drainMeter() noexcept { return meter.drain(); }
 
     void prepareToPlay (double sampleRate, int) override
     {
         // Snap on prepare: a restored mixer position must not fade in from silence.
         measurementRate = sampleRate;
+        releaseStep = (float) -std::expm1 (-1.0 / (0.08 * juce::jmax (1.0, sampleRate)));
+        limiterGain = 1.0f;
         eq.prepare (sampleRate);
         currentLeft  = targetLeft.load();
         currentRight = targetRight.load();
@@ -405,6 +409,26 @@ public:
 
         currentLeft  = newLeft;
         currentRight = newRight;
+        if (limitOutput && numSamples > 0 && audio.getNumChannels() >= 2)
+        {
+            auto* left = audio.getWritePointer (0);
+            auto* right = audio.getWritePointer (1);
+            float lowest = 1.0f;
+            for (int i = 0; i < numSamples; ++i)
+            {
+                if (!std::isfinite (left[i])) left[i] = 0;
+                if (!std::isfinite (right[i])) right[i] = 0;
+                const auto peak = juce::jmax (std::abs (left[i]), std::abs (right[i]));
+                const auto ceilingGain = peak > 1.0f ? 1.0f / peak : 1.0f;
+                limiterGain = juce::jmin (ceilingGain, limiterGain + releaseStep * (1.0f - limiterGain));
+                left[i] *= limiterGain;
+                right[i] *= limiterGain;
+                lowest = juce::jmin (lowest, limiterGain);
+            }
+            const float reduction = -juce::Decibels::gainToDecibels (lowest);
+            auto seen = worstReduction.load();
+            while (seen < reduction && !worstReduction.compare_exchange_weak (seen, reduction)) {}
+        }
         if (meterEnabled && ! meterInput) meter.capture (audio);
         if (soundcheck != nullptr) soundcheck->capture (audio, measurementRate);
     }
@@ -432,6 +456,9 @@ private:
     std::atomic<bool> eqActive { false };
     MasterEqDSP eq;
     const bool meterEnabled, meterInput;
+    bool limitOutput = false;
+    float limiterGain = 1.0f, releaseStep = 1.0f;
+    std::atomic<float> worstReduction { 0.0f };
     StereoPeakMeter meter;
     SoundcheckMeter* soundcheck = nullptr;
     double measurementRate = 0;

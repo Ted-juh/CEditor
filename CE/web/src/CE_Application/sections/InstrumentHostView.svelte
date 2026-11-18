@@ -26,7 +26,7 @@
     filterInstruments, filterEffects, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
     addRackPart, addLiveInput, configureLiveInput, muteInputs, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
     setPartMixer, setPartMidiRules, hostPanic, openEditor, closeEditor, floatEditor, closeEditorWindow,
-    requestAudioDevices, setAudioDevice, measureRoundTrip, cancelRoundTrip, setMidiInputEnabled, setMackieSection,
+    requestAudioDevices, setAudioDevice, measureRoundTrip, cancelRoundTrip, setOutputLevel, setOutputPairs, setMidiInputEnabled, setMackieSection,
     hostProject, hostBuild, requestHostProject, setHostProject, buildHostProduct, setTryAsPlayer,
     creatorCanBuild, installCreatorLicence, removeCreatorLicence,
     adoptLegacyData, declineLegacyData,
@@ -118,7 +118,7 @@
   import LicencePanel from './LicencePanel.svelte';
   import HostKeyboard from './HostKeyboard.svelte';
   import StageView from './StageView.svelte';
-  import { hardwareKeyboardNotes } from '../stores/hostMeters.js';
+  import { hardwareKeyboardNotes, hostMeters } from '../stores/hostMeters.js';
   import { evenLevel } from '../utils/rackLevel.js';
   import { rackNoteStatus } from '../utils/rackNote.js';
   import PracticePanel from './PracticePanel.svelte';
@@ -994,6 +994,26 @@
           {/each}
         </select>
       </label>
+      {#if $hostAudioDevices.availableOutputPairs > 0}
+        <fieldset><legend>Output levels</legend>
+          <label>Rack output pairs
+            <select value={$hostState.product.daw.outputPairs} onchange={e=>setOutputPairs(Number(e.currentTarget.value))}>
+              {#each Array.from({length:Math.max($hostState.product.daw.outputPairs,$hostAudioDevices.availableOutputPairs)},(_,i)=>i+1) as count}
+                <option value={count} disabled={count > $hostAudioDevices.availableOutputPairs}>{count}</option>
+              {/each}
+            </select>
+          </label>
+          {#each Array.from({length:Math.min($hostAudioDevices.availableOutputPairs,Math.max($hostState.product.daw.outputPairs,1+($hostAudioDevices.listenPair??-1),1+($hostAudioDevices.clickPair??-1)))},(_,i)=>i) as pair}
+            {@const reading = $hostMeters.channels['@output:'+pair]}
+            <label>Out {pair*2+1}/{pair*2+2}
+              <input aria-label={'Output trim '+(pair+1)} type="range" min="0" max="2" step="0.01"
+                value={$hostState.product.daw.outputLevels?.[pair] ?? 1} oninput={e=>setOutputLevel(pair,Number(e.currentTarget.value))}/>
+              <meter aria-label="Peak dBFS" min="-60" max="0" value={Math.max(-60,...(reading?.current || []))}></meter>
+              <span>Limiter {(reading?.reductionDb ?? 0).toFixed(1)} dB GR</span>
+            </label>
+          {/each}
+        </fieldset>
+      {/if}
       <label class="device-output">Count-in output
         <select value={$hostAudioDevices.clickPair ?? -1} onchange={e => setAudioDevice({clickPair:Number(e.currentTarget.value)})}>
           <option value={-1}>Visual only</option>

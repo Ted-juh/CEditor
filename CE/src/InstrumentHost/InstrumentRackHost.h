@@ -63,7 +63,7 @@ public:
         VST3 by delegating its processBlock, tests directly. */
     juce::AudioProcessorGraph& getGraph()                 { return graph; }
 
-    struct MeterReading { juce::String id; float left = 0.0f, right = 0.0f; };
+    struct MeterReading { juce::String id; float left = 0.0f, right = 0.0f, reductionDb = 0.0f; };
     /** Controlling thread. Post-insert, post-fader peaks since the previous drain.
         IDs are part/bus/return IDs or @master (main output pair only). */
     juce::Array<MeterReading> drainMeters();
@@ -240,6 +240,7 @@ public:
     void setMasterEq (const juce::var& value);
     /** How many stereo pairs the rack renders. Pair 0 runs the master chain; the rest leave
         unprocessed, the way every multi-output instrument works. */
+    bool setOutputLevel (int pair, float level);
     bool setOutputPairs (int pairs);
     /** Routes a part to an output pair; 0 is the main pair. */
     bool setPartOutputPair (const juce::String& partId, int pair);
@@ -511,6 +512,7 @@ private:
     juce::AudioProcessorGraph graph;
     juce::AudioProcessorGraph::Node::Ptr midiInNode, audioInNode, audioOutNode, engineNode;
     juce::AudioProcessorGraph::Node::Ptr masterGainNode;   // the Performance fader (Stage 7)
+    std::array<juce::AudioProcessorGraph::Node::Ptr,8> outputStages;
     int listenPair = -1;
     juce::String listenId;
     juce::AudioProcessorGraph::Node::Ptr listenTap, monitorMix;
