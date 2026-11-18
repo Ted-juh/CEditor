@@ -13356,7 +13356,8 @@ void testPerformanceSystem()
                "and the song carries them");
         const auto secondArrangementId = arrangement.getProperty ("items", {})[1]
                                            .getProperty ("itemId", {}).toString();
-        h.cmd ("setArrangementItem", { { "songId", songId }, { "itemId", secondArrangementId }, { "bars", 8 } });
+        h.cmd ("setArrangementItem", { { "songId", songId }, { "itemId", secondArrangementId }, { "bars", 8 },
+                                      { "chart", "Am    F\nHold on" } });
         h.cmd ("moveArrangementItem", { { "songId", songId }, { "itemId", secondArrangementId }, { "index", 0 } });
         h.cmd ("setArrangementOptions", { { "songId", songId }, { "loop", true } });
         h.emits.clear();
@@ -13372,6 +13373,9 @@ void testPerformanceSystem()
         check ((bool) arrangement.getProperty ("playing", false)
                  && (int) arrangement.getProperty ("currentIndex", -1) == 0,
                "the arranger recalls its first block while parked and arms the shared transport");
+        check (arrangement["items"][0]["chart"].toString() == "Am    F\nHold on"
+                 && arrangement["items"][1]["chart"].toString().isEmpty(),
+               "the active section carries its aligned chart after reordering two sections of the same scene");
         h.cmd ("stopArrangement");
 
         // Going to a song while the transport runs plays its sections from the top.

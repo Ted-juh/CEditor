@@ -1753,6 +1753,7 @@ juce::var arrangementToVar (const Arrangement& arrangement)
         i->setProperty ("name",    item.name);
         i->setProperty ("sceneId", item.sceneId);
         i->setProperty ("bars",    item.bars);
+        i->setProperty ("chart",   item.chart);
         itemVars.add (juce::var (i));
     }
 
@@ -1781,6 +1782,7 @@ bool arrangementFromVar (const juce::var& stored, Arrangement& out)
             item.name    = i.getProperty ("name", {}).toString();
             item.sceneId = i.getProperty ("sceneId", {}).toString();
             item.bars    = intOf (i, "bars", 4, 1, 128);
+            item.chart   = i.getProperty ("chart", {}).toString();
             out.items.add (std::move (item));
         }
 

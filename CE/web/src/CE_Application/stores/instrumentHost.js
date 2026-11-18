@@ -3876,6 +3876,7 @@ export function normalizeResponseProfile(profile) {
 }
 
 const normalizeSection = (i) => ({
+  chart: String(i?.chart ?? ''),
   itemId: String(i?.itemId ?? ''),
   name: String(i?.name ?? ''),
   sceneId: String(i?.sceneId ?? ''),
@@ -8414,6 +8415,7 @@ function applyMockEdit(state, payload) {
         Math.max(0, Number(payload.index ?? index))), 0, item);
     } else {
       const item = target.items[index];
+      if (payload.chart !== undefined) item.chart = String(payload.chart);
       if (payload.name !== undefined) item.name = String(payload.name);
       if (payload.bars !== undefined)
         item.bars = Math.max(1, Math.min(128, Number(payload.bars)));

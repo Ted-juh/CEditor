@@ -154,6 +154,9 @@ try {
   await editor.getByLabel('Section name').fill('Verse');
   await editor.getByLabel('Section name').press('Tab');
   assert.equal((await sections())[1].name, 'Verse');
+  await editor.getByLabel('Lyrics and chords').fill('Am    F\nHold on');
+  await editor.getByLabel('Lyrics and chords').press('Tab');
+  assert.equal((await sections())[1].chart, 'Am    F\nHold on');
   if (process.env.SONGS_SCREENSHOT) await page.screenshot({ path: process.env.SONGS_SCREENSHOT });
 
   // Play from the top: it becomes the current song and its sections run.

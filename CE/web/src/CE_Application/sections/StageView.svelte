@@ -49,6 +49,8 @@
   let troubles = $derived(stageTroubles($hostState.reliability));
   let troubledParts = $derived(new Set(troubles.filter((t) => t.kind === 'note')
     .flatMap((t) => t.actions.filter((a) => a.partId).map((a) => a.partId))));
+  const chartSection = $derived(performance.arrangement.playing
+    ? performance.arrangement.items[performance.arrangement.currentIndex] : null);
   let blocks = $derived(arrangementBlocks(performance.arrangement));
 
   // The clocks and the CPU line move once a second; nothing else needs a timer.
@@ -343,12 +345,14 @@
 
   {#if layout !== 'controls'}
     <section class="notes-card" aria-label="Song notes" data-testid="stage-notes">
-      <div class="notes-head"><span class="eyebrow">Notes</span>
+      <div class="notes-head"><span class="eyebrow">{chartSection?.chart ? chartSection.name || chartSection.sceneName : 'Notes'}</span>
         <span class="size">
           <button type="button" class="ctl mini" aria-label="Smaller notes" onclick={() => (notesSize = Math.max(14, notesSize - 2))}>A−</button>
           <button type="button" class="ctl mini" aria-label="Bigger notes" onclick={() => (notesSize = Math.min(40, notesSize + 2))}>A+</button>
         </span></div>
-      <div class="notes" style={`font-size:${notesSize}px`} data-testid="stage-notes-text">{#if setlist.current?.notes}{#each noteParts(setlist.current.notes) as part, i (i)}{#if part.cue}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}{:else}<span class="empty">No notes for this song. Write them in Build, on the setlist entry.</span>{/if}</div>
+      {#key [setlist.current?.itemId, chartSection?.itemId].join('/')}
+      <div class="notes" style={`font-size:${notesSize}px`} data-testid="stage-notes-text">{#if chartSection?.chart}<pre class="section-chart">{chartSection.chart}</pre>{:else if setlist.current?.notes}{#each noteParts(setlist.current.notes) as part, i (i)}{#if part.cue}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}{:else}<span class="empty">No notes for this song. Write them in Build, on the setlist entry.</span>{/if}</div>
+      {/key}
     </section>
   {/if}
 
@@ -531,6 +535,7 @@
   .size { display: inline-flex; gap: 4px; }
   button.mini { font: 700 12px var(--stage-font); padding: 3px 8px; border-radius: 5px; background: var(--stage-raised); color: var(--stage-soft); border: 1px solid var(--stage-line); cursor: pointer; }
   .notes { overflow-y: auto; line-height: 1.45; white-space: pre-wrap; color: var(--stage-text); min-height: 0; flex: 1; }
+  .section-chart { font-family: monospace; font-size: inherit; margin: 0; }
   .notes mark { background: none; color: var(--stage-now); font-weight: 750; }
   .notes .empty { font-size: 14px; }
 

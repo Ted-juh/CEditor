@@ -353,6 +353,10 @@
               <span class="spacer"></span>
               <button type="button" class="ghost danger" data-testid="song-section-remove"
                       onclick={() => { removeArrangementItem(section.itemId, song.itemId); pickedSectionId = ''; }}>Remove section</button>
+              <label class="field notes-field section-chart">Lyrics and chords
+                <textarea rows="3" value={section.chart} spellcheck="false"
+                  onchange={(e) => setArrangementItem(section.itemId, { chart: e.currentTarget.value }, song.itemId)}></textarea>
+              </label>
             </div>
           {/if}
         </div>
@@ -467,6 +471,8 @@
   .block .edge::after { content: ''; position: absolute; right: 3px; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: #0d111588; }
   .add-section { width: 220px; }
   .section-editor { padding: 8px 10px; border: 1px solid var(--host-line); border-radius: 6px; background: var(--host-surface, #171c21); }
+  .section-chart { flex-basis: 100%; }
+  .section-chart textarea { font-family: monospace; }
   .notes-field textarea { width: 100%; box-sizing: border-box; resize: vertical; font-size: 12px; }
   @media (max-width: 760px) {
     .songs-grid { grid-template-columns: minmax(0, 1fr); }

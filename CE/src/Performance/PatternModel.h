@@ -389,6 +389,7 @@ struct ArrangementItem
     juce::String name;
     juce::String sceneId;
     int bars = 4;                   // 1..128 bars before the following scene
+    juce::String chart;             // lyrics and chords, retaining line breaks and spacing
 };
 
 struct Arrangement

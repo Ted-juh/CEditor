@@ -83,6 +83,22 @@ try {
   assert.equal((await state()).performance.setlist.currentIndex, 0, 'Page Down starts the set');
   assert.equal(await stage.getByTestId('stage-song-name').innerText(), 'Glass Harbour');
   assert.match(await stage.getByTestId('stage-notes-text').innerHTML(), /<mark[^>]*>INTRO<\/mark>/, 'cues in capitals stand out');
+  const originalArrangement = (await state()).performance.arrangement;
+  const showArrangement = async arrangement => page.evaluate(async value => {
+    const {hostState} = await import('/src/CE_Application/stores/instrumentHost.js');
+    hostState.update(state => ({...state, performance:{...state.performance, arrangement:value}}));
+  }, arrangement);
+  const chartItems = [
+    {itemId:'v', name:'Verse', bars:4, chart:'Am    F\nHold on'},
+    {itemId:'c', name:'Chorus', bars:4, chart:'G      C\nSing out'},
+  ];
+  const chartArrangement = {...originalArrangement, items:chartItems, playing:true, currentIndex:0, queuedIndex:1};
+  await showArrangement(chartArrangement);
+  assert.equal(await stage.getByTestId('stage-notes-text').innerText(), chartItems[0].chart);
+  await showArrangement({...chartArrangement, currentIndex:1, queuedIndex:-1});
+  assert.equal(await stage.getByTestId('stage-notes-text').innerText(), chartItems[1].chart);
+  await showArrangement(originalArrangement);
+  assert.match(await stage.getByTestId('stage-notes-text').innerText(), /pad only/);
   assert.match(await stage.getByTestId('stage-now').innerText(), /Now · song 1 of 5/i);
   assert.match(await stage.getByTestId('stage-now').innerText(), /scene\s+Verse/i, 'the scene the song recalled');
   assert.match(await stage.getByTestId('stage-song').first().innerText(), /scene Verse/, 'every song in the list says which scene it plays');

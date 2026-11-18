@@ -6761,6 +6761,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             }
             if (fields->hasProperty ("bars"))
                 item.bars = juce::jlimit (1, 128, (int) payload["bars"]);
+            if (fields->hasProperty ("chart"))
+                item.chart = payload["chart"].toString();
         }
 
         savePerformance();
@@ -25444,6 +25446,7 @@ juce::var InstrumentHostService::performancePayload() const
             sv->setProperty ("sceneName", sectionScene != nullptr ? sectionScene->name : juce::String());
             sv->setProperty ("missing",   sectionScene == nullptr);
             sv->setProperty ("bars",      section.bars);
+            sv->setProperty ("chart",     section.chart);
             sections.add (juce::var (sv));
         }
         i->setProperty ("sections",     sections);
@@ -25488,6 +25491,7 @@ juce::var InstrumentHostService::performancePayload() const
         i->setProperty ("sceneName", scene != nullptr ? scene->name : juce::String());
         i->setProperty ("missing",   scene == nullptr);
         i->setProperty ("bars",      item.bars);
+        i->setProperty ("chart",     item.chart);
         arrangementItems.add (juce::var (i));
     }
 
