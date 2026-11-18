@@ -1,4 +1,5 @@
 <script>
+  import TouchedPage from './TouchedPage.svelte';
   import { rangeCommand } from '../stores/instrumentHost.js';
   import HostConfirmButton from './HostConfirmButton.svelte';
   import SlotResponse from './SlotResponse.svelte';
@@ -140,6 +141,7 @@
 
   // Pages are built here, beside the drawing they fill, rather than only in the Rack view.
   let renaming = $state(false);
+  let touchedOpen = $state(false);
   let pickNewestPage = $state(-1);       // the page count when + Page was pressed
   $effect(() => {
     if (pickNewestPage >= 0 && pages.length > pickNewestPage) {
@@ -564,6 +566,7 @@
       {:else}
       <button type="button" data-testid="surface-page-add" title="Add an empty page of eight controls"
               onclick={() => { pickNewestPage = pages.length; addControlPage(); }}><Plus size={14} /> Page</button>
+      <button type="button" onclick={()=>touchedOpen=!touchedOpen} aria-expanded={touchedOpen}>Page from touched controls…</button>
       <button type="button" data-testid="surface-page-auto" disabled={!focusedPart?.hasInstrument}
               title={focusedPart?.hasInstrument
                        ? 'Build pages from this instrument\'s parameters (replaces its earlier auto pages)'
@@ -573,6 +576,9 @@
     </div>
   </div>
 
+  {#if touchedOpen && !player}
+    <TouchedPage onclose={()=>touchedOpen=false} oncreating={()=>pickNewestPage=pages.length} />
+  {/if}
   {#if describing && !player}
     <div class="describe" data-testid="surface-describe-form">
       <p class="dim">

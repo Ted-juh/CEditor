@@ -1570,6 +1570,10 @@ private:
         Automation playback deliberately never calls this path, so it cannot record itself. */
     struct MacroMovement { float start = 0, last = 0; };
     using ParameterAddress = std::pair<juce::String, juce::String>;
+    struct PageTouch { float value = 0; int count = 0; juce::int64 last = 0; };
+    std::map<ParameterAddress, PageTouch> pageTouches;
+    juce::int64 touchSequence = 0;
+    void touchedPageCommand(const juce::String& command,const juce::var& payload);
     std::map<ParameterAddress, MacroMovement> macroLearnValues;
     std::set<ParameterAddress> macroLearnMoved;
     bool macroLearning = false, macroLearnDirty = false;
@@ -1584,7 +1588,7 @@ private:
     void rememberMacroStart(const juce::String& targetId);
     void finishMacroLearn(bool keep, const juce::String& name);
     void recordGestureValue (const juce::String& targetId, const juce::String& parameterId,
-                             float value);
+                             float value, bool moved = true);
     /** Writes one automation value to its target. No gestures: automation is a continuous
         stream, and wrapping every value would spam the host with begin/end pairs. */
     void applyAutomationValue (const juce::String& targetId, const juce::String& parameterId,

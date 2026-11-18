@@ -447,6 +447,16 @@ try {
   await page.getByTestId('surface-describe').waitFor();
   assert.equal(await page.getByTestId('host-utility-project').count(), 1, 'back in the editor, everything returns');
 
+  await page.getByRole('button',{name:'Page from touched controls…'}).click();
+  const pageBuilder = page.getByRole('region',{name:'Page from touched controls'});
+  await pageBuilder.getByRole('checkbox').first().waitFor();
+  const checked = pageBuilder.locator('input:checked');
+  assert.ok(await checked.count()>0 && await checked.count()<=8);
+  await pageBuilder.getByLabel('New control page name').fill('Touched on stage');
+  await pageBuilder.getByRole('button',{name:'Make the page',exact:true}).click();
+  await pageBuilder.waitFor({state:'detached'});
+  assert.equal((await state()).rack.pages.at(-1).name,'Touched on stage');
+
   // Shows: the rig saved with everything its songs need, changed, gone back to, and switched.
   await page.getByTestId('host-utility-shows').click();
   await page.getByTestId('host-shows-panel').waitFor();

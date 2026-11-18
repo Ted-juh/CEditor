@@ -14446,6 +14446,25 @@ void testLearnMacroByMoving()
     h.cmd("setMacroValue",{{"macroId",macroId},{"value",0}});
     check(std::abs(first->cutoff->get()-.11f)<.001f && std::abs(second->cutoff->get()-.84f)<.001f,
           "showing one macro target samples the vendor control and preserves the other target");
+    for (int i=1;i<=12;++i)
+        h.cmd("setParameter",{{"partId",a},{"id","cutoff"},{"value",i/16.0}});
+    h.cmd("getTouchedPageCandidates");
+    const auto* candidates = h.emits.last("instrumentHostTouchedPage");
+    check(candidates && candidates->size()>=3 && (*candidates)[0]["targetId"].toString()==a
+          && (*candidates)[0]["parameterId"].toString()=="cutoff","touched candidates rank real moves across the rack");
+    if (!candidates || candidates->size()<3) return;
+    juce::Array<juce::var> chosen;
+    for (const auto& row : *candidates->getArray())
+        if (row["parameterId"].toString()=="@macro") chosen.add(row);
+    chosen.add((*candidates)[0]);
+    h.cmd("createTouchedPage",{{"name","My controls"},{"rows",chosen}});
+    const auto& created = rack.getPerformance().pages.getLast();
+    check(chosen.size()==2 && created.name=="My controls" && created.slots[0].binding.partId==macroId
+          && created.slots[1].binding.partId==a,"the page keeps the chosen macro and part in user order");
+    const auto pageCount = rack.getPerformance().pages.size();
+    chosen.add(chosen[0]);
+    h.cmd("createTouchedPage",{{"name","Invalid page"},{"rows",chosen}});
+    check(rack.getPerformance().pages.size()==pageCount,"a repeated or stale choice cannot leave a partial page");
 }
 
 void testBuildEditHistory()

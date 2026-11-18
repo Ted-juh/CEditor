@@ -130,6 +130,7 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
             presetAuditionPlaying = false;
         }
         if (heldSoundPart == partId) releaseSoundMark();
+        std::erase_if(pageTouches,[&](const auto& row){return row.first.first == partId && !isVirtualParameterId(row.first.second);});
         if (rangeCapture.binding.partId == partId) rangeCapture = {};
         if (macroLearning)
         {
@@ -206,7 +207,7 @@ namespace
     bool isEditorOnlyCommand (const juce::String& command, const juce::var& payload)
     {
         static const juce::StringArray editorOnly {
-            "addControlPage", "removeControlPage", "renameControlPage", "generateControlPages",
+            "createTouchedPage", "getTouchedPageCandidates", "addControlPage", "removeControlPage", "renameControlPage", "generateControlPages",
             "setControlPagePreset", "assignControlSlot", "assignSurfaceControl", "clearControlSlot",
             "learnControlSlotParameter", "quickLearnParameter", "setFaderLayers", "setPadLayers",
             "setUserSurface", "clearUserSurface", "learnUserSurface", "finishUserSurfaceLearn",
@@ -240,7 +241,7 @@ namespace
     {
         static const juce::StringArray edits {
             "addPart", "addLiveInput", "configureLiveInput", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
-            "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "addControlPage", "removeControlPage",
+            "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "createTouchedPage", "addControlPage", "removeControlPage",
             "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
             "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
             "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
@@ -2385,7 +2386,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             }
             else if (cmd == "beginParameterGesture")
             {
-                recordGestureValue (partId, id, virtualParameterValue (partId, id));
+                recordGestureValue (partId, id, virtualParameterValue (partId, id), false);
                 return;
             }
             else
@@ -2420,7 +2421,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         else if (cmd == "beginParameterGesture")
         {
             parameter->beginChangeGesture();
-            recordGestureValue (partId, id, parameter->getValue());
+            recordGestureValue (partId, id, parameter->getValue(), false);
         }
         else
         {
@@ -2488,6 +2489,11 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "getTouchedPageCandidates" || cmd == "createTouchedPage")
+    {
+        touchedPageCommand(cmd,payload);
+        return;
+    }
     if (cmd == "addControlPage")
     {
         const auto name = payload.getProperty ("name", {}).toString().trim();
@@ -9289,6 +9295,7 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
 {
     if (macroLearning) finishMacroLearn(false, {});
     rangeCapture = {};
+    pageTouches.clear();
     practiceSession.stop();
     practiceListening = false;
     editorVisits.clear();
@@ -17924,9 +17931,81 @@ void InstrumentHostService::finishMacroLearn(bool keep, const juce::String& name
     macroLearnDirty = false;
 }
 
-void InstrumentHostService::recordGestureValue (const juce::String& targetId,
-                                                const juce::String& parameterId, float value)
+void InstrumentHostService::touchedPageCommand(const juce::String& command,const juce::var& payload)
 {
+    if (command == "getTouchedPageCandidates")
+    {
+        drainParameterEvents();
+        std::vector<std::pair<ParameterAddress, PageTouch>> ranked(pageTouches.begin(),pageTouches.end());
+        std::sort(ranked.begin(), ranked.end(), [](const auto& a,const auto& b){
+            return std::tie(a.second.count,a.second.last) > std::tie(b.second.count,b.second.last);
+        });
+        juce::Array<juce::var> candidates;
+        for (const auto& [address,touch] : ranked)
+        {
+            const auto& [target,parameter] = address;
+            if (!targetParameterExists(target,parameter)) continue;
+            ControlBinding binding;
+            binding.partId = target;
+            binding.pluginCeId = targetClassCeId(target);
+            binding.parameterId = parameter;
+            auto* row = new juce::DynamicObject();
+            row->setProperty("targetId",target);
+            row->setProperty("parameterId",parameter);
+            row->setProperty("classId",binding.pluginCeId);
+            row->setProperty("label",slotDisplayName(binding,true));
+            row->setProperty("targetName",targetDisplayName(target));
+            row->setProperty("count",touch.count);
+            candidates.add(juce::var(row));
+        }
+        if (options.emit) options.emit("instrumentHostTouchedPage",juce::var(candidates));
+        return;
+    }
+    const auto selected = payload["rows"];
+    const auto name = payload["name"].toString().trim();
+    if (!selected.isArray() || selected.size()<1 || selected.size()>8 || name.isEmpty())
+    {
+        emitError("Name the page and select one to eight controls.");
+        return;
+    }
+    auto page = ControlPage::create(name);
+    std::set<ParameterAddress> used;
+    for (int i=0;i<selected.size();++i)
+    {
+        auto& binding = page.slots.getReference(i).binding;
+        binding.partId = selected[i]["targetId"].toString();
+        binding.parameterId = selected[i]["parameterId"].toString();
+        binding.pluginCeId = selected[i]["classId"].toString();
+        const ParameterAddress address{binding.partId,binding.parameterId};
+        if (!pageTouches.contains(address) || !used.insert(address).second || !bindingResolves(binding))
+        {
+            emitError("A selected control changed or disappeared. Reopen the touched list.");
+            return;
+        }
+    }
+    const auto id = page.pageId;
+    rack.adoptControlPage(std::move(page));
+    auto* show = new juce::DynamicObject();
+    show->setProperty("cmd","showControlPage");
+    show->setProperty("pageId",id);
+    handleCommand(juce::var(show));
+    savePerformance();
+    emitState();
+}
+
+void InstrumentHostService::recordGestureValue (const juce::String& targetId,
+                                                const juce::String& parameterId, float value, bool moved)
+{
+    if (moved && !stageLocked && !isPlayer() && targetId.isNotEmpty() && parameterId.isNotEmpty())
+    {
+        auto& touch = pageTouches[{targetId,parameterId}];
+        if (touch.count == 0 || !juce::approximatelyEqual(touch.value,value))
+        {
+            touch.value = value;
+            ++touch.count;
+            touch.last = ++touchSequence;
+        }
+    }
     if (macroLearning)
     {
         const ParameterAddress address{targetId,parameterId};

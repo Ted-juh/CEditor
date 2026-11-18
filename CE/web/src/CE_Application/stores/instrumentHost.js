@@ -56,7 +56,7 @@ import {
   onInstrumentHostAnalysisProgress,
   onInstrumentHostAudition,
   onInstrumentHostVersionDiff,
-  onInstrumentHostSimilar, onRecordingMatches,
+  onInstrumentHostSimilar, onRecordingMatches, onTouchedPageCandidates,
   onInstrumentHostUnplayed,
   onInstrumentHostRecordFamily,
   onInstrumentHostSubstitutes,
@@ -174,6 +174,11 @@ export const hostAudition = writable({ recordId: '', stage: '', detail: '',
 export const hostVersionDiff = writable(null);
 /** The closest measured sounds to whatever last asked. */
 export const recordingPreviewError = writable({requestId:'',error:''});
+export const touchedPageCandidates = writable(null);
+export const getTouchedPageCandidates = () => { touchedPageCandidates.set(null); send({cmd:'getTouchedPageCandidates'}); };
+export const createTouchedPage = (name,rows) => send({cmd:'createTouchedPage',name,rows});
+const mockPageTouches = new Map();
+let mockTouchSequence = 0;
 export const recordingMatches = writable({requestId:'', matches:[], error:''});
 export const playRecordingPreview = fields => send({cmd:'playRecordingPreview',...fields});
 export const stopRecordingPreview = requestId => send({cmd:'stopRecordingPreview',requestId});
@@ -8715,6 +8720,7 @@ export function initInstrumentHostBridge() {
     hostLibrary.update((previous) => mergeLibraryPage(previous, normalized));
   });
   onInstrumentHostVersionDiff((payload) => hostVersionDiff.set(normalizeVersionDiff(payload)));
+  onTouchedPageCandidates(rows => touchedPageCandidates.set(Array.isArray(rows) ? rows : []));
   onRecordingMatches(p => {
     if (String(p.requestId).startsWith('preview-')) recordingPreviewError.set({requestId:p.requestId,error:p.error || ''});
     else recordingMatches.set({requestId:p.requestId,matches:(p.matches || []).map(normalizeMatch),error:p.error || ''});
@@ -9045,6 +9051,36 @@ function send(payload) {
   if (!isJuceAvailable()) {
     if (mockWorkingRegistry && !payload.cmd.startsWith('get') && !['hostNote','holdPartSound'].includes(payload.cmd))
       holdPartSound(get(hostState).heldSoundPart, false);
+    if (payload.cmd === 'setParameter' || payload.cmd === 'setMacroValue') {
+      const targetId = payload.partId || payload.macroId, parameterId = payload.id || '@macro';
+      const key = JSON.stringify([targetId,parameterId]), state = get(hostState);
+      const prev = mockPageTouches.get(key);
+      if (!state.player && !state.stageLocked && (!prev || prev.value !== payload.value)) {
+        const part = state.rack.parts.find(p => p.partId === targetId);
+        const macro = state.rack.macros.find(m => m.macroId === targetId);
+        const label = macro?.name || get(hostParameters).parameters.find(p => p.id === parameterId)?.name || parameterId;
+        mockPageTouches.set(key,{targetId,parameterId,classId:part?.pluginCeId || '',label,
+          targetName:part?.pluginName || macro?.name || '',count:(prev?.count || 0)+1,last:++mockTouchSequence,value:payload.value});
+      }
+    }
+    if (payload.cmd === 'getTouchedPageCandidates') {
+      touchedPageCandidates.set(Array.from(mockPageTouches.values()).sort((a,b)=>b.count-a.count || b.last-a.last));
+      return;
+    }
+    if (payload.cmd === 'createTouchedPage') {
+      const state = get(hostState);
+      if (state.player || state.stageLocked || !payload.name?.trim() || !Array.isArray(payload.rows)
+          || !payload.rows.length || payload.rows.length>8) return;
+      const keys = payload.rows.map(row => JSON.stringify([row.targetId,row.parameterId]));
+      if (new Set(keys).size !== keys.length || keys.some(key => !mockPageTouches.has(key))) return;
+      let next = applyMockCommand(state,{cmd:'addControlPage',name:payload.name});
+      const pageId = next.rack.pages.at(-1).pageId;
+      for (const [i,row] of payload.rows.entries())
+        next = applyMockCommand(next,{cmd:'assignControlSlot',pageId,slotId:'s'+(i+1),partId:row.targetId,parameterId:row.parameterId});
+      hostState.set(next);
+      send({cmd:'showControlPage',pageId});
+      return;
+    }
     if (payload.cmd === 'matchRecording') {
       recordingMatches.set({requestId:payload.requestId,matches:[],error:'Recording analysis requires the HoSTage audio engine.'});
       return;
