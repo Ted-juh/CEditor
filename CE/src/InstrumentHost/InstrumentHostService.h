@@ -1845,7 +1845,7 @@ private:
     } soundComparison;
     // Per-part MIDI-output failures ("port is gone"), reported in state until the next
     // successful open — the §18.7.7 missing-device diagnostic.
-    std::map<juce::String, juce::String> hardwareMidiErrors;
+    std::map<juce::String, juce::String> hardwareMidiErrors, resolvedHardwareOutputs;
     std::map<juce::String, juce::String> microtuningErrors;
 
     // Stage 6: the compiled song's generation, and the scene launches waiting for the engine

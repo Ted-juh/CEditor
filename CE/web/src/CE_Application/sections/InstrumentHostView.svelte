@@ -2170,14 +2170,14 @@
             {/if}
             <div class="zone-grid">
               <label>MIDI output
-                <select value={focusedPart.midiOutputId}
+                <select value={focusedPart.activeMidiOutputId || focusedPart.midiOutputId}
                         onchange={(e) => {
                           const id = e.currentTarget.value;
                           const name = $hostAudioDevices.midiOutputs.find((m) => m.id === id)?.name ?? '';
                           setHardwareConfig(focusedPart.partId, { midiOutputId: id, midiOutputName: name });
                         }}>
                   <option value="">(no port)</option>
-                  {#if focusedPart.midiOutputId
+                  {#if !focusedPart.activeMidiOutputId && focusedPart.midiOutputId
                        && !$hostAudioDevices.midiOutputs.some((m) => m.id === focusedPart.midiOutputId)}
                     <option value={focusedPart.midiOutputId}>{focusedPart.midiOutputName || focusedPart.midiOutputId} (gone)</option>
                   {/if}

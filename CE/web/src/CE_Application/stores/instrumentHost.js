@@ -5216,6 +5216,7 @@ export function normalizeHostState(payload) {
         liveInput: part?.liveInput === true,
         inputTrimDb: Number(part?.inputTrimDb ?? 0),
         hardware: part?.hardware === true,
+        activeMidiOutputId: String(part?.activeMidiOutputId ?? ''),
         midiOutputId: String(part?.midiOutputId ?? ''),
         midiOutputName: String(part?.midiOutputName ?? ''),
         midiOutChannel: Number(part?.midiOutChannel ?? 1),

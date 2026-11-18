@@ -12021,6 +12021,34 @@ void testMidiModulesThroughTheGraph()
 // A hardware part already remembered its port, its channel, its audio return and its program
 // number — everything about the synth except the sound. This is the sound: the dump the synth
 // answers with, kept byte for byte, and sent home on the terms the owner chose.
+void testHardwarePortResolution()
+{
+    const auto dir = freshDataDir ("port-resolution");
+    juce::StringPairArray ports;
+    ports.set ("new-id","Live synth");
+    Harness h (dir, {}, [&] (InstrumentHostService::Options& options) {
+        options.listMidiOutputs = [&] { return ports; };
+        options.openMidiOutput = [&] (const juce::String& id, juce::String&) -> ceditor::host::MidiSendProcessor::Sink {
+            if (!ports.getAllKeys().contains(id)) return {};
+            return [] (const juce::MidiBuffer&) {};
+        };
+    });
+    h.cmd ("getState");
+    h.cmd ("addPart");
+    const auto connect = [&] (juce::String id) {
+        h.cmd ("setHardwareConfig", {{"partId",h.firstPartId()},{"midiOutputId",id},{"midiOutputName","Live synth"}});
+        return h.emits.lastState()->getProperty ("rack", {})["parts"][0];
+    };
+    auto connected = connect ("old-id");
+    check (connected["activeMidiOutputId"].toString() == "new-id" && connected["midiOutputId"].toString() == "old-id",
+           "A unique output name recovers a changed MIDI port ID without rewriting the show");
+    ports.set ("second-id","Live synth");
+    connected = connect ("old-id");
+    check (connected["activeMidiOutputId"].toString().isEmpty() && connected["midiOutError"].toString().contains ("several MIDI"),
+           "Duplicate output names stay disconnected and ask for a port choice");
+    check (connect ("second-id")["activeMidiOutputId"].toString() == "second-id", "A known port ID takes priority over identical names");
+}
+
 void testHardwareTotalRecall()
 {
     std::cout << "\nhardware total recall" << std::endl;
@@ -16976,6 +17004,7 @@ int main (int argc, char* argv[])
 
     std::cout << "InstrumentHostService tests" << std::endl;
 
+    if (std::getenv ("HOSTAGE_TEST_PORTS")) { testHardwarePortResolution(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
     if (std::getenv("HOSTAGE_TEST_EDIT_HISTORY")) { testBuildEditHistory(); return failures ? 1 : 0; }
@@ -17056,6 +17085,7 @@ int main (int argc, char* argv[])
     testSendsAndReturns();
     testMultiOutputRouting();
     testHardwareParts();
+    testHardwarePortResolution();
     testHardwareTotalRecall();
     testHardwarePatchesInTheLibrary();
     testPadsAndFaders();

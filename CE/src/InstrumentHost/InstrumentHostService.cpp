@@ -1192,6 +1192,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             emitError ("Unknown rack part.");
             return;
         }
+        resolvedHardwareOutputs.erase (partId);
         hardwareMidiErrors.erase (partId);
         microtuningErrors.erase (partId);
         savePerformance();
@@ -1668,6 +1669,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (field == "remove")
             {
                 rack.removePart (id);
+                resolvedHardwareOutputs.erase (id);
                 hardwareMidiErrors.erase (id);
                 microtuningErrors.erase (id);
             }
@@ -4512,6 +4514,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             emitError ("That part is not a hardware instrument.");
             return;
         }
+        resolvedHardwareOutputs.erase (partId);
         hardwareMidiErrors.erase (partId);
         microtuningErrors.erase (partId);
         savePerformance();
@@ -10158,15 +10161,35 @@ void InstrumentHostService::openHardwareMidi (const juce::String& partId)
     if (part == nullptr || ! part->hardware)
         return;
 
+    resolvedHardwareOutputs.erase (partId);
     hardwareMidiErrors.erase (partId);
-    if (part->midiOutputId.isEmpty())
+    if (part->midiOutputId.isEmpty() && part->midiOutputName.isEmpty())
     {
         rack.setHardwareMidiSink (partId, {});
         return;   // not configured yet — nothing to fail
     }
 
     juce::String error;
-    auto sink = openMidiOutputNow (part->midiOutputId, error);
+    auto resolved = part->midiOutputId;
+    auto sink = resolved.isEmpty() ? MidiSendProcessor::Sink{} : openMidiOutputNow (resolved, error);
+    if (sink == nullptr && part->midiOutputName.isNotEmpty())
+    {
+        const auto available = listMidiOutputsNow();
+        if (!available.getAllKeys().contains (resolved))
+        {
+            juce::StringArray matches;
+            for (const auto& id : available.getAllKeys())
+                if (available[id] == part->midiOutputName) matches.add (id);
+            if (matches.size() == 1)
+            {
+                resolved = matches[0];
+                error.clear();
+                sink = openMidiOutputNow (resolved, error);
+            }
+            else if (matches.size() > 1)
+                error = "Not mapped: several MIDI outputs have this name. Choose a port in the hardware part.";
+        }
+    }
     if (sink == nullptr)
     {
         rack.setHardwareMidiSink (partId, {});
@@ -10176,6 +10199,7 @@ void InstrumentHostService::openHardwareMidi (const juce::String& partId)
         return;
     }
 
+    resolvedHardwareOutputs[partId] = resolved;
     rack.setHardwareMidiSink (partId, std::move (sink));
     if (part->microtuningEnabled && rack.getPerformance().microtuning.enabled)
         sendMicrotuningToPart (partId, false);
@@ -10193,7 +10217,7 @@ bool InstrumentHostService::sendMicrotuningToPart (const juce::String& partId, b
         refusal = "No usable microtuning is enabled.";
     else if (! part->microtuningEnabled)
         refusal = "Microtuning is not enabled for that part.";
-    else if (part->hardware && part->midiOutputId.isEmpty())
+    else if (part->hardware && part->midiOutputId.isEmpty() && part->midiOutputName.isEmpty())
         refusal = "Choose a MIDI output before sending this tuning.";
     else if (part->hardware && hardwareMidiErrors.find (partId) != hardwareMidiErrors.end())
         refusal = "The part's MIDI output is not available.";
@@ -20164,6 +20188,8 @@ juce::var InstrumentHostService::buildStatePayload()
         obj->setProperty ("hardware", part.hardware);
         if (part.hardware)
         {
+            const auto mapped = resolvedHardwareOutputs.find (part.partId);
+            obj->setProperty ("activeMidiOutputId", mapped == resolvedHardwareOutputs.end() ? juce::String{} : mapped->second);
             obj->setProperty ("midiOutputId",       part.midiOutputId);
             obj->setProperty ("midiOutputName",     part.midiOutputName);
             obj->setProperty ("midiOutChannel",     part.midiOutChannel);
