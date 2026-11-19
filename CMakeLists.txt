@@ -791,6 +791,7 @@ if(CEDITOR_BUILD_APP)
     )
 
     if (WIN32)
+        target_compile_definitions(CEHostStandalone PRIVATE JUCE_USE_WINRT_MIDI=1)
         find_path(HOSTAGE_ASIO_INCLUDE_DIR iasiodrv.h HINTS ENV ASIO_SDK_DIR PATH_SUFFIXES common)
         if (HOSTAGE_ASIO_INCLUDE_DIR)
             target_include_directories(CEHostStandalone PRIVATE "${HOSTAGE_ASIO_INCLUDE_DIR}")

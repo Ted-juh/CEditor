@@ -38,6 +38,7 @@
   "muteInputs",
   "panic",
   "practiceStop",
+  "checkWindowsReadiness",
   "previewSupportBundle",
   "removePerformanceTake",
   "replayPerformanceTake",

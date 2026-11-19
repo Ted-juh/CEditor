@@ -11181,6 +11181,7 @@ export const removeLicence = () => send({ cmd: 'removeLicence' });
 export const activateLicenceHere = () => send({ cmd: 'activateLicenceHere' });
 export const deactivateLicenceHere = () => send({ cmd: 'deactivateLicenceHere' });
 
+export const checkWindowsReadiness = () => send({ cmd: 'checkWindowsReadiness' });
 export const previewSupportBundle = (options = {}) =>
   send({ cmd: 'previewSupportBundle', ...options });
 export const exportSupportBundle = (options = {}) =>

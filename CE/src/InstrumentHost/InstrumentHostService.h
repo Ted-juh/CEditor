@@ -1831,6 +1831,11 @@ private:
     juce::File backingFile (const juce::String& asset) const;
     juce::Result collectBackingFiles (const juce::var& show, juce::Array<juce::File>& files) const;
     void selectSongBacking (const juce::Array<perf::BackingStem>&);
+   #if JUCE_WINDOWS
+    bool checkingWindowsReadiness = false;
+    juce::Array<PlatformRow> windowsReadiness;
+    std::unique_ptr<juce::ThreadPool> readinessWorker;
+   #endif
     std::unique_ptr<juce::ThreadPool> backingImports;
     void sendShowOscCues (const juce::Array<perf::ShowOscCue>&);
     juce::Array<juce::var> sequenceCapture;

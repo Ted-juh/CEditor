@@ -12,7 +12,7 @@
    * the whole picture to somebody else.
    */
   import {
-    hostState, hostSupportBundle,
+    hostState, hostSupportBundle, checkWindowsReadiness,
     setSafeMode, clearSafeModeSuspect, clearAllSafeModeSuspects,
     acknowledgeRecovery, restoreLastKnownGood,
     setAutomaticFailover, retryFailedProcessor, dismissFailoverEvent,
@@ -27,6 +27,8 @@
     ($hostRackIssues[part.partId] ?? []).map(issue => ({ part, index, issue }))));
 
   let reliability = $derived($hostState.reliability);
+  let windowsCheck = $derived($hostState.product.platform.rows.find(row => row.id === 'windows-readiness'));
+  let windowsResults = $derived($hostState.product.platform.rows.filter(row => row.id.startsWith('windows-') && row.id !== 'windows-readiness'));
   let audioLimits = $derived($hostState.product.platform.rows.filter(row => row.id.startsWith('linux-')));
   let safeMode = $derived(reliability.safeMode);
   let recovery = $derived(reliability.recovery);
@@ -106,6 +108,15 @@
 
 <div class="reliability-panel" data-testid="host-reliability-panel">
   <div class="reliability-grid">
+    {#if windowsCheck}
+      <section class="block">
+        <strong>Windows pre-gig check</strong>
+        <button disabled={!windowsCheck.present} onclick={checkWindowsReadiness}>{windowsCheck.present ? 'Check computer' : 'Checking…'}</button>
+        {#each windowsResults as row (row.id)}
+          <div class="part-diagnostic"><span>{row.description}</span><span>{row.detail}</span></div>
+        {/each}
+      </section>
+    {/if}
     {#if audioLimits.length}
       <section class="block">
         <strong>Linux audio scheduling</strong>

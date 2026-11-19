@@ -7951,6 +7951,28 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     // -- support bundle (§17.7) ----------------------------------------------------------------
 
+   #if JUCE_WINDOWS
+    if (cmd == "checkWindowsReadiness")
+    {
+        if (checkingWindowsReadiness) return;
+        checkingWindowsReadiness = true;
+        if (! readinessWorker) readinessWorker = std::make_unique<juce::ThreadPool> (1);
+        readinessWorker->addJob ([this, token = alive]
+        {
+            auto results = readWindowsReadiness();
+            juce::MessageManager::callAsync ([this, token, results = std::move (results)] () mutable
+            {
+                if (! token->load()) return;
+                windowsReadiness = std::move (results);
+                checkingWindowsReadiness = false;
+                emitState();
+            });
+        });
+        emitState();
+        return;
+    }
+   #endif
+
     if (cmd == "previewSupportBundle" || cmd == "exportSupportBundle")
     {
         SupportBundleOptions bundleOptions;
@@ -25246,7 +25268,12 @@ juce::String InstrumentHostService::safeModeRefusal (const juce::String& moduleP
 
 PlatformReport InstrumentHostService::platformReport() const
 {
-    return checkPlatformSupport (options.dataDirectory);
+    auto report = checkPlatformSupport (options.dataDirectory);
+   #if JUCE_WINDOWS
+    report.rows.add ({ "windows-readiness", "Pre-gig computer check", false, ! checkingWindowsReadiness, {} });
+    report.rows.addArray (windowsReadiness);
+   #endif
+    return report;
 }
 
 juce::Array<ActiveHostingMarker::Incident> InstrumentHostService::activeHostingIncidents() const
