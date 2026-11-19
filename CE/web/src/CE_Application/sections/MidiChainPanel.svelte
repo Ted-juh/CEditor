@@ -29,7 +29,7 @@
   import { shapeLabel } from '../utils/chordBuilder.js';
   import { HUMANIZE_FEELS, humanizeFeelOf, beatsToMs } from '../utils/noteModuleViews.js';
   import {
-    hostState, hostArpStep, hostChordLearn,
+    showSurfaceStagePage, hostState, hostArpStep, hostChordLearn,
     midiSlotTypes, midiSlotLabels,
     addMidiSlot, removeMidiSlot, moveMidiSlot, setMidiSlotBypassed, setMidiSlotOptions,
     reorderIndexForDrop,
@@ -310,6 +310,10 @@
           {midiSlotLabels[slot.type]}
           <span class="slot-summary">{summary(slot)}</span>
         </button>
+        {#if ['arp','sequencer'].includes(slot.type)}
+          <button type="button" class="ghost" title="Edit this module on the CTRL49"
+                  onclick={() => showSurfaceStagePage('chain',{partId:part.partId,slotId:slot.slotId})}>CTRL49</button>
+        {/if}
         <button type="button" class="ghost" title="Earlier in the chain" disabled={index === 0}
                 onclick={() => moveMidiSlot(part.partId, slot.slotId, index - 1)}>▲</button>
         <button type="button" class="ghost" title="Later in the chain" disabled={index === chain.length - 1}

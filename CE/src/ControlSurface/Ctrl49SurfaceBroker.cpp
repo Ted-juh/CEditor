@@ -640,6 +640,42 @@ void Ctrl49SurfaceBroker::tick()
     }
 }
 
+const perf::MidiSlot* Ctrl49SurfaceBroker::chainModule() const
+{
+    if (const auto* part=service.getRackHost().getPerformance().findPart(chainEditor.partId))
+        for (const auto& slot : part->midiChain)
+            if(slot.slotId==chainEditor.slotId && slot.usesArpEngine()) return &slot;
+    return nullptr;
+}
+
+void Ctrl49SurfaceBroker::editChain (int encoder,int delta,int pad)
+{
+    const auto* slot=chainModule();
+    if (!slot) return;
+    auto* fields=new juce::DynamicObject();
+    juce::var command(fields);
+    if (pad>=0)
+    {
+        const int at=8*(chainEditor.step/8)+pad;
+        chainEditor.step=at;
+        juce::Array<juce::var> values;
+        const auto& row=slot->arp.velocityPattern;
+        for (int i=0;i<juce::jmax(at+1,row.size());++i)
+        {
+            const auto v=row.isEmpty()?100:row[i%row.size()];
+            values.add(i==at ? (v?0:100) : v);
+        }
+        fields->setProperty("velocityPattern",values);
+    }
+    else
+        chainEditor.control(*slot,encoder,delta,service.getRackHost().getPerformance().transport.tempo,*fields);
+    if (fields->getProperties().isEmpty()) return;
+    fields->setProperty("cmd", fields->hasProperty("tempo") ? "setTempo" : "setMidiSlotOptions");
+    fields->setProperty("partId",chainEditor.partId);
+    fields->setProperty("slotId",chainEditor.slotId);
+    service.handleCommand(command);
+}
+
 Ctrl49SurfaceBroker::Pages Ctrl49SurfaceBroker::pages() const
 {
     Pages layout;
@@ -662,6 +698,7 @@ Ctrl49SurfaceBroker::Pages Ctrl49SurfaceBroker::pages() const
     layout.help = next++;
     layout.practice = next++;
     layout.lineCheck = next++;
+    layout.chain = next++;
     layout.count = next;
     return layout;
 }
@@ -680,6 +717,7 @@ std::vector<Ctrl49SurfaceBroker::Destination> Ctrl49SurfaceBroker::destinations 
     const Destination fixed[] = {
         { "rack", "Rack", l.rack, 1, 0, true }, { "presets", "Browse", l.rack, 1, 1, false },
         { "meters", "Mixer", l.meters, 1, 2, service.metersOnSurface() }, { "eq", "Master EQ", l.eq, 1, 3, true },
+        { "chain", "Chain", l.chain, 1, 4, false },
         { "live", "Live / Arp", l.live, 2, 0, service.liveOnSurface() },
         { "performance", "Clips & Scenes", l.performance, 2, 1, true },
         { "cue", "Cue", l.cue, 2, 2, service.cueOnSurface() }, { "layers", "Layers", l.layers, 2, 3, service.layersOnSurface() },
@@ -727,6 +765,15 @@ void Ctrl49SurfaceBroker::openDestination (const Destination& d, const Pages& l)
     chooserGroup = -1;
     if (d.id == "help" && reducer.page() != l.help) helpReturnPage = reducer.page();
     browsingPartPresets = false;
+    if (d.id == "chain")
+    {
+        const auto& performance=service.getRackHost().getPerformance();
+        const auto* part=performance.findPart(performance.focusedPartId);
+        chainEditor.open(performance.focusedPartId,{});
+        if(part)
+            for(const auto& slot:part->midiChain)
+                if(slot.usesArpEngine()){chainEditor.open(part->partId,slot.slotId);break;}
+    }
     if (d.id == "presets") openPartPresets();
     if (d.id == "rack") rackCursorPart = service.getRackHost().getPerformance().focusedPartId;
     reducer.setPage (d.page);
@@ -855,7 +902,12 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         chooserGroup = -1;
         if (shown == "cue" || shown == "soundcheck")
             if (! service.entitlements().allows (licensing::Feature::scenesAndSetlists)) return;
-        const auto target = shown == "lineCheck" ? layout.lineCheck : shown == "practice" ? layout.practice : shown == "eq" ? layout.eq : shown == "rack" ? layout.rack : shown == "cue" ? layout.cue : shown == "live" ? layout.live
+        if (shown=="chain")
+        {
+            const auto [part,slot]=service.requestedChainModule();
+            chainEditor.open(part,slot);
+        }
+        const auto target = shown=="chain" ? layout.chain : shown == "lineCheck" ? layout.lineCheck : shown == "practice" ? layout.practice : shown == "eq" ? layout.eq : shown == "rack" ? layout.rack : shown == "cue" ? layout.cue : shown == "live" ? layout.live
                           : shown == "layers" ? layout.layers : shown == "meters" ? layout.meters
                           : shown == "soundcheck" ? layout.soundcheck : shown == "discover" ? layout.discover
                           : shown == "changes" ? layout.changes : shown == "performance" ? layout.performance
@@ -1009,6 +1061,29 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             }
             if (chooserGroup >= 0 && (cc == 35 || cc == 36 || cc == 37 || cc == 65)) chooserGroup = -1;
             if (chooserGroup >= 0 && cc != 58) return;
+            if (previousPage==layout.chain && !reducer.shiftHeld() && cc==34)
+            {
+                const auto* part=performance.findPart(chainEditor.partId);
+                juce::StringArray modules;
+                if(part) for(const auto& slot:part->midiChain) if(slot.usesArpEngine()) modules.add(slot.slotId);
+                if(!modules.isEmpty())
+                {
+                    const int index=juce::jlimit(0,modules.size()-1,modules.indexOf(chainEditor.slotId)+(value<64?value:value-128));
+                    if(modules[index]!=chainEditor.slotId) chainEditor.open(chainEditor.partId,modules[index]);
+                }
+                return;
+            }
+            if (previousPage==layout.chain && !reducer.shiftHeld() && value==127 && (cc==29 || cc==31 || cc==30 || cc==32))
+            {
+                if (const auto* slot=chainModule())
+                {
+                    if(cc==29 || cc==31)
+                        chainEditor.page=juce::jlimit(0,chainEditor.pages(*slot).size()-1,chainEditor.page+(cc==31?1:-1));
+                    else
+                        chainEditor.step=juce::jlimit(0,31,chainEditor.step+(cc==32?8:-8));
+                }
+                return;
+            }
             if (previousPage == layout.meters && deskMix.isNotEmpty() && cc == 34)
             {
                 juce::StringArray mixes;
@@ -1258,6 +1333,12 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 payload->setProperty ("pad", action->pad - 1);
                 service.handleCommand (juce::var (payload));
             }
+        }
+        else if (reducer.page()==layout.chain)
+        {
+            if (encoderMoved) editChain(action->encoderSlot,action->encoderDelta);
+            else if(action->padChanged && action->velocity>0 && juce::isPositiveAndBelow(action->pad-1,8))
+                editChain(0,0,action->pad-1);
         }
         else if (reducer.page() == layout.lineCheck)
         {
@@ -1975,6 +2056,7 @@ void Ctrl49SurfaceBroker::emitScreen (const Bytes& labels, const Bytes& state,
                                 : reducer.page() == layout.layers        ? "layers"
                                 : reducer.page() == layout.meters        ? "meters"
                                 : reducer.page() == layout.live          ? "live"
+                                : reducer.page() == layout.chain         ? "chain"
                                 : reducer.page() == layout.lineCheck     ? "lineCheck"
                                 : reducer.page() == layout.practice      ? "practice"
                                 : reducer.page() == layout.soundcheck    ? "soundcheck"
@@ -2142,6 +2224,53 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         for (int i = 0; i < 8; ++i) { views[i].label = text[i].toStdString(); views[i].assigned = views[i].resolved = true; }
         stage = buildRackLabelPayload ("MASTER EQ", views);
         stageCall = "set_eq";
+    }
+    else if (reducer.page()==layout.chain)
+    {
+        RackSlotViews views {};
+        juce::String title="No playable module";
+        const auto* slot=chainModule();
+        if(slot)
+        {
+            title=(slot->type=="sequencer" ? "SEQ " : "ARP ")+chainEditor.pages(*slot)[chainEditor.page];
+            juce::DynamicObject fields;
+            for(int i=0;i<8;++i)
+            {
+                const auto control=chainEditor.control(*slot,i,0,performance.transport.tempo,fields);
+                views[i].label=(control.label+"|"+control.value).toStdString();
+                views[i].assigned=views[i].resolved=true;
+            }
+        }
+        stage=buildRackLabelPayload(title.toStdString(),views);
+        if(slot)
+        {
+            const auto playhead=service.getRackHost().arpLiveStep(chainEditor.partId,slot->slotId);
+            const auto sounding=service.getRackHost().arpLiveNotes(chainEditor.partId,slot->slotId);
+            stage.push_back((uint8_t)chainEditor.step);
+            stage.push_back((uint8_t)chainEditor.scroll);
+            stage.push_back((uint8_t)(playhead+1));
+            const auto& a=slot->arp;
+            const auto read=[](const auto& row,int i,int fallback){return row.isEmpty()?fallback:row[i%row.size()];};
+            const int first=chainEditor.step/16*16;
+            for(int i=first;i<first+16;++i)
+            {
+                int pitch=read(a.notePattern,i,-1);
+                if(a.notePattern.isEmpty() && !a.degreePattern.isEmpty())
+                {
+                    int degree=read(a.degreePattern,i,-1);
+                    if(degree>=0) pitch=juce::jlimit(0,127,a.rootNote+degree-(a.patternSemitones?12:0));
+                }
+                stage.push_back((uint8_t)(pitch<0?128:pitch));
+                stage.push_back((uint8_t)read(a.velocityPattern,i,100));
+                stage.push_back((uint8_t)read(a.chancePattern,i,100));
+                stage.push_back((uint8_t)(read(a.octavePattern,i,0)+10));
+                stage.push_back((uint8_t)read(a.ratchetPattern,i,1));
+                stage.push_back((uint8_t)read(a.kindPattern,i,0));
+            }
+            for(int i=chainEditor.scroll;i<chainEditor.scroll+24;++i)
+                stage.push_back((uint8_t)((sounding[(size_t)i/64]>>(i%64))&1));
+        }
+        stageCall="set_chain";
     }
     else if (reducer.page()==layout.lineCheck)
     {

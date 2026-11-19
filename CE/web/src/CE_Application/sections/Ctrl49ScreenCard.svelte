@@ -40,7 +40,7 @@
   let {onManage = null} = $props();
   const navRows = $derived(controllerPages($hostState));
   const navGroup = $derived($ctrl49Screen.activeGroup ?? (kind==='chooser' ? $ctrl49Screen.chooserGroup : navRows.find(r=>r.id===(kind==='control'?$ctrl49Screen.pageId:kind))?.group ?? (kind==='help' || kind==='browse' ? 3 : 0)));
-  const KIND = { practice:'Practice', chooser:'Page shortcuts', presets: 'Presets', rack: 'Rack', control: 'Controls', performance: 'Clips & Scenes', browse: 'Sound browser',
+  const KIND = { chain:'Chain', practice:'Practice', chooser:'Page shortcuts', presets: 'Presets', rack: 'Rack', control: 'Controls', performance: 'Clips & Scenes', browse: 'Sound browser',
                  layers: 'Layers', soundcheck: 'Soundcheck', discover: 'Discover', cue: 'Cue', changes: 'Changes',
                  meters: 'Mixer', live: 'Live', eq: 'Master EQ', help: 'Help' };
   const stageFooter = { layers: true, changes: true, cue: true, soundcheck: true, discover: true };
@@ -137,6 +137,7 @@
     const box = canvas.getBoundingClientRect();
     const x = ((event.clientX - box.left - canvas.clientLeft) * 480) / canvas.clientWidth;
     const y = ((event.clientY - box.top - canvas.clientTop) * 272) / canvas.clientHeight;
+    if ($ctrl49Screen.call === 'set_chain') return y>=182 && y<247 && x>=4 && x<476 ? Math.floor((x-4)/118)+(y>=214?4:0) : -1;
     if ($ctrl49Screen.call === 'set_feedback') return -1;
     if ($ctrl49Screen.call === 'set_channel') {
       if (x<6 || x>=478 || y<31 || y>=173 || (x-6)%118>=112 || (y-31)%74>=68) return -1;
@@ -351,9 +352,9 @@
   const deskModes = ['Mute','Solo','Listen','Select'];
   const finder = $derived($ctrl49Screen.call === 'set_feedback');
   const finderPads = ['Apply notch','Remove notch','','','','','','Back'];
-  const rowLabel = $derived(finder ? 'Feedback finder controls' : channel ? 'Channel controls' : desk?.mixId ? 'Monitor mix controls' : desk ? 'Desk pads' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
+  const rowLabel = $derived($ctrl49Screen.pageKind === "chain" ? "Pattern steps" : finder ? 'Feedback finder controls' : channel ? 'Channel controls' : desk?.mixId ? 'Monitor mix controls' : desk ? 'Desk pads' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
   const cuePick = $derived($ctrl49Screen.pageKind === 'cue' && readCuePayload($ctrl49Screen.payload).pickedSong !== '');
-  const padIdle = (index) => finder ? !finderPads[index] || (index === 0 && !$hostState.product.daw.feedbackHz) || (index === 1 && !$hostState.product.daw.feedbackNotchHz) : channel ? !channelPads[index] : desk?.mixId ? index !== 7 && !desk.mixNames[index] : desk ? !desk.strips[index] || (desk.strips[index].kind !== 0 && desk.padMode === 3 && desk.bank !== 'Monitor mixes') : stage && !($ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
+  const padIdle = (index) => finder ? !finderPads[index] || (index === 0 && !$hostState.product.daw.feedbackHz) || (index === 1 && !$hostState.product.daw.feedbackNotchHz) : channel ? !channelPads[index] : desk?.mixId ? index !== 7 && !desk.mixNames[index] : desk ? !desk.strips[index] || (desk.strips[index].kind !== 0 && desk.padMode === 3 && desk.bank !== 'Monitor mixes') : stage && !($ctrl49Screen.pageKind === 'chain' || $ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
                                        || (cuePick && index === 0));
   const setlists = $derived(($hostState.licence?.features ?? [])
     .find((f) => f.feature === 'scenesAndSetlists')?.allowed !== false);
@@ -516,6 +517,14 @@
         {/each}
       </div>
 
+      {#if kind==='chain'}
+        <div class="desk-navigation">
+          <button onclick={()=>surfaceInput(29,127)}>Previous module page</button>
+          <button onclick={()=>surfaceInput(31,127)}>Next module page</button>
+          <button onclick={()=>surfaceInput(30,127)}>Previous steps</button>
+          <button onclick={()=>surfaceInput(32,127)}>Next steps</button>
+        </div>
+      {/if}
       {#if desk}
         <div class="desk-navigation">
           <button aria-label="Previous desk bank" onclick={() => surfaceInput(29,127)}>‹</button>

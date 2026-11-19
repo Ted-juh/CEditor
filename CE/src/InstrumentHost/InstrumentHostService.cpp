@@ -1219,6 +1219,18 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     if (cmd == "showSurfaceStagePage")
     {
         if(payload["kind"].toString()=="help") return;
+        if (payload["kind"].toString()=="chain")
+        {
+            const auto partId=payload.getProperty("partId",rack.getPerformance().focusedPartId).toString();
+            auto slotId=payload["slotId"].toString();
+            const auto* part=rack.getPerformance().findPart(partId);
+            if(part && slotId.isEmpty())
+                for(const auto& slot:part->midiChain) if(slot.usesArpEngine()){slotId=slot.slotId;break;}
+            if (!part || std::none_of(part->midiChain.begin(), part->midiChain.end(),
+                    [&](const auto& slot){ return slot.slotId==slotId && slot.usesArpEngine(); })) return;
+            surfaceChainPart=partId;
+            surfaceChainSlot=slotId;
+        }
         requestedSurfaceStagePage = payload.getProperty ("kind", {}).toString();
         requestedSurfacePageId.clear();
         return;

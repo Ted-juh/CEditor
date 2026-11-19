@@ -401,11 +401,11 @@ int MidiInsertRack::moduleActivity (std::array<ModuleActivity, maxSlots>& out) c
     return count;
 }
 
-int MidiInsertRack::arpPatternStep() const noexcept
+int MidiInsertRack::arpPatternStep(const juce::String& slotId) const noexcept
 {
     const juce::SpinLock::ScopedLockType sl (lock);
     for (const auto& module : modules)
-        if (module != nullptr && module->arp != nullptr)
+        if (module != nullptr && module->arp != nullptr && (slotId.isEmpty() || module->slotId==slotId))
             return module->arp->patternStep();
     return -1;
 }
@@ -415,11 +415,11 @@ int MidiInsertRack::arpPatternStep() const noexcept
 namespace ceditor::perf
 {
 
-std::array<std::uint64_t, 2> MidiInsertRack::arpNotes() const noexcept
+std::array<std::uint64_t, 2> MidiInsertRack::arpNotes(const juce::String& slotId) const noexcept
 {
     const juce::SpinLock::ScopedLockType sl (lock);
     for (const auto& module : modules)
-        if (module != nullptr && module->arp != nullptr)
+        if (module != nullptr && module->arp != nullptr && (slotId.isEmpty() || module->slotId==slotId))
             return module->arp->takeNotes();
     return {};
 }

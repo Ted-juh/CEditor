@@ -841,16 +841,16 @@ bool InstrumentRackHost::setPartMidiFx (const juce::String& partId,
     return setPartMidiChain (partId, std::move (chain));
 }
 
-int InstrumentRackHost::arpLiveStep (const juce::String& partId) const
+int InstrumentRackHost::arpLiveStep (const juce::String& partId, const juce::String& slotId) const
 {
     const auto* lp = findLive (partId);
-    return lp != nullptr ? lp->filter->getMidiInserts().arpPatternStep() : -1;
+    return lp != nullptr ? lp->filter->getMidiInserts().arpPatternStep(slotId) : -1;
 }
 
-std::array<std::uint64_t, 2> InstrumentRackHost::arpLiveNotes (const juce::String& partId) const
+std::array<std::uint64_t, 2> InstrumentRackHost::arpLiveNotes (const juce::String& partId, const juce::String& slotId) const
 {
     const auto* lp = findLive (partId);
-    return lp != nullptr ? lp->filter->getMidiInserts().arpNotes() : std::array<std::uint64_t, 2> {};
+    return lp != nullptr ? lp->filter->getMidiInserts().arpNotes(slotId) : std::array<std::uint64_t, 2> {};
 }
 
 bool InstrumentRackHost::triggerChordPad (const juce::String& partId, const juce::String& slotId,

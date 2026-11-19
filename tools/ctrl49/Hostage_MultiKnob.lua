@@ -1747,6 +1747,83 @@ function set_eq(args)
     page_kind = 12
 end
 
+function set_chain(args)
+    set_labels(args)
+    page_kind = 19
+    local i = 0
+    for n = 1, 9 do i = i + get_byte(args,i) + 1 end
+    chain_plot = nil
+    if #args < i + 123 then return end
+    chain_plot = {step=get_byte(args,i), low=get_byte(args,i+1), play=get_byte(args,i+2)-1, rows={}, sounding={}}
+    i=i+3
+    for n=1,16 do
+        chain_plot.rows[n]={pitch=get_byte(args,i), velocity=get_byte(args,i+1), chance=get_byte(args,i+2),
+                          octave=get_byte(args,i+3)-10, hits=get_byte(args,i+4), kind=get_byte(args,i+5)}
+        i=i+6
+    end
+    for n=1,24 do chain_plot.sounding[n]=get_byte(args,i+n-1) end
+end
+
+function draw_chain_module()
+    title_bar(title,"")
+    local data=chain_plot
+    if not data then return end
+    local isnotes=title:find("NOTES",1,true)
+    local lane=title:find("VELOCITY",1,true) or title:find("OCTAVE",1,true)
+               or title:find("CHANCE",1,true) or title:find("STEPS",1,true)
+    local count=lane and 8 or 16
+    local base=lane and math.floor(data.step%16/8)*8 or 0
+    local left=isnotes and 38 or 6
+    local width=math.floor((476-left)/count)
+    if isnotes then
+        for i=0,23 do
+            local pitch=data.low+i
+            local pc=pitch%12
+            local black=pc==1 or pc==3 or pc==6 or pc==8 or pc==10
+            local y=34+(23-i)*5
+            draw_rect(4,y,black and 20 or 29,4,data.sounding[i+1]==1 and ORANGE or black and GREY or WHITE)
+            if pc==0 then draw_rect(left,y+4,435,1,DARK) end
+        end
+    end
+    for n=1,count do
+        local row=data.rows[base+n]
+        local x=left+(n-1)*width
+        local at=math.floor(data.step/16)*16+base+n-1
+        if not isnotes then draw_rect(x,34,width-2,119,ROW) end
+        if isnotes then
+            if row.pitch<128 and row.velocity>0 then
+                local offset=math.max(0,math.min(23,row.pitch-data.low))
+                local outside=row.pitch<data.low or row.pitch>data.low+23
+                draw_rect(x+2,34+(23-offset)*5,width-4,4,outside and GREY or ORANGE)
+            end
+        else
+            local fraction=row.velocity/127
+            if title:find("CHANCE",1,true) then fraction=row.chance/100 end
+            if title:find("OCTAVE",1,true) then fraction=(row.octave+10)/20 end
+            local height=math.floor(95*fraction)
+            local colour=row.kind==1 and ORANGE or row.kind==2 and WHITE or READY
+            for hit=1,row.hits do
+                local w=math.floor((width-4)/row.hits)
+                if height>0 then draw_rect(x+2+(hit-1)*w,149-height,math.max(1,w-1),height,colour) end
+            end
+            if row.kind==3 then draw_rect(x,95,width,3,WHITE) end
+        end
+        if at==data.step then outline(x,33,width-1,122,ORANGE) end
+        if at==data.play then draw_rect(x,156,width-1,3,READY) end
+        say(SMALL,tostring(at+1),GREY,x,161,width,16)
+    end
+    for n=1,8 do
+        local split=labels[n]:find("|",1,true)
+        if split then
+            local x=4+(n-1)%4*118
+            local y=n<=4 and 182 or 214
+            say(SMALL,labels[n]:sub(1,split-1),GREY,x,y,112,15)
+            say(SMALL,labels[n]:sub(split+1),WHITE,x,y+14,112,17)
+        end
+    end
+    say(SMALL,"LEFT/RIGHT: PAGE    UP/DOWN: STEP BANK",GREY,8,250,460,18)
+end
+
 function set_help(args)
     set_labels(args)
     page_kind = 13
@@ -1836,6 +1913,7 @@ function draw(args)
     if page_kind == 16 then draw_linecheck(); return end
     if page_kind == 15 then draw_practice(); return end
     if page_kind == 14 then draw_graphic_eq(); return end
+    if page_kind == 19 then draw_chain_module(); return end
     if page_kind == 12 then draw_eq(); return end
     if page_kind == 13 then draw_help(); return end
     if page_kind == 10 or page_kind == 11 then draw_rack() return end

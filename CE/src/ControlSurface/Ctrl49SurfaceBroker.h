@@ -3,6 +3,7 @@
 #include <array>
 
 #include "Ctrl49Reducer.h"
+#include "Ctrl49ChainEditor.h"
 #include "Ctrl49Session.h"
 #include "InstrumentHost/InstrumentHostService.h"
 
@@ -147,7 +148,7 @@ public:
         int live = -1;
         int layers = -1;
         int meters = -1;
-        int practice = -1, lineCheck = -1;
+        int practice = -1, lineCheck = -1, chain = -1;
         int soundcheck = -1;
         int discover = -1;
         int changes = -1;
@@ -267,6 +268,9 @@ private:
     int& visibleDeskBank() { return deskMix.isEmpty() ? deskBankIndex : mixBankIndex; }
     void chooseMonitorMix (const juce::String& id);
     int channelEncoder = 0;
+    ChainEditor chainEditor;
+    const perf::MidiSlot* chainModule() const;
+    void editChain (int encoder, int delta, int pad = -1);
     bool handleDeskChannel (const Ctrl49Action& action);
     void stepDeskBank (int delta);
     int deskBankIndex = 0, deskPadMode = 0;

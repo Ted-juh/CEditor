@@ -689,6 +689,8 @@ public:
     /** A stage page that was just switched on ("cueOnSurface" and the rest) asks to be shown,
         once: "cue", "live", "layers", "meters", "soundcheck", "discover" or "changes". Whoever
         switches a page on wants to see it. Empty when nothing is waiting. */
+    std::pair<juce::String,juce::String> requestedChainModule() const { return {surfaceChainPart,surfaceChainSlot}; }
+
     juce::String consumeSurfaceStagePageRequest()
     {
         return std::exchange (requestedSurfaceStagePage, {});
@@ -2042,7 +2044,7 @@ private:
     juce::String currentSurfacePageId;
     juce::String requestedSurfacePageId;
     bool requestedSurfacePageForSong = false;
-    juce::String requestedSurfaceStagePage;
+    juce::String requestedSurfaceStagePage, surfaceChainPart, surfaceChainSlot;
     std::vector<std::vector<std::uint8_t>> virtualSurfaceInput;
     // Each part's loaded preset as last seen, so a change can show that preset's page.
     struct H2pGroups { juce::String fingerprint, bank; std::vector<juce::StringArray> categories; };

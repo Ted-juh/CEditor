@@ -408,3 +408,16 @@ test('Line check shows the physical connection, clip status and main output conf
     for (const label of labels) assert.ok(text.includes(label),label);
   } finally {p.close();}
 });
+
+test('Chain NOTES draws the selected pitch, the sounding key and all eight editing controls',async()=>{
+  const p=await page();
+  try {
+    const labels=['Step|2','Note|124','Scroll|104','Follow|key','Swing|0%','Feel|straight','Length|16','Scale lock|Off'];
+    const header=rackLabelPayload('SEQ NOTES',labels.map(label=>({label,assigned:true,resolved:true})));
+    const rows=Array.from({length:16},()=>[124,100,100,10,1,0]).flat();
+    p.call('set_chain',[...header,1,104,2,...rows,...Array.from({length:24},(_,i)=>+(i===20))]);
+    const drawn=p.draw();
+    for(const word of ['SEQ NOTES','124','Scale lock']) assert.ok(drawn.some(d=>d.text===word),word);
+    assert.ok(drawn.some(d=>d.kind==='rect' && d.x===4 && d.y===49 && d.h===4),'sounding side keyboard key');
+  } finally {p.close();}
+});

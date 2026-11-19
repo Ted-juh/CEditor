@@ -364,7 +364,7 @@ export function emptySurfaceScreen() {
 
 // A stage page is one call with one payload instead of a knob page's set_labels + set_values.
 // Only these two: the name is a function the page runs, so nothing else is let through.
-export const SURFACE_STAGE_CALLS = { feedback:'set_feedback', channel:'set_channel', lineCheck:'set_linecheck', practice:'set_practice', graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
+export const SURFACE_STAGE_CALLS = { chain:"set_chain", feedback:'set_feedback', channel:'set_channel', lineCheck:'set_linecheck', practice:'set_practice', graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
                                      changes: 'set_changes', meters: 'set_meters', live: 'set_live' };
 
 export function normalizeSurfaceScreen(payload) {
@@ -380,7 +380,7 @@ export function normalizeSurfaceScreen(payload) {
     pageCount: count,
     chooserGroup: Number(payload?.chooserGroup ?? -1),
     activeGroup: payload?.activeGroup,
-    pageKind: ['lineCheck','practice','chooser','help','eq','presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
+    pageKind: ['chain','lineCheck','practice','chooser','help','eq','presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
       .includes(payload?.pageKind)
       ? payload.pageKind : 'control',
     pageId: String(payload?.pageId ?? ''),
@@ -399,7 +399,7 @@ export const hostSurfaceScreen = writable(emptySurfaceScreen());
 export const renameShortcutBank = (bankIndex,partId,name) => send({cmd:"setControllerNavigation",bankIndex,partId,name});
 export const setControllerNavigation = rows => send({cmd: 'setControllerNavigation', rows});
 export const setMasterEq = fields => send({ cmd: 'setMasterEq', ...fields });
-export const showSurfaceStagePage = (kind) => send({ cmd: 'showSurfaceStagePage', kind });
+export const showSurfaceStagePage = (kind, target = {}) => send({ ...target, cmd: 'showSurfaceStagePage', kind });
 export const showControlPage = (pageId) => send({ cmd: 'showControlPage', pageId });
 
 /** Ties a page to the preset `partId` has loaded now, so loading that preset shows it; with no

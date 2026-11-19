@@ -5200,6 +5200,22 @@ void testCtrl49GraphicEQ()
     key(8,100); key(8,0); key(11,1);
     check (near(input.pan,.02f) && near(input.inputTrimDb,1),"Back to desk restores the pan encoder");
 
+    const auto partId=desk.parts[0].partId;
+    h.cmd("addMidiSlot",{{"type","sequencer"},{"partId",partId}});
+    const auto slotId=desk.findPart(partId)->midiChain.getLast().slotId;
+    h.cmd("showSurfaceStagePage",{{"kind","chain"},{"partId",partId},{"slotId",slotId}});
+    tick();
+    check(broker.currentPage()==broker.pages().chain,"Chain targets the selected sequencer");
+    keyboard.feed(0xb0,31,127); tick();
+    keyboard.feed(0xb0,11,1); tick();
+    keyboard.feed(0xb0,12,2); tick();
+    check(desk.findPart(partId)->midiChain.getLast().arp.notePattern==juce::Array<int>{60,64,64,67},
+          "NOTES selects the second step and changes only its stored pitch");
+    keyboard.feed(0xb0,29,127); tick();
+    keyboard.feed(0xb0,16,1); tick();
+    check(desk.findPart(partId)->midiChain.getLast().arp.tiePattern[1]==1,
+          "SEQ encoder six changes the selected step tie");
+
 }
 
 void testCtrl49GroupNavigation()
