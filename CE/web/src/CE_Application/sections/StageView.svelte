@@ -36,6 +36,7 @@
   let performance = $derived($hostState.performance);
   let transport = $derived(performance.transport);
   let setlist = $derived(stageSetlistContext(performance));
+  const keyOffset = $derived((performance.setlist.transpose ?? 0) + (setlist.current?.transpose ?? 0));
   let surface = $derived(stageSurfaceModel($hostState.rack, performance, $hostSurface));
   let surfacePageId = $derived(surface.type === 'controls' ? ($hostState.rack.pages[surface.pageIndex]?.pageId ?? '') : '');
   let controller = $derived(stageControllerContext($hostSurfaceLayout, $hostAudioDevices, $hostSurface, $hostState.audio.enabled));
@@ -292,6 +293,7 @@
           <i class:on={transport.playing && transport.beat === i + 1} class:one={i === 0}></i>
         {/each}
       </span>
+      {#if keyOffset}<span class="clock-src" title="Set and song transpose">Transpose {keyOffset > 0 ? '+' : ''}{keyOffset} st</span>{/if}
       <span class="clock-src" class:warn={transport.clockLost}>
         {transport.externalClock ? (transport.clockLost ? 'NO CLOCK' : 'EXT CLOCK') : 'INTERNAL'}</span>
     </div>

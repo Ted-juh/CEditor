@@ -48,6 +48,12 @@ try {
   await page.getByTestId('song-row').first().click();
   await page.getByTestId('setlist-song-name').fill('Glass Harbour');
   await page.getByTestId('setlist-song-name').press('Tab');
+  await page.getByRole('spinbutton',{name:'Set transpose in semitones'}).press('ArrowDown');
+  await page.getByRole('spinbutton',{name:'Song transpose in semitones'}).press('ArrowUp');
+  const transposed=(await perf()).setlist;
+  assert.equal(transposed.transpose,-1);
+  assert.equal(transposed.items[0].transpose,1);
+  assert.equal(transposed.items[1].transpose ?? 0,0);
   const songId = (await perf()).setlist.items[0].itemId;
   assert.equal((await perf()).setlist.items[0].name, 'Glass Harbour');
 

@@ -245,6 +245,10 @@
                         testid="setlist-tempo" format={(v) => (v > 0 ? `${Math.round(v * 10) / 10}` : 'keep')}
                         onchange={(tempo) => setSetlistItem(song.itemId, { tempo })} />
           </div>
+          <div class="field" title="Added to the set transpose when this song plays">Song transpose
+            <ScrubValue value={song.transpose ?? 0} min={-24} max={24} step={1} fineStep={1}
+              label="Song transpose in semitones" onchange={(transpose) => setSetlistItem(song.itemId,{transpose})} />
+          </div>
           <div class="field" title="How long the song should take on stage. The stage's timers count toward it.">Length
             <ScrubValue value={song.plannedSeconds} min={0} max={3600} step={15} fineStep={1}
                         label={`Planned length for ${song.name}`} testid="setlist-length"
@@ -394,6 +398,10 @@
         <button type="button" class="ghost" title="Check saved rig references without loading plug-ins or sending MIDI"
                 onclick={() => checkSetlistSoundcheck()}>Check setlist</button>
         <button type="button" class="ghost" onclick={onShowMixer}>Mixer</button>
+        <span class="field inline" title="Transpose all instrument parts. Backing files retain their original key.">Set transpose
+          <ScrubValue value={performance.setlist.transpose ?? 0} min={-24} max={24} step={1} fineStep={1}
+            label="Set transpose in semitones" onchange={(transpose) => setSetlistOptions({transpose})} />
+        </span>
         <span class="field inline" title="Warm upcoming full-rack captures before they are needed">Preload
           <Segmented options={[{ value: 0, label: 'Off' }, { value: 1, label: 'Next song' }, { value: 2, label: 'Next 2' }]}
                      value={performance.setlist.preloadAhead} label="Preload ahead" testid="setlist-preload"

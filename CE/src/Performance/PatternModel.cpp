@@ -1756,6 +1756,7 @@ juce::var setlistToVar (const Setlist& setlist)
         i->setProperty ("tempo",   item.tempo);
         i->setProperty ("midiCues", midiCuesToVar (item.midiCues));
         i->setProperty ("oscCues", oscCuesToVar (item.oscCues));
+        i->setProperty ("transpose", item.transpose);
         i->setProperty ("plannedSeconds", item.plannedSeconds);
         i->setProperty ("backing", backingStemsToVar (item.backing));
         i->setProperty ("sections", arrangementToVar (item.sections));
@@ -1765,6 +1766,7 @@ juce::var setlistToVar (const Setlist& setlist)
     auto* s = new juce::DynamicObject();
     s->setProperty ("items",        itemVars);
     s->setProperty ("currentIndex", setlist.currentIndex);
+    s->setProperty ("transpose",setlist.transpose);
     s->setProperty ("preloadAhead", setlist.preloadAhead);
     return juce::var (s);
 }
@@ -1793,6 +1795,7 @@ bool setlistFromVar (const juce::var& stored, Setlist& out)
             item.tempo   = juce::jlimit (0.0, 300.0, (double) i.getProperty ("tempo", 0.0));
             if (i.hasProperty ("oscCues") && ! readOscCues (i["oscCues"], item.oscCues)) return false;
             if (i.hasProperty ("midiCues") && ! readMidiCues (i["midiCues"], item.midiCues)) return false;
+            item.transpose = juce::jlimit(-24,24,(int)i.getProperty("transpose",0));
             item.plannedSeconds = juce::jlimit (0, 3600, (int) i.getProperty ("plannedSeconds", 0));
             if (i.hasProperty ("backing") && ! readBackingStems (i["backing"], item.backing)) return false;
             if (! arrangementFromVar (i.getProperty ("sections", {}), item.sections))
@@ -1802,6 +1805,7 @@ bool setlistFromVar (const juce::var& stored, Setlist& out)
 
     out.currentIndex = juce::jlimit (-1, out.items.size() - 1,
                                      (int) stored.getProperty ("currentIndex", -1));
+    out.transpose = juce::jlimit(-24,24,(int)stored.getProperty("transpose",0));
     out.preloadAhead = juce::jlimit (0, 2, (int) stored.getProperty ("preloadAhead", 1));
     return true;
 }

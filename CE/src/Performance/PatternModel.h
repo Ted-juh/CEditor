@@ -426,6 +426,7 @@ struct SetlistItem
     juce::Array<BackingStem> backing;
     juce::Array<ShowMidiCue> midiCues;
     juce::Array<ShowOscCue> oscCues;
+    int transpose = 0;
 };
 
 struct Setlist
@@ -433,6 +434,11 @@ struct Setlist
     juce::Array<SetlistItem> items;
     int currentIndex = -1;          // -1 = nothing recalled yet
     int preloadAhead = 1;            // 0=off, 1=next song, 2=next two songs
+    int transpose = 0;
+    int playingTranspose() const
+    {
+        return transpose + (juce::isPositiveAndBelow(currentIndex,items.size()) ? items.getReference(currentIndex).transpose : 0);
+    }
 };
 
 /** Per-part arpeggiator settings (§18.8.5). The arp is a mode over the shared engine, not a

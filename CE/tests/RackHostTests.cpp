@@ -1019,6 +1019,45 @@ void testSoundcheckMeter()
     check (near ((float) reading.seconds, 64.0f / 48000.0f, 0.000001f), "duration counts frames, not stereo samples");
 }
 
+void testShowTranspose()
+{
+    using namespace ceditor;
+    perf::Setlist set;
+    set.transpose=-3;
+    perf::SetlistItem song;
+    song.itemId="first";
+    song.transpose=5;
+    set.items.add(song);
+    check (set.playingTranspose()==-3, "set transpose applies before recalling a song");
+    set.currentIndex=0;
+    perf::Setlist restored;
+    check (perf::setlistFromVar(perf::setlistToVar(set),restored) && restored.playingTranspose()==2,
+           "song and show transpose survive save and add at recall");
+    host::PartMidiFilterProcessor filter;
+    filter.prepareToPlay(48000,64);
+    host::PartMidiRules rules;
+    rules.transpose=12;
+    rules.keyLow=60;
+    rules.keyHigh=60;
+    filter.getCore().setRules(rules);
+    filter.setShowTranspose(restored.playingTranspose());
+    juce::AudioBuffer<float> audio(2,64);
+    juce::MidiBuffer midi;
+    const auto play=[&] (juce::MidiMessage message)
+    {
+        midi.clear();
+        midi.addEvent(message,3);
+        filter.processBlock(audio,midi);
+        for (const auto event : midi)
+            if (event.getMessage().isNoteOnOrOff()) return event.getMessage().getNoteNumber();
+        return -1;
+    };
+    check (play(juce::MidiMessage::noteOn(1,60,(juce::uint8)100))==74,"show key adds to the part key after zone selection");
+    filter.setShowTranspose(-3);
+    check (play(juce::MidiMessage::noteOff(1,60))==74,"changing the show key releases the pitch already sounding");
+    check (play(juce::MidiMessage::noteOn(1,60,(juce::uint8)100))==69,"the next attack uses the new key");
+}
+
 void testPanicReachesMidiInserts()
 {
     std::cout << "\npanic reaches MIDI inserts" << std::endl;
@@ -1408,6 +1447,7 @@ int main()
     testLayerVoiceAllocationAndCrossfade();
     testStereoMeters();
     testSoundcheckMeter();
+    testShowTranspose();
     testPanicReachesMidiInserts();
 
     std::cout << (failures == 0 ? "\nALL PASSED" : "\nFAILURES: " + std::to_string (failures)) << std::endl;

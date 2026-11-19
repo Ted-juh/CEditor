@@ -1986,7 +1986,7 @@ bool InstrumentRackHost::removePart (const juce::String& partId)
 
     // The destinations are being destroyed, so forget rather than panic — and remove the
     // instrument first so a callback between rebuilds cannot route into a half-gone chain.
-    lp->filter->getCore().requestClear();
+    lp->filter->clearNoteTracking();
 
     if (lp->instrumentNode != nullptr)
     {
@@ -2175,7 +2175,7 @@ bool InstrumentRackHost::commitLoad (const juce::String& partId, int generation,
 
     // Replacement: the old destination is going away, so its tracked notes are forgotten,
     // not forwarded — the incoming instrument never played them.
-    lp->filter->getCore().requestClear();
+    lp->filter->clearNoteTracking();
 
     if (lp->instrumentNode != nullptr)
     {
@@ -2207,7 +2207,7 @@ bool InstrumentRackHost::unloadInstrument (const juce::String& partId)
         return false;
 
     refreshStateBlob (*part);   // reloading the same class later resumes where it left off
-    lp->filter->getCore().requestClear();
+    lp->filter->clearNoteTracking();
     notifyInstrumentWillBeRemoved (partId, *lp);
     graph.removeNode (lp->instrumentNode->nodeID);
     lp->instrumentNode = nullptr;
@@ -2929,8 +2929,15 @@ void InstrumentRackHost::rewireAudio()
     graph.rebuild();
 }
 
+void InstrumentRackHost::refreshShowTranspose()
+{
+    for (auto& entry : live)
+        entry.second.filter->setShowTranspose (model.setlist.playingTranspose());
+}
+
 void InstrumentRackHost::applyPartToLive (const RackPart& part, LivePart& lp)
 {
+    lp.filter->setShowTranspose (model.setlist.playingTranspose());
     lp.filter->getCore().setRules (part.midi);
     lp.filter->setPartInputChannel (part.midi.channel);
     lp.filter->setPartEnabled (part.enabled);

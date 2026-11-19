@@ -14781,7 +14781,8 @@ void testMidiBackingRoutes()
     row->setProperty ("start",0.02);
     row->setProperty ("end",0.04);
     row->setProperty ("loop",true);
-    h.cmd ("setSetlistItem", {{"itemId",song.itemId},{"backing",rows}});
+    h.cmd ("setSetlistOptions", {{"transpose",-3}});
+    h.cmd ("setSetlistItem", {{"itemId",song.itemId},{"transpose",5},{"backing",rows}});
     file.deleteFile();
     h.service->prepareRuntime (48000,256);
     h.cmd ("setlistGo", {{"index",0}});
@@ -14800,6 +14801,7 @@ void testMidiBackingRoutes()
         return std::count_if (messages.begin(),messages.end(),[=] (const auto& msg)
             { return (attack ? msg.isNoteOn() : msg.isNoteOff()) && msg.getNoteNumber() == pitch; });
     };
+    check (rack.getPerformance().setlist.playingTranspose()==2,"recall combines the saved set and song keys");
     check (countNotes (synth->received,60,true) == 3 && countNotes (synth->received,72,true) == 0
              && countNotes (hardware,72,true) == 3 && countNotes (hardware,60,true) == 0,
            "trimmed MIDI loops replay their held notes to separate plug-in and hardware destinations");

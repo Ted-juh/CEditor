@@ -47,6 +47,13 @@ class PartMidiFilterProcessor final : public juce::AudioProcessor
 public:
     PartMidiFilterProcessor() = default;
 
+    void setShowTranspose (int semitones)
+    {
+        PartMidiRules rules;
+        rules.transpose = semitones;
+        showPitch.setRules(rules);
+    }
+    void clearNoteTracking() { core.requestClear(); showPitch.requestClear(); }
     perf::MidiBackingPlayer backing;
     PartMidiFilterCore& getCore()                             { return core; }
     perf::MidiInsertRack& getMidiInserts()                    { return inserts; }
@@ -109,6 +116,7 @@ public:
     {
         backingRate = rate;
         const auto size = (size_t) juce::jmax (256, maximumExpectedSamplesPerBlock * 4);
+        pitched.ensureSize (size);
         scratch.ensureSize (size);
         merged.ensureSize (size);
         afterFx.ensureSize (size);
@@ -178,14 +186,16 @@ public:
         merged.clear();
         // A reconfiguration panic belongs to the state before this block. Emit its releases
         // before new notes at the same sample so the first note after a layer edit survives.
-        merged.addEvents (panicEvents, 0, -1, 0);
+        scratch.clear();
+        scratch.addEvents (panicEvents,0,-1,0);
+        scratch.addEvents (afterFx,0,-1,0);
+        if (engine != nullptr && partIndex >= 0)
+            scratch.addEvents (engine->postFxStagingFor (partIndex),0,-1,0);
+        if (panic) showPitch.requestPanic();
+        showPitch.process (scratch,pitched);
         merged.addEvents (articulationActions, 0, -1, 0);
         merged.addEvents (stagingActions, 0, -1, 0);
-        merged.addEvents (afterFx, 0, -1, 0);
-        // A frozen clip already contains this chain's rendered result. It joins here — after
-        // the inserts, before the instrument/hardware sender — so it sounds exactly once.
-        if (engine != nullptr && partIndex >= 0)
-            merged.addEvents (engine->postFxStagingFor (partIndex), 0, -1, 0);
+        merged.addEvents (pitched,0,-1,0);
         backing.render (merged, block, numSamples, backingRate, panic, core.isEnabled());
         midi.swapWith (merged);
     }
@@ -207,7 +217,8 @@ public:
 
 private:
     double backingRate = 44100;
-    PartMidiFilterCore core;
+    PartMidiFilterCore core, showPitch;
+    juce::MidiBuffer pitched;
     perf::ArticulationManagerEngine articulations;
     perf::MidiInsertRack inserts;
     perf::PerformanceEngine* engine = nullptr;

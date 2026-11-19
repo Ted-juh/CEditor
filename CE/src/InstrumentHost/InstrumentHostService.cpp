@@ -6670,9 +6670,11 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         if (! requireFeature (licensing::Feature::scenesAndSetlists))
             return;
         auto& setlist = const_cast<Performance&> (rack.getPerformance()).setlist;
+        if (payload.hasProperty("transpose")) setlist.transpose = juce::jlimit(-24,24,(int)payload["transpose"]);
         if (const auto* fields = payload.getDynamicObject();
             fields != nullptr && fields->hasProperty ("preloadAhead"))
             setlist.preloadAhead = juce::jlimit (0, 2, (int) payload["preloadAhead"]);
+        rack.refreshShowTranspose();
         savePerformance();
         refreshSetlistPreloads();
         emitState();
@@ -6730,6 +6732,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             { emitError ("Check the backing files and their start and end times."); return; }
             if (const auto error = updateShowCues (payload, item); error.isNotEmpty())
             { emitError (error); return; }
+            if (fields->hasProperty ("transpose")) item.transpose = juce::jlimit(-24,24,(int)payload["transpose"]);
             if (fields->hasProperty ("name"))    item.name = payload["name"].toString();
             if (fields->hasProperty ("backing"))
             {
@@ -6745,6 +6748,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                 item.plannedSeconds = juce::jlimit (0, 3600, (int) payload["plannedSeconds"]);
         }
 
+        rack.refreshShowTranspose();
         savePerformance();
         refreshSetlistPreloads();
         emitState();
@@ -20200,6 +20204,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
             if (item.sceneId.isNotEmpty() && ! launchScene (item.sceneId))
             {
                 const_cast<Performance&> (rack.getPerformance()).setlist.currentIndex = previous;
+                rack.refreshShowTranspose();
                 return false;
             }
             if (item.pageId.isNotEmpty())
@@ -20249,6 +20254,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
         }
     }
 
+    rack.refreshShowTranspose();
     // Whatever page is now waiting for the surface, the song's own or its scene's, a song asked
     // for it: the CUE page stays up over that (surfacePageRequestIsForSong).
     requestedSurfacePageForSong = requestedSurfacePageId.isNotEmpty();
@@ -25770,6 +25776,7 @@ juce::var InstrumentHostService::performancePayload() const
                                          && item.sceneId.isNotEmpty() && scene == nullptr);
         i->setProperty ("notes",     item.notes);
         i->setProperty ("tempo",     item.tempo);
+        i->setProperty ("transpose",item.transpose);
         i->setProperty ("plannedSeconds", item.plannedSeconds);
         i->setProperty ("midiCues", perf::midiCuesToVar (item.midiCues));
         i->setProperty ("backing", perf::backingStemsToVar (item.backing));
@@ -25796,6 +25803,7 @@ juce::var InstrumentHostService::performancePayload() const
     auto* setlistObj = new juce::DynamicObject();
     setlistObj->setProperty ("items",        setlistItems);
     setlistObj->setProperty ("currentIndex", performance.setlist.currentIndex);
+    setlistObj->setProperty ("transpose",performance.setlist.transpose);
     setlistObj->setProperty ("preloadAhead", performance.setlist.preloadAhead);
     setlistObj->setProperty ("startedAtMs",     (double) setlistStartedAtMs);
     setlistObj->setProperty ("songStartedAtMs", (double) setlistSongStartedAtMs);

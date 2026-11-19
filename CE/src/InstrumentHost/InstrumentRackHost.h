@@ -92,6 +92,7 @@ public:
     }
     void setListenPair (int pair);
     bool listenTo (const juce::String& strip);
+    void refreshShowTranspose();
     void stopFeedbackCapture();
     FeedbackTap* feedbackTap (const juce::String& target) const;
     bool setFeedbackNotch (const juce::String& target,int hz);

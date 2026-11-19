@@ -4182,6 +4182,7 @@ export function normalizePerformance(payload) {
         midiCues: Array.isArray(i?.midiCues) ? i.midiCues : [],
         backing: Array.isArray(i?.backing) ? i.backing : [],
         oscCues: Array.isArray(i?.oscCues) ? i.oscCues : [],
+        transpose: clampNumber(i?.transpose,-24,24,0),
         plannedSeconds: Math.max(0, Math.min(3600, Math.round(Number(i?.plannedSeconds ?? 0)) || 0)),
         // The song's own structure: sections, each a scene held for a number of bars.
         sections: (Array.isArray(i?.sections) ? i.sections : []).map(normalizeSection),
@@ -4191,6 +4192,7 @@ export function normalizePerformance(payload) {
       // The stage's clocks, wall-clock ms: when the set began, and when the song on stage did.
       startedAtMs: Math.max(0, Number(setlist.startedAtMs ?? 0) || 0),
       songStartedAtMs: Math.max(0, Number(setlist.songStartedAtMs ?? 0) || 0),
+      transpose: clampNumber(setlist.transpose,-24,24,0),
       preloadAhead: Math.max(0, Math.min(2, Number(setlist.preloadAhead ?? 1))),
       loadingIndex: Number(setlist.loadingIndex ?? -1),
       preloads: (Array.isArray(setlist.preloads) ? setlist.preloads : []).map((preload) => ({
@@ -8481,6 +8483,7 @@ function applyMockEdit(state, payload) {
     return next;
   }
   if (cmd === 'setSetlistOptions') {
+    if (payload.transpose !== undefined) perf.setlist.transpose = clampNumber(payload.transpose,-24,24,0);
     if (payload.preloadAhead !== undefined)
       perf.setlist.preloadAhead = Math.max(0, Math.min(2, Number(payload.preloadAhead ?? 0)));
     return next;
@@ -8503,6 +8506,7 @@ function applyMockEdit(state, payload) {
       const item = perf.setlist.items[index];
       for (const key of ['name', 'notes', 'rackRecordId', 'pageId'])
         if (payload[key] !== undefined) item[key] = String(payload[key]);
+      if (payload.transpose !== undefined) item.transpose = clampNumber(payload.transpose,-24,24,0);
       if (payload.tempo !== undefined) item.tempo = Number(payload.tempo);
       if (Array.isArray(payload.midiCues)) item.midiCues = payload.midiCues;
       if (Array.isArray(payload.backing)) item.backing = payload.backing;
