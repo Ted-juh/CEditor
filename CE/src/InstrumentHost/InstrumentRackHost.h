@@ -234,6 +234,7 @@ public:
         release so no old allocation can remain held under the new rules. */
     void refreshLayerRouting();
     /** Updates every macro-sourced layer without rebuilding the configuration. */
+    LayerRouter::PlayedNote lastLayerNote() const { return layerRouter.lastPlayed(); }
     void setLayerMacroValue (const juce::String& macroId, float value);
     /** Hands the part's sender its device sink — empty disconnects. */
     bool setHardwareMidiSink (const juce::String& partId, MidiSendProcessor::Sink sink);

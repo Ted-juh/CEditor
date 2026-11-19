@@ -1564,6 +1564,8 @@ private:
     void openHardwarePanel (const juce::String& partId);
     void closeHardwarePanel();
     void pollHardwarePanel();
+    unsigned shownLayerNote = 0;
+    void publishLayerNote();
     juce::String openedPanelPart, openedPanelOutput, panelInput;
     std::mutex panelMidiLock;
     std::vector<juce::MidiMessage> panelMidi;

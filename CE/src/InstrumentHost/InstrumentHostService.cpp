@@ -265,7 +265,7 @@ namespace
             "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "createTouchedPage", "addControlPage", "removeControlPage",
             "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
             "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
-            "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
+            "movePartLayerGroup", "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
             "setLayerMember", "finishRangeCapture", "finishMacroLearn", "addMacro", "removeMacro", "renameMacro", "addMacroTarget",
             "removeMacroTarget", "setMacroTargetOptions", "addModulationRoute", "setModulationRoute", "removeModulationRoute",
             "clearModulationRoutes", "addMidiLfo", "setMidiLfo", "removeMidiLfo", "addMidiLfoOutput",
@@ -3574,7 +3574,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
-    if (cmd == "addLayerGroup" || cmd == "removeLayerGroup" || cmd == "setLayerGroup"
+    if (cmd == "movePartLayerGroup" || cmd == "addLayerGroup" || cmd == "removeLayerGroup" || cmd == "setLayerGroup"
         || cmd == "addLayerMember" || cmd == "removeLayerMember" || cmd == "setLayerMember")
     {
         auto& performance = const_cast<Performance&> (rack.getPerformance());
@@ -3604,7 +3604,40 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                    && ! partClaimed (partId, exceptGroupId);
         };
 
-        if (cmd == "addLayerGroup")
+        if (cmd == "movePartLayerGroup")
+        {
+            const auto partId = payload["partId"].toString();
+            const auto* part = performance.findPart (partId);
+            if (!part || part->liveInput || part->midiSourcePartId.isNotEmpty()) return;
+            auto* destination = findGroup (groupId);
+            if (groupId.isNotEmpty() && !destination) return;
+            int sourceIndex = -1, memberIndex = -1;
+            for (int g = 0; g < performance.layerGroups.size(); ++g)
+            {
+                auto& source = performance.layerGroups.getReference (g);
+                for (int m = 0; m < source.members.size(); ++m)
+                    if (source.members.getReference (m).partId == partId)
+                    {
+                        if (&source == destination) return;
+                        sourceIndex = g;
+                        memberIndex = m;
+                    }
+            }
+            if (!destination && sourceIndex < 0) return;
+            if (destination && destination->members.size() >= LayerRouter::maxMembers)
+            {
+                emitError ("The selected layer group is full.");
+                return;
+            }
+            if (destination) destination->members.add ({ partId, 0.0f, 1.0f, 0.0f });
+            if (sourceIndex >= 0)
+            {
+                auto& members = performance.layerGroups.getReference (sourceIndex).members;
+                members.remove (memberIndex);
+                if (members.size() < 2) performance.layerGroups.remove (sourceIndex);
+            }
+        }
+        else if (cmd == "addLayerGroup")
         {
             if (performance.layerGroups.size() >= LayerRouter::maxGroups)
             {
@@ -3635,6 +3668,21 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             {
                 emitError ("A layer group needs two available keyboard parts.");
                 return;
+            }
+            const auto method=payload["method"].toString();
+            if (method.isNotEmpty())
+            {
+                if (group.members.size()!=2 || !juce::StringArray{"velocity","key","controller","turns"}.contains(method))
+                { emitError ("Choose two available parts and a layer method."); return; }
+                if(method=="turns") group.allocation="roundRobin";
+                else
+                {
+                    group.source=method=="controller" ? "cc" : method;
+                    group.controller=1;
+                    group.members.getReference(0).maximum=.5f;
+                    group.members.getReference(1).minimum=.5f;
+                    for(auto& member:group.members) member.crossfade=.06f;
+                }
             }
             performance.layerGroups.add (std::move (group));
         }
@@ -11898,6 +11946,30 @@ void InstrumentHostService::writeHardwareControl (const juce::String& partId, co
     part->profileControlValues.getDynamicObject()->setProperty(id,value);
     profile.writes.push_back({std::move(result.transaction)});
     tickHardwareWrites();
+}
+
+void InstrumentHostService::publishLayerNote()
+{
+    if (!options.emit) return;
+    const auto note=rack.lastLayerNote();
+    if (note.serial==shownLayerNote) return;
+    shownLayerNote=note.serial;
+    juce::var event (new juce::DynamicObject());
+    event.getDynamicObject()->setProperty("note",note.key);
+    event.getDynamicObject()->setProperty("velocity",note.velocity);
+    event.getDynamicObject()->setProperty("channel",note.channel);
+    juce::var routes (new juce::DynamicObject());
+    const auto& parts=rack.getPerformance().parts;
+    for(int i=0;i<juce::jmin(parts.size(),LayerRouter::maxParts);++i)
+    {
+        const auto& part=parts.getReference(i);
+        juce::var route (new juce::DynamicObject());
+        route.getDynamicObject()->setProperty("velocity",note.velocityByPart[(size_t)i]);
+        route.getDynamicObject()->setProperty("percent",note.percentByPart[(size_t)i]);
+        routes.getDynamicObject()->setProperty(part.partId,route);
+    }
+    event.getDynamicObject()->setProperty("routes",routes);
+    options.emit("instrumentHostLayerNote",event);
 }
 
 void InstrumentHostService::tickHardwareWrites()
@@ -22101,6 +22173,7 @@ void InstrumentHostService::tickPractice (double now)
 void InstrumentHostService::drainParameterEvents()
 {
     tickHardwareWrites();
+    publishLayerNote();
     pollHardwarePanel();
     tickCommandSequences();
     pollAudioConnection();

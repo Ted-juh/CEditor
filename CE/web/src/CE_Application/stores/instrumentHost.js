@@ -35,7 +35,7 @@ import {
   onInstrumentHostProductBuilt,
   onInstrumentHostSupportBundle,
   onInstrumentHostLicenceReceipt,
-  onInstrumentHostMidiActivity,
+  onInstrumentHostMidiActivity, onInstrumentHostLayerNote,
   onInstrumentHostMidiHealth,
   onInstrumentHostSurface,
   onInstrumentHostSurfaceLayout,
@@ -341,6 +341,7 @@ export const hostSupportBundle = writable(emptySupportBundle());
 export const hostLicenceReceipt = writable('');
 /** The latest MIDI message seen on any enabled input, with a monotonically increasing `seq`
  *  so the view can flash on every arrival even when two identical notes repeat. */
+export const hostLayerNote = writable(null);
 export const hostMidiActivity = writable({ device: '', text: '', cc: -1, note: -1, channel: 0, value: 0, touch: [], seq: 0 });
 // The CTRL49 hardware surface as the broker reports it: searching (no device), connecting,
 // connected, heldElsewhere (another instance owns it), failed. Fail-safe like every other
@@ -6880,13 +6881,18 @@ function applyMockEdit(state, payload) {
     const eligible = (requested.length > 0 ? requested
       : next.rack.parts.map((candidate) => candidate.partId))
       .filter((partId, index, all) => all.indexOf(partId) === index && !claimed.has(partId)
-        && !part(partId)?.midiSourcePartId).slice(0, 8);
+        && part(partId) && !part(partId).liveInput && !part(partId).midiSourcePartId).slice(0, 8);
     if (eligible.length < 2) return next;
+    const method = payload.method;
+    if (method && (eligible.length !== 2 || !['key','velocity','controller','turns'].includes(method))) return next;
+    const blend = method && method !== 'turns';
     next.rack.layerGroups.push(normalizeHostState({ rack: { layerGroups: [{
       layerGroupId: nextMockId('mock-layer'),
       name: payload.name || `Layer ${next.rack.layerGroups.length + 1}`,
-      members: eligible.slice(0, requested.length > 0 ? 8 : 2).map((partId) => ({
-        partId, partName: part(partId)?.pluginName || 'Empty part', minimum: 0, maximum: 1,
+      allocation: method === 'turns' ? 'roundRobin' : 'all',
+      source: method === 'controller' ? 'cc' : method === 'key' ? 'key' : 'velocity', controller: method==='controller' ? 1 : 11,
+      members: eligible.slice(0, requested.length > 0 ? 8 : 2).map((partId,index) => ({
+        partId, partName: part(partId)?.pluginName || 'Empty part', minimum: blend && index === 1 ? .5 : 0, maximum: blend && index === 0 ? .5 : 1, crossfade:blend ? .06 : 0,
       })),
     }] } }).rack.layerGroups[0]);
     return next;
@@ -9024,6 +9030,7 @@ export function initInstrumentHostBridge() {
     ...state,
     reliability: { ...state.reliability, midi: normalizeMidiHealth(payload) },
   })));
+  onInstrumentHostLayerNote(payload => hostLayerNote.set(payload));
   onInstrumentHostMidiActivity((payload) => hostMidiActivity.update((a) => ({
     device: String(payload?.device ?? ''),
     text: String(payload?.text ?? ''),
@@ -9215,7 +9222,7 @@ export function initInstrumentHostBridge() {
   ));
   onInstrumentHostState((payload) => {
     const next = normalizeHostState(payload);
-    if (next.rack.performanceId !== get(hostState).rack.performanceId) resetHostMeters();
+    if (next.rack.performanceId !== get(hostState).rack.performanceId) { resetHostMeters(); hostLayerNote.set(null); }
     hostState.set(next);
   });
   onInstrumentHostScanProgress((payload) => {
@@ -10634,8 +10641,8 @@ export const setBusDestination = (busId, destinationBusId) =>
 /** One part driving another: '' hands the part back to the keyboard. */
 export const setPartMidiSource = (partId, sourcePartId) =>
   send({ cmd: 'setPartMidiSource', partId, sourcePartId: sourcePartId ?? '' });
-export const addLayerGroup = (name = '', partIds = []) => send({
-  cmd: 'addLayerGroup', ...(name ? { name } : {}), ...(partIds.length ? { partIds } : {}),
+export const addLayerGroup = (name = '', partIds = [], method = '') => send({
+  cmd: 'addLayerGroup', ...(method ? {method} : {}), ...(name ? { name } : {}), ...(partIds.length ? { partIds } : {}),
 });
 export const removeLayerGroup = (layerGroupId) =>
   send({ cmd: 'removeLayerGroup', layerGroupId });

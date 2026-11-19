@@ -230,7 +230,9 @@ private:
     int practiceReturnPage = 0, lineCheckReturnPage = 0;
     bool lineCheckPageOpen=false, lineCheckStartedOnScreen=false;
     int soundcheckSong = -1;
-    int layersPart = -1;
+    int layersPart = -1, layersLearnPad = 0;
+    unsigned layersLearnSerial = 0;
+    juce::String layersLearnPart;
     double lastCheckMs = -1.0e12;            // E8 on SOUNDCHECK re-checks, at most once a second
     // LIVE: the step of the focused part's arp lane that E2-E5 edit.
     juce::String rackPadPage() const;

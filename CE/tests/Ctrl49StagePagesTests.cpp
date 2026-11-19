@@ -238,6 +238,14 @@ int main()
         check (bytes[11] == 0 && bytes[31] == 1 && bytes[33] == 80 && bytes[35] == 13,
                "a part in a layer group carries its group, its share of the source and its crossfade");
 
+        auto played = goldenLayers();
+        played.lastKey = 60;
+        played.lastVelocity = 96;
+        played.parts.front().lastPercent = 72;
+        const auto playback = c49::buildLayersPayload (played);
+        check (playback[bytes.size()] == 60 && playback[bytes.size()+1] == 96
+                 && playback[bytes.size()+2] == 72 && playback.back() == 0,
+               "the controller receives the played key, velocity and each visible part's contribution");
         c49::LayersView many;
         for (int i = 0; i < 12; ++i)
             many.parts.push_back ({ "Part " + std::to_string (i + 1), 36, 96, 1, 127, 0, true, false, true });

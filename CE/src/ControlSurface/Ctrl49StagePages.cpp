@@ -166,6 +166,13 @@ Bytes buildLayersPayload (const LayersView& view)
         out.push_back (byte (view.held[(std::size_t) i].note, 0, 127));
         out.push_back (byte (view.held[(std::size_t) i].velocity, 0, 127));
     }
+    if (view.lastKey >= 0)
+    {
+        out.push_back (byte (view.lastKey, 0, 127));
+        out.push_back (byte (view.lastVelocity, 0, 127));
+        for (int i = first; i < first + rows; ++i)
+            out.push_back (byte (view.parts[(size_t) i].lastPercent, 0, 100));
+    }
     return out;
 }
 

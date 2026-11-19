@@ -390,6 +390,7 @@ void Ctrl49SurfaceBroker::beginSessionStart()
 
 void Ctrl49SurfaceBroker::disconnect (const juce::String& why, State next)
 {
+    layersLearnPad = 0;
     closeFinder();
     if (session != nullptr)
     {
@@ -885,6 +886,26 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
     // LAYERS edits a part's zone by turning; the turns of one pump are summed and sent as one
     // edit, so a fast turn is one save of the rack rather than one a detent.
     std::array<int, 8> zoneTurns {};
+    if (reducer.page() != layout.layers) layersLearnPad = 0;
+    const auto captureLayerBoundary = [&]
+    {
+        if (layersLearnPad == 0) return;
+        const auto attack = service.getRackHost().lastLayerNote();
+        if (attack.key < 0 || attack.serial == layersLearnSerial) return;
+        const auto* part = performance.findPart (layersLearnPart);
+        const int pad = std::exchange (layersLearnPad, 0);
+        if (!part) return;
+        const auto& rules = part->midi;
+        const char* fields[] = { "keyLow", "keyHigh", "velocityLow", "velocityHigh" };
+        const int values[] = { std::min (attack.key, rules.keyHigh), std::max (attack.key, rules.keyLow),
+                               std::min (attack.velocity, rules.velocityHigh), std::max (attack.velocity, rules.velocityLow) };
+        auto* command = new juce::DynamicObject();
+        command->setProperty ("cmd", "setPartMidiRules");
+        command->setProperty ("partId", layersLearnPart);
+        command->setProperty (fields[pad-1], values[pad-1]);
+        service.handleCommand (juce::var (command));
+    };
+    captureLayerBoundary();
     // Each desk encoder pans its visible input or instrument.
     std::array<int, 8> meterTurns {};
     // LIVE likewise: E2-E8 edit the arp, a pad turns a step on or off (-1 none), and Shift + pad
@@ -906,6 +927,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         const juce::ScopeGuard pageTransition { [&]
         {
             if (previousPage == reducer.page()) return;
+            layersLearnPad = 0;
             if (reducer.page() != layout.rack) browsingPartPresets = false;
             if (reducer.page() == layout.rack)
                 rackCursorPart = performance.focusedPartId;
@@ -1553,13 +1575,46 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         }
         else if (reducer.page() == layout.layers)
         {
-            // E1 picks the part; E2-E6 turn its lowest key, highest key, transpose, lowest and
-            // highest velocity (summed, then sent once below).
             if (action->encoderMoved && action->encoderSlot == 0)
-                layersPart = juce::jlimit (0, juce::jmax (0, performance.parts.size() - 1),
-                                           layersPart + action->encoderDelta);
-            else if (action->encoderMoved && action->encoderSlot >= 1 && action->encoderSlot <= 5)
+            {
+                layersLearnPad = 0;
+                layersPart = juce::jlimit (0, juce::jmax (0, performance.parts.size() - 1), layersPart + action->encoderDelta);
+            }
+            else if (action->encoderMoved && action->encoderSlot >= 1 && action->encoderSlot < 8)
                 zoneTurns[(std::size_t) action->encoderSlot] += action->encoderDelta;
+            else if (action->padChanged && layersPart >= 0 && layersPart < performance.parts.size())
+            {
+                const auto& part = performance.parts.getReference (layersPart);
+                if (action->pad >= 1 && action->pad <= 4)
+                {
+                    if (action->velocity > 0)
+                    {
+                        layersLearnPad = action->pad;
+                        layersLearnSerial = service.getRackHost().lastLayerNote().serial;
+                        layersLearnPart = part.partId;
+                    }
+                    else if (action->pad == layersLearnPad)
+                    {
+                        captureLayerBoundary();
+                        layersLearnPad = 0;
+                    }
+                }
+                else if (action->pad == 5 && action->velocity > 0)
+                {
+                    auto* command = new juce::DynamicObject();
+                    command->setProperty ("cmd", "setPartMixer");
+                    command->setProperty ("partId", part.partId);
+                    command->setProperty ("mute", !part.mute);
+                    service.handleCommand (juce::var (command));
+                }
+                else if (action->pad == 8 && action->velocity > 0)
+                {
+                    int target = 0;
+                    for (int i = 0; i < controlPages; ++i)
+                        if (performance.pages.getReference (i).pageId == lastControlPage) target = i;
+                    reducer.setPage (target);
+                }
+            }
         }
         else if (controlPages > 0 && reducer.page() < controlPages && action->encoderMoved)
         {
@@ -1593,7 +1648,33 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
     }
 
     if (reducer.page() == layout.layers && layersPart >= 0 && layersPart < performance.parts.size()
-        && std::any_of (zoneTurns.begin(), zoneTurns.end(), [] (int turn) { return turn != 0; }))
+        && (zoneTurns[6] || zoneTurns[7]))
+    {
+        const auto id = performance.parts.getReference (layersPart).partId;
+        int membership = 0;
+        float fade = 0;
+        for (int i = 0; i < performance.layerGroups.size(); ++i)
+            for (const auto& member : performance.layerGroups.getReference (i).members)
+                if (member.partId == id) { membership = i + 1; fade = member.crossfade; }
+        const int next = juce::jlimit (0, performance.layerGroups.size(), membership + zoneTurns[7]);
+        auto* command = new juce::DynamicObject();
+        const juce::var message (command);
+        command->setProperty ("partId", id);
+        command->setProperty ("layerGroupId", next ? performance.layerGroups.getReference (next-1).layerGroupId : juce::String());
+        if (next != membership)
+        {
+            command->setProperty ("cmd", "movePartLayerGroup");
+            service.handleCommand (message);
+        }
+        else if (membership && zoneTurns[6])
+        {
+            command->setProperty ("cmd", "setLayerMember");
+            command->setProperty ("crossfade", juce::jlimit (0.0f, .5f, fade + zoneTurns[6] / 127.0f));
+            service.handleCommand (message);
+        }
+    }
+    if (reducer.page() == layout.layers && layersPart >= 0 && layersPart < performance.parts.size()
+        && std::any_of (zoneTurns.begin()+1, zoneTurns.begin()+6, [] (int turn) { return turn != 0; }))
     {
         // Through the command surface, as the app's zone editor sends it: the stage lock refuses
         // it there, and the rack is saved there.
@@ -2444,6 +2525,9 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         layersPart = juce::jlimit (0, juce::jmax (0, parts.size() - 1), layersPart);
 
         LayersView view;
+        const auto attack = service.getRackHost().lastLayerNote();
+        view.lastKey = attack.key;
+        view.lastVelocity = attack.velocity;
         for (int i = 0; i < parts.size(); ++i)
         {
             const auto& part = parts.getReference (i);
@@ -2455,6 +2539,14 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             LayersPartView row { name.toStdString(), part.midi.keyLow, part.midi.keyHigh,
                                  part.midi.velocityLow, part.midi.velocityHigh, part.midi.transpose,
                                  part.enabled, part.mute, part.midiSourcePartId.isEmpty() };
+            if (i < (int)attack.velocityByPart.size() && row.enabled && !row.muted && row.fromKeyboard
+                && (part.midi.channel == 0 || attack.channel == part.midi.channel)
+                && attack.key >= row.keyLow && attack.key <= row.keyHigh)
+            {
+                const auto velocity = attack.velocityByPart[(size_t) i];
+                if (velocity >= row.velocityLow && velocity <= row.velocityHigh)
+                    row.lastPercent = attack.percentByPart[(size_t) i];
+            }
             // Its layer group, if an enabled one holds it: what it reads and its share of it.
             for (int g = 0; g < performance.layerGroups.size() && row.group == 0; ++g)
             {

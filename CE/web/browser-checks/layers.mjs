@@ -21,6 +21,12 @@ try {
   const errors = [];page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/layers.html`);
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  const zones = page.getByRole('region', { name: 'Keys and velocity' });
+  await zones.getByRole('button', { name: 'Play to set lowest key' }).click();
+  await page.evaluate(() => window.playLayerNote(40, 92));
+  await page.waitForFunction(() => window.layerCommands.some(c => c.cmd==='setPartMidiRules' && c.keyLow===40));
+  await page.evaluate(() => window.reportLayerNote(32, 92, {'part-0': {velocity:92,percent:100}}));
+  await zones.getByText('Outside keys').waitFor();
   await page.getByRole('button', { name: 'Select Vanguard range', exact: true }).click();
   const inspector = page.getByTestId('layer-inspector');
   await inspector.getByText('02 · Vanguard', { exact: true }).waitFor();

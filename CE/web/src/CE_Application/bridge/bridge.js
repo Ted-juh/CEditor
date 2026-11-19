@@ -1085,6 +1085,12 @@ export function onInstrumentHostLibraryLoad(callback) {
 
 /** MIDI arriving from any enabled input ({ device, text }) — at most one per UI tick,
     carrying the latest message. The Audio & MIDI panel's "is it even plugged in" answer. */
+export function onInstrumentHostLayerNote(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token = window.__JUCE__.backend.addEventListener('instrumentHostLayerNote', callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+
 export function onInstrumentHostMidiActivity(callback) {
   if (!isJuceAvailable()) return () => {};
   const token = window.__JUCE__.backend.addEventListener('instrumentHostMidiActivity', callback);

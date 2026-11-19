@@ -897,6 +897,11 @@ void testLayerVoiceAllocationAndCrossfade()
         rig.process();
         rig.noteOn (1, 64);
         rig.process();
+        const auto attack = rig.host.lastLayerNote();
+        check (attack.key == 64 && attack.channel == 1 && attack.serial >= 2
+                 && attack.velocityByPart[0] == 0 && attack.percentByPart[1] == 100
+                 && attack.velocityByPart[2] == attack.velocity,
+               "the Layers view receives the actual round-robin winner and ungrouped destination");
         check (stubA->activeNotes == 1 && stubB->activeNotes == 1,
                "round-robin assigns successive notes to successive layer members");
         check (stubOrdinary->activeNotes == 2,

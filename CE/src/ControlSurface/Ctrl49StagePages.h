@@ -102,6 +102,7 @@ struct LayersPartView
     int allocation = 0;
     int layerLow = 0, layerHigh = 127;
     int layerFade = 0;           // 0-64: LayerMember::crossfade (0..0.5) times 127
+    int lastPercent = 0;
 };
 
 struct LayersNote
@@ -116,6 +117,7 @@ struct LayersView
     int focused = 0;                      // the part the encoders edit
     int firstKey = 36;                    // the keyboard drawn: 49 keys from here (C2-C6)
     std::vector<LayersNote> held;         // notes sounding now, as they were played
+    int lastKey = -1, lastVelocity = 0;
 };
 
 inline constexpr int kLayersRows = 8;          // parts drawn at once; more scroll with the focus

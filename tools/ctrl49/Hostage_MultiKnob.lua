@@ -520,6 +520,12 @@ function set_layers(args)
         layers.held[get_byte(args, i)] = get_byte(args, i + 1)
         i = i + 2
     end
+    layers.last = nil
+    if i + 1 + layers.rows < #args then
+        layers.last = get_byte(args, i)
+        layers.velocity = get_byte(args, i + 1)
+        for r = 1, layers.rows do layers.parts[r].percent = get_byte(args, i + 1 + r) end
+    end
     page_kind = 3
 end
 
@@ -598,15 +604,23 @@ local function draw_layers()
                     end
                 end
             else
-                draw_rect(x0, y + 14, x1 + w1 - x0, 3, band)
+                local top = y + 11 + math.floor((127 - p.vhi) * 6 / 126)
+                local bottom = y + 11 + math.ceil((127 - p.vlo) * 6 / 126)
+                draw_rect(x0, top, x1 + w1 - x0, math.max(1, bottom - top + 1), band)
             end
             -- a note it answers is a white notch in its band, below the name rather than over it
             for n, v in pairs(sounding) do
-                if answers(p, n, v) then
+                if answers(p, n, v) and (n ~= layers.last or p.percent > 0) then
                     local kx, kw = key_x(n)
                     draw_rect(kx, y + 12, kw, 6, WHITE)
                 end
             end
+        end
+        if layers.last ~= nil and layers.last >= layers.key and layers.last <= layers.key + 48 then
+            local x, w = key_x(layers.last)
+            local mark = DARK
+            if p.percent > 0 then mark = WHITE end
+            draw_rect(x, y + 12 + math.floor((127 - layers.velocity) * 4 / 126), w, 2, mark)
         end
         local text = p.name
         if p.vlo > 1 or p.vhi < 127 then text = text .. "  VEL " .. tostring(p.vlo) .. "-" .. tostring(p.vhi) end
@@ -680,7 +694,8 @@ local function draw_layers()
             end
         end
     end
-    say(SMALL, "E1 PART  E2 LOW  E3 HIGH  E4 TRANSPOSE  E5 VEL LOW  E6 VEL HIGH", DARK, 12, 250, 460, 16)
+    say(SMALL, "HOLD PAD 1 LOW  2 HIGH  3 SOFT  4 HARD    5 MUTE  8 BACK", GREY, 12, 242, 460, 14)
+    say(SMALL, "E1 PART  2-3 KEYS  4 TRANS  5-6 VEL  7 FADE  8 GROUP", GREY, 12, 255, 460, 16)
 end
 
 -- CUE: set_cue (Ctrl49StagePages.h has the bytes). The setlist's cue screen: the song on stage
