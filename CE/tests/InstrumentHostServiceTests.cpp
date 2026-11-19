@@ -14482,6 +14482,62 @@ void testPractice()
         && (*event)["song"]["bars"].size()==4,"opening the same file under a new name recalls local song settings");
 }
 
+void testCommandSequences()
+{
+    const auto dir = freshDataDir ("command-sequences");
+    juce::String scene, page;
+    {
+        Harness h (dir);
+        h.cmd ("addScene", {{"name","Intro"}});
+        h.cmd ("addControlPage", {{"name","Keys"}});
+        const auto& model = h.service->getRackHost().getPerformance();
+        scene = model.scenes.getLast().sceneId;
+        page = model.pages.getLast().pageId;
+        const auto steps = juce::JSON::parse (R"([{"action":"tempo","value":91},{"action":"tempo","value":110,"when":"nextBar"},{"action":"tempo","value":130,"when":"afterBars","bars":2}])");
+        h.cmd ("setCommandSequence", {{"ownerKind","scene"},{"ownerId",scene},{"steps",steps}});
+        h.cmd ("setCommandSequence", {{"ownerKind","pad"},{"ownerId",page},{"index",1},{"layer",0},{"steps",steps}});
+        h.cmd ("setCommandSequence", {{"ownerKind","scene"},{"ownerId",scene},{"steps",juce::JSON::parse(R"([{"action":"tempo","value":700}])")}});
+        check (model.findScene(scene)->commandSteps.size()==3, "an invalid edit leaves the scene sequence intact");
+        h.service->prepareRuntime (48000,128);
+        auto& transport = h.service->getRackHost().getEngine().getTransport();
+        auto render = [&] { juce::AudioBuffer<float> io(2,128); io.clear(); juce::MidiBuffer midi;
+            h.service->getGraph().processBlock(io,midi); h.service->drainParameterEvents(); };
+        h.cmd ("launchScene", {{"sceneId",scene}});
+        h.service->drainParameterEvents();
+        check (transport.getTempo()==91,"a scene starts its immediate action while parked");
+        h.cmd ("transportPlay"); render();
+        h.cmd ("setTransportPosition", {{"ppq",4.01}}); render();
+        check (transport.getTempo()==110,"next-bar step follows the transport");
+        h.cmd ("setTransportPosition", {{"ppq",8.01}}); render();
+        check (transport.getTempo()==110,"two bars are measured from the previous step");
+        h.cmd ("setTransportPosition", {{"ppq",12.01}}); render();
+        check (transport.getTempo()==130,"after-bars step lands on its intended bar");
+        h.cmd ("transportStop"); render();
+        h.cmd ("captureCommandSequence", {{"enabled",true}});
+        h.cmd ("setTempo", {{"tempo",93}});
+        h.cmd ("setTempo", {{"tempo",94}});
+        h.cmd ("captureCommandSequence", {{"enabled",false}});
+        const auto captured = (*h.emits.lastState())["sequenceCapture"];
+        check (captured.size()==1 && captured[0]["action"].toString()=="tempo" && (double)captured[0]["value"]==94,
+               "recording a tempo gesture keeps its last value as one editable step");
+        auto gated = juce::JSON::parse(R"([{"action":"transpose","target":"absent","value":12},{"action":"tempo","value":88}])");
+        h.cmd ("setCommandSequence", {{"ownerKind","pad"},{"ownerId",page},{"index",1},{"layer",0},{"steps",gated}});
+        h.cmd ("setStageLock", {{"enabled",true}});
+        h.service->pressSurfacePad(page,1,true,100,0);
+        h.service->drainParameterEvents();
+        check (h.emits.lastError().contains("Stage Lock skipped Transpose") && transport.getTempo()==88,
+               "locked steps are named while subsequent safe steps run");
+    }
+    Harness reopened(dir);
+    reopened.cmd("getState");
+    const auto& restored = reopened.service->getRackHost().getPerformance();
+    const auto* savedScene = restored.findScene(scene);
+    const auto* savedPage = restored.findPage(page);
+    const auto* pad = savedPage ? savedPage->findSurfaceSlot("pad",1,0) : nullptr;
+    check (savedScene && savedScene->commandSteps.size()==3 && pad && pad->commandSteps.size()==2,
+           "scene and pad sequences survive a fresh host session");
+}
+
 void testFeedbackFinder()
 {
     Harness h (freshDataDir ("feedback-finder"));
@@ -18254,6 +18310,7 @@ int main (int argc, char* argv[])
     if (std::getenv ("HOSTAGE_TEST_BACKING")) { testMidiBackingRoutes(); testSongBackingFiles(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_GIG")) { testShows(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_SEQUENCE")) { testCommandSequences(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_FEEDBACK")) { testFeedbackFinder(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
     if (std::getenv("HOSTAGE_TEST_EDIT_HISTORY")) { testBuildEditHistory(); return failures ? 1 : 0; }
@@ -18357,6 +18414,7 @@ int main (int argc, char* argv[])
     testLibraryAcrossInstances();
     testUnreadableLibraryIsNotOverwritten();
     testPractice();
+    testCommandSequences();
     testFeedbackFinder();
     testLiveInputPart();
     testBuildEditHistory();

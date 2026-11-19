@@ -1,4 +1,5 @@
 <script>
+  import CommandSequenceEditor from "./performance/CommandSequenceEditor.svelte";
   import TouchedPage from './TouchedPage.svelte';
   import { rangeCommand } from '../stores/instrumentHost.js';
   import HostConfirmButton from './HostConfirmButton.svelte';
@@ -825,6 +826,7 @@
               <!-- The faders' layers: one set for the whole bank. Choosing one here is what
                    Bank ◀ ▶ does on the keyboard, and the faders pick their new parameters up
                    where they are rather than jumping them. -->
+              {#key [page?.pageId,selectedControl.index,layers.active].join("/")}<CommandSequenceEditor owner={{ownerKind:"pad",ownerId:page?.pageId,index:selectedControl.index,layer:layers.active}} steps={selectedSlot?.commandSteps}/>{/key}
               <div class="pad-layer-editor" data-testid="surface-fader-layers">
                 {#if !player}
                 <div class="layer-count">Fader layers
@@ -850,6 +852,7 @@
               <!-- A pad's layers. Choosing one here is choosing what the pad plays — the same
                    state a long press on the small button above the pad steps through — so the
                    assignment below is always the one you would hear. -->
+              {#key [page?.pageId,selectedControl.index,layers.active].join("/")}<CommandSequenceEditor owner={{ownerKind:"pad",ownerId:page?.pageId,index:selectedControl.index,layer:layers.active}} steps={selectedSlot?.commandSteps}/>{/key}
               <div class="pad-layer-editor" data-testid="surface-pad-layers">
                 {#if !player}
                 <div class="layer-count">Layers

@@ -1590,6 +1590,7 @@ juce::var sceneToVar (const Scene& scene)
     s->setProperty ("sceneId",        scene.sceneId);
     s->setProperty ("name",           scene.name);
     s->setProperty ("clipIds",        clipVars);
+    s->setProperty ("commandSteps", scene.commandSteps);
     s->setProperty ("midiCues", midiCuesToVar (scene.midiCues));
     s->setProperty ("oscCues", oscCuesToVar (scene.oscCues));
     s->setProperty ("slots",          slotVars);
@@ -1616,6 +1617,7 @@ bool sceneFromVar (const juce::var& stored, Scene& out)
         return false;
 
     if (stored.hasProperty ("oscCues") && ! readOscCues (stored["oscCues"], out.oscCues)) return false;
+    out.commandSteps = stored.getProperty ("commandSteps", {});
     if (stored.hasProperty ("midiCues") && ! readMidiCues (stored["midiCues"], out.midiCues)) return false;
     out.name           = stored.getProperty ("name", {}).toString();
     out.focusPartId    = stored.getProperty ("focusPartId", {}).toString();
@@ -1754,6 +1756,7 @@ juce::var setlistToVar (const Setlist& setlist)
         i->setProperty ("pageId",       item.pageId);
         i->setProperty ("notes",   item.notes);
         i->setProperty ("tempo",   item.tempo);
+        i->setProperty ("commandSteps", item.commandSteps);
         i->setProperty ("midiCues", midiCuesToVar (item.midiCues));
         i->setProperty ("oscCues", oscCuesToVar (item.oscCues));
         i->setProperty ("transpose", item.transpose);
@@ -1794,6 +1797,7 @@ bool setlistFromVar (const juce::var& stored, Setlist& out)
             item.notes   = i.getProperty ("notes", {}).toString();
             item.tempo   = juce::jlimit (0.0, 300.0, (double) i.getProperty ("tempo", 0.0));
             if (i.hasProperty ("oscCues") && ! readOscCues (i["oscCues"], item.oscCues)) return false;
+            item.commandSteps = i.getProperty ("commandSteps", {});
             if (i.hasProperty ("midiCues") && ! readMidiCues (i["midiCues"], item.midiCues)) return false;
             item.transpose = juce::jlimit(-24,24,(int)i.getProperty("transpose",0));
             item.plannedSeconds = juce::jlimit (0, 3600, (int) i.getProperty ("plannedSeconds", 0));
@@ -1820,6 +1824,7 @@ juce::var arrangementToVar (const Arrangement& arrangement)
         i->setProperty ("name",    item.name);
         i->setProperty ("sceneId", item.sceneId);
         i->setProperty ("bars",    item.bars);
+        i->setProperty ("commandSteps", item.commandSteps);
         i->setProperty ("chart",   item.chart);
         itemVars.add (juce::var (i));
     }
@@ -1849,6 +1854,7 @@ bool arrangementFromVar (const juce::var& stored, Arrangement& out)
             item.name    = i.getProperty ("name", {}).toString();
             item.sceneId = i.getProperty ("sceneId", {}).toString();
             item.bars    = intOf (i, "bars", 4, 1, 128);
+            item.commandSteps = i.getProperty ("commandSteps", {});
             item.chart   = i.getProperty ("chart", {}).toString();
             out.items.add (std::move (item));
         }

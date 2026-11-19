@@ -748,6 +748,7 @@ juce::var Performance::toVar() const
             s->setProperty ("toggle",      slot.binding.toggle);
             if (slot.binding.steps >= 2)
                 s->setProperty ("steps",   slot.binding.steps);
+            if (slot.commandSteps.isArray()) s->setProperty ("commandSteps", slot.commandSteps);
             s->setProperty ("kind",        slot.kind);
             s->setProperty ("index",       slot.index);
             s->setProperty ("midiCc",      slot.midiCc);
@@ -1880,6 +1881,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
                                                    (int) s.getProperty ("layer", 0))
                                    : 0;
                     const auto colour = (int) s.getProperty ("colour", -1);
+                    slot.commandSteps = s.getProperty ("commandSteps", {});
                     slot.colour = colour >= 0 ? (colour & 0xFFFFFF) : -1;
                     page.slots.add (std::move (slot));
                 }

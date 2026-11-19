@@ -1,4 +1,5 @@
 <script>
+  import CommandSequenceEditor from "./CommandSequenceEditor.svelte";
   /**
    * Songs: the set on the left, the chosen song on the right. A song is built from sections,
    * each a scene held for a number of bars, drawn to scale on a timeline you drag: a block to
@@ -272,7 +273,8 @@
 
         {#key song.itemId}
           <SongBackingFiles {song} />
-          <ShowMidiCues cues={song.midiCues} onsave={midiCues => setSetlistItem(song.itemId,{midiCues})} />
+          {#key song.itemId}<CommandSequenceEditor owner={{ownerKind:"song",ownerId:song.itemId}} steps={song.commandSteps}/>{/key}
+              <ShowMidiCues cues={song.midiCues} onsave={midiCues => setSetlistItem(song.itemId,{midiCues})} />
           <ShowOscCues cues={song.oscCues} onsave={oscCues => setSetlistItem(song.itemId,{oscCues})} />
         {/key}
 
@@ -359,6 +361,7 @@
               <span class="spacer"></span>
               <button type="button" class="ghost danger" data-testid="song-section-remove"
                       onclick={() => { removeArrangementItem(section.itemId, song.itemId); pickedSectionId = ''; }}>Remove section</button>
+              {#key section.itemId}<CommandSequenceEditor owner={{ownerKind:"section",ownerId:section.itemId,songId:song.itemId}} steps={section.commandSteps}/>{/key}
               <label class="field notes-field section-chart">Lyrics and chords
                 <textarea rows="3" value={section.chart} spellcheck="false"
                   onchange={(e) => setArrangementItem(section.itemId, { chart: e.currentTarget.value }, song.itemId)}></textarea>

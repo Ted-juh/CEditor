@@ -23,3 +23,16 @@ test('lock filters dynamic search results and permits setlist jumps', () => {
 test('blank search puts the last command first', () => {
   assert.equal(paletteResults('',state,[],['part/second'])[0].id,'part/second');
 });
+
+test('catalogue targets duplicate synths independently and requests explicit gain', async () => {
+  const {performancePayload} = await import('../src/CE_Application/utils/performanceCommands.js');
+  const rack = {...state.rack, parts: ['one','two'].map(partId => ({partId, name:'TyrellN6'}))};
+  const search = query => paletteResults(query, {...state,rack}, []);
+  assert.equal(search('part gain').filter(row => row.prompt).length, 2);
+  const row = search('part gain TyrellN6 75%').find(result => result.target === 'two');
+  assert.deepEqual(performancePayload(row.action,row.target,row.value), {cmd:'setPartMixer',partId:'two',volume:.75});
+  assert.equal(search('part gain 201').length, 0);
+  assert.equal(performancePayload('partLevel','one',NaN),null);
+  assert.equal(performancePayload('mute','',0),null);
+  assert.equal(performancePayload('unknown','two',0),null);
+});

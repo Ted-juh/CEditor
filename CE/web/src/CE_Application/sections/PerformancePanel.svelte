@@ -1,4 +1,5 @@
 <script>
+  import CommandSequenceEditor from "./performance/CommandSequenceEditor.svelte";
   import ShowMidiCues from './performance/ShowMidiCues.svelte';
   import ShowOscCues from './performance/ShowOscCues.svelte';
   import { onDestroy, onMount } from 'svelte';
@@ -2217,6 +2218,7 @@
                 {songCount(scene.sceneId) === 1 ? 'in setlist' : `in setlist ×${songCount(scene.sceneId)}`}</span>
             {/if}
             {#key scene.sceneId}
+              <CommandSequenceEditor owner={{ownerKind:"scene",ownerId:scene.sceneId}} steps={scene.commandSteps}/>
               <ShowMidiCues cues={scene.midiCues} onsave={midiCues => setSceneOptions(scene.sceneId,{midiCues})} />
               <ShowOscCues cues={scene.oscCues} onsave={oscCues => setSceneOptions(scene.sceneId,{oscCues})} />
             {/key}

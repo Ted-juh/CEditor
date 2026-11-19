@@ -1,6 +1,6 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import { hostState, hostPaletteSounds, requestPaletteSounds, undoHostEdit, redoHostEdit, hostPanic, transportPlay, transportStop,
+  import { hostState, runPerformanceCommand, hostPaletteSounds, requestPaletteSounds, undoHostEdit, redoHostEdit, hostPanic, transportPlay, transportStop,
     addRackPart, focusRackPart, setTempo, setPartMidiRules, loadInstrument, loadLibraryRecord, setlistGo } from '../stores/instrumentHost.js';
   import { paletteResults } from '../utils/hostCommandPalette.js';
   import { readStoredJson, writeStoredJson } from '../utils/localStorageState.js';
@@ -25,9 +25,16 @@
   onMount(() => { dialog.showModal(); field.focus(); });
   function run(row) {
     if (!row) return;
+    if (row.prompt) {
+      query = row.label + ' ';
+      active = 0;
+      field.focus();
+      return;
+    }
     writeStoredJson('hostage.palette.recent', [row.id, ...recent.filter(id => id !== row.id)].slice(0, 20));
     dialog.close();
-    actions[row.command](...row.args);
+    if (row.action) runPerformanceCommand(row.action, row.target, row.value);
+    else actions[row.command](...row.args);
   }
   async function navigate(event) {
     if (event.key === 'Enter') { event.preventDefault(); run(results[active]); return; }

@@ -1,3 +1,4 @@
+import { performancePayload, performanceCommands } from '../utils/performanceCommands.js';
 import { applyRackPlacement } from '../utils/rackPlacement.js';
 import {controllerPages} from '../screen/controllerPages.js';
 import { resizeCurve } from '../screen/graphicEq.js';
@@ -4009,6 +4010,7 @@ export function normalizeResponseProfile(profile) {
 }
 
 const normalizeSection = (i) => ({
+  commandSteps: Array.isArray(i?.commandSteps) ? i.commandSteps : [],
   chart: String(i?.chart ?? ''),
   itemId: String(i?.itemId ?? ''),
   name: String(i?.name ?? ''),
@@ -4144,6 +4146,7 @@ export function normalizePerformance(payload) {
       launchQuantize: String(s?.launchQuantize ?? 'bar'),
       stopOtherClips: s?.stopOtherClips !== false,
       tempo: Number(s?.tempo ?? 0),
+      commandSteps: Array.isArray(s?.commandSteps) ? s.commandSteps : [],
       midiCues: Array.isArray(s?.midiCues) ? s.midiCues : [],
       oscCues: Array.isArray(s?.oscCues) ? s.oscCues : [],
       morphBeats: Math.max(0, Math.min(32, Number(s?.morphBeats ?? 0))),
@@ -4183,6 +4186,7 @@ export function normalizePerformance(payload) {
         notes: String(i?.notes ?? ''),
         tempo: Number(i?.tempo ?? 0),
         // How long the song should take on stage, in seconds; 0 = not planned.
+        commandSteps: Array.isArray(i?.commandSteps) ? i.commandSteps : [],
         midiCues: Array.isArray(i?.midiCues) ? i.midiCues : [],
         backing: Array.isArray(i?.backing) ? i.backing : [],
         oscCues: Array.isArray(i?.oscCues) ? i.oscCues : [],
@@ -4986,6 +4990,8 @@ export function normalizeHostState(payload) {
     noticedModules: (Array.isArray(p.noticedModules) ? p.noticedModules : []).map(String),
     scanPaths: (Array.isArray(p.scanPaths) ? p.scanPaths : []).map(String),
     scanning: p.scanning === true,
+    sequenceCapture: Array.isArray(p.sequenceCapture) ? p.sequenceCapture : [],
+    sequenceCapturing: p.sequenceCapturing === true,
     stageLocked: p.stageLocked === true,
     player: p.player === true || p.playerInstalled === true,
     shows: normalizeShows(p.shows),
@@ -5305,6 +5311,7 @@ export function normalizeHostState(payload) {
         presetRecordId: String(page?.presetRecordId ?? ''),
         presetName: String(page?.presetName ?? ''),
         slots: (Array.isArray(page?.slots) ? page.slots : []).map((slot, position, all) => ({
+          commandSteps: Array.isArray(slot?.commandSteps) ? slot.commandSteps : [],
           slotId: String(slot?.slotId ?? ''),
           // Which control on the surface: kind and index in the layout's own terms. Absent
           // means an encoder at its place among the encoders, which is what every page
@@ -6232,6 +6239,47 @@ function applyMockEdit(state, payload) {
     return next;
   }
   if (next.player && editorOnlyCommand(payload)) return next;
+  if (cmd === 'captureCommandSequence') {
+    next.sequenceCapturing = payload.enabled;
+    if (payload.enabled) next.sequenceCapture = [];
+    return next;
+  }
+  if (cmd === 'setCommandSequence') {
+    const {ownerKind,ownerId,songId,index,layer} = payload;
+    const songs = next.performance.setlist.items;
+    let dest;
+    if (ownerKind === 'song') dest = songs.find(s=>s.itemId===ownerId);
+    if (ownerKind === 'scene') dest = next.performance.scenes.find(s=>s.sceneId===ownerId);
+    if (ownerKind === 'section') dest = (songId ? songs.find(s=>s.itemId===songId)?.sections : next.performance.arrangement.items)?.find(s=>s.itemId===ownerId);
+    if (ownerKind === 'pad') {
+      const page = next.rack.pages.find(p=>p.pageId===ownerId);
+      dest = page?.slots.find(s=>s.kind==='pad' && s.index===index && s.layer===layer);
+      if (page && !dest) {dest={slotId:surfaceSlotId('pad',index,layer),kind:'pad',index,layer}; page.slots.push(dest);}
+    }
+    if(dest) dest.commandSteps=payload.steps;
+    return next;
+  }
+  if (cmd === 'testCommandSequence') {
+    let result = next;
+    for (const step of payload.steps) {
+      if (step.when && step.when !== 'now') break;
+      const action = performancePayload(step.action,step.target,step.value);
+      if(action) result = applyMockCommand(result,action);
+    }
+    return result;
+  }
+  if (next.sequenceCapturing) {
+    const def=performanceCommands.find(d=>d.cmd===cmd && (!d.valueField || payload[d.valueField]!==undefined)
+      && Object.entries(d.defaults ?? {}).every(([k,v])=>k==='final' || payload[k]===v));
+    if(def) {
+      const step={action:def.id,when:'now'};
+      if(def.target) step.target=payload[def.targetField];
+      if(def.valueField) step.value=payload[def.valueField]/def.scale;
+      const last=next.sequenceCapture.at(-1);
+      if(def.valueField && last?.action===step.action && last.target===step.target) next.sequenceCapture=next.sequenceCapture.slice(0,-1);
+      if(next.sequenceCapture.length<64) next.sequenceCapture=[...next.sequenceCapture,step];
+    }
+  }
   if (MOCK_SHOW_COMMANDS.has(cmd)) return applyMockShowCommand(next, payload);
 
   if (cmd === 'startPerformanceRecording') {
@@ -9265,6 +9313,15 @@ export const markPartSound = partId => send({ cmd: 'markPartSound', partId });
 export const holdPartSound = (partId, held) => send({ cmd: 'holdPartSound', partId, held });
 const mockPartMarks = new Map();
 let mockWorkingRegistry;
+
+export const setCommandSequence = (owner, steps) => send({cmd:'setCommandSequence', ...owner, steps});
+export const testCommandSequence = steps => send({cmd:'testCommandSequence', steps});
+export const captureCommandSequence = enabled => send({cmd:'captureCommandSequence', enabled});
+
+export function runPerformanceCommand(id, target, value) {
+  const payload = performancePayload(id, target, value);
+  if (payload) send(payload);
+}
 
 function send(payload) {
   if (['saveUserPreset', 'saveChainToLibrary', 'saveRackToLibrary'].includes(payload?.cmd)) {

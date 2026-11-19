@@ -311,6 +311,7 @@ struct ControlSlot
     // -1 = the layer's default colour (padLayerColour below), which is what makes the layer
     // readable off the pad itself before anybody has chosen anything.
     int colour = -1;
+    juce::var commandSteps;
 };
 
 /** The colour a pad shows on a layer when nobody has chosen one: the unit's own stock orange

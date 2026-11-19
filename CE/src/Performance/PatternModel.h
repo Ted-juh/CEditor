@@ -338,6 +338,7 @@ struct Scene
     juce::String variationLabel;         // "A" | "B" | "C" | "D"; empty on a plain scene
     juce::String variationSourceSceneId;
     float variationAmount = 0.0f;
+    juce::var commandSteps;
 };
 
 /** Whether a scene parameter's value has a midpoint at all — the question `morphPolicyFor` in
@@ -390,6 +391,7 @@ struct ArrangementItem
     juce::String sceneId;
     int bars = 4;                   // 1..128 bars before the following scene
     juce::String chart;             // lyrics and chords, retaining line breaks and spacing
+    juce::var commandSteps;
 };
 
 struct Arrangement
@@ -427,6 +429,7 @@ struct SetlistItem
     juce::Array<ShowMidiCue> midiCues;
     juce::Array<ShowOscCue> oscCues;
     int transpose = 0;
+    juce::var commandSteps;
 };
 
 struct Setlist

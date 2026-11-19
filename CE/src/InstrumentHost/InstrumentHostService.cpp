@@ -17,6 +17,7 @@
 #include "GigHistory.h"
 #include "FeedbackFinder.h"
 #include "HoSTageStageCommands.h"
+#include "HoSTagePerformanceCommands.h"
 
 #include <algorithm>
 #include <array>
@@ -225,6 +226,7 @@ namespace
     bool isEditorOnlyCommand (const juce::String& command, const juce::var& payload)
     {
         static const juce::StringArray editorOnly {
+            "setCommandSequence", "testCommandSequence", "captureCommandSequence",
             "createTouchedPage", "getTouchedPageCandidates", "addControlPage", "removeControlPage", "renameControlPage", "generateControlPages",
             "setControlPagePreset", "assignControlSlot", "assignSurfaceControl", "clearControlSlot",
             "learnControlSlotParameter", "quickLearnParameter", "setFaderLayers", "setPadLayers",
@@ -660,6 +662,206 @@ namespace
     }
 } // namespace
 
+namespace
+{
+const juce::var& sequenceDefinition (const juce::var& step)
+{
+    for (const auto& definition : *performanceCommands().getArray())
+        if (definition["id"] == step["action"]) return definition;
+    static const juce::var missing;
+    return missing;
+}
+
+bool validSequence (const juce::var& steps)
+{
+    const auto* list = steps.getArray();
+    if (!list || list->size() > 64) return false;
+    for (const auto& step : *list)
+    {
+        const auto& def = sequenceDefinition (step);
+        const auto when = step.getProperty ("when", "now").toString();
+        if (!def.isObject() || (when != "now" && when != "nextBar" && when != "afterBars")) return false;
+        if (def.hasProperty ("target") && step["target"].toString().isEmpty()) return false;
+        if (def.hasProperty ("valueField"))
+        {
+            const auto& value = step["value"];
+            if (!(value.isInt() || value.isInt64() || value.isDouble()) || !std::isfinite ((double)value)
+                || (double)value < (double)def["min"] || (double)value > (double)def["max"]) return false;
+        }
+        if (when == "afterBars" && (!step["bars"].isInt() || (int)step["bars"] < 1 || (int)step["bars"] > 128)) return false;
+        if (step.hasProperty ("rampBars") && (!step["rampBars"].isInt() || (int)step["rampBars"] < 0
+            || (int)step["rampBars"] > 128 || (int)step["rampBars"] > 0 && def["id"].toString() != "macro")) return false;
+    }
+    return true;
+}
+
+bool sequenceTargetExists (const Performance& performance, const juce::String& kind, const juce::String& id)
+{
+    if (kind.isEmpty()) return true;
+    if (kind == "hardware" || kind == "part")
+    {
+        const auto* part = performance.findPart (id);
+        return part && (kind == "part" || part->hardware);
+    }
+    if (kind == "page") return performance.findPage (id) != nullptr;
+    if (kind == "clip") return performance.findClip (id) != nullptr;
+    if (kind == "scene") return performance.findScene (id) != nullptr;
+    if (kind == "effect") return performance.findEffect (id) != nullptr;
+    if (kind == "bus") return performance.findBus (id) != nullptr;
+    if (kind == "return") return performance.findReturn (id) != nullptr;
+    if (kind == "macro") return performance.findMacro (id) != nullptr;
+    return false;
+}
+}
+
+void InstrumentHostService::editCommandSequence (const juce::var& payload)
+{
+    const auto steps = payload["steps"];
+    if (!validSequence (steps)) { emitError ("Invalid command sequence."); return; }
+    const auto kind = payload["ownerKind"].toString();
+    const auto id = payload["ownerId"].toString();
+    auto& performance = const_cast<Performance&> (rack.getPerformance());
+    juce::var* destination = nullptr;
+    if (kind == "scene")
+    {
+        if (auto* scene = performance.findScene (id)) destination = &scene->commandSteps;
+    }
+    else if (kind == "song")
+    {
+        for (auto& song : performance.setlist.items)
+            if (song.itemId == id) destination = &song.commandSteps;
+    }
+    else if (kind == "section")
+    {
+        if (auto* arrangement = arrangementFor (payload["songId"].toString()))
+            for (auto& section : arrangement->items)
+                if (section.itemId == id) destination = &section.commandSteps;
+    }
+    else if (kind == "pad")
+    {
+        const int index = (int)payload["index"], layer = (int)payload["layer"];
+        auto* page = performance.findPage (id);
+        if (page && index >= 1 && index <= 8 && layer >= 0 && layer < page->padLayerCount (index))
+        {
+            const auto slotId = rack.ensureSurfaceSlot (id,"pad",index,layer);
+            if (auto* slot = page->findSlot (slotId)) destination = &slot->commandSteps;
+        }
+    }
+    if (!destination) { emitError ("The command sequence destination is missing."); return; }
+    *destination = steps.clone();
+    savePerformance();
+    emitState();
+}
+
+void InstrumentHostService::captureSequenceCommand (const juce::var& payload)
+{
+    for (const auto& def : *performanceCommands().getArray())
+    {
+        if (def["cmd"] != payload["cmd"]) continue;
+        const auto target = def.hasProperty ("targetField") ? payload.getProperty (def["targetField"].toString(), {}).toString() : juce::String();
+        if (!sequenceTargetExists (rack.getPerformance(), def["target"].toString(), target)) continue;
+        bool matches = true;
+        if (const auto* defaults = def["defaults"].getDynamicObject())
+            for (const auto& entry : defaults->getProperties())
+                if (entry.name.toString() != "final" && (!payload.hasProperty (entry.name) || payload[entry.name] != entry.value)) matches = false;
+        if (!matches) continue;
+        juce::var step (new juce::DynamicObject());
+        step.getDynamicObject()->setProperty ("action", def["id"]);
+        step.getDynamicObject()->setProperty ("when", "now");
+        if (target.isNotEmpty()) step.getDynamicObject()->setProperty ("target", target);
+        if (def.hasProperty ("valueField"))
+        {
+            const auto field = def["valueField"].toString();
+            if (!payload.hasProperty (field)) continue;
+            const double value = (double)payload.getProperty (field, {}) / (double)def["scale"];
+            if (!std::isfinite(value) || value < (double)def["min"] || value > (double)def["max"]) continue;
+            step.getDynamicObject()->setProperty ("value", value);
+            if (!sequenceCapture.isEmpty() && sequenceCapture.getLast()["action"] == def["id"]
+                && sequenceCapture.getLast()["target"] == step["target"]) sequenceCapture.removeLast();
+        }
+        if (sequenceCapture.size() < 64) sequenceCapture.add (step);
+        return;
+    }
+}
+
+void InstrumentHostService::queueCommandSequence (const juce::var& steps, const juce::String& source)
+{
+    if (!steps.isArray() || steps.size() == 0) return;
+    if (!validSequence (steps) || sequencePath.contains (source) || sequencePath.size() >= 8
+        || queuedCommands.size() + (size_t)steps.size() > 256)
+    {
+        emitError ("Skipped command sequence on " + source + " (invalid, repeated or too long).");
+        return;
+    }
+    auto path = sequencePath;
+    path.add (source);
+    auto& transport = rack.getEngine().getTransport();
+    auto due = transport.getPositionPpq();
+    for (const auto& step : *steps.getArray())
+    {
+        const auto when = step["when"].toString();
+        if (when == "nextBar") due = transport.nextBoundary (due + 1.0e-5, perf::Quantize::bar);
+        if (when == "afterBars") due += transport.barLengthPpq() * (int)step["bars"];
+        queuedCommands.push_back ({step, path, due});
+    }
+}
+
+void InstrumentHostService::tickCommandSequences()
+{
+    auto& transport = rack.getEngine().getTransport();
+    const auto ppq = transport.getPositionPpq();
+    for (auto it = sequenceRamps.begin(); it != sequenceRamps.end();)
+    {
+        const auto& ramp = it->second;
+        const auto fraction = juce::jlimit (0.0, 1.0, (ppq - ramp.start) / (ramp.end - ramp.start));
+        writeTargetBaseValue (it->first, "@macro", (float)(ramp.from + fraction * (ramp.to - ramp.from)));
+        if (fraction >= 1.0) { it = sequenceRamps.erase (it); savePerformance(); emitState(); }
+        else ++it;
+    }
+    for (int count = 0; count < 64; ++count)
+    {
+        const auto it = std::min_element (queuedCommands.begin(), queuedCommands.end(),
+            [] (const auto& a, const auto& b) { return a.due < b.due; });
+        if (it == queuedCommands.end() || it->due > transport.getPositionPpq() + 1.0e-6) break;
+        auto item = std::move (*it);
+        queuedCommands.erase (it);
+        const auto& def = sequenceDefinition (item.step);
+        const auto target = item.step["target"].toString();
+        const auto cmd = def["cmd"].toString();
+        const auto title = def["title"].toString();
+        if (stageLocked && !isStageSafeCommand (cmd))
+        {
+            emitError ("Stage Lock skipped " + title + " on " + item.path[item.path.size()-1]);
+            continue;
+        }
+        if (!sequenceTargetExists (rack.getPerformance(), def["target"].toString(), target))
+        {
+            emitError ("Skipped " + title + ": missing " + item.step.getProperty ("targetName",target).toString());
+            continue;
+        }
+        juce::var payload (new juce::DynamicObject());
+        if (const auto* defaults = def["defaults"].getDynamicObject())
+            for (const auto& entry : defaults->getProperties()) payload.getDynamicObject()->setProperty (entry.name,entry.value);
+        payload.getDynamicObject()->setProperty ("cmd", cmd);
+        if (def.hasProperty ("targetField")) payload.getDynamicObject()->setProperty (def["targetField"].toString(), target);
+        if (def.hasProperty ("valueField"))
+            payload.getDynamicObject()->setProperty (def["valueField"].toString(), (double)item.step["value"] * (double)def["scale"]);
+        const juce::ScopedValueSetter<juce::StringArray> pathScope (sequencePath, item.path);
+        if (cmd == "setMacroValue")
+        {
+            sequenceRamps.erase (target);
+            const int bars = (int)item.step["rampBars"];
+            if (bars > 0)
+            {
+                const auto from = rack.getPerformance().findMacro (target)->value;
+                sequenceRamps[target] = {ppq, ppq + bars * transport.barLengthPpq(), from, (double)payload["value"]};
+                continue;
+            }
+        }
+        handleCommand (payload);
+    }
+}
+
 void InstrumentHostService::handleCommand (const juce::var& payload)
 {
     const auto cmd = payload.getProperty ("cmd", {}).toString();
@@ -706,6 +908,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             }
             if (macroLearning) finishMacroLearn(false, {});
             rangeCapture = {};
+            sequenceCapturing = false;
             stageLocked = true;
             pendingSongRigs.clear();
             stageUnlockStartedMs = 0.0;
@@ -775,6 +978,26 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         emitState();
         return;
     }
+
+    if (cmd == "setCommandSequence") { editCommandSequence (payload); return; }
+    if (cmd == "testCommandSequence")
+    {
+        if (validSequence (payload["steps"])) queueCommandSequence (payload["steps"], "Test");
+        else emitError ("Invalid command sequence.");
+        return;
+    }
+    if (cmd == "captureCommandSequence")
+    {
+        sequenceCapturing = (bool)payload["enabled"];
+        if (sequenceCapturing) sequenceCapture.clear();
+        emitState();
+        return;
+    }
+    const bool capture = outermostCommand && sequenceCapturing && sequencePath.isEmpty();
+    const auto priorErrors = sequenceErrorCount;
+    const juce::ScopeGuard recordSequence { [&, this] {
+        if (capture && priorErrors == sequenceErrorCount) captureSequenceCommand (payload);
+    } };
 
     // The rig an earlier build kept in the folder every product shared. Bringing it over waits
     // for the next start: copied now, it would be overwritten by this session's next save.
@@ -5190,7 +5413,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
     {
         auto& transport = rack.getEngine().getTransport();
         if (cmd == "transportPlay")          transport.start();
-        else if (cmd == "transportStop")     transport.stop();
+        else if (cmd == "transportStop") { transport.stop(); queuedCommands.clear(); sequenceRamps.clear(); }
         else                                 transport.continuePlayback();
         emitState();
         return;
@@ -9564,6 +9787,10 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
     requestedSurfacePageId.clear();
     requestedSurfacePageForSong = false;
 
+    sequenceCapturing = false;
+    queuedCommands.clear();
+    sequenceRamps.clear();
+    sceneSequencePaths.clear();
     pendingScenes.clear();
     sceneMorph = {};
     pendingArrangementLaunches.clear();
@@ -17366,6 +17593,7 @@ void InstrumentHostService::tickPendingSetlistRecall()
         const auto& song = set.items.getReference (set.currentIndex);
         if (song.itemId == recall.itemId)
         {
+            queueCommandSequence (song.commandSteps, song.itemId);
             sendShowMidiCues (song.midiCues);
             selectSongBacking (song.backing);
             sendShowOscCues (song.oscCues);
@@ -17830,7 +18058,7 @@ bool InstrumentHostService::padIsFree (const juce::String& pageId, int padIndex)
     if (page == nullptr)
         return false;
     const auto* slot = page->findSurfaceSlot ("pad", padIndex, page->activePadLayer (padIndex));
-    return slot == nullptr || (slot->binding.isEmpty() && slot->midiCc < 0 && slot->midiNote < 0);
+    return slot == nullptr || (slot->binding.isEmpty() && !slot->commandSteps.size() && slot->midiCc < 0 && slot->midiNote < 0);
 }
 
 bool InstrumentHostService::pressSurfacePad (const juce::String& pageId, int padIndex, bool down,
@@ -17919,6 +18147,7 @@ int InstrumentHostService::padLight (const juce::String& pageId, int padIndex) c
     const auto* slot = page->findSurfaceSlot ("pad", padIndex, layer);
     const auto colour = slot != nullptr && slot->colour >= 0 ? slot->colour : padLayerColour (layer);
 
+    if (slot && slot->commandSteps.size() > 0) return colour;
     if (slot == nullptr || slot->binding.isEmpty())
         return page->padLayerCount (padIndex) > 1 ? scaled (colour, 0.1f) : 0;
     if (! bindingResolves (slot->binding))
@@ -17935,6 +18164,11 @@ bool InstrumentHostService::pressSurfaceControl (const juce::String& pageId, con
     if (page == nullptr || (kind != "pad" && kind != "button"))
         return false;
     const auto* slot = page->findSurfaceSlot (kind, index, kind == "pad" ? page->activePadLayer (index) : 0);
+    if (kind == "pad" && slot && slot->commandSteps.size() > 0)
+    {
+        if (down) queueCommandSequence (slot->commandSteps, pageId + "/" + slot->slotId);
+        if (slot->binding.isEmpty()) return true;
+    }
     if (slot == nullptr || slot->binding.isEmpty() || ! bindingResolves (slot->binding)
         || slot->midiCc >= 0 || slot->midiNote >= 0)
         return false;
@@ -19705,6 +19939,7 @@ void InstrumentHostService::sendShowMidiCues (const juce::Array<perf::ShowMidiCu
 void InstrumentHostService::applySceneState (const perf::Scene& scene)
 {
     currentSceneId = scene.sceneId;
+    queueCommandSequence (scene.commandSteps, scene.sceneId);
     sendShowMidiCues (scene.midiCues);
     sendShowOscCues (scene.oscCues);
     // Boolean state remains a boundary action. Crossfading a mute or half-enabling a plug-in
@@ -19985,6 +20220,7 @@ int InstrumentHostService::queueSceneLaunch (const juce::String& sceneId,
     // rest of the scene is applied at that instant, so the whole recall is one musical event.
     const auto token = nextSceneToken++;
     pendingScenes[token] = sceneId;
+    if (!sequencePath.isEmpty()) sceneSequencePaths[token] = sequencePath;
     rack.getEngine().launchScene (clipIndices, scene->stopOtherClips, quantize, token);
 
     // A parked transport has no boundary to wait for, so the scene applies immediately —
@@ -19993,6 +20229,7 @@ int InstrumentHostService::queueSceneLaunch (const juce::String& sceneId,
     {
         applySceneState (*scene);
         pendingScenes.erase (token);
+        sceneSequencePaths.erase (token);
     }
 
     return token;
@@ -20063,6 +20300,7 @@ bool InstrumentHostService::startArrangementPlayback (int index)
         arrangementCurrentIndex = index;
         arrangementQueuedIndex = -1;
         transport.start();
+        queueCommandSequence (item.commandSteps, item.itemId);
     }
 
     auto* event = new juce::DynamicObject();
@@ -20081,6 +20319,7 @@ void InstrumentHostService::stopArrangementPlayback (bool stopClips)
     {
         juce::ignoreUnused (launch);
         pendingScenes.erase (token);
+        sceneSequencePaths.erase (token);
     }
     pendingArrangementLaunches.clear();
     arrangementPlaying = false;
@@ -20285,6 +20524,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
     // when the recall completes (tickPendingSetlistRecall).
     if (! pendingSetlistRecall.active)
     {
+        queueCommandSequence (item.commandSteps, item.itemId);
         sendShowMidiCues (item.midiCues);
         selectSongBacking (item.backing);
         sendShowOscCues (item.oscCues);
@@ -20381,6 +20621,8 @@ void InstrumentHostService::drainEngineEvents()
                 const auto it = pendingScenes.find (event.index);
                 if (it == pendingScenes.end())
                     break;
+                const juce::ScopedValueSetter<juce::StringArray> pathScope (sequencePath, sceneSequencePaths[event.index]);
+                sceneSequencePaths.erase (event.index);
                 const auto arranged = pendingArrangementLaunches.find (event.index);
                 if (const auto* scene = rack.getPerformance().findScene (it->second))
                 {
@@ -20395,6 +20637,12 @@ void InstrumentHostService::drainEngineEvents()
                     arrangementCurrentIndex = arranged->second.index;
                     arrangementQueuedIndex = -1;
                     arrangementItemStartPpq = arranged->second.startPpq;
+                    const auto& items = playingArrangement().items;
+                    if (juce::isPositiveAndBelow (arrangementCurrentIndex, items.size()))
+                    {
+                        const auto& section = items.getReference (arrangementCurrentIndex);
+                        queueCommandSequence (section.commandSteps, section.itemId);
+                    }
                     pendingArrangementLaunches.erase (arranged);
                 }
                 pendingScenes.erase (it);
@@ -21627,6 +21875,7 @@ void InstrumentHostService::tickPractice (double now)
 
 void InstrumentHostService::drainParameterEvents()
 {
+    tickCommandSequences();
     pollAudioConnection();
     const auto linkNow = juce::Time::getMillisecondCounterHiRes();
     if (options.joinLink && linkNow >= nextLinkStatus)
@@ -22304,6 +22553,7 @@ void InstrumentHostService::emitState()
 
 void InstrumentHostService::emitError (const juce::String& message)
 {
+    ++sequenceErrorCount;
     if (options.emit != nullptr)
     {
         auto* obj = new juce::DynamicObject();
@@ -22590,7 +22840,8 @@ juce::var InstrumentHostService::buildStatePayload()
             s->setProperty ("toggle",      b.toggle);
             s->setProperty ("steps",       b.steps);
             s->setProperty ("latched",     slot.latched);
-            s->setProperty ("layer",       slot.layer);
+            s->setProperty ("commandSteps", slot.commandSteps);
+        s->setProperty ("layer",       slot.layer);
             s->setProperty ("colour",      slot.colour);
             if (slotIndex < liveSlots.size())
             {
@@ -23008,6 +23259,8 @@ juce::var InstrumentHostService::buildStatePayload()
     root->setProperty ("product", productPayload());
     root->setProperty ("reliability", reliabilityPayload());
     root->setProperty ("licence", licencePayload());
+    root->setProperty ("sequenceCapturing", sequenceCapturing);
+    root->setProperty ("sequenceCapture", sequenceCapture);
     root->setProperty ("stageLocked", stageLocked);
     auto* history = new juce::DynamicObject();
     const auto blockedHistory = historyBlockedReason();
@@ -25843,6 +26096,7 @@ juce::var InstrumentHostService::performancePayload() const
         s->setProperty ("stopOtherClips", scene.stopOtherClips);
         s->setProperty ("tempo",          scene.tempo);
         s->setProperty ("morphBeats",     scene.morphBeats);
+        s->setProperty ("commandSteps", scene.commandSteps);
         s->setProperty ("midiCues", perf::midiCuesToVar (scene.midiCues));
         s->setProperty ("oscCues", perf::oscCuesToVar (scene.oscCues));
         s->setProperty ("numSlots",       scene.slots.size());
@@ -25880,6 +26134,7 @@ juce::var InstrumentHostService::performancePayload() const
         i->setProperty ("tempo",     item.tempo);
         i->setProperty ("transpose",item.transpose);
         i->setProperty ("plannedSeconds", item.plannedSeconds);
+        i->setProperty ("commandSteps", item.commandSteps);
         i->setProperty ("midiCues", perf::midiCuesToVar (item.midiCues));
         i->setProperty ("backing", perf::backingStemsToVar (item.backing));
         i->setProperty ("oscCues", perf::oscCuesToVar (item.oscCues));
@@ -25894,7 +26149,8 @@ juce::var InstrumentHostService::performancePayload() const
             sv->setProperty ("sceneName", sectionScene != nullptr ? sectionScene->name : juce::String());
             sv->setProperty ("missing",   sectionScene == nullptr);
             sv->setProperty ("bars",      section.bars);
-            sv->setProperty ("chart",     section.chart);
+            sv->setProperty ("commandSteps", section.commandSteps);
+        sv->setProperty ("chart",     section.chart);
             sections.add (juce::var (sv));
         }
         i->setProperty ("sections",     sections);
@@ -25940,6 +26196,7 @@ juce::var InstrumentHostService::performancePayload() const
         i->setProperty ("sceneName", scene != nullptr ? scene->name : juce::String());
         i->setProperty ("missing",   scene == nullptr);
         i->setProperty ("bars",      item.bars);
+        i->setProperty ("commandSteps", item.commandSteps);
         i->setProperty ("chart",     item.chart);
         arrangementItems.add (juce::var (i));
     }

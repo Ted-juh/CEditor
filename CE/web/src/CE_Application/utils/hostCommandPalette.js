@@ -1,5 +1,9 @@
 import { stageCommandAllowed } from './stageLock.js';
 
+import { commandTargets, performanceCommands } from './performanceCommands.js';
+
+const existingRows = new Set(['panic', 'play', 'stop', 'focus', 'tempo', 'transpose']);
+
 export function paletteResults(query, state, records, recent = []) {
   const term = query.trim().toLowerCase();
   const partId = state.rack.focusedPartId;
@@ -37,6 +41,24 @@ export function paletteResults(query, state, records, recent = []) {
   }
   for (const [index, song] of state.performance.setlist.items.entries())
     add('setlistGo', 'Go to ' + song.name, 'Setlist', [index], 'song', 'song/' + song.itemId);
+  for (const action of performanceCommands) {
+    if (existingRows.has(action.id) || !stageCommandAllowed(state.stageLocked, action.cmd)) continue;
+    const choices = action.target ? commandTargets(state, action.target) : [{ id: '', label: '' }];
+    for (const choice of choices) {
+      const prefix = ['action', action.id, encodeURIComponent(choice.id)].join('/');
+      const title = [action.title, choice.label].filter(Boolean).join(' ');
+      const raw = term.match(/(?:^|\s)([+-]?(?:\d+(?:\.\d*)?|\.\d+))%?$/)?.[1]
+        ?? (!term ? recent.find(key => typeof key === 'string' && key.startsWith(prefix + '/'))?.split('/').pop() : undefined);
+      const value = raw === undefined ? undefined : Number(raw);
+      if (action.valueField && value !== undefined && (value < action.min || value > action.max)) continue;
+      const prompt = action.valueField && value === undefined;
+      const label = action.valueField && !prompt ? title + ' ' + value + ' ' + action.unit : title;
+      const before = rows.length;
+      add(action.cmd, label, prompt ? 'Enter ' + action.min + '–' + action.max + ' ' + action.unit : action.hint,
+        [], [action.group, action.terms || '', action.valueField && !prompt ? value + action.unit : ''].join(' '), prefix + (action.valueField && !prompt ? '/' + value : ''));
+      if (rows.length > before) Object.assign(rows.at(-1), { action: action.id, target: choice.id, value, prompt });
+    }
+  }
   if (!term && recent.length) {
     const rank = new Map(recent.map((id, i) => [id, i]));
     rows.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
