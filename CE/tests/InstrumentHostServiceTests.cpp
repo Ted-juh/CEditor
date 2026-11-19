@@ -12548,6 +12548,18 @@ void testTabletRemote()
     check(request("/action",key,R"({"action":"deleteRack"})").contains("400 Bad Request"),"rack editing is outside the tablet gestures");
     check(request("/action",key,R"({"action":"next"})").contains("202 Accepted") && server.take().size()==1,
           "the tablet queues the next song on the service thread");
+    ceditor::host::BandFollower band;
+    check(!band.start("http://192.168.1.1:10/#wrong"),"an invalid band link opens no connection");
+    check(band.start(url),"a follower joins the leader using the session link");
+    juce::var cue;
+    for(int i=0;i<100 && !cue.isObject();++i){std::this_thread::sleep_for(std::chrono::milliseconds(10));cue=band.take();}
+    check((bool)cue["connected"] && cue["song"].toString()=="Evening","band follower receives the actual leader cue");
+    ceditor::perf::SetlistItem first, second;
+    first.itemId="a";second.itemId="b";first.name=second.name="Evening";
+    const juce::Array<ceditor::perf::SetlistItem> songs {first,second};
+    check(band.match(songs,"b","Evening")==1 && band.match(songs,"unknown","Evening")==-2,
+          "cue identities resolve duplicate titles and ambiguous fallback holds the local song");
+    band.stop();
     server.close();
     check(server.url().isEmpty(),"stopping sharing removes the join link");
 }

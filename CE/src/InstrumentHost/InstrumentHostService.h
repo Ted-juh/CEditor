@@ -35,6 +35,7 @@
 #include "HardwarePageProfile.h"
 #include "HardwareDiscovery.h"
 #include "TabletRemote.h"
+#include "BandFollower.h"
 #include "Library.h"
 #include "ProductBuilder.h"
 #include "Osc/OscService.h"
@@ -1587,6 +1588,10 @@ private:
     void closeHardwarePanel();
     void pollHardwarePanel();
     TabletRemote tablet;
+    BandFollower bandFollower;
+    juce::String bandStatus;
+    void applyBandCue(const juce::var&);
+
     double nextTabletSnapshot = 0;
     void tickTablet();
     juce::var pageCopyReview;

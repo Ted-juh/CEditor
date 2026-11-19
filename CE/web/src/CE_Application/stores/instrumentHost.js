@@ -4992,6 +4992,7 @@ export function normalizeHostState(payload) {
       numInstruments: Number(m?.numInstruments ?? 0),
     })),
     pageCopyReview: p.pageCopyReview || null,
+    bandLeader:String(p.bandLeader || ""), bandStatus:String(p.bandStatus || ""),
     tabletRemoteUrl: String(p.tabletRemoteUrl || ""),
     discoveredHardware: Array.isArray(p.discoveredHardware) ? p.discoveredHardware : [],
     noticedModules: (Array.isArray(p.noticedModules) ? p.noticedModules : []).map(String),
@@ -10703,6 +10704,7 @@ export const movePartLayerGroup = (partId,layerGroupId) => send({cmd:'movePartLa
 export const swapSurfaceAssignments=(pageId,source,kind,index,layer)=>send({cmd:"swapSurfaceAssignments",pageId,source,kind,index,layer});
 export const previewPageCopy=(pageId,source,destination)=>send({cmd:"previewControlPageCopy",pageId,source,destination});
 export const finishPageCopy=(token,choices,cancel)=>send({cmd:"copyControlPage",token,choices,cancel});
+export const setBandFollow = link => send({cmd:"setBandFollow",link});
 export const setTabletRemote = enabled => send({cmd:"setTabletRemote",enabled});
 export const readHardwareControls = (partId,input,dump) => send({cmd:"readHardwareControls",partId,input,dump});
 export const importPanelProfile = partId => send({cmd:"importPanelProfile",partId});

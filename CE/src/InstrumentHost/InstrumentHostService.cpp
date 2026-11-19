@@ -1922,10 +1922,25 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "configureOscOutput") { configureOscOutput (payload); return; }
 
+    if(cmd=="setBandFollow")
+    {
+        const auto link=payload.getProperty("link",{}).toString().trim();
+        if(link.isEmpty()) {bandFollower.stop();bandStatus.clear();}
+        else
+        {
+            if(!requireFeature(licensing::Feature::scenesAndSetlists)) return;
+            if(!tablet.url().isEmpty()){emitError("Stop sharing this set before following another leader.");return;}
+            if(!bandFollower.start(link)){emitError("Paste the local join link from the leader’s Audio & MIDI window.");return;}
+            bandStatus="Connecting";
+        }
+        emitState();
+        return;
+    }
     if (cmd == "setTabletRemote")
     {
         if ((bool)payload["enabled"])
         {
+            if(!bandFollower.leader().isEmpty()){emitError("Leave the band leader before sharing this set.");return;}
             const auto address = juce::IPAddress::getLocalAddress(false).toString();
             if (!tablet.open(address)) {emitError("Could not open the tablet remote on "+address);return;}
             nextTabletSnapshot=0;
@@ -12052,8 +12067,31 @@ void InstrumentHostService::publishLayerNote()
     options.emit("instrumentHostLayerNote",event);
 }
 
+void InstrumentHostService::applyBandCue(const juce::var& cue)
+{
+    if(!cue.isObject()) return;
+    const auto finish=[&](const juce::String& status){if(bandStatus!=status){bandStatus=status;emitState();}};
+    if(!(bool)cue["connected"]){finish("Leader offline · holding the current song");return;}
+    const auto song=cue["song"].toString(), songId=cue["songId"].toString();
+    if(song.isEmpty() && songId.isEmpty()){finish("Waiting for the leader to select a song");return;}
+    const auto& set=rack.getPerformance().setlist;
+    const int index=BandFollower::match(set.items,songId,song);
+    if(index<0){finish((index==-2?"Several local songs match ":"No local song matches ")+song);return;}
+    if(index!=set.currentIndex && !goToSetlistItem(index)){finish("Could not recall "+song);return;}
+    const auto section=cue["section"].toString(), sectionId=cue["sectionId"].toString();
+    if(sectionId.isNotEmpty())
+    {
+        const int target=BandFollower::match(playingArrangement().items,sectionId,section);
+        if(target<0){finish("Following "+song+" · local section unavailable: "+section);return;}
+        if((!arrangementPlaying || (target!=arrangementCurrentIndex && target!=arrangementQueuedIndex)) && !startArrangementPlayback(target))
+        {finish("Could not recall section "+section);return;}
+    }
+    finish("Following "+song+(sectionId.isEmpty()?juce::String():" / "+section));
+}
+
 void InstrumentHostService::tickTablet()
 {
+    applyBandCue(bandFollower.take());
     if (tablet.url().isEmpty()) return;
     for (const auto& gesture : tablet.take())
     {
@@ -12078,6 +12116,9 @@ void InstrumentHostService::tickTablet()
     const auto& performance=rack.getPerformance();
     juce::var state(new juce::DynamicObject());
     auto* fields=state.getDynamicObject();
+    const auto& set=performance.setlist;
+    if(juce::isPositiveAndBelow(set.currentIndex,set.items.size()))
+        fields->setProperty("songId",set.items.getReference(set.currentIndex).itemId);
     fields->setProperty("song",cue.song);
     fields->setProperty("section",cue.section);
     fields->setProperty("notes",cue.notes.joinIntoString("\n").substring(0,16000));
@@ -12087,7 +12128,12 @@ void InstrumentHostService::tickTablet()
     fields->setProperty("nextAvailable",cue.current+1<cue.songs);
     const auto& arrangement=playingArrangement();
     if (arrangementPlaying && juce::isPositiveAndBelow(arrangementCurrentIndex,arrangement.items.size()))
-        fields->setProperty("chart",arrangement.items.getReference(arrangementCurrentIndex).chart.substring(0,32000));
+    {
+        const auto& section=arrangement.items.getReference(arrangementCurrentIndex);
+        fields->setProperty("sectionId",section.itemId);
+        fields->setProperty("section",section.name);
+        fields->setProperty("chart",section.chart.substring(0,32000));
+    }
     juce::Array<juce::var> macros;
     for (const auto& m : performance.macros)
     {
@@ -24116,6 +24162,8 @@ juce::var InstrumentHostService::buildStatePayload()
         }
     root->setProperty("discoveredHardware",discovered);
     root->setProperty("tabletRemoteUrl",tablet.url());
+    root->setProperty("bandLeader",bandFollower.leader());
+    root->setProperty("bandStatus",bandStatus);
     root->setProperty ("scanning", scanBusy.load());
     juce::Array<juce::var> dockedEditors;
     for (const auto& targetId : editorTargetIds)

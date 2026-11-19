@@ -1,5 +1,6 @@
 <script>
-  import {setTabletRemote,hardwareOffer,readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
+  import {setBandFollow,setTabletRemote,hardwareOffer,readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
+  let bandLink=$state("");
   import {setTalkbackInput} from '../stores/instrumentHost.js';
   import PluginSwapReview from "./PluginSwapReview.svelte";
   import { isJuceAvailable } from '../bridge/bridge.js';
@@ -1101,6 +1102,17 @@
       </label>
       {#if $hostState.tabletRemoteUrl}
         <label>Open on the tablet <input readonly value={$hostState.tabletRemoteUrl} onfocus={e=>e.currentTarget.select()}/></label>
+      {/if}
+      {#if !$hostState.tabletRemoteUrl}
+        <label>Band leader
+          {#if $hostState.bandLeader}
+            <span>{$hostState.bandLeader} · {$hostState.bandStatus}</span>
+            <button type="button" onclick={()=>setBandFollow("")}>Leave</button>
+          {:else}
+            <input type="password" bind:value={bandLink} placeholder="Paste the leader’s join link" autocomplete="off"/>
+            <button type="button" disabled={!bandLink.trim()} onclick={()=>{setBandFollow(bandLink);bandLink="";}}>Follow setlist</button>
+          {/if}
+        </label>
       {/if}
       <HostOscOutputs />
       <label>MIDI clock out
