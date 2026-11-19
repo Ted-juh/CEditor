@@ -4988,6 +4988,7 @@ export function normalizeHostState(payload) {
       numClasses: Number(m?.numClasses ?? 0),
       numInstruments: Number(m?.numInstruments ?? 0),
     })),
+    discoveredHardware: Array.isArray(p.discoveredHardware) ? p.discoveredHardware : [],
     noticedModules: (Array.isArray(p.noticedModules) ? p.noticedModules : []).map(String),
     scanPaths: (Array.isArray(p.scanPaths) ? p.scanPaths : []).map(String),
     scanning: p.scanning === true,
@@ -6874,6 +6875,21 @@ function applyMockEdit(state, payload) {
   if (cmd === 'captureHardwarePatch' || cmd === 'cancelHardwarePatchCapture'
       || cmd === 'sendHardwarePatch') {
     return next; // the sysex itself only exists natively; the arming lives in the store
+  }
+  if (cmd === 'movePartLayerGroup') {
+    const target = part(payload.partId);
+    const groups = next.rack.layerGroups;
+    const destination = groups.find(g=>g.layerGroupId===payload.layerGroupId);
+    if (!target || target.liveInput || target.midiSourcePartId || (payload.layerGroupId && !destination)) return next;
+    const source = groups.find(g=>g.members.some(m=>m.partId===target.partId));
+    if (source===destination || destination?.members.length>=8) return next;
+    if (destination) destination.members.push({partId:target.partId,partName:target.pluginName,
+      minimum:0,maximum:1,crossfade:0,resolved:true});
+    if (source) {
+      source.members=source.members.filter(m=>m.partId!==target.partId);
+      if (source.members.length<2) next.rack.layerGroups=groups.filter(g=>g!==source);
+    }
+    return next;
   }
   if (cmd === 'addLayerGroup') {
     if (next.rack.layerGroups.length >= 32) return next;
@@ -10674,6 +10690,8 @@ export const removeExtraOut = (partId, pairIndex) => send({ cmd: 'removeExtraOut
 export const setHardwareConfig = (partId, fields) => send({ cmd: 'setHardwareConfig', partId, ...fields });
 export const clearHardware = (partId) => send({ cmd: 'clearHardware', partId });
 export const importHardwarePanel = partId => send({cmd:"importHardwarePanel",partId});
+export const hardwareOffer = (output,action) => send({cmd:"hardwareOffer",output,action});
+export const movePartLayerGroup = (partId,layerGroupId) => send({cmd:'movePartLayerGroup',partId,layerGroupId});
 export const readHardwareControls = (partId,input,dump) => send({cmd:"readHardwareControls",partId,input,dump});
 export const importPanelProfile = partId => send({cmd:"importPanelProfile",partId});
 export const openHardwarePanel = partId => send({cmd:"openHardwarePanel",partId});

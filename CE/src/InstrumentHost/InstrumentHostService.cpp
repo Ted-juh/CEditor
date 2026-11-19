@@ -227,7 +227,7 @@ namespace
     bool isEditorOnlyCommand (const juce::String& command, const juce::var& payload)
     {
         static const juce::StringArray editorOnly {
-            "readHardwareControls", "importHardwarePanel", "importPanelProfile", "setCommandSequence", "testCommandSequence", "captureCommandSequence",
+            "hardwareOffer", "readHardwareControls", "importHardwarePanel", "importPanelProfile", "setCommandSequence", "testCommandSequence", "captureCommandSequence",
             "createTouchedPage", "getTouchedPageCandidates", "addControlPage", "removeControlPage", "renameControlPage", "generateControlPages",
             "setControlPagePreset", "assignControlSlot", "assignSurfaceControl", "clearControlSlot",
             "learnControlSlotParameter", "quickLearnParameter", "setFaderLayers", "setPadLayers",
@@ -985,6 +985,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         importPanelDocument (payload["partId"].toString(), cmd == "importPanelProfile");
         return;
     }
+    if (cmd == "hardwareOffer") { handleHardwareOffer(payload); return; }
     if (cmd == "readHardwareControls") { beginHardwareRead (payload); return; }
     if (cmd == "openHardwarePanel") { openHardwarePanel (payload["partId"].toString()); return; }
     if (cmd == "setCommandSequence") { editCommandSequence (payload); return; }
@@ -11540,6 +11541,7 @@ bool InstrumentHostService::saveMidiConnections (const InterfaceMidiMap& next)
 
 void InstrumentHostService::observeMidiEndpoint (const juce::String& id,const juce::String& name,const juce::MidiMessage& message)
 {
+    if (message.isSysEx()) discovery.receive(id,message);
     if (message.isSysEx() && readingProfile.load())
     {
         std::scoped_lock lock (profileReadLock);
@@ -11982,6 +11984,91 @@ void InstrumentHostService::publishLayerNote()
     }
     event.getDynamicObject()->setProperty("routes",routes);
     options.emit("instrumentHostLayerNote",event);
+}
+
+void InstrumentHostService::pollHardwareDiscovery()
+{
+    if (stageLocked || isPlayer())
+    {
+        discoveryInputs.clear();
+        discovery.reset();
+        return;
+    }
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    if (now < nextDiscoveryPoll) return;
+    nextDiscoveryPoll = now + (discovery.waiting() ? 150 : 1200);
+    if (!loadedDiscoveryPreferences)
+    {
+        loadedDiscoveryPreferences = true;
+        if (options.dataDirectory != juce::File())
+            options.dataDirectory.getChildFile("ignored-synths.txt").readLines(discovery.ignored);
+    }
+    const auto catalog = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                           .getSiblingFile("Hardware instruments");
+    if (!catalog.isDirectory()) return;
+    const auto outputs = listMidiOutputsNow();
+    const auto inputs = juce::MidiInput::getAvailableDevices();
+    const bool changed = discovery.poll(outputs,inputs,catalog,[&](const auto& output,const auto& input)
+    {
+        if (!deviceManager.isMidiInputDeviceEnabled(input))
+        {
+            auto receiver = juce::MidiInput::openDevice(input,&discovery);
+            if (!receiver) return;
+            receiver->start();
+            discoveryInputs[input]=std::move(receiver);
+        }
+        juce::String error;
+        if (auto sink = openMidiOutputNow(output,error))
+        {
+            const juce::uint8 inquiry[] = {0xf0,0x7e,0x7f,0x06,0x01,0xf7};
+            juce::MidiBuffer buffer;
+            buffer.addEvent(juce::MidiMessage(inquiry,sizeof(inquiry)),0);
+            sink(buffer);
+        }
+    });
+    if (!discovery.waiting()) discoveryInputs.clear();
+    if (changed) emitState();
+}
+
+void InstrumentHostService::handleHardwareOffer (const juce::var& payload)
+{
+    const auto output = payload["output"].toString();
+    auto found = discovery.offers.find(output);
+    if (found == discovery.offers.end()) return;
+    const auto offer = found->second;
+    const auto action = payload["action"].toString();
+    if (action == "never")
+    {
+        auto ignored = discovery.ignored;
+        ignored.addIfNotAlreadyThere(offer.profileId);
+        if(options.dataDirectory == juce::File() || !writeTextAtomically(options.dataDirectory.getChildFile("ignored-synths.txt"),ignored.joinIntoString("\n")))
+        { emitError("Could not save the hardware discovery preference."); return; }
+        discovery.ignored = ignored;
+        std::erase_if(discovery.offers,[&](const auto& row){return row.second.profileId==offer.profileId;});
+    }
+    else if (action == "add")
+    {
+        if (!listMidiOutputsNow().containsKey(output)) {emitError("The synth has disconnected."); return;}
+        const auto profile = offer.profile.loadFileAsString();
+        if (profile.isEmpty()) {emitError("The synth profile is unavailable."); return;}
+        const auto id = rack.addPart();
+        if (id.isEmpty()) {emitError("The rack has reached its part limit."); return;}
+        InstrumentRackHost::HardwareConfig config;
+        config.midiOutputId=output; config.midiOutputName=offer.name; config.midiOutChannel=offer.channel;
+        config.deviceProfileId=offer.profileId;
+        if (!rack.setHardwareConfig(id,config)) {rack.removePart(id); emitError("Could not add the hardware part."); return;}
+        auto* part = const_cast<Performance&>(rack.getPerformance()).findPart(id);
+        part->panelProfileDocument=profile;
+        part->panelProfileName=offer.model;
+        part->panelDocument=offer.panel.loadFileAsString();
+        if (part->panelDocument.isNotEmpty()) part->panelName=offer.model;
+        openHardwareMidi(id);
+        savePerformance();
+        discovery.offers.erase(output);
+    }
+    else if (action == "later") discovery.offers.erase(output);
+    else return;
+    emitState();
 }
 
 void InstrumentHostService::clearHardwareRead()
@@ -22302,6 +22389,7 @@ void InstrumentHostService::tickPractice (double now)
 void InstrumentHostService::drainParameterEvents()
 {
     tickHardwareWrites();
+    pollHardwareDiscovery();
     pollHardwareRead();
     publishLayerNote();
     pollHardwarePanel();
@@ -23760,6 +23848,18 @@ juce::var InstrumentHostService::buildStatePayload()
         }
     }
     root->setProperty("noticedModules", folderNotices);
+    juce::Array<juce::var> discovered;
+    if (!stageLocked && !isPlayer())
+        for (const auto& [output, offer] : discovery.offers)
+        {
+            juce::var row(new juce::DynamicObject());
+            row.getDynamicObject()->setProperty("output",output);
+            row.getDynamicObject()->setProperty("name",offer.model);
+            row.getDynamicObject()->setProperty("port",offer.name);
+            row.getDynamicObject()->setProperty("channel",offer.channel);
+            discovered.add(row);
+        }
+    root->setProperty("discoveredHardware",discovered);
     root->setProperty ("scanning", scanBusy.load());
     juce::Array<juce::var> dockedEditors;
     for (const auto& targetId : editorTargetIds)

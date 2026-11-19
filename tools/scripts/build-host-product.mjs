@@ -200,6 +200,7 @@ export function resolveArtifacts({ candidateDirs, listDir }) {
       return lower.endsWith('.exe') && !lower.includes('scanner')
         && lower !== 'ceditorpluginworker.exe';
     }),
+    hardwareCatalog: firstMatch(candidateDirs.standalone, (n) => n === "Hardware instruments"),
     linkLicenses: firstMatch(candidateDirs.standalone, (n) => n === 'Link-Licenses.txt'),
     vst3Bundle: firstMatch(candidateDirs.vst3, (n) => n.toLowerCase().endsWith('.vst3')),
     scannerExe: firstMatch(candidateDirs.scanner, (n) => n.toLowerCase() === 'ceditorpluginscanner.exe'),
@@ -253,6 +254,8 @@ export function stagePlan({ project, artifacts, stageDir, performanceJson = null
     else {
       ops.push({ kind: 'copyFile', from: artifacts.standaloneExe, to: path.join(stageDir, 'Standalone', path.basename(artifacts.standaloneExe)) });
       addMedia(path.join(stageDir, 'Standalone'));
+      if (artifacts.hardwareCatalog)
+        ops.push({kind:"copyDir",from:artifacts.hardwareCatalog,to:path.join(stageDir,"Standalone","Hardware instruments")});
       if (artifacts.linkLicenses)
         ops.push({ kind: 'copyFile', from: artifacts.linkLicenses, to: path.join(stageDir, 'Standalone', 'Link-Licenses.txt') });
       if (artifacts.scannerExe)

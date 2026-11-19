@@ -12447,6 +12447,39 @@ void testHardwarePanelWindow()
           "the device profile, assigned page and last edited value belong to the rack");
 }
 
+void testDiscoveredHardware()
+{
+    const auto catalog = freshDataDir ("identity-catalog");
+    const auto profile = juce::File(__FILE__).getParentDirectory().getSiblingFile("profiles")
+                        .getChildFile("test/test-sysex-synth.ceditor-device.json");
+    profile.copyFileTo(catalog.getChildFile(profile.getFileName()));
+    ceditor::host::HardwareDiscovery detector;
+    juce::StringPairArray ports;
+    juce::Array<juce::MidiDeviceInfo> inputs;
+    int requests=0;
+    const auto poll=[&] {return detector.poll(ports,inputs,catalog,[&](const auto& out,const auto& in)
+        {check(out=="out" && in=="in","the inquiry uses the matching duplex endpoints"); ++requests;});};
+    ports.set("old","Already here");
+    poll();
+    inputs.add({"Keys","in"});
+    ports.set("out","Keys");
+    poll(); poll();
+    check(requests==1 && detector.offers.empty(),"a new port is probed once and gets no offer before its reply");
+    const juce::uint8 bytes[]={0xf0,0x7e,0x10,6,2,0x7d,0,1,0,2,0,0,0,1,0xf7};
+    const juce::MidiMessage reply(bytes,sizeof(bytes));
+    detector.receive("other",reply);
+    poll();
+    check(detector.offers.empty(),"an identity reply from another port makes no offer");
+    detector.receive("in",reply);
+    const bool updated=poll();
+    check(updated && detector.offers.size()==1 && detector.offers.begin()->second.profileId=="test-sysex-synth",
+          "the matching profile makes an offer for the synth");
+    ports.remove("out"); poll();
+    detector.ignored.add("test-sysex-synth"); ports.set("out","Keys"); poll();
+    detector.receive("in",reply); poll();
+    check(requests==2 && detector.offers.empty(),"Never for this synth suppresses a later matching offer");
+}
+
 void testHardwareReadback()
 {
     const auto dir = freshDataDir ("hardware-readback");
@@ -18415,7 +18448,7 @@ int main (int argc, char* argv[])
     if (std::getenv ("HOSTAGE_TEST_BACKING")) { testMidiBackingRoutes(); testSongBackingFiles(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_GIG")) { testShows(); return failures ? 1 : 0; }
-    if (std::getenv ("HOSTAGE_TEST_HARDWARE_PANEL")) { testHardwarePanelWindow(); testHardwareReadback(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_HARDWARE_PANEL")) { testHardwarePanelWindow(); testHardwareReadback(); testDiscoveredHardware(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_SEQUENCE")) { testCommandSequences(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_FEEDBACK")) { testFeedbackFinder(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
@@ -18502,6 +18535,7 @@ int main (int argc, char* argv[])
     testInputSignalLearning();
     testHardwarePanelWindow();
     testHardwareReadback();
+    testDiscoveredHardware();
     testHardwarePortResolution();
     testHardwareTotalRecall();
     testHardwarePatchesInTheLibrary();

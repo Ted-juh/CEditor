@@ -1,6 +1,6 @@
 <script>
   import { hostMidiActivity, hostLayerNote, hostState, partColor, focusRackPart, setPartMidiRules,
-    setLayerMember, addLayerGroup } from '../stores/instrumentHost.js';
+    movePartLayerGroup, setLayerMember, addLayerGroup } from '../stores/instrumentHost.js';
   import {hostPartLabel,hostPartTitle} from '../utils/hostTargetContext.js';
   import {isBlack,keySpan,noteAtFraction,noteName,whiteCount,zoneExtent} from '../utils/pianoGeometry.js';
   let {parts,groups}=$props();
@@ -165,6 +165,13 @@
   {#if focus && !focus.liveInput}
     <aside aria-label="Selected part zone"><strong>{hostPartTitle(focus)}</strong>
       <p>{noteName(focus.keyLow)}–{noteName(focus.keyHigh)} · velocity {focus.velocityLow}–{focus.velocityHigh}</p>
+      {#if groups.length && !focus.midiSourcePartId}
+        <label>Layer group <select value={groupOf(focus)?.layerGroupId ?? ''}
+          onchange={e=>movePartLayerGroup(focus.partId,e.currentTarget.value)}>
+          <option value="">Independent</option>
+          {#each groups as group}<option value={group.layerGroupId}>{group.name}</option>{/each}
+        </select></label>
+      {/if}
       {#each Object.entries(labels) as [field,title]}
         {@const range=bounds(focus,field)}
         <label>{title}<input type="number" min={range[0]} max={range[1]} value={focus[field]}

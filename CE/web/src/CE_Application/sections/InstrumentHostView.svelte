@@ -1,5 +1,5 @@
 <script>
-  import {readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
+  import {hardwareOffer,readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
   import {setTalkbackInput} from '../stores/instrumentHost.js';
   import PluginSwapReview from "./PluginSwapReview.svelte";
   import { isJuceAvailable } from '../bridge/bridge.js';
@@ -950,6 +950,14 @@
   {#if hostMode === 'stage'}
     <StageView skin={stageSkin < 0 ? programSkin : stageSkin} />
   {:else}
+  {#each $hostState.discoveredHardware ?? [] as synth (synth.output)}
+    <aside class="folder-notice" aria-label="Connected hardware">
+      <strong>{synth.name}</strong><span>{synth.port} · Channel {synth.channel}</span>
+      <button type="button" onclick={()=>hardwareOffer(synth.output,'add')}>Make a part</button>
+      <button type="button" onclick={()=>hardwareOffer(synth.output,'later')}>Not now</button>
+      <button type="button" onclick={()=>hardwareOffer(synth.output,'never')}>Never for this synth</button>
+    </aside>
+  {/each}
   {#if $hostState.noticedModules?.length && !$hostState.stageLocked}
     <aside class="folder-notice" aria-label="Plug-in folders changed">
       <strong>{$hostState.noticedModules.length} new or updated plug-in{$hostState.noticedModules.length === 1 ? '' : 's'}</strong>

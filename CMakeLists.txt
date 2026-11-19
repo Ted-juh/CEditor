@@ -827,6 +827,20 @@ if(CEDITOR_BUILD_APP)
             "${CE_ROOT}/thirdparty/ableton-link/Link-Licenses.txt"
             "$<TARGET_FILE_DIR:CEHostStandalone>/Link-Licenses.txt")
 
+    function(stage_hostage_instrument profile panel)
+        set(catalog "$<TARGET_FILE_DIR:CEHostStandalone>/Hardware instruments")
+        add_custom_command(TARGET CEHostStandalone POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${catalog}"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CE_ROOT}/profiles/test/${profile}.ceditor-device.json" "${catalog}/${profile}.ceditor-device.json"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CE_ROOT}/panels/${panel}.cepanel" "${catalog}/${profile}.cepanel"
+            VERBATIM)
+    endfunction()
+    stage_hostage_instrument(roland-sh-201 "Roland SH-201")
+    stage_hostage_instrument(roland-gaia-sh01 "Roland GAIA SH-01")
+    stage_hostage_instrument(yamaha-an1x-dpd "Yamaha AN1x")
+
     target_compile_definitions(CEHostStandalone PRIVATE
         JUCE_WEB_BROWSER=1
         $<$<PLATFORM_ID:Windows>:JUCE_USE_WIN_WEBVIEW2=1>

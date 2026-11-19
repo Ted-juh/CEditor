@@ -33,6 +33,7 @@
 #include "SetlistSoundcheck.h"
 #include "ParameterModel.h"
 #include "HardwarePageProfile.h"
+#include "HardwareDiscovery.h"
 #include "Library.h"
 #include "ProductBuilder.h"
 #include "Osc/OscService.h"
@@ -1581,6 +1582,12 @@ private:
     void openHardwarePanel (const juce::String& partId);
     void closeHardwarePanel();
     void pollHardwarePanel();
+    HardwareDiscovery discovery;
+    std::map<juce::String,std::unique_ptr<juce::MidiInput>> discoveryInputs;
+    double nextDiscoveryPoll = 0;
+    bool loadedDiscoveryPreferences = false;
+    void pollHardwareDiscovery();
+    void handleHardwareOffer (const juce::var&);
     unsigned shownLayerNote = 0;
     void publishLayerNote();
     juce::String openedPanelPart, openedPanelOutput, panelInput;
