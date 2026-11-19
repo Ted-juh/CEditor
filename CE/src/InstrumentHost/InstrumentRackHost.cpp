@@ -45,6 +45,7 @@ public:
         if (auto* worker = dynamic_cast<PluginWorkerBoundary*> (inner.get()))
             worker->setFailSilent (silent);
     }
+    void setWet (float wet) noexcept { requestedWet.store (wet); }
     void setEffectBypass (bool bypass, bool initial = false)
     {
         requestedBypass.store (bypass);
@@ -88,6 +89,7 @@ public:
         if (effect)
         {
             wetFeed = requestedBypass.load() ? 0.0 : 1.0;
+            wetLevel = requestedWet.load();
             feedStep = 1.0 / juce::jmax (1.0,rate*.005);
             const auto seconds = getTailLengthSeconds();
             tailSamples = (juce::int64)(juce::jlimit (0.0,600.0,std::isnan(seconds) ? 0.0 : seconds)*rate);
@@ -242,7 +244,8 @@ private:
         const auto samples = audio.getNumSamples();
         if (effect && bypass && wetFeed == 0 && remainingTail == 0 && getLatencySamples() == 0)
             return;
-        const bool mix = effect && (bypass || wetFeed < 1 || getLatencySamples()>0)
+        const double targetWet = requestedWet.load();
+        const bool mix = effect && (bypass || wetFeed < 1 || targetWet < 1 || wetLevel < 1 || getLatencySamples()>0)
                          && samples <= bypassMix.getNumSamples() && !disabled.load();
         bool processWet = true;
         if (mix)
@@ -254,11 +257,12 @@ private:
             for (int n=0; n<samples; ++n)
             {
                 wetFeed = bypass ? juce::jmax(0.0,wetFeed-feedStep) : juce::jmin(1.0,wetFeed+feedStep);
-                gains[(size_t)n] = wetFeed;
+                wetLevel += juce::jlimit (-feedStep, feedStep, targetWet - wetLevel);
+                gains[(size_t)n] = wetLevel * ((tailSamples > 0 || delayed) ? 1.0 : wetFeed);
                 for (int ch=0; ch<channels; ++ch)
                 {
                     const double input = audio.getSample(ch,n);
-                    double drySample = input * (1.0-wetFeed);
+                    double drySample = input * (1.0-wetFeed*wetLevel);
                     if (delayed)
                     {
                         const auto previous = dryDelay.getSample(ch,delayIndex);
@@ -298,7 +302,7 @@ private:
                 for (int ch=0; ch<juce::jmin(audio.getNumChannels(),bypassMix.getNumChannels()); ++ch)
                     for (int n=0; n<samples; ++n)
                     {
-                        const auto gain = tailSamples > 0 || getLatencySamples() > 0 ? 1.0 : gains[(size_t)n];
+                        const auto gain = gains[(size_t)n];
                         audio.setSample(ch,n,(Sample)(audio.getSample(ch,n)*gain + bypassMix.getSample(ch,n)));
                     }
             return;
@@ -332,6 +336,8 @@ private:
     std::array<std::bitset<128>,16> heldKeys {};
     juce::MidiBuffer releaseMidi;
     std::atomic<bool> requestedBypass { false };
+    std::atomic<float> requestedWet { 1 };
+    double wetLevel = 1;
     double wetFeed = 1.0, feedStep = 1.0;
     juce::int64 tailSamples = 0, remainingTail = 0;
     int delayIndex = 0;
@@ -841,6 +847,12 @@ bool InstrumentRackHost::setPartMidiFx (const juce::String& partId,
     return setPartMidiChain (partId, std::move (chain));
 }
 
+perf::ArpEngine::WalkSnapshot InstrumentRackHost::arpWalk (const juce::String& partId, const juce::String& slotId) const
+{
+    const auto* lp = findLive (partId);
+    return lp ? lp->filter->getMidiInserts().arpWalk (slotId) : perf::ArpEngine::WalkSnapshot {};
+}
+
 int InstrumentRackHost::arpLiveStep (const juce::String& partId, const juce::String& slotId) const
 {
     const auto* lp = findLive (partId);
@@ -1199,6 +1211,16 @@ bool InstrumentRackHost::setEffectFailSilent (const juce::String& effectId, bool
     return true;
 }
 
+bool InstrumentRackHost::setEffectMix (const juce::String& id, float wet)
+{
+    auto* slot = model.findEffect (id);
+    if (!slot || !std::isfinite (wet)) return false;
+    slot->mix = juce::jlimit (0.f, 1.f, wet);
+    if (const auto it = liveEffects.find (id); it != liveEffects.end() && it->second.node)
+        static_cast<GuardedPluginProcessor*> (it->second.node->getProcessor())->setWet (slot->mix);
+    return true;
+}
+
 bool InstrumentRackHost::setEffectBypassed (const juce::String& effectId, bool bypassed)
 {
     juce::String chainId;
@@ -1250,6 +1272,7 @@ bool InstrumentRackHost::commitEffectLoad (const juce::String& effectId, int gen
 
     auto guardedEffect = std::make_unique<GuardedPluginProcessor> (std::move (effect), true);
     guardedEffect->setFailSilent (slot->failSilent);
+    guardedEffect->setWet (slot->mix);
     effect = std::move (guardedEffect);
 
     // Same restore rule as instruments: state only re-enters the same class identity.

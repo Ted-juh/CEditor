@@ -140,6 +140,7 @@ public:
     /** Reorders within its own chain; identities and nodes stay put. */
     bool moveEffectSlot (const juce::String& effectId, int newIndex);
     bool setEffectFailSilent (const juce::String& effectId, bool silent);
+    bool setEffectMix (const juce::String& effectId, float wet);
     bool setEffectBypassed (const juce::String& effectId, bool bypassed);
     /** Writes an effect's identity and state blob into the slot's DOCUMENT only; the slot's
         load transaction then restores the primed blob on commit. */
@@ -335,6 +336,7 @@ public:
     /** Replaces the part's MIDI insert chain (capped at MidiInsertRack::maxSlots). */
     bool setPartMidiChain (const juce::String& partId, juce::Array<perf::MidiSlot> chain);
     /** The arp's live pattern step for the UI playhead; -1 when idle or the part isn't live. */
+    perf::ArpEngine::WalkSnapshot arpWalk (const juce::String& partId, const juce::String& slotId) const;
     int arpLiveStep (const juce::String& partId, const juce::String& slotId = {}) const;
     /** The notes the part's arp is sounding, and has started since the last call (128 bits). */
     std::array<std::uint64_t, 2> arpLiveNotes (const juce::String& partId, const juce::String& slotId = {}) const;

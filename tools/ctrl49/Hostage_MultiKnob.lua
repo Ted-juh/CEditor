@@ -33,20 +33,20 @@ local SYM = { play = { 0, 84, 11, 12 }, stop = { 14, 85, 10, 10 }, run = { 28, 8
 
 -- BEGIN LIVE SKIN PALETTES
 local skins = {
-    { 0xFF2E2E2C, 0xFFF0EEE6, 0xFFCDCAB9, 0xFFF0EEE6, 0xFF8A887E, 0xFF151816, 0xFF0C0E0D, 0xFF3A3A37, 0xFF8A887E, 0xFF6A6A64, 0xFF232624, 0xFFFFB73E, 0xFF9CFFD0, 0xFFFF7A5A, 0xFFE4E2DA, 0xFF0C0E0D },
-    { 0xFFB4B9B3, 0xFF1C262B, 0xFF405053, 0xFFC8701E, 0xFF57605E, 0xFFDCC994, 0xFFEAD7A4, 0xFF9AA09A, 0xFF405053, 0xFF57605E, 0xFFC9B57E, 0xFF1D313E, 0xFF2F7A3A, 0xFF7B2B13, 0xFFFFFDF4, 0xFF1C262B },
-    { 0xFF43281D, 0xFFF5DDB1, 0xFFCDB17F, 0xFFFFB060, 0xFFB29463, 0xFF24170F, 0xFF19100A, 0xFF5A3A28, 0xFFCDB17F, 0xFF99743B, 0xFF3A2617, 0xFFB29463, 0xFFFFD684, 0xFFE07A3A, 0xFFF5DDB1, 0xFF19100A },
-    { 0xFF0C172A, 0xFFDAFAFF, 0xFF7EB5CE, 0xFFFFD24D, 0xFF3D85AF, 0xFF0E2238, 0xFF050E1D, 0xFF153953, 0xFF7EB5CE, 0xFF3D85AF, 0xFF153953, 0xFF3D85AF, 0xFF4DE8FF, 0xFFFF5CD6, 0xFFCFEFFF, 0xFF050E1D },
-    { 0xFF111111, 0xFFFFFFFF, 0xFF9A9A9A, 0xFFF09609, 0xFF7A7A7A, 0xFF262626, 0xFF1D1D1D, 0xFF2C2C2C, 0xFF6A6A6A, 0xFF6A6A6A, 0xFF3A3A3A, 0xFF1BA1E2, 0xFF8CBF26, 0xFFD80073, 0xFFE6E6E6, 0xFF111111 },
-    { 0xFF0F1424, 0xFFE6E9F5, 0xFF8890B0, 0xFFFFB547, 0xFF6B7393, 0xFF1F2742, 0xFF171D33, 0xFF232B48, 0xFF565E7E, 0xFF4A5378, 0xFF2B3456, 0xFF8B7CFF, 0xFF2DD4BF, 0xFFFF5C93, 0xFFD9DCE8, 0xFF1A1F33 },
-    { 0xFFEEEDE8, 0xFF151515, 0xFF6E6D68, 0xFF151515, 0xFF8C8B86, 0xFFE4E3DD, 0xFFF8F7F3, 0xFFCFCEC8, 0xFF8C8B86, 0xFF8C8B86, 0xFFCFCEC8, 0xFF2F5BEA, 0xFFFF6A13, 0xFF1A3DB8, 0xFFD2D1CB, 0xFF151515 },
-    { 0xFF1E4C8A, 0xFFE8F1FF, 0xFF9FC1EC, 0xFFFFD54A, 0xFF7FA5D6, 0xFF22508C, 0xFF183F74, 0xFF3568A9, 0xFF9FC1EC, 0xFF9FC1EC, 0xFF3568A9, 0xFF9FC1EC, 0xFFE8F1FF, 0xFFFF6B6B, 0xFFD6E6FA, 0xFF183F74 },
-    { 0xFFFFF1D0, 0xFF111111, 0xFF5A503F, 0xFFFFD23F, 0xFF7A6F5A, 0xFFEFE7D2, 0xFFFFFFFF, 0xFFE9DFC6, 0xFF5A503F, 0xFF111111, 0xFFD6CAA8, 0xFF3D7BFF, 0xFFE8317F, 0xFF111111, 0xFFEFE3C2, 0xFF111111 },
-    { 0xFFB5C57A, 0xFF1E2913, 0xFF56653A, 0xFF0B1205, 0xFF6E7E48, 0xFFA0B065, 0xFFA8B86D, 0xFF9AAA5E, 0xFF56653A, 0xFF1E2913, 0xFF93A358, 0xFF56653A, 0xFF0B1205, 0xFF1E2913, 0xFFC5D48A, 0xFF1E2913 },
-    { 0xFFC31F26, 0xFFFFFFFF, 0xFFFFC9C4, 0xFFFFD447, 0xFFF09A94, 0xFF2A1012, 0xFF1A0D0E, 0xFF7A0D12, 0xFFFFC9C4, 0xFFFF6A60, 0xFF3A1416, 0xFFFF6A60, 0xFFFFE7E2, 0xFFFF6A5A, 0xFFF2E6E4, 0xFF2A0A0C },
-    { 0xFF2D2D2F, 0xFFEDE6CF, 0xFFC9C4B5, 0xFFF2A33A, 0xFF8E8C86, 0xFF222224, 0xFF171718, 0xFF46464A, 0xFF8E8C86, 0xFF77746E, 0xFF333336, 0xFFF07F1A, 0xFFF2C514, 0xFFD7262A, 0xFFEDE6CF, 0xFF151516 },
-    { 0xFF151515, 0xFFF2F2F2, 0xFFBEBEBE, 0xFFF2F2F2, 0xFF9A9A9A, 0xFF141414, 0xFF060606, 0xFF2E2E2E, 0xFF9A9A9A, 0xFF6A6C6E, 0xFF222222, 0xFFC08A50, 0xFFFFB347, 0xFFFFC46B, 0xFFE8E4DA, 0xFF0A0A0A },
-    { 0xFF58665C, 0xFFEDE4C8, 0xFFE3DCC6, 0xFFFFB04A, 0xFFA8AE9F, 0xFF0C1A10, 0xFF040D07, 0xFF3E4840, 0xFFD2CCB6, 0xFF87958A, 0xFF163A20, 0xFF4FD46E, 0xFF9DFFB0, 0xFFF2FFF4, 0xFFEDE4C8, 0xFF1E2620 },
+    { 0xFF2E2E2C, 0xFFF0EEE6, 0xFFCDCAB9, 0xFFF0EEE6, 0xFF8A887E, 0xFF151816, 0xFF0C0E0D, 0xFF3A3A37, 0xFF8A887E, 0xFF6A6A64, 0xFF232624, 0xFFFFB73E, 0xFF9CFFD0, 0xFFFF7A5A, 0xFFE4E2DA, 0xFF0C0E0D, 0xFF2E2E2C, 2 },
+    { 0xFFB4B9B3, 0xFF1C262B, 0xFF405053, 0xFFC8701E, 0xFF57605E, 0xFFDCC994, 0xFFEAD7A4, 0xFF9AA09A, 0xFF405053, 0xFF57605E, 0xFFC9B57E, 0xFF1D313E, 0xFF2F7A3A, 0xFF7B2B13, 0xFFFFFDF4, 0xFF1C262B, 0xFF1C262B, 3 },
+    { 0xFF43281D, 0xFFF5DDB1, 0xFFCDB17F, 0xFFFFB060, 0xFFB29463, 0xFF24170F, 0xFF19100A, 0xFF5A3A28, 0xFFCDB17F, 0xFF99743B, 0xFF3A2617, 0xFFB29463, 0xFFFFD684, 0xFFE07A3A, 0xFFF5DDB1, 0xFF19100A, 0xFF43281D, 6 },
+    { 0xFF0C172A, 0xFFDAFAFF, 0xFF7EB5CE, 0xFFFFD24D, 0xFF3D85AF, 0xFF0E2238, 0xFF050E1D, 0xFF153953, 0xFF7EB5CE, 0xFF3D85AF, 0xFF153953, 0xFF3D85AF, 0xFF4DE8FF, 0xFFFF5CD6, 0xFFCFEFFF, 0xFF050E1D, 0xFF0C172A, 6 },
+    { 0xFF111111, 0xFFFFFFFF, 0xFF9A9A9A, 0xFFF09609, 0xFF7A7A7A, 0xFF262626, 0xFF1D1D1D, 0xFF2C2C2C, 0xFF6A6A6A, 0xFF6A6A6A, 0xFF3A3A3A, 0xFF1BA1E2, 0xFF8CBF26, 0xFFD80073, 0xFFE6E6E6, 0xFF111111, 0xFF111111, 0 },
+    { 0xFF0F1424, 0xFFE6E9F5, 0xFF8890B0, 0xFFFFB547, 0xFF6B7393, 0xFF1F2742, 0xFF171D33, 0xFF232B48, 0xFF565E7E, 0xFF4A5378, 0xFF2B3456, 0xFF8B7CFF, 0xFF2DD4BF, 0xFFFF5C93, 0xFFD9DCE8, 0xFF1A1F33, 0xFF0F1424, 4 },
+    { 0xFFEEEDE8, 0xFF151515, 0xFF6E6D68, 0xFF151515, 0xFF8C8B86, 0xFFE4E3DD, 0xFFF8F7F3, 0xFFCFCEC8, 0xFF8C8B86, 0xFF8C8B86, 0xFFCFCEC8, 0xFF2F5BEA, 0xFFFF6A13, 0xFF1A3DB8, 0xFFD2D1CB, 0xFF151515, 0xFF151515, 0 },
+    { 0xFF1E4C8A, 0xFFE8F1FF, 0xFF9FC1EC, 0xFFFFD54A, 0xFF7FA5D6, 0xFF22508C, 0xFF183F74, 0xFF3568A9, 0xFF9FC1EC, 0xFF9FC1EC, 0xFF3568A9, 0xFF9FC1EC, 0xFFE8F1FF, 0xFFFF6B6B, 0xFFD6E6FA, 0xFF183F74, 0xFF1E4C8A, 2 },
+    { 0xFFFFF1D0, 0xFF111111, 0xFF5A503F, 0xFFFFD23F, 0xFF7A6F5A, 0xFFEFE7D2, 0xFFFFFFFF, 0xFFE9DFC6, 0xFF5A503F, 0xFF111111, 0xFFD6CAA8, 0xFF3D7BFF, 0xFFE8317F, 0xFF111111, 0xFFEFE3C2, 0xFF111111, 0xFF111111, 4 },
+    { 0xFFB5C57A, 0xFF1E2913, 0xFF56653A, 0xFF0B1205, 0xFF6E7E48, 0xFFA0B065, 0xFFA8B86D, 0xFF9AAA5E, 0xFF56653A, 0xFF1E2913, 0xFF93A358, 0xFF56653A, 0xFF0B1205, 0xFF1E2913, 0xFFC5D48A, 0xFF1E2913, 0xFFB5C57A, 0 },
+    { 0xFFC31F26, 0xFFFFFFFF, 0xFFFFC9C4, 0xFFFFD447, 0xFFF09A94, 0xFF2A1012, 0xFF1A0D0E, 0xFF7A0D12, 0xFFFFC9C4, 0xFFFF6A60, 0xFF3A1416, 0xFFFF6A60, 0xFFFFE7E2, 0xFFFF6A5A, 0xFFF2E6E4, 0xFF2A0A0C, 0xFFC31F26, 3 },
+    { 0xFF2D2D2F, 0xFFEDE6CF, 0xFFC9C4B5, 0xFFF2A33A, 0xFF8E8C86, 0xFF222224, 0xFF171718, 0xFF46464A, 0xFF8E8C86, 0xFF77746E, 0xFF333336, 0xFFF07F1A, 0xFFF2C514, 0xFFD7262A, 0xFFEDE6CF, 0xFF151516, 0xFF2D2D2F, 3 },
+    { 0xFF151515, 0xFFF2F2F2, 0xFFBEBEBE, 0xFFF2F2F2, 0xFF9A9A9A, 0xFF141414, 0xFF060606, 0xFF2E2E2E, 0xFF9A9A9A, 0xFF6A6C6E, 0xFF222222, 0xFFC08A50, 0xFFFFB347, 0xFFFFC46B, 0xFFE8E4DA, 0xFF0A0A0A, 0xFF151515, 3 },
+    { 0xFF58665C, 0xFFEDE4C8, 0xFFE3DCC6, 0xFFFFB04A, 0xFFA8AE9F, 0xFF0C1A10, 0xFF040D07, 0xFF3E4840, 0xFFD2CCB6, 0xFF87958A, 0xFF163A20, 0xFF4FD46E, 0xFF9DFFB0, 0xFFF2FFF4, 0xFFEDE4C8, 0xFF1E2620, 0xFF58665C, 2 },
 }
 -- END LIVE SKIN PALETTES
 local skin, skin_decoded = 0, false
@@ -57,6 +57,18 @@ local function role(index, fallback)
     local palette = skins[skin]
     if palette then return palette[index] end
     return fallback
+end
+local function panel(x,y,w,h,colour)
+    local radius = math.min(3,role(18,0))
+    if radius == 0 then draw_rect(x,y,w,h,colour)
+    else
+        draw_rect(x+radius,y,w-radius*2,h,colour)
+        draw_rect(x,y+radius,w,h-radius*2,colour)
+    end
+    if skin == 9 then
+        draw_rect(x,y,w,1,WHITE); draw_rect(x,y+h-1,w,1,WHITE)
+        draw_rect(x,y,1,h,WHITE); draw_rect(x+w-1,y,1,h,WHITE)
+    end
 end
 local function panel_colour(bg, ink)
     local colour = 0xFF000000
@@ -75,6 +87,8 @@ function set_skin(args)
     local palette = skins[skin] or classic
     BLACK, WHITE, GREY, ORANGE = palette[1], palette[2], palette[3], palette[4]
     DIM, DARK, ROW = palette[5] or GREY, palette[6] or GREY, palette[7] or panel_colour(BLACK, WHITE)
+    READY, WARN = role(13,0xFF2DD4BF), role(4,0xFFFF4D6A)
+    SUGGEST, EMPTY = role(12,0xFF8B7CFF), role(8,0xFF1A202A)
     if skin == 4 then
         if not neon_decoded then
             decode_image(14, 0x0240, 18, 0x0241, IMAGE_WHITE)
@@ -359,6 +373,11 @@ end
 
 local function title_bar(text, right)
     if skin ~= 0 then
+        if skin == 13 then
+            for side=0,1 do
+                for strip=0,1 do draw_image(18,0x0221,side*476,25+strip*116,645,616,4,116,IMAGE_WHITE) end
+            end
+        end
         if skin == 4 then
             draw_image(18, 0x0241, 0, 0, 0, 0, 480, 24, IMAGE_WHITE)
             draw_image(18, 0x0241, 0, 250, 0, 252, 480, 20, IMAGE_WHITE)
@@ -681,9 +700,9 @@ local function draw_layers()
             if (pass == 1 and not black) or (pass == 2 and black) then
                 local x, w = key_x(n)
                 local v = sounding[n]
-                local c = 0xFFC9CEE0
-                if (n < in_lo or n > in_hi) then c = 0xFF3D4250 end
-                if black then c = 0xFF161A2B end
+                local c = role(15,0xFFC9CEE0)
+                if (n < in_lo or n > in_hi) then c = role(6,0xFF3D4250) end
+                if black then c = role(16,0xFF161A2B) end
                 if v ~= nil then
                     c = DIM
                     for r = layers.rows, 1, -1 do
@@ -1092,7 +1111,7 @@ local function draw_live()
         if not on then c = DARK end
         if q == nil then
             -- past the end of the lane: a place, and nothing in it
-            draw_rect(x + 11, base - 2, GW - 22, 2, PAST)
+            draw_rect(x + 11, base - 2, GW - 22, 2, role(8,PAST))
             q = { vel = 0, oct = 0, rat = 1, chance = 100, tie = 0 }
         elseif q.vel > 0 then
             local h = math.max(1, math.floor(q.vel * tall / 127))
@@ -1153,8 +1172,8 @@ local function draw_live()
             local black = is_black(n % 12)
             if (pass == 1 and not black) or (pass == 2 and black) then
                 local x, w = key_at(live.key, n)
-                local c = 0xFFC9CEE0
-                if black then c = 0xFF161A2B end
+                local c = role(15,0xFFC9CEE0)
+                if black then c = role(16,0xFF161A2B) end
                 if live.held[n] or held[n] ~= nil then
                     c = DIM
                     for z = #live.zones, 1, -1 do
@@ -1768,18 +1787,18 @@ function draw_midi_module()
         if split then
             local x=6+((n-1)%4)*118
             local y=n<5 and 32 or 101
-            draw_rect(x,y,113,64,ROW)
+            panel(x,y,113,64,ROW)
             say(SMALL,label:sub(1,split-1),GREY,x+3,y+4,108,18)
             say(VALM,label:sub(split+1),WHITE,x+3,y+27,108,29)
         end
         local pad=module_pads[n]
         if pad and pad.name~="" then
             local x=4+(n-1)*59
-            draw_rect(x,189,56,43,pad.on and READY or ROW)
+            panel(x,189,56,43,pad.on and READY or ROW)
             if pad.hint then
                 for dash=0,6 do draw_rect(x+2+dash*8,190,4,2,ORANGE);draw_rect(x+2+dash*8,229,4,2,ORANGE) end
             end
-            say(SMALL,pad.name,pad.on and DARK or WHITE,x+1,200,54,20)
+            say(SMALL,pad.name,pad.on and role(17,BLACK) or WHITE,x+1,200,54,20)
         end
     end
     say(SMALL,"DIAL: MODULE    LEFT/RIGHT: PAGE",GREY,8,250,464,18)
@@ -1800,6 +1819,79 @@ function set_chain(args)
         i=i+6
     end
     for n=1,24 do chain_plot.sounding[n]=get_byte(args,i+n-1) end
+    i=i+24
+    if #args < i+4 then return end
+    local d=chain_plot
+    d.gate=get_byte(args,i)
+    d.accent=get_byte(args,i+1)
+    d.phase=get_byte(args,i+2)
+    local count=get_byte(args,i+3)
+    i=i+4
+    d.held={}; d.played={}; d.walk={}
+    for n=1,count do d.held[get_byte(args,i)]=true; i=i+1 end
+    for n=0,15 do
+        local bits=get_byte(args,i+n)
+        for bit=0,7 do d.played[n*8+bit]=math.floor(bits/2^bit)%2==1 end
+    end
+    i=i+16
+    for n=1,math.min(32,#args-i) do d.walk[n]=get_byte(args,i+n-1) end
+end
+
+local function chain_keys(d,y)
+    local root=48
+    for n=0,127 do if d.held[n] or d.played[n] then root=math.min(91,math.floor(n/12)*12); break end end
+    local whites=0
+    for n=root,math.min(127,root+35) do
+        if not is_black(n%12) then
+            local c=d.played[n] and READY or d.held[n] and role(12,ORANGE) or role(15,WHITE)
+            draw_rect(7+whites*22,y,21,19,c); whites=whites+1
+        end
+    end
+    whites=0
+    for n=root,math.min(127,root+35) do
+        if is_black(n%12) then
+            local c=d.played[n] and READY or d.held[n] and role(12,ORANGE) or role(16,BLACK)
+            draw_rect(1+whites*22,y,12,11,c)
+        else whites=whites+1 end
+    end
+end
+
+local function chain_contour(d,motion)
+    local count=motion and 32 or 16
+    local w=math.floor(466/count)
+    local low,high=127,0
+    for n=1,count do
+        local p=d.walk[n] or 128
+        if p<128 then low=math.min(low,p);high=math.max(high,p) end
+    end
+    local lastY=nil
+    for n=1,count do
+        local row=d.rows[(d.phase+n-1)%16+1]
+        local x=8+(n-1)*w
+        draw_rect(x,34,1,84,n%4==1 and role(11,DARK) or role(6,ROW))
+        local p=d.walk[n] or 128
+        if p<128 then
+            local y=82-math.floor(41*(p-low)/math.max(1,high-low))
+            local colour=row.kind==1 and role(14,ORANGE) or row.kind==2 and WHITE or role(12,READY)
+            if motion then
+                if lastY then draw_rect(x,math.min(y,lastY),1,math.abs(y-lastY)+1,colour) end
+                draw_rect(x,y,w,3,colour)
+            else
+                local hits=math.max(1,row.hits)
+                local hitW=math.max(1,math.floor(w/hits))
+                for hit=0,hits-1 do draw_rect(x+hit*hitW,y,math.max(1,math.floor(hitW*d.gate/100)),2+math.floor(row.velocity/28),colour) end
+            end
+            lastY=y
+        elseif row.kind==3 and lastY then draw_rect(x,lastY,w,2,WHITE)
+        elseif row.chance<100 and row.velocity>0 then
+            for dot=0,2 do draw_rect(x+dot*math.floor(w/3),102,2,2,DIM) end
+        end
+    end
+    if low>high then say(HEAD,"Hold keys to see the walk",GREY,30,60,420,24) end
+    chain_keys(d,124)
+    local now=""
+    for n=0,127 do if d.played[n] then now=now.." "..note_name(n) end end
+    say(SMALL,"NOW"..now.."    STEP "..(d.play+1),GREY,8,150,464,22)
 end
 
 function draw_chain_module()
@@ -1813,13 +1905,17 @@ function draw_chain_module()
     local base=lane and math.floor(data.step%16/8)*8 or 0
     local left=isnotes and 38 or 6
     local width=math.floor((476-left)/count)
+    local contour=data.walk and (title:find("PLAY",1,true) or title:find("MOTION",1,true))
+    if contour then
+        chain_contour(data,title:find("MOTION",1,true))
+    else
     if isnotes then
         for i=0,23 do
             local pitch=data.low+i
             local pc=pitch%12
             local black=pc==1 or pc==3 or pc==6 or pc==8 or pc==10
             local y=34+(23-i)*5
-            draw_rect(4,y,black and 20 or 29,4,data.sounding[i+1]==1 and ORANGE or black and GREY or WHITE)
+            draw_rect(4,y,black and 20 or 29,4,data.sounding[i+1]==1 and ORANGE or black and role(16,GREY) or role(15,WHITE))
             if pc==0 then draw_rect(left,y+4,435,1,DARK) end
         end
     end
@@ -1834,12 +1930,23 @@ function draw_chain_module()
                 local outside=row.pitch<data.low or row.pitch>data.low+23
                 draw_rect(x+2,34+(23-offset)*5,width-4,4,outside and GREY or ORANGE)
             end
+        elseif title:find("CHANCE",1,true) then
+            for dot=1,10 do
+                local lit=row.chance>=(dot*10-5)
+                draw_rect(x+6,146-dot*10,width-14,5,lit and role(12,READY) or DARK)
+            end
+        elseif title:find("OCTAVE",1,true) then
+            local centre=94
+            draw_rect(x,centre,width-2,1,role(11,GREY))
+            local extent=math.min(54,math.abs(row.octave)*5)
+            draw_rect(x+5,row.octave>=0 and centre-extent or centre,width-12,math.max(2,extent),role(12,READY))
+            say(SMALL,tostring(row.octave),WHITE,x,128,width-2,16)
         else
             local fraction=row.velocity/127
             if title:find("CHANCE",1,true) then fraction=row.chance/100 end
             if title:find("OCTAVE",1,true) then fraction=(row.octave+10)/20 end
             local height=math.floor(95*fraction)
-            local colour=row.kind==1 and ORANGE or row.kind==2 and WHITE or READY
+            local colour=row.kind==1 and role(14,ORANGE) or row.kind==2 and WHITE or READY
             for hit=1,row.hits do
                 local w=math.floor((width-4)/row.hits)
                 if height>0 then draw_rect(x+2+(hit-1)*w,149-height,math.max(1,w-1),height,colour) end
@@ -1849,6 +1956,7 @@ function draw_chain_module()
         if at==data.step then outline(x,33,width-1,122,ORANGE) end
         if at==data.play then draw_rect(x,156,width-1,3,READY) end
         say(SMALL,tostring(at+1),GREY,x,161,width,16)
+    end
     end
     for n=1,8 do
         local split=labels[n]:find("|",1,true)

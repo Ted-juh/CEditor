@@ -70,6 +70,7 @@ public:
     void allNotesOff (juce::MidiBuffer& out, int position);
 
     /** The first arpeggiator's live pattern step, for the UI playhead; -1 when none. */
+    ArpEngine::WalkSnapshot arpWalk (const juce::String& slotId) const;
     int arpPatternStep(const juce::String& slotId = {}) const noexcept;
     /** The first arp's notes (ArpEngine::takeNotes); none without an arp. */
     std::array<std::uint64_t, 2> arpNotes(const juce::String& slotId = {}) const noexcept;

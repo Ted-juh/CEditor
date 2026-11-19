@@ -921,6 +921,14 @@ void testSmoothEffectBypass()
     rig.noteOn(1,60);
     for(int i=0;i<15;++i) rig.process();
     const auto wet=rig.level();
+    rig.host.setEffectMix(effect,0.5f);
+    for (int i=0;i<12;++i) rig.process();
+    check (near (rig.level(), .1875f), "half-wet insert blends the delayed signal with the original");
+    rig.host.setEffectMix(effect,0);
+    for (int i=0;i<12;++i) rig.process();
+    check (near (rig.level(), .25f), "dry insert mix keeps the rack signal and the effect stays loaded");
+    rig.host.setEffectMix(effect,1);
+    for (int i=0;i<12;++i) rig.process();
     rig.host.setEffectBypassed(effect,true);
     rig.process();
     check(wet>.1f && std::abs(rig.buffer.getSample(0,0)-wet)<.005f,

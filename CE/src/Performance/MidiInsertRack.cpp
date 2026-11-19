@@ -402,6 +402,15 @@ int MidiInsertRack::moduleActivity (std::array<ModuleActivity, maxSlots>& out) c
     return count;
 }
 
+ArpEngine::WalkSnapshot MidiInsertRack::arpWalk (const juce::String& slotId) const
+{
+    const juce::SpinLock::ScopedLockType sl (lock);
+    for (const auto& module : modules)
+        if (module && module->arp && module->slotId == slotId)
+            return module->arp->walkSnapshot();
+    return {};
+}
+
 int MidiInsertRack::arpPatternStep(const juce::String& slotId) const noexcept
 {
     const juce::SpinLock::ScopedLockType sl (lock);

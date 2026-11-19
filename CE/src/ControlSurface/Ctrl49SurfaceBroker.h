@@ -274,6 +274,7 @@ private:
     void releaseChainPad(int pad);
 
     const perf::MidiSlot* chainModule() const;
+    std::vector<uint8_t> chainAudioPage (int encoder = -1, int delta = 0, int pad = -1);
     void editChain (int encoder, int delta, int pad = -1);
     bool handleDeskChannel (const Ctrl49Action& action);
     void stepDeskBank (int delta);

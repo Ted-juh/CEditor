@@ -264,7 +264,7 @@ namespace
             "addPart", "addLiveInput", "configureLiveInput", "setInputChannelStrip", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
             "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "swapSurfaceAssignments", "copyControlPage", "createTouchedPage", "addControlPage", "removeControlPage",
             "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
-            "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
+            "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setEffectMix", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
             "movePartLayerGroup", "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
             "setLayerMember", "finishRangeCapture", "finishMacroLearn", "addMacro", "removeMacro", "renameMacro", "addMacroTarget",
             "removeMacroTarget", "setMacroTargetOptions", "addModulationRoute", "setModulationRoute", "removeModulationRoute",
@@ -1224,11 +1224,9 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         {
             const auto partId=payload.getProperty("partId",rack.getPerformance().focusedPartId).toString();
             auto slotId=payload["slotId"].toString();
-            const auto* part=rack.getPerformance().findPart(partId);
-            if(part && slotId.isEmpty())
-                for(const auto& slot:part->midiChain) if(slot.hasControllerEditor()){slotId=slot.slotId;break;}
-            if (!part || std::none_of(part->midiChain.begin(), part->midiChain.end(),
-                    [&](const auto& slot){ return slot.slotId==slotId && slot.hasControllerEditor(); })) return;
+            const auto blocks = chainBlocks (partId);
+            if (slotId.isEmpty() && !blocks.isEmpty()) slotId = blocks[0];
+            if (!blocks.contains (slotId)) return;
             surfaceChainPart=partId;
             surfaceChainSlot=slotId;
         }
@@ -3629,6 +3627,14 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "setEffectMix")
+    {
+        if (!rack.setEffectMix (payload["effectId"].toString(), (float) payload.getProperty ("mix", 1.0)))
+        { emitError ("Unknown insert or invalid mix."); return; }
+        schedulePerformanceSave();
+        emitState();
+        return;
+    }
     if (cmd == "setEffectFailSilent")
     {
         if (! rack.setEffectFailSilent (payload["effectId"].toString(), (bool) payload["silent"]))
@@ -13388,6 +13394,79 @@ void InstrumentHostService::finishSwap(const juce::var& payload)
     handleCommand(juce::var(registry));
 }
 
+juce::StringArray InstrumentHostService::chainBlocks (const juce::String& owner) const
+{
+    const auto& performance = rack.getPerformance();
+    juce::StringArray ids;
+    const juce::Array<EffectSlot>* effects = nullptr;
+    const auto* part = performance.findPart (owner);
+    if (part)
+    {
+        for (const auto& module : part->midiChain)
+            if (module.hasControllerEditor()) ids.add (module.slotId);
+        ids.add (part->liveInput ? "@input" : "@instrument");
+        effects = &part->effects;
+    }
+    else if (const auto* bus = performance.findBus (owner)) effects = &bus->effects;
+    else if (const auto* ret = performance.findReturn (owner)) effects = &ret->effects;
+    else if (owner == "master") effects = &performance.masterEffects;
+    if (effects) for (const auto& fx : *effects) ids.add (fx.effectId);
+    if (part) ids.add ("@out");
+    return ids;
+}
+
+InstrumentHostService::ChainParameterPage InstrumentHostService::chainParameters (
+    const juce::String& target, int group, bool pinned)
+{
+    ChainParameterPage result;
+    const auto it = partParameters.find (target);
+    if (it == partParameters.end()) return result;
+    juce::StringArray ids;
+    if (pinned)
+    {
+        loadParameterFavourites();
+        const auto found = parameterFavourites.find (targetClassCeId (target));
+        if (found == parameterFavourites.end()) return result;
+        result.count = (found->second.size() + 7) / 8;
+        if (!result.count) return result;
+        const auto start = juce::jlimit (0,result.count-1,group)*8;
+        for (int i=start; i<juce::jmin(start+8,found->second.size()); ++i) ids.add(found->second[i]);
+        result.name = "Pinned";
+    }
+    else
+    {
+        if (!it->second.chainPages)
+        {
+            auto* processor = targetProcessor(target);
+            if (!processor) return result;
+            it->second.chainPages = generateControlPages(target,targetClassCeId(target),processor->getName(),it->second.inventory);
+        }
+        const auto& pages = *it->second.chainPages;
+        result.count = pages.size();
+        if (!result.count) return result;
+        const auto& page = pages.getReference (juce::jlimit (0,result.count-1,group));
+        result.name = page.name;
+        for (const auto& slot : page.slots) ids.add (slot.binding.parameterId);
+    }
+    for (int i=0; i<juce::jmin(8,ids.size()); ++i)
+    {
+        const ParameterDescriptor* d = nullptr;
+        if (auto* param = resolveParameter (target,ids[i],&d); param && d)
+        {
+            auto& cell = result.controls[(size_t)i];
+            cell.slotId = ids[i];
+            cell.displayName = d->name;
+            cell.position = param->getValue();
+            const auto saved = it->second.chainText.find(ids[i]);
+            if (saved == it->second.chainText.end() || saved->second.first != cell.position)
+                it->second.chainText[ids[i]] = {cell.position,param->getText(cell.position,24)};
+            cell.valueText = it->second.chainText[ids[i]].second;
+            cell.resolved = cell.assigned = true;
+        }
+    }
+    return result;
+}
+
 void InstrumentHostService::attachParameters (const juce::String& partId)
 {
     auto* processor = targetProcessor (partId);   // a part's instrument or an effect
@@ -17468,6 +17547,7 @@ void InstrumentHostService::applyChainInserts(const RackPart& source,const juce:
                               slot.stateBlobBase64);
         rack.setEffectBypassed(effectId,slot.bypassed);
         rack.setEffectFailSilent(effectId,slot.failSilent);
+        rack.setEffectMix(effectId,slot.mix);
         requestEffect (effectId, slot.pluginCeId, {}, false, {}, false, true);
     }
 
@@ -23548,6 +23628,7 @@ juce::var InstrumentHostService::buildStatePayload()
             e->setProperty ("pluginName",   slot.pluginName);
             e->setProperty ("pluginVendor", slot.pluginVendor);
             e->setProperty ("failSilent", slot.failSilent);
+            e->setProperty ("mix", slot.mix);
             e->setProperty ("bypassed",     slot.bypassed);
             e->setProperty ("hasProcessor", rack.effectHasProcessor (slot.effectId));
             e->setProperty ("unresolved",   slot.pluginCeId.isNotEmpty()

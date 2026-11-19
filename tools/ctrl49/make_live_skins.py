@@ -67,11 +67,26 @@ for row, directory in enumerate(DESIGNS):
     theme = theme_roles[row + 1]
     if theme["name"] != names[-1]:
         raise ValueError(f"Skin ID {row + 1} has inconsistent names")
-    palettes.append("    { " + ", ".join("0xFF" + theme[key][1:] for key in role_order) + " },")
+    def luminance(colour):
+        channels = [int(colour[i:i+2], 16)/255 for i in (1, 3, 5)]
+        linear = [c/12.92 if c <= 0.04045 else ((c+0.055)/1.055)**2.4 for c in channels]
+        return sum(c*w for c, w in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+    def contrast(a, b):
+        lo, hi = sorted((luminance(a), luminance(b)))
+        return (hi+0.05)/(lo+0.05)
+
+    ink = max((theme["text"], theme["bg"]), key=lambda c: contrast(c, theme["on"]))
+    row_fields = ["0xFF" + theme[key][1:] for key in role_order]
+    row_fields.extend(("0xFF" + ink[1:], str(theme["radius"])))
+    palettes.append("    { " + ", ".join(row_fields) + " },")
     bg, fg, label, accent = ["#" + c[-6:] for c in colors]
     # Caps and stereo meter LEDs share one 50-pixel column per design.
     with Image.open(path / "parts.png") as parts:
         y = SIZE * len(DESIGNS)
+        if directory.endswith("walnut-1971"):
+            with Image.open(path / "panels.png") as panel:
+                atlas.paste(panel.crop((0, 24, 4, 140)), (row * 50 + 45, y))
         atlas.paste(bg, (row * 50, y, row * 50 + 42, y + 144))
         for left, width, height, offset in ((0, 34, 40, 0), (68, 8, 144, 34)):
             sprite = parts.crop((left, 0, left + width, height)).convert("RGBA")

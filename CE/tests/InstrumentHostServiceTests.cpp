@@ -5239,6 +5239,21 @@ void testCtrl49GraphicEQ()
     const auto harmony=desk.findPart(partId)->midiChain.getLast().fx;
     check(harmony.chordSet.size()==2 && harmony.chordSet[1].notes==juce::Array<int>{62,65,69} && harmony.keyMap.isEmpty(),
           "SET learn adds a played chord with no trigger key or mapping side effect");
+    h.cmd("showSurfaceStagePage",{{"kind","chain"},{"partId",partId},{"slotId","@out"}});
+    tick();
+    const auto firstPan = desk.findPart(partId)->pan;
+    key(12,firstPan>0?127:1);
+    check(near(desk.findPart(partId)->pan,firstPan+(firstPan>0?-.01f:.01f)),
+          "STRIP E2 edits the requested part's pan");
+    const bool beforeMute = desk.findPart(partId)->mute;
+    key(2,100);key(2,0);
+    check(desk.findPart(partId)->mute!=beforeMute, "STRIP pad two toggles mute");
+    h.cmd("showSurfaceStagePage",{{"kind","chain"},{"partId",inputId},{"slotId","@input"}});
+    tick();
+    const float trimBefore = input.inputTrimDb;
+    key(11,2);
+    check(near(input.inputTrimDb,trimBefore+1), "direct INPUT page edits the named input trim");
+
 
 
 

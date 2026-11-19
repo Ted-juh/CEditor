@@ -650,6 +650,176 @@ const perf::MidiSlot* Ctrl49SurfaceBroker::chainModule() const
     return nullptr;
 }
 
+std::vector<uint8_t> Ctrl49SurfaceBroker::chainAudioPage (int encoder, int delta, int pad)
+{
+    auto& edit = chainEditor;
+    const auto& rack = service.getRackHost();
+    const auto& rig = rack.getPerformance();
+    const auto* part = rig.findPart (edit.partId);
+    juce::String owner;
+    const auto* fx = rig.findEffect (edit.slotId, &owner);
+    if (owner != edit.partId) fx = nullptr;
+    RackSlotViews cells {};
+    juce::StringArray buttons;
+    int lights = 0;
+    juce::String title;
+    auto* fields = new juce::DynamicObject();
+    juce::var command (fields);
+    fields->setProperty ("partId", edit.partId);
+    const auto put = [&](int slot, juce::String label, juce::String value)
+    {
+        auto& c = cells[(size_t)slot];
+        c.assigned = c.resolved = true;
+        c.label = (label+"|"+value).toStdString();
+    };
+    const auto write = [&](const char* cmd, const char* key, juce::var value)
+    {
+        fields->setProperty ("cmd",cmd);
+        fields->setProperty (key,value);
+    };
+    const auto percent = [](float v) { return juce::String(juce::roundToInt(v*100))+"%"; };
+    if (fx || (part && edit.slotId=="@instrument" && !part->hardware))
+    {
+        const auto target = fx ? fx->effectId : part->partId;
+        const auto parameters = service.chainParameters (target,edit.parameterGroup,edit.pinned);
+        edit.parameterGroup = juce::jlimit(0,juce::jmax(0,parameters.count-1),edit.parameterGroup);
+        if (fx) fields->setProperty ("effectId",fx->effectId);
+        if (edit.page == 0 && fx)
+        {
+            title = "EFFECTS / "+fx->pluginName;
+            juce::StringArray inserts;
+            for (const auto& id : service.chainBlocks(owner)) if (rig.findEffect(id)) inserts.add(id);
+            const int index = inserts.indexOf(target);
+            put (0,"Insert",juce::String(index+1)+"/"+juce::String(inserts.size()));
+            put (7,"Mix",percent(fx->mix));
+            if (encoder==0 && delta) edit.open(owner,inserts[juce::jlimit(0,inserts.size()-1,index+delta)]);
+            if (encoder==7 && delta) write("setEffectMix","mix",juce::jlimit(0.f,1.f,fx->mix+.01f*delta));
+            for (int i=(index/8)*8; i<juce::jmin(inserts.size(),(index/8+1)*8); ++i)
+            {
+                const auto* row=rig.findEffect(inserts[i]);
+                buttons.add(row->pluginName);
+                if (!row->bypassed) lights |= 1<<(i%8);
+                if (pad==i%8)
+                {
+                    fields->setProperty("effectId",row->effectId);
+                    write("setEffectBypassed","bypassed",!row->bypassed);
+                }
+            }
+        }
+        else
+        {
+            title = juce::String(fx ? "EFFECT" : "INSTRUMENT")+" / "+parameters.name;
+            buttons.add(fx ? "On" : "Presets");
+            buttons.add("Prev"); buttons.add("Next"); buttons.add("Pinned");
+            if (fx && !fx->bypassed) lights |= 1;
+            if (edit.pinned) lights |= 8;
+            if (pad==0 && fx) write("setEffectBypassed","bypassed",!fx->bypassed);
+            if (pad==0 && !fx)
+            {
+                if (rig.focusedPartId!=part->partId)
+                {
+                    fields->setProperty("cmd","focusPart");
+                    service.handleCommand(command);
+                    fields->removeProperty("cmd");
+                }
+                openPartPresets();
+                reducer.setPage(pages().browse);
+            }
+            if (pad==1 || pad==2) edit.parameterGroup=juce::jlimit(0,juce::jmax(0,parameters.count-1),edit.parameterGroup+(pad==1?-1:1));
+            if (pad==3) {edit.pinned=!edit.pinned;edit.parameterGroup=0;}
+        }
+        for (int i=0;i<8;++i)
+        {
+            const bool overview = fx && edit.page==0;
+            if (overview && (i==0 || i==7)) continue;
+            const auto& cell=parameters.controls[(size_t)(overview?i-1:i)];
+            if (!cell.resolved) continue;
+            put(i,cell.displayName,cell.valueText);
+            if (encoder==i && delta)
+            {
+                fields->setProperty("partId",target);
+                fields->setProperty("id",cell.slotId);
+                write("setParameter","value",juce::jlimit(0.f,1.f,cell.position+delta/127.f));
+            }
+        }
+    }
+    else if (part && edit.slotId=="@out")
+    {
+        title="STRIP / "+part->pluginName;
+        put(0,"Level",percent(part->volume)); put(1,"Pan",percent(part->pan));
+        put(7,"Output",part->outputPair ? juce::String(1+2*part->outputPair)+"/"+juce::String(2+2*part->outputPair) : juce::String("Main"));
+        if (encoder==0) write("setPartMixer","volume",juce::jlimit(0.f,2.f,part->volume+delta*.01f));
+        if (encoder==1) write("setPartMixer","pan",juce::jlimit(-1.f,1.f,part->pan+delta*.01f));
+        if (encoder==7) write("setPartOutputPair","pair",juce::jlimit(0,juce::jmax(0,rig.outputPairs-1),part->outputPair+delta));
+        for (int i=0;i<juce::jmin(5,rig.returns.size());++i)
+        {
+            const auto& ret=rig.returns.getReference(i);
+            float level=0;
+            bool pre=false;
+            for(const auto& send:part->sends) if(send.returnId==ret.returnId){level=send.level;pre=send.preFader;break;}
+            put(i+2,ret.name,percent(level)+(pre?" pre":" post"));
+            if (encoder==i+2)
+            {
+                fields->setProperty("returnId",ret.returnId);
+                write("setSendLevel","level",juce::jlimit(0.f,2.f,level+delta*.01f));
+            }
+        }
+        buttons={"On","Mute","Solo","Listen","Meters"};
+        lights=(part->enabled?1:0)|(part->mute?2:0)|(part->solo?4:0)|(rack.listenedStrip()==part->partId?8:0);
+        if(pad==0) write("setPartMixer","enabled",!part->enabled);
+        if(pad==1) write("setPartMixer","mute",!part->mute);
+        if(pad==2) write("setPartMixer","solo",!part->solo);
+        if(pad==3) write("listenStrip","strip",rack.listenedStrip()==part->partId?juce::String():part->partId);
+        if(pad==4) reducer.setPage(pages().meters);
+    }
+    else if(part && edit.slotId=="@input")
+    {
+        title="INPUT / "+part->inputConnection;
+        put(0,"Trim",juce::String(part->inputTrimDb,1)+" dB");
+        put(1,"Input",juce::String(part->audioReturnChannel+1));
+        put(2,"Channels",part->audioReturnStereo?"Stereo":"Mono");
+        if(encoder==0) write("configureLiveInput","trimDb",juce::jlimit(-60.f,24.f,part->inputTrimDb+delta*.5f));
+        buttons={"Mute","Listen","Channel"};
+        lights=(part->mute?1:0)|(rack.listenedStrip()==part->partId?2:0);
+        if(pad==0) write("setPartMixer","mute",!part->mute);
+        if(pad==1) write("listenStrip","strip",rack.listenedStrip()==part->partId?juce::String():part->partId);
+        if(pad==2){deskChannel=part->partId;reducer.setPage(pages().meters);}
+    }
+    else if(part && part->hardware && edit.slotId=="@instrument")
+    {
+        title="PATCH / "+part->hardwarePatchName;
+        put(0,"Bank",juce::String(part->programBank));put(1,"Program",juce::String(part->programNumber));
+        put(2,"Channel",juce::String(part->midiOutChannel));put(3,"Return",percent(part->volume));
+        put(4,"On open",part->hardwareRestore);
+        if(encoder==0) write("setHardwareConfig","programBank",juce::jlimit(-1,16383,part->programBank+delta));
+        if(encoder==1) write("setHardwareConfig","programNumber",juce::jlimit(-1,127,part->programNumber+delta));
+        if(encoder==2) write("setHardwareConfig","midiOutChannel",juce::jlimit(1,16,part->midiOutChannel+delta));
+        if(encoder==3) write("setPartMixer","volume",juce::jlimit(0.f,2.f,part->volume+delta*.01f));
+        if(encoder==4)
+        {
+            const juce::StringArray options{"ask","always","never"};
+            write("setHardwareRestorePolicy","policy",options[juce::jlimit(0,2,options.indexOf(part->hardwareRestore)+delta)]);
+        }
+        buttons={"Program","Patch","Capture","Read"};
+        if(pad>=0 && pad<4)
+        {
+            const char* commands[]{"sendHardwareProgram","sendHardwarePatch","captureHardwarePatch","readHardwareControls"};
+            fields->setProperty("cmd",commands[pad]);
+        }
+    }
+    else title="Select a Chain block";
+    if(fields->hasProperty("cmd")) service.handleCommand(command);
+    auto data=buildRackLabelPayload(title.toStdString(),cells);
+    for(int i=0;i<buttons.size();++i)
+    {
+        auto label=buttons[i].retainCharacters(" ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-/").substring(0,8).toStdString();
+        data.push_back((uint8_t)label.size());
+        data.insert(data.end(),label.begin(),label.end());
+        data.push_back((uint8_t)((lights>>i)&1));
+    }
+    return data;
+}
+
 void Ctrl49SurfaceBroker::releaseChainPad(int pad)
 {
     auto held=std::exchange(chainPadHolds[(size_t)pad],{});
@@ -666,7 +836,7 @@ void Ctrl49SurfaceBroker::releaseChainPad(int pad)
 void Ctrl49SurfaceBroker::editChain (int encoder,int delta,int pad)
 {
     const auto* slot=chainModule();
-    if (!slot) return;
+    if (!slot) { chainAudioPage(delta ? encoder : -1,delta,pad); return; }
     auto* fields=new juce::DynamicObject();
     juce::var command(fields);
     if(slot->type=="chord")
@@ -804,11 +974,8 @@ void Ctrl49SurfaceBroker::openDestination (const Destination& d, const Pages& l)
     if (d.id == "chain")
     {
         const auto& performance=service.getRackHost().getPerformance();
-        const auto* part=performance.findPart(performance.focusedPartId);
-        chainEditor.open(performance.focusedPartId,{});
-        if(part)
-            for(const auto& slot:part->midiChain)
-                if(slot.hasControllerEditor()){chainEditor.open(part->partId,slot.slotId);break;}
+        const auto blocks=service.chainBlocks(performance.focusedPartId);
+        chainEditor.open(performance.focusedPartId,blocks[0]);
     }
     if (d.id == "presets") openPartPresets();
     if (d.id == "rack") rackCursorPart = service.getRackHost().getPerformance().focusedPartId;
@@ -1099,9 +1266,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             if (chooserGroup >= 0 && cc != 58) return;
             if (previousPage==layout.chain && !reducer.shiftHeld() && cc==34)
             {
-                const auto* part=performance.findPart(chainEditor.partId);
-                juce::StringArray modules;
-                if(part) for(const auto& slot:part->midiChain) if(slot.hasControllerEditor()) modules.add(slot.slotId);
+                const auto modules=service.chainBlocks(chainEditor.partId);
                 if(!modules.isEmpty())
                 {
                     const int index=juce::jlimit(0,modules.size()-1,modules.indexOf(chainEditor.slotId)+(value<64?value:value-128));
@@ -1118,6 +1283,8 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                     else
                         chainEditor.step=juce::jlimit(0,31,chainEditor.step+(cc==32?8:-8));
                 }
+                else if (performance.findEffect(chainEditor.slotId) && (cc==29 || cc==31))
+                    chainEditor.page=cc==29?0:1;
                 return;
             }
             if (previousPage == layout.meters && deskMix.isNotEmpty() && cc == 34)
@@ -2390,8 +2557,21 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             }
             for(int i=chainEditor.scroll;i<chainEditor.scroll+24;++i)
                 stage.push_back((uint8_t)((sounding[(size_t)i/64]>>(i%64))&1));
+            const auto snapshot = service.getRackHost().arpWalk (chainEditor.partId, slot->slotId);
+            stage.push_back ((uint8_t) juce::roundToInt (100 * a.gate));
+            stage.push_back ((uint8_t) a.accent);
+            stage.push_back ((uint8_t) (snapshot.nextStep % 32));
+            stage.push_back ((uint8_t) snapshot.count);
+            for (int i = 0; i < snapshot.count; ++i)
+                stage.push_back ((uint8_t) snapshot.notes[(size_t) i]);
+            for (int i = 0; i < 16; ++i)
+                stage.push_back ((uint8_t) (sounding[(size_t)i/8] >> (8 * (i%8))));
+            if (chainEditor.page < 2 && slot->type == "arp")
+                for (int pitch : perf::ArpEngine::forecast (a, snapshot))
+                    stage.push_back ((uint8_t) (pitch < 0 ? 128 : pitch));
         }
-        stageCall=(module || chording) ? "set_module" : "set_chain";
+        if (!slot) stage=chainAudioPage();
+        stageCall=(!slot || module || chording) ? "set_module" : "set_chain";
     }
     else if (reducer.page()==layout.lineCheck)
     {

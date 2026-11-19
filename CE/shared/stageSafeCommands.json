@@ -51,6 +51,7 @@
   "setBusLevel",
   "setControlSlotValue",
   "setEffectBypassed",
+  "setEffectMix",
   "setEnvelope",
   "setExternalClock",
   "setMacroValue",

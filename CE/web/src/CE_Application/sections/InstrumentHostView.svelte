@@ -55,11 +55,11 @@
 
     saveUserPreset, saveRackToLibrary, saveChainToLibrary,
 
-    addEffect, removeEffect, moveEffect, setEffectFailSilent, setEffectBypassed, openEffectEditor,
+    addEffect, removeEffect, moveEffect, setEffectMix, setEffectFailSilent, setEffectBypassed, openEffectEditor,
     reorderIndexForDrop, setPluginArtwork, clearPluginArtwork, customArtworkIds,
     hostParamDrag,
     addMacro, removeMacro, renameMacro, setMacroValue, addMacroTarget, removeMacroTarget, setMacroTargetOptions,
-    addReturn, removeReturn, renameReturn, setReturnLevel, setSendLevel,
+    addReturn, removeReturn, renameReturn, setReturnLevel, setSendLevel, showSurfaceStagePage,
     setExtraOut, removeExtraOut, setHardwareConfig, clearHardware, sendHardwareProgram,
     setPartMidiSource, hostKeyboardMode, showPartRange, showKeyboardPlay, partColor, midiSourceWouldLoop,
     captureHardwarePatch, cancelHardwarePatchCapture, finishHardwarePatchCapture,
@@ -2176,6 +2176,14 @@
                           aria-label={`Move ${effect.pluginName} later in the chain`}
                           title="Move later in the chain"
                           onclick={() => moveEffect(effect.effectId, index + 1)}>▼</button>
+                  <button type="button" title="Show this insert on the controller"
+                    onclick={() => showSurfaceStagePage('chain',{partId:chainId,slotId:effect.effectId})}>CTRL49</button>
+                  <label>Mix
+                    <input type="range" min="0" max="100" value={Math.round(effect.mix * 100)}
+                      aria-label={`Wet mix for ${effect.pluginName}`}
+                      onchange={e => setEffectMix(effect.effectId, Number(e.currentTarget.value) / 100)} />
+                    {Math.round(effect.mix * 100)}%
+                  </label>
                   <label>On failure
                     <select value={effect.failSilent ? 'silent' : 'dry'}
                       onchange={e => setEffectFailSilent(effect.effectId, e.currentTarget.value === 'silent')}>
@@ -2234,7 +2242,8 @@
         {#if focusedPart}
           <nav class="signal-chain" aria-label="Part signal chain">
             {#if focusedPart.liveInput}
-              <div><small>Input</small><button type="button" onclick={() => dockTab = 'routing'}>{partTitle(focusedPart)}</button></div>
+              <div><small>Input</small><button type="button" onclick={() => dockTab = 'routing'}>{partTitle(focusedPart)}</button>
+                <button type="button" onclick={() => showSurfaceStagePage('chain',{partId:focusedPart.partId,slotId:'@input'})}>CTRL49</button></div>
               <div><small>Insert MIDI</small><button type="button" onclick={() => chainSection = 'midi'}>MIDI from</button></div>
             {:else}
             <div><small>MIDI</small><div>
@@ -2255,7 +2264,7 @@
               {#each focusedPart.effects as effect (effect.effectId)}
                 <button type="button" class:on={chainSection === 'audio' && effect.effectId === chainEffect}
                   onclick={() => { chainSection = 'audio'; chainEffect = effect.effectId; }}>
-                  {effect.pluginName || 'Insert'}{effect.bypassed ? ' · bypassed' : ''}</button>
+                  {effect.pluginName || 'Insert'} · {Math.round(effect.mix*100)}%{effect.bypassed ? ' · bypassed' : ''}</button>
               {/each}
               <button type="button" title="Add an audio insert" onclick={() => { chainSection = 'audio'; chainEffect = ''; }}>＋</button>
             </div></div>
@@ -2297,9 +2306,11 @@
           {@render effectChain(focusedPart.effects, focusedPart.partId,
                                `Inserts — ${partTitle(focusedPart)}${latencySuffix(focusedPart.latencyMs)}`)}
           {:else if chainSection === 'instrument'}
+            <button type="button" onclick={() => showSurfaceStagePage('chain',{partId:focusedPart.partId,slotId:'@instrument'})}>Show on CTRL49</button>
             <button type="button" disabled={!focusedPart.hasInstrument} onclick={() => toggleEditor(focusedPart)}>Plug-in editor</button>
             <button type="button" onclick={() => { paramTargetId = focusedPart.partId; dockTab = 'params'; }}>Parameters</button>
           {:else}
+            <button type="button" onclick={() => showSurfaceStagePage('chain',{partId:focusedPart.partId,slotId:'@out'})}>Show strip on CTRL49</button>
             <ModulationSources />
             <ModulationTarget targetId={focusedPart.partId} parameterId="@gain" label="Level">
             <label>Level <input type="range" min="0" max="2" step="0.01" value={focusedPart.volume}

@@ -4553,6 +4553,7 @@ const normalizeEffectSlot = (e) => ({
   pluginName: String(e?.pluginName ?? ''),
   pluginVendor: String(e?.pluginVendor ?? ''),
   failSilent: e?.failSilent === true,
+  mix: Math.max(0, Math.min(1, Number(e?.mix ?? 1))),
   bypassed: e?.bypassed === true,
   hasProcessor: e?.hasProcessor === true,
   unresolved: e?.unresolved === true,
@@ -6744,7 +6745,7 @@ function applyMockEdit(state, payload) {
     }
     return next;
   }
-  if (cmd === 'removeEffect' || cmd === 'setEffectFailSilent' || cmd === 'setEffectBypassed' || cmd === 'moveEffect') {
+  if (cmd === 'removeEffect' || cmd === 'setEffectMix' || cmd === 'setEffectFailSilent' || cmd === 'setEffectBypassed' || cmd === 'moveEffect') {
     const chains = [next.rack.masterEffects, ...next.rack.parts.map((p) => p.effects),
                     ...next.rack.returns.map((r) => r.effects), ...next.rack.buses.map((b) => b.effects)];
     for (const chain of chains) {
@@ -6756,6 +6757,7 @@ function applyMockEdit(state, payload) {
         next.floatingEditorPartIds = next.floatingEditorPartIds
           .filter((id) => id !== payload.effectId);
       }
+      else if (cmd === 'setEffectMix') chain[index].mix = payload.mix;
       else if (cmd === 'setEffectFailSilent') chain[index].failSilent = payload.silent === true;
       else if (cmd === 'setEffectBypassed') chain[index].bypassed = payload.bypassed === true;
       else chain.splice(Math.max(0, Math.min(chain.length - 1, Number(payload.index ?? 0))), 0,
@@ -10652,6 +10654,7 @@ export const clearCanvasPositions = () => send({ cmd: 'clearCanvasPositions' });
 export const setPluginArtwork = (ceId, file) => send({ cmd: 'setPluginArtwork', ceId, file });
 export const clearPluginArtwork = (ceId) => send({ cmd: 'clearPluginArtwork', ceId });
 export const setEffectFailSilent = (effectId, silent) => send({cmd:'setEffectFailSilent', effectId, silent});
+export const setEffectMix = (effectId, mix) => send({ cmd: 'setEffectMix', effectId, mix });
 export const setEffectBypassed = (effectId, bypassed) => send({ cmd: 'setEffectBypassed', effectId, bypassed });
 export const openEffectEditor = (effectId) => send({ cmd: 'openEffectEditor', effectId });
 export const addReturn = (name) => send(name ? { cmd: 'addReturn', name } : { cmd: 'addReturn' });

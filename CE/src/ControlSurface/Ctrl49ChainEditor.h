@@ -8,6 +8,8 @@ struct ChainEditor
     juce::String partId, slotId;
     int page = 0, step = 0, scroll = 48;
     ChordPage chords;
+    int parameterGroup = 0;
+    bool pinned = false;
 
     void open (juce::String part, juce::String slot)
     {
@@ -16,6 +18,8 @@ struct ChainEditor
         page = step = 0;
         scroll = 48;
         chords={};
+        parameterGroup = 0;
+        pinned = false;
     }
 
     juce::StringArray pages (const perf::MidiSlot& slot) const

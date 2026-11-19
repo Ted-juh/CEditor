@@ -1410,6 +1410,18 @@ void testArpeggiator()
                 if (event.getMessage().isNoteOn()) emitted.push_back (event.getMessage().getNoteNumber());
         }
         check (emitted == expected, std::string (ArpSettings::modeName (mode)) + " plays its chord walk");
+        const auto forecast = ArpEngine::forecast (config, walk.walkSnapshot());
+        std::vector<int> continued;
+        for (int b = 0; b < 220 && continued.size() < expected.size(); ++b)
+        {
+            juce::MidiBuffer more;
+            walk.process ({}, more, clock.advance (blockSize, sampleRate), blockSize);
+            for (const auto event : more)
+                if (event.getMessage().isNoteOn()) continued.push_back (event.getMessage().getNoteNumber());
+        }
+        check (continued.size() == expected.size() && std::equal (continued.begin(), continued.end(), forecast.begin()),
+               std::string (ArpSettings::modeName (mode)) + " screen contour follows the next live notes without advancing them");
+
         check (ArpSettings::modeFromName (ArpSettings::modeName (mode)) == mode,
                "the walk can be reopened by name");
     }

@@ -612,6 +612,15 @@ public:
         bool resolved = false;
     };
 
+    struct ChainParameterPage
+    {
+        juce::String name;
+        int count = 0;
+        std::array<SurfaceSlot,8> controls;
+    };
+    ChainParameterPage chainParameters (const juce::String& target, int group, bool pinned);
+    juce::StringArray chainBlocks (const juce::String& owner) const;
+
     /** The display projection for one page — empty for an unknown pageId. */
     juce::Array<SurfaceSlot> surfaceSlots (const juce::String& pageId) const;
 
@@ -2361,6 +2370,8 @@ private:
     struct PartParameters
     {
         ParameterInventory inventory;
+        std::optional<juce::Array<ControlPage>> chainPages;
+        std::map<juce::String, std::pair<float,juce::String>> chainText;
         double presetNameCheckDue = 0;
         std::unique_ptr<PartParameterSync> sync;
         std::map<juce::String, float> lastKnownValues;

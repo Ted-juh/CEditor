@@ -39,6 +39,68 @@ public:
     static constexpr int maxSounding = 32;
     static constexpr int maxPatternSteps = 32;
 
+    struct WalkSnapshot
+    {
+        std::array<int, maxHeld> notes {}, velocities {}, order {};
+        int count {}, nextStep {}, nextWalk {};
+        juce::uint32 seed {};
+        juce::uint16 scale {};
+        bool constrain {};
+    };
+
+    // Called while the insert rack holds its existing audio lock. Only the small
+    // input and phase snapshot crosses threads. Forecasting happens after the lock.
+    WalkSnapshot walkSnapshot() const noexcept
+    {
+        WalkSnapshot snapshot;
+        snapshot.count = heldCount;
+        snapshot.nextStep = stepCounter;
+        snapshot.nextWalk = walkStep;
+        snapshot.seed = randomState;
+        snapshot.scale = mask.load();
+        snapshot.constrain = constrain.load();
+        for (int i = 0; i < heldCount; ++i)
+        {
+            const auto& key = held[(size_t) i];
+            snapshot.notes[(size_t) i] = key.note;
+            snapshot.velocities[(size_t) i] = key.velocity;
+            snapshot.order[(size_t) i] = key.order;
+        }
+        return snapshot;
+    }
+
+    static std::array<int, 32> forecast (const ArpSettings& settings, const WalkSnapshot& snapshot)
+    {
+        std::array<int, 32> pitches;
+        pitches.fill (-1);
+        if (!snapshot.count) return pitches;
+        ArpEngine shadow;
+        shadow.setSettings (settings);
+        shadow.setScaleMask (snapshot.scale);
+        shadow.setConstrainToScale (snapshot.constrain);
+        shadow.heldCount = snapshot.count;
+        shadow.stepCounter = snapshot.nextStep;
+        shadow.walkStep = snapshot.nextWalk;
+        shadow.randomState = snapshot.seed;
+        for (int i = 0; i < snapshot.count; ++i)
+            shadow.held[(size_t) i] = { snapshot.notes[(size_t)i], (juce::uint8) snapshot.velocities[(size_t)i], snapshot.order[(size_t)i] };
+        juce::MidiBuffer generated;
+        for (int i = 0; i < (int) pitches.size(); ++i)
+        {
+            generated.clear();
+            shadow.pendingCount = 0;
+            shadow.releaseAll (generated, 0);
+            shadow.emitStep (generated, snapshot.nextStep + i, i, 1, 0);
+            for (const auto event : generated)
+                if (const auto note = event.getMessage(); note.isNoteOn())
+                {
+                    pitches[(size_t)i] = note.getNoteNumber();
+                    break;
+                }
+        }
+        return pitches;
+    }
+
     void setSettings (const ArpSettings& settings) noexcept
     {
         enabled.store (settings.enabled);

@@ -50,6 +50,7 @@ struct EffectSlot
     juce::String stateBlobHash;
     bool bypassed = false;
     bool failSilent = false;
+    float mix = 1.0f;
 };
 
 // A shared return chain (Stage 5): every part can tap its post-fader signal into it by send

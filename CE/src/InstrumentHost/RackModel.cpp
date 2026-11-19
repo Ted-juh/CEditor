@@ -162,6 +162,7 @@ static juce::var effectsToVar (const juce::Array<EffectSlot>& effects)
         e->setProperty ("stateBlob",        slot.stateBlobBase64);
         e->setProperty ("stateBlobHash",    SessionRecovery::hashState (slot.stateBlobBase64));
         e->setProperty ("failSilent", slot.failSilent);
+        e->setProperty ("mix", slot.mix);
         e->setProperty ("bypassed",         slot.bypassed);
         out.add (juce::var (e));
     }
@@ -190,6 +191,7 @@ static bool effectsFromVar (const juce::var& stored, juce::Array<EffectSlot>& ou
         slot.stateBlobBase64  = e.getProperty ("stateBlob", {}).toString();
         slot.stateBlobHash    = e.getProperty ("stateBlobHash", {}).toString();
         slot.failSilent = (bool) e.getProperty ("failSilent", false);
+        slot.mix = juce::jlimit (0.f, 1.f, (float) e.getProperty ("mix", 1.0));
         slot.bypassed         = (bool) e.getProperty ("bypassed", false);
         out.add (std::move (slot));
     }
