@@ -1,6 +1,10 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#if JUCE_LINUX
+ #include "ClapWorkerHost.h"
+#endif
+
 namespace ceditor::host
 {
 inline void initialiseWorkerFormats (juce::AudioPluginFormatManager& manager,
@@ -22,5 +26,17 @@ inline void initialiseWorkerFormats (juce::AudioPluginFormatManager& manager,
    #else
     juce::ignoreUnused (description);
    #endif
+}
+
+inline std::unique_ptr<juce::AudioPluginInstance> createWorkerInstance (
+    juce::AudioPluginFormatManager& manager, const juce::PluginDescription& description,
+    const juce::XmlElement& xml, double rate, int block, juce::String& error)
+{
+   #if JUCE_LINUX
+    if (description.pluginFormatName == "CLAP")
+        return loadClapClass (description, xml.getStringAttribute ("ceClapId"), error);
+   #endif
+    initialiseWorkerFormats (manager, xml);
+    return manager.createPluginInstance (description, rate, block, error);
 }
 }

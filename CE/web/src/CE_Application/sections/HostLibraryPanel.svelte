@@ -127,7 +127,7 @@
           {/each}
         </div>
       {:else if $hostLibrary.updateFinished}
-        <div class="scan-report">No imported VST3 plug-ins were available to scan. Import a plug-in, then update the library.</div>
+        <div class="scan-report">No imported plug-ins were available to scan. Import a plug-in, then update the library.</div>
       {/if}
 
     <p>{$hostLibrary.counts.presets} presets · {$hostLibrary.counts.chains} chains · {$hostLibrary.counts.racks} racks</p>

@@ -256,6 +256,7 @@ juce::StringArray PluginScannerCoordinator::enumerateVst3Candidates (const juce:
             if (f.hasFileExtension ("vst3")
                #if JUCE_LINUX
                 || (f.isDirectory() && f.hasFileExtension ("lv2"))
+                || (f.existsAsFile() && f.hasFileExtension ("clap"))
                #endif
                )
                 found.add (f.getFullPathName());
@@ -301,9 +302,13 @@ juce::Array<juce::File> PluginScannerCoordinator::defaultVst3Roots()
     addIfPresent (juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".lv2"));
     addIfPresent (juce::File ("/usr/lib/lv2"));
     addIfPresent (juce::File ("/usr/local/lib/lv2"));
-    for (const auto& path : juce::StringArray::fromTokens (juce::SystemStats::getEnvironmentVariable ("LV2_PATH", {}), ":", {}))
-        if (juce::File::isAbsolutePath (path))
-            addIfPresent (juce::File (path));
+    addIfPresent (juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".clap"));
+    addIfPresent (juce::File ("/usr/lib/clap"));
+    addIfPresent (juce::File ("/usr/local/lib/clap"));
+    for (const auto* variable : { "LV2_PATH", "CLAP_PATH" })
+        for (const auto& path : juce::StringArray::fromTokens (juce::SystemStats::getEnvironmentVariable (variable, {}), ":", {}))
+            if (juce::File::isAbsolutePath (path))
+                addIfPresent (juce::File (path));
    #elif JUCE_MAC
     addIfPresent(juce::File::getSpecialLocation(juce::File::userHomeDirectory)
                      .getChildFile("Library/Audio/Plug-Ins/VST3"));

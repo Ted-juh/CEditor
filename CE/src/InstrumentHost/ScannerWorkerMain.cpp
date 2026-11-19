@@ -59,6 +59,27 @@ static int runScan (const juce::String& modulePath)
         return 2;
     }
 
+   #if JUCE_LINUX
+    if (moduleFile.hasFileExtension ("clap"))
+    {
+        try
+        {
+            for (const auto& candidate : ceditor::host::scanClapModule (moduleFile))
+            {
+                auto xml = candidate.description.createXml();
+                xml->setAttribute ("ceClapId", candidate.id);
+                xml->setAttribute ("ceId", "CLAP-" + candidate.id);
+                out.addChildElement (xml.release());
+            }
+        }
+        catch (const std::exception& e)
+        {
+            out.createNewChildElement ("ERROR")->setAttribute ("message", juce::String::fromUTF8 (e.what()));
+        }
+        std::cout << out.toString() << std::endl;
+        return out.getChildByName ("ERROR") ? 2 : 0;
+    }
+   #endif
     juce::OwnedArray<juce::PluginDescription> descriptions;
    #if JUCE_PLUGINHOST_LV2
     if (moduleFile.hasFileExtension ("lv2"))
@@ -200,10 +221,10 @@ static int runAudition (const juce::File& jobFile)
         return fatal ("unreadable plugin description");
 
     juce::AudioPluginFormatManager formats;
-    ceditor::host::initialiseWorkerFormats (formats, *parsedDescription);
+
 
     juce::String error;
-    auto instrument = formats.createPluginInstance (description, job.spec.sampleRate,
+    auto instrument = ceditor::host::createWorkerInstance (formats, description, *parsedDescription, job.spec.sampleRate,
                                                     job.spec.blockSize, error);
     if (instrument == nullptr)
         return fatal (error.isEmpty() ? juce::String ("the plug-in would not load") : error);

@@ -285,6 +285,16 @@ void testEnumeration()
                                    .getFullPathName()),
            "and nothing inside a bundle is walked into");
 
+   #if JUCE_LINUX
+    const auto lv2 = root.getChildFile ("Effects.lv2");
+    lv2.createDirectory();
+    lv2.getChildFile ("Internal.clap").replaceWithText ("ignored");
+    const auto clap = root.getChildFile ("Synth.clap");
+    clap.replaceWithText ("candidate");
+    const auto linuxCandidates = PluginScannerCoordinator::enumerateVst3Candidates (roots);
+    check (linuxCandidates.size() == 5 && linuxCandidates.contains (clap.getFullPathName())
+            && linuxCandidates.contains (lv2.getFullPathName()), "Linux adds LV2 bundles and CLAP modules once");
+   #endif
     root.deleteRecursively();
 }
 } // namespace

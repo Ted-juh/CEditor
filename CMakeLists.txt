@@ -2045,6 +2045,10 @@ if (CEDITOR_SCANNER_WORKER)
         "${CE_ROOT}/src/InstrumentHost/Library.cpp"
     )
     target_compile_features(CEditorPluginScanner PRIVATE cxx_std_23)
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_sources(CEditorPluginScanner PRIVATE "${CE_ROOT}/src/InstrumentHost/ClapWorkerHost.cpp")
+        target_include_directories(CEditorPluginScanner PRIVATE "${CE_ROOT}/thirdparty/clap-juce-extensions/clap-libs/clap/include")
+    endif()
     target_compile_definitions(CEditorPluginScanner PRIVATE
         JUCE_PLUGINHOST_VST3=1
         $<$<PLATFORM_ID:Linux>:JUCE_PLUGINHOST_LV2=1>
@@ -2070,6 +2074,10 @@ if (CEDITOR_PLUGIN_WORKER AND (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerSharedMemory.cpp"
     )
     target_compile_features(CEditorPluginWorker PRIVATE cxx_std_23)
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_sources(CEditorPluginWorker PRIVATE "${CE_ROOT}/src/InstrumentHost/ClapWorkerHost.cpp")
+        target_include_directories(CEditorPluginWorker PRIVATE "${CE_ROOT}/thirdparty/clap-juce-extensions/clap-libs/clap/include")
+    endif()
     target_compile_definitions(CEditorPluginWorker PRIVATE
         JUCE_PLUGINHOST_VST3=1
         $<$<PLATFORM_ID:Linux>:JUCE_PLUGINHOST_LV2=1>

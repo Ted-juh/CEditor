@@ -54,7 +54,7 @@ Section: sound
 Priority: optional
 Maintainer: HoSTage project <noreply@github.com>
 Depends: ${dependencies#shlibs:Depends=}, libwebkit2gtk-4.1-0, libgtk-3-0t64, libx11-6, libxext6, libxcursor1, libxinerama1, libxrandr2, libxss1, xwayland | xserver-xorg-core
-Description: Standalone HoSTage rack with isolated Linux VST3 playback
+Description: Standalone HoSTage rack with isolated Linux VST3, LV2 and CLAP playback
  Includes the rack interface, native scanner and out-of-process plug-in worker.
 CONTROL
 dpkg-deb --root-owner-group --build "$root" "$out/hostage_${version}_${arch}.deb"

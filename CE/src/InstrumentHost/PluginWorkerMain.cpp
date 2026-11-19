@@ -1502,8 +1502,7 @@ int main (int argc, char* argv[])
     std::unique_ptr<juce::AudioPluginInstance> processor;
     try
     {
-        ceditor::host::initialiseWorkerFormats (manager, *xml);
-        processor = manager.createPluginInstance (description, sampleRate, blockSize, error);
+        processor = ceditor::host::createWorkerInstance (manager, description, *xml, sampleRate, blockSize, error);
         // A vendor constructor is allowed to install its own top-level filter. Put the worker's
         // boundary back before any state, prepare or processing callback can enter vendor code.
         crashReporter.reinstall();
