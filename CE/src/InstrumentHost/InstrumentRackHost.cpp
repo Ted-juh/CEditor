@@ -1130,6 +1130,12 @@ bool InstrumentRackHost::identifyOutput (int physical)
     return true;
 }
 
+void InstrumentRackHost::setStandbyOutputs(bool muted)
+{
+    for(auto& stage:outputStages)
+        static_cast<GainPanProcessor*>(stage->getProcessor())->setStandby(muted);
+}
+
 bool InstrumentRackHost::setOutputLevel (int pair, float level)
 {
     if (pair < 0 || pair >= 8 || !std::isfinite (level)) return false;

@@ -1590,6 +1590,9 @@ private:
     TabletRemote tablet;
     BandFollower bandFollower;
     juce::String bandStatus;
+    std::shared_ptr<std::atomic<bool>> spareMuted=std::make_shared<std::atomic<bool>>(false);
+    void setSpareMuted(bool);
+
     void applyBandCue(const juce::var&);
 
     double nextTabletSnapshot = 0;

@@ -11,7 +11,7 @@
   let { skin = 0 } = $props();
   import { onDestroy, onMount } from 'svelte';
   import {
-    hostState, hostSurface, hostMidiActivity, hostLastError, hostPanic, muteInputs, clearSolos,
+    takeOverBandRig, hostState, hostSurface, hostMidiActivity, hostLastError, hostPanic, muteInputs, clearSolos,
     hostSurfaceLayout, hostAudioDevices, requestSurfaceLayout, requestAudioDevices,
     setlistPrev, setlistNext, setlistGo, transportPlay, transportStop, launchScene, resetSetlistClock,
   } from '../stores/instrumentHost.js';
@@ -233,6 +233,9 @@
       <button type="button" class="ctl view" aria-pressed={fullscreen} data-testid="stage-fullscreen"
               title="Fill the screen" onclick={toggleFullscreen}>⤢</button>
     </span>
+    {#if $hostState.bandStandby}
+      <button type="button" class="ctl" onclick={takeOverBandRig}>Muted spare · Take over</button>
+    {/if}
     <span class="stage-lock" class:pending={!$hostState.stageLocked}>
       {$hostState.stageLocked ? 'STAGE LOCKED' : 'LOCKING…'}
     </span>

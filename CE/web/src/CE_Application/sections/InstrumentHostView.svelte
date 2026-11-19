@@ -1,5 +1,5 @@
 <script>
-  import {setBandFollow,setTabletRemote,hardwareOffer,readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
+  import {takeOverBandRig,setBandFollow,setTabletRemote,hardwareOffer,readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
   let bandLink=$state("");
   import {setTalkbackInput} from '../stores/instrumentHost.js';
   import PluginSwapReview from "./PluginSwapReview.svelte";
@@ -1103,6 +1103,11 @@
       {#if $hostState.tabletRemoteUrl}
         <label>Open on the tablet <input readonly value={$hostState.tabletRemoteUrl} onfocus={e=>e.currentTarget.select()}/></label>
       {/if}
+      {#if $hostState.bandStandby}
+        <div role="status">Spare rig · outputs muted
+          <button type="button" onclick={takeOverBandRig}>Take over and enable outputs</button>
+        </div>
+      {/if}
       {#if !$hostState.tabletRemoteUrl}
         <label>Band leader
           {#if $hostState.bandLeader}
@@ -1111,6 +1116,7 @@
           {:else}
             <input type="password" bind:value={bandLink} placeholder="Paste the leader’s join link" autocomplete="off"/>
             <button type="button" disabled={!bandLink.trim()} onclick={()=>{setBandFollow(bandLink);bandLink="";}}>Follow setlist</button>
+            <button type="button" disabled={!bandLink.trim()} onclick={()=>{setBandFollow(bandLink,true);bandLink="";}}>Join as muted spare</button>
           {/if}
         </label>
       {/if}

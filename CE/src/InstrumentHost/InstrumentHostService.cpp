@@ -1922,15 +1922,25 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "configureOscOutput") { configureOscOutput (payload); return; }
 
+    if(cmd=="takeOverBandRig")
+    {
+        if(!spareMuted->load()) return;
+        bandFollower.stop();
+        bandStatus.clear();
+        setSpareMuted(false);
+        emitState();
+        return;
+    }
     if(cmd=="setBandFollow")
     {
         const auto link=payload.getProperty("link",{}).toString().trim();
-        if(link.isEmpty()) {bandFollower.stop();bandStatus.clear();}
+        if(link.isEmpty()) {bandFollower.stop();bandStatus=spareMuted->load()?"Standby · disconnected":"";}
         else
         {
             if(!requireFeature(licensing::Feature::scenesAndSetlists)) return;
             if(!tablet.url().isEmpty()){emitError("Stop sharing this set before following another leader.");return;}
             if(!bandFollower.start(link)){emitError("Paste the local join link from the leader’s Audio & MIDI window.");return;}
+            if((bool)payload.getProperty("standby",false)) setSpareMuted(true);
             bandStatus="Connecting";
         }
         emitState();
@@ -11388,6 +11398,7 @@ juce::String InstrumentHostService::audioTimingKey() const
 
 void InstrumentHostService::startLoopbackProbe()
 {
+    if(spareMuted->load()){emitError("The spare rig has muted outputs.");return;}
     endInputLearn();
     if (beforeProbe) return;
     auto* device = deviceManager.getCurrentAudioDevice();
@@ -11585,7 +11596,11 @@ MidiSendProcessor::Sink InstrumentHostService::openMidiOutputNow (const juce::St
                                                                   juce::String& errorOut)
 {
     if (options.openMidiOutput != nullptr)
-        return options.openMidiOutput (deviceId, errorOut);
+    {
+        auto sink=options.openMidiOutput(deviceId,errorOut);
+        if(!sink) return {};
+        return [sink=std::move(sink),muted=spareMuted](const juce::MidiBuffer& messages){if(!muted->load()) sink(messages);};
+    }
 
     auto shared = sharedMidiPort (deviceId);
     if (shared == nullptr)
@@ -11597,8 +11612,9 @@ MidiSendProcessor::Sink InstrumentHostService::openMidiOutputNow (const juce::St
     // sendMessageNow from the audio thread is the pragmatic choice for a live rig's note
     // traffic — MIDI ports drain far faster than a block lasts; the shared_ptr keeps the
     // device alive as long as any sender still holds the sink.
-    return [shared] (const juce::MidiBuffer& messages)
+    return [shared,muted=spareMuted] (const juce::MidiBuffer& messages)
     {
+        if(muted->load()) return;
         for (const auto metadata : messages)
             shared->sendMessageNow (metadata.getMessage());
     };
@@ -11880,7 +11896,7 @@ void InstrumentHostService::importBackingFile (const juce::String& songId)
 
 void InstrumentHostService::sendShowOscCues (const juce::Array<perf::ShowOscCue>& cues)
 {
-    if (cues.isEmpty() || restoringEditHistory) return;
+    if (cues.isEmpty() || restoringEditHistory || spareMuted->load()) return;
     const auto outputs = oscOutputs();
     juce::StringArray unavailable;
     for (const auto& cue : cues)
@@ -11937,6 +11953,7 @@ void InstrumentHostService::setLinkEnabled (bool enabled)
 
 bool InstrumentHostService::openClockOutput (const juce::String& id)
 {
+    if(spareMuted->load() && id.isNotEmpty()) return false;
     if (id == activeClockOutputId) return true;
     perf::MidiClockOutput::Sink sink;
     if (id.isNotEmpty())
@@ -12065,6 +12082,35 @@ void InstrumentHostService::publishLayerNote()
     }
     event.getDynamicObject()->setProperty("routes",routes);
     options.emit("instrumentHostLayerNote",event);
+}
+
+void InstrumentHostService::setSpareMuted(bool muted)
+{
+    if(spareMuted->load()==muted) return;
+    if(muted)
+    {
+        rack.setStandbyOutputs(true);
+        finishLoopbackProbe(true);
+        rack.panicAll();
+        const juce::ScopedLock lock(rack.getGraph().getCallbackLock());
+        for(const auto& part:rack.getPerformance().parts)
+            if(part.hardware)
+            {
+                const int channel=juce::jlimit(1,16,part.midiOutChannel);
+                juce::MidiBuffer release;
+                release.addEvent(juce::MidiMessage::controllerEvent(channel,64,0),0);
+                release.addEvent(juce::MidiMessage::allNotesOff(channel),0);
+                rack.sendHardwareMidi(part.partId,release);
+            }
+        spareMuted->store(true);
+        openClockOutput({});
+    }
+    else
+    {
+        spareMuted->store(false);
+        refreshClockOutput();
+        rack.setStandbyOutputs(false);
+    }
 }
 
 void InstrumentHostService::applyBandCue(const juce::var& cue)
@@ -20703,7 +20749,7 @@ void InstrumentHostService::applyAutomationValue (const juce::String& targetId,
 
 void InstrumentHostService::sendShowMidiCues (const juce::Array<perf::ShowMidiCue>& cues)
 {
-    if (cues.isEmpty() || restoringEditHistory) return;
+    if (cues.isEmpty() || restoringEditHistory || spareMuted->load()) return;
     const auto ports = listMidiOutputsNow();
     std::map<juce::String, MidiSendProcessor::Sink> sinks;
     juce::StringArray unavailable;
@@ -24162,6 +24208,7 @@ juce::var InstrumentHostService::buildStatePayload()
         }
     root->setProperty("discoveredHardware",discovered);
     root->setProperty("tabletRemoteUrl",tablet.url());
+    root->setProperty("bandStandby",spareMuted->load());
     root->setProperty("bandLeader",bandFollower.leader());
     root->setProperty("bandStatus",bandStatus);
     root->setProperty ("scanning", scanBusy.load());

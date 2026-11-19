@@ -12631,6 +12631,22 @@ void testHardwareReadback()
     h.service->drainParameterEvents();
     check(std::abs((double)values().getProperty(key,-1)-64.0/127)<.001 && sends==sentBefore,
           "readback updates cutoff from the synth without echoing the setting to the port");
+    ceditor::host::TabletRemote leader;
+    if(leader.open("127.0.0.1"))
+    {
+        h.cmd("setBandFollow",{{"link",leader.url()},{"standby",true}});
+        const int afterMute=sends;
+        h.cmd("readHardwareControls",{{"partId",id},{"input","synth-in"},{"dump","currentPatchDump"}});
+        h.cmd("setBandFollow",{{"link",""}});
+        h.cmd("readHardwareControls",{{"partId",id},{"input","synth-in"},{"dump","currentPatchDump"}});
+        check((bool)h.emits.lastState()->getProperty("bandStandby",false) && sends==afterMute,
+              "joining as a spare and then disconnecting keeps hardware MIDI silent");
+        h.cmd("takeOverBandRig");
+        h.cmd("readHardwareControls",{{"partId",id},{"input","synth-in"},{"dump","currentPatchDump"}});
+        check(!(bool)h.emits.lastState()->getProperty("bandStandby",false) && sends>afterMute,
+              "manual takeover reopens the same hardware port");
+    }
+
 }
 
 void testHardwarePortResolution()

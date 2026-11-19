@@ -464,6 +464,7 @@ public:
         if (strip) strip->set (settings);
     }
     FeedbackTap* feedbackTap() const { return feedback.get(); }
+    void setStandby(bool muted) noexcept { standby.store(muted); }
     void enableOutputLimiter() noexcept { limitOutput = true; }
     float drainReductionDb() noexcept { return worstReduction.exchange (0.0f); }
     StereoPeakMeter::Reading drainMeter() noexcept { return meter.drain(); }
@@ -486,6 +487,7 @@ public:
 
     void processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override
     {
+        if(standby.load()){audio.clear();return;}
         if (meterInput) meter.capture (audio);
         if (eqActive) eq.process (audio);
         const auto numSamples = audio.getNumSamples();
@@ -545,6 +547,7 @@ private:
     LayerRouter* layerRouter = nullptr;
     int partIndex = -1;
 
+    std::atomic<bool> standby {false};
     std::atomic<bool> eqActive { false };
     MasterEqDSP eq;
     void recordReduction (float reduction) noexcept

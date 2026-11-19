@@ -278,6 +278,7 @@ public:
     void clearOutputIdent();
     bool setOutputLevel (int pair, float level);
     bool setOutputPairs (int pairs);
+    void setStandbyOutputs(bool muted);
     /** Routes a part to an output pair; 0 is the main pair. */
     bool setPartOutputPair (const juce::String& partId, int pair);
 

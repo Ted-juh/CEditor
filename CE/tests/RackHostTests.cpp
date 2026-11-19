@@ -1484,6 +1484,13 @@ int main()
         check (near(rig.level(0),0) && near(rig.level(1),0) && near(rig.level(2),.15f)
                && near(rig.level(3),.15f) && near(rig.level(4),0) && near(rig.level(5),0),
                "only the selected monitor receives speech, at its own master level");
+        rig.host.setStandbyOutputs(true);
+        rig.host.setOutputPairs(3);
+        speak();
+        check(near(rig.level(2),0) && near(rig.level(3),0),"standby mutes a live monitor even after rewiring outputs");
+        rig.host.setStandbyOutputs(false);
+        speak();
+        check(near(rig.level(2),.15f),"explicit takeover restores the saved monitor gain");
         rig.host.endTalkback();
         speak();
         check (near(rig.level(2),0) && near(rig.level(3),0),"releasing TALK closes the microphone");
