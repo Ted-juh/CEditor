@@ -1242,9 +1242,7 @@ bool InstrumentRackHost::setBusLevel (const juce::String& busId, float level)
         return false;
 
     bus->level = juce::jlimit (0.0f, 2.0f, level);
-    if (const auto it = busLevelNodes.find (busId); it != busLevelNodes.end() && it->second != nullptr)
-        static_cast<GainPanProcessor*> (it->second->getProcessor())
-            ->setVolumePan (bus->level, 0.0f, true);
+    applyMixerState();
     return true;
 }
 
@@ -1358,9 +1356,7 @@ bool InstrumentRackHost::setReturnLevel (const juce::String& returnId, float lev
         return false;
 
     chain->level = juce::jlimit (0.0f, 2.0f, level);
-    if (const auto it = returnLevelNodes.find (returnId); it != returnLevelNodes.end())
-        static_cast<GainPanProcessor*> (it->second->getProcessor())
-            ->setVolumePan (chain->level, 0.0f, true);
+    applyMixerState();
     return true;
 }
 
@@ -1404,8 +1400,7 @@ bool InstrumentRackHost::setSendLevel (const juce::String& partId, const juce::S
     {
         if (const auto it = lp->sendNodes.find (returnId); it != lp->sendNodes.end())
         {
-            static_cast<GainPanProcessor*> (it->second->getProcessor())
-                ->setVolumePan (send->level, send->pan, true);
+            applyMixerState();
             return true;
         }
     }
@@ -1437,8 +1432,7 @@ bool InstrumentRackHost::setExtraOut (const juce::String& partId, int pairIndex,
     if (! created && lp != nullptr)
         if (const auto it = lp->extraOutNodes.find (pairIndex); it != lp->extraOutNodes.end())
         {
-            static_cast<GainPanProcessor*> (it->second->getProcessor())
-                ->setVolumePan (extra->gain, 0.0f, true);
+            applyMixerState();
             return true;
         }
     rewireAudio();
@@ -2095,8 +2089,19 @@ bool InstrumentRackHost::setMute (const juce::String& partId, bool mute)
 
 void InstrumentRackHost::clearSolos()
 {
+    for (auto& bus:model.buses) bus.solo=false;
+    for (auto& ret:model.returns) ret.solo=false;
     for (auto& part : model.parts) part.solo = false;
     applyMixerState();
+}
+
+bool InstrumentRackHost::setGroupSwitch (const juce::String& id,bool solo,bool on)
+{
+    if (auto* bus=model.findBus(id)) (solo ? bus->solo : bus->mute)=on;
+    else if (auto* ret=model.findReturn(id)) (solo ? ret->solo : ret->mute)=on;
+    else return false;
+    applyMixerState();
+    return true;
 }
 
 bool InstrumentRackHost::setSolo (const juce::String& partId, bool solo)
@@ -2410,6 +2415,7 @@ void InstrumentRackHost::createLiveNodes (const RackPart& part)
 
     auto gain = std::make_unique<GainPanProcessor> (true);
     lp.gain = gain.get();
+    lp.dryGate=graph.addNode(std::make_unique<GainPanProcessor>());
     lp.preFaderNode = graph.addNode (std::make_unique<GainPanProcessor>());
     lp.gainNode = graph.addNode (std::move (gain));
 
@@ -2475,6 +2481,7 @@ void InstrumentRackHost::connectAudioToOutputPair (juce::AudioProcessorGraph::No
 
 void InstrumentRackHost::destroyAuxNodes (LivePart& lp)
 {
+    if (lp.dryGate != nullptr) graph.removeNode(lp.dryGate->nodeID);
     if (lp.chainOutputNode != nullptr) graph.removeNode(lp.chainOutputNode->nodeID);
     if (lp.inputTrimNode != nullptr)
         graph.removeNode (lp.inputTrimNode->nodeID);
@@ -2518,8 +2525,6 @@ void InstrumentRackHost::syncAuxNodes()
         auto& node = returnLevelNodes[chain.returnId];
         if (node == nullptr)
             node = graph.addNode (std::make_unique<GainPanProcessor> (true,nullptr,false,true));
-        static_cast<GainPanProcessor*> (node->getProcessor())
-            ->setVolumePan (chain.level, 0.0f, true);
         static_cast<GainPanProcessor*>(node->getProcessor())->feedbackTap()->setNotch (
             chain.outputPair>0 && physicalOutputPair(chain.outputPair)!=physicalOutputPair(0) ? chain.feedbackNotchHz : 0);
     }
@@ -2540,8 +2545,6 @@ void InstrumentRackHost::syncAuxNodes()
         auto& node = busLevelNodes[bus.busId];
         if (node == nullptr)
             node = graph.addNode (std::make_unique<GainPanProcessor> (true));
-        static_cast<GainPanProcessor*> (node->getProcessor())
-            ->setVolumePan (bus.level, 0.0f, true);
     }
 
     for (auto& [partId, lp] : live)
@@ -2569,8 +2572,6 @@ void InstrumentRackHost::syncAuxNodes()
             auto& node = lp.sendNodes[send.returnId];
             if (node == nullptr)
                 node = graph.addNode (std::make_unique<GainPanProcessor>(true));
-            static_cast<GainPanProcessor*> (node->getProcessor())
-                ->setVolumePan (send.level, send.pan, true);
         }
 
         // Extra-out gains per routed pair.
@@ -2592,8 +2593,6 @@ void InstrumentRackHost::syncAuxNodes()
             auto& node = lp.extraOutNodes[extra.pairIndex];
             if (node == nullptr)
                 node = graph.addNode (std::make_unique<GainPanProcessor>());
-            static_cast<GainPanProcessor*> (node->getProcessor())
-                ->setVolumePan (extra.gain, 0.0f, true);
         }
 
         const bool publish=!part->liveInput && std::any_of(model.parts.begin(),model.parts.end(),
@@ -2863,6 +2862,7 @@ void InstrumentRackHost::rewireAudio()
         // unprocessed by the master chain and untouched by the Performance fader. On the
         // main pair a part joins its group bus when it names one — that is the whole of
         // "these two instruments become one thing I then process".
+        connectAudio(lp.gainNode.get(),lp.dryGate.get());
         const auto pair = part->outputPair;
         if (pair == 0)
         {
@@ -2870,11 +2870,11 @@ void InstrumentRackHost::rewireAudio()
             if (part->destinationBusId.isNotEmpty())
                 if (const auto head = busHeads.find (part->destinationBusId); head != busHeads.end())
                     destination = head->second;
-            connectAudio (lp.gainNode.get(), destination);
+            connectAudio (lp.dryGate.get(), destination);
         }
         else if (pair < model.outputPairs)
         {
-            connectAudioToOutputPair (lp.gainNode.get(), physicalOutputPair(pair));
+            connectAudioToOutputPair (lp.dryGate.get(), physicalOutputPair(pair));
         }
 
         // Post-fader sends: the part's gain output, scaled per send, into each return head.
@@ -2962,6 +2962,7 @@ void InstrumentRackHost::rewireAudio()
             graph.addConnection ({{stage->nodeID,side},{audioOutNode->nodeID,2*pair+side}},
                                  juce::AudioProcessorGraph::UpdateKind::none);
     }
+    applyMixerState();
     graph.rebuild();
 }
 
@@ -2981,19 +2982,57 @@ void InstrumentRackHost::applyPartToLive (const RackPart& part, LivePart& lp)
 
 void InstrumentRackHost::applyMixerState()
 {
-    bool anySolo = false;
-    for (const auto& part : model.parts)
-        anySolo = anySolo || part.solo;
-
-    for (const auto& part : model.parts)
+    const auto soloed=[](const auto& strips)
+    { return std::any_of(strips.begin(),strips.end(),[](const auto& strip){return strip.solo;}); };
+    const bool sourceSolo=soloed(model.parts) || soloed(model.buses);
+    const bool returnSolo=soloed(model.returns);
+    const bool anySolo=sourceSolo || returnSolo;
+    std::set<juce::String> audibleBuses;
+    const auto visitBusPath=[&](juce::String id,const auto& visit)
     {
-        if (auto* lp = findLive (part.partId))
+        for (int depth=0;id.isNotEmpty() && depth<model.buses.size();++depth)
         {
-            const bool audible = part.enabled && ! part.mute && (! anySolo || part.solo);
-            lp->gain->setVolumePan (part.volume, part.pan, audible);
-            static_cast<GainPanProcessor*> (lp->preFaderNode->getProcessor())->setVolumePan (1.0f, 0.0f, audible);
+            const auto* bus=model.findBus(id);
+            if (!bus) break;
+            visit(*bus);
+            id=bus->destinationBusId;
         }
+    };
+    if (anySolo)
+        for (const auto& bus:model.buses)
+            if (bus.solo) visitBusPath(bus.busId,[&](const auto& parent){audibleBuses.insert(parent.busId);});
+    for (const auto& part:model.parts)
+    {
+        auto* lp=findLive(part.partId);
+        if (!lp) continue;
+        const auto bus=part.outputPair==0 ? part.destinationBusId : juce::String();
+        bool dry=!anySolo || part.solo;
+        if (anySolo)
+        {
+            visitBusPath(bus,[&](const auto& parent){dry |= parent.solo;});
+            if (dry) visitBusPath(bus,[&](const auto& parent){audibleBuses.insert(parent.busId);});
+        }
+        const bool enabled=part.enabled && !part.mute;
+        const bool feeding=enabled && (dry || returnSolo);
+        lp->gain->setVolumePan(part.volume,part.pan,feeding);
+        static_cast<GainPanProcessor*>(lp->preFaderNode->getProcessor())->setVolumePan(1,0,feeding);
+        static_cast<GainPanProcessor*>(lp->dryGate->getProcessor())->setVolumePan(1,0,dry);
+        for (const auto& send:part.sends)
+            if (auto node=lp->sendNodes.find(send.returnId);node!=lp->sendNodes.end())
+            {
+                const auto* ret=model.findReturn(send.returnId);
+                static_cast<GainPanProcessor*>(node->second->getProcessor())->setVolumePan(send.level,send.pan,dry || (ret && ret->solo));
+            }
+        for (const auto& extra:part.extraOuts)
+            if (auto node=lp->extraOutNodes.find(extra.pairIndex);node!=lp->extraOutNodes.end())
+                static_cast<GainPanProcessor*>(node->second->getProcessor())->setVolumePan(extra.gain,0,enabled && (!anySolo || part.solo));
     }
+    for (const auto& bus:model.buses)
+        if (auto it=busLevelNodes.find(bus.busId);it!=busLevelNodes.end())
+            static_cast<GainPanProcessor*>(it->second->getProcessor())->setVolumePan(bus.level,0,!bus.mute && (!anySolo || audibleBuses.count(bus.busId)));
+    for (const auto& ret:model.returns)
+        if (auto it=returnLevelNodes.find(ret.returnId);it!=returnLevelNodes.end())
+            static_cast<GainPanProcessor*>(it->second->getProcessor())->setVolumePan(ret.level,0,!ret.mute && (!anySolo || sourceSolo || ret.solo));
 }
 
 void InstrumentRackHost::notifyInstrumentWillBeRemoved (const juce::String& partId, const LivePart& lp)

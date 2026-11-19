@@ -63,6 +63,7 @@
   "setMseg",
   "setParameter",
   "setParameterText",
+  "setGroupSwitch",
   "setPartMixer",
   "setPerformanceFill",
   "setRandomModulator",

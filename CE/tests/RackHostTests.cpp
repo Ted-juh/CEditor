@@ -1086,6 +1086,40 @@ void testSoundcheckMeter()
     check (near ((float) reading.seconds, 64.0f / 48000.0f, 0.000001f), "duration counts frames, not stereo samples");
 }
 
+void testGroupSolo()
+{
+    Rig r;
+    auto& host=r.host;
+    host.setOutputPairs(2);
+    host.prepare(48000,64);
+    r.buffer.setSize(4,64);
+    const auto a=host.addPart(), b=host.addPart();
+    r.load(a,.1f); r.load(b,.2f);
+    const auto group=host.addBus("Band"), keys=host.addBus("Keys");
+    host.setBusDestination(keys,group);
+    host.setPartDestination(a,keys);
+    const auto monitor=host.addReturn("Wedge");
+    host.setReturnOutput(monitor,1);
+    host.setSendLevel(a,monitor,.5f);
+    host.setSendLevel(b,monitor,.5f);
+    r.noteOn(1,60); r.settle();
+    check(near(r.level(),.3f) && near(r.level(2),.15f),"desk fixture includes dry paths and monitor sends");
+    host.setGroupSwitch(keys,true,true); r.settle();
+    check(near(r.level(),.1f) && near(r.level(2),.05f),"soloing a nested bus passes its parent and its source sends");
+    host.setGroupSwitch(monitor,true,true); r.settle();
+    check(near(r.level(),.1f) && near(r.level(2),.15f),"adding a soloed return includes both sends without restoring other dry paths");
+    host.setGroupSwitch(keys,true,false); r.settle();
+    check(near(r.level(),0) && near(r.level(2),.15f),"soloing a monitor alone leaves PA silent");
+    host.setGroupSwitch(monitor,false,true); r.settle();
+    host.setReturnLevel(monitor,.5f); r.settle();
+    check(near(r.level(2),0),"the return stays muted while its fader moves");
+    Performance read;
+    check(Performance::fromVar(host.getPerformance().toVar(),read) && read.findReturn(monitor)->mute
+          && !read.findReturn(monitor)->solo,"group mute survives reload and group solo clears");
+    host.clearSolos(); r.settle();
+    check(near(r.level(),.3f) && near(r.level(2),0),"clear solos restores PA and preserves monitor mute");
+}
+
 void testShowTranspose()
 {
     using namespace ceditor;
@@ -1515,6 +1549,7 @@ int main()
     testLayerVoiceAllocationAndCrossfade();
     testStereoMeters();
     testSoundcheckMeter();
+    testGroupSolo();
     testShowTranspose();
     testPanicReachesMidiInserts();
 

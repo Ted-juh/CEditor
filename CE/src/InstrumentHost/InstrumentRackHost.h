@@ -420,6 +420,7 @@ public:
     bool setEnabled (const juce::String& partId, bool enabled);
     bool setMute (const juce::String& partId, bool mute);
     void clearSolos();
+    bool setGroupSwitch (const juce::String& id,bool solo,bool on);
     bool setSolo (const juce::String& partId, bool solo);
     bool setVolume (const juce::String& partId, float volume);
     bool setPan (const juce::String& partId, float pan);
@@ -488,7 +489,7 @@ private:
     {
         juce::AudioProcessorGraph::Node::Ptr filterNode, chainOutputNode;
         juce::uint32 generatorId=0;
-        juce::AudioProcessorGraph::Node::Ptr gainNode, preFaderNode;
+        juce::AudioProcessorGraph::Node::Ptr gainNode, preFaderNode, dryGate;
         juce::AudioProcessorGraph::Node::Ptr instrumentNode;   // may be null
         juce::AudioProcessorGraph::Node::Ptr midiSendNode;     // hardware parts only
         juce::AudioProcessorGraph::Node::Ptr inputTrimNode;

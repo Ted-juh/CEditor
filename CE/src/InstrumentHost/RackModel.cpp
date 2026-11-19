@@ -985,6 +985,7 @@ juce::var Performance::toVar() const
         auto* r = new juce::DynamicObject();
         r->setProperty ("returnId", chain.returnId);
         r->setProperty ("name",     chain.name);
+        r->setProperty ("mute",chain.mute);
         r->setProperty ("level",    chain.level);
         r->setProperty ("outputPair", chain.outputPair);
         r->setProperty ("feedbackNotchHz",chain.feedbackNotchHz);
@@ -998,6 +999,7 @@ juce::var Performance::toVar() const
         auto* b = new juce::DynamicObject();
         b->setProperty ("busId",            bus.busId);
         b->setProperty ("name",             bus.name);
+        b->setProperty ("mute",bus.mute);
         b->setProperty ("level",            bus.level);
         b->setProperty ("destinationBusId", bus.destinationBusId);
         b->setProperty ("effects",          effectsToVar (bus.effects));
@@ -1463,6 +1465,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             chain.name  = r.getProperty ("name", {}).toString();
             chain.outputPair = intOf (r, "outputPair", 0, 0, 7);
             chain.feedbackNotchHz = intOf (r,"feedbackNotchHz",0,0,16000);
+            chain.mute=(bool)r.getProperty("mute",false);
             chain.level = floatOf (r, "level", 1.0f, 0.0f, 2.0f);
             if (! effectsFromVar (r.getProperty ("effects", {}), chain.effects, seenEffectIds))
                 return false;
@@ -1484,6 +1487,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             seenBusIds.add (bus.busId);
 
             bus.name  = b.getProperty ("name", {}).toString();
+            bus.mute=(bool)b.getProperty("mute",false);
             bus.level = floatOf (b, "level", 1.0f, 0.0f, 2.0f);
             bus.destinationBusId = b.getProperty ("destinationBusId", {}).toString();
             if (! effectsFromVar (b.getProperty ("effects", {}), bus.effects, seenEffectIds))

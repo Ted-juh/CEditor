@@ -268,7 +268,7 @@ namespace
             "clearModulationRoutes", "addMidiLfo", "setMidiLfo", "removeMidiLfo", "addMidiLfoOutput",
             "setMidiLfoOutput", "removeMidiLfoOutput", "addEnvelope", "setEnvelope", "removeEnvelope",
             "addMseg", "setMseg", "removeMseg", "addRandomModulator", "setRandomModulator",
-            "removeRandomModulator", "addBus", "removeBus", "renameBus", "setBusLevel",
+            "removeRandomModulator", "setGroupSwitch", "addBus", "removeBus", "renameBus", "setBusLevel",
             "setBusDestination", "setPartDestination", "addReturn", "removeReturn", "renameReturn",
             "setReturnLevel", "setSendLevel", "setMonitorPan", "applyFeedbackNotch", "clearFeedbackNotch", "setExtraOut", "removeExtraOut", "setPartMidiSource",
             "addMidiSlot", "removeMidiSlot", "moveMidiSlot", "setMidiSlotBypassed", "setMidiSlotOptions",
@@ -1449,6 +1449,16 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd=="setGroupSwitch")
+    {
+        const auto field=payload["field"].toString();
+        if ((field!="mute" && field!="solo") || !payload["on"].isBool()
+            || !rack.setGroupSwitch(payload["strip"].toString(),field=="solo",(bool)payload["on"]))
+        { emitError("Choose a bus or return and its Mute or Solo switch."); return; }
+        if (field=="mute") schedulePerformanceSave();
+        emitState();
+        return;
+    }
     if (cmd == "clearSolos")
     {
         rack.clearSolos();
@@ -22835,6 +22845,8 @@ juce::var InstrumentHostService::buildStatePayload()
     for (const auto& bus : performance.buses)
     {
         auto* b = new juce::DynamicObject();
+        b->setProperty ("mute",bus.mute);
+        b->setProperty ("solo",bus.solo);
         b->setProperty ("busId",            bus.busId);
         b->setProperty ("name",             bus.name);
         b->setProperty ("level",            bus.level);
@@ -22851,6 +22863,8 @@ juce::var InstrumentHostService::buildStatePayload()
     for (const auto& chain : performance.returns)
     {
         auto* r = new juce::DynamicObject();
+        r->setProperty ("mute",chain.mute);
+        r->setProperty ("solo",chain.solo);
         r->setProperty ("returnId", chain.returnId);
         r->setProperty ("name",     chain.name);
         r->setProperty ("level",    chain.level);

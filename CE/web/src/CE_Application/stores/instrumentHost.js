@@ -528,8 +528,8 @@ function mockDeskBanks(state,mixId = '') {
       : p.presetName || p.pluginName || `Part ${i+1}`,
     liveInput:p.liveInput, kind:0, volume:p.volume, pan:p.pan, muted:p.mute, solo:p.solo, enabled:p.enabled
   }));
-  const buses = (rack.buses ?? []).map(b => ({id:b.busId,name:b.name,volume:b.level,kind:1}));
-  const returns = (rack.returns ?? []).map(r => ({id:r.returnId,name:r.name,volume:r.level,kind:2,monitor:r.outputPair>0}));
+  const buses = (rack.buses ?? []).map(b => ({id:b.busId,name:b.name,volume:b.level,kind:1,muted:b.mute,solo:b.solo}));
+  const returns = (rack.returns ?? []).map(r => ({id:r.returnId,name:r.name,volume:r.level,kind:2,muted:r.mute,solo:r.solo,monitor:r.outputPair>0}));
   const groups = [
     ['Inputs',parts.filter(p=>p.liveInput)], ['Parts',parts.filter(p=>!p.liveInput)],
     ['Buses and returns',[...buses,...returns.filter(r=>!r.monitor)]], ['Monitor mixes',returns.filter(r=>r.monitor)]
@@ -909,6 +909,7 @@ function mockSurfaceInput(data) {
         focusRackPart(row.id,{followEditor:false});
         if (row.liveInput) mockSurfaceCursor.set({...cursor,deskChannel:row.id,channelEncoder:0});
       }
+      else if (row.kind!==0 && (mode===0 || mode===1)) setGroupSwitch(row.id,mode===1?'solo':'mute',mode===1?!row.solo:!row.muted);
       else if (row.kind===0) setPartMixer(row.id,mode===0 ? {mute:!row.muted} : {solo:!row.solo});
       return;
     }
@@ -5094,6 +5095,7 @@ export function normalizeHostState(payload) {
       },
       masterEffects: (Array.isArray(rack.masterEffects) ? rack.masterEffects : []).map(normalizeEffectSlot),
       buses: (Array.isArray(rack.buses) ? rack.buses : []).map((b) => ({
+        mute: b?.mute === true, solo: b?.solo === true,
         busId: String(b?.busId ?? ''),
         name: String(b?.name ?? ''),
         level: Number(b?.level ?? 1),
@@ -5102,6 +5104,7 @@ export function normalizeHostState(payload) {
         effects: (Array.isArray(b?.effects) ? b.effects : []).map(normalizeEffectSlot),
       })),
       returns: (Array.isArray(rack.returns) ? rack.returns : []).map((r) => ({
+        mute: r?.mute === true, solo: r?.solo === true,
         returnId: String(r?.returnId ?? ''),
         name: String(r?.name ?? ''),
         level: Number(r?.level ?? 1),
@@ -6320,8 +6323,13 @@ function applyMockEdit(state, payload) {
     return next;
   }
   if (cmd === 'listenStrip') { next.product.daw.listenStrip = payload.strip; return next; }
+  if (cmd === 'setGroupSwitch') {
+    const group=next.rack.buses.find(b=>b.busId===payload.strip) ?? next.rack.returns.find(r=>r.returnId===payload.strip);
+    if (group && ['mute','solo'].includes(payload.field) && typeof payload.on==='boolean') group[payload.field]=payload.on;
+    return next;
+  }
   if (cmd === 'clearSolos') {
-    for (const p of next.rack.parts) p.solo = false;
+    for (const p of [...next.rack.parts,...next.rack.buses,...next.rack.returns]) p.solo = false;
     return next;
   }
   if (cmd === 'muteInputs') {
@@ -10588,6 +10596,7 @@ export const startFeedbackFinder = target => send({cmd:'startFeedbackFinder',tar
 export const stopFeedbackFinder = target => send({cmd:'stopFeedbackFinder',target});
 export const applyFeedbackNotch = (target,hz) => send({cmd:'applyFeedbackNotch',target,hz});
 export const clearFeedbackNotch = target => send({cmd:'clearFeedbackNotch',target});
+export const setGroupSwitch = (strip,field,on) => send({cmd:'setGroupSwitch',strip,field,on});
 export const setMonitorPan = (partId,returnId,pan) => send({cmd:'setMonitorPan',partId,returnId,pan});
 export const setMonitorSend = (partId, returnId, level) =>
   send({ cmd: 'setSendLevel', partId, returnId, level, monitorMix: true });

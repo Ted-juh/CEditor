@@ -1538,6 +1538,14 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                     if (deskPadMode == 0) command->setProperty ("mute",!row.mute);
                     if (deskPadMode == 1) command->setProperty ("solo",!row.solo);
                 }
+                else if (deskPadMode==0 || deskPadMode==1)
+                {
+                    const bool solo=deskPadMode==1;
+                    command->setProperty("cmd","setGroupSwitch");
+                    command->setProperty("strip",row.id);
+                    command->setProperty("field",solo ? "solo" : "mute");
+                    command->setProperty("on",solo ? !row.solo : !row.mute);
+                }
                 else return;
                 service.handleCommand (message);
                 metersTouched = action->pad - 1;
@@ -1821,9 +1829,9 @@ void Ctrl49SurfaceBroker::paintPads()
         if (deskPadMode == 2) return row.id == service.getRackHost().listenedStrip() ? 0x35cdff : 0x091823;
         if (deskPadMode == 3 && row.kind == host::DeskStrip::Kind::returnChain)
             if (const auto* ret=performance.findReturn(row.id); ret && ret->outputPair>0) return 0x07200e;
-        if (row.kind != host::DeskStrip::Kind::part) return 0;
         if (deskPadMode == 0) return row.mute ? 0xff3820 : 0x210703;
         if (deskPadMode == 1) return row.solo ? 0xffbd18 : 0x241900;
+        if (row.kind != host::DeskStrip::Kind::part) return 0;
         return row.id == performance.focusedPartId ? 0x38ea70 : 0x07200e;
     };
     for (int pad = 1; pad <= 8; ++pad)

@@ -236,7 +236,7 @@
     <span class="stage-lock" class:pending={!$hostState.stageLocked}>
       {$hostState.stageLocked ? 'STAGE LOCKED' : 'LOCKING…'}
     </span>
-    {#if $hostState.rack.parts.some(part => part.solo)}
+    {#if [$hostState.rack.parts,$hostState.rack.buses,$hostState.rack.returns].some(strips => strips.some(strip=>strip.solo))}
       <button type="button" class="ctl" data-testid="stage-clear-solos" onclick={clearSolos}>Solo active · Clear solos</button>
     {/if}
     {#if $hostState.rack.parts.some(part => part.liveInput)}

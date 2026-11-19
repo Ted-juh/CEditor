@@ -17,7 +17,7 @@
     hostAudioDevices, hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setMonitorSend, setMonitorPan, setReturnLevel, setPreFaderSend, setReturnOutput, listenStrip,
     setMasterLevel, setPartOutputPair,
     addBus, removeBus, renameBus, setBusLevel, setBusDestination, setPartDestination,
-    busDestinationWouldLoop, startFeedbackFinder, stopFeedbackFinder, applyFeedbackNotch, clearFeedbackNotch,
+    busDestinationWouldLoop, setGroupSwitch, startFeedbackFinder, stopFeedbackFinder, applyFeedbackNotch, clearFeedbackNotch,
   } from '../stores/instrumentHost.js';
   import DeskTalkbackButton from './DeskTalkbackButton.svelte';
   import DeskChannelStrip from './DeskChannelStrip.svelte';
@@ -99,6 +99,15 @@
     return hostPartLabel(part, parts.findIndex(candidate => candidate.partId === part.partId));
   }
 </script>
+
+{#snippet groupSwitches(strip,id)}
+  <div class="switches">
+    {#each ['mute','solo'] as field}
+      <button type="button" class="toggle" class:on={strip[field]} aria-pressed={!!strip[field]}
+        aria-label={field+' '+strip.name} onclick={()=>setGroupSwitch(id,field,!strip[field])}>{field==='mute' ? 'M' : 'S'}</button>
+    {/each}
+  </div>
+{/snippet}
 
 {#snippet levelControl(id, label, accessibleLabel, value, change, parameterId = "@gain", meterId = id)}
   <div class="level-control">
@@ -259,6 +268,7 @@
         <div class="strip-upper"></div>
         {@render levelControl(bus.busId, `Bus · ${bus.name}`, `Bus level — ${bus.name}`, bus.level,
           (level) => setBusLevel(bus.busId, level))}
+        {@render groupSwitches(bus,bus.busId)}
         <!-- A bus can feed another bus; a routing that would close a loop is refused natively
              and is not offered here either. Excluding only the bus ITSELF was not enough — an
              indirect loop (A into B, then B into A) was still on the menu, and picking it got
@@ -295,6 +305,7 @@
         </div>
         {@render levelControl(chain.returnId, `Return · ${chain.name}`, `Return level — ${chain.name}`, chain.level,
           (level) => setReturnLevel(chain.returnId, level))}
+        {@render groupSwitches(chain,chain.returnId)}
       </div>
     {/each}
 

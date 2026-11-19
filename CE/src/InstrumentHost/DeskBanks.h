@@ -38,10 +38,10 @@ inline std::vector<DeskBank> deskBanks (const Performance& rack, const juce::Str
                                                   p.mute, p.solo, p.enabled});
     }
     for (const auto& bus : rack.buses)
-        buses.push_back ({DeskStrip::Kind::bus, bus.busId, bus.name, bus.level, 0, false, false, true});
+        buses.push_back ({DeskStrip::Kind::bus, bus.busId, bus.name, bus.level, 0, bus.mute, bus.solo, true});
     for (const auto& ret : rack.returns)
         (ret.outputPair > 0 ? monitors : buses).push_back ({DeskStrip::Kind::returnChain,
-            ret.returnId, ret.name, ret.level, 0, false, false, true});
+            ret.returnId, ret.name, ret.level, 0, ret.mute, ret.solo, true});
 
     std::vector<DeskBank> result;
     const auto append = [&] (const char* name, const std::vector<DeskStrip>& strips)

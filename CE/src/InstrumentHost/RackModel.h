@@ -71,6 +71,7 @@ struct BusChain
     juce::Array<EffectSlot> effects;
     float level = 1.0f;               // linear, 0..2, like part volume
     juce::String destinationBusId;    // empty = the master chain
+    bool mute=false, solo=false;
 };
 
 struct ReturnChain
@@ -81,6 +82,7 @@ struct ReturnChain
     float level = 1.0f;               // linear, 0..2, like part volume
     int outputPair = 0;
     int feedbackNotchHz = 0;
+    bool mute=false, solo=false;
 };
 
 // One part's send into one return chain. Absent = level 0; the pair (part, return) is the

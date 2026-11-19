@@ -631,6 +631,10 @@ try {
   const monitorSend = changedPart.sends.find(send => send.returnId === monitorId);
   assert.ok(monitorSend.preFader && monitorSend.level > 0);
   await bank.selectOption('Monitor mixes');
+  const monitorName=(await state()).rack.returns.find(r=>r.returnId===monitorId).name;
+  await page.getByRole('button',{name:'solo '+monitorName,exact:true}).click();
+  assert.equal((await state()).rack.returns.find(r=>r.returnId===monitorId).solo,true);
+  await page.getByRole('button',{name:'solo '+monitorName,exact:true}).click();
   assert.equal(await page.getByTestId('mixer-part-strip').count(),0);
   await page.getByLabel('Faders show').selectOption('');
   await page.getByRole('button', {name:'Rack',exact:true}).first().click();
