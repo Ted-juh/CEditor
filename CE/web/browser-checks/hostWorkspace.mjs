@@ -464,6 +464,12 @@ try {
   await page.getByTestId('show-new-name').fill('Friday: Paradiso');
   await page.getByTestId('show-save-as').click();
   assert.equal(await page.getByTestId('show-current-name').innerText(), 'Friday: Paradiso');
+  await page.getByText('Gig history',{exact:true}).click();
+  await page.getByLabel('Gig name').fill('Friday night');
+  await page.getByRole('button',{name:'Keep gig snapshot'}).click();
+  await page.getByText('Friday night',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Compare with current rig'}).click();
+  await page.getByText('No changes found.',{exact:true}).waitFor();
   const partCount = async () => (await state()).rack.parts.length;
   const addPartFromStore = () => page.evaluate(async () => {
     const store = await import('/src/CE_Application/stores/instrumentHost.js');

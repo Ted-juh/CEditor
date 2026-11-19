@@ -14,7 +14,7 @@
   import { onMount } from 'svelte';
   import {
     hostState, saveShow, openShow, revertShow, deleteShow, importShow, exportShow,
-    setShowChanges, refreshShows, createPlayer,
+    setShowChanges, refreshShows, createPlayer, captureGig, compareGig, exportGig,
   } from '../stores/instrumentHost.js';
   import HostConfirmButton from './HostConfirmButton.svelte';
 
@@ -23,6 +23,7 @@
   // Opening another show throws away changes that were kept apart; it asks first.
   let unsaved = $derived(shows.changed && shows.changes === 'keep');
   let newName = $state('');
+  let gigName = $state('');
 
   onMount(() => refreshShows());
 
@@ -83,6 +84,24 @@
                                onclick={() => revertShow()}>Back to the show</HostConfirmButton>
           {/if}
         </div>
+        <details>
+          <summary>Gig history</summary>
+          <form class="save-as" onsubmit={(e)=>{e.preventDefault(); if (gigName.trim()) captureGig(current.file,gigName.trim());}}>
+            <input type="text" aria-label="Gig name" placeholder="Venue or gig name" bind:value={gigName} maxlength="48" />
+            <button type="submit" disabled={!gigName.trim()}>Keep gig snapshot</button>
+          </form>
+          {#each shows.gigs ?? [] as gig (gig.file)}
+            <div class="actions">
+              <strong>{gig.name}</strong><time>{new Date(gig.savedAtMs).toLocaleString()}</time>
+              <button type="button" onclick={()=>compareGig(current.file,gig.file)}>Compare with current rig</button>
+              {#if shows.canPick}<button type="button" onclick={()=>exportGig(current.file,gig.file)}>Export snapshot</button>{/if}
+            </div>
+            {#if shows.comparedGig===gig.file}
+              {#if shows.gigChanges.length}<ul>{#each shows.gigChanges as change}<li>{change}</li>{/each}</ul>
+              {:else}<p>No changes found.</p>{/if}
+            {/if}
+          {/each}
+        </details>
       {:else}
         <p class="note">This rig is not a show yet. Name it below to keep it, with every sound its songs use.</p>
       {/if}

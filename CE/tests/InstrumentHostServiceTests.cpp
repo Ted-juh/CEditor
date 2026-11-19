@@ -5790,6 +5790,23 @@ void testShows()
                  && shows.getProperty ("list", {}).size() == 1,
                "it is saved in the program's shows folder and becomes the current show");
 
+        const auto showId=shows["current"]["file"].toString();
+        h.cmd ("captureGig",{{"show",showId},{"name","Paradiso soundcheck"}});
+        const auto gig=showsOf(h)["gigs"][0]["file"].toString();
+        check (gig.isNotEmpty() && showsOf(h)["gigs"][0]["name"].toString()=="Paradiso soundcheck",
+               "gig capture adds a named portable snapshot to this show");
+        h.cmd ("compareGig",{{"show",showId},{"file",gig}});
+        check (showsOf(h)["comparedGig"].toString()==gig && showsOf(h)["gigChanges"].size()==0,
+               "a fresh snapshot matches the current rig");
+        h.cmd ("setSetlistItem",{{"itemId",itemId},{"notes","capo 4"}});
+        h.cmd ("compareGig",{{"show",showId},{"file",gig}});
+        check (showsOf(h)["gigChanges"].toString().contains("Song two") ||
+               (showsOf(h)["gigChanges"].size()==1 && showsOf(h)["gigChanges"][0].toString().contains("Song two")),
+               "gig comparison identifies the song whose notes changed");
+        const auto archive=editorDir.getChildFile("shows/.gigs").getChildFile(showId).getChildFile(gig);
+        check (juce::JSON::parse(archive)["rack"]["setlist"]["items"][0]["notes"].toString()=="capo 3",
+               "comparison preserves the gig as played");
+        h.cmd ("setSetlistItem",{{"itemId",itemId},{"notes","capo 3"}});
         const auto file = juce::JSON::parse (showPath);
         const auto needs = file.getProperty ("requires", {}).getProperty ("plugins", {});
         const auto items = file.getProperty ("rack", {}).getProperty ("setlist", {}).getProperty ("items", {});
@@ -14912,6 +14929,19 @@ void testSongBackingFiles()
     player.service->getGraph().processBlock (audio,midi);
     check (std::abs (audio.getSample (0, 128) - 0.25f) < 0.002f,
            "a fresh player streams from its shipped show using an independent data directory");
+    const auto showId=(*h.emits.lastState())["shows"]["current"]["file"].toString();
+    h.cmd ("captureGig",{{"show",showId},{"name","Road test"}});
+    const auto snapshot=(*h.emits.lastState())["shows"]["gigs"][0]["file"].toString();
+    h.cmd ("compareGig",{{"show",showId},{"file",snapshot}});
+    check ((*h.emits.lastState())["shows"]["comparedGig"].toString()==snapshot && snapshot.isNotEmpty(),
+           "gig history compares a media-bearing snapshot without importing it");
+    h.cmd ("exportGig",{{"show",showId},{"file",snapshot}});
+    const auto gigExport=original.withFileExtension(".hostageshow");
+    const auto gigDir=freshDataDir("gig-with-media");
+    Harness gigReceiver(gigDir);
+    gigReceiver.cmd("importShow",{{"path",gigExport.getFullPathName()}});
+    check (gigDir.getChildFile(asset).existsAsFile() && gigReceiver.service->getRackHost().getPerformance().setlist.items.size()==2,
+           "exporting the gig carries the archived set and backing into a fresh editor");
     const auto exchanged = dir.getChildFile ("export.hostageshow");
     h.cmd ("exportShow", { { "path", exchanged.getFullPathName() } });
     const auto exchange = freshDataDir ("backing-show-new-editor");
@@ -18223,6 +18253,7 @@ int main (int argc, char* argv[])
     if (std::getenv ("HOSTAGE_TEST_PORTS")) { testStandaloneContinuity(); testLineCheck(); testInputSignalLearning(); testHardwarePortResolution(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_BACKING")) { testMidiBackingRoutes(); testSongBackingFiles(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_GIG")) { testShows(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_FEEDBACK")) { testFeedbackFinder(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
     if (std::getenv("HOSTAGE_TEST_EDIT_HISTORY")) { testBuildEditHistory(); return failures ? 1 : 0; }

@@ -2194,6 +2194,12 @@ private:
     juce::var showsPayload() const;
     juce::var surfacePagesVar() const;
     void applySurfacePagesVar (const juce::var& stored);
+    juce::File gigDirectory() const;
+    void refreshGigList();
+    void handleGigCommand (const juce::String& cmd, const juce::var& payload);
+    juce::Array<juce::var> gigList;
+    juce::String gigOwner, comparedGig;
+    juce::StringArray gigChanges;
     juce::Array<ShowEntry> showList;
     juce::String currentShowName, currentShowFileName;
     bool currentShowBuiltIn = false;

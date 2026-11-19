@@ -2877,6 +2877,9 @@ export function normalizeShows(payload) {
     : null;
   return {
     current,
+    gigs: Array.isArray(p.gigs) ? p.gigs : [],
+    comparedGig: String(p.comparedGig ?? ''),
+    gigChanges: Array.isArray(p.gigChanges) ? p.gigChanges.map(String) : [],
     changed: current !== null && p.changed === true,
     changes: p.changes === 'save' ? 'save' : 'keep',
     list: (Array.isArray(p.list) ? p.list : []).map((row) => ({
@@ -6087,8 +6090,9 @@ function mockShowPlaying(perf) {
 // The preview's shows live in memory for as long as the page does: enough to save, switch and go
 // back, which is what the Shows utility is for. A file to import or export needs the host.
 const mockShowRigs = new Map();
+const mockGigs = new Map();
 export const MOCK_SHOW_COMMANDS = new Set([
-  'saveShow', 'openShow', 'revertShow', 'deleteShow', 'setShowChanges', 'refreshShows', 'importShow', 'exportShow',
+  'captureGig', 'compareGig', 'exportGig', 'saveShow', 'openShow', 'revertShow', 'deleteShow', 'setShowChanges', 'refreshShows', 'importShow', 'exportShow',
 ]);
 const mockShowFile = (name) => {
   const legal = String(name).replace(/["#@,;:<>*^|?\\/]/g, '').trim().replace(/^\.+/, '').trim();
@@ -6099,9 +6103,29 @@ const mockRig = (state) => JSON.parse(JSON.stringify({ rack: state.rack, perform
 function applyMockShowCommand(next, payload) {
   const cmd = payload.cmd;
   const shows = next.shows;
+  if (['captureGig','compareGig','exportGig'].includes(cmd)) {
+    if (!shows.current || payload.show!==shows.current.file) return next;
+    const entries=mockGigs.get(payload.show) ?? [];
+    if (cmd==='captureGig' && String(payload.name).trim()) {
+      const row={name:payload.name.trim(),savedAtMs:Date.now(),file:crypto.randomUUID()+'.hostageshow'};
+      entries.unshift({row,rig:mockRig(next)});
+      mockGigs.set(payload.show,entries);
+      shows.gigs=entries.map(e=>e.row);
+      shows.comparedGig='';
+    } else if (cmd==='compareGig') {
+      const saved=entries.find(e=>e.row.file===payload.file);
+      if (saved) {
+        shows.comparedGig=payload.file;
+        shows.gigChanges=Object.entries(mockRig(next)).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(saved.rig[k])).map(([k])=>k+' changed');
+      }
+    }
+    return next;
+  }
   const restore = (file) => {
     const rig = mockShowRigs.get(file);
     if (!rig) return false;
+    shows.gigs=(mockGigs.get(file) ?? []).map(e=>e.row);
+    shows.comparedGig='';
     const copy = JSON.parse(JSON.stringify(rig));
     next.rack = copy.rack;
     next.performance = copy.performance;
@@ -6124,6 +6148,8 @@ function applyMockShowCommand(next, payload) {
     shows.list = [...shows.list.filter((row) => row.file !== file),
       { name: file.replace(/\.hostageshow$/, ''), file, builtIn: false, savedAtMs: Date.now() }]
       .sort((a, b) => a.name.localeCompare(b.name));
+    shows.gigs=(mockGigs.get(file) ?? []).map(e=>e.row);
+    shows.comparedGig='';
     shows.current = { name, file, builtIn: false };
     shows.changed = false;
     return next;
@@ -11037,6 +11063,9 @@ export const importShowDocument = (document, sourceName) => send({ cmd:'importSh
 export const loadPartFile = (partId, name, bytes) => send({ cmd:'loadPartFile', partId, name, bytes });
 export const exportShow = () => send({ cmd: 'exportShow' });
 export const setShowChanges = (mode) => send({ cmd: 'setShowChanges', mode: mode === 'save' ? 'save' : 'keep' });
+export const captureGig = (show,name) => send({cmd:'captureGig',show,name});
+export const compareGig = (show,file) => send({cmd:'compareGig',show,file});
+export const exportGig = (show,file) => send({cmd:'exportGig',show,file});
 export const refreshShows = () => send({ cmd: 'refreshShows' });
 // A player: this HoSTage copied into a folder with the chosen shows (PlayerCreator.h). The host
 // asks where; shows are { file, builtIn } rows from the list.

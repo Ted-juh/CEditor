@@ -17,11 +17,11 @@ import { stageCommandAllowed } from '../src/CE_Application/utils/stageLock.js';
 import { editorOnlyCommand } from '../src/CE_Application/utils/hostageRole.js';
 
 const source = (file) => readFileSync(new URL(`../src/CE_Application/${file}`, import.meta.url), 'utf8');
-const SHOW_COMMANDS = ['saveShow', 'openShow', 'revertShow', 'deleteShow', 'importShow', 'exportShow', 'setShowChanges', 'refreshShows'];
+const SHOW_COMMANDS = ['captureGig','compareGig','exportGig','saveShow', 'openShow', 'revertShow', 'deleteShow', 'importShow', 'exportShow', 'setShowChanges', 'refreshShows'];
 
 test('the state says which show is open, whether the rig moved on, and what is missing', () => {
   assert.deepEqual(normalizeShows(undefined),
-    { current: null, changed: false, changes: 'keep', list: [], missing: [], canPick: false });
+    { current: null, gigs: [], comparedGig: '', gigChanges: [], changed: false, changes: 'keep', list: [], missing: [], canPick: false });
   const shows = normalizeShows({
     current: { name: 'Friday: Paradiso', file: 'Friday Paradiso.hostageshow', builtIn: false },
     changed: true, changes: 'save', canPick: true,

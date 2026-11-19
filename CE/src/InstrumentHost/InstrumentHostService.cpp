@@ -14,7 +14,7 @@
 #include "PluginWorkerCrashDumps.h"
 #include "Performance/MicrotuningMidi.h"
 #include "HostShow.h"
-#include "ShowMedia.h"
+#include "GigHistory.h"
 #include "FeedbackFinder.h"
 #include "HoSTageStageCommands.h"
 
@@ -796,6 +796,11 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd=="captureGig" || cmd=="compareGig" || cmd=="exportGig")
+    {
+        handleGigCommand(cmd,payload);
+        return;
+    }
     if (cmd == "saveShow" || cmd == "openShow" || cmd == "importShow" || cmd == "exportShow"
         || cmd == "revertShow" || cmd == "deleteShow" || cmd == "setShowChanges" || cmd == "refreshShows")
     {
@@ -24832,6 +24837,7 @@ void InstrumentHostService::importShowDocument (const juce::String& document, co
 
 void InstrumentHostService::refreshShowList()
 {
+    if (gigOwner!=currentShowFileName) refreshGigList();
     showList.clear();
     juce::StringArray here;
     const auto scan = [this, &here] (const juce::File& folder, bool builtIn)
@@ -24885,6 +24891,9 @@ void InstrumentHostService::saveShowState() const
         current->setProperty ("builtIn", currentShowBuiltIn);
         root->setProperty ("current", juce::var (current));
     }
+    root->setProperty ("gigs",gigList);
+    root->setProperty ("comparedGig",comparedGig);
+    root->setProperty ("gigChanges",juce::var(gigChanges));
     root->setProperty ("changed", showChanged);
     root->setProperty ("changes", showChangesSaved ? "save" : "keep");
     options.dataDirectory.createDirectory();
@@ -24941,12 +24950,90 @@ juce::var InstrumentHostService::showsPayload() const
         current->setProperty ("builtIn", currentShowBuiltIn);
         root->setProperty ("current", juce::var (current));
     }
+    root->setProperty ("gigs",gigList);
+    root->setProperty ("comparedGig",comparedGig);
+    root->setProperty ("gigChanges",juce::var(gigChanges));
     root->setProperty ("changed", showChanged);
     root->setProperty ("changes", showChangesSaved ? "save" : "keep");
     root->setProperty ("list", list);
     root->setProperty ("missing", missing);
     root->setProperty ("canPick", options.pickDocumentFile != nullptr);
     return juce::var (root);
+}
+
+juce::File InstrumentHostService::gigDirectory() const
+{
+    return userShowsDirectory().getChildFile(".gigs").getChildFile(currentShowFileName);
+}
+
+void InstrumentHostService::refreshGigList()
+{
+    gigOwner=currentShowFileName;
+    gigList.clear();
+    comparedGig.clear();
+    gigChanges.clear();
+    if (currentShowFileName.isEmpty()) return;
+    auto files=gigDirectory().findChildFiles(juce::File::findFiles,false,"*.hostageshow");
+    files.sort();
+    for (int i=files.size(); --i>=0;)
+    {
+        const auto& file=files.getReference(i);
+        auto stem=file.getFileNameWithoutExtension();
+        juce::var row(new juce::DynamicObject());
+        row.getDynamicObject()->setProperty("file",file.getFileName());
+        row.getDynamicObject()->setProperty("name",stem.fromFirstOccurrenceOf("_",false,false).fromFirstOccurrenceOf("_",false,false));
+        row.getDynamicObject()->setProperty("savedAtMs",stem.upToFirstOccurrenceOf("_",false,false).getLargeIntValue());
+        gigList.add(row);
+    }
+}
+
+void InstrumentHostService::handleGigCommand (const juce::String& cmd,const juce::var& payload)
+{
+    if (options.dataDirectory==juce::File() || currentShowFileName.isEmpty()
+        || currentShowFileName!=payload["show"].toString())
+    { emitError("Select the show whose gig history you want."); return; }
+    if (cmd=="captureGig")
+    {
+        auto label=juce::File::createLegalFileName(payload["name"].toString().trim()).substring(0,48).trim();
+        if (label.isEmpty()) { emitError("Give this gig a name."); return; }
+        auto file=gigDirectory().getChildFile(juce::String(juce::Time::currentTimeMillis())+"_"
+            +juce::Uuid().toString()+"_"+label+show::extension());
+        const auto document=buildShow(currentShowName,true);
+        juce::Array<juce::File> assets;
+        auto media=collectBackingFiles(document,assets);
+        if (media.failed()) { emitError(media.getErrorMessage()); return; }
+        if (gigDirectory().createDirectory().failed() || !show::media::write(file,document,assets))
+        { emitError("Could not save the gig snapshot."); return; }
+        refreshGigList();
+        emitState();
+        return;
+    }
+    const auto selected=payload["file"].toString();
+    if (!show::isShowFileName(selected)
+        || std::none_of(gigList.begin(),gigList.end(),[&](const auto& row){return row["file"].toString()==selected;}))
+    { emitError("Choose a saved gig."); return; }
+    const auto file=gigDirectory().getChildFile(selected);
+    if (cmd=="compareGig")
+    {
+        auto old=show::gig::readManifest(file);
+        if (old["format"].toString()!=show::formatName) { emitError("Could not read the saved gig."); return; }
+        gigChanges=show::gig::changes(old,buildShow(currentShowName,true));
+        comparedGig=selected;
+        emitState();
+        return;
+    }
+    if (!options.pickDocumentFile) { emitError("File picker unavailable."); return; }
+    options.pickDocumentFile(true,"Export gig snapshot","*.hostageshow",file.getFileName(),
+        [this,token=alive,file](const juce::String& path)
+        {
+            if (!token->load() || path.isEmpty()) return;
+            const auto dest=juce::File(path).withFileExtension(show::extension());
+            if (dest.isAChildOf(userShowsDirectory().getChildFile(".gigs")))
+            { emitError("Choose an export location outside gig history."); return; }
+            juce::TemporaryFile temp(dest);
+            if (!file.copyFileTo(temp.getFile()) || !temp.overwriteTargetFileWithTemporary())
+                emitError("Could not export the gig snapshot.");
+        });
 }
 
 void InstrumentHostService::handleShowCommand (const juce::String& cmd, const juce::var& payload)
@@ -24959,6 +25046,7 @@ void InstrumentHostService::handleShowCommand (const juce::String& cmd, const ju
 
     if (cmd == "refreshShows")
     {
+        refreshGigList();
         refreshShowList();
         emitState();
         return;
