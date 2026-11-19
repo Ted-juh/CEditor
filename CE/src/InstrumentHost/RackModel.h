@@ -50,6 +50,7 @@ struct EffectSlot
     juce::String stateBlobHash;
     bool bypassed = false;
     bool failSilent = false;
+    bool laneB = false;
     float mix = 1.0f;
 };
 
@@ -143,6 +144,9 @@ struct RackPart
     bool enabled = true;
     bool mute = false;
     bool solo = false;
+    juce::String duckSourcePartId;
+    float duckDepthDb = 12.f;
+    float insertBlend = 0.5f; // B fraction when any part insert is assigned to B.
     float volume = 1.0f;              // linear gain, 0..2
     float pan = 0.0f;                 // -1..+1
     bool editorOpen = false;

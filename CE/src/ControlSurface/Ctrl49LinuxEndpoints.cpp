@@ -151,10 +151,7 @@ std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints()
             snd_seq_ev_set_noteon (&event, 0, note, on ? 127 : 0);
             return snd_seq_event_output_direct (surface->seq.get(), &event) >= 0;
         };
-        ends->setBlueButtonLight = [sendLight](int strip,bool on){ return sendLight(16+strip,on); };
-        ends->setRedButtonLight = [sendLight](int strip,bool on){ return sendLight(strip,on); };
-        ends->setGreenButtonLight = [sendLight](int strip,bool on){ return sendLight(24+strip,on); };
-        ends->setYellowButtonLight = [sendLight](int strip,bool on){ return sendLight(8+strip,on); };
+        bindDeskButtonLights (*ends, sendLight);
     }
     ends->dequeueInput = [surface] { return surface->dequeue(); };
     ends->inputRunning = [surface] { return surface->failure.empty(); };

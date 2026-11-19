@@ -147,6 +147,9 @@ public:
     bool setEffectFailSilent (const juce::String& effectId, bool silent);
     juce::var effectMeasurement(const juce::String& effectId) const;
     juce::var effectMeasurements() const;
+    bool setPartDucking (const juce::String& id, const juce::String& source, float depthDb);
+    bool setInsertLane (const juce::String& effectId, bool laneB);
+    void setInsertBlend (const juce::String& partId, float blend);
     bool setEffectMix (const juce::String& effectId, float wet);
     bool setEffectBypassed (const juce::String& effectId, bool bypassed);
     /** Writes an effect's identity and state blob into the slot's DOCUMENT only; the slot's
@@ -502,6 +505,8 @@ private:
     {
         juce::AudioProcessorGraph::Node::Ptr filterNode, chainOutputNode;
         juce::uint32 generatorId=0;
+        juce::AudioProcessorGraph::Node::Ptr ducker;
+        std::array<juce::AudioProcessorGraph::Node::Ptr,2> laneOutputs;
         juce::AudioProcessorGraph::Node::Ptr gainNode, preFaderNode, dryGate;
         juce::AudioProcessorGraph::Node::Ptr instrumentNode;   // may be null
         juce::AudioProcessorGraph::Node::Ptr midiSendNode;     // hardware parts only

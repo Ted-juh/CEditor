@@ -1,5 +1,6 @@
 #include <bitset>
 #include "InstrumentRackHost.h"
+#include "PartDucker.h"
 #include "PluginWorkerBoundary.h"
 #include "EffectAnalysis.h"
 
@@ -1026,6 +1027,7 @@ juce::String InstrumentRackHost::transferEffectSlot (const juce::String& id, con
     auto* target = chainFor (destination);
     if (slot == nullptr || target == nullptr || (! copy && owner == destination)) return {};
     auto transferred = *slot;
+    if (!model.findPart (destination)) transferred.laneB = false;
     if (copy)
     {
         if (getEffect (id) != nullptr)
@@ -1264,6 +1266,45 @@ juce::var InstrumentRackHost::effectMeasurements() const
     for (const auto& [id,live] : liveEffects)
         if (const auto reading=effectMeasurement(id);reading.isObject()) result->setProperty(id,reading);
     return juce::var(result);
+}
+
+bool InstrumentRackHost::setPartDucking (const juce::String& id, const juce::String& source, float depthDb)
+{
+    auto* part = model.findPart (id);
+    if (!part || source == id || !std::isfinite (depthDb) || (source.isNotEmpty() && !model.findPart (source)))
+        return false;
+    const bool changed = source != part->duckSourcePartId;
+    part->duckSourcePartId = source;
+    part->duckDepthDb = juce::jlimit (0.f, 36.f, depthDb);
+    if (changed) rewireAudio();
+    else if (auto* lp = findLive (id); lp && lp->ducker)
+        static_cast<PartDucker*>(lp->ducker->getProcessor())->setDepth (part->duckDepthDb);
+    return true;
+}
+
+bool InstrumentRackHost::setInsertLane (const juce::String& id, bool laneB)
+{
+    juce::String owner;
+    auto* slot = model.findEffect (id, &owner);
+    if (!slot || !model.findPart (owner)) return false;
+    if (slot->laneB != laneB)
+    {
+        slot->laneB = laneB;
+        rewireAudio();
+    }
+    return true;
+}
+
+void InstrumentRackHost::setInsertBlend (const juce::String& id, float blend)
+{
+    auto* part = model.findPart (id);
+    if (!part || !std::isfinite (blend)) return;
+    part->insertBlend = juce::jlimit (0.f, 1.f, blend);
+    if (auto* lp = findLive (id))
+        for (int lane = 0; lane < 2; ++lane)
+            if (auto* node = lp->laneOutputs[lane].get())
+                static_cast<GainPanProcessor*>(node->getProcessor())->setVolumePan (
+                    lane == 0 ? 1.f-part->insertBlend : part->insertBlend, 0.f, true);
 }
 
 bool InstrumentRackHost::setEffectMix (const juce::String& id, float wet)
@@ -2226,6 +2267,8 @@ bool InstrumentRackHost::removePart (const juce::String& partId)
     live.erase (partId);
     model.removePart (partId);
     for (auto& other : model.parts)
+        if (other.duckSourcePartId == partId) other.duckSourcePartId.clear();
+    for (auto& other : model.parts)
         if (other.midiSourcePartId == partId)
             other.midiSourcePartId.clear();   // back to the keyboard, never wired to nothing
     applyMixerState();
@@ -2592,6 +2635,8 @@ void InstrumentRackHost::retireSong()
             tailWires.push_back({{midiInNode->nodeID,midiChannel},{lp.instrumentNode->nodeID,midiChannel}});
         }
         // Audio inputs stop feeding the old song immediately. Its inserts may still have a tail.
+        remember(lp.ducker);
+        for (const auto& node : lp.laneOutputs) remember(node);
         remember(lp.preFaderNode); remember(lp.gainNode); remember(lp.dryGate);
         {
             const juce::ScopedLock lock(graph.getCallbackLock());
@@ -2818,6 +2863,9 @@ void InstrumentRackHost::connectAudioToOutputPair (juce::AudioProcessorGraph::No
 
 void InstrumentRackHost::destroyAuxNodes (LivePart& lp)
 {
+    if (lp.ducker) graph.removeNode (lp.ducker->nodeID);
+    for (const auto& node : lp.laneOutputs)
+        if (node) graph.removeNode (node->nodeID);
     if (lp.dryGate != nullptr) graph.removeNode(lp.dryGate->nodeID);
     if (lp.chainOutputNode != nullptr) graph.removeNode(lp.chainOutputNode->nodeID);
     if (lp.inputTrimNode != nullptr)
@@ -3147,52 +3195,69 @@ void InstrumentRackHost::rewireAudio()
                                    { lp.instrumentNode->nodeID, midiChannel } },
                                  juce::AudioProcessorGraph::UpdateKind::none);
 
-        juce::Array<juce::AudioProcessorGraph::Node*> inserts;
+        std::array<juce::Array<juce::AudioProcessorGraph::Node*>,2> inserts;
+        bool parallel = false;
         for (const auto& slot : part->effects)
-            if (auto* node = insertNode (slot))
-                inserts.add (node);
-
-        if (part->liveInput && source != nullptr && source->chainOutputNode!=nullptr)
-            for (auto* insert : inserts)
-                if (insert->getProcessor()->acceptsMidi())
-                    graph.addConnection ({ { source->chainOutputNode->nodeID, midiChannel }, { insert->nodeID, midiChannel } },
-                                         juce::AudioProcessorGraph::UpdateKind::none);
-
-        auto* chainHead = inserts.isEmpty() ? lp.preFaderNode.get() : inserts.getFirst();
-
-        // The preview joins here, where the instrument would: through this part's inserts, its
-        // fader and its sends. A part with no instrument yet is the ordinary case — you are
-        // auditioning INTO it — so the inserts are wired below whether or not one has landed.
-        const auto previewingThisPart = auditionPartId == partId;
-        if (previewingThisPart)
-            connectAudio (auditionNode.get(), chainHead);
-
-        bool hasSource = previewingThisPart;
-        if (part->hardware || part->liveInput)
         {
-            if (part->audioReturnChannel >= 0
-                && part->audioReturnChannel + (part->audioReturnStereo ? 1 : 0) < audioInNode->getProcessor()->getTotalNumOutputChannels())
+            parallel |= slot.laneB;
+            if (auto* node = insertNode (slot))
             {
-                connectAudioPair (audioInNode.get(), part->audioReturnChannel,
-                                  part->audioReturnStereo, lp.inputTrimNode != nullptr ? lp.inputTrimNode.get() : chainHead);
-                if (lp.inputTrimNode != nullptr)
-                    connectAudio (lp.inputTrimNode.get(), chainHead);
-                hasSource = true;
+                inserts[slot.laneB ? 1 : 0].add (node);
+                if (part->liveInput && source && source->chainOutputNode && node->getProcessor()->acceptsMidi())
+                    graph.addConnection ({{source->chainOutputNode->nodeID, midiChannel}, {node->nodeID, midiChannel}},
+                                         juce::AudioProcessorGraph::UpdateKind::none);
             }
         }
-        else if (lp.instrumentNode != nullptr)
-        {
-            connectAudio (lp.instrumentNode.get(), chainHead);
-            hasSource = true;
-        }
 
-        if (hasSource)
+        // A missing or empty lane passes dry. Both paths meet before the fader and all its taps.
+        const bool inputPart = part->hardware || part->liveInput;
+        const bool inputAvailable = inputPart && part->audioReturnChannel >= 0
+            && part->audioReturnChannel + int(part->audioReturnStereo) < audioInNode->getProcessor()->getTotalNumOutputChannels();
+        const bool feeding = auditionPartId == partId || inputAvailable || (!inputPart && lp.instrumentNode);
+        for (int lane = 0; lane < (parallel ? 2 : 1); ++lane)
         {
-            for (int i = 0; i + 1 < inserts.size(); ++i)
-                connectAudio (inserts[i], inserts[i + 1]);
-            if (! inserts.isEmpty())
-                connectAudio (inserts.getLast(), lp.preFaderNode.get());
-            connectAudio (lp.preFaderNode.get(), lp.gainNode.get());
+            auto* end = lp.preFaderNode.get();
+            if (parallel)
+            {
+                auto& output = lp.laneOutputs[lane];
+                if (!output) output = graph.addNode (std::make_unique<GainPanProcessor>(), {},
+                                                     juce::AudioProcessorGraph::UpdateKind::none);
+                end = output.get();
+                static_cast<GainPanProcessor*>(end->getProcessor())->setVolumePan (
+                    lane == 0 ? 1.f-part->insertBlend : part->insertBlend, 0.f, true);
+                connectAudio (end, lp.preFaderNode.get());
+            }
+            const auto& path = inserts[lane];
+            auto* head = path.isEmpty() ? end : path.getFirst();
+            if (auditionPartId == partId) connectAudio (auditionNode.get(), head);
+            if (inputAvailable)
+            {
+                if (lane == 0 || !lp.inputTrimNode)
+                    connectAudioPair (audioInNode.get(), part->audioReturnChannel, part->audioReturnStereo,
+                                      lp.inputTrimNode ? lp.inputTrimNode.get() : head);
+                if (lp.inputTrimNode) connectAudio (lp.inputTrimNode.get(), head);
+            }
+            else if (!inputPart && lp.instrumentNode) connectAudio (lp.instrumentNode.get(), head);
+            for (int n = 1; n < path.size(); ++n) connectAudio (path[n-1], path[n]);
+            if (feeding && !path.isEmpty()) connectAudio (path.getLast(), end);
+        }
+        if (feeding)
+        {
+            auto* sourcePart = part->duckSourcePartId != partId ? findLive (part->duckSourcePartId) : nullptr;
+            auto* main = lp.preFaderNode.get();
+            if (sourcePart)
+            {
+                if (!lp.ducker) lp.ducker = graph.addNode (std::make_unique<PartDucker>(), {},
+                                                            juce::AudioProcessorGraph::UpdateKind::none);
+                static_cast<PartDucker*>(lp.ducker->getProcessor())->setDepth (part->duckDepthDb);
+                connectAudio (main, lp.ducker.get());
+                // Key from before either part's ducker. Reciprocal assignments are acyclic.
+                for (int side = 0; side < 2; ++side)
+                    graph.addConnection ({{sourcePart->preFaderNode->nodeID, side}, {lp.ducker->nodeID, 2+side}},
+                                         juce::AudioProcessorGraph::UpdateKind::none);
+                main = lp.ducker.get();
+            }
+            connectAudio (main, lp.gainNode.get());
         }
 
         // Pair 0 is the master path; any other pair leaves straight through the output node,

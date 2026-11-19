@@ -135,7 +135,7 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
     };
     service.onCtrl49RedButton = [this,toggleDeskStrip](int strip,bool down)
     {
-        if (currentState != State::connected || !endpoints || !endpoints->setRedButtonLight || !onMainDesk()) return false;
+        if (currentState != State::connected || !endpoints || !onMainDesk()) return false;
         // A local press can also extinguish a sibling's LED.
         redLights.fill(-1);
         if (down) toggleDeskStrip(strip,DeskSwitch::enabled);
@@ -143,7 +143,7 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
     };
     service.onCtrl49GreenButton = [this](int strip,bool down)
     {
-        if (currentState != State::connected || !endpoints || !endpoints->setGreenButtonLight || !onMainDesk()) return false;
+        if (currentState != State::connected || !endpoints || !onMainDesk()) return false;
         greenLights.fill(-1);
         if (!down) return true;
         const auto banks = host::deskBanks(service.getRackHost().getPerformance());
@@ -158,7 +158,7 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
     };
     service.onCtrl49YellowButton = [this,toggleDeskStrip](int strip, bool down)
     {
-        if (currentState != State::connected || !endpoints || !endpoints->setYellowButtonLight || !onMainDesk())
+        if (currentState != State::connected || !endpoints || !onMainDesk())
             return false;
         // The keyboard can extinguish every sibling on a local press or release.
         yellowLights.fill(-1);
@@ -167,7 +167,7 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
     };
     service.onCtrl49BlueButton = [this,toggleDeskStrip] (int strip, bool down)
     {
-        if (currentState != State::connected || ! endpoints || ! endpoints->setBlueButtonLight
+        if (currentState != State::connected || ! endpoints
             || (!onMainDesk() && reducer.page() != pages().live))
             return false;
         // The keyboard also changes its own light. Reassert even an out-of-lane rest.
@@ -937,6 +937,7 @@ void Ctrl49SurfaceBroker::editChain (int encoder,int delta,int pad)
             if(key=="humanizeSeed") fields->setProperty(key,1+(int)values.getProperty(key,0)%9999);
             else fields->setProperty(key,!(bool)values.getProperty(key,false));
         }
+        else if (slot->type == "drumMap") chainEditor.drumMapControl (*slot, encoder, delta, *fields);
         else if (juce::isPositiveAndBelow(encoder,(int)module->knobs.size()))
             readModuleControl(module->knobs[(size_t)encoder],values,delta,
                               service.getRackHost().getPerformance().transport.tempo,*fields);
@@ -2576,7 +2577,9 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             for(size_t i=0;i<module->knobs.size();++i)
             {
                 const auto& field=module->knobs[i];
-                views[i].label=(juce::String(field.label)+"|"+readModuleControl(field,values,0,performance.transport.tempo,edit)).toStdString();
+                const auto value = slot->type == "drumMap" ? chainEditor.drumMapControl (*slot, (int)i, 0, edit)
+                    : readModuleControl (field, values, 0, performance.transport.tempo, edit);
+                views[i].label = (juce::String(field.label) + "|" + value).toStdString();
                 views[i].assigned=views[i].resolved=true;
             }
         }

@@ -6531,7 +6531,7 @@ function applyMockEdit(state, payload) {
   if (cmd === 'setPartMixer') {
     const target = part(payload.partId);
     if (target)
-      for (const key of ['enabled', 'mute', 'solo', 'volume', 'pan'])
+      for (const key of ['enabled', 'mute', 'solo', 'volume', 'pan', 'insertBlend', 'duckSourcePartId', 'duckDepthDb'])
         if (payload[key] !== undefined) target[key] = payload[key];
     return next;
   }
@@ -6659,6 +6659,13 @@ function applyMockEdit(state, payload) {
       setDockedEditors([...next.editorOpenPartIds, payload.effectId]);
       next.floatingEditorPartIds = next.floatingEditorPartIds
         .filter((id) => id !== payload.effectId);
+    }
+    return next;
+  }
+  if (cmd === 'setInsertLane') {
+    for (const part of next.rack.parts) {
+      const effect = part.effects.find(e => e.effectId === payload.effectId);
+      if (effect) effect.laneB = payload.laneB === true;
     }
     return next;
   }
@@ -7510,6 +7517,7 @@ function applyMockEdit(state, payload) {
       assigned: true, partId: payload.partId,
       parameterId: String(payload.parameterId ?? ''),
       displayName: mockBindingName(payload.parameterId, working.rack),
+      toggle: payload.gesture === 'stomp', rangeMin: 0, rangeMax: payload.gesture === 'throw' ? 0.5 : 1,
       partName: target.pluginName || '', resolved: true,
       midiCc: 20 + index, midiChannel: 1,
     });
@@ -10579,8 +10587,8 @@ export function requestParameters(partId) {
 }
 export const setParameter = (partId, id, value) => send({ cmd: 'setParameter', partId, id, value });
 export const setParameterText = (partId, id, text) => send({ cmd: 'setParameterText', partId, id, text });
-export const quickLearnParameter = (partId, parameterId) =>
-  send({ cmd: 'quickLearnParameter', partId, parameterId });
+export const quickLearnParameter = (partId, parameterId, gesture = '') =>
+  send({ cmd: 'quickLearnParameter', partId, parameterId, gesture });
 export const resetParameter = (partId, id) => send({ cmd: 'resetParameter', partId, id });
 export const beginParameterGesture = (partId, id) => send({ cmd: 'beginParameterGesture', partId, id });
 export const endParameterGesture = (partId, id) => send({ cmd: 'endParameterGesture', partId, id });
@@ -10596,6 +10604,7 @@ export const clearCanvasPositions = () => send({ cmd: 'clearCanvasPositions' });
 export const setPluginArtwork = (ceId, file) => send({ cmd: 'setPluginArtwork', ceId, file });
 export const clearPluginArtwork = (ceId) => send({ cmd: 'clearPluginArtwork', ceId });
 export const setEffectFailSilent = (effectId, silent) => send({cmd:'setEffectFailSilent', effectId, silent});
+export const setInsertLane = (effectId, laneB) => send({ cmd: 'setInsertLane', effectId, laneB });
 export const setEffectMix = (effectId, mix) => send({ cmd: 'setEffectMix', effectId, mix });
 export const setEffectBypassed = (effectId, bypassed) => send({ cmd: 'setEffectBypassed', effectId, bypassed });
 export const openEffectEditor = (effectId) => send({ cmd: 'openEffectEditor', effectId });

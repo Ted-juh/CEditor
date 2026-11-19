@@ -7,6 +7,7 @@ struct ChainEditor
 {
     juce::String partId, slotId;
     int page = 0, step = 0, scroll = 48;
+    int drumKey = 36;
     ChordPage chords;
     int parameterGroup = 0;
     bool pinned = false, following = false;
@@ -17,6 +18,7 @@ struct ChainEditor
         slotId = slot;
         page = step = 0;
         scroll = 48;
+        drumKey = 36;
         chords={};
         parameterGroup = 0;
         pinned = following = false;
@@ -33,6 +35,25 @@ struct ChainEditor
     }
 
     struct Control { juce::String label, value; };
+
+    juce::String drumMapControl (const perf::MidiSlot& slot, int encoder, int delta, juce::DynamicObject& edit)
+    {
+        if (encoder == 0)
+        {
+            drumKey = juce::jlimit (0, 127, drumKey + delta);
+            return juce::String (drumKey);
+        }
+        const auto& map = slot.fx.drumNotes;
+        const int note = drumKey < map.size() ? map[drumKey] : drumKey;
+        if (encoder == 1 && delta != 0)
+        {
+            juce::Array<juce::var> updated;
+            for (int i = 0; i < juce::jmax (map.size(), drumKey+1); ++i)
+                updated.add (i == drumKey ? juce::jlimit (0, 127, note+delta) : i < map.size() ? map[i] : i);
+            edit.setProperty ("drumNotes", updated);
+        }
+        return juce::String (note);
+    }
 
     // A zero turn reads the control. A physical turn edits the same field shown on screen.
     Control control (const perf::MidiSlot& slot, int encoder, int delta, double tempo, juce::DynamicObject& edit)

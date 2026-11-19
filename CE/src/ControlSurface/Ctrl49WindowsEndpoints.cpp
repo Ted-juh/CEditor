@@ -228,6 +228,27 @@ std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints()
     {
         try { input->stop(); } catch (const std::exception&) {}
     };
+    if (const auto mackie = Ctrl49WinMmOutput::findPort (L"CTRL49 Mackie"))
+    {
+        try
+        {
+            auto lights = std::make_shared<Ctrl49WinMmOutput> (*mackie);
+            bindDeskButtonLights (*endpoints, [lights](int note, bool on)
+            {
+                try
+                {
+                    lights->sendShortMessage ({0x90, static_cast<std::uint8_t>(note),
+                                               static_cast<std::uint8_t>(on ? 127 : 0)});
+                    return true;
+                }
+                catch (const std::exception&) { return false; }
+            });
+        }
+        catch (const std::exception& error)
+        {
+            juce::Logger::writeToLog (juce::String ("CTRL49 button lights: ") + error.what());
+        }
+    }
     endpoints->description = "CTRL49 USB";
     return endpoints;
 }

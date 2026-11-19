@@ -6,6 +6,9 @@
  // HWNDComponent is how JUCE wraps a foreign window, which is what a vendor editor is.
  #include <juce_gui_extra/juce_gui_extra.h>
  #include <windows.h>
+#elif JUCE_LINUX
+ #include <xcb/xcb.h>
+ #include <cstdlib>
 #endif
 
 namespace ceditor::host::editorSnapshot
@@ -199,6 +202,79 @@ juce::Image captureWindow (HWND window)
     return result;
 }
 } // namespace
+#elif JUCE_LINUX
+namespace
+{
+template <typename T> auto ownReply (T* reply)
+{
+    return std::unique_ptr<T, decltype (&std::free)> (reply, &std::free);
+}
+
+juce::Image captureWindow (xcb_window_t window)
+{
+    std::unique_ptr<xcb_connection_t, decltype (&xcb_disconnect)> connection (xcb_connect (nullptr, nullptr), &xcb_disconnect);
+    auto* server = connection.get();
+    if (!server || xcb_connection_has_error (server)) return {};
+
+    const auto geometryRequest = xcb_get_geometry (server, window);
+    const auto attrsRequest = xcb_get_window_attributes (server, window);
+    auto geometry = ownReply (xcb_get_geometry_reply (server, geometryRequest, nullptr));
+    auto attrs = ownReply (xcb_get_window_attributes_reply (server, attrsRequest, nullptr));
+    if (!geometry || !attrs || attrs->map_state != XCB_MAP_STATE_VIEWABLE) return {};
+    const int width = geometry->width, height = geometry->height;
+    if (width < 2 || height < 2 || width > 4096 || height > 4096 || window == geometry->root) return {};
+
+    const auto* setup = xcb_get_setup (server);
+    const xcb_visualtype_t* visual = nullptr;
+    for (auto screen = xcb_setup_roots_iterator (setup); screen.rem; xcb_screen_next (&screen))
+    {
+        if (screen.data->root != geometry->root) continue;
+        for (auto depth = xcb_screen_allowed_depths_iterator (screen.data); depth.rem; xcb_depth_next (&depth))
+            for (auto v = xcb_depth_visuals_iterator (depth.data); v.rem; xcb_visualtype_next (&v))
+                if (v.data->visual_id == attrs->visual) visual = v.data;
+    }
+    if (!visual || visual->_class != XCB_VISUAL_CLASS_TRUE_COLOR) return {};
+
+    auto format = xcb_setup_pixmap_formats_iterator (setup);
+    while (format.rem && format.data->depth != geometry->depth) xcb_format_next (&format);
+    if (!format.rem) return {};
+    const int bits = format.data->bits_per_pixel, pad = format.data->scanline_pad;
+    if ((bits != 16 && bits != 24 && bits != 32) || (pad != 8 && pad != 16 && pad != 32)) return {};
+    const int stride = ((width * bits + pad - 1) / pad) * (pad / 8);
+    // Request only the worker's editor drawable. Resizing or closing it can invalidate the request.
+    const auto request = xcb_get_image (server, XCB_IMAGE_FORMAT_Z_PIXMAP, window, 0, 0,
+                                        geometry->width, geometry->height, UINT32_MAX);
+    auto reply = ownReply (xcb_get_image_reply (server, request, nullptr));
+    if (!reply || reply->depth != geometry->depth || xcb_get_image_data_length (reply.get()) < stride * height) return {};
+    const auto* source = xcb_get_image_data (reply.get());
+    const auto channel = [] (uint32_t value, uint32_t mask) -> uint8_t
+    {
+        if (!mask) return 0;
+        const auto unit = mask & (0u - mask);
+        return static_cast<uint8_t> ((uint64_t ((value & mask) / unit) * 255) / (mask / unit));
+    };
+    const bool littleEndian = setup->image_byte_order == XCB_IMAGE_ORDER_LSB_FIRST;
+    const int bytes = bits / 8;
+    juce::Image image (juce::Image::ARGB, width, height, false);
+    {
+        juce::Image::BitmapData pixels (image, juce::Image::BitmapData::writeOnly);
+        for (int y = 0; y < height; ++y)
+        {
+            auto* row = reinterpret_cast<juce::PixelARGB*> (pixels.getLinePointer (y));
+            const auto* in = source + y * stride;
+            for (int x = 0; x < width; ++x, in += bytes)
+            {
+                uint32_t value = 0;
+                for (int b = 0; b < bytes; ++b)
+                    value |= uint32_t (in[b]) << (8 * (littleEndian ? b : bytes - b - 1));
+                row[x].setARGB (255, channel (value, visual->red_mask), channel (value, visual->green_mask),
+                                channel (value, visual->blue_mask));
+            }
+        }
+    }
+    return isBlank (image) ? juce::Image() : image;
+}
+} // namespace
 #endif
 
 juce::Image capture (juce::Component& editor)
@@ -213,6 +289,9 @@ juce::Image capture (juce::Component& editor)
        #if JUCE_WINDOWS
         if (const auto handle = foreign->foreignWindowHandle(); handle != 0)
             return captureWindow ((HWND) (juce::pointer_sized_int) handle);
+       #elif JUCE_LINUX
+        if (const auto handle = foreign->foreignWindowHandle(); handle > 0 && handle <= UINT32_MAX)
+            return captureWindow (static_cast<xcb_window_t> (handle));
        #endif
         return {};
     }
@@ -225,9 +304,7 @@ juce::Image capture (juce::Component& editor)
             return captured;
    #endif
 
-    // A JUCE-drawn editor — the generic parameter editor, or a plug-in written in JUCE that
-    // happens to be in-process. This is also the whole story on platforms that are not
-    // Windows, where the app does not ship.
+    // A JUCE-drawn editor — the generic parameter editor, or a plug-in written in JUCE drawn in-process.
     auto snapshot = editor.createComponentSnapshot (editor.getLocalBounds(), false);
     return isBlank (snapshot) ? juce::Image() : snapshot;
 }

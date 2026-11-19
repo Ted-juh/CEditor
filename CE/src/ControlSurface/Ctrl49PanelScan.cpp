@@ -41,6 +41,7 @@
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivsthostapplication.h"
 #include "pluginterfaces/vst/ivstmessage.h"
+#include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstplugview.h"
 #include "pluginterfaces/vst/ivstunits.h"
 
@@ -202,6 +203,36 @@ tresult answer (Interface* self, const TUID asked, const TUID offered, void** ob
     *obj = nullptr;
     return kNoInterface;
 }
+
+// A parameter-only process call reaches editors that redraw from processor state.
+class ScanChange final : public Vst::IParameterChanges, public Vst::IParamValueQueue
+{
+public:
+    ScanChange (Vst::ParamID idToUse, Vst::ParamValue valueToUse) : id(idToUse), value(valueToUse) {}
+    SCAN_REFCOUNT
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (sameIid(iid,Vst::IParamValueQueue_iid))
+            return answer (static_cast<Vst::IParamValueQueue*>(this), iid, Vst::IParamValueQueue_iid, obj);
+        return answer (static_cast<Vst::IParameterChanges*>(this), iid, Vst::IParameterChanges_iid, obj);
+    }
+    int32 PLUGIN_API getParameterCount() override { return 1; }
+    Vst::IParamValueQueue* PLUGIN_API getParameterData (int32 index) override { return index == 0 ? this : nullptr; }
+    Vst::IParamValueQueue* PLUGIN_API addParameterData (const Vst::ParamID&, int32&) override { return nullptr; }
+    Vst::ParamID PLUGIN_API getParameterId() override { return id; }
+    int32 PLUGIN_API getPointCount() override { return 1; }
+    tresult PLUGIN_API getPoint (int32 index, int32& offset, Vst::ParamValue& result) override
+    {
+        if (index != 0) return kInvalidArgument;
+        offset = 0;
+        result = value;
+        return kResultOk;
+    }
+    tresult PLUGIN_API addPoint (int32, Vst::ParamValue, int32&) override { return kNotImplemented; }
+private:
+    Vst::ParamID id;
+    Vst::ParamValue value;
+};
 
 class AttributeList final : public Vst::IAttributeList
 {
@@ -1023,12 +1054,31 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
     controller->setComponentHandler (handler);
 
     auto* processor = ask<Vst::IAudioProcessor> (component, Vst::IAudioProcessor_iid);
+    bool prepared = false;
     if (processor != nullptr)
     {
         Vst::ProcessSetup setup { Vst::kRealtime, Vst::kSample32, 512, 48000.0 };
-        processor->setupProcessing (setup);
+        prepared = processor->setupProcessing (setup) == kResultOk;
     }
-    component->setActive (true);
+    const bool active = component->setActive (true) == kResultOk;
+    bool flushSupported = active && prepared;
+    const bool processing = flushSupported && processor->setProcessing(true) == kResultOk;
+    const auto moveParameter = [&](Vst::ParamID id, Vst::ParamValue value)
+    {
+        controller->setParamNormalized (id, value);
+        if (!processing || !flushSupported) return;
+        auto* change = new ScanChange (id, value);
+        Vst::ProcessData flush;
+        flush.processMode = Vst::kRealtime;
+        flush.inputParameterChanges = change;
+        const auto result = processor->process (flush);
+        change->release();
+        if (result != kResultOk)
+        {
+            flushSupported = false;
+            note ("Processor declined parameter-only updates; continuing with controller updates.");
+        }
+    };
 
     // Parameters and units.
     std::vector<scan::Param> params;
@@ -1204,8 +1254,20 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
             say ("  Moves by itself: " + std::to_string (masked * 100 / std::max<long long> (1, (long long) W * H)) + "% of the editor, masked");
 
         std::vector<size_t> todo;
-        for (size_t i = 0; i < r.controls.size(); ++i)
-            if (! r.controls[i].box) todo.push_back (i);
+        // Give each section an early probe before large banks exhaust the time budget.
+        std::vector<size_t> nextMember (r.grouped.sections.size(), 0);
+        size_t previousSize;
+        do
+        {
+            previousSize = todo.size();
+            for (size_t s = 0; s < nextMember.size(); ++s)
+            {
+                const auto& members = r.grouped.sections[s].members;
+                auto& next = nextMember[s];
+                while (next < members.size() && r.controls[members[next]].box) ++next;
+                if (next < members.size()) todo.push_back (members[next++]);
+            }
+        } while (todo.size() != previousSize);
         say ("  Watching " + std::to_string (todo.size()) + " controls the finder did not place...");
 
         const auto started = std::chrono::steady_clock::now();
@@ -1224,11 +1286,11 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
             std::vector<scan::Image> shots { capture() };
             for (const auto v : scan::probeValues (c.value))
             {
-                controller->setParamNormalized (c.param.id, v);
+                moveParameter (c.param.id, v);
                 pump (kSettleMs);
                 shots.push_back (capture());
             }
-            controller->setParamNormalized (c.param.id, c.value);
+            moveParameter (c.param.id, c.value);
             pump (kRestoreMs);
 
             scan::Mask changed ((size_t) W * (size_t) H, 0);
@@ -1306,6 +1368,7 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
     }
     if (top != nullptr) DestroyWindow (top);
     if (frame != nullptr) frame->release();
+    if (processing) processor->setProcessing (false);
     component->setActive (false);
     if (processor != nullptr) processor->release();
     if (componentPoint != nullptr && controllerPoint != nullptr)

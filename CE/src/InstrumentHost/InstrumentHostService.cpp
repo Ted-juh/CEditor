@@ -267,7 +267,7 @@ namespace
             "addPart", "addLiveInput", "configureLiveInput", "setInputChannelStrip", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
             "setLayoutBinding", "setPageLayout", "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "swapSurfaceAssignments", "copyControlPage", "createTouchedPage", "addControlPage", "removeControlPage",
             "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
-            "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setEffectMix", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
+            "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setInsertLane", "setEffectMix", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
             "movePartLayerGroup", "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
             "setLayerMember", "finishRangeCapture", "finishMacroLearn", "addMacro", "removeMacro", "renameMacro", "addMacroTarget",
             "removeMacroTarget", "setMacroTargetOptions", "addModulationRoute", "setModulationRoute", "removeModulationRoute",
@@ -2653,6 +2653,23 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         const auto* fields = payload.getDynamicObject();
         if (fields != nullptr)
         {
+            if (fields->hasProperty ("duckSourcePartId") || fields->hasProperty ("duckDepthDb") || fields->hasProperty ("insertBlend"))
+            {
+                if (stageLocked || isPlayer())
+                {
+                    emitError ("Switch to Build to edit insert routing.");
+                    return;
+                }
+                if (!requireFeature (licensing::Feature::advancedRouting)) return;
+            }
+            if (fields->hasProperty ("duckSourcePartId") || fields->hasProperty ("duckDepthDb"))
+            {
+                const auto* part = rack.getPerformance().findPart (partId);
+                if (!rack.setPartDucking (partId, payload.getProperty ("duckSourcePartId", part->duckSourcePartId).toString(),
+                                          (float) payload.getProperty ("duckDepthDb", part->duckDepthDb)))
+                { emitError ("Choose another rack part as the ducking source."); return; }
+            }
+            if (fields->hasProperty ("insertBlend")) rack.setInsertBlend (partId, (float) payload["insertBlend"]);
             if (fields->hasProperty ("enabled")) rack.setEnabled (partId, (bool)  payload["enabled"]);
             if (fields->hasProperty ("mute"))    rack.setMute    (partId, (bool)  payload["mute"]);
             if (fields->hasProperty ("solo"))    rack.setSolo    (partId, (bool)  payload["solo"]);
@@ -3283,11 +3300,19 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             return;
         }
 
+        const auto gesture = payload["gesture"].toString();
+        const bool stomp = gesture == "stomp" && parameterId.startsWith ("@bypass:");
+        const bool effectThrow = gesture == "throw" && parameterId.startsWith ("@send:");
+        if (gesture.isNotEmpty() && !requireFeature (licensing::Feature::advancedRouting)) return;
+        if (gesture.isNotEmpty() && !stomp && !effectThrow)
+        { emitError ("Unsupported hardware gesture for this target."); return; }
+
         juce::String pageId, slotId;
         for (const auto& page : rack.getPerformance().pages)
         {
             for (const auto& slot : page.slots)
-                if (slot.binding.isEmpty())
+                if (slot.binding.isEmpty() && slot.midiCc < 0 && slot.midiNote < 0
+                    && slot.commandSteps.size() == 0)
                 {
                     pageId = page.pageId;
                     slotId = slot.slotId;
@@ -3306,7 +3331,13 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         binding.partId = partId;
         binding.pluginCeId = targetClassCeId (partId);
         binding.parameterId = parameterId;
-        rack.setSlotBinding (pageId, slotId, std::move (binding));
+        binding.toggle = stomp;
+        if (effectThrow) binding.rangeMax = 0.5f; // unity send on press, silence on release
+        if (!rack.setSlotBinding (pageId, slotId, std::move (binding)))
+        { emitError ("There is no free MIDI assignment slot."); return; }
+        if (stomp || effectThrow)
+            rack.setSlotMidiOptions (pageId, slotId, false, false, 0);
+        if (stomp) rack.setSlotLatched (pageId, slotId, virtualParameterValue(partId,parameterId) >= 0.5f);
 
         midiLearnPageId = pageId;
         midiLearnSlotId = slotId;
@@ -3794,6 +3825,16 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             return;
         }
         savePerformance();
+        emitState();
+        return;
+    }
+
+    if (cmd == "setInsertLane")
+    {
+        if (!requireFeature (licensing::Feature::advancedRouting)) return;
+        if (!rack.setInsertLane (payload["effectId"].toString(), (bool) payload["laneB"]))
+        { emitError ("Choose an insert on a rack part."); return; }
+        schedulePerformanceSave();
         emitState();
         return;
     }
@@ -17811,6 +17852,7 @@ void InstrumentHostService::applyChainInserts(const RackPart& source,const juce:
     rack.setPartMidiChain (partId, source.midiChain);
     rack.setMidiRules (partId, source.midi);
 
+    rack.setInsertBlend (partId, source.insertBlend);
     for (const auto& slot : source.effects)
     {
         ClassInfoForCommit info;
@@ -17842,6 +17884,7 @@ void InstrumentHostService::applyChainInserts(const RackPart& source,const juce:
                               slot.stateBlobBase64);
         rack.setEffectBypassed(effectId,slot.bypassed);
         rack.setEffectFailSilent(effectId,slot.failSilent);
+        rack.setInsertLane(effectId,slot.laneB);
         rack.setEffectMix(effectId,slot.mix);
         requestEffect (effectId, slot.pluginCeId, {}, false, {}, false, true);
     }
@@ -19438,7 +19481,8 @@ bool InstrumentHostService::pressSurfaceControl (const juce::String& pageId, con
     {
         if (! down)
             return false;
-        const auto latched = ! slot->latched;
+        const auto latched = binding.parameterId.startsWith ("@bypass:")
+                               ? controlBindingPosition (binding) < 0.5f : !slot->latched;
         rack.setSlotLatched (pageId, slotId, latched);
         normalised = latched ? 1.0f : 0.0f;
     }
@@ -22720,7 +22764,8 @@ void InstrumentHostService::drainControllerEvents()
                     const auto pressed = isNote ? event.on : event.value >= 64;
                     if (! pressed)
                         continue;
-                    const auto latched = ! slot.latched;
+                    const auto latched = slot.binding.parameterId.startsWith ("@bypass:")
+                                           ? controlBindingPosition (slot.binding) < 0.5f : !slot.latched;
                     rack.setSlotLatched (page.pageId, slot.slotId, latched);
                     latchChanged = true;
                     normalised = latched ? 1.0f : 0.0f;
@@ -23953,6 +23998,7 @@ juce::var InstrumentHostService::buildStatePayload()
             e->setProperty ("pluginName",   slot.pluginName);
             e->setProperty ("pluginVendor", slot.pluginVendor);
             e->setProperty ("failSilent", slot.failSilent);
+            e->setProperty ("laneB", slot.laneB);
             e->setProperty ("mix", slot.mix);
             e->setProperty ("bypassed",     slot.bypassed);
             e->setProperty ("hasProcessor", rack.effectHasProcessor (slot.effectId));
@@ -24011,6 +24057,9 @@ juce::var InstrumentHostService::buildStatePayload()
         obj->setProperty ("transpose",     part.midi.transpose);
         obj->setProperty ("enabled",       part.enabled);
         obj->setProperty ("mute",          part.mute);
+        obj->setProperty ("duckSourcePartId", part.duckSourcePartId);
+        obj->setProperty ("duckDepthDb", part.duckDepthDb);
+        obj->setProperty ("insertBlend", part.insertBlend);
         obj->setProperty ("solo",          part.solo);
         obj->setProperty ("volume",        modulationBaseFor (part.partId, "@gain",
                                                                 part.volume * 0.5f) * 2.0f);

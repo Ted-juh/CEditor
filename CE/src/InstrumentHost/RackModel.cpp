@@ -162,6 +162,7 @@ static juce::var effectsToVar (const juce::Array<EffectSlot>& effects)
         e->setProperty ("stateBlob",        slot.stateBlobBase64);
         e->setProperty ("stateBlobHash",    SessionRecovery::hashState (slot.stateBlobBase64));
         e->setProperty ("failSilent", slot.failSilent);
+        e->setProperty ("laneB", slot.laneB);
         e->setProperty ("mix", slot.mix);
         e->setProperty ("bypassed",         slot.bypassed);
         out.add (juce::var (e));
@@ -191,6 +192,7 @@ static bool effectsFromVar (const juce::var& stored, juce::Array<EffectSlot>& ou
         slot.stateBlobBase64  = e.getProperty ("stateBlob", {}).toString();
         slot.stateBlobHash    = e.getProperty ("stateBlobHash", {}).toString();
         slot.failSilent = (bool) e.getProperty ("failSilent", false);
+        slot.laneB = (bool) e.getProperty ("laneB", false);
         slot.mix = juce::jlimit (0.f, 1.f, (float) e.getProperty ("mix", 1.0));
         slot.bypassed         = (bool) e.getProperty ("bypassed", false);
         out.add (std::move (slot));
@@ -631,6 +633,9 @@ juce::var Performance::toVar() const
         p->setProperty ("enabled",          part.enabled);
         p->setProperty ("mute",             part.mute);
         p->setProperty ("volume",           part.volume);
+        if (part.duckSourcePartId.isNotEmpty()) p->setProperty ("duckSourcePartId", part.duckSourcePartId);
+        p->setProperty ("duckDepthDb", part.duckDepthDb);
+        p->setProperty ("insertBlend", part.insertBlend);
         p->setProperty ("pan",              part.pan);
         p->setProperty ("editorOpen",       part.editorOpen);
         p->setProperty ("destinationBusId", part.destinationBusId);
@@ -1330,6 +1335,9 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
         part.mute       = (bool) p.getProperty ("mute", false);
         part.solo       = false; // Solo is a temporary live mix choice, including for older shows.
         part.volume     = floatOf (p, "volume", 1.0f, 0.0f, 2.0f);
+        part.duckSourcePartId = p["duckSourcePartId"].toString();
+        part.duckDepthDb = floatOf (p, "duckDepthDb", 12.f, 0.f, 36.f);
+        part.insertBlend = floatOf (p, "insertBlend", 0.5f, 0.f, 1.f);
         part.pan        = floatOf (p, "pan", 0.0f, -1.0f, 1.0f);
         part.editorOpen = (bool) p.getProperty ("editorOpen", false);
         part.destinationBusId = p.getProperty ("destinationBusId", {}).toString();

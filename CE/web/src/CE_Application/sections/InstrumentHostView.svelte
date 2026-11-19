@@ -55,7 +55,7 @@
 
     saveUserPreset, saveRackToLibrary, saveChainToLibrary,
 
-    addEffect, removeEffect, moveEffect, setEffectMix, setEffectFailSilent, setEffectBypassed, openEffectEditor,
+    addEffect, removeEffect, moveEffect, setInsertLane, setEffectMix, setEffectFailSilent, setEffectBypassed, openEffectEditor,
     reorderIndexForDrop, setPluginArtwork, clearPluginArtwork, customArtworkIds,
     hostParamDrag,
     addMacro, removeMacro, renameMacro, setMacroValue, addMacroTarget, removeMacroTarget, setMacroTargetOptions,
@@ -164,6 +164,7 @@
   let audition = $derived($hostState.rack.presetAudition);
   let soundBrowser = $state(null);
   let hostMode = $state('build');
+  let routingEditDisabled = $derived($hostState.stageLocked || $hostState.player || $hostState.licence.edition !== 'pro');
   let observePluginFolders = $derived(hostMode === 'build' && !$hostState.stageLocked);
   $effect(() => {
     if (!observePluginFolders || !isJuceAvailable()) return;
@@ -2162,6 +2163,7 @@
         <!-- Declared before anything renders it: the insert chain is drawn three times
              here (a part, the master, each return) and it is one shape. -->
           {#snippet effectChain(chain, chainId, title, testId)}
+            {@const ownerPart = $hostState.rack.parts.find(p => p.partId === chainId)}
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div class="fx-chain" class:drop-ready={$hostCanvasDrag.kind === 'effect'}
                  ondragover={e => { if ($hostCanvasDrag.kind === 'effect') e.preventDefault(); }}
@@ -2178,6 +2180,30 @@
                   {/each}
                 </select>
               </div>
+              {#if ownerPart && $hostState.rack.parts.length > 1}
+                <label>Duck under
+                  <select disabled={routingEditDisabled} value={ownerPart.duckSourcePartId || ''} aria-label={`Ducking source for ${soundTargetTitle(ownerPart)}`}
+                    onchange={e => setPartMixer(chainId,{duckSourcePartId:e.currentTarget.value})}>
+                    <option value="">Off</option>
+                    {#each $hostState.rack.parts.filter(p => p.partId !== chainId) as keyPart}
+                      <option value={keyPart.partId}>{soundTargetTitle(keyPart)}</option>
+                    {/each}
+                  </select>
+                </label>
+                {#if ownerPart.duckSourcePartId}
+                  <label>Maximum cut · {ownerPart.duckDepthDb ?? 12} dB
+                    <input type="range" disabled={routingEditDisabled} min="0" max="36" value={ownerPart.duckDepthDb ?? 12}
+                      onchange={e => setPartMixer(chainId,{duckDepthDb:Number(e.currentTarget.value)})} />
+                  </label>
+                {/if}
+              {/if}
+              {#if ownerPart && chain.some(fx => fx.laneB)}
+                <label>Parallel blend · {Math.round((ownerPart.insertBlend ?? 0.5) * 100)}% B
+                  <input type="range" disabled={routingEditDisabled} min="0" max="100" value={(ownerPart.insertBlend ?? 0.5) * 100}
+                    aria-label="Parallel insert blend from A to B"
+                    onchange={e => setPartMixer(chainId,{insertBlend:Number(e.currentTarget.value)/100})} />
+                </label>
+              {/if}
               {#each chain as effect, index (effect.effectId)}
                 <!-- Controls first, name after. The buttons are what you came to press and
                      they are in the same place on every row, so the mouse travels a fixed
@@ -2216,6 +2242,18 @@
                       onchange={e => setEffectMix(effect.effectId, Number(e.currentTarget.value) / 100)} />
                     {Math.round(effect.mix * 100)}%
                   </label>
+                  {#if ownerPart}
+                    <button type="button" disabled={routingEditDisabled} title="Press a momentary footswitch to learn insert bypass"
+                      onclick={() => quickLearnParameter(chainId,'@bypass:'+effect.effectId,'stomp')}>Learn stomp</button>
+                    <button type="button" disabled={routingEditDisabled} title="Move an expression pedal to learn dry/wet"
+                      onclick={() => quickLearnParameter(chainId,'@wet:'+effect.effectId)}>Learn expression</button>
+                    <label>Lane
+                      <select disabled={routingEditDisabled} value={effect.laneB ? 'B' : 'A'} aria-label={`Insert lane for ${effect.pluginName}`}
+                        onchange={e => setInsertLane(effect.effectId,e.currentTarget.value === 'B')}>
+                        <option>A</option><option>B</option>
+                      </select>
+                    </label>
+                  {/if}
                   <label>On failure
                     <select value={effect.failSilent ? 'silent' : 'dry'}
                       onchange={e => setEffectFailSilent(effect.effectId, e.currentTarget.value === 'silent')}>
@@ -2354,6 +2392,8 @@
                 value={focusedPart.sends.find(send => send.returnId === ret.returnId)?.level ?? 0}
                 oninput={e => setSendLevel(focusedPart.partId,ret.returnId,Number(e.currentTarget.value))} /></label>
               </ModulationTarget>
+              <button type="button" disabled={routingEditDisabled} title="Learn a momentary pad or pedal. Hold for a unity send and release to close the send."
+                onclick={() => quickLearnParameter(focusedPart.partId,'@send:'+ret.returnId,'throw')}>Learn throw</button>
             {/each}
           {/if}
         {/if}
