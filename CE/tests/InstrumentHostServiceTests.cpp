@@ -12378,6 +12378,75 @@ void testInputSignalLearning()
     }
 }
 
+void testHardwarePanelWindow()
+{
+    const auto dir = freshDataDir ("hardware-panel-window");
+    const auto file = dir.getChildFile ("Keys.cepanel");
+    file.replaceWithText (R"({"formatVersion":1,"name":"Keys","controls":[]})");
+    juce::StringArray sent;
+    juce::MidiMessage last;
+    juce::String pageId, parameterId;
+    std::function<bool (const juce::MidiMessage&)> send;
+    bool showing = false;
+    juce::String partId;
+    {
+        Harness h (dir,{},[&] (InstrumentHostService::Options& options)
+        {
+            options.pickDocumentFile = [&] (bool,const auto&,const auto&,const auto&,auto done)
+            { done (file.getFullPathName()); };
+            options.listMidiOutputs = [] {juce::StringPairArray ports; ports.set ("one","First"); ports.set("two","Second"); return ports;};
+            options.openMidiOutput = [&] (const juce::String& id,juce::String&) -> ceditor::host::MidiSendProcessor::Sink
+            { return [&,id] (const juce::MidiBuffer& messages) {sent.add(id); for (auto msg:messages) last=msg.getMessage();}; };
+            options.panelWindow.open = [&] (const auto& part,const auto& output,const auto&,auto callback) {
+                check (part.panelName=="Keys" && output.identifier=="two","a panel opens with the hardware part's selected port");
+                send = callback; showing=true; return juce::Result::ok();
+            };
+            options.panelWindow.close = [&] {showing=false;};
+            options.panelWindow.visible = [&] {return showing;};
+        });
+        h.cmd("getState");
+        h.cmd("addPart");
+        partId=h.firstPartId();
+        h.cmd("setHardwareConfig",{{"partId",partId},{"midiOutputId","two"},{"midiOutputName","Second"}});
+        h.cmd("importHardwarePanel",{{"partId",partId}});
+        file.replaceWithText ("invalid");
+        h.cmd("importHardwarePanel",{{"partId",partId}});
+        check(h.service->getRackHost().getPerformance().findPart(partId)->panelName=="Keys","failed import retains the existing panel");
+        file.deleteFile();
+        const auto profile=juce::File(__FILE__).getParentDirectory().getSiblingFile("profiles").getChildFile("test/test-cc-synth.ceditor-device.json");
+        file.replaceWithText(profile.loadFileAsString());
+        h.cmd("importPanelProfile",{{"partId",partId}});
+        h.cmd("generateControlPages",{{"partId",partId}});
+        const auto& model=h.service->getRackHost().getPerformance();
+        for(const auto& page:model.pages)
+            for(const auto& slot:page.slots)
+                if(slot.binding.parameterId.endsWith("/filter.cutoff"))
+                { pageId=page.pageId; parameterId=slot.binding.parameterId; }
+        check(pageId.isNotEmpty(),"Auto pages exposes the imported device profile's cutoff");
+        h.cmd("setHardwareConfig",{{"partId",partId},{"midiOutChannel",6}});
+        h.cmd("setParameter",{{"partId",partId},{"id",parameterId},{"value",.75}});
+        check(last.isController() && last.getControllerNumber()==74 && last.getControllerValue()==95 && last.getChannel()==6,
+              "a profile control compiles the declared MIDI recipe on the part's channel with its panel closed");
+        file.deleteFile();
+        h.cmd("openHardwarePanel",{{"partId",partId}});
+        const auto message=juce::MidiMessage::controllerEvent(1,74,96);
+        sent.clear();
+        check(send && send(message) && sent.joinIntoString("|")=="two","the panel sends through the rack's existing MIDI sink");
+        h.cmd("setHardwareConfig",{{"partId",partId},{"midiOutputId","one"},{"midiOutputName","First"}});
+        check(send && !send(message),"a stale window cannot send through a newly mapped output");
+        h.service->drainParameterEvents();
+        check(!showing,"changing the hardware route closes the old panel window");
+    }
+    Harness restored(dir);
+    restored.cmd("getState");
+    const auto* part=restored.service->getRackHost().getPerformance().findPart(partId);
+    check(part && juce::JSON::parse(part->panelDocument)["name"].toString()=="Keys",
+          "a saved rack carries the imported panel after its original file is removed");
+    check(part && part->panelProfileDocument.isNotEmpty() && std::abs((double)part->profileControlValues.getProperty(parameterId,0)-.75)<.001
+          && restored.service->getRackHost().getPerformance().findPage(pageId),
+          "the device profile, assigned page and last edited value belong to the rack");
+}
+
 void testHardwarePortResolution()
 {
     const auto dir = freshDataDir ("port-resolution");
@@ -18310,6 +18379,7 @@ int main (int argc, char* argv[])
     if (std::getenv ("HOSTAGE_TEST_BACKING")) { testMidiBackingRoutes(); testSongBackingFiles(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_GIG")) { testShows(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_HARDWARE_PANEL")) { testHardwarePanelWindow(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_SEQUENCE")) { testCommandSequences(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_FEEDBACK")) { testFeedbackFinder(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
@@ -18394,6 +18464,7 @@ int main (int argc, char* argv[])
     testStandaloneContinuity();
     testLineCheck();
     testInputSignalLearning();
+    testHardwarePanelWindow();
     testHardwarePortResolution();
     testHardwareTotalRecall();
     testHardwarePatchesInTheLibrary();

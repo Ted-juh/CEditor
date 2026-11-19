@@ -285,6 +285,7 @@ if(CEDITOR_BUILD_APP)
                             "dist-embed/ with dist/, and the player, the plug-in and Hostage embed it.")
     endif()
     juce_add_binary_data(PlayerWebData
+        HEADER_NAME PlayerWebResources.h
         NAMESPACE PlayerWebData
         HEADER_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/PlayerWebData"
         SOURCES ${PLAYER_WEB_DIST}
@@ -299,6 +300,9 @@ if(CEDITOR_BUILD_APP)
     )
 
     target_sources(CEditor PRIVATE
+        "${CE_ROOT}/src/InstrumentHost/HardwarePanelWindow.cpp"
+        "${CE_ROOT}/src/Player/PlayerHost.cpp"
+        "${CE_ROOT}/src/WebViewProfileFolders.cpp"
         "${CE_ROOT}/src/Main.cpp"
         "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
         "${CE_ROOT}/src/DeviceProfile/DeviceProfileService.cpp"
@@ -408,7 +412,7 @@ if(CEDITOR_BUILD_APP)
         "${CMAKE_BINARY_DIR}/BinaryData"
     )
 
-    target_link_libraries(CEditor PRIVATE ce_sqlite
+    target_link_libraries(CEditor PRIVATE ce_sqlite PlayerWebData
         $<$<PLATFORM_ID:Windows>:winmm>   # CTRL49 WinMM transport, see the test target's note
         juce::juce_core
         juce::juce_cryptography
@@ -698,6 +702,23 @@ if(CEDITOR_BUILD_APP)
         string(JSON CE_HOST_COMPANY_NAME GET "${host_manifest}" publisher)
     endif()
 
+    set(CE_HOST_PANEL_SOURCES
+        "${CE_ROOT}/src/InstrumentHost/HardwarePanelWindow.cpp"
+        "${CE_ROOT}/src/Player/PlayerHost.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileService.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceMidiIO.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceLoopback.cpp"
+        "${CE_ROOT}/src/DeviceProfile/SimulatedDevice.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceMessages.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceRequests.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceJobs.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceMidiCi.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceVars.cpp"
+        "${CE_ROOT}/src/DeviceProfile/MidiCiSession.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceRuntimeBridge.cpp"
+    )
+
     set(CE_HOST_COMMON_SOURCES
         "${CE_ROOT}/src/InstrumentHost/PluginCatalog.cpp"
         "${CE_ROOT}/src/InstrumentHost/PluginScannerCoordinator.cpp"
@@ -798,6 +819,7 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/InstrumentHost/HostRuntimeShell.cpp"
         "${CE_ROOT}/src/WebViewProfileFolders.cpp"
         ${CE_HOST_COMMON_SOURCES}
+        ${CE_HOST_PANEL_SOURCES}
     )
 
     add_custom_command(TARGET CEHostStandalone POST_BUILD
@@ -821,7 +843,7 @@ if(CEDITOR_BUILD_APP)
         "${CMAKE_BINARY_DIR}/PlayerWebData"
     )
 
-    target_link_libraries(CEHostStandalone PRIVATE hostage_link ce_sqlite
+    target_link_libraries(CEHostStandalone PRIVATE hostage_link ce_sqlite juce::juce_midi_ci
         $<$<PLATFORM_ID:Windows>:winmm>   # CTRL49 WinMM transport, see the test target's note
         juce::juce_core
         # The licence check (Licensing/*.cpp in the shared host sources above) uses RSAKey and
@@ -862,6 +884,7 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/InstrumentHost/HostPluginProcessor.cpp"
         "${CE_ROOT}/src/WebViewProfileFolders.cpp"
         ${CE_HOST_COMMON_SOURCES}
+        ${CE_HOST_PANEL_SOURCES}
     )
 
     target_compile_definitions(CEHostVST3 PRIVATE
@@ -879,7 +902,7 @@ if(CEDITOR_BUILD_APP)
         "${CMAKE_BINARY_DIR}/PlayerWebData"
     )
 
-    target_link_libraries(CEHostVST3 PRIVATE ce_sqlite
+    target_link_libraries(CEHostVST3 PRIVATE ce_sqlite juce::juce_midi_ci
         $<$<PLATFORM_ID:Windows>:winmm>   # CTRL49 WinMM transport, see the test target's note
         juce::juce_core
         # The licence check (Licensing/*.cpp in the shared host sources above) uses RSAKey and
@@ -1374,6 +1397,7 @@ if(WIN32)
         "${CE_ROOT}/src/Performance/PracticeScore.cpp"
         "${CE_ROOT}/src/Performance/PracticeSession.cpp"
         "${CE_ROOT}/src/Osc/OscService.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
         "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicProbe.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicAnalysisJob.cpp"
@@ -1818,7 +1842,8 @@ add_executable(CEditorInstrumentHostServiceTests
     "${CE_ROOT}/src/Performance/PracticeScore.cpp"
     "${CE_ROOT}/src/Performance/PracticeSession.cpp"
     "${CE_ROOT}/src/Osc/OscService.cpp"
-    "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
+    "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
+        "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
     "${CE_ROOT}/src/InstrumentHost/EditorSnapshot.cpp"
     "${CE_ROOT}/src/InstrumentHost/PlatformMatrix.cpp"
     "${CE_ROOT}/src/InstrumentHost/SupportBundle.cpp"
@@ -1909,6 +1934,7 @@ if (CEDITOR_REAL_PLUGIN_CHECK)
         "${CE_ROOT}/src/Performance/PracticeScore.cpp"
         "${CE_ROOT}/src/Performance/PracticeSession.cpp"
         "${CE_ROOT}/src/Osc/OscService.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
         "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicProbe.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicAnalysisJob.cpp"

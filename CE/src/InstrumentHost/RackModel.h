@@ -199,6 +199,8 @@ struct RackPart
     bool audioReturnStereo = true;
     int programBank = -1;             // -1 = never send bank select
     int programNumber = -1;           // -1 = never send program change
+    juce::var profileControlValues;
+    juce::String panelName, panelDocument, panelProfileName, panelProfileDocument;
     juce::String deviceProfileId;     // reference into CEditor's Device Profiles, when linked
 
     // -- total recall for a hardware part -------------------------------------------------

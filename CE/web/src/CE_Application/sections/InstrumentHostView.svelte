@@ -1,4 +1,5 @@
 <script>
+  import {importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
   import {setTalkbackInput} from '../stores/instrumentHost.js';
   import PluginSwapReview from "./PluginSwapReview.svelte";
   import { isJuceAvailable } from '../bridge/bridge.js';
@@ -1842,8 +1843,8 @@
           {#if selectedPage}<span class="pages-count">{selectedPage.slots.filter(s => s.assigned).length} / {selectedPage.slots.length} assigned</span>{/if}
           {#if !player}
           <span class="pages-actions">
-            <button type="button" disabled={!focusedPart?.hasInstrument}
-                    title={focusedPart?.hasInstrument
+            <button type="button" disabled={!(focusedPart?.hasInstrument || focusedPart?.panelProfileName)}
+                    title={focusedPart?.hasInstrument || focusedPart?.panelProfileName
                              ? `Generate pages from ${partTitle(focusedPart)}'s parameters (replaces its earlier auto pages)`
                              : 'Focus a part with an instrument first'}
                     onclick={() => generateControlPages(focusedPart.partId)}
@@ -2305,6 +2306,16 @@
               <strong>External hardware — {partTitle(focusedPart)}</strong>
               <HostConfirmButton identity={JSON.stringify([focusedPart.partId])} type="button" class="ghost" title="Back to a software part (identity and zones stay)"
                       onclick={() => clearHardware(focusedPart.partId)}>Make software part</HostConfirmButton>
+            </div>
+            <div class="fx-head">
+              {#if !$hostState.player && !$hostState.stageLocked}
+                <button type="button" onclick={()=>importHardwarePanel(focusedPart.partId)}>Import panel…</button>
+                <button type="button" onclick={()=>importPanelProfile(focusedPart.partId)}>Import device profile…</button>
+              {/if}
+              {#if focusedPart.panelName}
+                <button type="button" onclick={()=>openHardwarePanel(focusedPart.partId)}>Open {focusedPart.panelName}</button>
+              {/if}
+              {#if focusedPart.panelProfileName}<span>{focusedPart.panelProfileName}</span>{/if}
             </div>
             {#if focusedPart.midiOutError}
               <div class="hw-error" role="alert">{focusedPart.midiOutError}</div>

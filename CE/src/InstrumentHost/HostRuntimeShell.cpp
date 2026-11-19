@@ -1,3 +1,4 @@
+#include "HardwarePanelWindow.h"
 #include "HostRuntimeShell.h"
 #include "ControlSurface/Ctrl49SurfaceBroker.h"
 #include "ControlSurface/Ctrl49Endpoints.h"
@@ -137,6 +138,7 @@ HostRuntimeShell::HostRuntimeShell()
     editorPane.onLayoutChanged = [this] { resized(); };
 
     InstrumentHostService::Options options;
+    configureHardwarePanelWindow (options);
 
     // The generated product's own per-user directory — never CEditor's, and since each product
     // knows which it is, never another product's (HostageManifest.h). Its catalogue, scan paths

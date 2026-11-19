@@ -7,9 +7,9 @@
 // of what was 21.6. A file is looked up by its name alone — Vite gives every file a unique one — and
 // inflated as its page asks for it. A file embedded as it is, without the suffix, is served as it is.
 //
-// Include it only where PlayerWebData is linked: "BinaryData.h" is that bundle's header there.
+// Include it only where PlayerWebData is linked: "PlayerWebResources.h" is that bundle's header there.
 
-#include "BinaryData.h" // PlayerWebData
+#include "PlayerWebResources.h" // PlayerWebData
 
 #include <juce_core/juce_core.h>
 

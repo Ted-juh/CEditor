@@ -1,3 +1,4 @@
+#include "InstrumentHost/HardwarePanelWindow.h"
 #include "ValueTreeBridge.h"
 #include "Osc/OscQuestion.h"
 #include "AppSettings.h"
@@ -1722,6 +1723,7 @@ void ValueTreeBridge::ensureInstrumentHost()
         return;
 
     ceditor::host::InstrumentHostService::Options options;
+    ceditor::host::configureHardwarePanelWindow (options);
     options.askCueNetwork = [] (const juce::String& question, std::function<void (bool)> answer)
     {
         auto dialog = juce::MessageBoxOptions().withTitle ("HoSTage · Allow OSC output?")

@@ -568,8 +568,8 @@
       <button type="button" data-testid="surface-page-add" title="Add an empty page of eight controls"
               onclick={() => { pickNewestPage = pages.length; addControlPage(); }}><Plus size={14} /> Page</button>
       <button type="button" onclick={()=>touchedOpen=!touchedOpen} aria-expanded={touchedOpen}>Page from touched controls…</button>
-      <button type="button" data-testid="surface-page-auto" disabled={!focusedPart?.hasInstrument}
-              title={focusedPart?.hasInstrument
+      <button type="button" data-testid="surface-page-auto" disabled={!(focusedPart?.hasInstrument || focusedPart?.panelProfileName)}
+              title={focusedPart?.hasInstrument || focusedPart?.panelProfileName
                        ? 'Build pages from this instrument\'s parameters (replaces its earlier auto pages)'
                        : 'Focus a part with an instrument first'}
               onclick={() => generateControlPages(focusedPart.partId)}>Auto pages</button>

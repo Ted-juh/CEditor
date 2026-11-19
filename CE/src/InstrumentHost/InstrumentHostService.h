@@ -32,6 +32,7 @@
 #include "MackieControl.h"
 #include "SetlistSoundcheck.h"
 #include "ParameterModel.h"
+#include "HardwarePageProfile.h"
 #include "Library.h"
 #include "ProductBuilder.h"
 #include "Osc/OscService.h"
@@ -441,6 +442,14 @@ public:
         std::function<juce::StringPairArray()> listMidiOutputs;
         std::function<MidiSendProcessor::Sink (const juce::String& deviceId,
                                                juce::String& errorOut)> openMidiOutput;
+        struct PanelWindow
+        {
+            std::function<juce::Result (const RackPart&, const juce::MidiDeviceInfo&, const juce::MidiDeviceInfo&,
+                                        std::function<bool (const juce::MidiMessage&)>)> open;
+            std::function<void()> close;
+            std::function<bool()> visible;
+            std::function<void (const juce::MidiMessage&)> receive;
+        } panelWindow;
         EditorPaneHooks editorPane;
         EditorWindowHooks editorWindows;
         // The Host Project's authored rack, shipped beside the generated binaries. Loaded
@@ -1341,7 +1350,7 @@ private:
     float virtualParameterValue (const juce::String& targetId, const juce::String& parameterId) const;
     juce::String virtualParameterText (const juce::String& targetId, const juce::String& parameterId) const;
     juce::String virtualParameterName (const juce::String& targetId, const juce::String& parameterId) const;
-    static float virtualParameterDefault (const juce::String& parameterId);
+    float virtualParameterDefault (const juce::String& targetId, const juce::String& parameterId) const;
     void setVirtualParameter (const juce::String& targetId, const juce::String& parameterId,
                               float normalized);
     /** Writes the destination itself without changing a modulation route's remembered base. */
@@ -1546,6 +1555,20 @@ private:
     MidiSendProcessor::Sink openMidiOutputNow (const juce::String& deviceId, juce::String& errorOut);
     /** (Re)opens the part's configured MIDI output into its sender; failures land in
         `hardwareMidiErrors` and the state payload, never in silence. */
+    mutable std::map<juce::String,std::unique_ptr<HardwarePageProfile>> hardwareProfiles;
+    HardwarePageProfile* pageProfile (const juce::String& partId) const;
+    const HardwarePageProfile::Control* profileControl (const juce::String& partId,const juce::String& id) const;
+    void writeHardwareControl (const juce::String& partId,const juce::String& id,float value);
+    void tickHardwareWrites();
+    void importPanelDocument (const juce::String& partId, bool profile);
+    void openHardwarePanel (const juce::String& partId);
+    void closeHardwarePanel();
+    void pollHardwarePanel();
+    juce::String openedPanelPart, openedPanelOutput, panelInput;
+    std::mutex panelMidiLock;
+    std::vector<juce::MidiMessage> panelMidi;
+    std::atomic<bool> panelListening { false };
+    unsigned panelEpoch = 0, panelWindowGeneration = 0;
     void openHardwareMidi (const juce::String& partId);
     /** Builds and sends the Performance-global MIDI Tuning Standard table to one opted-in
         hardware device or software instrument. Compatibility is the destination's concern;

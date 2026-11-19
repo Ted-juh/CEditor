@@ -3563,6 +3563,36 @@ int runSharedInputReplyTests()
 /*  Each plug-in instance has a device service of its own, and each scans the whole profiles folder.
     A profile file loaded unchanged is one engine for all of them (sharedEngineForFile): two GAIA
     instances held every profile in the folder twice, 9.4 MB apiece. */
+int runBoundRackPortTests (const juce::File& file)
+{
+    using ceditor::device::DeviceProfileService;
+    int received = 0;
+    DeviceProfileService service (DeviceProfileService::RackPort { {"Second synth","out2"}, {"Second synth","in2"},
+        [&] (const juce::MidiMessage& message) { if (message.isController() && message.getControllerNumber()==7) ++received; return true; } });
+    const auto outputs = service.listMidiDestinations(), inputs = service.listMidiInputs();
+    if (outputs.size()!=3 || outputs[2]["id"].toString()!="out2" || inputs.size()!=2 || inputs[1]["id"].toString()!="in2")
+    { std::cerr << "[FAIL] rack panel enumerated another endpoint\n"; return 1; }
+    const auto profile = service.loadProfileFromFile(file);
+    auto map = juce::JSON::parse(R"({"role":"keys","profileId":"test-cc-synth","midiDestination":{"type":"hardwareOutput","id":"other"}})");
+    if (!(bool)profile["ok"] || (bool)service.setDeviceRoleMapping(map)["ok"])
+    { std::cerr << "[FAIL] rack panel accepted an unrelated MIDI output\n"; return 1; }
+    map.getDynamicObject()->setProperty("midiDestination",outputs[2]);
+    map.getDynamicObject()->setProperty("midiInput",inputs[1]);
+    if (!(bool)service.setDeviceRoleMapping(map)["ok"]) return 1;
+    auto raw=juce::JSON::parse(R"({"deviceRole":"keys","message":"B0 07 64","dryRun":false})");
+    const auto result=service.compileRawMidiAction(raw,true);
+    if (!result["status"].toString().startsWith("Sent") || received!=1)
+    { std::cerr << "[FAIL] rack panel bypassed its host sink\n"; return 1; }
+    int incoming=0;
+    service.setEventCallback([&] (const juce::String& event,const juce::var& msg) {
+        if (event=="midiInputMessage" && msg["deviceRole"].toString()=="keys") ++incoming;
+    });
+    service.receiveRackMidi(juce::MidiMessage::controllerEvent(1,7,50));
+    if (incoming!=1) { std::cerr << "[FAIL] the rack input did not reach its bound role\n"; return 1; }
+    std::cout << "[PASS] rack panel imports its profile and uses only its bound MIDI endpoints\n";
+    return 0;
+}
+
 int runSharedProfileEngineTests()
 {
     using ceditor::device::DeviceProfileService;
@@ -4462,6 +4492,8 @@ int runProfileMiddleCTests (const juce::File& file)
 
 int main (int argc, char** argv)
 {
+    if (argc == 3 && juce::String (argv[1]) == "--rack-panel")
+        return runBoundRackPortTests (juce::File (juce::String (argv[2])));
     if (argc == 4 && juce::String (argv[1]) == "--hold-request")
         return holdRequestAsAnotherProcess (juce::String (argv[2]), juce::File (juce::String (argv[3])));
 
@@ -4888,6 +4920,7 @@ int main (int argc, char** argv)
                                          root.getChildFile ("roland-gaia-sh01.ceditor-device.json"));
     failures += runWithinProcessMidiTests (root.getChildFile ("roland-sh-201.ceditor-device.json"));
     failures += runSharedInputReplyTests();
+    failures += runBoundRackPortTests (root.getChildFile ("test-cc-synth.ceditor-device.json"));
     failures += runSharedProfileEngineTests();
     failures += runSharedInputAcrossProcessesTests();
     failures += runMidiCiTests();

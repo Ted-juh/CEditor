@@ -477,7 +477,7 @@
   // (SH-01 / GAIA / Roland), or the only REAL hardware port. Windows' built-in GS Wavetable / GM
   // synths are ignored so they don't count as "another device". Removes the manual MIDI-out step.
   function autoConnect() {
-    if (mappingAdopted || !hasBridge) return;
+    if (!panel || mappingAdopted || !hasBridge) return;
     // Real hardware outputs only (ignore Windows' built-in GM/GS synths).
     const hw = ports.filter((p) => p.type === 'hardwareOutput'
       && !/microsoft|wavetable|gs synth|gm |general midi/i.test(p.name ?? ''));

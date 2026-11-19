@@ -189,6 +189,7 @@ InstrumentHostService::~InstrumentHostService()
     productStop = true;        // Inno Setup is stopped; a copy finishes, or undoes itself
     if (productThread.joinable())
         productThread.join();
+    closeHardwarePanel();
     *alive = false;
     // Told now rather than just before the join below: everything in between is time the
     // auditioner would otherwise spend starting on the next plug-in for a service that is going.
@@ -226,7 +227,7 @@ namespace
     bool isEditorOnlyCommand (const juce::String& command, const juce::var& payload)
     {
         static const juce::StringArray editorOnly {
-            "setCommandSequence", "testCommandSequence", "captureCommandSequence",
+            "importHardwarePanel", "importPanelProfile", "setCommandSequence", "testCommandSequence", "captureCommandSequence",
             "createTouchedPage", "getTouchedPageCandidates", "addControlPage", "removeControlPage", "renameControlPage", "generateControlPages",
             "setControlPagePreset", "assignControlSlot", "assignSurfaceControl", "clearControlSlot",
             "learnControlSlotParameter", "quickLearnParameter", "setFaderLayers", "setPadLayers",
@@ -979,6 +980,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "importHardwarePanel" || cmd == "importPanelProfile")
+    {
+        importPanelDocument (payload["partId"].toString(), cmd == "importPanelProfile");
+        return;
+    }
+    if (cmd == "openHardwarePanel") { openHardwarePanel (payload["partId"].toString()); return; }
     if (cmd == "setCommandSequence") { editCommandSequence (payload); return; }
     if (cmd == "testCommandSequence")
     {
@@ -2684,6 +2691,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                 if (perf::MidiSlot::hasAmount (slot.type))
                     ids.add ("@amount:" + slot.slotId);
 
+            if (const auto* profile=pageProfile(partId))
+                for(const auto& row:profile->inventory.descriptors) ids.add(row.definitionId);
             for (const auto& id : ids)
             {
                 auto* obj = new juce::DynamicObject();
@@ -2691,11 +2700,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                 obj->setProperty ("index",        -1);
                 obj->setProperty ("name",         virtualParameterName (partId, id));
                 obj->setProperty ("label",        juce::String());
-                obj->setProperty ("group",        id == "@morph" ? "Morph"
+                obj->setProperty ("group",        id.startsWith("@device:") ? profileControl(partId,id)->definition["group"].toString()
+                                                  : id == "@morph" ? "Morph"
                                                   : id.startsWith ("@amount:") ? "MIDI modules" : "Mixer");
                 obj->setProperty ("value",        virtualParameterValue (partId, id));
                 obj->setProperty ("text",         virtualParameterText (partId, id));
-                obj->setProperty ("defaultValue", virtualParameterDefault (id));
+                obj->setProperty ("defaultValue", virtualParameterDefault (partId,id));
                 obj->setProperty ("numSteps",     0);
                 obj->setProperty ("discrete",     false);
                 obj->setProperty ("boolean",      false);
@@ -2760,7 +2770,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             }
             else if (cmd == "resetParameter")
             {
-                writeTargetBaseValue (partId, id, virtualParameterDefault (id));
+                writeTargetBaseValue (partId, id, virtualParameterDefault (partId,id));
                 recordGestureValue (partId, id, virtualParameterValue (partId, id));
             }
             else if (cmd == "beginParameterGesture")
@@ -3056,9 +3066,20 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         const auto partId = payload.getProperty ("partId", {}).toString();
         const auto it = partParameters.find (partId);
         const auto* part = rack.getPerformance().findPart (partId);
-        if (it == partParameters.end() || part == nullptr)
+        const auto* profile=pageProfile(partId);
+        if ((!profile && it == partParameters.end()) || part == nullptr)
         {
             emitError ("That part has no instrument loaded.");
+            return;
+        }
+
+        auto generated = generateControlPages (partId, part->pluginCeId,
+                                               profile ? part->panelProfileName : part->pluginName,
+                                               profile ? profile->inventory : it->second.inventory);
+        if (generated.isEmpty())
+        {
+            emitError ("This instrument exposes nothing suitable for automatic pages.");
+            emitState();
             return;
         }
 
@@ -3069,15 +3090,6 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             const auto& page = rack.getPerformance().pages.getReference (i);
             if (page.generated && page.generatedForPartId == partId)
                 rack.removeControlPage (page.pageId);
-        }
-
-        auto generated = generateControlPages (partId, part->pluginCeId,
-                                               part->pluginName, it->second.inventory);
-        if (generated.isEmpty())
-        {
-            emitError ("This instrument exposes nothing suitable for automatic pages.");
-            emitState();
-            return;
         }
 
         for (auto& page : generated)
@@ -9787,6 +9799,9 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
     requestedSurfacePageId.clear();
     requestedSurfacePageForSong = false;
 
+    hardwareProfiles.clear();
+    ++panelEpoch;
+    closeHardwarePanel();
     sequenceCapturing = false;
     queuedCommands.clear();
     sequenceRamps.clear();
@@ -11475,6 +11490,11 @@ bool InstrumentHostService::saveMidiConnections (const InterfaceMidiMap& next)
 
 void InstrumentHostService::observeMidiEndpoint (const juce::String& id,const juce::String& name,const juce::MidiMessage& message)
 {
+    if (panelListening.load() && message.getRawDataSize() <= 1024 * 1024)
+    {
+        std::scoped_lock lock (panelMidiLock);
+        if (id == panelInput && panelMidi.size() < 128) panelMidi.push_back (message);
+    }
     if (!message.isNoteOn() && !message.isController()) return;
     if (watchLineMidi.load())
     {
@@ -11835,6 +11855,197 @@ void InstrumentHostService::refreshHardwarePorts()
     refreshClockOutput();
     for (const auto& part : rack.getPerformance().parts)
         if (part.hardware) openHardwareMidi(part.partId);
+}
+
+HardwarePageProfile* InstrumentHostService::pageProfile (const juce::String& partId) const
+{
+    const auto* part = rack.getPerformance().findPart (partId);
+    if (!part || !part->hardware || part->panelProfileDocument.isEmpty()) return nullptr;
+    auto& profile = hardwareProfiles[partId];
+    if (!profile || profile->source != part->panelProfileDocument)
+        profile = std::make_unique<HardwarePageProfile> (part->panelProfileDocument);
+    return profile.get();
+}
+
+const HardwarePageProfile::Control* InstrumentHostService::profileControl (const juce::String& partId,
+                                                                          const juce::String& id) const
+{
+    if (auto* profile = pageProfile (partId))
+        if (const auto found = profile->controls.find (id); found != profile->controls.end()) return &found->second;
+    return nullptr;
+}
+
+void InstrumentHostService::writeHardwareControl (const juce::String& partId, const juce::String& id, float value)
+{
+    const auto* control = profileControl (partId,id);
+    auto* part = const_cast<Performance&> (rack.getPerformance()).findPart(partId);
+    if (!control || !part) return;
+    const auto port = resolvedHardwareOutputs.find(partId);
+    if (port == resolvedHardwareOutputs.end()) { emitError ("Map the hardware part's MIDI output first."); return; }
+    auto& profile = *hardwareProfiles.at(partId);
+    const auto parameter = control->definition["id"].toString();
+    auto result = profile.engine.compileSetParameter ("rack",parameter,control->semantic(value),true);
+    if (!result.ok) { emitError (result.error); return; }
+    if (profile.output != port->second || profile.channel != part->midiOutChannel)
+    { profile.writes.clear(); profile.lastWrite.clear(); }
+    profile.output=port->second;
+    profile.channel=part->midiOutChannel;
+    if (result.transaction.coalesce)
+        std::erase_if (profile.writes,[&] (const auto& entry)
+        { return entry.message==0 && entry.transaction.parameterId==parameter; });
+    if (profile.writes.size() >= 256) { emitError ("The hardware part's MIDI queue is full."); return; }
+    if (!part->profileControlValues.isObject()) part->profileControlValues=juce::var(new juce::DynamicObject());
+    part->profileControlValues.getDynamicObject()->setProperty(id,value);
+    profile.writes.push_back({std::move(result.transaction)});
+    tickHardwareWrites();
+}
+
+void InstrumentHostService::tickHardwareWrites()
+{
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    for (auto it=hardwareProfiles.begin(); it!=hardwareProfiles.end();)
+    {
+        const auto* part=rack.getPerformance().findPart(it->first);
+        if (!part || !part->hardware) { it=hardwareProfiles.erase(it); continue; }
+        auto& profile=*it->second;
+        ++it;
+        if(profile.writes.empty()) continue;
+        const auto port=resolvedHardwareOutputs.find(part->partId);
+        if(port==resolvedHardwareOutputs.end() || port->second!=profile.output || part->midiOutChannel!=profile.channel)
+        { profile.writes.clear(); continue; }
+        for (int count=0; count<64 && !profile.writes.empty(); ++count)
+        {
+            auto& write=profile.writes.front();
+            auto& tx=write.transaction;
+            if(write.message==0)
+                if(auto last=profile.lastWrite.find(tx.parameterId); last!=profile.lastWrite.end())
+                    write.due=juce::jmax(write.due,last->second+tx.minIntervalMs);
+            if(now<write.due) break;
+            if(write.message>=tx.messages.size()) {profile.lastWrite[tx.parameterId]=now; profile.writes.pop_front(); continue;}
+            const auto& spec=tx.messages.getReference(write.message++);
+            if (spec.bytes.isEmpty()) continue;
+            std::vector<juce::uint8> bytes;
+            for(auto byte:spec.bytes) bytes.push_back((juce::uint8)byte);
+            juce::MidiMessage msg(bytes.data(),(int)bytes.size());
+            if(msg.getChannel()>0) msg.setChannel(profile.channel);
+            juce::MidiBuffer midi;
+            midi.addEvent(msg,0);
+            rack.sendHardwareMidi(part->partId,midi);
+            write.due=now+spec.delayAfterMs;
+        }
+    }
+}
+
+void InstrumentHostService::importPanelDocument (const juce::String& partId, bool profile)
+{
+    const auto* part = rack.getPerformance().findPart (partId);
+    if (!part || !part->hardware) { emitError ("Choose a hardware part first."); return; }
+    if (!options.pickDocumentFile) { emitError ("The file chooser is unavailable."); return; }
+    const auto epoch = panelEpoch;
+    options.pickDocumentFile (false, profile ? "Import device profile" : "Import hardware panel",
+        profile ? "*.ceditor-device.json" : "*.cepanel", {},
+        [this, token = alive, epoch, partId, profile] (const juce::String& path)
+        {
+            if (!token->load() || path.isEmpty() || epoch != panelEpoch || stageLocked || isPlayer()) return;
+            auto* target = const_cast<Performance&> (rack.getPerformance()).findPart (partId);
+            if (!target || !target->hardware) return;
+            const juce::File file(path);
+            if (!file.existsAsFile() || file.getSize() > 32 * 1024 * 1024)
+            { emitError ("Choose a readable panel or profile up to 32 MB."); return; }
+            const auto source = file.loadFileAsString();
+            juce::var doc;
+            if (juce::JSON::parse(source,doc).failed() || !doc.isObject()
+                || (profile ? !doc.hasProperty("schemaVersion") || doc["id"].toString().isEmpty()
+                            : !doc["controls"].isArray()))
+            { emitError (profile ? "This file is not a device profile." : "This file is not a CEditor panel."); return; }
+            if (openedPanelPart == partId) closeHardwarePanel();
+            const auto name = doc.getProperty ("name", file.getFileNameWithoutExtension()).toString();
+            if (profile)
+            {
+                auto compiled = std::make_unique<HardwarePageProfile> (source);
+                if (compiled->error.isNotEmpty()) { emitError (compiled->error); return; }
+                target->panelProfileDocument = source;
+                target->panelProfileName = name;
+                hardwareProfiles[partId] = std::move(compiled);
+            }
+            else { target->panelDocument = source; target->panelName = name; }
+            savePerformance();
+            emitState();
+        });
+}
+
+void InstrumentHostService::closeHardwarePanel()
+{
+    panelListening.store (false);
+    if (options.panelWindow.close && openedPanelPart.isNotEmpty()) options.panelWindow.close();
+    openedPanelPart.clear();
+    openedPanelOutput.clear();
+    std::scoped_lock lock (panelMidiLock);
+    panelInput.clear();
+    panelMidi.clear();
+}
+
+void InstrumentHostService::openHardwarePanel (const juce::String& partId)
+{
+    const auto* part = rack.getPerformance().findPart (partId);
+    if (!part || !part->hardware || part->panelDocument.isEmpty())
+    { emitError ("Import a panel in the hardware part first."); return; }
+    if (!options.panelWindow.open) { emitError ("This host has no hardware panel window."); return; }
+    closeHardwarePanel();
+    const auto resolved = resolvedHardwareOutputs.find (partId);
+    juce::MidiDeviceInfo output, input;
+    if (resolved != resolvedHardwareOutputs.end())
+    {
+        output.identifier = resolved->second;
+        output.name = listMidiOutputsNow()[output.identifier];
+        const auto inputs = juce::MidiInput::getAvailableDevices();
+        int matches = 0;
+        for (const auto& port : inputs)
+        {
+            if (port.identifier == output.identifier) { input = port; matches = 1; break; }
+            if (port.name == output.name && output.name.isNotEmpty()) { input = port; ++matches; }
+        }
+        if (matches != 1) input = {};
+    }
+    const auto id = output.identifier;
+    const auto generation = ++panelWindowGeneration;
+    const auto result = options.panelWindow.open (*part, output, input,
+        [this, token = alive, partId, id, generation] (const juce::MidiMessage& message)
+        {
+            if (!token->load() || id.isEmpty() || openedPanelPart != partId || generation != panelWindowGeneration) return false;
+            const auto active = resolvedHardwareOutputs.find (partId);
+            if (active == resolvedHardwareOutputs.end() || active->second != id) return false;
+            const auto* current = rack.getPerformance().findPart (partId);
+            if (!current || !current->hardware) return false;
+            auto routed = message;
+            if (routed.getChannel() > 0) routed.setChannel (current->midiOutChannel);
+            juce::MidiBuffer midi;
+            midi.addEvent (routed, 0);
+            return rack.sendHardwareMidi (partId, midi);
+        });
+    if (result.failed()) { emitError (result.getErrorMessage()); return; }
+    openedPanelPart = partId;
+    openedPanelOutput = id;
+    std::scoped_lock lock (panelMidiLock);
+    panelInput = input.identifier;
+    panelListening.store (panelInput.isNotEmpty());
+}
+
+void InstrumentHostService::pollHardwarePanel()
+{
+    if (openedPanelPart.isEmpty()) return;
+    const auto* part = rack.getPerformance().findPart (openedPanelPart);
+    const auto it = resolvedHardwareOutputs.find (openedPanelPart);
+    const auto port = it == resolvedHardwareOutputs.end() ? juce::String() : it->second;
+    if (!part || !part->hardware || port != openedPanelOutput || (options.panelWindow.visible && !options.panelWindow.visible()))
+    { closeHardwarePanel(); return; }
+    if (!panelListening.load() || !options.panelWindow.receive) return;
+    std::vector<juce::MidiMessage> messages;
+    {
+        std::scoped_lock lock (panelMidiLock);
+        messages.swap (panelMidi);
+    }
+    for (const auto& message : messages) options.panelWindow.receive (message);
 }
 
 void InstrumentHostService::openHardwareMidi (const juce::String& partId)
@@ -12594,6 +12805,7 @@ juce::AudioProcessorParameter* InstrumentHostService::resolveParameter (const ju
 bool InstrumentHostService::virtualParameterExists (const juce::String& targetId,
                                                     const juce::String& parameterId) const
 {
+    if (parameterId.startsWith("@device:")) return profileControl(targetId,parameterId)!=nullptr;
     const auto& performance = rack.getPerformance();
     if (parameterId == "@macro")
         return performance.findMacro (targetId) != nullptr;
@@ -12616,6 +12828,12 @@ bool InstrumentHostService::virtualParameterExists (const juce::String& targetId
 float InstrumentHostService::virtualParameterValue (const juce::String& targetId,
                                                     const juce::String& parameterId) const
 {
+    if (parameterId.startsWith("@device:"))
+    {
+        const auto* part = rack.getPerformance().findPart(targetId);
+        const auto* control = profileControl(targetId,parameterId);
+        return part && control ? (float)(double)part->profileControlValues.getProperty(parameterId,control->initial) : 0.0f;
+    }
     const auto& performance = rack.getPerformance();
     if (parameterId == "@macro")
     {
@@ -12652,6 +12870,8 @@ float InstrumentHostService::virtualParameterValue (const juce::String& targetId
 juce::String InstrumentHostService::virtualParameterText (const juce::String& targetId,
                                                           const juce::String& parameterId) const
 {
+    if (parameterId.startsWith("@device:"))
+        if (const auto* c=profileControl(targetId,parameterId)) return c->text(virtualParameterValue(targetId,parameterId));
     const auto value = virtualParameterValue (targetId, parameterId);
     if (parameterId == "@macro" || parameterId.startsWith ("@amount:"))
         return juce::String (juce::roundToInt (value * 100.0f)) + "%";
@@ -12681,6 +12901,8 @@ juce::String InstrumentHostService::virtualParameterText (const juce::String& ta
 juce::String InstrumentHostService::virtualParameterName (const juce::String& targetId,
                                                           const juce::String& parameterId) const
 {
+    if (parameterId.startsWith("@device:"))
+        if (const auto* c=profileControl(targetId,parameterId)) return c->definition["name"].toString();
     if (parameterId == "@macro")
     {
         const auto* macro = rack.getPerformance().findMacro (targetId);
@@ -12714,8 +12936,10 @@ juce::String InstrumentHostService::virtualParameterName (const juce::String& ta
     return parameterId;
 }
 
-float InstrumentHostService::virtualParameterDefault (const juce::String& parameterId)
+float InstrumentHostService::virtualParameterDefault (const juce::String& targetId,const juce::String& parameterId) const
 {
+    if(parameterId.startsWith("@device:"))
+        if(const auto* c=profileControl(targetId,parameterId)) return c->initial;
     if (parameterId == "@gain")
         return 0.5f;    // unity
     if (parameterId == "@pan")
@@ -12728,6 +12952,7 @@ float InstrumentHostService::virtualParameterDefault (const juce::String& parame
 void InstrumentHostService::setVirtualParameter (const juce::String& targetId,
                                                  const juce::String& parameterId, float normalized)
 {
+    if (parameterId.startsWith("@device:")) { writeHardwareControl(targetId,parameterId,juce::jlimit(0.0f,1.0f,normalized)); return; }
     const auto value = juce::jlimit (0.0f, 1.0f, normalized);
 
     if (parameterId == "@macro")
@@ -21875,6 +22100,8 @@ void InstrumentHostService::tickPractice (double now)
 
 void InstrumentHostService::drainParameterEvents()
 {
+    tickHardwareWrites();
+    pollHardwarePanel();
     tickCommandSequences();
     pollAudioConnection();
     const auto linkNow = juce::Time::getMillisecondCounterHiRes();
@@ -22759,6 +22986,8 @@ juce::var InstrumentHostService::buildStatePayload()
             obj->setProperty ("audioReturnStereo",  part.audioReturnStereo);
             obj->setProperty ("programBank",        part.programBank);
             obj->setProperty ("programNumber",      part.programNumber);
+            obj->setProperty ("panelName", part.panelName);
+            obj->setProperty ("panelProfileName", part.panelProfileName);
             obj->setProperty ("deviceProfileId",    part.deviceProfileId);
             const auto errorIt = hardwareMidiErrors.find (part.partId);
             obj->setProperty ("midiOutError", errorIt != hardwareMidiErrors.end()

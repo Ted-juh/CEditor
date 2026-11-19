@@ -538,6 +538,7 @@ juce::String InstrumentRackHost::duplicatePart (RackPart copy)
     if (index < 0) return {};
     copy.partId = juce::Uuid().toDashedString();
     copy.editorOpen = false;
+    copy.profileControlValues = copy.profileControlValues.clone();
     for (auto& insert : copy.effects) insert.effectId = juce::Uuid().toDashedString();
     for (auto& module : copy.midiChain) module.slotId = juce::Uuid().toDashedString();
     model.parts.insert (index + 1, copy);

@@ -720,6 +720,17 @@ juce::var Performance::toVar() const
             p->setProperty ("audioReturnStereo",  part.audioReturnStereo);
             p->setProperty ("programBank",        part.programBank);
             p->setProperty ("programNumber",      part.programNumber);
+            if (part.panelDocument.isNotEmpty())
+            {
+                p->setProperty ("panelName", part.panelName);
+                p->setProperty ("panelDocument", part.panelDocument);
+            }
+            if (part.profileControlValues.isObject()) p->setProperty ("profileControlValues", part.profileControlValues.clone());
+            if (part.panelProfileDocument.isNotEmpty())
+            {
+                p->setProperty ("panelProfileName", part.panelProfileName);
+                p->setProperty ("panelProfileDocument", part.panelProfileDocument);
+            }
             p->setProperty ("deviceProfileId",    part.deviceProfileId);
             p->setProperty ("hardwarePatch",      part.hardwarePatchBase64);
             p->setProperty ("hardwarePatchName",  part.hardwarePatchName);
@@ -1363,6 +1374,11 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             part.audioReturnStereo  = (bool) p.getProperty ("audioReturnStereo", true);
             part.programBank        = intOf (p, "programBank", -1, -1, 16383);
             part.programNumber      = intOf (p, "programNumber", -1, -1, 127);
+            part.profileControlValues = p["profileControlValues"].clone();
+            part.panelName = p["panelName"].toString();
+            part.panelDocument = p["panelDocument"].toString();
+            part.panelProfileName = p["panelProfileName"].toString();
+            part.panelProfileDocument = p["panelProfileDocument"].toString();
             part.deviceProfileId    = p.getProperty ("deviceProfileId", {}).toString();
             part.hardwarePatchBase64 = p.getProperty ("hardwarePatch", {}).toString();
             part.hardwarePatchName   = p.getProperty ("hardwarePatchName", {}).toString();

@@ -7,7 +7,7 @@
  * test/hostagePlayerRole.test.js reads the native list and fails when the two drift apart.
  */
 export const EDITOR_ONLY_COMMANDS = new Set([
-  'setCommandSequence', 'testCommandSequence', 'captureCommandSequence', 'createTouchedPage', 'getTouchedPageCandidates',
+  'importHardwarePanel', 'importPanelProfile', 'setCommandSequence', 'testCommandSequence', 'captureCommandSequence', 'createTouchedPage', 'getTouchedPageCandidates',
   'addControlPage', 'removeControlPage', 'renameControlPage', 'generateControlPages',
   'setControlPagePreset', 'assignControlSlot', 'assignSurfaceControl', 'clearControlSlot',
   'learnControlSlotParameter', 'quickLearnParameter', 'setFaderLayers', 'setPadLayers',

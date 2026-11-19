@@ -12,6 +12,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -23,7 +24,14 @@ class DeviceProfileService final : private juce::Timer,
 public:
     using EventCallback = std::function<void (const juce::String&, const juce::var&)>;
 
-    DeviceProfileService();
+    struct RackPort
+    {
+        juce::MidiDeviceInfo output, input;
+        std::function<bool (const juce::MidiMessage&)> send;
+    };
+    explicit DeviceProfileService (std::optional<RackPort> port = {});
+    void receiveRackMidi (const juce::MidiMessage&);
+
     ~DeviceProfileService() override;
 
     juce::var listProfiles();
@@ -107,6 +115,7 @@ public:
     bool hasEventCallback() const { return static_cast<bool> (eventCallback); }
 
 private:
+    const std::optional<RackPort> rackPort;
     struct LoadedProfile
     {
         juce::File file;

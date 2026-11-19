@@ -1,3 +1,4 @@
+#include "HardwarePanelWindow.h"
 #include "HostPluginProcessor.h"
 
 namespace ceditor::host
@@ -139,6 +140,7 @@ HostPluginProcessor::HostPluginProcessor()
     addProductParameters();
 
     InstrumentHostService::Options options;
+    configureHardwarePanelWindow (options);
     options.askCueNetwork = [] (const juce::String& question, std::function<void (bool)> answer)
     {
         auto dialog = juce::MessageBoxOptions().withTitle ("HoSTage · Allow OSC output?")

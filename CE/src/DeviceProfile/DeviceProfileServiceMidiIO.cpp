@@ -26,8 +26,11 @@ juce::var DeviceProfileService::listMidiDestinations() const
     none->setProperty ("canSend", false);
     destinations.add (juce::var (none));
 
-    for (const auto& device : juce::MidiOutput::getAvailableDevices())
+    const auto devices = rackPort ? juce::Array<juce::MidiDeviceInfo> { rackPort->output }
+                                 : juce::MidiOutput::getAvailableDevices();
+    for (const auto& device : devices)
     {
+        if (device.identifier.isEmpty()) continue;
         auto* hardware = new juce::DynamicObject();
         hardware->setProperty ("id", device.identifier);
         hardware->setProperty ("type", "hardwareOutput");
@@ -37,7 +40,7 @@ juce::var DeviceProfileService::listMidiDestinations() const
     }
 
     // After the computer's ports: the ones that never leave CEditor (DeviceProfileServiceLoopback.cpp).
-    addWithinProcessDestinations (destinations);
+    if (!rackPort) addWithinProcessDestinations (destinations);
     return destinations;
 }
 
@@ -52,8 +55,11 @@ juce::var DeviceProfileService::listMidiInputs() const
     none->setProperty ("canReceive", false);
     inputs.add (juce::var (none));
 
-    for (const auto& device : juce::MidiInput::getAvailableDevices())
+    const auto devices = rackPort ? juce::Array<juce::MidiDeviceInfo> { rackPort->input }
+                                 : juce::MidiInput::getAvailableDevices();
+    for (const auto& device : devices)
     {
+        if (device.identifier.isEmpty()) continue;
         auto* hardware = new juce::DynamicObject();
         hardware->setProperty ("id", device.identifier);
         hardware->setProperty ("type", "hardwareInput");
@@ -62,7 +68,7 @@ juce::var DeviceProfileService::listMidiInputs() const
         inputs.add (juce::var (hardware));
     }
 
-    addWithinProcessInputs (inputs);
+    if (!rackPort) addWithinProcessInputs (inputs);
     return inputs;
 }
 
@@ -81,6 +87,16 @@ juce::var DeviceProfileService::setDeviceRoleMapping (const juce::var& payload)
     if (profiles.find (profileId) == profiles.end())
         return errorResponse ({}, "Unknown profileId: " + profileId);
 
+    if (rackPort)
+    {
+        const auto out = payload["midiDestination"], in = payload["midiInput"];
+        const auto outKind = out["type"].toString(), inKind = in["type"].toString();
+        if ((out.isObject() && outKind != "previewOnly" && outKind != "none"
+             && (outKind != "hardwareOutput" || out["id"].toString().isEmpty() || out["id"].toString() != rackPort->output.identifier))
+            || (in.isObject() && inKind != "none"
+             && (inKind != "hardwareInput" || in["id"].toString().isEmpty() || in["id"].toString() != rackPort->input.identifier)))
+            return errorResponse ({}, "This panel uses the MIDI connection assigned to its HoSTage part.");
+    }
     auto& mapping = roleMappings[role];
     mapping.profileId = profileId;
     if (auto* engine = resolveEngine (profileId, role))
@@ -342,6 +358,11 @@ void DeviceProfileService::syncMidiInputForRole (const juce::String& role)
         return;
     }
 
+    if (rackPort)
+    {
+        updateRoleSessionState (role, "linked", "HoSTage rack MIDI input linked");
+        return;
+    }
     auto input = juce::MidiInput::openDevice (mapping->second.input.id, this);
     if (input == nullptr)
     {
@@ -379,7 +400,7 @@ bool DeviceProfileService::sendTransactionNow (const juce::String& deviceRole,
     }
 
     juce::MidiOutput* output = nullptr;
-    if (! withinProcess)
+    if (! withinProcess && !rackPort)
     {
         auto& opened = midiOutputs[destination.id];
         if (opened == nullptr)
@@ -409,7 +430,16 @@ bool DeviceProfileService::sendTransactionNow (const juce::String& deviceRole,
         if (bytes.empty())
             continue;
 
-        if (output != nullptr)
+        if (rackPort)
+        {
+            if (destination.id != rackPort->output.identifier || !rackPort->send
+                || !rackPort->send (juce::MidiMessage (bytes.data(), (int)bytes.size())))
+            {
+                error = "The hardware part's MIDI connection is unavailable";
+                return false;
+            }
+        }
+        else if (output != nullptr)
         {
             output->sendMessageNow (juce::MidiMessage (bytes.data(), static_cast<int> (bytes.size())));
         }
@@ -506,6 +536,11 @@ void DeviceProfileService::sendRawMidiToRole (const juce::String& deviceRole, co
 
     if (destination.type != "hardwareOutput" || destination.id.isEmpty())
         return;
+    if (rackPort)
+    {
+        if (destination.id == rackPort->output.identifier && rackPort->send) rackPort->send (message);
+        return;
+    }
     if (rawMidiTapForTesting) { rawMidiTapForTesting (deviceRole, message); return; }
 
     auto& output = midiOutputs[destination.id];
@@ -568,6 +603,18 @@ void DeviceProfileService::timerCallback()
         && std::none_of (ciSessions.begin(), ciSessions.end(), [] (const auto& kv) { return kv.second->busy(); })
         && answeredReplies.empty() && publishedRequests.isEmpty() && loopbackDeliveries.empty())
         stopTimer();
+}
+
+void DeviceProfileService::receiveRackMidi (const juce::MidiMessage& message)
+{
+    if (!rackPort || rackPort->input.identifier.isEmpty()) return;
+    juce::Array<int> bytes;
+    for (int i = 0; i < message.getRawDataSize(); ++i) bytes.add (message.getRawData()[i]);
+    const auto type = message.isSysEx() ? "sysex" : message.isController() ? "cc" : "midi";
+    juce::StringArray roles;
+    for (const auto& [role, mapping] : roleMappings)
+        if (mapping.input.type == "hardwareInput" && mapping.input.id == rackPort->input.identifier) roles.add (role);
+    for (const auto& role : roles) ingestIncomingMidiBytes (role, bytes, type, message.getTimeStamp());
 }
 
 void DeviceProfileService::handleIncomingMidiMessage (juce::MidiInput* source, const juce::MidiMessage& message)

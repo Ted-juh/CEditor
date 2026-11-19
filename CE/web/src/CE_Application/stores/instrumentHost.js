@@ -5423,6 +5423,8 @@ export function normalizeHostState(payload) {
         microtuningError: String(part?.microtuningError ?? ''),
         // Where the part's MIDI comes from: '' is the keyboard, else another part's chain.
         midiSourcePartId: String(part?.midiSourcePartId ?? ''),
+        panelName: String(part?.panelName ?? ""),
+        panelProfileName: String(part?.panelProfileName ?? ""),
         deviceProfileId: String(part?.deviceProfileId ?? ''),
         // Total recall: the name and size of the captured patch, never the patch. The bytes
         // are opaque manufacturer data of unbounded length — nothing here can read them, and
@@ -10662,6 +10664,9 @@ export const setExtraOut = (partId, pairIndex, gain) =>
 export const removeExtraOut = (partId, pairIndex) => send({ cmd: 'removeExtraOut', partId, pairIndex });
 export const setHardwareConfig = (partId, fields) => send({ cmd: 'setHardwareConfig', partId, ...fields });
 export const clearHardware = (partId) => send({ cmd: 'clearHardware', partId });
+export const importHardwarePanel = partId => send({cmd:"importHardwarePanel",partId});
+export const importPanelProfile = partId => send({cmd:"importPanelProfile",partId});
+export const openHardwarePanel = partId => send({cmd:"openHardwarePanel",partId});
 export const sendHardwareProgram = (partId) => send({ cmd: 'sendHardwareProgram', partId });
 
 // -- hardware total recall ----------------------------------------------------------------
