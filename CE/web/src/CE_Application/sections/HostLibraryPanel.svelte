@@ -255,5 +255,5 @@
   .refusal-row .rn { color: var(--host-pending); min-width: 18px; text-align: right; font-variant-numeric: tabular-nums; }
   .refusal-row .rt { color: var(--host-text-soft); }
   .refusal-row .rf { color: var(--host-text-dim); font-style: italic; margin-left: auto; }
-  .refusal-row .rf.worth { color: #7f9d6a; }
+  .refusal-row .rf.worth { color: var(--skin-on, #7f9d6a); }
 </style>

@@ -196,14 +196,17 @@ you are editing.
   lowest and highest key you play; **every key** opens it up again.
 - **Chain → MIDI** — choose a module in the signal strip to edit the notes before the instrument. **MIDI from** chooses where the part's notes
   come from: your keyboard, or the output of another part's MIDI chain (choices that would make a loop
-  are greyed out). **+ Add module…** adds one of: **Arpeggiator**, **Key** (scale and transpose),
-  **Chords**, **Velocity / Expression**, **Note shaping**, **Echo**, **Strum**, **Humanize**, **Chance**,
+  are greyed out). **+ Add module…** adds one of: **Arpeggiator**, **Step Sequencer**, **Key** (scale and transpose),
+  **Chords**, **Velocity / Expression**, **Drum Map**, **Echo**, **Strum**, **Humanize**, **Chance**,
   **Note length**, **Latch**, **MPE Transformer** and **Articulation Manager** — up to eight per part.
   Drag modules by their grip or use **▲▼** to reorder them; **Byp** bypasses one; each has its own
   presets.
-- **Inserts** — the audio effects after the instrument. HoSTage has no built-in effects: **+ Add
-  effect…** lists every VST3 effect you have scanned. Each effect can be reordered, bypassed (**Byp**),
-  opened in its window (**Editor**), its parameters shown (**P**), or removed.
+  Older racks can contain a combined **Note shaping** block. Choose **Split Note shaping into modules** inside that block to edit Velocity, Key and Chords separately. After a split, chord trigger ranges receive the output of Key. Rack history can undo the split.
+
+  On **Articulations**, E1 chooses the entry to edit. The eight drum pads activate entries in the current group of eight on that part. The highlighted entry follows a trigger played from the keyboard as well. Velocity and Expression display the response curve and the last measured input and output. The Latch page shows the notes the module is still holding.
+- **Inserts** — use **+ Add effect…** to add a scanned effect after the instrument. Each effect has an editor, a parameter view, bypass and wet mix. In Pro, assign effects to lanes **A** and **B** for two parallel chains. **Parallel blend** sets how much of each lane reaches the part fader. Existing racks start with their effects in series on A. With an effect on B and A empty, A carries the dry signal.
+
+  To lower one part while another plays, open Inserts on the part that should get quieter. Choose the triggering part under **Duck under** and set **Maximum cut** in dB. For pedal control, **Learn stomp** toggles effect bypass and **Learn expression** controls its wet mix. **Learn throw** beside a return send opens it to unity while a momentary pedal is held and closes it on release.
 - **Routing** — the part's sends to the return buses (once there are returns) and, for instruments
   with several outputs, where each output goes. For a hardware synth this tab holds its settings
   (see [External synths](#external-synths)).
@@ -907,7 +910,7 @@ scan folders, the sound library and its previews, and the logs. The CTRL49's con
 Linux). The id is the product's **Installer identity** from the [Project](#project) utility, so
 renaming a product keeps its rig. A file in the folder, `product.json`, names the product. The
 Product utility shows the folder under **This machine**. Two products on one computer keep
-separate rigs, plugin lists, sound libraries and licences.
+separate rigs, plugin lists, sound libraries and licences. On Windows the standalone product writes its CTRL49 connection report, `ctrl49-trace.log`, in that same product folder.
 
 **The Creator licence** is kept in `creator\` inside CEditor's HoSTage folder, apart from the
 HoSTage tab's own licence.

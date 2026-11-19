@@ -18,5 +18,5 @@ namespace ceditor::ctrl49
         endpoints.setGreenButtonLight = row(24);
     }
     /** Opens the CTRL49 display output and VIP control input on the broker's discovery thread. */
-    std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints();
+    std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints (const juce::File& connectionLog);
 }

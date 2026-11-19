@@ -2655,7 +2655,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         {
             if (fields->hasProperty ("duckSourcePartId") || fields->hasProperty ("duckDepthDb") || fields->hasProperty ("insertBlend"))
             {
-                if (stageLocked || isPlayer())
+                if (stageLocked)
                 {
                     emitError ("Switch to Build to edit insert routing.");
                     return;

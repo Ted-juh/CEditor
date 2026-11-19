@@ -401,19 +401,19 @@
 </div>
 
 <style>
-  .drop-guide { padding:.25rem .5rem; color:#b2e6ff; background:#223746; }
+  .drop-guide { padding:.25rem .5rem; color:var(--skin-text, #b2e6ff); background:var(--skin-raised, #223746); }
   .host-keyboard {
     display: flex;
     align-items: stretch;
     gap: 10px;
     margin: 8px 14px;
     padding: 8px 10px;
-    border: 1px solid #3b4652;
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 6px;
-    background: #171a1d;
+    background: var(--skin-card, #171a1d);
     user-select: none;
   }
-  .host-keyboard.range { border-color: #4a6a7a; }
+  .host-keyboard.range { border-color: var(--skin-primary, #4a6a7a); }
 
   /* Fixed geometry is essential here: note names change width while a range moves. Letting
      that text size this column moved the keyboard under the pointer and made the whole row,
@@ -424,37 +424,37 @@
   }
   .play-controls { display: flex; align-items: center; gap: 7px; }
   .octave-controls { display: flex; flex-direction: column; align-items: center; gap: 2px; justify-content: center; }
-  .octave-label { color: #9aa5b1; font-size: 11px; min-width: 24px; text-align: center; }
+  .octave-label { color: var(--skin-label, #9aa5b1); font-size: 11px; min-width: 24px; text-align: center; }
   .octave-controls button, .mode-back {
-    background: #232a31;
-    border: 1px solid #3b4652;
+    background: var(--skin-raised, #232a31);
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 4px;
-    color: #d6dbe0;
+    color: var(--skin-text, #d6dbe0);
     padding: 0 6px 2px;
     cursor: pointer;
     font: inherit;
     line-height: 1.2;
   }
   .octave-controls button { width: 24px; padding: 0 0 2px; }
-  .octave-controls button:hover, .mode-back:hover { border-color: #5b9bd5; }
-  .octave-controls button:disabled { opacity: 0.38; cursor: default; border-color: #3b4652; }
+  .octave-controls button:hover, .mode-back:hover { border-color: var(--skin-primary, #5b9bd5); }
+  .octave-controls button:disabled { opacity: 0.38; cursor: default; border-color: var(--skin-gridS, #3b4652); }
   .octave-amount {
     display: flex; flex-direction: column; align-items: center; gap: 4px;
-    color: #9aa5b1; font-size: 10px;
+    color: var(--skin-label, #9aa5b1); font-size: 10px;
   }
   .octave-amount select {
     width: 48px;
-    background: #232a31;
-    border: 1px solid #3b4652;
+    background: var(--skin-raised, #232a31);
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 4px;
-    color: #d6dbe0;
+    color: var(--skin-text, #d6dbe0);
     padding: 1px 3px;
     font: inherit;
   }
-  .octave-amount select:hover, .octave-amount select:focus { border-color: #5b9bd5; }
+  .octave-amount select:hover, .octave-amount select:focus { border-color: var(--skin-primary, #5b9bd5); }
   .range-for {
     box-sizing: border-box; width: 100%; max-width: 110px;
-    font-size: 11px; text-align: center; color: #d6dbe0;
+    font-size: 11px; text-align: center; color: var(--skin-text, #d6dbe0);
     border-top: 3px solid var(--part-color, #4a6a7a); padding-top: 3px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
@@ -467,23 +467,23 @@
   .white {
     position: absolute;
     inset: 0;
-    background: #e8eaec;
-    border: 1px solid #10141a;
+    background: var(--skin-keyW, #e8eaec);
+    border: 1px solid var(--skin-bg, #10141a);
     border-radius: 0 0 3px 3px;
     cursor: pointer;
     padding: 0;
     overflow: hidden;
   }
-  .white.down { background: #9fc4e8; }
+  .white.down { background: var(--skin-primary, #9fc4e8); }
   /* The pressed part's keys take its colour — a wash on the whites, a shade on the blacks —
      so where it plays is read off the keyboard itself rather than off a bar beside it. */
-  .white.in-range { background: color-mix(in srgb, var(--part-color) 42%, #e8eaec); }
-  .white.in-range.down { background: color-mix(in srgb, var(--part-color) 70%, #ffffff); }
+  .white.in-range { background: color-mix(in srgb, var(--part-color) 42%, var(--skin-keyW, #e8eaec)); }
+  .white.in-range.down { background: color-mix(in srgb, var(--part-color) 70%, var(--skin-keyW, #ffffff)); }
   .c-label {
     position: absolute;
     left: 0; right: 0; bottom: 2px;
     font-size: 9px;
-    color: #4a525a;
+    color: var(--skin-keyB, #4a525a);
     text-align: center;
     white-space: nowrap;
     pointer-events: none;
@@ -503,16 +503,16 @@
     right: -30%;
     width: 60%;
     height: 58%;
-    background: #14171a;
+    background: var(--skin-keyB, #14171a);
     border: 1px solid #000;
     border-radius: 0 0 2px 2px;
     cursor: pointer;
     z-index: 2;
     padding: 0;
   }
-  .black.down { background: #3d6fa3; }
-  .black.in-range { background: color-mix(in srgb, var(--part-color) 55%, #14171a); }
-  .black.in-range.down { background: color-mix(in srgb, var(--part-color) 85%, #ffffff); }
+  .black.down { background: var(--skin-primary, #3d6fa3); }
+  .black.in-range { background: color-mix(in srgb, var(--part-color) 55%, var(--skin-keyB, #14171a)); }
+  .black.in-range.down { background: color-mix(in srgb, var(--part-color) 85%, var(--skin-keyW, #ffffff)); }
 
   /* The rim shares the keys' width exactly — same flex column, same left edge — which is what
      puts a tab over the key it names. */
@@ -520,7 +520,7 @@
   .range-strip {
     position: absolute;
     top: 2px; bottom: 0;
-    background: color-mix(in srgb, var(--part-color) 75%, #ffffff);
+    background: color-mix(in srgb, var(--part-color) 75%, var(--skin-keyW, #ffffff));
     border-radius: 3px 3px 0 0;
     cursor: grab;
     min-width: 6px;
@@ -536,10 +536,10 @@
   }
   .tab.low { left: -1px; }
   .tab.high { right: -1px; }
-  .tab:hover { background: #ffffff; }
+  .tab:hover { background: var(--skin-keyW, #ffffff); }
 
   .host-keyboard.practice { padding: 0; gap: 0; border: 0; }
-  .practice .piano-key.rig { background: #909da7; }
+  .practice .piano-key.rig { background: var(--skin-foot, #909da7); }
   .practice .piano-key.correct { background: #59c991; }
   .practice .piano-key.wrong { background: #ed6a65; }
 </style>

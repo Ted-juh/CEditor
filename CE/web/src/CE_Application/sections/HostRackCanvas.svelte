@@ -331,8 +331,8 @@
   .canvas { position: relative; min-width: 100%; min-height: 100%; }
   .wires { position: absolute; inset: 0; pointer-events: none; }
   .wires path { fill: none; stroke-width: 1.5px; }
-  .wires path.audio { stroke: #5b9bd5; }
-  .wires path.send { stroke: #6f8a70; stroke-dasharray: 4 3; }
+  .wires path.audio { stroke: var(--skin-primary, #5b9bd5); }
+  .wires path.send { stroke: var(--skin-on, #6f8a70); stroke-dasharray: 4 3; }
 
   .node {
     position: absolute;
@@ -342,10 +342,10 @@
     gap: 3px;
     box-sizing: border-box;
     padding: 6px 9px;
-    border: 1px solid #3b4652;
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 5px;
-    background: #20262c;
-    color: #d6dbe0;
+    background: var(--skin-raised, #20262c);
+    color: var(--skin-text, #d6dbe0);
     font-size: 12px;
     text-align: left;
     overflow: hidden;
@@ -353,46 +353,46 @@
   .reset-layout {
     margin-left: auto;
     padding: 2px 8px;
-    border: 1px solid #3b4652;
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 4px;
-    background: #20262c;
-    color: #a8b4c0;
+    background: var(--skin-raised, #20262c);
+    color: var(--skin-label, #a8b4c0);
     font-family: inherit;
     font-size: 11px;
     cursor: pointer;
   }
-  .reset-layout:hover { border-color: #5b9bd5; color: #d6dbe0; }
+  .reset-layout:hover { border-color: var(--skin-primary, #5b9bd5); color: var(--skin-text, #d6dbe0); }
 
   .node.new-part {
     border-style: dashed;
-    border-color: #4a5a6a;
-    background: rgba(91, 155, 213, 0.05);
-    color: #8fa4b8;
+    border-color: var(--skin-gridS, #4a5a6a);
+    background: color-mix(in srgb, var(--host-accent) 5%, transparent);
+    color: var(--skin-label, #8fa4b8);
     pointer-events: none;   /* the canvas underneath owns the drop, not this hint */
   }
-  .node.new-part.hovered { border-color: #5b9bd5; background: rgba(91, 155, 213, 0.16); color: #d6dbe0; }
+  .node.new-part.hovered { border-color: var(--skin-primary, #5b9bd5); background: color-mix(in srgb, var(--host-accent) 16%, transparent); color: var(--skin-text, #d6dbe0); }
 
   .node[role='button'] { cursor: pointer; font-family: inherit; }
-  .node[role='button']:hover { border-color: #5b9bd5; }
-  .node[role='button']:focus-visible { outline: 2px solid #5b9bd5; outline-offset: 1px; }
-  .node.focused { border-color: #5b9bd5; background: #24313d; }
+  .node[role='button']:hover { border-color: var(--skin-primary, #5b9bd5); }
+  .node[role='button']:focus-visible { outline: 2px solid var(--skin-primary, #5b9bd5); outline-offset: 1px; }
+  .node.focused { border-color: var(--skin-primary, #5b9bd5); background: var(--skin-raised, #24313d); }
   .node[draggable='true'] { cursor: grab; }
   .node.dragging { opacity: 0.4; }
   /* Legal targets say so before you get there; everything else refuses the drop outright, so
      the canvas cannot be drawn into a routing the engine would turn down. */
-  .node.target { border-color: #6f8a70; border-style: dashed; }
-  .node.hovered { border-color: #8fc4a8; border-style: solid; background: #223026; }
+  .node.target { border-color: var(--skin-on, #6f8a70); border-style: dashed; }
+  .node.hovered { border-color: var(--skin-on, #8fc4a8); border-style: solid; background: var(--host-active-surface, #223026); }
   .node.muted { opacity: 0.5; }
   .node.unresolved { border-color: #7a4a4a; }
-  .node.bus { background: #232b21; }
-  .node.return { background: #1f2630; }
-  .node.master { background: #2a2620; }
+  .node.bus { background: var(--host-active-surface, #232b21); }
+  .node.return { background: var(--host-accent-surface, #1f2630); }
+  .node.master { background: var(--host-pending-surface, #2a2620); }
 
   .node-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .node-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .node-meta { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .node-sub {
-    color: #7d8894; font-size: 10px;
+    color: var(--skin-dim, #7d8894); font-size: 10px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .badge {
@@ -400,11 +400,11 @@
     border-radius: 3px;
     padding: 0 4px;
     font-size: 10px;
-    background: #2c3742;
-    color: #9aa5b1;
+    background: var(--skin-raised, #2c3742);
+    color: var(--skin-label, #9aa5b1);
   }
-  .badge.midi { color: #7fb4e0; }
-  .badge.fx { color: #8fc4a8; }
+  .badge.midi { color: var(--skin-primary, #7fb4e0); }
+  .badge.fx { color: var(--skin-on, #8fc4a8); }
 
   /* Bottom-right, over the subtitle: the two lines that matter — the name and the routing
      the wires draw — stay uncovered. Its own ground so the text underneath does not read
@@ -418,7 +418,7 @@
     gap: 1px;
     padding: 1px;
     border-radius: 4px;
-    background: rgba(23, 26, 29, 0.94);
+    background: color-mix(in srgb, var(--host-surface) 94%, transparent);
     opacity: 0;
     pointer-events: none;
     transition: opacity 90ms linear;
@@ -439,11 +439,11 @@
     border: none;
     border-radius: 3px;
     background: none;
-    color: #8b97a3;
+    color: var(--skin-dim, #8b97a3);
     cursor: pointer;
   }
-  .node-actions :global(.node-action):hover:not(:disabled) { background: #2c3742; color: #d6dbe0; }
-  .node-actions :global(.node-action).on { background: #24313d; color: #7fb4e0; }
+  .node-actions :global(.node-action):hover:not(:disabled) { background: var(--skin-raised, #2c3742); color: var(--skin-text, #d6dbe0); }
+  .node-actions :global(.node-action).on { background: var(--skin-raised, #24313d); color: var(--skin-primary, #7fb4e0); }
   .node-actions :global(.node-action.danger):hover:not(:disabled) { background: #3a2626; color: #e4b3b3; }
   .node-actions :global(.node-action):disabled { opacity: 0.3; cursor: default; }
 
@@ -454,12 +454,12 @@
     align-items: center;
     gap: 12px;
     padding: 6px 12px 0;
-    color: #7d8894;
+    color: var(--skin-dim, #7d8894);
     font-size: 10px;
   }
   .canvas-key span { display: inline-flex; align-items: center; gap: 4px; }
-  .swatch { width: 14px; height: 0; border-top: 2px solid #5b9bd5; }
-  .swatch.send { border-top-style: dashed; border-top-color: #6f8a70; }
+  .swatch { width: 14px; height: 0; border-top: 2px solid var(--skin-primary, #5b9bd5); }
+  .swatch.send { border-top-style: dashed; border-top-color: var(--skin-on, #6f8a70); }
   .canvas-note { margin-left: auto; }
   .node-actions :global(.node-action.confirming) { width: auto; min-width: 62px; }
 </style>

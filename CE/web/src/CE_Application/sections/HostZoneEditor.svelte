@@ -149,24 +149,24 @@
   .sum { font: 12px var(--host-font-mono, monospace); color: var(--host-text-dim, #7f8b96); }
   .keys { width: 100%; height: 104px; display: block; user-select: none; touch-action: none; }
   .vel { width: 100%; height: 30px; display: block; touch-action: none; }
-  .white { fill: #b9c0c7; stroke: #0e1216; stroke-width: 1; }
-  .white.in { fill: #e8edf1; }
-  .black { fill: #262c32; stroke: #0e1216; }
-  .black.in { fill: #10151a; }
+  .white { fill: color-mix(in srgb, var(--skin-keyW, #e8edf1) 65%, var(--skin-keyB, #10151a)); stroke: var(--skin-bg, #0e1216); stroke-width: 1; }
+  .white.in { fill: var(--skin-keyW, #e8edf1); }
+  .black { fill: color-mix(in srgb, var(--skin-keyB, #10151a) 82%, var(--skin-keyW, #e8edf1)); stroke: var(--skin-bg, #0e1216); }
+  .black.in { fill: var(--skin-keyB, #10151a); }
   .white.in, .black.in { filter: none; }
-  .c { font: 7px var(--host-font-mono, monospace); fill: #4a535c; pointer-events: none; }
+  .c { font: 7px var(--host-font-mono, monospace); fill: var(--skin-keyB, #4a535c); pointer-events: none; }
   .mine { fill: var(--host-accent, #5b9bd5); }
   .other { fill: var(--host-line-strong, #526170); opacity: .55; }
   .other-name { font: 6px var(--host-font, sans-serif); fill: var(--host-text, #d9e0e6); pointer-events: none; }
   .grip { fill: var(--host-accent-strong, #79b9ee); cursor: ew-resize; }
   .vtrack { fill: var(--host-field, #12171b); stroke: var(--host-line-soft, #2c353e); }
-  .vband { fill: #d7a44e; opacity: .55; }
-  .vgrip { fill: #d7a44e; cursor: ew-resize; }
+  .vband { fill: var(--skin-warn, #d7a44e); opacity: .55; }
+  .vgrip { fill: var(--skin-warn, #d7a44e); cursor: ew-resize; }
   .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
   .mf { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
   .lbl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--host-text-dim, #7f8b96); }
   .pill { font: 500 12px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be); cursor: pointer;
           background: var(--host-surface-raised, #20272e); border: 1px solid var(--host-line, #3b4652); border-radius: 12px; padding: 3px 10px; }
   .pill:disabled { opacity: .45; cursor: default; }
-  .pill.armed { color: #d9a13c; border-color: #d9a13c; }
+  .pill.armed { color: var(--skin-warn, #d9a13c); border-color: var(--skin-warn, #d9a13c); }
 </style>

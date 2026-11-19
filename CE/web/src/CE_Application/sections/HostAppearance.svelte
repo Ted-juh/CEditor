@@ -21,8 +21,8 @@
 <style>
   section { display:grid; gap:1rem; }
   fieldset { border:1px solid var(--host-line); padding:.5rem; }
-  button { margin:.2rem; background:var(--swatch,var(--host-field)); color:var(--ink,var(--host-text)); }
-  button[aria-pressed=true] { outline:2px solid var(--host-accent); }
+  :global(.host-workspace.host-workspace) fieldset button[aria-label] { margin:.2rem; background:var(--swatch,var(--host-field)); color:var(--ink,var(--host-text)); }
+  fieldset button[aria-pressed=true] { outline:2px solid var(--host-accent); }
   i { display:inline-grid; place-items:center; min-width:1rem; margin-right:.4rem; background:var(--chip); color:var(--focus); font-style:normal; }
   p { color:var(--host-pending); margin:.35rem; }
 </style>

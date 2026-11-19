@@ -23,8 +23,9 @@ export function skinStyle(index, stage = false) {
     bg:p.bg, 'bg-deep':p.bg, surface:p.card, 'surface-raised':p.raised, 'surface-hover':p.gridS, field:p.bg,
     line:p.gridS, 'line-soft':p.grid, 'line-strong':p.label, text:p.text,
     'text-soft':p.label,'text-dim':p.dim,'text-faint':p.foot, accent:p.primary,
-    'accent-strong':p.on,'accent-surface':p.raised,active:p.on,'active-surface':p.card,
-    pending:p.warn,'pending-surface':p.raised,'radius-control':p.radius+'px','radius-panel':p.radius+'px'
+    'accent-strong':p.primary,'accent-surface':`color-mix(in srgb, ${p.primary} 17%, ${p.card})`,
+    active:p.on,'active-surface':`color-mix(in srgb, ${p.on} 14%, ${p.card})`,
+    pending:p.warn,'pending-surface':`color-mix(in srgb, ${p.warn} 14%, ${p.card})`,'radius-control':p.radius+'px','radius-panel':p.radius+'px'
   };
   const live = {
     bg:p.bg,panel:p.card,raised:p.raised,field:p.bg,line:p.gridS,'line-soft':p.grid,

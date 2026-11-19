@@ -147,6 +147,7 @@ HostRuntimeShell::HostRuntimeShell()
     // knows which it is, never another product's (HostageManifest.h). Its catalogue, scan paths
     // and session live and die with the product.
     configureForThisProgram (options);
+    const auto connectionLog = options.dataDirectory.getChildFile ("ctrl49-trace.log");
     const auto keyboardViewFile = options.dataDirectory.getChildFile ("keyboard-view.json");
     options.confirmRackChangesOnClose = true;
     options.askCueNetwork = [this] (const juce::String& question, std::function<void (bool)> answer)
@@ -288,7 +289,7 @@ HostRuntimeShell::HostRuntimeShell()
     {
         namespace surface = ceditor::ctrl49;
         surface::Ctrl49SurfaceBroker::Options surfaceOptions;
-        surfaceOptions.discover = &surface::discoverCtrl49Endpoints;
+        surfaceOptions.discover = [connectionLog] { return surface::discoverCtrl49Endpoints (connectionLog); };
         surfaceOptions.emit = [safe = juce::Component::SafePointer<HostRuntimeShell> (this)]
                               (const juce::String& eventName, const juce::var& payload)
         {

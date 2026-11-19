@@ -1293,11 +1293,22 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
             moveParameter (c.param.id, c.value);
             pump (kRestoreMs);
 
+            const auto restored = capture();
+            const auto valid = [W,H] (const scan::Image& image)
+            { return image.width == W && image.height == H && !scan::isBlank (image); };
+            if (!valid (restored) || !std::all_of (shots.begin(), shots.end(), valid))
+            {
+                c.why = "editor capture incomplete";
+                continue;
+            }
             scan::Mask changed ((size_t) W * (size_t) H, 0);
             for (size_t a = 0; a < shots.size(); ++a)
                 for (size_t b = a + 1; b < shots.size(); ++b)
                     scan::addInto (changed, scan::changedMask (shots[a], shots[b]));
-            const auto outcome = scan::classifyDiff (scan::without (changed, noise), W, H);
+            // A redraw that persists after restoring the parameter may be a tab change or a
+            // shared value readout. Only pixels that returned to baseline can locate the control.
+            const auto persisted = scan::changedMask (shots.front(), restored);
+            const auto outcome = scan::classifyDiff (scan::without (scan::without (std::move (changed), noise), persisted), W, H);
             if (outcome.result == scan::DiffResult::placed)
             {
                 c.box = outcome.box;
@@ -1315,6 +1326,38 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
         }
         say ("  Watching: " + std::to_string (placed) + " more placed");
     }
+
+    // A visible module and one on a hidden tab can repaint the same knob. A finder hit
+    // names the control directly. Two observations based only on changing pixels cannot.
+    std::vector<size_t> located;
+    std::set<size_t> ambiguous;
+    for (size_t i = 0; i < r.controls.size(); ++i)
+    {
+        const auto& current = r.controls[i];
+        if (!current.box) continue;
+        for (auto j : located)
+        {
+            const auto& other = r.controls[j];
+            if (current.how != "diff" && other.how != "diff") continue;
+            const auto& a = *current.box;
+            const auto& b = *other.box;
+            const int w = std::max (0, std::min (a.right(), b.right()) - std::max (a.x, b.x));
+            const int h = std::max (0, std::min (a.bottom(), b.bottom()) - std::max (a.y, b.y));
+            const auto overlap = static_cast<long long> (w) * h;
+            if (overlap * 5 < (a.area() + b.area() - overlap) * 4) continue;
+            if (current.how == "diff") ambiguous.insert (i);
+            if (other.how == "diff") ambiguous.insert (j);
+        }
+        located.push_back (i);
+    }
+    for (auto index : ambiguous)
+    {
+        auto& control = r.controls[index];
+        control.box.reset();
+        control.how = "none";
+        control.why = "multiple parameters repaint the same control";
+    }
+    if (!ambiguous.empty()) say ("  Omitted " + std::to_string (ambiguous.size()) + " ambiguous control placements");
 
     // 3 and 4: overlays and pages.
     std::vector<std::optional<scan::Box>> boxes;

@@ -16,11 +16,8 @@
 // here can return an empty image, and an empty image means the caller keeps the generated
 // tile. Nothing is cached on a maybe.
 //
-// PLATFORM HONESTY. capture() has a Windows body (PrintWindow over the embedded window, with
-// a GDI blit as the second attempt) and a portable body (createComponentSnapshot) used
-// everywhere else. The Windows body cannot be compiled or run off Windows, so it is the one
-// part of this file that a Linux build does not check. Everything the Windows body relies on
-// afterwards — the blank test, the downscale, the encode — is portable and tested.
+// Native captures use the embedded HWND on Windows and the worker's X11 drawable on Linux.
+// JUCE-drawn editors can provide their own component snapshot on either platform.
 
 namespace ceditor::host::editorSnapshot
 {

@@ -164,7 +164,7 @@
   let audition = $derived($hostState.rack.presetAudition);
   let soundBrowser = $state(null);
   let hostMode = $state('build');
-  let routingEditDisabled = $derived($hostState.stageLocked || $hostState.player || $hostState.licence.edition !== 'pro');
+  let routingEditDisabled = $derived($hostState.stageLocked || $hostState.licence.edition !== 'pro');
   let observePluginFolders = $derived(hostMode === 'build' && !$hostState.stageLocked);
   $effect(() => {
     if (!observePluginFolders || !isJuceAvailable()) return;
@@ -2243,9 +2243,9 @@
                     {Math.round(effect.mix * 100)}%
                   </label>
                   {#if ownerPart}
-                    <button type="button" disabled={routingEditDisabled} title="Press a momentary footswitch to learn insert bypass"
+                    <button type="button" disabled={routingEditDisabled || $hostState.player} title="Press a momentary footswitch to learn insert bypass"
                       onclick={() => quickLearnParameter(chainId,'@bypass:'+effect.effectId,'stomp')}>Learn stomp</button>
-                    <button type="button" disabled={routingEditDisabled} title="Move an expression pedal to learn dry/wet"
+                    <button type="button" disabled={routingEditDisabled || $hostState.player} title="Move an expression pedal to learn dry/wet"
                       onclick={() => quickLearnParameter(chainId,'@wet:'+effect.effectId)}>Learn expression</button>
                     <label>Lane
                       <select disabled={routingEditDisabled} value={effect.laneB ? 'B' : 'A'} aria-label={`Insert lane for ${effect.pluginName}`}
@@ -2392,7 +2392,7 @@
                 value={focusedPart.sends.find(send => send.returnId === ret.returnId)?.level ?? 0}
                 oninput={e => setSendLevel(focusedPart.partId,ret.returnId,Number(e.currentTarget.value))} /></label>
               </ModulationTarget>
-              <button type="button" disabled={routingEditDisabled} title="Learn a momentary pad or pedal. Hold for a unity send and release to close the send."
+              <button type="button" disabled={routingEditDisabled || $hostState.player} title="Learn a momentary pad or pedal. Hold for a unity send and release to close the send."
                 onclick={() => quickLearnParameter(focusedPart.partId,'@send:'+ret.returnId,'throw')}>Learn throw</button>
             {/each}
           {/if}

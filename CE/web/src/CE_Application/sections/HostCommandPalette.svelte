@@ -61,11 +61,11 @@
   <footer>{part ? 'Part · ' + (part.name || part.pluginName || 'Empty') : 'Rack'}</footer>
 </dialog>
 <style>
-  dialog { width:min(34rem, 90vw); background:#181f26; color:#eef2f5; border:1px solid #465868; padding:.75rem; border-radius:6px; }
+  dialog { width:min(34rem, 90vw); background:var(--skin-card, #181f26); color:var(--skin-text, #eef2f5); border:1px solid var(--skin-gridS, #465868); padding:.75rem; border-radius:6px; }
   dialog::backdrop { background:#0008; }
-  input { box-sizing:border-box; width:100%; padding:.65rem; background:#11171c; color:inherit; border:1px solid #607582; }
+  input { box-sizing:border-box; width:100%; padding:.65rem; background:var(--skin-bg, #11171c); color:inherit; border:1px solid var(--skin-gridS, #607582); }
   [role=listbox] { max-height:42vh; overflow:auto; margin:.5rem 0; }
   button { display:flex; justify-content:space-between; align-items:center; gap:1rem; width:100%; color:inherit; background:transparent; border:0; padding:.45rem .6rem; text-align:left; }
-  button[aria-selected=true], button:hover { background:#25465a; }
-  small, footer { color:#b5c6d2; }
+  button[aria-selected=true], button:hover { background:var(--host-accent-surface, #25465a); }
+  small, footer { color:var(--skin-label, #b5c6d2); }
 </style>

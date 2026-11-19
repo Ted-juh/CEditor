@@ -89,7 +89,7 @@ namespace
     };
 }
 
-std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints()
+std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints (const juce::File&)
 {
     snd_seq_t* handle = nullptr;
     if (snd_seq_open (&handle, "default", SND_SEQ_OPEN_DUPLEX, SND_SEQ_NONBLOCK) < 0)

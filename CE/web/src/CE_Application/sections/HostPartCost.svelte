@@ -10,5 +10,5 @@
 </span>
 <style>
   span { white-space:nowrap; font-variant-numeric:tabular-nums; }
-  .high { color:#f2b459; }
+  .high { color:var(--skin-warn, #f2b459); }
 </style>

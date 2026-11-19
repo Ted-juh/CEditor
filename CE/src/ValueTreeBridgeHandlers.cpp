@@ -1946,7 +1946,12 @@ void ValueTreeBridge::ensureInstrumentHost()
     {
         namespace surface = ceditor::ctrl49;
         surface::Ctrl49SurfaceBroker::Options surfaceOptions;
-        surfaceOptions.discover = &surface::discoverCtrl49Endpoints;
+        surfaceOptions.discover = []
+        {
+            const auto log = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                                 .getChildFile ("CEditor").getChildFile ("ctrl49-trace.log");
+            return surface::discoverCtrl49Endpoints (log);
+        };
         // Same marshal-and-guard as the service's emit above, same documented raw `this`.
         surfaceOptions.emit = [this] (const juce::String& eventName, const juce::var& payload)
         {
