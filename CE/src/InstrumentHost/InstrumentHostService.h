@@ -1694,7 +1694,7 @@ private:
     void applyAutomationValue (const juce::String& targetId, const juce::String& parameterId,
                                float value);
     // -- whole-performance capture and deterministic replay -----------------------------
-    void startPerformanceRecording (const juce::String& name);
+    void startPerformanceRecording (const juce::String& name, bool rehearsal);
     void finishPerformanceRecording();
     void cancelPerformanceRecording();
     void drainPerformanceRecordingMidi();
@@ -2145,6 +2145,7 @@ private:
     bool arrangementPlaying = false;
     int arrangementCurrentIndex = -1;
     int arrangementQueuedIndex = -1;
+    juce::String rehearsalLoopId;
     double arrangementItemStartPpq = 0.0;
     double arrangementStopAtPpq = -1.0;
     juce::String captureClipId, captureLaneId;

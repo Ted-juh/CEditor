@@ -1054,6 +1054,7 @@ juce::var Performance::toVar() const
         auto* t = new juce::DynamicObject();
         t->setProperty ("takeId", take.takeId);
         t->setProperty ("name", take.name);
+        t->setProperty("rehearsal",take.rehearsal);
         t->setProperty ("createdAt", take.createdAt);
         t->setProperty ("sampleRate", take.sampleRate);
         t->setProperty ("durationSamples", take.durationSamples);
@@ -2031,6 +2032,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             if (take.takeId.isEmpty() || seenTakeIds.contains (take.takeId))
                 return false;
             seenTakeIds.add (take.takeId);
+            take.rehearsal=(bool)t.getProperty("rehearsal",false);
             take.name = t.getProperty ("name", "Performance take").toString().trim().substring (0, 80);
             take.createdAt = t.getProperty ("createdAt", {}).toString().substring (0, 80);
             take.sampleRate = juce::jlimit (8000.0, 768000.0,

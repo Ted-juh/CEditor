@@ -617,6 +617,7 @@ struct PerformanceTakeAction
     action list holds everything Hostage itself changed while the take ran. */
 struct PerformanceTake
 {
+    bool rehearsal = false;
     juce::String takeId;
     juce::String name;
     juce::String createdAt;

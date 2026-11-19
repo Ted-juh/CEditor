@@ -923,6 +923,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (macroLearning) finishMacroLearn(false, {});
             rangeCapture = {};
             sequenceCapturing = false;
+            if(rehearsalLoopId.isNotEmpty()) stopArrangementPlayback(true);
             stageLocked = true;
             pendingSongRigs.clear();
             stageUnlockStartedMs = 0.0;
@@ -1127,7 +1128,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "startPerformanceRecording")
     {
-        startPerformanceRecording (payload.getProperty ("name", {}).toString());
+        startPerformanceRecording (payload.getProperty ("name", {}).toString(),(bool)payload.getProperty("rehearsal",false));
         return;
     }
     if (cmd == "finishPerformanceRecording")
@@ -7272,6 +7273,39 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
         savePerformance();
         emitState();
+        return;
+    }
+
+    if(cmd=="setRehearsalLoop")
+    {
+        const auto id=payload["itemId"].toString();
+        if(id.isEmpty())
+        {
+            if(rehearsalLoopId.isNotEmpty()) stopArrangementPlayback(true);
+        }
+        else
+        {
+            const auto& items=playingArrangement().items;
+            int index=0;
+            while(index<items.size() && items.getReference(index).itemId!=id) ++index;
+            if(index==items.size() || !startArrangementPlayback(index)){emitError("Select a playable section of the current song.");return;}
+            rehearsalLoopId=id;
+        }
+        emitState();
+        return;
+    }
+    if(cmd=="setRehearsalNote")
+    {
+        if(auto* arrangement=arrangementFor(payload["songId"].toString()))
+            for(auto& item:arrangement->items)
+                if(item.itemId==payload["itemId"].toString())
+                {
+                    item.rehearsalNote=payload["note"].toString().substring(0,16000);
+                    savePerformance();
+                    emitState();
+                    return;
+                }
+        emitError("The rehearsal section is no longer in this song.");
         return;
     }
 
@@ -20413,7 +20447,7 @@ std::vector<perf::MidiCaptureJournal::Event> InstrumentHostService::decodePerfor
     return events;
 }
 
-void InstrumentHostService::startPerformanceRecording (const juce::String& requestedName)
+void InstrumentHostService::startPerformanceRecording (const juce::String& requestedName,bool rehearsal)
 {
     if (performanceRecording)
     {
@@ -20432,6 +20466,7 @@ void InstrumentHostService::startPerformanceRecording (const juce::String& reque
 
     auto& engine = rack.getEngine();
     performanceRecordingTake = {};
+    performanceRecordingTake.rehearsal=rehearsal;
     performanceRecordingTake.takeId = juce::Uuid().toDashedString();
     performanceRecordingTake.name = requestedName.trim().substring (0, 80);
     if (performanceRecordingTake.name.isEmpty())
@@ -21157,6 +21192,7 @@ bool InstrumentHostService::startArrangementPlayback (int index)
 
 void InstrumentHostService::stopArrangementPlayback (bool stopClips)
 {
+    rehearsalLoopId.clear();
     if (stopClips)
         rack.getEngine().stopAllClips (perf::Quantize::immediate);
 
@@ -21218,7 +21254,7 @@ void InstrumentHostService::tickArrangement()
     if (position + 0.5 < endPpq)
         return;
 
-    auto nextIndex = arrangementCurrentIndex + 1;
+    auto nextIndex = current.itemId==rehearsalLoopId ? arrangementCurrentIndex : arrangementCurrentIndex+1;
     if (nextIndex >= arrangement.items.size())
     {
         if (arrangement.loop && ! arrangement.items.isEmpty())
@@ -27039,7 +27075,8 @@ juce::var InstrumentHostService::performancePayload() const
             sv->setProperty ("missing",   sectionScene == nullptr);
             sv->setProperty ("bars",      section.bars);
             sv->setProperty ("commandSteps", section.commandSteps);
-        sv->setProperty ("chart",     section.chart);
+            sv->setProperty ("chart",section.chart);
+            sv->setProperty ("rehearsalNote",section.rehearsalNote);
             sections.add (juce::var (sv));
         }
         i->setProperty ("sections",     sections);
@@ -27087,6 +27124,7 @@ juce::var InstrumentHostService::performancePayload() const
         i->setProperty ("bars",      item.bars);
         i->setProperty ("commandSteps", item.commandSteps);
         i->setProperty ("chart",     item.chart);
+        i->setProperty ("rehearsalNote", item.rehearsalNote);
         arrangementItems.add (juce::var (i));
     }
 
@@ -27100,6 +27138,7 @@ juce::var InstrumentHostService::performancePayload() const
                                                     : juce::String());
     arrangementObj->setProperty ("playing",      arrangementPlaying);
     arrangementObj->setProperty ("currentIndex", arrangementCurrentIndex);
+    arrangementObj->setProperty("rehearsalLoopId",rehearsalLoopId);
     arrangementObj->setProperty ("queuedIndex",  arrangementQueuedIndex);
     arrangementObj->setProperty ("ending",       arrangementStopAtPpq >= 0.0);
     auto arrangementProgress = 0.0;
@@ -27182,6 +27221,7 @@ juce::var InstrumentHostService::performancePayload() const
         auto* t = new juce::DynamicObject();
         t->setProperty ("takeId", take.takeId);
         t->setProperty ("name", take.name);
+        t->setProperty("rehearsal",take.rehearsal);
         t->setProperty ("createdAt", take.createdAt);
         t->setProperty ("durationSeconds", take.sampleRate > 0.0
             ? (double) take.durationSamples / take.sampleRate : 0.0);

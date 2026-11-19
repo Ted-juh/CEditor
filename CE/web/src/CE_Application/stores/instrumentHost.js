@@ -4015,7 +4015,7 @@ export function normalizeResponseProfile(profile) {
 
 const normalizeSection = (i) => ({
   commandSteps: Array.isArray(i?.commandSteps) ? i.commandSteps : [],
-  chart: String(i?.chart ?? ''),
+  chart: String(i?.chart ?? ''), rehearsalNote:String(i?.rehearsalNote ?? ''),
   itemId: String(i?.itemId ?? ''),
   name: String(i?.name ?? ''),
   sceneId: String(i?.sceneId ?? ''),
@@ -4219,6 +4219,7 @@ export function normalizePerformance(payload) {
     },
     arrangement: {
       // What plays: the current song's sections (songId), or the show-wide list ('').
+      rehearsalLoopId:String(arrangement.rehearsalLoopId ?? ''),
       items: (Array.isArray(arrangement.items) ? arrangement.items : []).map(normalizeSection),
       songId: String(arrangement.songId ?? ''),
       loop: arrangement.loop === true,
@@ -4264,7 +4265,7 @@ export function normalizePerformance(payload) {
       lastClipId: String(gestures.lastClipId ?? ''),
     },
     performanceTakes: (Array.isArray(p.performanceTakes) ? p.performanceTakes : []).map((take) => ({
-      takeId: String(take?.takeId ?? ''),
+      rehearsal:take?.rehearsal===true, takeId: String(take?.takeId ?? ''),
       name: String(take?.name ?? ''),
       createdAt: String(take?.createdAt ?? ''),
       durationSeconds: Math.max(0, Number(take?.durationSeconds ?? 0)),
@@ -11109,6 +11110,9 @@ export const startGestureRecording = (clipId = '', mode = 'overdub') =>
 export const finishGestureRecording = () => send({ cmd: 'finishGestureRecording' });
 export const cancelGestureRecording = () => send({ cmd: 'cancelGestureRecording' });
 export const clearGestureLanes = (clipId) => send({ cmd: 'clearGestureLanes', clipId });
+export const startRehearsalRun = name => send({cmd:'startPerformanceRecording',name,rehearsal:true});
+export const setRehearsalNote = (songId,itemId,note) => send({cmd:'setRehearsalNote',songId,itemId,note});
+export const setRehearsalLoop = itemId => send({cmd:'setRehearsalLoop',itemId});
 export const startPerformanceRecording = (name = '') =>
   send(name ? { cmd: 'startPerformanceRecording', name } : { cmd: 'startPerformanceRecording' });
 export const finishPerformanceRecording = () => send({ cmd: 'finishPerformanceRecording' });

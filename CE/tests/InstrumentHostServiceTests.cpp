@@ -13746,6 +13746,19 @@ void testPerformanceSystem()
                "the active section carries its aligned chart after reordering two sections of the same scene");
         h.cmd ("stopArrangement");
 
+        h.cmd ("setRehearsalNote", { { "songId", songId }, { "itemId", secondArrangementId },
+                                     { "note", "Wait for the drummer" } });
+        h.cmd ("setRehearsalLoop", { { "itemId", secondArrangementId } });
+        arrangement = h.emits.lastState()->getProperty ("performance", {}).getProperty ("arrangement", {});
+        check (arrangement["rehearsalLoopId"].toString() == secondArrangementId
+                   && arrangement["items"][0]["rehearsalNote"].toString() == "Wait for the drummer"
+                   && arrangement["items"][0]["chart"].toString() == "Am    F\nHold on",
+               "rehearsal loops the chosen section and keeps its private note separate from the chart");
+        h.cmd ("setRehearsalLoop", { { "itemId", "" } });
+        arrangement = h.emits.lastState()->getProperty ("performance", {}).getProperty ("arrangement", {});
+        check (arrangement["rehearsalLoopId"].toString().isEmpty() && ! (bool) arrangement["playing"],
+               "releasing the rehearsal loop parks the arrangement");
+
         // Going to a song while the transport runs plays its sections from the top.
         h.cmd ("transportPlay");
         buffer.clear(); h.service->getGraph().processBlock (buffer, midi);

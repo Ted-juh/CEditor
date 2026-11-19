@@ -1,5 +1,5 @@
 <script>
-  import {takeOverBandRig,setBandFollow,setTabletRemote,hardwareOffer,readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
+  import {setRehearsalLoop,takeOverBandRig,setBandFollow,setTabletRemote,hardwareOffer,readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
   let bandLink=$state("");
   import {setTalkbackInput} from '../stores/instrumentHost.js';
   import PluginSwapReview from "./PluginSwapReview.svelte";
@@ -127,6 +127,7 @@
   import LicencePanel from './LicencePanel.svelte';
   import HostKeyboard from './HostKeyboard.svelte';
   import StageView from './StageView.svelte';
+  import RehearsePanel from './RehearsePanel.svelte';
   import { hardwareKeyboardNotes, hostMeters } from '../stores/hostMeters.js';
   import { evenLevel } from '../utils/rackLevel.js';
   import { rackNoteStatus } from '../utils/rackNote.js';
@@ -854,8 +855,10 @@
               onpointerdown={beginBuildHold} onpointerup={cancelBuildHold}
               onpointerleave={cancelBuildHold} onpointercancel={cancelBuildHold}
               onkeydown={beginBuildHold} onkeyup={cancelBuildHold}
-              onclick={() => { if (hostMode !== 'stage') hostMode = 'build'; }}
+              onclick={() => { if (hostMode === 'rehearse') setRehearsalLoop(''); if (hostMode !== 'stage') hostMode = 'build'; }}
               data-testid="host-mode-build">{buildHold ? 'Hold…' : 'Build'}</button>
+      <button type="button" class="mode-button" class:on={hostMode==='rehearse'} disabled={hostMode==='stage'}
+              onclick={()=>hostMode='rehearse'}>Rehearse</button>
       <button type="button" class="mode-button" class:on={hostMode === 'stage'}
               onclick={enterStage} data-testid="host-mode-stage">Stage</button>
     </div>
@@ -939,7 +942,7 @@
           {/if}
         </div>
       </div>
-    {:else}
+    {:else if hostMode==='stage'}
       <div class="stage-header-actions">
         <span class="stage-header-hint">
           {$hostState.stageLocked ? 'Stage Lock active · hold Build to edit' : 'Engaging Stage Lock…'}
@@ -950,6 +953,8 @@
 
   {#if hostMode === 'stage'}
     <StageView skin={stageSkin < 0 ? programSkin : stageSkin} />
+  {:else if hostMode==='rehearse'}
+    <RehearsePanel />
   {:else}
   {#each $hostState.discoveredHardware ?? [] as synth (synth.output)}
     <aside class="folder-notice" aria-label="Connected hardware">

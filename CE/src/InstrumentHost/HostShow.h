@@ -155,11 +155,11 @@ inline void remapRecordIds (Performance& performance, const std::map<juce::Strin
 /** Stage notes and section charts travel in a factory product only when the owner includes them. */
 inline void stripStageNotes (Performance& performance)
 {
-    for (auto& section : performance.arrangement.items) section.chart.clear();
+    for (auto& section : performance.arrangement.items) { section.chart.clear(); section.rehearsalNote.clear(); }
     for (auto& song : performance.setlist.items)
     {
         song.notes.clear();
-        for (auto& section : song.sections.items) section.chart.clear();
+        for (auto& section : song.sections.items) { section.chart.clear(); section.rehearsalNote.clear(); }
     }
 }
 
