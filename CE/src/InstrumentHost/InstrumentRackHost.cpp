@@ -910,6 +910,18 @@ void InstrumentRackHost::selectArticulation (const juce::String& part, const juc
         lp->filter->getArticulations().requestSelection (perf::ArticulationManagerEngine::identityOf (slot, entry));
 }
 
+perf::MidiModuleTrace::Snapshot InstrumentRackHost::moduleTrace (const juce::String& part, const juce::String& slot) const
+{
+    const auto* lp = findLive (part);
+    return lp ? lp->filter->getMidiInserts().trace (slot, lp->filter->getSampleRate()) : perf::MidiModuleTrace::Snapshot {};
+}
+
+int InstrumentRackHost::lastModuleResponse (const juce::String& part, const juce::String& slot, bool expression) const
+{
+    const auto* lp = findLive (part);
+    return lp ? lp->filter->getMidiInserts().lastResponse (slot, expression) : -1;
+}
+
 bool InstrumentRackHost::isArticulationSelected (const juce::String& part, const juce::String& slot,
                                                 const juce::String& entry) const
 {

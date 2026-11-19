@@ -1789,6 +1789,7 @@ function set_eq(args)
     page_kind = 12
 end
 
+local response_plot, module_trace = nil, nil
 function set_module(args)
     set_labels(args)
     page_kind=20
@@ -1800,19 +1801,95 @@ function set_module(args)
         module_pads[#module_pads+1]={name=name,on=get_byte(args,j)%2==1,hint=get_byte(args,j)>=2}
         i=j+1
     end
+    response_plot,module_trace=nil,nil
+    if (title=="VELOCITY" or title=="EXPRESSION") and i+36<=#args then
+        response_plot={}
+        for n=1,36 do response_plot[n]=get_byte(args,i+n-1) end
+    elseif i+3<=#args and get_byte(args,i)==84 then
+        module_trace={{},{}}
+        i=i+1
+        for lane=1,2 do
+            local count=get_byte(args,i)
+            i=i+1
+            for n=1,count do
+                if i+5>#args then break end
+                module_trace[lane][n]={get_byte(args,i),get_byte(args,i+1),get_byte(args,i+2),get_byte(args,i+3),get_byte(args,i+4)}
+                i=i+5
+            end
+        end
+        module_trace.keys={}
+        if title=="KEY" then
+            for pc=0,11 do module_trace.keys[pc]=i+pc<#args and get_byte(args,i+pc)==1 end
+        elseif title=="LATCH" then
+            while i<#args do module_trace.keys[get_byte(args,i)]=true; i=i+1 end
+        end
+    end
+end
+
+local function draw_module_keyboard(trace,latch)
+    local incoming,outgoing=trace[1][#trace[1]],trace[2][#trace[2]]
+    local lo,hi=128,-1
+    for n=0,127 do
+        if (latch and trace.keys[n]) or (not latch and ((incoming and incoming[3]==n) or (outgoing and outgoing[3]==n))) then
+            lo=math.min(lo,n); hi=math.max(hi,n)
+        end
+    end
+    local first=lo==128 and 48 or 12*math.floor(lo/12)
+    local last=math.min(127,math.max(first+23,hi))
+    local whites=0
+    for n=first,last do if not is_black(n%12) then whites=whites+1 end end
+    local width=math.floor(462/whites)
+    for pass=0,1 do
+        local w=0
+        for n=first,last do
+            local black=is_black(n%12)
+            if black==(pass==1) then
+                local x=8+w*width-(black and math.floor(width/3) or 0)
+                local c=black and role(16,BLACK) or role(15,WHITE)
+                if latch and trace.keys[n] then c=ORANGE end
+                if not latch and incoming and incoming[3]==n then c=ORANGE end
+                if not latch and outgoing and outgoing[3]==n then c=READY end
+                local span=math.max(1,black and math.floor(width*2/3) or width-1)
+                draw_rect(x,145,span,black and 23 or 39,c)
+                if not latch and trace.keys[n%12] then draw_rect(x,black and 165 or 181,span,3,role(12,ORANGE)) end
+            end
+            if not black then w=w+1 end
+        end
+    end
+    local label=latch and "Held notes" or "Scale"
+    if not latch and incoming then label=label.."   In "..note_name(incoming[3]) end
+    if not latch and outgoing then label=label.."   Last out "..note_name(outgoing[3]) end
+    say(SMALL,label,WHITE,8,122,462,21)
+end
+
+local function draw_expression_channels(trace)
+    for lane=1,2 do
+        local values={}
+        for _,e in ipairs(trace[lane]) do values[e[5]]=e[3] end
+        local y=123+(lane-1)*32
+        say(SMALL,lane==1 and "IN" or "OUT",GREY,7,y+4,36,20)
+        for ch=1,16 do
+            local x=46+(ch-1)*27
+            local value=values[ch]
+            draw_rect(x,y+3,24,25,ROW)
+            if value then draw_rect(x,y+26-math.floor(value*22/127),24,2+math.floor(value*22/127),lane==1 and GREY or ORANGE) end
+            say(SMALL,tostring(ch),WHITE,x,y+4,24,21)
+        end
+    end
 end
 
 function draw_midi_module()
     title_bar(title,"")
+    local compact=response_plot or module_trace
     for n=1,8 do
         local label=labels[n]
         local split=label:find("|",1,true)
         if split then
             local x=6+((n-1)%4)*118
-            local y=n<5 and 32 or 101
-            panel(x,y,113,64,ROW)
-            say(SMALL,label:sub(1,split-1),GREY,x+3,y+4,108,18)
-            say(VALM,label:sub(split+1),WHITE,x+3,y+27,108,29)
+            local y=n<5 and 32 or (compact and 78 or 101)
+            panel(x,y,113,compact and 43 or 64,ROW)
+            say(SMALL,label:sub(1,split-1),GREY,x+3,y+2,108,18)
+            say(VALM,label:sub(split+1),WHITE,x+3,y+(compact and 17 or 27),108,compact and 24 or 29)
         end
         local pad=module_pads[n]
         if pad and pad.name~="" then
@@ -1822,6 +1899,42 @@ function draw_midi_module()
                 for dash=0,6 do draw_rect(x+2+dash*8,190,4,2,ORANGE);draw_rect(x+2+dash*8,229,4,2,ORANGE) end
             end
             say(SMALL,pad.name,pad.on and role(17,BLACK) or WHITE,x+1,200,54,20)
+        end
+    end
+    if module_trace and (title=="KEY" or title=="LATCH") then
+        draw_module_keyboard(module_trace,title=="LATCH")
+    elseif module_trace and title=="MPE" then
+        draw_expression_channels(module_trace)
+    elseif module_trace then
+        local low,high=127,0
+        for lane=1,2 do
+            for _,e in ipairs(module_trace[lane]) do low=math.min(low,e[3]); high=math.max(high,e[3]) end
+        end
+        if title=="MPE" then low,high=0,127 end
+        if high<=low then low,high=low-1,low+1 end
+        for lane=1,2 do
+            local y=124+(lane-1)*31
+            panel(6,y,468,29,ROW)
+            say(SMALL,lane==1 and "IN" or "OUT",GREY,10,y+3,36,22)
+            for _,e in ipairs(module_trace[lane]) do
+                local x=51+math.floor(e[1]*3.25)
+                local row=y+22-math.floor((e[3]-low)*17/(high-low))
+                draw_rect(x,row,math.max(3,math.floor((e[2]-e[1])*3.25)),2+math.floor(e[4]/43),lane==1 and GREY or ORANGE)
+            end
+        end
+    elseif response_plot then
+        panel(6,124,468,62,ROW)
+        for n=1,32 do
+            local y=179-math.floor(response_plot[n]*50/127)
+            local next_y=179-math.floor(response_plot[n+1]*50/127)
+            draw_rect(12+(n-1)*10,y,10,2,ORANGE)
+            draw_rect(21+(n-1)*10,math.min(y,next_y),2,math.abs(y-next_y)+2,ORANGE)
+        end
+        if response_plot[34]==1 then
+            local input,output=response_plot[35],response_plot[36]
+            outline(10+math.floor(input*320/127),176-math.floor(output*50/127),7,7,WHITE)
+            say(SMALL,"IN  "..input,WHITE,344,130,120,22)
+            say(SMALL,"OUT  "..output,WHITE,344,153,120,22)
         end
     end
     say(SMALL,"DIAL: MODULE    LEFT/RIGHT: PAGE",GREY,8,250,464,18)

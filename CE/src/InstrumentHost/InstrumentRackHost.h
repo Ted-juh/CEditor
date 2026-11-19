@@ -356,6 +356,8 @@ public:
     /** A part's Chords module (named, or the first): pad hits, progression steps, readout.
         All false / not present when the part is not live. */
     void selectArticulation (const juce::String& part, const juce::String& slot, const juce::String& entry);
+    perf::MidiModuleTrace::Snapshot moduleTrace (const juce::String& part, const juce::String& slot) const;
+    int lastModuleResponse (const juce::String& part, const juce::String& slot, bool expression) const;
     bool isArticulationSelected (const juce::String& part, const juce::String& slot, const juce::String& entry) const;
     bool triggerChordPad (const juce::String& partId, const juce::String& slotId, int pad, int velocity);
     bool moveChordProgression (const juce::String& partId, const juce::String& slotId, int value, bool absolute);

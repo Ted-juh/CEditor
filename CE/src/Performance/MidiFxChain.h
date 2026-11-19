@@ -273,6 +273,7 @@ public:
                 if (fixed > 0)
                     velocity = fixed;
 
+                lastVelocity.store ((int (message.getVelocity()) << 8) | velocity, std::memory_order_relaxed);
                 const auto mappedNote=sourceNote<drumNoteCount.load() ? (int)drumNotes[sourceNote].load() : sourceNote;
                 const auto transposed = useDiatonicTranspose
                     ? scaleSteps (mappedNote, semitones, diatonicMask.load())
@@ -390,6 +391,7 @@ public:
                                               expressionInHigh, expressionOutLow,
                                               expressionOutHigh, expressionCurveType,
                                               expressionPoints, false);
+                lastExpression.store ((expressionValue (message) << 8) | value, std::memory_order_relaxed);
                 if (message.isController())
                     out.addEvent (juce::MidiMessage::controllerEvent (
                                       message.getChannel(), message.getControllerNumber(), value), position);
@@ -428,6 +430,37 @@ public:
         juce::Array<int> result(notes,size);
         result.sort();
         return result;
+    }
+
+    int lastResponse (bool expression) const noexcept
+    {
+        return (expression ? lastExpression : lastVelocity).load (std::memory_order_relaxed);
+    }
+
+    static std::array<uint8_t,33> responsePlot (const MidiFxSettings& fx, bool expression)
+    {
+        std::array<uint8_t,33> plot;
+        int points[MidiFxSettings::responseCurvePoints];
+        const auto& curve = expression ? fx.expressionCurveValues : fx.velocityCurveValues;
+        for (int i = 0; i < MidiFxSettings::responseCurvePoints; ++i)
+            points[i] = curve.size() == MidiFxSettings::responseCurvePoints ? curve[i]
+                : juce::roundToInt (127.f * i / (MidiFxSettings::responseCurvePoints - 1));
+        for (size_t i = 0; i < plot.size(); ++i)
+        {
+            const int input = juce::roundToInt (127.0 * i / (plot.size()-1));
+            int output;
+            if (expression)
+                output = fx.expressionEnabled ? shape7Bit (input, fx.expressionInputMin, fx.expressionInputMax,
+                    fx.expressionOutputMin, fx.expressionOutputMax, fx.expressionCurve, points, false) : input;
+            else
+            {
+                const int shaped = shape7Bit (input, fx.velocityInputMin, fx.velocityInputMax,
+                    fx.velocityOutputMin, fx.velocityOutputMax, fx.velocityCurve, points, true);
+                output = fx.velocityFixed > 0 ? fx.velocityFixed : juce::roundToInt (shaped * fx.velocityScale);
+            }
+            plot[i] = static_cast<uint8_t> (juce::jlimit (expression ? 0 : 1, 127, output));
+        }
+        return plot;
     }
 
 private:
@@ -907,6 +940,7 @@ private:
     std::atomic<bool> chordBass { false };
     std::atomic<int> topAccent { 0 };
     std::atomic<bool> keyMapActive { false };
+    std::atomic<int> lastVelocity {-1}, lastExpression {-1};
     std::atomic<int> velocityFixed { 0 };
     std::atomic<float> velocityScale { 1.0f };
     std::atomic<int> velocityCurve { (int) MidiFxSettings::ResponseCurve::linear };

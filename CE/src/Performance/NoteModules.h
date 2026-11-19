@@ -1360,6 +1360,15 @@ public:
         releaseLatched (out, position);
     }
 
+    // MidiInsertRack holds its lock while copying these notes for the display.
+    std::array<bool,128> heldNotes() const noexcept
+    {
+        std::array<bool,128> result {};
+        for (const auto& entry : latched)
+            if (entry.note >= 0) result[static_cast<size_t> (entry.note)] = true;
+        return result;
+    }
+
 private:
     struct Held { int channel = 0; int note = -1; };
 

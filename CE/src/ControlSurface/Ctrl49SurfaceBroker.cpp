@@ -2660,6 +2660,45 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
                 stage.insert(stage.end(),label.begin(),label.end());
                 stage.push_back((uint8_t)(key.isNotEmpty() && (bool)values.getProperty(key,false)));
             }
+            if (slot->type == "velocity")
+            {
+                // Both response pages have eight pad records. Firmware reads the plot after them.
+                const bool expression = chainEditor.page == 1;
+                const auto plot = perf::MidiFxChain::responsePlot (slot->fx, expression);
+                stage.insert (stage.end(), plot.begin(), plot.end());
+                const auto last = expression && !slot->fx.expressionEnabled ? -1
+                    : service.getRackHost().lastModuleResponse (chainEditor.partId, slot->slotId, expression);
+                stage.push_back (last >= 0);
+                stage.push_back (last >= 0 ? (last >> 8) & 127 : 0);
+                stage.push_back (last >= 0 ? last & 127 : 0);
+            }
+            else if (slot->type != "drumMap")
+            {
+                for (size_t i = module->pads.size(); i < 8; ++i)
+                    stage.insert (stage.end(), {0, 0});
+                const auto trace = service.getRackHost().moduleTrace (chainEditor.partId, slot->slotId);
+                stage.push_back (84); // two lanes of recent events after the eight pad records
+                for (size_t lane = 0; lane < trace.lanes.size(); ++lane)
+                {
+                    stage.push_back (static_cast<uint8_t> (trace.counts[lane]));
+                    for (unsigned i = 0; i < trace.counts[lane]; ++i)
+                    {
+                        const auto& e = trace.lanes[lane][i];
+                        stage.insert (stage.end(), {e.start, e.end, e.pitch, e.strength, e.channel});
+                    }
+                }
+                if (slot->type == "key")
+                {
+                    const auto* part = performance.findPart (chainEditor.partId);
+                    const bool follows = part && slot->fx.followSongKey;
+                    const auto mask = perf::scaleMask (follows ? part->keyScale : slot->fx.scaleType,
+                                                       follows ? part->keyRoot : slot->fx.scaleRoot);
+                    for (int pc = 0; pc < 12; ++pc) stage.push_back ((mask >> pc) & 1);
+                }
+                if (slot->type == "latch")
+                    for (unsigned n = 0; n < trace.held.size(); ++n)
+                        if (trace.held[n]) stage.push_back (static_cast<uint8_t> (n));
+            }
         }
         else if(slot)
         {

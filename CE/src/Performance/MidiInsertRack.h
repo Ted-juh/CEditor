@@ -11,6 +11,7 @@
 #include "NoteModules.h"
 #include "MpeTransformer.h"
 #include "MidiFxChain.h"
+#include "MidiModuleTrace.h"
 #include "PatternModel.h"
 
 // MidiInsertRack — a part's MIDI modules, in the order the player put them.
@@ -72,6 +73,8 @@ public:
 
     /** The first arpeggiator's live pattern step, for the UI playhead; -1 when none. */
     ArpEngine::WalkSnapshot arpWalk (const juce::String& slotId) const;
+    MidiModuleTrace::Snapshot trace (const juce::String& slotId, double sampleRate);
+    int lastResponse (const juce::String& slotId, bool expression) const;
     int arpPatternStep(const juce::String& slotId = {}) const noexcept;
     /** The first arp's notes (ArpEngine::takeNotes); none without an arp. */
     std::array<std::uint64_t, 2> arpNotes(const juce::String& slotId = {}) const noexcept;
@@ -105,6 +108,8 @@ private:
         juce::String slotId;
         juce::String type;
         bool bypassed = false;
+        MidiModuleTrace trace;
+        bool traceExpression = false;
         std::unique_ptr<MidiFxChain> fx;    // transpose / scale / chord / velocity / fx
         std::unique_ptr<ArpEngine> arp;     // "arp"
         // The later modules. One pointer each rather than a variant: each is a small
@@ -130,6 +135,7 @@ private:
     juce::MidiBuffer pendingFlush;                  // guarded by `lock`
     bool hasPendingFlush = false;                   // guarded by `lock`
 
+    int64_t sampleClock = 0;
     juce::MidiBuffer front, back;   // audio thread only: the ping-pong between stages
 };
 

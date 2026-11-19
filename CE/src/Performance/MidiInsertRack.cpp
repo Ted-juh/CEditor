@@ -100,6 +100,7 @@ std::unique_ptr<MidiInsertRack::Module> MidiInsertRack::build (const MidiSlot& s
     auto module = std::make_unique<Module>();
     module->slotId = slot.slotId;
     module->type = slot.type;
+    module->traceExpression = slot.type == "mpe";
 
     if (slot.usesArpEngine())            module->arp      = std::make_unique<ArpEngine>();
     else if (slot.type == "echo")      module->echo     = std::make_unique<NoteEchoEngine>();
@@ -308,11 +309,13 @@ void MidiInsertRack::process (const juce::MidiBuffer& in, juce::MidiBuffer& out,
         if (! sameEvents (front, back))
             module->activity.fetch_add (1, std::memory_order_relaxed);
 
+        module->trace.capture (sampleClock, front, back, module->traceExpression);
         front.swapWith (back);
     }
 
     out.clear();
     out.addEvents (front, 0, -1, 0);
+    sampleClock += numSamples;
 
     // Releases owed by modules that left the chain mid-note: emitted by whoever is here
     // now, at the top of the block, so a rebuild under a held chord ends in silence rather
@@ -422,6 +425,28 @@ ArpEngine::WalkSnapshot MidiInsertRack::arpWalk (const juce::String& slotId) con
         if (module && module->arp && module->slotId == slotId)
             return module->arp->walkSnapshot();
     return {};
+}
+
+MidiModuleTrace::Snapshot MidiInsertRack::trace (const juce::String& slotId, double sampleRate)
+{
+    const juce::SpinLock::ScopedLockType sl (lock);
+    for (auto& module : modules)
+        if (module && !module->bypassed && module->slotId == slotId)
+        {
+            auto snapshot = module->trace.read (sampleClock, static_cast<int64_t> (2 * juce::jmax (1.0, sampleRate)));
+            if (module->latch) snapshot.held = module->latch->heldNotes();
+            return snapshot;
+        }
+    return {};
+}
+
+int MidiInsertRack::lastResponse (const juce::String& slotId, bool expression) const
+{
+    const juce::SpinLock::ScopedLockType sl (lock);
+    for (const auto& module : modules)
+        if (module && module->slotId == slotId && !module->bypassed && module->fx)
+            return module->fx->lastResponse (expression);
+    return -1;
 }
 
 int MidiInsertRack::arpPatternStep(const juce::String& slotId) const noexcept

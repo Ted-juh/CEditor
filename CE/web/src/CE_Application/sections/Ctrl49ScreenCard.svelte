@@ -137,7 +137,14 @@
     const box = canvas.getBoundingClientRect();
     const x = ((event.clientX - box.left - canvas.clientLeft) * 480) / canvas.clientWidth;
     const y = ((event.clientY - box.top - canvas.clientTop) * 272) / canvas.clientHeight;
-    if ($ctrl49Screen.call === 'set_module') return y>=32 && y<165 && x>=6 && x<478 ? Math.floor((x-6)/118)+(y>=101?4:0) : -1;
+    if ($ctrl49Screen.call === 'set_module') {
+      const bytes = $ctrl49Screen.payload;
+      const title = String.fromCharCode(...bytes.slice(1, 1 + bytes[0]));
+      const compact = ['VELOCITY','EXPRESSION','KEY','ECHO','STRUM','HUMANIZE','CHANCE','NOTE LENGTH','LATCH','MPE'].includes(title);
+      const row = compact ? 46 : 69;
+      if (x < 6 || x >= 478 || (x-6)%118 >= 113 || y < 32 || y >= 32+2*row || (y-32)%row >= row-(compact ? 3 : 5)) return -1;
+      return Math.floor((x-6)/118) + 4*Math.floor((y-32)/row);
+    }
     if ($ctrl49Screen.call === 'set_chain') return y>=182 && y<247 && x>=4 && x<476 ? Math.floor((x-4)/118)+(y>=214?4:0) : -1;
     if ($ctrl49Screen.call === 'set_feedback') return -1;
     if ($ctrl49Screen.call === 'set_channel') {
