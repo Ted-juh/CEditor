@@ -65,14 +65,14 @@
 <div class="scale" aria-hidden="true"><span>{Math.round(lo * 100)}–{Math.round(hi * 100)}%</span></div>
 
 <style>
-  .scope { display: block; width: 100%; height: 96px; background: #101417; border: 1px solid #2d343a; border-radius: 4px; touch-action: none; }
-  .band { fill: #d7863b; opacity: .07; }
-  .grid { stroke: #252c32; stroke-width: 1; vector-effect: non-scaling-stroke; }
-  .wave { fill: none; stroke: #e39a55; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-  .playhead { stroke: #f2c28e; stroke-width: 1; opacity: .5; vector-effect: non-scaling-stroke; }
-  .dot { fill: #ffd8b0; vector-effect: non-scaling-stroke; }
-  .range-line { stroke: #8f5a35; stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+  .scope { display: block; width: 100%; height: 96px; background: var(--skin-bg, #101417); border: 1px solid var(--skin-grid, #2d343a); border-radius: 4px; touch-action: none; }
+  .band { fill: var(--skin-bar, #d7863b); opacity: .07; }
+  .grid { stroke: var(--skin-grid, #252c32); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .wave { fill: none; stroke: var(--skin-bar, #e39a55); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .playhead { stroke: var(--skin-on, #f2c28e); stroke-width: 1; opacity: .5; vector-effect: non-scaling-stroke; }
+  .dot { fill: var(--skin-on, #ffd8b0); vector-effect: non-scaling-stroke; }
+  .range-line { stroke: var(--skin-primary, #8f5a35); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
   .range-grip { fill: transparent; cursor: ns-resize; }
-  .range-grip:hover, .range-grip:focus-visible { fill: #d7863b; opacity: .18; outline: none; }
-  .scale { display: flex; justify-content: flex-end; margin-top: -2px; font: 10px var(--host-font-mono, monospace); color: #77838d; }
+  .range-grip:hover, .range-grip:focus-visible { fill: var(--skin-bar, #d7863b); opacity: .18; outline: none; }
+  .scale { display: flex; justify-content: flex-end; margin-top: -2px; font: 10px var(--host-font-mono, monospace); color: var(--skin-dim, #77838d); }
 </style>

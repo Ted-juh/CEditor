@@ -75,8 +75,17 @@ juce::Array<PlatformRow> readWindowsReadiness()
     const bool hasState = SUCCEEDED (SHQueryUserNotificationState (&notification));
     juce::String delivery = "Unavailable";
     if (hasState)
-        delivery = notification == QUNS_ACCEPTS_NOTIFICATIONS ? "Desktop accepts notifications. Enable Do not disturb for the show."
-                 : notification == QUNS_APP ? "A Windows app is active" : "Desktop is suppressing notifications";
+    {
+        switch (notification)
+        {
+            case QUNS_ACCEPTS_NOTIFICATIONS: delivery = "Desktop accepts notifications. Enable Do not disturb for the show."; break;
+            case QUNS_BUSY:
+            case QUNS_NOT_PRESENT:
+            case QUNS_RUNNING_D3D_FULL_SCREEN:
+            case QUNS_PRESENTATION_MODE: delivery = "Desktop is suppressing notifications"; break;
+            default: delivery = "Windows is managing notification delivery"; break;
+        }
+    }
     add ("windows-notifications", "Desktop notifications now", hasState, delivery);
 
     const auto init = CoInitializeEx (nullptr, COINIT_MULTITHREADED);

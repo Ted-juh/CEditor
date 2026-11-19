@@ -1917,32 +1917,24 @@ int InstrumentRackHost::partLatencySamples (const juce::String& partId) const
     if (part == nullptr || lp == nullptr)
         return 0;
 
-    int total = lp->instrumentNode != nullptr
-                  ? lp->instrumentNode->getProcessor()->getLatencySamples() : 0;
-    for (const auto& slot : part->effects)
-        if (auto* fx = getEffect (slot.effectId))
-            total += fx->getLatencySamples();
-
-    // Everything the part's signal passes on the way to the master counts, buses included.
-    //
-    // This is what the PART costs, not what the rig costs. The graph compensates — two parts
-    // joining one bus through unequal inserts arrive together, and always have (the header
-    // carries the correction and the evidence). So this number does not say "you are early or
-    // late"; it says "this is the path everything else is waiting for", which is what the
-    // mixer wants to show. The rig's own figure is graphLatencySamples().
-    auto at = part->destinationBusId;
-    for (int hops = 0; at.isNotEmpty() && hops <= model.buses.size(); ++hops)
+    const auto preFaderLatency = [this] (const RackPart& settings, const LivePart& nodes)
     {
-        const auto* bus = model.findBus (at);
-        if (bus == nullptr)
-            break;
-        for (const auto& slot : bus->effects)
+        std::array<int, 2> lanes {};
+        for (const auto& slot : settings.effects)
             if (auto* fx = getEffect (slot.effectId))
-                total += fx->getLatencySamples();
-        at = bus->destinationBusId;
-    }
+                lanes[slot.laneB ? 1 : 0] += fx->getLatencySamples();
 
-    return total;
+        const int source = nodes.instrumentNode ? nodes.instrumentNode->getProcessor()->getLatencySamples() : 0;
+        return source + std::max (lanes[0], lanes[1]);
+    };
+
+    int samples = preFaderLatency (*part, *lp);
+    // The graph aligns the key and signal at the ducker. Both taps precede ducking.
+    if (const auto* key = model.findPart (part->duckSourcePartId))
+        if (const auto* keyNodes = findLive (key->partId))
+            samples = std::max (samples, preFaderLatency (*key, *keyNodes));
+
+    return samples + (part->outputPair == 0 ? busLatencySamples (part->destinationBusId) : 0);
 }
 
 int InstrumentRackHost::busLatencySamples (const juce::String& busId) const

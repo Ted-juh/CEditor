@@ -1510,6 +1510,10 @@ private:
     bool listenDeviceReady=false;
     double nextListenPoll=0;
     void refreshClockOutput();
+    void enableAvailableMidiInputs();
+   #if JUCE_WINDOWS
+    juce::MidiDeviceListConnection midiInputListener;
+   #endif
     juce::MidiDeviceListConnection clockPortListener;
     void setLinkEnabled (bool enabled);
     bool linkConsentPending = false;
@@ -1527,6 +1531,8 @@ private:
     void endFeedbackFinder();
     bool pollFeedbackFinder();
     std::map<juce::String, int> clickPairByOutput;
+    mutable PlatformReport cachedPlatformReport;
+    mutable double nextPlatformProbeMs = 0;
     juce::StringArray disabledMidiIds;
     std::map<juce::String,juce::String> midiDisabledAt;
     void stopAudio();

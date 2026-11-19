@@ -612,16 +612,16 @@
   .slot.open { border-color: var(--host-accent); }
   /* The insertion line, drawn on the side the module will land. An inset shadow rather than a
      real element, so nothing shifts under the pointer while you are aiming at it. */
-  .slot.drop-before { box-shadow: inset 0 2px 0 0 #5b9bd5; }
-  .slot.drop-after  { box-shadow: inset 0 -2px 0 0 #5b9bd5; }
+  .slot.drop-before { box-shadow: inset 0 2px 0 0 var(--skin-primary, #5b9bd5); }
+  .slot.drop-after  { box-shadow: inset 0 -2px 0 0 var(--skin-primary, #5b9bd5); }
   .slot.lifted { opacity: 0.45; }
-  .slot-grip { flex: none; cursor: grab; color: #66707b; font-size: 13px; line-height: 1; user-select: none; }
-  .slot-grip:hover { color: #d6dbe0; }
+  .slot-grip { flex: none; cursor: grab; color: var(--skin-foot, #66707b); font-size: 13px; line-height: 1; user-select: none; }
+  .slot-grip:hover { color: var(--skin-text, #d6dbe0); }
   .slot-head { display: flex; align-items: center; gap: 6px; padding: 5px 6px; }
   .slot-light { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--host-text-faint, #65717c); }
   .slot-light.on { background: var(--host-active, #58a879); box-shadow: 0 0 5px var(--host-active, #58a879); }
-  .slot-light.on.busy { background: #b5ffd2; box-shadow: 0 0 9px #8cf5b5; }
-  .slot-index { color: #66707b; font-size: 10px; width: 12px; }
+  .slot-light.on.busy { background: var(--skin-on, #b5ffd2); box-shadow: 0 0 9px var(--skin-on, #8cf5b5); }
+  .slot-index { color: var(--skin-foot, #66707b); font-size: 10px; width: 12px; }
   /* Green runs, red is bypassed — the same language as the insert rows.
      The selector carries .slot-head for weight, not for reach: this name is also a .ghost
      button, and .ghost sets a colour of its own at equal specificity further down, so a plain
@@ -629,11 +629,11 @@
      eaten by .ghost; a semantic colour on a utility-classed element has to out-specify it. */
   .slot-name { flex: 1; text-align: left; display: flex; align-items: baseline; gap: 8px;
                font-size: 12px; }
-  .slot-head .slot-name { color: #8fc4a8; }
+  .slot-head .slot-name { color: var(--skin-on, #8fc4a8); }
   .slot.bypassed .slot-name { color: #d68a8a; }
-  .slot-summary { color: #7d8894; font-size: 10px; }
+  .slot-summary { color: var(--skin-dim, #7d8894); font-size: 10px; }
   .slot-body { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 8px 8px; }
-  .mini-field { display: flex; flex-direction: column; gap: 3px; color: #9aa5b1; font-size: 11px; }
+  .mini-field { display: flex; flex-direction: column; gap: 3px; color: var(--skin-label, #9aa5b1); font-size: 11px; }
   .mpe-controls, .mpe-routing { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; width: 100%; }
   .mpe-routing { padding-top: 7px; border-top: 1px solid var(--host-line-soft); }
   .mpe-controls select { min-width: 142px; }
@@ -648,7 +648,7 @@
   .articulation-list { display: flex; flex-direction: column; gap: 5px; width: 100%; }
   .articulation-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px;
                       padding: 7px; border: 1px solid var(--host-line-soft);
-                      border-radius: var(--host-radius-panel); background: #111820; }
+                      border-radius: var(--host-radius-panel); background: var(--skin-bg, #111820); }
   .articulation-row input[type="number"] { width: 64px; }
   .articulation-row select { min-width: 94px; }
   .articulation-name { flex: 1 1 150px; }
@@ -660,8 +660,8 @@
   .articulation-trigger span { font: 600 11px var(--host-font-mono, monospace); }
   .articulation-trigger small { color: var(--host-text-dim); font-size: 8px; text-transform: uppercase; }
   .slot :global(.articulation-remove) { align-self: center; margin-left: auto; }
-  .hint { color: #66707b; font-size: 10px; max-width: 150px; }
-  .empty-hint { color: #66707b; font-size: 12px; }
+  .hint { color: var(--skin-foot, #66707b); font-size: 10px; max-width: 150px; }
+  .empty-hint { color: var(--skin-foot, #66707b); font-size: 12px; }
   .ghost { background: none; border: 1px solid var(--host-line-soft); border-radius: var(--host-radius-control); color: var(--host-text-soft);
            cursor: pointer; font-size: 11px; padding: 2px 6px; }
   .ghost:disabled { opacity: 0.35; cursor: default; }

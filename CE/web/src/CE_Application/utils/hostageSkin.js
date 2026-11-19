@@ -36,6 +36,7 @@ export function skinStyle(index, stage = false) {
   const css = Object.entries(stage ? live : host).map(([k,v]) => '--'+(stage?'stage':'host')+'-'+k+':'+v);
   for (const [role, value] of Object.entries(p))
     if (/^#[\da-f]{6}$/i.test(value)) css.push('--skin-'+role+':'+value);
+  css.push('--skin-primary-ink:' + filledText(p, 'primary'));
   css.push('color-scheme:' + (luminance(p.bg)>0.45?'light':'dark'));
   return css.join(';');
 }

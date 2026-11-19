@@ -203,27 +203,27 @@
 </ModulatorCard>
 
 <style>
-  .editor svg { display: block; width: 100%; height: 150px; background: #101417; border: 1px solid #2d343a; border-radius: 4px;
+  .editor svg { display: block; width: 100%; height: 150px; background: var(--skin-bg, #101417); border: 1px solid var(--skin-grid, #2d343a); border-radius: 4px;
                 touch-action: none; user-select: none; }
-  .grid line { stroke: #252c32; stroke-width: 1; vector-effect: non-scaling-stroke; }
-  .curve { fill: none; stroke: #e39a55; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-  .playhead { stroke: #f2c28e; stroke-width: 1; opacity: .45; vector-effect: non-scaling-stroke; }
-  .live { fill: #ffd8b0; }
-  .point { fill: #181c20; stroke: #efad70; stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: grab; }
-  .point:hover, .point.selected { fill: #e28a3d; stroke: #ffe0c1; }
-  .point:focus-visible { outline: none; fill: #e28a3d; }
-  .bend { fill: #8f5a35; cursor: ns-resize; }
-  .bend:hover { fill: #efad70; }
-  .axis { display: grid; grid-template-columns: repeat(5, 1fr); font: 10px var(--host-font-mono, monospace); color: #68737d; margin-top: 2px; }
+  .grid line { stroke: var(--skin-grid, #252c32); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .curve { fill: none; stroke: var(--skin-bar, #e39a55); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .playhead { stroke: var(--skin-on, #f2c28e); stroke-width: 1; opacity: .45; vector-effect: non-scaling-stroke; }
+  .live { fill: var(--skin-on, #ffd8b0); }
+  .point { fill: var(--skin-card, #181c20); stroke: var(--skin-primary, #efad70); stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: grab; }
+  .point:hover, .point.selected { fill: var(--skin-on, #e28a3d); stroke: var(--skin-on, #ffe0c1); }
+  .point:focus-visible { outline: none; fill: var(--skin-on, #e28a3d); }
+  .bend { fill: var(--skin-primary, #8f5a35); cursor: ns-resize; }
+  .bend:hover { fill: var(--skin-primary, #efad70); }
+  .axis { display: grid; grid-template-columns: repeat(5, 1fr); font: 10px var(--host-font-mono, monospace); color: var(--skin-dim, #68737d); margin-top: 2px; }
   .axis span:nth-child(2), .axis span:nth-child(3), .axis span:nth-child(4) { text-align: center; }
   .axis span:last-child { text-align: right; }
-  .picked { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font: 11px var(--host-font-mono, monospace); color: #aab4bd; }
+  .picked { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font: 11px var(--host-font-mono, monospace); color: var(--skin-label, #aab4bd); }
   .picked strong { color: #e0a36b; font-family: var(--host-font, sans-serif); }
-  .count { margin-left: auto; color: #77838d; }
+  .count { margin-left: auto; color: var(--skin-dim, #77838d); }
   .controls { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
   .field { display: flex; flex-direction: column; gap: 4px; }
-  .lbl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: #8d969e; }
+  .lbl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--skin-dim, #8d969e); }
   .presets { display: flex; gap: 4px; }
   .spacer { flex: 1; }
-  .route { border-color: #9b5e31; color: #f0b47d; white-space: nowrap; }
+  .route { border-color: var(--skin-primary, #9b5e31); color: var(--skin-primary, #f0b47d); white-space: nowrap; }
 </style>

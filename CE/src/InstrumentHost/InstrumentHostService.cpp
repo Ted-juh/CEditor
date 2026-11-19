@@ -11563,6 +11563,20 @@ void InstrumentHostService::pollAudioConnection()
     }
 }
 
+void InstrumentHostService::enableAvailableMidiInputs()
+{
+    for (const auto& input : juce::MidiInput::getAvailableDevices())
+    {
+       #if JUCE_LINUX
+        // The surface broker reads the VIP controls and screen replies on USB cable 2.
+        if (input.name == "CTRL49 MIDI 3" || disabledCtrl49Inputs.contains (input.name))
+            continue;
+        if (isCtrl49PlayingInput (input.name)) openedCtrl49Inputs.addIfNotAlreadyThere (input.identifier);
+       #endif
+        deviceManager.setMidiInputDeviceEnabled (input.identifier, ! disabledMidiIds.contains (input.identifier));
+    }
+}
+
 void InstrumentHostService::startAudio()
 {
     if (options.dataDirectory != juce::File())
@@ -11644,16 +11658,16 @@ void InstrumentHostService::startAudio()
     admitExpectedAudio();
     deviceManager.addMidiInputDeviceCallback ({}, &playerGate);
     deviceManager.addMidiInputDeviceCallback ({}, &midiObserver);
-    for (const auto& input : juce::MidiInput::getAvailableDevices())
+   #if JUCE_WINDOWS
+    // WinRT enumerates paired MIDI devices asynchronously. A pedal can also wake after startup.
+    midiInputListener = juce::MidiDeviceListConnection::make ([this]
     {
-       #if JUCE_LINUX
-        // The surface broker reads the VIP controls and screen replies on USB cable 2.
-        if (input.name == "CTRL49 MIDI 3" || disabledCtrl49Inputs.contains (input.name))
-            continue;
-        if (isCtrl49PlayingInput (input.name)) openedCtrl49Inputs.addIfNotAlreadyThere (input.identifier);
-       #endif
-        deviceManager.setMidiInputDeviceEnabled (input.identifier, ! disabledMidiIds.contains (input.identifier));
-    }
+        if (! audioRunning) return;
+        enableAvailableMidiInputs();
+        emitAudioDevices();
+    });
+   #endif
+    enableAvailableMidiInputs();
 
     audioRunning = true;
     if (matchesExpectedAudio()) rememberCurrentAudio();
@@ -13014,6 +13028,9 @@ void InstrumentHostService::sendMicrotuningToEnabledParts()
 
 void InstrumentHostService::stopAudio()
 {
+   #if JUCE_WINDOWS
+    midiInputListener.reset();
+   #endif
     rack.endTalkback(); talkOwner.clear();
     clockPortListener.reset();
     openClockOutput ({});
@@ -25268,7 +25285,14 @@ juce::String InstrumentHostService::safeModeRefusal (const juce::String& moduleP
 
 PlatformReport InstrumentHostService::platformReport() const
 {
-    auto report = checkPlatformSupport (options.dataDirectory);
+    // A Surface edit also publishes product state. Keep disk and MIDI diagnostics off that hot path.
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    if (cachedPlatformReport.rows.isEmpty() || now >= nextPlatformProbeMs)
+    {
+        cachedPlatformReport = checkPlatformSupport (options.dataDirectory);
+        nextPlatformProbeMs = now + 30000.0;
+    }
+    auto report = cachedPlatformReport;
    #if JUCE_WINDOWS
     report.rows.add ({ "windows-readiness", "Pre-gig computer check", false, ! checkingWindowsReadiness, {} });
     report.rows.addArray (windowsReadiness);

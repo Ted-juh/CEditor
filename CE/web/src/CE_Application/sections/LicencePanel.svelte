@@ -214,9 +214,9 @@
 
   .block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .sub { margin-top: 6px; }
-  .note { margin: 0; color: #7d8894; font-size: 11px; line-height: 1.45; }
-  .note.receipt { color: #9fd6a3; word-break: break-word; }
-  .line { margin: 0; color: #d6dbe0; font-size: 12px; }
+  .note { margin: 0; color: var(--host-text-dim); font-size: 11px; line-height: 1.45; }
+  .note.receipt { color: var(--host-active); word-break: break-word; }
+  .line { margin: 0; color: var(--host-text); font-size: 12px; }
 
   .edition-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .badge {
@@ -228,22 +228,22 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
-  .badge.paid { border-color: var(--host-active); color: #afe0c0; background: var(--host-active-surface); }
+  .badge.paid { border-color: var(--host-active); color: var(--host-active); background: var(--host-active-surface); }
 
   .readout { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
-  .label { flex: 0 0 auto; color: #9aa5b1; font-size: 11px; }
-  .value { color: #d6dbe0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .value.warn { color: #e4b3b3; }
+  .label { flex: 0 0 auto; color: var(--host-text-soft); font-size: 11px; }
+  .value { color: var(--host-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .value.warn { color: var(--host-danger); }
 
   .matrix { display: flex; flex-direction: column; gap: 3px; }
   .matrix-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; min-width: 0; }
-  .matrix-row .label { flex: 1; color: #d6dbe0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .matrix-row.absent .label { color: #7d8894; }
-  .tick { flex: 0 0 12px; color: #9fd6a3; }
-  .matrix-row.absent .tick { color: #66707b; }
-  .detail { flex: 0 0 auto; color: #7d8894; font-size: 11px; }
+  .matrix-row .label { flex: 1; color: var(--host-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .matrix-row.absent .label { color: var(--host-text-dim); }
+  .tick { flex: 0 0 12px; color: var(--host-active); }
+  .matrix-row.absent .tick { color: var(--host-text-faint); }
+  .detail { flex: 0 0 auto; color: var(--host-text-dim); font-size: 11px; }
 
-  .never { margin: 0; padding-left: 16px; color: #7d8894; font-size: 11px; line-height: 1.5; }
+  .never { margin: 0; padding-left: 16px; color: var(--host-text-dim); font-size: 11px; line-height: 1.5; }
 
   .promise {
     border: 1px solid #3f5a44;
