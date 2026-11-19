@@ -5217,7 +5217,14 @@ public:
                               const String& identifier)
     {
         if (File::isAbsolutePath (identifier))
+        {
+            const File bundle (identifier);
             world->loadBundle (world->newFileUri (nullptr, File::addTrailingSeparator (identifier).toRawUTF8()));
+            for (const auto* plugin : world->getAllPlugins())
+                if (lv2_host::bundlePathFromUri (lilv_node_as_uri (lilv_plugin_get_bundle_uri (plugin))) == bundle)
+                    result.add (std::make_unique<PluginDescription> (getDescription (plugin)));
+            return;
+        }
 
         for (const auto& plugin : { findPluginByUri (identifier), findPluginByFile (identifier) })
         {
@@ -5562,7 +5569,9 @@ private:
                                                });
 
         result.category         = lv2_host::PluginClass { classPtr }.getLabel().getTyped();
-        result.isInstrument     = isInstrument;
+        result.isInstrument     = isInstrument || world->ask (lilv_plugin_get_uri (plugin),
+                                                              world->newUri (LILV_NS_RDF "type").get(),
+                                                              uris.mLV2_CORE__InstrumentPlugin.get());
 
         // The plugin URI is required to be globally unique, so a hash of it should be too
         result.fileOrIdentifier = wrapped.getUri().getTyped();

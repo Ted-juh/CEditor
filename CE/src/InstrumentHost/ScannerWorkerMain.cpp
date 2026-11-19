@@ -1,3 +1,4 @@
+#include "HostedPluginFormats.h"
 #include "VendorPresetLoader.h"
 // CEditorPluginScanner — Hostage's out-of-process VST3 scan worker.
 //
@@ -58,9 +59,13 @@ static int runScan (const juce::String& modulePath)
         return 2;
     }
 
-    juce::VST3PluginFormat format;
     juce::OwnedArray<juce::PluginDescription> descriptions;
-    format.findAllTypesForFile (descriptions, modulePath);
+   #if JUCE_PLUGINHOST_LV2
+    if (moduleFile.hasFileExtension ("lv2"))
+        juce::LV2PluginFormat().findAllTypesForFile (descriptions, modulePath);
+    else
+   #endif
+        juce::VST3PluginFormat().findAllTypesForFile (descriptions, modulePath);
 
     // VST3 plug-ins may ship their own artwork: Contents/Resources/Snapshots holds one PNG per
     // class, named by the class UID, with optional _2.0x variants for hi-DPI. Reading them is
@@ -137,6 +142,8 @@ static int runScan (const juce::String& modulePath)
     {
         if (auto xml = description->createXml())
         {
+            if (description->pluginFormatName == "LV2")
+                xml->setAttribute ("ceBundle", modulePath);
             xml->setAttribute ("ceId", description->createIdentifierString());
 
             auto artwork = snapshotByClassName.contains (description->name)
@@ -193,7 +200,7 @@ static int runAudition (const juce::File& jobFile)
         return fatal ("unreadable plugin description");
 
     juce::AudioPluginFormatManager formats;
-    formats.addDefaultFormats();
+    ceditor::host::initialiseWorkerFormats (formats, *parsedDescription);
 
     juce::String error;
     auto instrument = formats.createPluginInstance (description, job.spec.sampleRate,

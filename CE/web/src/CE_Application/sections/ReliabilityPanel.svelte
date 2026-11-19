@@ -27,6 +27,7 @@
     ($hostRackIssues[part.partId] ?? []).map(issue => ({ part, index, issue }))));
 
   let reliability = $derived($hostState.reliability);
+  let audioLimits = $derived($hostState.product.platform.rows.filter(row => row.id.startsWith('linux-')));
   let safeMode = $derived(reliability.safeMode);
   let recovery = $derived(reliability.recovery);
   let failover = $derived(reliability.automaticFailover);
@@ -105,6 +106,14 @@
 
 <div class="reliability-panel" data-testid="host-reliability-panel">
   <div class="reliability-grid">
+    {#if audioLimits.length}
+      <section class="block">
+        <strong>Linux audio scheduling</strong>
+        {#each audioLimits as row (row.id)}
+          <div class="part-diagnostic"><span>{row.description}</span><span>{row.detail}</span></div>
+        {/each}
+      </section>
+    {/if}
     {#if partIssues.length}
       <section class="block" data-testid="health-part-issues">
         <strong>Rack diagnostics</strong>

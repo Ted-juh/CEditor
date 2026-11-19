@@ -16,6 +16,7 @@ namespace
     {
         PluginClassRecord c;
         c.ceId         = e.getStringAttribute ("ceId");
+        c.formatName   = e.getStringAttribute ("format", "VST3");
         c.name         = e.getStringAttribute ("name");
         c.vendor       = e.getStringAttribute ("manufacturer");
         c.version      = e.getStringAttribute ("version");
@@ -252,7 +253,11 @@ juce::StringArray PluginScannerCoordinator::enumerateVst3Candidates (const juce:
         {
             const auto f = entry.getFile();
 
-            if (f.getFileName().endsWithIgnoreCase (".vst3"))
+            if (f.hasFileExtension ("vst3")
+               #if JUCE_LINUX
+                || (f.isDirectory() && f.hasFileExtension ("lv2"))
+               #endif
+               )
                 found.add (f.getFullPathName());
             else if (f.isDirectory())
                 walk (f);
@@ -293,6 +298,12 @@ juce::Array<juce::File> PluginScannerCoordinator::defaultVst3Roots()
     addIfPresent(juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".vst3"));
     addIfPresent(juce::File("/usr/local/lib/vst3"));
     addIfPresent(juce::File("/usr/lib/vst3"));
+    addIfPresent (juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".lv2"));
+    addIfPresent (juce::File ("/usr/lib/lv2"));
+    addIfPresent (juce::File ("/usr/local/lib/lv2"));
+    for (const auto& path : juce::StringArray::fromTokens (juce::SystemStats::getEnvironmentVariable ("LV2_PATH", {}), ":", {}))
+        if (juce::File::isAbsolutePath (path))
+            addIfPresent (juce::File (path));
    #elif JUCE_MAC
     addIfPresent(juce::File::getSpecialLocation(juce::File::userHomeDirectory)
                      .getChildFile("Library/Audio/Plug-Ins/VST3"));

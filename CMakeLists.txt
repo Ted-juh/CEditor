@@ -2047,6 +2047,7 @@ if (CEDITOR_SCANNER_WORKER)
     target_compile_features(CEditorPluginScanner PRIVATE cxx_std_23)
     target_compile_definitions(CEditorPluginScanner PRIVATE
         JUCE_PLUGINHOST_VST3=1
+        $<$<PLATFORM_ID:Linux>:JUCE_PLUGINHOST_LV2=1>
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_STANDALONE_APPLICATION=1
@@ -2071,6 +2072,7 @@ if (CEDITOR_PLUGIN_WORKER AND (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
     target_compile_features(CEditorPluginWorker PRIVATE cxx_std_23)
     target_compile_definitions(CEditorPluginWorker PRIVATE
         JUCE_PLUGINHOST_VST3=1
+        $<$<PLATFORM_ID:Linux>:JUCE_PLUGINHOST_LV2=1>
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_STANDALONE_APPLICATION=1

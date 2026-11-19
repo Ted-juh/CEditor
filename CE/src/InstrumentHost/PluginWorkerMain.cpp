@@ -4,6 +4,7 @@
 // terminated without ever making Hostage's audio callback wait. State/editor lifecycle uses the
 // named control pipe. One worker per instance makes every death attributable and restartable.
 
+#include "HostedPluginFormats.h"
 #include "PluginWorkerControlChannel.h"
 #include "PluginWorkerCrashReporter.h"
 #include "PluginWorkerJob.h"
@@ -1501,7 +1502,7 @@ int main (int argc, char* argv[])
     std::unique_ptr<juce::AudioPluginInstance> processor;
     try
     {
-        manager.addDefaultFormats();
+        ceditor::host::initialiseWorkerFormats (manager, *xml);
         processor = manager.createPluginInstance (description, sampleRate, blockSize, error);
         // A vendor constructor is allowed to install its own top-level filter. Put the worker's
         // boundary back before any state, prepare or processing callback can enter vendor code.

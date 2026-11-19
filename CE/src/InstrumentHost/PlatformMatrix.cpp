@@ -3,6 +3,9 @@
 // The MIDI stack row needs the device layer; the header stays juce_core so the matrix type
 // itself can be used anywhere.
 #include <juce_audio_devices/juce_audio_devices.h>
+#if JUCE_LINUX
+ #include <sys/resource.h>
+#endif
 
 namespace ceditor::host
 {
@@ -60,23 +63,31 @@ PlatformReport checkPlatformSupport (const juce::File& dataDirectory)
                           "JUCE_PLUGINHOST_VST3 is off in this build"));
    #endif
 
-    // 4. The WebView runtime the UI needs. Windows means WebView2; elsewhere the editor is not
-    //    claimed, which is why this row is required only where the UI ships.
    #if JUCE_WINDOWS
     report.rows.add (row ("webview", "A WebView runtime for the editor UI", true,
                           JUCE_WEB_BROWSER != 0,
                           JUCE_WEB_BROWSER != 0 ? "WebView2" : "built without a browser component"));
+   #elif JUCE_LINUX
+    report.rows.add (row ("webview", "HoSTage desktop interface", true, JUCE_WEB_BROWSER != 0, "WebKitGTK"));
    #else
     report.rows.add (row ("webview", "A WebView runtime for the editor UI", false,
                           JUCE_WEB_BROWSER != 0,
                           "not claimed on this platform yet"));
    #endif
 
-    // 5. Native editor parenting: hosting a plug-in's own window inside ours. Windows is the
-    //    supported platform today; elsewhere this is honestly reported as unclaimed rather
-    //    than quietly assumed to work.
    #if JUCE_WINDOWS
     report.rows.add (row ("editor-parenting", "Hosting an inner plug-in editor", true, true, "HWND"));
+   #elif JUCE_LINUX
+    report.rows.add (row ("editor-parenting", "Hosting an inner plug-in editor", true, true, "X11 / XWayland"));
+    struct rlimit limit {};
+    if (getrlimit (RLIMIT_RTPRIO, &limit) == 0)
+        report.rows.add (row ("linux-rtprio", "Real-time scheduling priority limit", false, limit.rlim_cur > 0,
+                              limit.rlim_cur == 0 ? juce::String ("0. If audio drops out, check your distribution's audio scheduling permissions.")
+                                                  : juce::String ((juce::int64) limit.rlim_cur)));
+    if (getrlimit (RLIMIT_MEMLOCK, &limit) == 0)
+        report.rows.add (row ("linux-memlock", "Memory locking limit", false, limit.rlim_cur > 0,
+                              limit.rlim_cur == RLIM_INFINITY ? juce::String ("Unlimited")
+                                  : juce::String ((juce::int64) (limit.rlim_cur / 1024)) + " KiB"));
    #else
     report.rows.add (row ("editor-parenting", "Hosting an inner plug-in editor", false, false,
                           "not claimed on this platform yet"));
