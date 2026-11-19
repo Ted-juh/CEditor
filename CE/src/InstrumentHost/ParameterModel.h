@@ -54,6 +54,14 @@ struct ParameterInventory
         for (const auto& d : descriptors)
             if (d.definitionId == definitionId)
                 return &d;
+        // Older isolated workers exposed their parameters to the rack only as #index.
+        if (definitionId.startsWithChar ('#'))
+        {
+            const int index = definitionId.substring(1).getIntValue();
+            if (index>=0 && definitionId=="#"+juce::String(index))
+                for(const auto& descriptor:descriptors)
+                    if(descriptor.index==index) return &descriptor;
+        }
         return nullptr;
     }
 };

@@ -3,6 +3,7 @@
 #include "MasterEq.h"
 #include "ChannelStrip.h"
 #include "FeedbackTap.h"
+#include "InputPerformanceTools.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "LayerRouter.h"
@@ -71,10 +72,39 @@ public:
     /** Articulations are stored as MIDI slots but are a control stage around the musical
         chain. Keeping this one setter prevents the document, trigger decoder and inserts from
         ever receiving different versions of the chain. */
-    void setMidiChain (const juce::Array<perf::MidiSlot>& slots)
+    void setMidiChain (const juce::Array<perf::MidiSlot>& slots, bool commitAudition=false)
     {
+        const juce::ScopedLock lock(getCallbackLock());
+        if (commitAudition && preview && !previewChanged && !slots.isEmpty()
+            && inserts.appendAudition(*preview,slots.getLast()))
+        {
+            preview.reset();
+            previewHeld=previewSounding;
+        }
+        else if(commitAudition && previewChanged)
+        {
+            // A click before the first audition block still owes the old dry releases.
+            previewHeld={};
+        }
         articulations.setSlots (slots);
         inserts.setSlots (slots);
+    }
+
+    // Called under the graph callback lock. The next block releases the previous output
+    // and replays the still-held input into the replacement exactly once.
+    void previewModule(const juce::Array<perf::MidiSlot>& slots)
+    {
+        std::unique_ptr<perf::MidiInsertRack> replacement;
+        if (!slots.isEmpty())
+        {
+            replacement = std::make_unique<perf::MidiInsertRack>();
+            replacement->prepare(previewBlockSize.load());
+            replacement->setSlots(slots);
+        }
+        const juce::ScopedLock lock(getCallbackLock());
+        if (!replacement && !preview) return;
+        preview.swap(replacement);
+        previewChanged = true;
     }
 
     void setPartInputChannel (int channel) noexcept
@@ -133,6 +163,10 @@ public:
             const juce::SpinLock::ScopedLockType lock (queuedLock);
             queued.ensureSize (size);
         }
+        previewBlockSize = maximumExpectedSamplesPerBlock;
+        previewIn.ensureSize(size);
+        previewOut.ensureSize(size);
+        if (preview) preview->prepare(previewBlockSize);
         inserts.prepare (maximumExpectedSamplesPerBlock);
     }
 
@@ -180,9 +214,12 @@ public:
                                              : perf::Transport::BlockTime();
         panicEvents.clear();
         const bool panic = eventChainPanicRequested.exchange (false);
-        if (panic)
-            inserts.allNotesOff (panicEvents, 0);
-        inserts.process (scratch, afterFx, block, numSamples);
+        {
+            const juce::ScopedLock lock(getCallbackLock());
+            if (panic) inserts.allNotesOff (panicEvents, 0);
+            inserts.process (scratch, afterFx, block, numSamples);
+            processPreview(block,numSamples,panic);
+        }
         // Generated articulation messages bypass note processors. A keyswitch selected as C0
         // must reach C0 even when this part has transpose, scale and chorder modules enabled.
         // They are merged FIRST: when a sequenced switch and its first note share a sample, the
@@ -230,6 +267,64 @@ public:
     void setStateInformation (const void*, int) override      {}
 
 private:
+    using Notes = std::array<std::array<juce::uint8,128>,16>;
+    Notes previewHeld {}, previewSounding {};
+    juce::MidiBuffer previewIn, previewOut;
+    std::unique_ptr<perf::MidiInsertRack> preview;
+    std::atomic<int> previewBlockSize {512};
+    bool previewChanged = false;
+
+    static void trackNotes(Notes& notes, const juce::MidiBuffer& events)
+    {
+        for (const auto event : events)
+        {
+            // Read the short message in place. SysEx can also reach this point.
+            if (event.numBytes < 3) continue;
+            const auto* data = event.data;
+            auto& channel = notes[data[0] & 15];
+            const auto kind = data[0] & 0xf0;
+            if (kind == 0x90 || kind == 0x80) channel[data[1]&127] = kind==0x90 ? data[2]&127 : 0;
+            if (kind == 0xb0 && (data[1]==120 || data[1]==123)) channel.fill(0);
+        }
+    }
+
+    void processPreview(const perf::Transport::BlockTime& block,int samples,bool panic)
+    {
+        previewIn.clear();
+        if (previewChanged || panic)
+        {
+            if (panic && !preview && !previewChanged)
+                previewSounding = {};
+            if (panic)
+            {
+                previewHeld = {};
+                if (preview) preview->allNotesOff(panicEvents,0);
+            }
+            for (int c=0;c<16;++c)
+                for (int n=0;n<128;++n)
+                {
+                    if (previewSounding[c][n]) panicEvents.addEvent(juce::MidiMessage::noteOff(c+1,n),0);
+                    if (previewHeld[c][n]) previewIn.addEvent(juce::MidiMessage::noteOn(c+1,n,previewHeld[c][n]),0);
+                }
+            previewSounding = {};
+            previewChanged = false;
+        }
+        trackNotes(previewHeld,afterFx);
+        if (!preview && previewIn.isEmpty())
+        {
+            trackNotes(previewSounding,afterFx);
+            return;
+        }
+        previewIn.addEvents(afterFx,0,-1,0);
+        if (preview)
+        {
+            preview->process(previewIn,previewOut,block,samples);
+            afterFx.swapWith(previewOut);
+        }
+        else afterFx.swapWith(previewIn);
+        trackNotes(previewSounding,afterFx);
+    }
+
     double backingRate = 44100;
     PartMidiFilterCore core, showPitch;
     juce::MidiBuffer pitched,unpitched,backingEvents;
@@ -431,6 +526,7 @@ public:
     {
     }
 
+    std::unique_ptr<InputPerformanceTools> inputTools;
     void freezeLayerGain() noexcept
     {
         if (layerRouter)
@@ -473,6 +569,7 @@ public:
     {
         // Snap on prepare: a restored mixer position must not fade in from silence.
         measurementRate = sampleRate;
+        if(inputTools) inputTools->prepare(sampleRate);
         releaseStep = (float) -std::expm1 (-1.0 / (0.08 * juce::jmax (1.0, sampleRate)));
         limiterGain = 1.0f;
         eq.prepare (sampleRate);
@@ -502,6 +599,7 @@ public:
 
         currentLeft  = newLeft;
         currentRight = newRight;
+        if(inputTools) inputTools->process(audio);
         if (strip) recordReduction (strip->process (audio));
         if (limitOutput && numSamples > 0 && audio.getNumChannels() >= 2)
         {

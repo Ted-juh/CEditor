@@ -1,3 +1,4 @@
+#include "HostedParameterGroups.h"
 #include "IsolatedPluginProxy.h"
 #include "EditorSnapshot.h"
 #include "LiveWorkerDiagnostics.h"
@@ -69,7 +70,7 @@ struct IsolatedPluginProxy::Connection
     juce::String pluginName;
 };
 
-class IsolatedPluginProxy::RemoteParameter final : public juce::HostedAudioProcessorParameter
+class IsolatedPluginProxy::RemoteParameter final : public juce::HostedAudioProcessorParameter, public HostedParameterGroup
 {
 public:
     RemoteParameter (IsolatedPluginProxy& ownerToUse, ParameterMetadata metadataToUse)
@@ -99,6 +100,7 @@ public:
         return metadata.name.substring (0, maximumLength);
     }
     juce::String getLabel() const override { return metadata.label; }
+    juce::String groupPath() const override { return metadata.group; }
     juce::String getText (float normalisedValue, int maximumLength) const override
     {
         return owner.parameterText (metadata.index, normalisedValue, maximumLength);
@@ -594,6 +596,7 @@ IsolatedPluginProxy::Metadata IsolatedPluginProxy::parseMetadata (const juce::va
             parameter.index = (int) item.getProperty ("index", (int) result.parameters.size());
             parameter.id = item.getProperty ("id", juce::String (parameter.index)).toString();
             parameter.name = item.getProperty ("name", parameter.id).toString();
+            parameter.group = item.getProperty ("group", {}).toString();
             parameter.label = item.getProperty ("label", {}).toString();
             parameter.value = juce::jlimit (0.0f, 1.0f,
                 (float) item.getProperty ("value", 0.0));

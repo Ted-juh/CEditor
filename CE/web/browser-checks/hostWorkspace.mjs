@@ -156,7 +156,7 @@ try {
   await chain.getByRole('button', {name:'Fader & sends'}).click();
   await page.getByRole('slider', {name:'Level',exact:true}).waitFor();
   await chain.getByTitle('Add a MIDI module').click();
-  await page.getByRole('combobox',{name:'Add a MIDI module'}).waitFor();
+  await page.getByRole('button',{name:'+ Add module…',exact:true}).waitFor();
   await chain.getByTitle('Add an audio insert').click();
   await page.getByTestId('host-part-fx').waitFor();
   await page.getByTestId('dock-tab-sounds').click();

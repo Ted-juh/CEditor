@@ -339,6 +339,7 @@ struct ControlPage
         ordinary page. The name is kept for display, as the library may not be loaded. */
     juce::String presetRecordId;
     juce::String presetName;
+    juce::var panelLayout, panelBindings;
     bool envelopeLayout = false;  // E1-E4 are explicitly assigned A/D/S/R slots.
 
     /** Mints a page with a fresh stable id and `numSlots` empty encoder slots ("s1".."sN",

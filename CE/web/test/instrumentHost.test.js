@@ -196,7 +196,7 @@ test('normalizeHostState shapes garbage into the structure the view renders', ()
 test('native edit history fails closed and retains the action and blocking reason', () => {
   const state = normalizeHostState({ editHistory: { canUndo: 'yes', canRedo: true,
     undoLabel: 'Remove part', redoLabel: 'Move part', blockedReason: 'Wait for plug-in loading to finish.' } });
-  assert.deepEqual(state.editHistory, { canUndo: false, canRedo: true,
+  assert.deepEqual(state.editHistory, { canUndo: false, canRedo: true, undoSteps: [], redoSteps: [],
     undoLabel: 'Remove part', redoLabel: 'Move part', blockedReason: 'Wait for plug-in loading to finish.' });
 });
 

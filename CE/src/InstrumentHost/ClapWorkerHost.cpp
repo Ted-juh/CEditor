@@ -1,4 +1,5 @@
 #include "ClapWorkerHost.h"
+#include "HostedParameterGroups.h"
 #include <clap/clap.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <stdexcept>
@@ -102,13 +103,14 @@ struct Session : private juce::MultiTimer
     }
 };
 
-class ClapParameter final : public juce::HostedAudioProcessorParameter
+class ClapParameter final : public juce::HostedAudioProcessorParameter, public HostedParameterGroup
 {
 public:
     explicit ClapParameter (clap_param_info_t i) : info (i), value (getDefaultValue()) {}
     juce::String getParameterID() const override { return juce::String ((juce::int64) info.id); }
     juce::String getName (int length) const override { return juce::String::fromUTF8 (info.name).substring (0, length); }
     juce::String getLabel() const override { return {}; }
+    juce::String groupPath() const override { return juce::String::fromUTF8(info.module); }
     float normalise (double v) const
     {
         return info.max_value > info.min_value ? (float) juce::jlimit (0.0, 1.0, (v - info.min_value) / (info.max_value - info.min_value)) : 0;

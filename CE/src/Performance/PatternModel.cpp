@@ -1973,6 +1973,12 @@ void arpFromVar (const juce::var& stored, ArpSettings& out)
 juce::var midiFxToVar (const MidiFxSettings& fx)
 {
     auto* f = new juce::DynamicObject();
+    if (!fx.drumNotes.isEmpty())
+    {
+        juce::Array<juce::var> notes;
+        for (const auto n:fx.drumNotes) notes.add(n);
+        f->setProperty("drumNotes",notes);
+    }
     f->setProperty ("transpose",        fx.transpose);
     f->setProperty ("transposeMode",    fx.transposeMode);
     {
@@ -2069,6 +2075,9 @@ void midiFxFromVar (const juce::var& stored, MidiFxSettings& out)
     if (! stored.isObject())
         return;
 
+    if(const auto* notes=stored["drumNotes"].getArray())
+        for(int i=0;i<juce::jmin(128,notes->size());++i)
+            out.drumNotes.add(juce::jlimit(0,127,(int)(*notes)[i]));
     out.transpose        = intOf (stored, "transpose", 0, -48, 48);
     out.transposeMode    = stored.getProperty ("transposeMode", "chromatic").toString();
     if (out.transposeMode != "diatonic")
@@ -2220,7 +2229,7 @@ juce::StringArray MidiSlot::types()
 {
     // Order is the order the UI offers them: the two that reorder or repeat what you play,
     // then the shapers, then the performance processors in the order somebody reaches for them.
-    return { "arp", "sequencer", "key", "chord", "velocity", "fx",
+    return { "arp", "sequencer", "key", "chord", "velocity", "fx", "drumMap",
              "echo", "strum", "humanize", "chance", "length", "latch", "mpe",
              "articulation" };
 }
@@ -2258,6 +2267,22 @@ MidiSlot MidiSlot::create (const juce::String& type, const juce::String& slotId)
     // Defaults are already transparent: ArpSettings starts disabled, MidiFxSettings starts
     // at no transpose, no scale, no chord, unity velocity. An inserted module must not
     // change the sound by existing — it changes it when you set it up.
+    return slot;
+}
+
+MidiSlot MidiSlot::audition(const juce::String& type,const juce::String& id)
+{
+    auto slot=create(type,id);
+    if(type=="arp" || type=="sequencer") slot.arp.enabled=true;
+    else if(type=="strum") slot.mod.strumBeats=.25;
+    else if(type=="echo") slot.mod.echoRepeats=3;
+    else if(type=="key" || type=="fx") slot.fx.transpose=12;
+    else if(type=="chord") slot.fx.chord=MidiFxSettings::ChordType::triad;
+    else if(type=="velocity") slot.fx.velocityScale=.65f;
+    else if(type=="latch") slot.mod.latchOn=true;
+    else if(type=="chance") slot.mod.chance=.65f;
+    else if(type=="length") slot.mod.lengthBeats=.5;
+    else if(type=="humanize") slot.mod.humanizeTimingBeats=.04;
     return slot;
 }
 

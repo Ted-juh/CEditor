@@ -57,6 +57,7 @@ public:
     /** Message thread: rebuilds the module list to match `slots`. Modules whose slot id and
         type are unchanged keep their live state (and their held notes) — retyping or
         removing a slot releases what it was holding through the pending flush. */
+    bool appendAudition(MidiInsertRack& source,const MidiSlot& slot);
     void setSlots (const juce::Array<MidiSlot>& slots);
 
     /** Sizes the internal buffers; call from prepareToPlay. */

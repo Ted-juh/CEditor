@@ -454,6 +454,9 @@ public:
             std::function<bool()> visible;
             std::function<void (const juce::MidiMessage&)> receive;
         } panelWindow;
+        std::function<void(const juce::var&, std::function<void(const juce::String&,float)>,
+                          std::function<juce::var()>)> previewLayout;
+        std::function<void()> closeLayout;
         EditorPaneHooks editorPane;
         EditorWindowHooks editorWindows;
         // The Host Project's authored rack, shipped beside the generated binaries. Loaded
@@ -614,11 +617,11 @@ public:
 
     struct ChainParameterPage
     {
-        juce::String name;
+        juce::String name, authoredPage;
         int count = 0;
         std::array<SurfaceSlot,8> controls;
     };
-    ChainParameterPage chainParameters (const juce::String& target, int group, bool pinned);
+    ChainParameterPage chainParameters (const juce::String& target, int group, bool pinned, bool follow = false);
     juce::StringArray chainBlocks (const juce::String& owner) const;
 
     /** The display projection for one page — empty for an unknown pageId. */
@@ -699,6 +702,7 @@ public:
     /** A stage page that was just switched on ("cueOnSurface" and the rest) asks to be shown,
         once: "cue", "live", "layers", "meters", "soundcheck", "discover" or "changes". Whoever
         switches a page on wants to see it. Empty when nothing is waiting. */
+    bool chainFollowsSelection() const { return followingSelection && knobsFollow; }
     std::pair<juce::String,juce::String> requestedChainModule() const { return {surfaceChainPart,surfaceChainSlot}; }
 
     juce::String consumeSurfaceStagePageRequest()
@@ -2061,6 +2065,7 @@ private:
     juce::String currentSurfacePageId;
     juce::String requestedSurfacePageId;
     bool requestedSurfacePageForSong = false;
+    bool knobsFollow = true, followingSelection = false;
     juce::String requestedSurfaceStagePage, surfaceChainPart, surfaceChainSlot;
     std::vector<std::vector<std::uint8_t>> virtualSurfaceInput;
     // Each part's loaded preset as last seen, so a change can show that preset's page.

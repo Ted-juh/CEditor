@@ -1,6 +1,7 @@
 #include <bitset>
 #include "InstrumentRackHost.h"
 #include "PluginWorkerBoundary.h"
+#include "EffectAnalysis.h"
 
 #include <atomic>
 #include <exception>
@@ -35,9 +36,11 @@ public:
     GuardedPluginProcessor (std::unique_ptr<juce::AudioProcessor> processor, bool isEffect)
         : juce::AudioProcessor (busesOf (*processor)), inner (std::move (processor)), effect (isEffect)
     {
+        if(effect) analysis=std::make_unique<EffectAnalysis>();
         setLatencySamples (inner->getLatencySamples());
     }
 
+    std::unique_ptr<EffectAnalysis> analysis;
     juce::AudioProcessor* getInner() const noexcept { return inner.get(); }
     void setFailSilent (bool silent)
     {
@@ -75,6 +78,7 @@ public:
 
     void prepareToPlay (double rate, int blockSize) override
     {
+        if(analysis) analysis->prepare(rate);
         releaseMidi.ensureSize(2048);
         dryFloat.setSize (juce::jmax (1, getTotalNumInputChannels()), juce::jmax (1, blockSize),
                           false, false, true);
@@ -122,11 +126,15 @@ public:
 
     void processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) override
     {
+        if(analysis) analysis->before(audio);
         process (audio, midi, dryFloat);
+        if(analysis) analysis->after(audio);
     }
     void processBlock (juce::AudioBuffer<double>& audio, juce::MidiBuffer& midi) override
     {
+        if(analysis) analysis->before(audio);
         process (audio, midi, dryDouble);
+        if(analysis) analysis->after(audio);
     }
 
     const juce::String getName() const override
@@ -637,6 +645,13 @@ bool InstrumentRackHost::bindInputConnection (const juce::String& id, const juce
     return true;
 }
 
+InputPerformanceTools* InstrumentRackHost::inputTools(const juce::String& id) const
+{
+    const auto* part=findLive(id);
+    if(!part || !part->inputTrimNode) return nullptr;
+    return static_cast<GainPanProcessor*>(part->inputTrimNode->getProcessor())->inputTools.get();
+}
+
 bool InstrumentRackHost::configureLiveInput (const juce::String& id, int channel, bool stereo, float trimDb)
 {
     auto* part = model.findPart (id);
@@ -778,8 +793,27 @@ void InstrumentRackHost::setLayerMacroValue (const juce::String& macroId, float 
     layerRouter.setMacroSourceValue (macroId, value);
 }
 
+void InstrumentRackHost::previewMidiModule(const juce::String& partId,const juce::String& type)
+{
+    for (const auto& part : model.parts)
+        if (auto* live = findLive(part.partId))
+        {
+            juce::Array<perf::MidiSlot> slots;
+            if (part.partId == partId && !part.liveInput && !type.isEmpty()
+                && part.midiChain.size()<perf::MidiInsertRack::maxSlots && perf::MidiSlot::types().contains(type))
+            {
+                auto slot = perf::MidiSlot::audition(type,"preview");
+                slot.fx.scaleRoot = part.midiFx.scaleRoot;
+                slot.fx.scaleType = part.midiFx.scaleType;
+                slots.add(std::move(slot));
+                slots = perf::withSongKey(std::move(slots),part.keyScale,part.keyRoot);
+            }
+            live->filter->previewModule(slots);
+        }
+}
+
 bool InstrumentRackHost::setPartMidiChain (const juce::String& partId,
-                                           juce::Array<perf::MidiSlot> chain)
+                                           juce::Array<perf::MidiSlot> chain, bool commitAudition)
 {
     auto* part = model.findPart (partId);
     auto* lp = findLive (partId);
@@ -790,7 +824,7 @@ bool InstrumentRackHost::setPartMidiChain (const juce::String& partId,
         chain.removeLast();
 
     part->midiChain = std::move (chain);
-    lp->filter->setMidiChain (perf::withSongKey (part->midiChain, part->keyScale, part->keyRoot));
+    lp->filter->setMidiChain (perf::withSongKey (part->midiChain, part->keyScale, part->keyRoot),commitAudition);
     return true;
 }
 
@@ -1209,6 +1243,22 @@ bool InstrumentRackHost::setEffectFailSilent (const juce::String& effectId, bool
     else
         rewireAudio();
     return true;
+}
+
+juce::var InstrumentRackHost::effectMeasurement(const juce::String& id) const
+{
+    if (const auto it=liveEffects.find(id);it!=liveEffects.end() && it->second.node)
+        if (auto* tap=static_cast<GuardedPluginProcessor*>(it->second.node->getProcessor())->analysis.get())
+            return tap->reading();
+    return {};
+}
+
+juce::var InstrumentRackHost::effectMeasurements() const
+{
+    auto* result = new juce::DynamicObject();
+    for (const auto& [id,live] : liveEffects)
+        if (const auto reading=effectMeasurement(id);reading.isObject()) result->setProperty(id,reading);
+    return juce::var(result);
 }
 
 bool InstrumentRackHost::setEffectMix (const juce::String& id, float wet)
@@ -2686,6 +2736,7 @@ void InstrumentRackHost::createLiveNodes (const RackPart& part)
     if (part.liveInput)
     {
         auto trim = std::make_unique<GainPanProcessor> (true, nullptr, true);
+        trim->inputTools=std::make_unique<InputPerformanceTools>();
         trim->setChannelStrip (part.channelStrip);
         trim->setVolumePan (juce::Decibels::decibelsToGain (part.inputTrimDb), 0.0f, true);
         lp.inputTrimNode = graph.addNode (std::move (trim));

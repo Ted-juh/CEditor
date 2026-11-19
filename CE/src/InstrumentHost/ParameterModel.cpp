@@ -1,4 +1,5 @@
 #include "ParameterModel.h"
+#include "HostedParameterGroups.h"
 #include <set>
 
 namespace ceditor::host
@@ -83,26 +84,6 @@ SwapMatch suggestSwapParameter(const ParameterDescriptor& source,const Parameter
     return tied ? SwapMatch{} : best;
 }
 
-// The group path comes from the parameter tree, which is optional and shallow or deep as the
-// plug-in likes; the walk records the path to every parameter it finds so lookup is O(1) per
-// descriptor afterwards.
-static void collectGroups (const juce::AudioProcessorParameterGroup& group,
-                           const juce::String& prefix,
-                           std::map<const juce::AudioProcessorParameter*, juce::String>& into)
-{
-    const auto path = prefix.isEmpty()
-                        ? group.getName()
-                        : (group.getName().isEmpty() ? prefix : prefix + " / " + group.getName());
-
-    for (const auto* node : group)
-    {
-        if (const auto* parameter = node->getParameter())
-            into[parameter] = path;
-        else if (const auto* child = node->getGroup())
-            collectGroups (*child, path, into);
-    }
-}
-
 ParameterInventory describeParameters (juce::AudioProcessor& processor)
 {
     ParameterInventory inventory;
@@ -117,11 +98,9 @@ ParameterInventory describeParameters (juce::AudioProcessor& processor)
         d.index = parameter->getParameterIndex();
 
         // The plug-in's own ID is the identity that survives sessions and updates; the index
-        // is only what this build of this plug-in happens to expose it at. JUCE's hosted VST3
-        // parameters implement AudioProcessorParameterWithID, so real instruments take the
-        // first branch.
-        if (const auto* withId = dynamic_cast<const juce::AudioProcessorParameterWithID*> (parameter))
-            d.definitionId = withId->paramID;
+        // is only what this build of this plug-in happens to expose it at. Isolated workers forward the vendor ID through the hosted interface.
+        if (const auto* hosted = dynamic_cast<const juce::HostedAudioProcessorParameter*> (parameter))
+            d.definitionId = hosted->getParameterID();
         if (d.definitionId.isEmpty())
             d.definitionId = "#" + juce::String (d.index);
 
@@ -146,6 +125,8 @@ ParameterInventory describeParameters (juce::AudioProcessor& processor)
         if (const auto it = groups.find (parameter); it != groups.end())
             d.group = it->second;
 
+        if (const auto* remote = dynamic_cast<const HostedParameterGroup*> (parameter))
+            if (const auto path = remote->groupPath(); path.isNotEmpty()) d.group = path;
         inventory.descriptors.add (std::move (d));
     }
 

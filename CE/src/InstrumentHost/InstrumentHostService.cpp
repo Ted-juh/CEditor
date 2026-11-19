@@ -262,7 +262,7 @@ namespace
     {
         static const juce::StringArray edits {
             "addPart", "addLiveInput", "configureLiveInput", "setInputChannelStrip", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
-            "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "swapSurfaceAssignments", "copyControlPage", "createTouchedPage", "addControlPage", "removeControlPage",
+            "setLayoutBinding", "setPageLayout", "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "swapSurfaceAssignments", "copyControlPage", "createTouchedPage", "addControlPage", "removeControlPage",
             "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
             "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setEffectMix", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
             "movePartLayerGroup", "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
@@ -395,6 +395,11 @@ namespace
     void applyMidiFxFields (perf::MidiFxSettings& fx, const juce::var& payload,
                             const juce::DynamicObject& fields)
     {
+        if(const auto* notes=payload["drumNotes"].getArray())
+        {
+            fx.drumNotes.clearQuick();
+            for(int i=0;i<juce::jmin(128,notes->size());++i) fx.drumNotes.add(juce::jlimit(0,127,(int)(*notes)[i]));
+        }
         if (fields.hasProperty ("transpose"))        fx.transpose = juce::jlimit (-48, 48, (int) payload["transpose"]);
         if (fields.hasProperty ("transposeMode"))    fx.transposeMode = payload["transposeMode"].toString() == "diatonic"
                                                                           ? "diatonic" : "chromatic";
@@ -924,6 +929,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             rangeCapture = {};
             sequenceCapturing = false;
             if(rehearsalLoopId.isNotEmpty()) stopArrangementPlayback(true);
+            if(options.closeLayout) options.closeLayout();
+            rack.previewMidiModule({},{});
             stageLocked = true;
             pendingSongRigs.clear();
             stageUnlockStartedMs = 0.0;
@@ -1217,6 +1224,126 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         }
         return;
     }
+    if(cmd=="getPageLayout")
+    {
+        if(stageLocked || isPlayer() || !options.emit) return;
+        if(const auto* p=rack.getPerformance().findPage(payload["pageId"].toString()))
+        {
+            auto* data=new juce::DynamicObject();
+            data->setProperty("pageId",p->pageId);
+            data->setProperty("document",p->panelLayout);
+            options.emit("instrumentHostPageLayout",juce::var(data));
+        }
+        return;
+    }
+    if (cmd == "setPageLayout" || cmd == "setLayoutBinding" || cmd=="previewPageLayout")
+    {
+        if(stageLocked || isPlayer() || !requireFeature(licensing::Feature::advancedScripting)) return;
+        const auto pageId=payload["pageId"].toString();
+        auto* page=const_cast<Performance&>(rack.getPerformance()).findPage(pageId);
+        if(!page) return;
+        if(cmd=="setPageLayout")
+        {
+            const auto doc=payload["document"];
+            if(!doc["controls"].isArray() || !doc["exportParameters"].isArray() || doc["exportParameters"].size()>4096)
+            {emitError("Choose a CEditor panel with exported controls.");return;}
+            if(options.closeLayout) options.closeLayout();
+            page->panelLayout=doc.clone();
+            auto* bindings=new juce::DynamicObject();
+            if((bool)payload["keepBindings"])
+                for(const auto& row:*doc["exportParameters"].getArray())
+                {
+                    const auto id=row["id"].toString();
+                    if(id.isNotEmpty() && page->panelBindings.hasProperty(id))
+                        bindings->setProperty(id,page->panelBindings.getProperty(id,{}));
+                }
+            page->panelBindings=juce::var(bindings);
+        }
+        else if(cmd=="setLayoutBinding")
+        {
+            const auto control=payload["control"].toString();
+            bool exists=false;
+            if(const auto* rows=page->panelLayout["exportParameters"].getArray())
+                for(const auto& row:*rows) if(row["id"].toString()==control) exists=true;
+            if(!exists || control.isEmpty()) return;
+            if(!page->panelBindings.isObject()) page->panelBindings=juce::var(new juce::DynamicObject());
+            auto updated=page->panelBindings.clone();
+            updated.getDynamicObject()->setProperty(control,payload["binding"].clone());
+            page->panelBindings=updated;
+        }
+        else
+        {
+            if(!options.previewLayout || !page->panelLayout.isObject()) return;
+            const auto valid=[this,token=alive,pageId,epoch=panelEpoch]() -> const ControlPage* {
+                return token->load() && !stageLocked && !isPlayer() && epoch==panelEpoch
+                    ? rack.getPerformance().findPage(pageId) : nullptr;
+            };
+            auto presses=std::make_shared<std::map<juce::String,bool>>();
+            options.previewLayout(page->panelLayout,[this,valid,pageId,presses](const juce::String& id,float value)
+            {
+                const auto* p=valid();
+                if(!p || !std::isfinite(value)) return;
+                const auto b=p->panelBindings.getProperty(id,{});
+                const auto span=(float)b["max"]-(float)b["min"];
+                if(!b.isObject() || span==0) return;
+                const float v=juce::jlimit(0.f,1.f,(value-(float)b["min"])/span);
+                auto* fields=new juce::DynamicObject();
+                juce::var action(fields);
+                if(b["kind"].toString()=="slot")
+                {
+                    fields->setProperty("cmd","setControlSlotValue");
+                    fields->setProperty("pageId",pageId);
+                    fields->setProperty("slotId",b["target"]);
+                    fields->setProperty("value",v);
+                }
+                else if(b["kind"].toString()=="macro")
+                {
+                    fields->setProperty("cmd","setMacroValue");fields->setProperty("macroId",b["target"]);fields->setProperty("value",v);
+                }
+                else if(b["kind"].toString()=="command")
+                {
+                    auto& pressed=(*presses)[id];
+                    const auto rising=!pressed && v>=.5f;
+                    pressed=v>=.5f;
+                    if(rising) queueCommandSequence(juce::Array<juce::var>{b["step"]},pageId+"/"+id);
+                    return;
+                }
+                else return;
+                handleCommand(action);
+            },[this,valid,pageId]()->juce::var
+            {
+                const auto* p=valid();
+                if(!p) return {};
+                auto* result=new juce::DynamicObject();
+                const auto slots=surfaceSlots(pageId);
+                if(const auto* bindings=p->panelBindings.getDynamicObject())
+                    for(const auto& prop:bindings->getProperties())
+                    {
+                        const auto b=prop.value;
+                        float v=-1;
+                        if(b["kind"].toString()=="slot")
+                        {
+                            for(const auto& s:slots) if(s.slotId==b["target"].toString() && s.resolved) v=s.position;
+                        }
+                        else if(b["kind"].toString()=="macro")
+                            if(const auto* m=rack.getPerformance().findMacro(b["target"].toString())) v=m->value;
+                        if(v>=0) result->setProperty(prop.name,(float)b["min"]+v*((float)b["max"]-(float)b["min"]));
+                    }
+                return juce::var(result);
+            });
+            return;
+        }
+        savePerformance();emitState();return;
+    }
+    if (cmd == "setKnobsFollow")
+    {
+        if (stageLocked || isPlayer()) return;
+        knobsFollow = (bool) payload["enabled"];
+        if (!knobsFollow) followingSelection = false;
+        if (!saveSurfacePages()) emitError ("Could not save Knobs follow.");
+        emitState();
+        return;
+    }
     if (cmd == "showSurfaceStagePage")
     {
         if(payload["kind"].toString()=="help") return;
@@ -1227,6 +1354,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             const auto blocks = chainBlocks (partId);
             if (slotId.isEmpty() && !blocks.isEmpty()) slotId = blocks[0];
             if (!blocks.contains (slotId)) return;
+            followingSelection = false;
             surfaceChainPart=partId;
             surfaceChainSlot=slotId;
         }
@@ -1612,6 +1740,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         emitState();
         return;
     }
+    if (cmd=="inputPerformanceTool")
+    {
+        if(!requireFeature(licensing::Feature::advancedRouting)) return;
+        if(auto* tools=rack.inputTools(payload["partId"].toString())) tools->command(payload["action"].toString());
+        return;
+    }
     if (cmd == "configureLiveInput")
     {
         const auto id = payload.getProperty ("partId", {}).toString();
@@ -1906,6 +2040,16 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             return;
         }
 
+        if (knobsFollow && (bool)payload["followKnobs"] && !stageLocked && !isPlayer()
+            && entitlements().edition==licensing::Edition::pro)
+        {
+            const auto* selected = rack.getPerformance().findPart(partId);
+            followingSelection = true;
+            surfaceChainPart = partId;
+            surfaceChainSlot = selected->liveInput ? "@input" : "@instrument";
+            requestedSurfacePageId.clear();
+            requestedSurfaceStagePage = "chain";
+        }
         if(previous!=partId)
         {
             if(previous.isNotEmpty()) finishEditorVisit(previous);
@@ -2744,6 +2888,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         if (part != nullptr)
         {
             juce::StringArray ids { "@gain", "@pan" };
+            if (entitlements().edition==licensing::Edition::pro)
+            {
+                ids.add("@mute");ids.add("@solo");ids.add("@listen");
+                if(part->liveInput) ids.add("@trim");
+                for(const auto& fx:part->effects) {ids.add("@bypass:"+fx.effectId);ids.add("@wet:"+fx.effectId);}
+            }
             for (const auto& chain : rack.getPerformance().returns)
                 ids.add ("@send:" + chain.returnId);
             // And its morph, when it has one: the whole point of the pair is that a macro
@@ -2770,9 +2920,10 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                 obj->setProperty ("value",        virtualParameterValue (partId, id));
                 obj->setProperty ("text",         virtualParameterText (partId, id));
                 obj->setProperty ("defaultValue", virtualParameterDefault (partId,id));
-                obj->setProperty ("numSteps",     0);
-                obj->setProperty ("discrete",     false);
-                obj->setProperty ("boolean",      false);
+                const bool toggle = id == "@mute" || id == "@solo" || id == "@listen" || id.startsWith("@bypass:");
+                obj->setProperty ("numSteps",     toggle ? 2 : 0);
+                obj->setProperty ("discrete",     toggle);
+                obj->setProperty ("boolean",      toggle);
                 obj->setProperty ("automatable",  true);
                 obj->setProperty ("meta",         false);
                 parameters.add (juce::var (obj));
@@ -3354,6 +3505,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         else
             ids.add (parameterId);
 
+        emitState();
         if (! saveParameterFavouriteClass (ceId))
             emitError ("Could not save parameter favourites. The existing file was left untouched.");
 
@@ -7386,6 +7538,11 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "previewMidiModule")
+    {
+        if (!stageLocked && !isPlayer() && entitlements().edition==licensing::Edition::pro) rack.previewMidiModule(payload["partId"].toString(),payload["type"].toString());
+        return;
+    }
     if (cmd == "addMidiSlot" || cmd == "removeMidiSlot" || cmd == "moveMidiSlot"
         || cmd == "setMidiSlotBypassed" || cmd == "setMidiSlotOptions")
     {
@@ -7422,7 +7579,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                 return;
             }
 
-            auto minted = perf::MidiSlot::create (type, juce::Uuid().toDashedString());
+            const auto id=juce::Uuid().toDashedString();
+            auto minted = (bool)payload["audition"] && entitlements().edition==licensing::Edition::pro ? perf::MidiSlot::audition(type,id) : perf::MidiSlot::create(type,id);
             // A fresh module reads the part's current scale, exactly as the welded chain's
             // arpeggiator and chorder always did.
             minted.fx.scaleType = part->midiFx.scaleType;
@@ -7484,7 +7642,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             }
         }
 
-        rack.setPartMidiChain (partId, std::move (chain));
+        rack.setPartMidiChain (partId, std::move (chain), cmd=="addMidiSlot" && (bool)payload["audition"]);
         savePerformance();
         emitState();
         return;
@@ -9983,6 +10141,7 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
     clearHardwareRead();
     hardwareProfiles.clear();
     ++panelEpoch;
+    if(options.closeLayout) options.closeLayout();
     closeHardwarePanel();
     sequenceCapturing = false;
     queuedCommands.clear();
@@ -13416,11 +13575,46 @@ juce::StringArray InstrumentHostService::chainBlocks (const juce::String& owner)
 }
 
 InstrumentHostService::ChainParameterPage InstrumentHostService::chainParameters (
-    const juce::String& target, int group, bool pinned)
+    const juce::String& target, int group, bool pinned, bool follow)
 {
     ChainParameterPage result;
+    if (follow && !pinned)
+    {
+        juce::Array<const ControlPage*> matches;
+        for (const auto& page : rack.getPerformance().pages)
+        {
+            if (page.generated || page.presetRecordId.isNotEmpty()) continue;
+            bool matchesTarget = false, mixed = false;
+            for (const auto& slot : page.slots)
+                if (slot.kind == "encoder" && !slot.binding.isEmpty())
+                {
+                    if (slot.binding.partId == target && bindingResolves(slot.binding)) matchesTarget = true;
+                    else mixed = true;
+                }
+            if (matchesTarget && !mixed) matches.add(&page);
+        }
+        if (!matches.isEmpty())
+        {
+            const auto* page = matches[juce::jlimit(0,matches.size()-1,group)];
+            result.authoredPage = page->pageId;
+            result.name = page->name;
+            result.count = matches.size();
+            const auto views = surfaceSlots(page->pageId);
+            for (int i=0; i<views.size(); ++i)
+            {
+                const auto& slot = page->slots.getReference(i);
+                if (slot.kind=="encoder" && juce::isPositiveAndBelow(slot.index,8))
+                    result.controls[(size_t)slot.index] = views.getReference(i);
+            }
+            return result;
+        }
+        loadParameterFavourites();
+        const auto pins = parameterFavourites.find(targetClassCeId(target));
+        pinned = pins != parameterFavourites.end() && !pins->second.isEmpty();
+    }
     const auto it = partParameters.find (target);
-    if (it == partParameters.end()) return result;
+    auto* profile = pageProfile(target);
+    if (!profile && it == partParameters.end()) return result;
     juce::StringArray ids;
     if (pinned)
     {
@@ -13435,13 +13629,16 @@ InstrumentHostService::ChainParameterPage InstrumentHostService::chainParameters
     }
     else
     {
-        if (!it->second.chainPages)
+        auto& cached = profile ? profile->chainPages : it->second.chainPages;
+        if (profile && !cached)
+            cached = generateControlPages(target,targetClassCeId(target),"Device",profile->inventory);
+        if (!cached)
         {
             auto* processor = targetProcessor(target);
             if (!processor) return result;
-            it->second.chainPages = generateControlPages(target,targetClassCeId(target),processor->getName(),it->second.inventory);
+            cached = generateControlPages(target,targetClassCeId(target),processor->getName(),it->second.inventory);
         }
-        const auto& pages = *it->second.chainPages;
+        const auto& pages = *cached;
         result.count = pages.size();
         if (!result.count) return result;
         const auto& page = pages.getReference (juce::jlimit (0,result.count-1,group));
@@ -13450,6 +13647,19 @@ InstrumentHostService::ChainParameterPage InstrumentHostService::chainParameters
     }
     for (int i=0; i<juce::jmin(8,ids.size()); ++i)
     {
+        if (profile)
+        {
+            if (auto* d = profile->inventory.find(ids[i]))
+            {
+                auto& cell = result.controls[(size_t)i];
+                cell.slotId = ids[i];
+                cell.displayName = d->name;
+                cell.position = virtualParameterValue(target,ids[i]);
+                cell.valueText = virtualParameterText(target,ids[i]);
+                cell.resolved = cell.assigned = true;
+            }
+            continue;
+        }
         const ParameterDescriptor* d = nullptr;
         if (auto* param = resolveParameter (target,ids[i],&d); param && d)
         {
@@ -13523,6 +13733,13 @@ bool InstrumentHostService::virtualParameterExists (const juce::String& targetId
         return false;
     if (parameterId == "@gain" || parameterId == "@pan")
         return true;
+    if (parameterId=="@mute" || parameterId=="@solo" || parameterId=="@listen") return true;
+    if(parameterId=="@trim") return performance.findPart(targetId)->liveInput;
+    if(parameterId.startsWith("@bypass:") || parameterId.startsWith("@wet:"))
+    {
+        juce::String owner;
+        return performance.findEffect(parameterId.fromFirstOccurrenceOf(":",false,false),&owner) && owner==targetId;
+    }
     if (parameterId == "@morph")
         return performance.findPart (targetId)->hasMorph();
     if (parameterId.startsWith ("@send:"))
@@ -13553,6 +13770,13 @@ float InstrumentHostService::virtualParameterValue (const juce::String& targetId
     const auto* part = performance.findPart (targetId);
     if (part == nullptr)
         return 0.0f;
+    if(parameterId=="@mute") return part->mute;
+    if(parameterId=="@solo") return part->solo;
+    if(parameterId=="@listen") return rack.listenedStrip()==targetId;
+    if(parameterId=="@trim") return (part->inputTrimDb+24.f)/48.f;
+    if(parameterId.startsWith("@bypass:") || parameterId.startsWith("@wet:"))
+        if(const auto* fx=performance.findEffect(parameterId.fromFirstOccurrenceOf(":",false,false)))
+            return parameterId.startsWith("@wet:") ? fx->mix : (float)fx->bypassed;
     if (parameterId == "@gain")
         return part->volume * 0.5f;                     // 0..2 linear → 0..1
     if (parameterId == "@pan")
@@ -13582,7 +13806,10 @@ juce::String InstrumentHostService::virtualParameterText (const juce::String& ta
     if (parameterId.startsWith("@device:"))
         if (const auto* c=profileControl(targetId,parameterId)) return c->text(virtualParameterValue(targetId,parameterId));
     const auto value = virtualParameterValue (targetId, parameterId);
-    if (parameterId == "@macro" || parameterId.startsWith ("@amount:"))
+    if(parameterId=="@mute" || parameterId=="@solo" || parameterId=="@listen" || parameterId.startsWith("@bypass:"))
+        return value>=.5f?"On":"Off";
+    if(parameterId=="@trim") return juce::String(value*48.f-24.f,1)+" dB";
+    if (parameterId == "@macro" || parameterId.startsWith("@wet:") || parameterId.startsWith ("@amount:"))
         return juce::String (juce::roundToInt (value * 100.0f)) + "%";
     if (parameterId == "@morph")
     {
@@ -13617,6 +13844,13 @@ juce::String InstrumentHostService::virtualParameterName (const juce::String& ta
         const auto* macro = rack.getPerformance().findMacro (targetId);
         return macro != nullptr && macro->name.isNotEmpty() ? macro->name : juce::String ("Macro");
     }
+    if(parameterId=="@mute") return "Mute";
+    if(parameterId=="@solo") return "Solo";
+    if(parameterId=="@listen") return "Listen";
+    if(parameterId=="@trim") return "Input trim";
+    if(parameterId.startsWith("@bypass:") || parameterId.startsWith("@wet:"))
+        if(const auto* fx=rack.getPerformance().findEffect(parameterId.fromFirstOccurrenceOf(":",false,false)))
+            return fx->pluginName+(parameterId.startsWith("@wet:") ? " mix" : " bypass");
     if (parameterId == "@gain")
         return "Level";
     if (parameterId == "@pan")
@@ -13653,6 +13887,8 @@ float InstrumentHostService::virtualParameterDefault (const juce::String& target
         return 0.5f;    // unity
     if (parameterId == "@pan")
         return 0.5f;    // centre
+    if (parameterId == "@trim") return 0.5f;
+    if (parameterId.startsWith("@wet:")) return 1.0f;
     if (parameterId.startsWith ("@amount:"))
         return 1.0f;    // the module as set
     return 0.0f;        // sends, macros and morphs rest at zero (a morph at zero is A)
@@ -13675,7 +13911,19 @@ void InstrumentHostService::setVirtualParameter (const juce::String& targetId,
         return;
     }
 
-    if (parameterId == "@gain")
+    if(parameterId=="@mute") rack.setMute(targetId,value>=.5f);
+    else if(parameterId=="@solo") rack.setSolo(targetId,value>=.5f);
+    else if(parameterId=="@listen") {if(value>=.5f || rack.listenedStrip()==targetId) rack.listenTo(value>=.5f?targetId:juce::String());}
+    else if(parameterId=="@trim")
+    {
+        if(const auto* part=rack.getPerformance().findPart(targetId);part && part->liveInput)
+            rack.configureLiveInput(targetId,part->audioReturnChannel,part->audioReturnStereo,value*48.f-24.f);
+    }
+    else if(parameterId.startsWith("@bypass:") && virtualParameterExists(targetId,parameterId))
+        rack.setEffectBypassed(parameterId.substring(8),value>=.5f);
+    else if(parameterId.startsWith("@wet:") && virtualParameterExists(targetId,parameterId))
+        rack.setEffectMix(parameterId.substring(5),value);
+    else if (parameterId == "@gain")
         rack.setVolume (targetId, value * 2.0f);
     else if (parameterId == "@pan")
         rack.setPan (targetId, value * 2.0f - 1.0f);
@@ -18874,6 +19122,7 @@ void InstrumentHostService::applySurfacePagesVar (const juce::var& stored)
     const auto on = [&stored] (const char* key) { return (bool) stored.getProperty (key, false); };
     const int skin = stored.getProperty ("skin", 0);
     surfaceSkin = juce::isPositiveAndBelow (skin, numControlSkins) ? skin : 0;
+    knobsFollow = (bool)stored.getProperty("knobsFollow",true);
     surfaceSoundcheckPage = on ("soundcheck");
     surfaceLayersPage     = on ("layers");
     surfaceDiscoverPage   = on ("discover");
@@ -18892,6 +19141,7 @@ juce::var InstrumentHostService::surfacePagesVar() const
 {
     auto* root = new juce::DynamicObject();
     root->setProperty ("skin", surfaceSkin);
+    root->setProperty ("knobsFollow", knobsFollow);
     root->setProperty ("soundcheck", surfaceSoundcheckPage);
     root->setProperty ("layers",     surfaceLayersPage);
     root->setProperty ("discover",   surfaceDiscoverPage);
@@ -22951,6 +23201,11 @@ void InstrumentHostService::drainParameterEvents()
         juce::Array<juce::var> keyboardNotes;
         for (int note = 0; note < 128; ++note)
             if (lit.test (static_cast<size_t> (note))) keyboardNotes.add (note);
+        auto* tools=new juce::DynamicObject();
+        for(const auto& part:rack.getPerformance().parts)
+            if(part.liveInput) if(auto* input=rack.inputTools(part.partId)) tools->setProperty(part.partId,input->state());
+        packet->setProperty("inputTools",juce::var(tools));
+        packet->setProperty ("effectMeasurements",rack.effectMeasurements());
         packet->setProperty ("keyboardNotes", keyboardNotes);
         packet->setProperty ("channels", juce::var (channels));
         options.emit ("instrumentHostMeters", juce::var (packet));
@@ -23178,6 +23433,7 @@ void InstrumentHostService::drainParameterEvents()
 
             auto* obj = new juce::DynamicObject();
             obj->setProperty ("id",    id);
+            obj->setProperty ("index",index);
             obj->setProperty ("value", parameter->getValue());
             obj->setProperty ("text",  parameter->getCurrentValueAsText());
             changes.add (juce::var (obj));
@@ -23647,6 +23903,23 @@ juce::var InstrumentHostService::buildStatePayload()
         obj->setProperty ("pluginCeId",    part.pluginCeId);
         obj->setProperty ("pluginName",    part.pluginName);
         obj->setProperty ("pluginVendor",  part.pluginVendor);
+        loadParameterFavourites();
+        juce::Array<juce::var> pinnedControls;
+        const auto registry = partParameters.find(part.partId);
+        const auto favourites = parameterFavourites.find(part.pluginCeId);
+        if (registry != partParameters.end() && favourites != parameterFavourites.end())
+            for (const auto& id : favourites->second)
+                if (const auto* d = registry->second.inventory.find(id))
+                {
+                    auto* pin = new juce::DynamicObject();
+                    pin->setProperty("id",d->definitionId);
+                    pin->setProperty("name",d->name);
+                    pin->setProperty("defaultValue",d->defaultValue);
+                    const auto v = registry->second.lastKnownValues.find(d->definitionId);
+                    pin->setProperty("value",v==registry->second.lastKnownValues.end()?d->defaultValue:v->second);
+                    pinnedControls.add(juce::var(pin));
+                }
+        obj->setProperty("pinnedControls",pinnedControls);
         obj->setProperty ("destinationBusId", part.destinationBusId);
         obj->setProperty ("presetRecordId", part.lastPresetRecordId);
         if (const auto* preset = library.find (part.lastPresetRecordId); preset != nullptr
@@ -23850,6 +24123,12 @@ juce::var InstrumentHostService::buildStatePayload()
         for(const auto& scene:performance.scenes)
             if(scene.pageId==page.pageId) uses.add("Scene · "+scene.name);
         pg->setProperty("usedBy",juce::var(uses));
+        if(page.panelLayout.isObject())
+        {
+            pg->setProperty("layoutName",page.panelLayout["name"]);
+            pg->setProperty("layoutControls",page.panelLayout["exportParameters"]);
+            pg->setProperty("layoutBindings",page.panelBindings);
+        }
         pg->setProperty ("envelopeLayout", page.envelopeLayout);
         pg->setProperty ("presetRecordId", page.presetRecordId);
         pg->setProperty ("presetName", page.presetName);
@@ -24587,6 +24866,7 @@ bool InstrumentHostService::nudgePerformanceEncoder (SurfaceEncoder encoder, int
             break;
 
         case SurfaceEncoder::tempo:
+        case SurfaceEncoder::masterLevel:
             break;   // handled above
     }
 

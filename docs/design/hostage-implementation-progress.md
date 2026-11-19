@@ -1,20 +1,20 @@
 # HoSTage handover implementation
 
-Working baseline: Ubuntu preview 46, Git revision `37e60168`. Build and test through the shared HoSTage targets. Package the combined Ubuntu preview once, after integration. The installed copy and the owner's active rack are separate from development tests.
+Preview 47 combines the eleven handover work areas in one standalone Ubuntu package. Preview 46 at Git revision `37e60168` was the development baseline.
 
-| Batch | Scope | State |
-| --- | --- | --- |
-| 1 | Rack history, processor loads and editor visits | In progress |
-| 2 | Command catalogue and shared screen colours | Shared Stage Lock list and typed performance command catalogue integrated |
-| 3 | Rack drag/drop, multi-part editing and note diagnostics | Keyboard splits and layers, row insertion, duplication, chain transfers, file drops, multi-part effects, cost, gain matching, MIDI diagnoses and dock pin implemented; integration checks in progress |
-| 4 | Chain, Layers and Controller workspaces | Combined Chain dock, five additional arp walks, desktop key and velocity map, paired layer methods and CTRL49 zone gestures implemented. Motion controls started |
-| 5 | Palette, learn-by-moving workflows and sound discovery | Initial Ctrl+K palette, drag-to-modulate, Mark and compare, macro learning, reference-recording search, range capture, layer thresholds by playing and page creation from touched controls and notices for new or updated VST3 modules and Performance drag assignments and mapping review on instrument replacement implemented. Further Build workflows remain. |
-| 6 | Skins, custom pages and command sequences | Appearance drawer, program and Stage selectors and shared controller palettes implemented; song, scene, section and pad command sequences implemented. Full theme coverage and page authoring remain |
-| 7 | Audio/MIDI configuration, monitoring and recovery | Named input, output and MIDI mappings, learn by playing, output identification, desktop and CTRL49 line checks, software device recovery, JACK support and measured round trip implemented. Physical interface validation remains |
-| 8 | Live input parts, output routing and effects | Mono/stereo input parts, trim, pre-trim meters, mute on load, insert MIDI source, failure policy, temporary Solo, pre/post sends and auxiliary monitor-return routing implemented |
-| 9 | Shows, backing files, rehearsal and practice | Practice reader, track assignment, trainer and CTRL49 page implemented. Section charts and play-only audio backing stems implemented. Portable show media and player bundling integrated. A song can also route individual MIDI backing tracks to rack instruments and hardware. Set and song transposition implemented. Named gig snapshots, comparisons and portable exports implemented. Song changes retain the outgoing software instruments and effects while the incoming rig plays. |
-| 10 | Hardware panels, remote control and synchronisation | MIDI clock output and standalone Ableton Link integrated. MIDI and OSC cues for songs and scenes are implemented. Hardware panel import, part-specific MIDI routing and Auto pages from an imported device profile are implemented. Device-profile readback is implemented. New MIDI ports offer hardware parts after a matching identity reply. A session-based tablet remote displays the current song and section chart and controls song selection and macros. Band follow remains. |
-| 11 | Platform releases, later mixing desk and integration | Desktop live-input channel strip, desk bank filters and pre-fader monitor mix control implemented. Eight-strip CTRL49 desk and its banks implemented. Live-input CHANNEL and monitor MIX views implemented. Momentary mix talkback, the monitor/Main feedback finder and group mute/solo implemented. Release integration remains. |
+| Batch | Included in the combined preview |
+| --- | --- |
+| 1. Rack history | Undo, redo and history jumps include instrument replacement, stored processor state, effect presets and edits in external plug-in windows. |
+| 2. Commands and colours | Shared command catalogue, Stage Lock checks and screen palettes. |
+| 3. Rack editing | Drop and reorder parts, create splits and layers, duplicate parts, transfer chains, bulk-edit selections, match gain and inspect note routing. |
+| 4. Chain, Layers and Controller | Edit key and velocity zones, MIDI modules, chords, arp walks and step patterns. Audition a MIDI module before adding it. Inspect instruments, inputs, inserts and channel strips from the controller. |
+| 5. Finding and mapping sounds | Command palette, recording-based sound search, mark and compare, learn ranges and macros by moving controls, build pages from touched parameters, follow a played part in Build and review mappings after instrument replacement. |
+| 6. Appearance and custom pages | Separate program and Stage appearance, shared CTRL49 colours, command sequences and custom panel editing, import, binding and preview in Manage pages. |
+| 7. Audio and MIDI | Saved device choices, named input/output mappings, learn by playing, line check, round-trip measurement and device-loss recovery. |
+| 8. Live inputs and routing | Input trim, mute on recall, tuner, session audio loop, effects with measured input/output, pre/post sends, headphone Listen and independent output protection. |
+| 9. Shows and rehearsal | Separate Rehearse workspace, private notes and takes, MIDI/MusicXML practice, backing audio and MIDI, section charts, transposition, portable shows, gig snapshots and outgoing instrument tails. |
+| 10. Hardware and remote | Portable hardware panels, device profiles, identity and patch readback, MIDI clock, Ableton Link, MIDI/OSC cues, paired tablet control, band follow and muted spare with manual takeover. |
+| 11. Mixing desk and Linux release | Desktop and CTRL49 desk, channel and monitor mix views, bus mute/solo, talkback and feedback finder. The Ubuntu package carries its own scanner and live workers for VST3, LV2 and CLAP. |
 
 ## Decisions for the owner
 
@@ -22,7 +22,13 @@ Working baseline: Ubuntu preview 46, Git revision `37e60168`. Build and test thr
 - Split edge case: when a proposed split would take every key from an existing part, the preview refuses that drop and offers a layer. Decide later whether a fully covered part should instead become inactive.
 - Final platform validation requires the matching operating system and audio devices. Record each build and hardware observation separately.
 
-## Verification
+## Compatibility and remaining validation
+
+Physical CTRL49 behaviour and legibility, M-Track latency, feedback and monitor routing in a real room, multi-machine synchronisation and failover need checks with the corresponding equipment. Windows and macOS builds require separate platform validation. CLAP preset discovery and runtime port or parameter inventory changes are outside this preview. Device-specific SECTION artwork requires suitable assets. Parallel or sidechain graph editing and event scripting remain later extensions.
+
+## Development verification log
+
+The following entries record successive milestones. Earlier failures and pending items describe the build at that point in time.
 
 The isolated preview 46 service-suite build reproduced 27 failures, with the same assertion messages as the initial history run. They concern existing controller navigation, page counts and gestures. The focused rack-history suite exercises history jumps, plug-in load undo/redo, changed and unchanged editor visits, asynchronous restore, Stage Lock and memory limits.
 
@@ -156,3 +162,15 @@ Linux discovery and both workers now also host CLAP. The catalogue keeps the ven
 The Chain PLAY and MOTION screens forecast notes by copying the selected slot's held keys, phase and random state into an independent arpeggiator. Five walks were compared with the actual following notes. The keyboard shows held and sounding pitches, CHANCE uses dots, and OCTAVE uses a signed lane. Shared palettes now colour the keyboard and step states. Walnut has its original edge material and Neo Brutal outlines its module cells. Firmware timing and screen legibility on the physical controller still need review.
 
 Chain can open a plug-in instrument, an effect on a part, bus, return or master, an input, a hardware patch or the part's STRIP. Effect and instrument encoders use grouped or pinned parameters and cache unchanged formatted values. The effect overview has per-insert bypass and wet mix. STRIP controls the part level, pan, sends and output without changing focus. The native desk fixture exercised STRIP and INPUT through controller messages. A render measured 50% mix and fully dry with the insert still loaded, and verified that bypass preserved the existing echo tail. Native rack, service, engine and Lua checks passed. The detailed effect measurements and panel SECTION artwork are separate from the generic parameter pages.
+
+## Preview 47 release verification
+
+The combined Ubuntu amd64 installer is `hostage_0.1.4~linuxpreview47_amd64.deb`. Its SHA-256 is `b9fe3a3c75e358bb30cc84f4371d4b34514d2c62d46ad91481de65348b83a445`. The extracted application, scanner and worker matched the release binaries byte for byte. Ubuntu's simulated upgrade from preview 46 selected only the HoSTage package. The extracted launcher opened a 1100 × 700 HoSTage window with a fresh home, private display, isolated devices and no development checkout or installed CEditor in the test environment.
+
+| Plug-in tested with the extracted scanner and worker | Audio blocks rendered | Peak amplitude | State restored in a fresh worker |
+| --- | ---: | ---: | --- |
+| TyrellN6 VST3 | 64 | 0.2133 | Yes |
+| MDA Piano LV2 | 64 | 0.7238 | Yes |
+| Nekobi CLAP | 64 | 0.1178 | Yes, native editor also opened and reopened |
+
+The final native host-service run passed 2,334 checks and the rack graph passed 288, including the input tuner, audio overdub, effect measurement and MIDI module audition. The rack model, performance engine, CTRL49 protocol, reducer and Stage pages, and worker bridge and data-plane suites passed. The real Chromium Manage pages check covered creating, editing and saving a custom layout, exposing its preview action, page order and shortcut banks. Physical controller, interface and on-stage acceptance remain with the owner.

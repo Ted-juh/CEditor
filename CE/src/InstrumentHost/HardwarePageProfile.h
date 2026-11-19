@@ -54,6 +54,7 @@ struct HardwarePageProfile
     int channel = 0;
     device::DeviceProfileEngine engine;
     ParameterInventory inventory;
+    std::optional<juce::Array<ControlPage>> chainPages;
     std::map<juce::String,Control> controls;
     juce::String source, error;
 

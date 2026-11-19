@@ -530,6 +530,7 @@ struct MidiFxSettings
 
     static constexpr int maxSetChords = 32;
 
+    juce::Array<int> drumNotes; // source index to destination, missing entries pass through
     int transpose = 0;              // semitones or scale steps, -48..48
     juce::String transposeMode = "chromatic"; // chromatic | diatonic
     bool constrainToScale = false;
@@ -778,11 +779,12 @@ struct MidiSlot
     NoteModuleSettings mod;
 
     /** The module kinds this build understands, in the order the UI offers them. */
-    bool hasControllerEditor() const { return type != "fx" && type != "articulation"; }
+    bool hasControllerEditor() const { return type != "fx" && type != "drumMap" && type != "articulation"; }
     bool usesArpEngine() const { return type == "arp" || type == "sequencer"; }
     static juce::StringArray types();
     /** A slot of `type` with its settings defaulted so it is audibly transparent until
         configured — an inserted module must never change the sound by existing. */
+    static MidiSlot audition(const juce::String& type,const juce::String& slotId);
     static MidiSlot create (const juce::String& type, const juce::String& slotId);
     /** True for the modules whose settings are `mod` (echo, strum, humanize, chance, length,
         latch, mpe, articulation). */

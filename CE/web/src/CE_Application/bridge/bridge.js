@@ -881,6 +881,12 @@ export function sendInstrumentHostCommand(payload) {
 }
 
 /** Full host state ({ instruments, modules, scanPaths, scanning, rack }), after every mutation. */
+export function onInstrumentHostPageLayout(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token=window.__JUCE__.backend.addEventListener('instrumentHostPageLayout',callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+
 export function onInstrumentHostState(callback) {
   if (!isJuceAvailable()) return () => {};
   const token = window.__JUCE__.backend.addEventListener('instrumentHostState', callback);

@@ -36,6 +36,8 @@ public:
 
     void setSettings (const MidiFxSettings& settings) noexcept
     {
+        for(int i=0;i<settings.drumNotes.size() && i<128;++i) drumNotes[i].store(settings.drumNotes[i]);
+        drumNoteCount.store(juce::jmin(128,settings.drumNotes.size()));
         transpose.store (juce::jlimit (-48, 48, settings.transpose));
         transposeDiatonic.store (settings.transposeMode == "diatonic");
         chordType.store (settings.chordFollow && settings.chord != MidiFxSettings::ChordType::keyChords
@@ -191,7 +193,7 @@ public:
     /** True when nothing in the chain would change a note — the caller can skip the copy. */
     bool isTransparent() const noexcept
     {
-        return transpose.load() == 0
+        return drumNoteCount.load()==0 && transpose.load() == 0
             && ! dropOutOfScale.load()
             && chordType.load() == (int) MidiFxSettings::ChordType::off
             && ! keyMapActive.load()
@@ -271,9 +273,10 @@ public:
                 if (fixed > 0)
                     velocity = fixed;
 
+                const auto mappedNote=sourceNote<drumNoteCount.load() ? (int)drumNotes[sourceNote].load() : sourceNote;
                 const auto transposed = useDiatonicTranspose
-                    ? scaleSteps (sourceNote, semitones, diatonicMask.load())
-                    : juce::jlimit (0, 127, sourceNote + semitones);
+                    ? scaleSteps (mappedNote, semitones, diatonicMask.load())
+                    : juce::jlimit (0, 127, mappedNote + semitones);
                 // Dropping instead of snapping: a note outside the scale is not played at all,
                 // and since nothing is tracked for it, its note-off ends nothing either.
                 if (dropOutOfScale.load() && (scale & (juce::uint16) (1 << (transposed % 12))) == 0)
@@ -892,6 +895,8 @@ private:
     int previousVoicing[16][maxVoices] = {};
     juce::uint8 previousVoicingCount[16] = {};
 
+    std::array<std::atomic<juce::uint8>,128> drumNotes {};
+    std::atomic<int> drumNoteCount {0};
     std::atomic<int> transpose { 0 };
     std::atomic<bool> transposeDiatonic { false };
     std::atomic<int> chordType { 0 };

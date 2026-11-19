@@ -5253,6 +5253,15 @@ void testCtrl49GraphicEQ()
     const float trimBefore = input.inputTrimDb;
     key(11,2);
     check(near(input.inputTrimDb,trimBefore+1), "direct INPUT page edits the named input trim");
+    h.cmd("focusPart",{{"partId",partId},{"followKnobs",true}});
+    check(h.service->consumeSurfaceStagePageRequest()=="chain" && h.service->chainFollowsSelection()
+          && h.service->requestedChainModule().second=="@instrument","Build selection opens the matching instrument chain");
+    h.cmd("setKnobsFollow",{{"enabled",false}});
+    h.cmd("focusPart",{{"partId",inputId},{"followKnobs",true}});
+    check(h.service->consumeSurfaceStagePageRequest().isEmpty(),"Knobs follow can be switched off");
+    h.cmd("setKnobsFollow",{{"enabled",true}});
+    h.cmd("focusPart",{{"partId",partId}});
+    check(h.service->consumeSurfaceStagePageRequest().isEmpty(),"ordinary hardware focus preserves its control page");
 
 
 
@@ -10188,9 +10197,8 @@ void testParameterModel()
              && reply.payload.getProperty ("partId", {}).toString() == partA,
            "getParameters answers with the part's registry");
     const auto params = reply.payload.getProperty ("parameters", {});
-    // Three plug-in parameters plus the part's mixer addresses (@gain, @pan — no returns
-    // exist yet), which Stage 5 folds into the same registry.
-    check (params.size() == 5, "every host-visible parameter is listed");
+    // Three plug-in parameters plus level, pan, mute, solo and listen.
+    check (params.size() == 8 && params[5]["id"].toString() == "@mute" && (bool)params[5]["boolean"], "every host-visible parameter is listed");
     check (params[3].getProperty ("id", {}).toString() == "@gain"
              && params[4].getProperty ("id", {}).toString() == "@pan"
              && params[3].getProperty ("group", {}).toString() == "Mixer",
@@ -10285,7 +10293,7 @@ void testParameterModel()
         // remain — an empty (or hardware) part still has a fader to bind.
         const auto& unloaded = h.emits.entries.back();
         const auto remaining = unloaded.payload.getProperty ("parameters", {});
-        check (unloaded.name == "instrumentHostParameters" && remaining.size() == 2
+        check (unloaded.name == "instrumentHostParameters" && remaining.size() == 5
                  && remaining[0].getProperty ("id", {}).toString() == "@gain",
                "an unloaded part keeps only its mixer registry");
     }
@@ -15635,6 +15643,36 @@ void testSongMarkerExport()
            "the selected song exports its tempo, metre, names and exact section boundaries");
 }
 
+void testCustomLayoutBindings()
+{
+    std::function<void(const juce::String&,float)> move;
+    std::function<juce::var()> snapshot;
+    Harness h(freshDataDir("layout-hooks"),{},[&](auto& options){
+        options.previewLayout=[&](const juce::var&,auto write,auto read){move=write;snapshot=read;};
+    });
+    h.cmd("addControlPage",{{"name","Layout"}});
+    h.cmd("addMacro",{{"name","Ride"}});
+    const auto& rack=h.service->getRackHost().getPerformance();
+    const auto page=rack.pages.getLast().pageId, macro=rack.macros.getLast().macroId;
+    const auto doc=juce::JSON::parse(R"({"name":"Panel","controls":[],"exportParameters":[{"id":"wheel","min":0,"max":127}]})");
+    h.cmd("setPageLayout",{{"pageId",page},{"document",doc}});
+    auto* b=new juce::DynamicObject();
+    juce::var binding(b);
+    b->setProperty("kind","macro");b->setProperty("target",macro);b->setProperty("min",0);b->setProperty("max",127);
+    h.cmd("setLayoutBinding",{{"pageId",page},{"control","wheel"},{"binding",binding}});
+    h.cmd("previewPageLayout",{{"pageId",page}});
+    check(move && snapshot,"custom page preview opens with a two-way rack binding");
+    if(move && snapshot)
+    {
+        move("wheel",63.5f);
+        check(std::abs(rack.findMacro(macro)->value-.5f)<.001f && std::abs((float)snapshot()["wheel"]-63.5f)<.001f,
+              "the panel's 0–127 range edits and reads its own rack macro");
+        h.cmd("setStageLock",{{"enabled",true}});
+        move("wheel",127);
+        check(std::abs(rack.findMacro(macro)->value-.5f)<.001f && !snapshot().isObject(),"leaving Build expires the authoring preview");
+    }
+}
+
 void testSongRigFromSound()
 {
     const auto dir = freshDataDir("song-rig-from-sound");
@@ -15758,6 +15796,7 @@ void testBuildEditHistory()
     testLinkTransport();
     testOutgoingMidiClock();
     testSongMarkerExport();
+    testCustomLayoutBindings();
     testSongRigFromSound();
     testLearnMacroByMoving();
     std::cout << "\nBuild edit history" << std::endl;

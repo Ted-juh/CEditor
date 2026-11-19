@@ -5,6 +5,7 @@
 // named control pipe. One worker per instance makes every death attributable and restartable.
 
 #include "HostedPluginFormats.h"
+#include "HostedParameterGroups.h"
 #include "PluginWorkerControlChannel.h"
 #include "PluginWorkerCrashReporter.h"
 #include "PluginWorkerJob.h"
@@ -56,6 +57,8 @@ bool isMidiControllerParameter (const juce::AudioProcessorParameter& parameter)
 juce::var parameterMetadata (juce::AudioProcessor& processor)
 {
     juce::Array<juce::var> result;
+    std::map<const juce::AudioProcessorParameter*, juce::String> groups;
+    ceditor::host::collectGroups(processor.getParameterTree(),{},groups);
     const auto parameters = processor.getParameters();
     for (int index = 0; index < parameters.size(); ++index)
     {
@@ -64,8 +67,10 @@ juce::var parameterMetadata (juce::AudioProcessor& processor)
         const auto* hosted = dynamic_cast<const juce::HostedAudioProcessorParameter*> (parameter);
         object->setProperty ("index", index);
         object->setProperty ("id", hosted != nullptr ? hosted->getParameterID()
-                                                   : juce::String (index));
+                                                   : "#" + juce::String (index));
         object->setProperty ("name", parameter->getName (128));
+        const auto* group = dynamic_cast<const ceditor::host::HostedParameterGroup*> (parameter);
+        object->setProperty ("group", group ? group->groupPath() : groups[parameter]);
         object->setProperty ("label", parameter->getLabel());
         object->setProperty ("value", parameter->getValue());
         object->setProperty ("defaultValue", parameter->getDefaultValue());

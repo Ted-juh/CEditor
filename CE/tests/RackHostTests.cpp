@@ -921,6 +921,10 @@ void testSmoothEffectBypass()
     rig.noteOn(1,60);
     for(int i=0;i<15;++i) rig.process();
     const auto wet=rig.level();
+    for(int i=0;i<150;++i) rig.process();
+    const auto tap=rig.host.effectMeasurement(effect);
+    check(tap.isObject() && std::abs((float)tap["gain"]+6.02f)<.1f && tap["inputBands"].size()==8
+          && tap["outputHistory"].size()==40,"the insert tap measures a half-amplitude echo and provides spectrum and level history");
     rig.host.setEffectMix(effect,0.5f);
     for (int i=0;i<12;++i) rig.process();
     check (near (rig.level(), .1875f), "half-wet insert blends the delayed signal with the original");
@@ -1231,6 +1235,35 @@ void testShowTranspose()
     check (play(juce::MidiMessage::noteOn(1,60,(juce::uint8)100))==69,"the next attack uses the new key");
 }
 
+void testHeldModulePreview()
+{
+    ceditor::host::PartMidiFilterProcessor filter;
+    filter.prepareToPlay(48000,64);
+    juce::AudioBuffer<float> audio(2,64);
+    juce::MidiBuffer midi;
+    auto render = [&] {
+        filter.processBlock(audio,midi);
+        juce::Array<int> notes;
+        for (const auto event : midi)
+            if (auto m=event.getMessage(); m.isNoteOnOrOff())
+                notes.add(m.isNoteOn()?m.getNoteNumber():-m.getNoteNumber());
+        midi.clear();
+        return notes;
+    };
+    midi.addEvent(juce::MidiMessage::noteOn(1,60,(juce::uint8)90),0);
+    midi.addEvent(juce::MidiMessage::noteOn(1,67,(juce::uint8)110),0);
+    check(render()==juce::Array<int>{60,67},"preview begins with the unmodified chord");
+    auto slot=ceditor::perf::MidiSlot::create("key","preview");
+    slot.fx.transpose=12;
+    filter.previewModule({slot});
+    check(render()==juce::Array<int>{-60,-67,72,79},"preview replays both held keys through the proposed module");
+    filter.previewModule({});
+    check(render()==juce::Array<int>{-72,-79,60,67},"cancelling restores the original held chord");
+    midi.addEvent(juce::MidiMessage::noteOff(1,60),0);
+    midi.addEvent(juce::MidiMessage::noteOff(1,67),0);
+    check(render()==juce::Array<int>{-60,-67} && render().isEmpty(),"releases leave no audition notes sounding");
+}
+
 void testPanicReachesMidiInserts()
 {
     std::cout << "\npanic reaches MIDI inserts" << std::endl;
@@ -1387,6 +1420,27 @@ void testMasterEq()
 int main()
 {
     std::cout << "RackHost tests" << std::endl;
+    {
+        ceditor::host::InputPerformanceTools tools;
+        tools.prepare(48000);
+        juce::AudioBuffer<float> audio(2,4096);
+        tools.command("tune");
+        for(int n=0;n<4096;++n)
+            audio.setSample(0,n,(float)std::sin(n*juce::MathConstants<double>::twoPi*440/48000));
+        tools.process(audio);
+        check(near((float)tools.state()["frequency"],440,2) && audio.getMagnitude(0,4096)==0,
+              "Live input tuner identifies A4 while silencing its output");
+        tools.command("endTune");
+        tools.command("record");
+        audio.clear(); audio.setSample(0,0,0.25f); tools.process(audio);
+        tools.command("overdub"); audio.clear(); audio.setSample(0,0,0.5f); tools.process(audio);
+        tools.command("play"); audio.clear(); tools.process(audio);
+        check(near(audio.getSample(0,0),0.75f),"Live input loop preserves recorded and overdubbed audio");
+        tools.command("stop"); audio.clear(); tools.process(audio);
+        check(audio.getMagnitude(0,4096)==0,"Stopped input loop passes silence");
+        tools.command("clear");
+        check((double)tools.state()["seconds"]==0,"Clearing an input loop resets its length");
+    }
 
     {
         InstrumentRackHost host;
@@ -1632,6 +1686,7 @@ int main()
     testSoundcheckMeter();
     testGroupSolo();
     testShowTranspose();
+    testHeldModulePreview();
     testPanicReachesMidiInserts();
 
     std::cout << (failures == 0 ? "\nALL PASSED" : "\nFAILURES: " + std::to_string (failures)) << std::endl;

@@ -33,7 +33,7 @@
     undoHostEdit, redoHostEdit, jumpHostHistory,
     hostMidiActivity, hostSurface, hostScanLog, hostLastError, hostSaveNotice, hostAudioDevices, initInstrumentHostBridge,
     filterInstruments, filterEffects, pollPluginFolders, scanNoticedModules, dismissPluginNotice, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
-    addRackPart, addLiveInput, mapNamedInput, configureLiveInput, muteInputs, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
+    addRackPart, addLiveInput, mapNamedInput, configureLiveInput, muteInputs, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, setKnobsFollow, loadInstrument, unloadInstrument,
     setPartMixer, setPartMidiRules, hostPanic, openEditor, closeEditor, floatEditor, closeEditorWindow,
     requestAudioDevices, setAbletonLink, setMidiClockOutput, setAudioDevice, measureRoundTrip, cancelRoundTrip, setOutputLevel, setOutputPairs, setMidiInputEnabled, setMackieSection,
     hostProject, hostBuild, requestHostProject, setHostProject, buildHostProduct, setTryAsPlayer,
@@ -79,6 +79,9 @@
   import { selectAllOnFocus } from '../utils/selectOnFocus.js';
   import ScrubValue from '../components/controls/ScrubValue.svelte';
   import ParamBar from '../components/controls/ParamBar.svelte';
+  import {effectMeasurements} from '../stores/hostMeters.js';
+  import LiveInputTools from "./LiveInputTools.svelte";
+  import EffectReading from './EffectReading.svelte';
   import Knob from '../components/controls/Knob.svelte';
   import HostAppearance from './HostAppearance.svelte';
   import { skinStyle, palettes } from '../utils/hostageSkin.js';
@@ -419,7 +422,7 @@
   }
 
   async function inspectPartIssue(partId, issue) {
-    focusRackPart(partId, { followEditor: false });
+    focusBuildPart(partId, { followEditor: false });
     if (issue.target === 'health' || issue.target === 'devices') {
       activeUtility = issue.target;
       await tick();
@@ -678,7 +681,7 @@
     } else {
       selectedIds = [];
       selectionAnchor = partId;
-      focusRackPart(partId);
+      focusBuildPart(partId);
     }
   }
   function changeSelection(field, value) {
@@ -686,6 +689,9 @@
     if (field === 'remove') selectedIds = [];
   }
   let lastRackNote = $state(null);
+  function focusBuildPart(partId, fields = {}) {
+    focusRackPart(partId, { ...fields, followKnobs: hostMode === 'build' });
+  }
   let pinDock = $state(false);
   let soloActive = $derived(parts.some(part => part.solo));
   $effect(() => {
@@ -701,7 +707,7 @@
       lastRackNote = hit;
       const first = parts.find(part => rackNoteStatus(part, hit, soloActive) === 'Sounding');
       if (!pinDock && first && first.partId !== focusedPartId)
-        focusRackPart(first.partId, { followEditor: false });
+        focusBuildPart(first.partId, { followEditor: false });
     });
   });
   let hoveredPart = $state('');
@@ -1471,7 +1477,7 @@
         <button type="button" class="ghost" data-testid="sounds-back-to-rack" title="Back to the rack (Esc)"
                 onclick={() => (buildWorkspace = 'rack')}>◂ Rack</button>
         <HostPartPicker {parts} partId={focusedPartId || ''} label="LOADING INTO" ariaLabel="Sounds target part"
-                        onchange={(id) => focusRackPart(id, { followEditor: false })} />
+                        onchange={(id) => focusBuildPart(id, { followEditor: false })} />
         {@render soundSaveActions()}
         <span class="sounds-page-spacer"></span>
         <button type="button" class="manage-library" data-testid="sounds-page-manage-library"
@@ -1509,6 +1515,8 @@
         <strong>Rack</strong>
         <button type="button" class="toggle" class:on={pinDock} aria-pressed={pinDock}
           title="Keep the dock on this part while playing" onclick={() => pinDock = !pinDock}>Pin dock</button>
+        <button type="button" class="toggle" disabled={$hostState.licence.edition!=='pro'} class:on={$hostState.licence.edition==='pro' && $hostState.surfacePages.knobsFollow}
+          aria-pressed={$hostState.surfacePages.knobsFollow} onclick={() => setKnobsFollow(!$hostState.surfacePages.knobsFollow)}>Knobs follow</button>
         {#if lastRackNote}<span>{noteName(lastRackNote.note)} · vel {lastRackNote.velocity} · ch {lastRackNote.channel} · {lastRackNote.device}</span>{/if}
         {#if soundsDockActive}
           <button type="button" class="toggle" class:on={soundCatalogueOpen} aria-expanded={soundCatalogueOpen}
@@ -1586,7 +1594,7 @@
           {#if part.hasInstrument || part.unresolved}
             <button type="button" class="part-art" title={part.pluginName || 'Focus this part'}
                     data-testid="part-art"
-                    onclick={() => focusRackPart(part.partId)}>
+                    onclick={() => focusBuildPart(part.partId)}>
               <PluginTile ceId={part.pluginCeId} name={part.pluginName} vendor={part.pluginVendor} fill />
             </button>
           {/if}
@@ -1605,7 +1613,7 @@
               {#if lastRackNote && !part.liveInput}
                 {@const reason = rackNoteStatus(part, lastRackNote, soloActive)}
                 <button type="button" class="ghost" onclick={() => {
-                  focusRackPart(part.partId, { followEditor:false });
+                  focusBuildPart(part.partId, { followEditor:false });
                   if (['Outside key range','Too soft','Too hard','Other channel'].includes(reason)) {
                     dockTab = 'zone'; dockOpen = true;
                   } else if (['Muted','Another part is solo','Off'].includes(reason)) buildWorkspace = 'mixer';
@@ -1732,6 +1740,13 @@
                           unit="dB" title="Level: drag up or down (Shift for fine), click to type"
                           onchange={(v) => setPartMixer(part.partId, { volume: volumeFromDb(v) })} />
             </span>
+            {#each part.pinnedControls ?? [] as pin (pin.id)}
+              <span class="mini" title={pin.name}>
+                <span class="mini-label">{pin.name}</span>
+                <Knob value={pin.value} min={0} max={1} reset={pin.defaultValue} step={0.001} size={26}
+                      label={pin.name} onchange={v => setParameter(part.partId,pin.id,v)} />
+              </span>
+            {/each}
             <span class="mini">
               <span class="mini-label">Pan</span>
               <Knob value={part.pan} min={-1} max={1} reset={0} size={26} label="Pan" testid="part-pan"
@@ -2102,7 +2117,7 @@
             <HostPartPicker {parts} partId={focusedPartId || ''}
               label={dockTab === 'sounds' ? 'DESTINATION' : 'EDITING'}
               ariaLabel={dockTab === 'sounds' ? 'Sounds target part' : 'Editing part'}
-              onchange={(id) => focusRackPart(id, { followEditor: false })} />
+              onchange={(id) => focusBuildPart(id, { followEditor: false })} />
           {/if}
           {#if dockTab === 'sounds'}
             {@render soundSaveActions()}
@@ -2178,6 +2193,9 @@
                           onclick={() => moveEffect(effect.effectId, index + 1)}>▼</button>
                   <button type="button" title="Show this insert on the controller"
                     onclick={() => showSurfaceStagePage('chain',{partId:chainId,slotId:effect.effectId})}>CTRL49</button>
+                  {#if $effectMeasurements[effect.effectId]}
+                    <EffectReading reading={$effectMeasurements[effect.effectId]} />
+                  {/if}
                   <label>Mix
                     <input type="range" min="0" max="100" value={Math.round(effect.mix * 100)}
                       aria-label={`Wet mix for ${effect.pluginName}`}
@@ -2327,6 +2345,7 @@
         {/if}
         {:else if dockTab === 'routing'}
         {#if focusedPart?.liveInput}
+          {#key focusedPart.partId}<LiveInputTools partId={focusedPart.partId} />{/key}
           <div class="zone-grid">
             <button type="button" onclick={openInputMap}>Map inputs…</button>
             <label>{focusedPart.inputConnection || 'Input channel'}

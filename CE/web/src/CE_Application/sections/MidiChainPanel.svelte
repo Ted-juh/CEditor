@@ -31,7 +31,7 @@
   import {
     showSurfaceStagePage, hostState, hostArpStep, hostChordLearn,
     midiSlotTypes, midiSlotLabels,
-    addMidiSlot, removeMidiSlot, moveMidiSlot, setMidiSlotBypassed, setMidiSlotOptions,
+    previewMidiModule, addMidiSlot, removeMidiSlot, moveMidiSlot, setMidiSlotBypassed, setMidiSlotOptions,
     reorderIndexForDrop,
     hostCanvasDrag, hostNote,
     learnKeyChord, cancelKeyChordLearn, clearKeyChord, hostChordsLive, chordPad, chordStep,
@@ -41,6 +41,19 @@
 
   let { part, openSlotId = $bindable('') } = $props();
 
+  let drumKey=$state(36);
+  let moduleMenu = $state(false);
+  let auditionType = '';
+  function audition(partId,type) {
+    if (auditionType === type) return;
+    auditionType = type;
+    previewMidiModule(partId,type);
+  }
+  $effect(() => {
+    const id = part.partId;
+    const open = moduleMenu;
+    return () => { if (open) audition(id,''); };
+  });
   let chain = $derived(part?.midiChain ?? []);
   // The scale names the build understands come from the native side, like everywhere else.
   let scales = $derived($hostState.performance.scales);
@@ -275,14 +288,19 @@
 <div class="midi-chain" data-testid="host-midi-chain">
   <div class="fx-head">
     <strong>MIDI chain</strong>
-    <select value="" aria-label="Add a MIDI module"
-            onchange={(e) => { if (e.currentTarget.value) addMidiSlot(part.partId, e.currentTarget.value);
-                               e.currentTarget.value = ''; }}>
-      <option value="" disabled>+ Add module…</option>
-      {#each midiSlotTypes as type (type)}
-        <option value={type}>{midiSlotLabels[type]}</option>
-      {/each}
-    </select>
+    <div class="module-picker" role="group" aria-label="Add a MIDI module"
+         onfocusout={e=>{if(!e.currentTarget.contains(e.relatedTarget)) moduleMenu=false;}}
+         >
+      <button type="button" aria-expanded={moduleMenu} onclick={()=>moduleMenu=!moduleMenu}>+ Add module…</button>
+      {#if moduleMenu}
+        <div class="module-list" role="group" aria-label="Audition modules" onpointerleave={()=>audition(part.partId,'')}>
+          {#each midiSlotTypes as type (type)}
+            <button type="button" data-module-type={type} onkeydown={e=>{if(e.key==='Escape') moduleMenu=false;}} onfocus={()=>audition(part.partId,type)} onpointerenter={()=>audition(part.partId,type)}
+                    onclick={()=>{addMidiSlot(part.partId,type,true); audition(part.partId,''); moduleMenu=false;}}>{midiSlotLabels[type]}</button>
+          {/each}
+        </div>
+      {/if}
+    </div>
   </div>
 
   {#if chain.length === 0}
@@ -331,6 +349,15 @@
                        set={(fields) => set(slot, fields)}
                        onsave={(name, settings) => saveModulePreset(slot.type, name, settings)}
                        onremove={(name) => removeModulePreset(slot.type, name)} />
+          {/if}
+          {#if slot.type==='drumMap'}
+            <label>Incoming note <input type="number" min="0" max="127" bind:value={drumKey} /></label>
+            <label>Play note <input type="number" min="0" max="127" value={slot.fx.drumNotes?.[drumKey] ?? drumKey}
+              onchange={e=>{
+                const src=Math.max(0,Math.min(127,Math.round(drumKey || 0)));
+                const notes=Array.from({length:Math.max(src+1,slot.fx.drumNotes?.length ?? 0)},(_,i)=>slot.fx.drumNotes?.[i] ?? i);
+                notes[src]=Number(e.currentTarget.value);set(slot,{drumNotes:notes});
+              }} /></label>
           {/if}
           {#if slot.type === 'key' || slot.type === 'fx'}
             <KeyEditor fx={slot.fx} set={(fields) => set(slot, fields)} {part} {scales} {chain} labels={midiSlotLabels}
@@ -596,6 +623,9 @@
 </div>
 
 <style>
+  .module-picker { position:relative; }
+  .module-list { position:absolute; right:0; z-index:5; display:grid; min-width:10em; max-height:16em; overflow:auto; background:var(--panel, #1b2127); }
+  .module-list button { text-align:left; }
   .midi-chain { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--host-line-soft);
                 padding-top: 8px; }
   .fx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

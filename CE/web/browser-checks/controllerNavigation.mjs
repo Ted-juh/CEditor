@@ -32,7 +32,7 @@ try {
   const manager = page.getByRole('region',{name:'Manage pages'});
   await manager.getByRole('button',{name:'B · Rack'}).click();
   await manager.getByRole('button',{name:'Move Master EQ up'}).click();
-  assert.deepEqual(await manager.locator('tbody tr td:nth-child(2)').allTextContents(),['RackMain','BrowseBrowse','Master EQ','Mixer']);
+  assert.deepEqual(await manager.locator('tbody tr td:nth-child(2)').allTextContents(),['RackMain','BrowseBrowse','Master EQ','Mixer','Chain']);
   await manager.getByRole('checkbox',{name:'Include Master EQ in Page Left and Right'}).uncheck();
   await manager.getByRole('button',{name:'Edit shortcuts'}).click();
   await manager.getByRole('button',{name:'Next shortcut bank'}).click();
@@ -45,12 +45,19 @@ try {
   await manager.getByRole('button',{name:'D · Tools'}).click();
   assert.equal(await manager.getByRole('row').filter({hasText:'Help'}).count(),0);
   await manager.getByRole('button',{name:'A · Controls'}).click();
+  await manager.getByRole('button',{name:'+ Surface page'}).click();
+  await manager.getByText('Panel layout',{exact:true}).first().click();
+  await manager.getByRole('button',{name:'Edit layout',exact:true}).first().click();
+  await manager.getByRole('button',{name:'Add control',exact:true}).click();
+  await manager.getByRole('button',{name:'Save layout',exact:true}).click();
+  assert.deepEqual(errors,[]);
+  await manager.getByRole('button',{name:'Preview layout',exact:true}).waitFor();
   await manager.getByRole('button',{name:'+ ADSR page'}).click();
-  const envelope=manager.getByRole('button',{name:'Remove ADSR',exact:true}).last();
+  const envelope=manager.getByRole('button',{name:/^Remove ADSR/}).last();
   await envelope.click();
   await manager.getByRole('button',{name:'Cancel',exact:true}).click();
   await envelope.click();
-  await manager.getByRole('button',{name:'Remove ADSR?',exact:true}).click();
+  await manager.getByRole('button',{name:/^Remove .*\?$/}).click();
   await manager.getByLabel('Rename ADSR',{exact:true}).waitFor({state:'detached'});
   await page.evaluate(async()=>{
     const {hostState}=await import('/src/CE_Application/stores/instrumentHost.js');

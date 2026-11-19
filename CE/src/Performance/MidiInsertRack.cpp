@@ -15,6 +15,7 @@ namespace
         if (slot.type == "fx")
             return slot.fx;
 
+        if (slot.type == "drumMap") out.drumNotes=slot.fx.drumNotes;
         if (slot.type == "key")
         {
             // Transpose and scale, the two halves of "what key am I playing in".
@@ -158,6 +159,18 @@ void MidiInsertRack::configure (Module& module, const MidiSlot& slot)
         if (module.latch != nullptr)    module.latch->setSettings (slot.mod);
         if (module.mpe != nullptr)      module.mpe->setSettings (slot.mod);
     }
+}
+
+bool MidiInsertRack::appendAudition(MidiInsertRack& source,const MidiSlot& slot)
+{
+    // Called by the part with its callback suspended. Keeping the processor transfers
+    // outstanding strums, delays and held notes along with the setting the player heard.
+    const juce::SpinLock::ScopedLockType destinationLock(lock),sourceLock(source.lock);
+    if(modules.size()>=maxSlots || source.modules.size()!=1 || source.modules[0]->type!=slot.type) return false;
+    source.modules[0]->slotId=slot.slotId;
+    modules.push_back(std::move(source.modules[0]));
+    source.modules.clear();
+    return true;
 }
 
 void MidiInsertRack::setSlots (const juce::Array<MidiSlot>& slots)

@@ -117,6 +117,7 @@ public:
     juce::String addLiveInput();
     bool bindInputConnection (const juce::String& partId, const juce::String& name, int channel);
     bool setInputChannelStrip (const juce::String& id, const juce::var& settings);
+    InputPerformanceTools* inputTools(const juce::String& id) const;
     bool configureLiveInput (const juce::String& partId, int channel, bool stereo, float trimDb);
     bool removePart (const juce::String& partId);
     juce::String duplicatePart (RackPart copy);
@@ -140,6 +141,8 @@ public:
     /** Reorders within its own chain; identities and nodes stay put. */
     bool moveEffectSlot (const juce::String& effectId, int newIndex);
     bool setEffectFailSilent (const juce::String& effectId, bool silent);
+    juce::var effectMeasurement(const juce::String& effectId) const;
+    juce::var effectMeasurements() const;
     bool setEffectMix (const juce::String& effectId, float wet);
     bool setEffectBypassed (const juce::String& effectId, bool bypassed);
     /** Writes an effect's identity and state blob into the slot's DOCUMENT only; the slot's
@@ -334,7 +337,8 @@ public:
     bool setPartMidiFx (const juce::String& partId, const perf::MidiFxSettings& settings);
     bool setPartArp (const juce::String& partId, const perf::ArpSettings& settings);
     /** Replaces the part's MIDI insert chain (capped at MidiInsertRack::maxSlots). */
-    bool setPartMidiChain (const juce::String& partId, juce::Array<perf::MidiSlot> chain);
+    void previewMidiModule(const juce::String& partId, const juce::String& type);
+    bool setPartMidiChain (const juce::String& partId, juce::Array<perf::MidiSlot> chain, bool commitAudition=false);
     /** The arp's live pattern step for the UI playhead; -1 when idle or the part isn't live. */
     perf::ArpEngine::WalkSnapshot arpWalk (const juce::String& partId, const juce::String& slotId) const;
     int arpLiveStep (const juce::String& partId, const juce::String& slotId = {}) const;

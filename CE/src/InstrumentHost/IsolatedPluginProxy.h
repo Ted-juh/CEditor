@@ -76,7 +76,7 @@ private:
         int index = 0;
         juce::String id;
         juce::String name;
-        juce::String label;
+        juce::String label, group;
         float value = 0.0f;
         float defaultValue = 0.0f;
         int steps = juce::AudioProcessor::getDefaultNumParameterSteps();

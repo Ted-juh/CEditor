@@ -18,7 +18,7 @@ import { writable, derived, get } from 'svelte/store';
 import {
   isJuceAvailable,
   sendInstrumentHostCommand,
-  onInstrumentHostState,
+  onInstrumentHostState, onInstrumentHostPageLayout,
   onInstrumentHostScanProgress,
   onInstrumentHostError,
   onInstrumentHostLineCheck, onInstrumentHostMidiPortLearn, onInstrumentHostInputLearn, onInstrumentHostPractice, onInstrumentHostAudioDevices,
@@ -87,7 +87,7 @@ const nextMockId = (prefix) => `${prefix}-${nextMockSuffix()}`;
 export const LIBRARY_FACETS = ['categories', 'tags', 'instruments', 'manufacturers', 'sources'];
 export const MEASURED_AXES = ['brightness', 'attack', 'tail', 'width', 'cost'];
 
-export const hostState = writable(emptyHostState());
+export const hostState = writable();
 export const hostScanLog = writable([]);
 export const hostLastError = writable('');
 export const hostSaveNotice = writable('');
@@ -963,6 +963,7 @@ function mockSurfaceInput(data) {
 // comes back onto a page that exists, as the broker's does (Ctrl49Reducer::setPageCount): later
 // Page presses then step from there rather than from a page that is no longer counted.
 hostState.subscribe((state) => {
+  if (!state) return;
   const count = (state?.rack?.pages?.length ?? 0) + 1 + mockStagePages(state,get(mockSurfaceCursor).directKind).length;
   const cursor = get(mockSurfaceCursor);
   if (cursor.page > count - 1) mockSurfaceCursor.set({ ...cursor, page: count - 1, active: 0 });
@@ -2378,6 +2379,8 @@ export function applyControlSlotValues(state, payload) {
   const changes = new Map((Array.isArray(payload?.changes) ? payload.changes : [])
     .filter(change => Number.isFinite(change?.value)).map(change => [String(change.id), change]));
   if (!changes.size) return state;
+  for (const change of payload.changes)
+    if (Number.isInteger(change.index) && !changes.has('#'+change.index)) changes.set('#'+change.index,change);
   let changed = false;
   const pages = state.rack.pages.map(page => {
     let pageChanged = false;
@@ -2395,7 +2398,13 @@ export function applyControlSlotValues(state, payload) {
     });
     return pageChanged ? { ...page, slots } : page;
   });
-  return changed ? { ...state, rack: { ...state.rack, pages } } : state;
+  const parts = state.rack.parts?.map(part => {
+    if (part.partId !== payload.partId || !part.pinnedControls?.some(pin=>changes.has(pin.id))) return part;
+    changed = true;
+    return { ...part, pinnedControls: part.pinnedControls.map(pin => changes.has(pin.id)
+      ? { ...pin, value: changes.get(pin.id).value } : pin) };
+  });
+  return changed ? { ...state, rack: { ...state.rack, parts, pages } } : state;
 }
 
 /** How well `query` matches `text`, or -1 for no match at all.
@@ -2557,51 +2566,7 @@ export function mockAudioDevices() {
 }
 
 export function emptyHostState() {
-  return {
-    instruments: [],
-    effectClasses: [],
-    modules: [],
-    noticedModules: [],
-    scanPaths: [],
-    scanning: false,
-    stageLocked: false,
-    // Which program this is (docs/design/hostage-creator-editor-player.md): `player` when
-    // acting as one — installed as one (`playerInstalled`) or the editor trying its show.
-    player: false,
-    playerInstalled: false,
-    shows: emptyShows(),
-    players: emptyPlayers(),
-    creator: emptyCreator(),
-    rangeCapture: null, macroLearning: false, macroLearnRows: [],
-    hasSoundMark: false, heldSoundPart: '', heldSoundDifferences: [],
-    editHistory: { canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', undoSteps: [], redoSteps: [], blockedReason: '' },
-    editorOpenPartId: '',
-    editorOpenPartIds: [],
-    floatingEditorPartIds: [],
-    responseProfiles: [],
-    responseProfileForPorts: '',
-    modulePresets: [],
-    audio: { enabled: false, running: false, deviceName: '', sampleRate: 0, bufferSize: 0,
-             inputChannels: 0, cpu: 0, xruns: 0 },
-    rack: { performanceId: '', focusedPartId: '', parts: [], masterEffects: [], returns: [], buses: [],
-            macros: [], midiLfos: [], envelopes: [], msegs: [], randomModulators: [],
-            layerGroups: [],
-            modulationRoutes: [], pages: [], canvasPositions: [], masterLatencyMs: 0,
-            microtuning: normalizeMicrotuning(),
-            presetAudition: { enabled: false, phrase: 'chord', rootNote: 60,
-                              velocity: 100, noteLengthMs: 360, gapMs: 90, playing: false },
-            soundComparison: { active: false, partId: '', index: -1, count: 0,
-                               recordId: '', name: '', originalRecordId: '',
-                               originalName: 'Original sound', recordIds: [] } },
-    performance: emptyPerformance(),
-    soundcheck: normalizeSoundcheck(),
-    // The CTRL49's pages beyond the knobs: on the keyboard only once asked for, like the browser.
-    surfacePages: { soundcheck: false, layers: false, discover: false, cue: false, changes: false, meters: false,
-                    live: false },
-    product: emptyProduct(),
-    reliability: emptyReliability(),
-    licence: emptyLicence(),
-  };
+  return normalizeHostState({});
 }
 
 export function normalizeMicrotuning(value = {}) {
@@ -2853,19 +2818,7 @@ export function normalizeReliability(payload) {
  *  whether this platform is actually supported, who owns the hardware, and the crash evidence
  *  §18.9.8 asks for before anyone builds active isolation. */
 export function emptyProduct() {
-  return {
-    daw: {
-      hostSync: false, followingHost: false, offlineRender: false,
-      latencySamples: 0, tailSeconds: 0, outputPairs: 1, masterLevel: 1,
-      exposedMacros: [],
-    },
-    restore: { degraded: false, missingInstruments: [], missingEffects: [], notes: [] },
-    platform: { name: '', supported: true, rows: [] },
-    hardware: { owner: 'nobody', owned: false },
-    activeHostingIncidents: [],
-    surfaceProfiles: [],
-    data: { folder: '', legacy: 'none', legacyFolder: '', legacyFailed: [] },
-  };
+  return normalizeProduct({});
 }
 
 /** The shows this program knows (HostShow.h): which one is open, whether the rig has moved on
@@ -3093,53 +3046,7 @@ export const discoverOnSurface = (on) =>
   send(on === undefined ? { cmd: 'discoverOnSurface' } : { cmd: 'discoverOnSurface', on });
 
 export function emptyPerformance() {
-  return {
-    transport: {
-      playing: false, tempo: 120, numerator: 4, denominator: 4, positionPpq: 0,
-      bar: 1, beat: 1, beatFraction: 0, externalClock: false, clockLost: false,
-      defaultQuantize: 'bar',
-    },
-    grooves: [],
-    gestureShapes: [],
-    patterns: [],
-    clips: [],
-    scenes: [],
-    snapshotMorph: {
-      active: false, sceneId: '', name: '', durationBeats: 0, progress: 0, targetCount: 0,
-    },
-    setlist: { items: [], currentIndex: -1, preloadAhead: 1, loadingIndex: -1, preloads: [],
-               startedAtMs: 0, songStartedAtMs: 0 },
-    currentSceneId: '',
-    queuedSceneId: '',
-    arrangement: {
-      items: [], songId: '', loop: false, playing: false, currentIndex: -1, queuedIndex: -1,
-      ending: false, progress: 0, bar: 0,
-    },
-    capture: {
-      armed: false, clipId: '', laneId: '',
-      historySeconds: 0, historyEvents: 0, historyHasNotes: false,
-      historyCapacitySeconds: 120,
-      lastPatternId: '', lastClipId: '', lastNoteCount: 0, lastStepCount: 0,
-      lastSeconds: 0, lastTrimmed: false,
-    },
-    looper: {
-      recording: false, overdubbing: false, targetClipId: '',
-      elapsedSeconds: 0, maxLengthBeats: 128,
-    },
-    gestures: {
-      recording: false, mode: 'new', targetClipId: '', pointCount: 0, targetCount: 0,
-      elapsedSeconds: 0, truncated: false, maxPoints: 8192, lastClipId: '',
-    },
-    performanceTakes: [],
-    performanceRecorder: {
-      recording: false, name: '', elapsedSeconds: 0, midiEventCount: 0,
-      actionCount: 0, truncated: false,
-    },
-    performanceReplay: {
-      state: 'idle', takeId: '', name: '', progress: 0, degraded: false,
-    },
-    scales: [],
-  };
+  return normalizePerformance({});
 }
 
 const normalizeStep = (s) => ({
@@ -3579,7 +3486,7 @@ function laneRow(values, low, high, fallback) {
 // One MIDI insert. A slot carries both settings blocks and shows the one its type needs —
 // the same shape the native side keeps, so the UI never has to guess which half is live.
 export const midiSlotTypes = ['arp', 'sequencer', 'key', 'chord', 'velocity', 'fx',
-                              'echo', 'strum', 'humanize', 'chance', 'length', 'latch', 'mpe',
+                              'drumMap', 'echo', 'strum', 'humanize', 'chance', 'length', 'latch', 'mpe',
                               'articulation'];
 
 /** Old names still say what they mean: Transpose and Scale are the Key module now. */
@@ -3590,7 +3497,7 @@ export const midiSlotLabels = {
   velocity: 'Velocity / Expression', fx: 'Note shaping',
   echo: 'Echo', strum: 'Strum', humanize: 'Humanize', chance: 'Chance',
   length: 'Note length', latch: 'Latch', mpe: 'MPE Transformer',
-  articulation: 'Articulation Manager',
+  drumMap: 'Drum map', articulation: 'Articulation Manager',
 };
 
 export function normalizeMidiSlot(slot) {
@@ -3867,6 +3774,7 @@ const normalizeMidiFx = (f) => {
     ? String(f.expressionCurve) : 'linear';
   const expressionSources = ['cc', 'channel pressure', 'poly aftertouch'];
   return {
+    ...(Array.isArray(f?.drumNotes)?{drumNotes:f.drumNotes.slice(0,128)}:{}),
     transpose: Number(f?.transpose ?? 0),
     transposeMode: f?.transposeMode === 'diatonic' ? 'diatonic' : 'chromatic',
     constrainToScale: f?.constrainToScale === true,
@@ -5050,7 +4958,7 @@ export function normalizeHostState(payload) {
     product: normalizeProduct(p.product),
     reliability: normalizeReliability(p.reliability),
     soundcheck: normalizeSoundcheck(p.soundcheck),
-    surfacePages: { skin: Number(p.surfacePages?.skin ?? 0), soundcheck: p.surfacePages?.soundcheck === true, layers: p.surfacePages?.layers === true,
+    surfacePages: { knobsFollow: p.surfacePages?.knobsFollow !== false, skin: Number(p.surfacePages?.skin ?? 0), soundcheck: p.surfacePages?.soundcheck === true, layers: p.surfacePages?.layers === true,
                     discover: p.surfacePages?.discover === true, cue: p.surfacePages?.cue === true,
                     changes: p.surfacePages?.changes === true, meters: p.surfacePages?.meters === true,
                     live: p.surfacePages?.live === true },
@@ -5317,7 +5225,8 @@ export function normalizeHostState(payload) {
         generated: page?.generated === true,
         fromTouches: !!page?.fromTouches, generatedForPartId: String(page?.generatedForPartId || ""),
         usedBy: Array.isArray(page?.usedBy)?page.usedBy:[],
-        envelopeLayout: page?.envelopeLayout === true,
+        layoutName: String(page?.layoutName ?? ''), layoutControls: page?.layoutControls ?? [],
+        layoutBindings: page?.layoutBindings ?? {}, envelopeLayout: page?.envelopeLayout === true,
         generatedForPartId: String(page?.generatedForPartId ?? ''),
         // A page made for one preset: loading it shows this page (see setControlPagePreset).
         presetRecordId: String(page?.presetRecordId ?? ''),
@@ -5387,6 +5296,7 @@ export function normalizeHostState(payload) {
         pluginCeId: String(part?.pluginCeId ?? ''),
         pluginName: String(part?.pluginName ?? ''),
         pluginVendor: String(part?.pluginVendor ?? ''),
+        pinnedControls: Array.isArray(part?.pinnedControls) ? part.pinnedControls : [],
         destinationBusId: String(part?.destinationBusId ?? ''),
         presetRecordId: String(part?.presetRecordId ?? ''),
         measuredPeak: Number(part?.measuredPeak ?? 0),
@@ -9250,6 +9160,7 @@ export function initInstrumentHostBridge() {
       patchName: String(p?.patchName ?? ''),
     })).filter((p) => p.partId),
   ));
+  onInstrumentHostPageLayout(payload=>layoutDraft.set(payload));
   onInstrumentHostState((payload) => {
     const next = normalizeHostState(payload);
     if (next.rack.performanceId !== get(hostState).rack.performanceId) { resetHostMeters(); hostLayerNote.set(null); }
@@ -9483,6 +9394,22 @@ function send(payload) {
     }
     if (payload?.cmd === 'surfaceInput') {
       mockSurfaceInput(payload.data);
+      return;
+    }
+    if (payload?.cmd === 'getPageLayout') {
+      const p=get(hostState).rack.pages.find(p=>p.pageId===payload.pageId);
+      layoutDraft.set({pageId:payload.pageId,document:p?.layoutDocument ?? null}); return;
+    }
+    if (payload?.cmd === 'setPageLayout' || payload?.cmd === 'setLayoutBinding') {
+      hostState.update(s=>({...s,rack:{...s.rack,pages:s.rack.pages.map(p=>{
+        if(p.pageId!==payload.pageId) return p;
+        if(payload.cmd==='setLayoutBinding') return {...p,layoutBindings:{...p.layoutBindings,[payload.control]:payload.binding}};
+        return {...p,layoutDocument:payload.document,layoutName:payload.document.name,layoutControls:payload.document.exportParameters,
+          layoutBindings:payload.keepBindings?p.layoutBindings:{}};
+      })}}));return;
+    }
+    if (payload?.cmd === 'setKnobsFollow') {
+      hostState.update(s => ({ ...s, surfacePages: { ...s.surfacePages, knobsFollow: payload.enabled } }));
       return;
     }
     if (payload?.cmd === 'showSurfaceStagePage') {
@@ -10587,6 +10514,12 @@ export const configureLiveInput = (partId, fields) => send({ cmd:'configureLiveI
 export const addRackPart = () => send({ cmd: 'addPart' });
 export const editSelectedParts = (partIds, field, value = 0) => send({ cmd: 'editSelectedParts', partIds, field, value });
 export const removeRackPart = (partId) => send({ cmd: 'removePart', partId });
+export const layoutDraft = writable(null);
+export const requestPageLayout = pageId => {layoutDraft.set(null);send({cmd:'getPageLayout',pageId});};
+export const setPageLayout = (pageId,document,keepBindings=false) => send({cmd:'setPageLayout',pageId,document,keepBindings});
+export const setLayoutBinding = (pageId,control,binding) => send({cmd:'setLayoutBinding',pageId,control,binding});
+export const previewPageLayout = pageId => send({cmd:'previewPageLayout',pageId});
+export const setKnobsFollow = (enabled) => send({cmd: "setKnobsFollow", enabled});
 export const focusRackPart = (partId, fields = {}) => send({ cmd: 'focusPart', partId, ...fields });
 export const moveRackPart = (partId, index) => send({ cmd: 'movePart', partId, index });
 export const loadInstrument = (partId, ceId, placement) => send({ cmd: 'loadInstrument', partId, ceId, ...(placement ? {placement} : {}) });
@@ -11155,7 +11088,9 @@ export const setArrangementOptions = (fields, songId) => send(withSong({ cmd: 's
 export const startArrangement = (index = 0) => send({ cmd: 'startArrangement', index });
 export const stopArrangement = () => send({ cmd: 'stopArrangement' });
 export const setPartArp = (partId, fields) => send({ cmd: 'setPartArp', partId, ...fields });
-export const addMidiSlot = (partId, type) => send({ cmd: 'addMidiSlot', partId, type });
+export const inputPerformanceTool=(partId,action)=>send({cmd:"inputPerformanceTool",partId,action});
+export const previewMidiModule = (partId, type) => send({cmd: "previewMidiModule", partId, type});
+export const addMidiSlot = (partId, type, audition=false) => send({ cmd: 'addMidiSlot', partId, type, audition });
 export const removeMidiSlot = (partId, slotId) => send({ cmd: 'removeMidiSlot', partId, slotId });
 export const moveMidiSlot = (partId, slotId, index) =>
   send({ cmd: 'moveMidiSlot', partId, slotId, index });
@@ -11238,3 +11173,6 @@ export const buildHostProduct = () => {
 };
 export const installCreatorLicence = (text) => send({ cmd: 'installCreatorLicence', text: String(text ?? '') });
 export const removeCreatorLicence = () => send({ cmd: 'removeCreatorLicence' });
+
+// Populate after the normalizers and their supporting tables have initialized.
+hostState.set(emptyHostState());

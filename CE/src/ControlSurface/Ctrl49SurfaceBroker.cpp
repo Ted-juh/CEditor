@@ -653,6 +653,7 @@ const perf::MidiSlot* Ctrl49SurfaceBroker::chainModule() const
 std::vector<uint8_t> Ctrl49SurfaceBroker::chainAudioPage (int encoder, int delta, int pad)
 {
     auto& edit = chainEditor;
+    if (!service.chainFollowsSelection()) edit.following=false;
     const auto& rack = service.getRackHost();
     const auto& rig = rack.getPerformance();
     const auto* part = rig.findPart (edit.partId);
@@ -678,15 +679,17 @@ std::vector<uint8_t> Ctrl49SurfaceBroker::chainAudioPage (int encoder, int delta
         fields->setProperty (key,value);
     };
     const auto percent = [](float v) { return juce::String(juce::roundToInt(v*100))+"%"; };
-    if (fx || (part && edit.slotId=="@instrument" && !part->hardware))
+    if (fx || (part && edit.slotId=="@instrument" && (!part->hardware || edit.following)))
     {
         const auto target = fx ? fx->effectId : part->partId;
-        const auto parameters = service.chainParameters (target,edit.parameterGroup,edit.pinned);
+        const auto parameters = service.chainParameters (target,edit.parameterGroup,edit.pinned,edit.following);
         edit.parameterGroup = juce::jlimit(0,juce::jmax(0,parameters.count-1),edit.parameterGroup);
         if (fx) fields->setProperty ("effectId",fx->effectId);
         if (edit.page == 0 && fx)
         {
             title = "EFFECTS / "+fx->pluginName;
+            if (const auto reading=rack.effectMeasurement(target);reading.isObject())
+                title += " / "+reading["label"].toString();
             juce::StringArray inserts;
             for (const auto& id : service.chainBlocks(owner)) if (rig.findEffect(id)) inserts.add(id);
             const int index = inserts.indexOf(target);
@@ -708,7 +711,7 @@ std::vector<uint8_t> Ctrl49SurfaceBroker::chainAudioPage (int encoder, int delta
         }
         else
         {
-            title = juce::String(fx ? "EFFECT" : "INSTRUMENT")+" / "+parameters.name;
+            title = juce::String(fx ? "EFFECT" : part->hardware ? "PARAMS" : "INSTRUMENT")+" / "+parameters.name;
             buttons.add(fx ? "On" : "Presets");
             buttons.add("Prev"); buttons.add("Next"); buttons.add("Pinned");
             if (fx && !fx->bypassed) lights |= 1;
@@ -737,6 +740,11 @@ std::vector<uint8_t> Ctrl49SurfaceBroker::chainAudioPage (int encoder, int delta
             put(i,cell.displayName,cell.valueText);
             if (encoder==i && delta)
             {
+                if (parameters.authoredPage.isNotEmpty())
+                {
+                    service.nudgeControlSlot(parameters.authoredPage,cell.slotId,delta);
+                    continue;
+                }
                 fields->setProperty("partId",target);
                 fields->setProperty("id",cell.slotId);
                 write("setParameter","value",juce::jlimit(0.f,1.f,cell.position+delta/127.f));
@@ -808,6 +816,13 @@ std::vector<uint8_t> Ctrl49SurfaceBroker::chainAudioPage (int encoder, int delta
         }
     }
     else title="Select a Chain block";
+    if (edit.following && service.chainFollowsSelection())
+    {
+        title = "FOLLOWING / " + title;
+        while (buttons.size()<7) buttons.add("");
+        buttons.set(6,"Unfollow");
+        if (pad==6) { edit.following=false; write("setKnobsFollow","enabled",false); }
+    }
     if(fields->hasProperty("cmd")) service.handleCommand(command);
     auto data=buildRackLabelPayload(title.toStdString(),cells);
     for(int i=0;i<buttons.size();++i)
@@ -1109,6 +1124,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         {
             const auto [part,slot]=service.requestedChainModule();
             chainEditor.open(part,slot);
+            chainEditor.following = service.chainFollowsSelection();
         }
         const auto target = shown=="chain" ? layout.chain : shown == "lineCheck" ? layout.lineCheck : shown == "practice" ? layout.practice : shown == "eq" ? layout.eq : shown == "rack" ? layout.rack : shown == "cue" ? layout.cue : shown == "live" ? layout.live
                           : shown == "layers" ? layout.layers : shown == "meters" ? layout.meters
