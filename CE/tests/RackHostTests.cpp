@@ -496,6 +496,62 @@ void testUnloadAndRemove()
 // would align paths that were never misaligned and this test would pass while proving nothing.
 // One part driving another: the destination takes the source's chain OUTPUT — after its
 // zone and its modules — and the source keeps playing its own instrument too.
+void testInputMidiOutput()
+{
+    struct Tracker final : ceditor::test::StubEffectProcessor
+    {
+        bool producesMidi() const override { return true; }
+        bool held=false, fail=false;
+        void processBlock(juce::AudioBuffer<float>& audio,juce::MidiBuffer& midi) override
+        {
+            if (fail) throw std::runtime_error("input tracker failed");
+            const bool high=audio.getMagnitude(0,0,audio.getNumSamples())>0.1f;
+            midi.clear();
+            if (held!=high)
+                midi.addEvent(high ? juce::MidiMessage::noteOn(1,63,(juce::uint8)100) : juce::MidiMessage::noteOff(1,63),0);
+            held=high;
+        }
+    };
+    Rig rig;
+    rig.host.prepare(48000,64,2);
+    const auto input=rig.host.addLiveInput();
+    rig.host.configureLiveInput(input,0,false,0);
+    const auto target=rig.host.addPart();
+    auto* synth=rig.load(target);
+    check(rig.host.setPartMidiSource(target,input),"a guitar input is available as an instrument MIDI source");
+    rig.noteOn(1,60); rig.process();
+    check(synth->activeNotes==0,"an input without a MIDI-producing insert stays silent");
+    const auto effect=rig.host.addEffectSlot(input);
+    rig.host.commitEffectLoad(effect,rig.host.beginEffectLoad(effect),std::make_unique<Tracker>(),{"pitch","stub","Pitch tracker","Test"});
+    const auto render=[&](float level)
+    {
+        rig.buffer.clear();
+        juce::FloatVectorOperations::fill(rig.buffer.getWritePointer(0),level,64);
+        rig.midi.clear();
+        rig.host.getGraph().processBlock(rig.buffer,rig.midi);
+    };
+    render(.3f);
+    check(synth->activeNotes==1 && synth->received.back().getNoteNumber()==63,
+          "the pitch tracker plays its detected note on the selected instrument");
+    rig.host.setEffectBypassed(effect,true); render(.3f);
+    check(synth->activeNotes==0,"bypassing the generating insert releases its sounding notes");
+    rig.host.setEffectBypassed(effect,false); render(0); render(.3f);
+    check(synth->activeNotes==1,"the same input can play again after bypass");
+    rig.host.removeEffectSlot(effect); render(.3f);
+    check(synth->activeNotes==0 && rig.host.getPerformance().findPart(target)->midiSourcePartId==input,
+          "removing the generator releases the sound and retains the chosen input");
+    const auto replacement=rig.host.addEffectSlot(input);
+    auto tracker=std::make_unique<Tracker>();
+    auto* control=tracker.get();
+    rig.host.commitEffectLoad(replacement,rig.host.beginEffectLoad(replacement),std::move(tracker),{"pitch","stub","Pitch tracker","Test"});
+    render(.3f);
+    control->fail=true;
+    render(.3f);
+    auto failures=rig.host.takeProcessorFailures();
+    render(.3f);
+    check(failures.size()==1 && synth->activeNotes==0,"a failed pitch tracker releases the destination instrument");
+}
+
 void testMidiRouting()
 {
     std::cout << "\none part driving another" << std::endl;
@@ -558,6 +614,17 @@ void testMidiRouting()
            "C hears the note through B and A");
     rig.noteOff (1, 60);
     rig.process();
+
+    auto& set=const_cast<Performance&>(rig.host.getPerformance()).setlist;
+    set.transpose=3;
+    rig.host.refreshShowTranspose();
+    stubC->received.clear();
+    rig.noteOn(1,60); rig.process();
+    check (!stubC->received.empty() && stubC->received.front().getNoteNumber()==75,
+           "three chained instruments apply the set transpose only once");
+    rig.noteOff(1,60); rig.process();
+    set.transpose=0;
+    rig.host.refreshShowTranspose();
 
     // Back to the keyboard: an empty source is the default feed again.
     check (rig.host.setPartMidiSource (b, {}), "B back to the keyboard");
@@ -1440,6 +1507,7 @@ int main()
     testStateCaptureRestore();
     testWillBeRemovedHook();
     testUnloadAndRemove();
+    testInputMidiOutput();
     testMidiRouting();
     testLatencyCompensation();
     testConfigurationMidiDelivery();

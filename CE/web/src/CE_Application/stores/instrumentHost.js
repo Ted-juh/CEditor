@@ -7691,7 +7691,7 @@ function applyMockEdit(state, payload) {
   if (cmd === 'setPartMidiSource') {
     const target = part(payload.partId);
     const sourceId = String(payload.sourcePartId ?? '');
-    if (!target || (sourceId && !part(sourceId))) return next;
+    if (!target || (sourceId && !part(sourceId)) || (target.liveInput && part(sourceId)?.liveInput)) return next;
     if (midiSourceWouldLoop(next.rack, payload.partId, sourceId)) {
       hostLastError.set(sourceId === payload.partId
         ? 'A part cannot take its MIDI from itself.'

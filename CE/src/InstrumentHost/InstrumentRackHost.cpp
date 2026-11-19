@@ -184,6 +184,7 @@ private:
 
         if (! disabled.load (std::memory_order_acquire))
             return;
+        midi.clear();
         if (dryOnFailure)
         {
             for (int channel = 0; channel < audio.getNumChannels(); ++channel)
@@ -1060,7 +1061,8 @@ bool InstrumentRackHost::setEffectFailSilent (const juce::String& effectId, bool
 
 bool InstrumentRackHost::setEffectBypassed (const juce::String& effectId, bool bypassed)
 {
-    auto* slot = model.findEffect (effectId);
+    juce::String chainId;
+    auto* slot = model.findEffect (effectId,&chainId);
     if (slot == nullptr)
         return false;
 
@@ -1068,7 +1070,8 @@ bool InstrumentRackHost::setEffectBypassed (const juce::String& effectId, bool b
     if (const auto it = liveEffects.find (effectId); it != liveEffects.end()
                                                      && it->second.node != nullptr)
         it->second.node->setBypassed (bypassed);
-    else if (slot->failSilent) rewireAudio();
+    const auto* owner=model.findPart(chainId);
+    if (slot->failSilent || (owner && owner->liveInput)) rewireAudio();
     return true;
 }
 
@@ -1159,6 +1162,7 @@ bool InstrumentRackHost::effectHasProcessor (const juce::String& effectId) const
 juce::Array<InstrumentRackHost::ProcessorFailure> InstrumentRackHost::takeProcessorFailures()
 {
     juce::Array<ProcessorFailure> failures;
+    bool generatorFailed=false;
     for (auto& [partId, livePart] : live)
         if (livePart.instrumentNode != nullptr)
             if (auto* guarded = dynamic_cast<GuardedPluginProcessor*> (
@@ -1173,9 +1177,12 @@ juce::Array<InstrumentRackHost::ProcessorFailure> InstrumentRackHost::takeProces
             if (auto* guarded = dynamic_cast<GuardedPluginProcessor*> (liveEffect.node->getProcessor());
                 guarded != nullptr && guarded->takeFailure())
             {
+                generatorFailed |= std::any_of(live.begin(),live.end(),[&](const auto& part)
+                    { return part.second.generatorId==liveEffect.node->nodeID.uid; });
                 const auto* slot = model.findEffect (effectId);
                 failures.add ({ effectId, slot != nullptr ? slot->pluginName : juce::String(), true });
             }
+    if (generatorFailed) rewireAudio();
     return failures;
 }
 
@@ -1517,7 +1524,7 @@ bool InstrumentRackHost::setPartMidiSource (const juce::String& partId, const ju
     if (sourcePartId.isNotEmpty())
     {
         const auto* source = model.findPart (sourcePartId);
-        if (source == nullptr || source->liveInput) return false;
+        if (source == nullptr || (part->liveInput && source->liveInput)) return false;
     }
     if (model.midiRoutingWouldLoop (partId, sourcePartId))
         return false;
@@ -2070,6 +2077,7 @@ bool InstrumentRackHost::setEnabled (const juce::String& partId, bool enabled)
 
     part->enabled = enabled;
     lp->filter->setPartEnabled (enabled);   // disabling panics the part's notes
+    if (part->liveInput) rewireAudio();
     applyMixerState();
     return true;
 }
@@ -2467,6 +2475,7 @@ void InstrumentRackHost::connectAudioToOutputPair (juce::AudioProcessorGraph::No
 
 void InstrumentRackHost::destroyAuxNodes (LivePart& lp)
 {
+    if (lp.chainOutputNode != nullptr) graph.removeNode(lp.chainOutputNode->nodeID);
     if (lp.inputTrimNode != nullptr)
         graph.removeNode (lp.inputTrimNode->nodeID);
     for (auto& [returnId, node] : lp.sendNodes)
@@ -2587,6 +2596,20 @@ void InstrumentRackHost::syncAuxNodes()
                 ->setVolumePan (extra.gain, 0.0f, true);
         }
 
+        const bool publish=!part->liveInput && std::any_of(model.parts.begin(),model.parts.end(),
+            [&](const auto& dest){return dest.midiSourcePartId==part->partId;});
+        lp.filter->publishChainOutput(publish);
+        if (publish && lp.chainOutputNode==nullptr)
+        {
+            lp.chainOutputNode=graph.addNode(std::make_unique<PartChainOutput>(lp.filterNode));
+            graph.addConnection({{lp.filterNode->nodeID,midiChannel},{lp.chainOutputNode->nodeID,midiChannel}},
+                                juce::AudioProcessorGraph::UpdateKind::none);
+        }
+        else if (!publish && lp.chainOutputNode!=nullptr)
+        {
+            graph.removeNode(lp.chainOutputNode->nodeID);
+            lp.chainOutputNode=nullptr;
+        }
         // The hardware MIDI sender comes and goes with the part's role.
         if (part->hardware && lp.midiSendNode == nullptr)
         {
@@ -2641,7 +2664,7 @@ void InstrumentRackHost::rewireAudio()
     for (const auto& [id, effect] : liveEffects)
         if (effect.node != nullptr) effectNodes.insert (effect.node->nodeID.uid);
     for (const auto& connection : graph.getConnections())
-        if (connection.source.channelIndex != midiChannel || effectNodes.count (connection.destination.nodeID.uid))
+        if (connection.source.channelIndex != midiChannel || effectNodes.count (connection.destination.nodeID.uid) || effectNodes.count(connection.source.nodeID.uid))
             graph.removeConnection (connection, juce::AudioProcessorGraph::UpdateKind::none);
 
     // Master chain first, because everything downstream of the parts needs its head: part
@@ -2744,8 +2767,8 @@ void InstrumentRackHost::rewireAudio()
                                   { lp.filterNode->nodeID, midiChannel } },
                                 juce::AudioProcessorGraph::UpdateKind::none);
         for (const auto& [otherId, other] : live)
-            if (otherId != partId)
-                graph.removeConnection ({ { other.filterNode->nodeID, midiChannel },
+            if (otherId != partId && other.chainOutputNode!=nullptr)
+                graph.removeConnection ({ { other.chainOutputNode->nodeID, midiChannel },
                                           { lp.filterNode->nodeID, midiChannel } },
                                         juce::AudioProcessorGraph::UpdateKind::none);
 
@@ -2754,11 +2777,24 @@ void InstrumentRackHost::rewireAudio()
             && ! model.midiRoutingWouldLoop (partId, part->midiSourcePartId))
             source = findLive (part->midiSourcePartId);
 
-        if (! part->liveInput && source != nullptr && source->filterNode != nullptr)
-            graph.addConnection ({ { source->filterNode->nodeID, midiChannel },
+        const auto* sourcePart=model.findPart(part->midiSourcePartId);
+        juce::AudioProcessorGraph::Node* generator=nullptr;
+        if (sourcePart && sourcePart->liveInput && sourcePart->enabled)
+            for (const auto& fx : sourcePart->effects)
+            {
+                const auto it=liveEffects.find(fx.effectId);
+                if (!fx.bypassed && it!=liveEffects.end() && it->second.node!=nullptr
+                    && it->second.node->getProcessor()->producesMidi()) generator=it->second.node.get();
+            }
+        const auto generatorId=generator ? generator->nodeID.uid : 0;
+        if (lp.generatorId!=0 && lp.generatorId!=generatorId) lp.filter->requestPanic();
+        lp.generatorId=generatorId;
+        auto* sourceOutput=source && source->chainOutputNode!=nullptr ? source->chainOutputNode.get() : generator;
+        if (! part->liveInput && sourceOutput)
+            graph.addConnection ({ { sourceOutput->nodeID, midiChannel },
                                    { lp.filterNode->nodeID, midiChannel } },
                                  juce::AudioProcessorGraph::UpdateKind::none);
-        else if (! part->liveInput)
+        else if (! part->liveInput && (!sourcePart || !sourcePart->liveInput))
             graph.addConnection ({ { engineNode->nodeID, midiChannel },
                                    { lp.filterNode->nodeID, midiChannel } },
                                  juce::AudioProcessorGraph::UpdateKind::none);
@@ -2780,10 +2816,10 @@ void InstrumentRackHost::rewireAudio()
             if (auto* node = insertNode (slot))
                 inserts.add (node);
 
-        if (part->liveInput && source != nullptr)
+        if (part->liveInput && source != nullptr && source->chainOutputNode!=nullptr)
             for (auto* insert : inserts)
                 if (insert->getProcessor()->acceptsMidi())
-                    graph.addConnection ({ { source->filterNode->nodeID, midiChannel }, { insert->nodeID, midiChannel } },
+                    graph.addConnection ({ { source->chainOutputNode->nodeID, midiChannel }, { insert->nodeID, midiChannel } },
                                          juce::AudioProcessorGraph::UpdateKind::none);
 
         auto* chainHead = inserts.isEmpty() ? lp.preFaderNode.get() : inserts.getFirst();

@@ -47,6 +47,8 @@ class PartMidiFilterProcessor final : public juce::AudioProcessor
 public:
     PartMidiFilterProcessor() = default;
 
+    const juce::MidiBuffer& chainOutput() const { return unpitched; }
+    void publishChainOutput(bool enabled) { publishOutput.store(enabled); }
     void setShowTranspose (int semitones)
     {
         PartMidiRules rules;
@@ -116,6 +118,8 @@ public:
     {
         backingRate = rate;
         const auto size = (size_t) juce::jmax (256, maximumExpectedSamplesPerBlock * 4);
+        unpitched.ensureSize(size);
+        backingEvents.ensureSize(size);
         pitched.ensureSize (size);
         scratch.ensureSize (size);
         merged.ensureSize (size);
@@ -196,7 +200,17 @@ public:
         merged.addEvents (articulationActions, 0, -1, 0);
         merged.addEvents (stagingActions, 0, -1, 0);
         merged.addEvents (pitched,0,-1,0);
-        backing.render (merged, block, numSamples, backingRate, panic, core.isEnabled());
+        backingEvents.clear();
+        backing.render (backingEvents,block,numSamples,backingRate,panic,core.isEnabled());
+        merged.addEvents (backingEvents,0,-1,0);
+        if (publishOutput.load())
+        {
+            unpitched.clear();
+            unpitched.addEvents (articulationActions,0,-1,0);
+            unpitched.addEvents (stagingActions,0,-1,0);
+            unpitched.addEvents (scratch,0,-1,0);
+            unpitched.addEvents (backingEvents,0,-1,0);
+        }
         midi.swapWith (merged);
     }
 
@@ -218,7 +232,8 @@ public:
 private:
     double backingRate = 44100;
     PartMidiFilterCore core, showPitch;
-    juce::MidiBuffer pitched;
+    juce::MidiBuffer pitched,unpitched,backingEvents;
+    std::atomic<bool> publishOutput {false};
     perf::ArticulationManagerEngine articulations;
     perf::MidiInsertRack inserts;
     perf::PerformanceEngine* engine = nullptr;
@@ -232,6 +247,38 @@ private:
     juce::MidiBuffer queued;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PartMidiFilterProcessor)
+};
+
+// MIDI dependency from the source filter ensures its chain output is ready for
+// this block. Owning the source node also covers an in-flight graph rebuild.
+class PartChainOutput final : public juce::AudioProcessor
+{
+public:
+    explicit PartChainOutput (juce::AudioProcessorGraph::Node::Ptr node) : source (std::move(node)) {}
+    const juce::String getName() const override { return "HoSTage inter-part MIDI"; }
+    void prepareToPlay(double,int) override {}
+    void releaseResources() override {}
+    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer& midi) override
+    {
+        midi.clear();
+        midi.addEvents(static_cast<PartMidiFilterProcessor*>(source->getProcessor())->chainOutput(),0,-1,0);
+    }
+    bool acceptsMidi() const override                         { return true; }
+    bool producesMidi() const override                        { return true; }
+    bool isMidiEffect() const override                        { return true; }
+    double getTailLengthSeconds() const override              { return 0.0; }
+    juce::AudioProcessorEditor* createEditor() override       { return nullptr; }
+    bool hasEditor() const override                           { return false; }
+    int getNumPrograms() override                             { return 1; }
+    int getCurrentProgram() override                          { return 0; }
+    void setCurrentProgram (int) override                     {}
+    const juce::String getProgramName (int) override          { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override    {}
+    void setStateInformation (const void*, int) override      {}
+
+private:
+    juce::AudioProcessorGraph::Node::Ptr source;
 };
 
 // The single node that owns musical time. It sits between the MIDI input and every part's

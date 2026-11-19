@@ -2229,16 +2229,18 @@
               <select value={focusedPart.midiSourcePartId}
                       onchange={(e) => setPartMidiSource(focusedPart.partId, e.currentTarget.value)}>
                 <option value="">{focusedPart.liveInput ? 'None' : 'Keyboard'}</option>
-                {#each parts.filter((p) => !p.liveInput && p.partId !== focusedPart.partId) as source (source.partId)}
+                {#each parts.filter((p) => (!p.liveInput || !focusedPart.liveInput) && p.partId !== focusedPart.partId) as source (source.partId)}
                   <option value={source.partId}
                           disabled={midiSourceWouldLoop($hostState.rack, focusedPart.partId, source.partId)}>
-                    {partTitle(source)}{midiSourceWouldLoop($hostState.rack, focusedPart.partId, source.partId) ? ' (would loop)' : ''}
+                    {partTitle(source)}{source.liveInput ? ' · insert MIDI out' : ''}{midiSourceWouldLoop($hostState.rack, focusedPart.partId, source.partId) ? ' (would loop)' : ''}
                   </option>
                 {/each}
               </select>
             </label>
             {#if focusedPart.midiSourcePartId && !focusedPart.liveInput}
-              <span class="dim">after that part's chain, then through this part's zone and chain</span>
+              <span class="dim">{parts.find(p=>p.partId===focusedPart.midiSourcePartId)?.liveInput
+                ? 'From the last active input insert with MIDI output'
+                : "After the source part’s chain"} · through this part’s key zone</span>
             {/if}
           </div>
           <!-- The part's Stage 6 event chain: what shapes what arrives, and what replays it.

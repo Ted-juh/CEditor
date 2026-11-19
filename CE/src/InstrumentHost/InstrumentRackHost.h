@@ -486,7 +486,8 @@ public:
 private:
     struct LivePart
     {
-        juce::AudioProcessorGraph::Node::Ptr filterNode;
+        juce::AudioProcessorGraph::Node::Ptr filterNode, chainOutputNode;
+        juce::uint32 generatorId=0;
         juce::AudioProcessorGraph::Node::Ptr gainNode, preFaderNode;
         juce::AudioProcessorGraph::Node::Ptr instrumentNode;   // may be null
         juce::AudioProcessorGraph::Node::Ptr midiSendNode;     // hardware parts only
