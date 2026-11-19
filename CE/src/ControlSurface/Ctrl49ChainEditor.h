@@ -1,5 +1,5 @@
 #pragma once
-#include "../Performance/PatternModel.h"
+#include "Ctrl49MidiModulePage.h"
 
 namespace ceditor::ctrl49
 {
@@ -18,6 +18,8 @@ struct ChainEditor
 
     juce::StringArray pages (const perf::MidiSlot& slot) const
     {
+        if (slot.type=="velocity") return {"VELOCITY","EXPRESSION"};
+        if (const auto* module=midiModulePage(slot.type,0)) return {module->name};
         if (slot.type == "sequencer") return {"SEQ", "NOTES"};
         return {"PLAY", slot.arp.mode == perf::ArpSettings::Mode::pattern ? "NOTES" : "MOTION",
                 "STEPS", "VELOCITY", "OCTAVE", "CHANCE"};

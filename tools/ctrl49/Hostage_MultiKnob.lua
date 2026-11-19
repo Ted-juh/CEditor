@@ -1747,6 +1747,41 @@ function set_eq(args)
     page_kind = 12
 end
 
+function set_module(args)
+    set_labels(args)
+    page_kind=20
+    module_pads={}
+    local i=0
+    for n=1,9 do i=i+get_byte(args,i)+1 end
+    while i < #args and #module_pads<8 do
+        local name,j=read_string(args,i)
+        module_pads[#module_pads+1]={name=name,on=get_byte(args,j)>0}
+        i=j+1
+    end
+end
+
+function draw_midi_module()
+    title_bar(title,"")
+    for n=1,8 do
+        local label=labels[n]
+        local split=label:find("|",1,true)
+        if split then
+            local x=6+((n-1)%4)*118
+            local y=n<5 and 32 or 101
+            draw_rect(x,y,113,64,ROW)
+            say(SMALL,label:sub(1,split-1),GREY,x+3,y+4,108,18)
+            say(VALM,label:sub(split+1),WHITE,x+3,y+27,108,29)
+        end
+        local pad=module_pads[n]
+        if pad and pad.name~="" then
+            local x=4+(n-1)*59
+            draw_rect(x,189,56,43,pad.on and READY or ROW)
+            say(SMALL,pad.name,pad.on and DARK or WHITE,x+1,200,54,20)
+        end
+    end
+    say(SMALL,"DIAL: MODULE    LEFT/RIGHT: PAGE",GREY,8,250,464,18)
+end
+
 function set_chain(args)
     set_labels(args)
     page_kind = 19
@@ -1913,6 +1948,7 @@ function draw(args)
     if page_kind == 16 then draw_linecheck(); return end
     if page_kind == 15 then draw_practice(); return end
     if page_kind == 14 then draw_graphic_eq(); return end
+    if page_kind == 20 then draw_midi_module(); return end
     if page_kind == 19 then draw_chain_module(); return end
     if page_kind == 12 then draw_eq(); return end
     if page_kind == 13 then draw_help(); return end

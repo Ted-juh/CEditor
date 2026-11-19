@@ -1225,9 +1225,9 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             auto slotId=payload["slotId"].toString();
             const auto* part=rack.getPerformance().findPart(partId);
             if(part && slotId.isEmpty())
-                for(const auto& slot:part->midiChain) if(slot.usesArpEngine()){slotId=slot.slotId;break;}
+                for(const auto& slot:part->midiChain) if(slot.hasControllerEditor()){slotId=slot.slotId;break;}
             if (!part || std::none_of(part->midiChain.begin(), part->midiChain.end(),
-                    [&](const auto& slot){ return slot.slotId==slotId && slot.usesArpEngine(); })) return;
+                    [&](const auto& slot){ return slot.slotId==slotId && slot.hasControllerEditor(); })) return;
             surfaceChainPart=partId;
             surfaceChainSlot=slotId;
         }

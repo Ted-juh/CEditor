@@ -5215,6 +5215,16 @@ void testCtrl49GraphicEQ()
     keyboard.feed(0xb0,16,1); tick();
     check(desk.findPart(partId)->midiChain.getLast().arp.tiePattern[1]==1,
           "SEQ encoder six changes the selected step tie");
+    h.cmd("addMidiSlot",{{"type","humanize"},{"partId",partId}});
+    const auto timingSlot=desk.findPart(partId)->midiChain.getLast().slotId;
+    h.cmd("showSurfaceStagePage",{{"kind","chain"},{"partId",partId},{"slotId",timingSlot}});
+    tick();
+    keyboard.feed(0xb0,12,3); tick();
+    keyboard.feed(0xb0,1,100); tick(); keyboard.feed(0xb0,1,0); tick();
+    const auto timing=desk.findPart(partId)->midiChain.getLast().mod;
+    check(timing.humanizeVelocity==3 && timing.humanizePreserveChords,
+          "Humanize E2 adjusts velocity and pad one keeps chords together");
+
 
 }
 

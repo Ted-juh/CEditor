@@ -137,6 +137,7 @@
     const box = canvas.getBoundingClientRect();
     const x = ((event.clientX - box.left - canvas.clientLeft) * 480) / canvas.clientWidth;
     const y = ((event.clientY - box.top - canvas.clientTop) * 272) / canvas.clientHeight;
+    if ($ctrl49Screen.call === 'set_module') return y>=32 && y<165 && x>=6 && x<478 ? Math.floor((x-6)/118)+(y>=101?4:0) : -1;
     if ($ctrl49Screen.call === 'set_chain') return y>=182 && y<247 && x>=4 && x<476 ? Math.floor((x-4)/118)+(y>=214?4:0) : -1;
     if ($ctrl49Screen.call === 'set_feedback') return -1;
     if ($ctrl49Screen.call === 'set_channel') {
@@ -347,6 +348,20 @@
   const live = $derived($ctrl49Screen.pageKind === 'live' ? readLivePayload($ctrl49Screen.payload) : null);
   const firstStep = $derived(live && live.cursor >= 8 ? 8 : 0);
   const practicePads = ['Play / stop','Restart','Wait','Loop','Left hand','Right hand','Both hands','Back'];
+  const modulePads=$derived.by(()=>{
+    if($ctrl49Screen.call!=='set_module') return null;
+    const bytes=$ctrl49Screen.payload;
+    let i=0;
+    for(let n=0;n<9;++n) i+=1+(bytes[i]??0);
+    const pads=[];
+    while(i<bytes.length && pads.length<8){
+      const length=bytes[i++];
+      const name=String.fromCharCode(...bytes.slice(i,i+length));
+      i+=length;
+      pads.push({name,on:!!bytes[i++]});
+    }
+    return pads;
+  });
   const channel = $derived($ctrl49Screen.call === 'set_channel' ? readChannelPayload($ctrl49Screen.payload) : null);
   const desk = $derived($ctrl49Screen.call === 'set_meters' ? readMetersPayload($ctrl49Screen.payload) : null);
   const deskModes = ['Mute','Solo','Listen','Select'];
@@ -354,7 +369,7 @@
   const finderPads = ['Apply notch','Remove notch','','','','','','Back'];
   const rowLabel = $derived($ctrl49Screen.pageKind === "chain" ? "Pattern steps" : finder ? 'Feedback finder controls' : channel ? 'Channel controls' : desk?.mixId ? 'Monitor mix controls' : desk ? 'Desk pads' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
   const cuePick = $derived($ctrl49Screen.pageKind === 'cue' && readCuePayload($ctrl49Screen.payload).pickedSong !== '');
-  const padIdle = (index) => finder ? !finderPads[index] || (index === 0 && !$hostState.product.daw.feedbackHz) || (index === 1 && !$hostState.product.daw.feedbackNotchHz) : channel ? !channelPads[index] : desk?.mixId ? index !== 7 && !desk.mixNames[index] : desk ? !desk.strips[index] || (desk.strips[index].kind !== 0 && desk.padMode === 3 && desk.bank !== 'Monitor mixes') : stage && !($ctrl49Screen.pageKind === 'chain' || $ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
+  const padIdle = (index) => modulePads ? !modulePads[index]?.name : finder ? !finderPads[index] || (index === 0 && !$hostState.product.daw.feedbackHz) || (index === 1 && !$hostState.product.daw.feedbackNotchHz) : channel ? !channelPads[index] : desk?.mixId ? index !== 7 && !desk.mixNames[index] : desk ? !desk.strips[index] || (desk.strips[index].kind !== 0 && desk.padMode === 3 && desk.bank !== 'Monitor mixes') : stage && !($ctrl49Screen.pageKind === 'chain' || $ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
                                        || (cuePick && index === 0));
   const setlists = $derived(($hostState.licence?.features ?? [])
     .find((f) => f.feature === 'scenesAndSetlists')?.allowed !== false);
@@ -559,6 +574,7 @@
                   onclick={(event) => pad(index, event.shiftKey)}>
             {#if live}
               {firstStep + index + 1} · {step ? (enabled ? 'On' : 'Off') : 'Outside pattern'}
+            {:else if modulePads}{modulePads[index]?.name || '—'}{modulePads[index]?.on ? ' · On' : ''}
             {:else if finder}{finderPads[index] || '—'}
             {:else if channel}{channelPads[index] || '—'}
             {:else if desk?.mixId}{index===7 ? 'Back to desk' : desk.mixNames[index] || '—'}

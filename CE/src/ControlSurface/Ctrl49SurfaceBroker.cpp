@@ -644,7 +644,7 @@ const perf::MidiSlot* Ctrl49SurfaceBroker::chainModule() const
 {
     if (const auto* part=service.getRackHost().getPerformance().findPart(chainEditor.partId))
         for (const auto& slot : part->midiChain)
-            if(slot.slotId==chainEditor.slotId && slot.usesArpEngine()) return &slot;
+            if(slot.slotId==chainEditor.slotId && slot.hasControllerEditor()) return &slot;
     return nullptr;
 }
 
@@ -654,7 +654,23 @@ void Ctrl49SurfaceBroker::editChain (int encoder,int delta,int pad)
     if (!slot) return;
     auto* fields=new juce::DynamicObject();
     juce::var command(fields);
-    if (pad>=0)
+    if (const auto* module=midiModulePage(slot->type,chainEditor.page))
+    {
+        const auto values=moduleFields(*slot);
+        if (pad>=0)
+        {
+            if(pad >= (int)module->pads.size()) return;
+            const juce::String key(module->pads[(size_t)pad].key);
+            if(key.isEmpty()) return;
+            if(key=="@next"){chainEditor.page=1-chainEditor.page;return;}
+            if(key=="humanizeSeed") fields->setProperty(key,1+(int)values.getProperty(key,0)%9999);
+            else fields->setProperty(key,!(bool)values.getProperty(key,false));
+        }
+        else if (juce::isPositiveAndBelow(encoder,(int)module->knobs.size()))
+            readModuleControl(module->knobs[(size_t)encoder],values,delta,
+                              service.getRackHost().getPerformance().transport.tempo,*fields);
+    }
+    else if (pad>=0)
     {
         const int at=8*(chainEditor.step/8)+pad;
         chainEditor.step=at;
@@ -772,7 +788,7 @@ void Ctrl49SurfaceBroker::openDestination (const Destination& d, const Pages& l)
         chainEditor.open(performance.focusedPartId,{});
         if(part)
             for(const auto& slot:part->midiChain)
-                if(slot.usesArpEngine()){chainEditor.open(part->partId,slot.slotId);break;}
+                if(slot.hasControllerEditor()){chainEditor.open(part->partId,slot.slotId);break;}
     }
     if (d.id == "presets") openPartPresets();
     if (d.id == "rack") rackCursorPart = service.getRackHost().getPerformance().focusedPartId;
@@ -1065,7 +1081,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             {
                 const auto* part=performance.findPart(chainEditor.partId);
                 juce::StringArray modules;
-                if(part) for(const auto& slot:part->midiChain) if(slot.usesArpEngine()) modules.add(slot.slotId);
+                if(part) for(const auto& slot:part->midiChain) if(slot.hasControllerEditor()) modules.add(slot.slotId);
                 if(!modules.isEmpty())
                 {
                     const int index=juce::jlimit(0,modules.size()-1,modules.indexOf(chainEditor.slotId)+(value<64?value:value-128));
@@ -2230,7 +2246,20 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         RackSlotViews views {};
         juce::String title="No playable module";
         const auto* slot=chainModule();
-        if(slot)
+        const auto* module=slot ? midiModulePage(slot->type,chainEditor.page) : nullptr;
+        if(module)
+        {
+            title=module->name;
+            const auto values=moduleFields(*slot);
+            juce::DynamicObject edit;
+            for(size_t i=0;i<module->knobs.size();++i)
+            {
+                const auto& field=module->knobs[i];
+                views[i].label=(juce::String(field.label)+"|"+readModuleControl(field,values,0,performance.transport.tempo,edit)).toStdString();
+                views[i].assigned=views[i].resolved=true;
+            }
+        }
+        else if(slot)
         {
             title=(slot->type=="sequencer" ? "SEQ " : "ARP ")+chainEditor.pages(*slot)[chainEditor.page];
             juce::DynamicObject fields;
@@ -2242,7 +2271,19 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             }
         }
         stage=buildRackLabelPayload(title.toStdString(),views);
-        if(slot)
+        if(module)
+        {
+            const auto values=moduleFields(*slot);
+            for(const auto& pad:module->pads)
+            {
+                const juce::String key(pad.key);
+                const std::string label(pad.label);
+                stage.push_back((uint8_t)label.size());
+                stage.insert(stage.end(),label.begin(),label.end());
+                stage.push_back((uint8_t)(key.isNotEmpty() && (bool)values.getProperty(key,false)));
+            }
+        }
+        else if(slot)
         {
             const auto playhead=service.getRackHost().arpLiveStep(chainEditor.partId,slot->slotId);
             const auto sounding=service.getRackHost().arpLiveNotes(chainEditor.partId,slot->slotId);
@@ -2270,7 +2311,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             for(int i=chainEditor.scroll;i<chainEditor.scroll+24;++i)
                 stage.push_back((uint8_t)((sounding[(size_t)i/64]>>(i%64))&1));
         }
-        stageCall="set_chain";
+        stageCall=module ? "set_module" : "set_chain";
     }
     else if (reducer.page()==layout.lineCheck)
     {
