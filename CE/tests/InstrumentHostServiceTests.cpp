@@ -10304,7 +10304,8 @@ void testEffectsAndMacros()
     h.cmd ("setEffectBypassed", { { "effectId", insertId }, { "bypassed", true } });
     check (roughly (peak(), baseline * 0.5f), "a bypassed insert passes through");
     h.cmd ("setEffectBypassed", { { "effectId", insertId }, { "bypassed", false } });
-    check (roughly (peak(), baseline * 0.25f), "and comes back");
+    peak();  // drain the latency-aligned dry branch after its 5 ms return ramp
+    check (roughly (peak(), baseline * 0.25f), "the insert returns to its wet level after the bypass crossfade");
 
     // The effect is a first-class parameter target: registry, direct writes, page slots.
     h.emits.clear();
@@ -12445,6 +12446,43 @@ void testHardwarePanelWindow()
     check(part && part->panelProfileDocument.isNotEmpty() && std::abs((double)part->profileControlValues.getProperty(parameterId,0)-.75)<.001
           && restored.service->getRackHost().getPerformance().findPage(pageId),
           "the device profile, assigned page and last edited value belong to the rack");
+}
+
+void testTabletRemote()
+{
+    ceditor::host::TabletRemote server;
+    check(server.url().isEmpty(),"a new tablet remote has no listener or join link");
+    if(!server.open("127.0.0.1")) {check(false,"open loopback tablet remote");return;}
+    auto url=server.url();
+    auto authority=url.fromFirstOccurrenceOf("//",false,false).upToFirstOccurrenceOf("/",false,false);
+    auto key=url.fromFirstOccurrenceOf("#",false,false);
+    const int port=authority.fromLastOccurrenceOf(":",false,false).getIntValue();
+    auto request=[&](juce::String route,juce::String token,juce::String json={},juce::String origin={})
+    {
+        juce::StreamingSocket socket;
+        if(!socket.connect("127.0.0.1",port,1000)) return juce::String();
+        const juce::String bytes=(json.isEmpty()?"GET ":"POST ")+route+" HTTP/1.1\r\nHost: "+authority
+            +"\r\nOrigin: "+origin+"\r\nX-HoSTage-Session: "+token+"\r\nContent-Length: "
+            +juce::String(json.getNumBytesAsUTF8())+"\r\n\r\n"+json;
+        socket.write(bytes.toRawUTF8(),(int)bytes.getNumBytesAsUTF8());
+        juce::MemoryBlock data;
+        while(socket.waitUntilReady(true,1500)>0)
+        {
+            char buf[2048]; const int size=socket.read(buf,sizeof(buf),false);
+            if(size<=0) break;
+            data.append(buf,(size_t)size);
+        }
+        return data.toString();
+    };
+    server.publish(R"({"song":"Evening","chart":"Am  F"})");
+    check(request("/state","wrong").contains("403 Forbidden"),"a device without the join token cannot read the show");
+    check(request("/state",key).contains("Evening"),"the tablet receives the leader's published song and chart");
+    check(request("/action",key,R"({"action":"next"})","http://other").contains("403 Forbidden"),"a foreign web origin cannot change the song");
+    check(request("/action",key,R"({"action":"deleteRack"})").contains("400 Bad Request"),"rack editing is outside the tablet gestures");
+    check(request("/action",key,R"({"action":"next"})").contains("202 Accepted") && server.take().size()==1,
+          "the tablet queues the next song on the service thread");
+    server.close();
+    check(server.url().isEmpty(),"stopping sharing removes the join link");
 }
 
 void testDiscoveredHardware()
@@ -18448,7 +18486,7 @@ int main (int argc, char* argv[])
     if (std::getenv ("HOSTAGE_TEST_BACKING")) { testMidiBackingRoutes(); testSongBackingFiles(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_GIG")) { testShows(); return failures ? 1 : 0; }
-    if (std::getenv ("HOSTAGE_TEST_HARDWARE_PANEL")) { testHardwarePanelWindow(); testHardwareReadback(); testDiscoveredHardware(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_HARDWARE_PANEL")) { testHardwarePanelWindow(); testHardwareReadback(); testDiscoveredHardware(); testTabletRemote(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_SEQUENCE")) { testCommandSequences(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_FEEDBACK")) { testFeedbackFinder(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
@@ -18536,6 +18574,7 @@ int main (int argc, char* argv[])
     testHardwarePanelWindow();
     testHardwareReadback();
     testDiscoveredHardware();
+    testTabletRemote();
     testHardwarePortResolution();
     testHardwareTotalRecall();
     testHardwarePatchesInTheLibrary();

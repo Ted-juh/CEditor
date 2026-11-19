@@ -872,6 +872,65 @@ void testProcessorFailureContainment()
     }
 }
 
+void testSongTail()
+{
+    Rig rig;
+    auto old=rig.host.addPart();
+    auto* oldSynth=rig.load(old,.16f);
+    rig.noteOn(1,60); rig.settle();
+    Performance next;
+    rig.host.loadModel(std::move(next),true);
+    rig.process();
+    check(near(rig.level(),.16f),"a held note continues across the actual replacement of a setlist rack");
+    auto fresh=rig.host.addPart();
+    auto* newSynth=rig.load(fresh,.24f);
+    rig.noteOn(1,67); rig.settle();
+    check(near(rig.level(),.4f) && oldSynth->activeNotes==1 && newSynth->activeNotes==1,
+          "a new note sounds in the new rack beside the old chord and never retriggers the old instrument");
+    rig.noteOff(1,60); rig.process();
+    check(oldSynth->activeNotes==0,"a physical key release reaches the retired instrument");
+    rig.host.panicAll(); rig.settle();
+    check(near(rig.level(),0),"Panic silences both songs");
+}
+
+void testSmoothEffectBypass()
+{
+    struct Delay final : ceditor::test::StubEffectProcessor
+    {
+        Delay() {setLatencySamples(0);}
+        double getTailLengthSeconds() const override {return .03;}
+        void processBlock(juce::AudioBuffer<float>& audio,juce::MidiBuffer&) override
+        {
+            for(int n=0;n<audio.getNumSamples();++n)
+            {
+                float wet=echo[(size_t)position];
+                echo[(size_t)position]=audio.getSample(0,n)*.5f;
+                position=(position+1)%(int)echo.size();
+                for(int ch=0;ch<audio.getNumChannels();++ch) audio.setSample(ch,n,wet);
+            }
+        }
+        std::array<float,768> echo {};
+        int position=0;
+    };
+    Rig rig;
+    const auto id=rig.host.addPart();
+    rig.load(id);
+    const auto effect=rig.host.addEffectSlot(id);
+    const auto generation=rig.host.beginEffectLoad(effect);
+    rig.host.commitEffectLoad(effect,generation,std::make_unique<Delay>(),{"echo",{},"Echo","Test"});
+    rig.noteOn(1,60);
+    for(int i=0;i<15;++i) rig.process();
+    const auto wet=rig.level();
+    rig.host.setEffectBypassed(effect,true);
+    rig.process();
+    check(wet>.1f && std::abs(rig.buffer.getSample(0,0)-wet)<.005f,
+          "bypassing a live echo starts from the previous output without a level jump");
+    for(int i=0;i<4;++i) rig.process();
+    check(rig.level()>.32f,"the old echo still sounds beside the bypassed dry instrument");
+    for(int i=0;i<35;++i) rig.process();
+    check(near(rig.level(),.25f),"the effect stops receiving new input and its tail decays to the dry level");
+}
+
 void testLayerVoiceAllocationAndCrossfade()
 {
     std::cout << "\nlayer voice allocation, dynamic layers and crossfade" << std::endl;
@@ -1551,6 +1610,8 @@ int main()
     testLatencyCompensation();
     testConfigurationMidiDelivery();
     testProcessorFailureContainment();
+    testSongTail();
+    testSmoothEffectBypass();
     testLayerVoiceAllocationAndCrossfade();
     testStereoMeters();
     testSoundcheckMeter();

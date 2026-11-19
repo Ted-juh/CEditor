@@ -1,3 +1,4 @@
+#include <bitset>
 #include "InstrumentRackHost.h"
 #include "PluginWorkerBoundary.h"
 
@@ -44,6 +45,17 @@ public:
         if (auto* worker = dynamic_cast<PluginWorkerBoundary*> (inner.get()))
             worker->setFailSilent (silent);
     }
+    void setEffectBypass (bool bypass, bool initial = false)
+    {
+        requestedBypass.store (bypass);
+        if (initial) wetFeed = bypass ? 0.0 : 1.0;
+    }
+    void retire (int transpose, bool generated)
+    {
+        retireTranspose = transpose;
+        releaseGenerated = generated;
+        retired.store(true);
+    }
     bool isDisabled() const noexcept { return disabled.load (std::memory_order_acquire); }
     bool takeFailure() noexcept
     {
@@ -62,6 +74,7 @@ public:
 
     void prepareToPlay (double rate, int blockSize) override
     {
+        releaseMidi.ensureSize(2048);
         dryFloat.setSize (juce::jmax (1, getTotalNumInputChannels()), juce::jmax (1, blockSize),
                           false, false, true);
         dryDouble.setSize (juce::jmax (1, getTotalNumInputChannels()), juce::jmax (1, blockSize),
@@ -72,6 +85,21 @@ public:
                        inner->setRateAndBufferSizeDetails (rate, blockSize);
                        inner->prepareToPlay (rate, blockSize);
                        setLatencySamples (inner->getLatencySamples()); });
+        if (effect)
+        {
+            wetFeed = requestedBypass.load() ? 0.0 : 1.0;
+            feedStep = 1.0 / juce::jmax (1.0,rate*.005);
+            const auto seconds = getTailLengthSeconds();
+            tailSamples = (juce::int64)(juce::jlimit (0.0,600.0,std::isnan(seconds) ? 0.0 : seconds)*rate);
+            remainingTail = 0;
+            const int channels = juce::jmax (1,getTotalNumInputChannels());
+            const int latency = juce::jmax (1,getLatencySamples());
+            dryDelay.setSize(channels,latency);
+            dryDelay.clear();
+            delayIndex = 0;
+            bypassMix.setSize(channels,juce::jmax(1,blockSize));
+            gains.resize((size_t)juce::jmax(1,blockSize));
+        }
     }
 
     void releaseResources() override { guarded ([&] { inner->releaseResources(); }); }
@@ -164,13 +192,95 @@ private:
     void process (juce::AudioBuffer<Sample>& audio, juce::MidiBuffer& midi,
                   juce::AudioBuffer<Sample>& dry) noexcept
     {
-        const bool dryOnFailure = effect && ! failSilent.load (std::memory_order_relaxed)
+        if (!effect && !retired.load())
+            for (auto event : midi)
+            {
+                const auto msg = event.getMessage();
+                if (msg.isNoteOnOrOff())
+                    heldKeys[(size_t)(msg.getChannel()-1)].set((size_t)msg.getNoteNumber(),msg.isNoteOn());
+                if (msg.isAllNotesOff() || msg.isAllSoundOff()) heldKeys[(size_t)(msg.getChannel()-1)].reset();
+            }
+        if (retired.load())
+        {
+            releaseMidi.clear();
+            if (releaseGenerated)
+            {
+                for(int ch=0; ch<16; ++ch)
+                {
+                    releaseMidi.addEvent(juce::MidiMessage::controllerEvent(ch+1,64,0),0);
+                    releaseMidi.addEvent(juce::MidiMessage::allNotesOff(ch+1),0);
+                    heldKeys[(size_t)ch].reset();
+                }
+                releaseGenerated=false;
+            }
+            for (auto event : midi)
+            {
+                auto msg = event.getMessage();
+                if (msg.isNoteOff() || msg.isAllNotesOff() || msg.isAllSoundOff()
+                    || (msg.isControllerOfType(64) && msg.getControllerValue()<64))
+                {
+                    if (msg.isNoteOff())
+                    {
+                        const int n = juce::jlimit(0,127,msg.getNoteNumber()+retireTranspose);
+                        auto& held = heldKeys[(size_t)(msg.getChannel()-1)];
+                        if (!held.test((size_t)n)) continue;
+                        held.reset((size_t)n);
+                        msg.setNoteNumber(n);
+                    }
+                    releaseMidi.addEvent(msg,event.samplePosition);
+                }
+            }
+            midi.swapWith(releaseMidi);
+        }
+        const bool bypass = requestedBypass.load();
+        const bool dryOnFailure = effect && (bypass || ! failSilent.load (std::memory_order_relaxed))
             && audio.getNumSamples() <= dry.getNumSamples();
         if (dryOnFailure)
             for (int channel = 0; channel < juce::jmin (audio.getNumChannels(), dry.getNumChannels()); ++channel)
                 dry.copyFrom (channel, 0, audio, channel, 0, audio.getNumSamples());
 
-        if (! disabled.load (std::memory_order_acquire))
+        const auto samples = audio.getNumSamples();
+        if (effect && bypass && wetFeed == 0 && remainingTail == 0 && getLatencySamples() == 0)
+            return;
+        const bool mix = effect && (bypass || wetFeed < 1 || getLatencySamples()>0)
+                         && samples <= bypassMix.getNumSamples() && !disabled.load();
+        bool processWet = true;
+        if (mix)
+        {
+            const int latency = getLatencySamples();
+            const bool delayed = latency > 0 && latency == dryDelay.getNumSamples();
+            const bool wasFeeding = wetFeed > 0;
+            const auto channels = juce::jmin(audio.getNumChannels(),bypassMix.getNumChannels());
+            for (int n=0; n<samples; ++n)
+            {
+                wetFeed = bypass ? juce::jmax(0.0,wetFeed-feedStep) : juce::jmin(1.0,wetFeed+feedStep);
+                gains[(size_t)n] = wetFeed;
+                for (int ch=0; ch<channels; ++ch)
+                {
+                    const double input = audio.getSample(ch,n);
+                    double drySample = input * (1.0-wetFeed);
+                    if (delayed)
+                    {
+                        const auto previous = dryDelay.getSample(ch,delayIndex);
+                        dryDelay.setSample(ch,delayIndex,drySample);
+                        drySample = previous;
+                    }
+                    bypassMix.setSample(ch,n,drySample);
+                    if (tailSamples > 0 || delayed) audio.setSample(ch,n,(Sample)(input*wetFeed));
+                }
+                if (delayed && ++delayIndex == latency) delayIndex=0;
+            }
+            if (wasFeeding || wetFeed>0)
+                remainingTail=tailSamples + latency;
+            else
+            {
+                processWet = remainingTail > 0;
+                remainingTail=juce::jmax((juce::int64)0,remainingTail-samples);
+            }
+            if (!processWet) audio.clear();
+        }
+
+        if (processWet && ! disabled.load (std::memory_order_acquire))
             try
             {
                 // The graph owns the wrapper, so mirror the host context into the vendor
@@ -183,7 +293,16 @@ private:
             catch (...) { trip(); }
 
         if (! disabled.load (std::memory_order_acquire))
+        {
+            if (mix)
+                for (int ch=0; ch<juce::jmin(audio.getNumChannels(),bypassMix.getNumChannels()); ++ch)
+                    for (int n=0; n<samples; ++n)
+                    {
+                        const auto gain = tailSamples > 0 || getLatencySamples() > 0 ? 1.0 : gains[(size_t)n];
+                        audio.setSample(ch,n,(Sample)(audio.getSample(ch,n)*gain + bypassMix.getSample(ch,n)));
+                    }
             return;
+        }
         midi.clear();
         if (dryOnFailure)
         {
@@ -207,6 +326,17 @@ private:
 
     std::unique_ptr<juce::AudioProcessor> inner;
     const bool effect;
+    std::atomic<bool> retired {false};
+    int retireTranspose = 0;
+    bool releaseGenerated = false;
+    std::array<std::bitset<128>,16> heldKeys {};
+    juce::MidiBuffer releaseMidi;
+    std::atomic<bool> requestedBypass { false };
+    double wetFeed = 1.0, feedStep = 1.0;
+    juce::int64 tailSamples = 0, remainingTail = 0;
+    int delayIndex = 0;
+    juce::AudioBuffer<double> dryDelay, bypassMix;
+    std::vector<double> gains;
     std::atomic<bool> failSilent { false };
     std::atomic<bool> disabled { false };
     std::atomic<bool> failed { false };
@@ -459,6 +589,7 @@ void InstrumentRackHost::prepare (double sampleRate, int blockSize, int numInput
 
 void InstrumentRackHost::release()
 {
+    clearSongTail();
     endTalkback();
     graph.releaseResources();
     prepared = false;
@@ -1070,7 +1201,7 @@ bool InstrumentRackHost::setEffectBypassed (const juce::String& effectId, bool b
     slot->bypassed = bypassed;
     if (const auto it = liveEffects.find (effectId); it != liveEffects.end()
                                                      && it->second.node != nullptr)
-        it->second.node->setBypassed (bypassed);
+        static_cast<GuardedPluginProcessor*>(it->second.node->getProcessor())->setEffectBypass(bypassed);
     const auto* owner=model.findPart(chainId);
     if (slot->failSilent || (owner && owner->liveInput)) rewireAudio();
     return true;
@@ -1134,10 +1265,10 @@ bool InstrumentRackHost::commitEffectLoad (const juce::String& effectId, int gen
         graph.removeNode (it->second.node->nodeID);
     }
 
+    static_cast<GuardedPluginProcessor*>(effect.get())->setEffectBypass(slot->bypassed,true);
     it->second.node = graph.addNode (std::move (effect));
     if (it->second.node == nullptr)
         return false;
-    it->second.node->setBypassed (slot->bypassed);
 
     slot->pluginCeId       = info.ceId;
     slot->pluginModulePath = info.modulePath;
@@ -2319,8 +2450,125 @@ void InstrumentRackHost::refreshEffectBlobs (juce::Array<EffectSlot>& effects, j
         }
 }
 
-juce::Array<InstrumentRackHost::UnresolvedPart> InstrumentRackHost::loadModel (Performance performance)
+void InstrumentRackHost::clearSongTail()
 {
+    if (tailNodes.empty()) return;
+    for (auto id : tailNodes)
+        graph.removeNode(juce::AudioProcessorGraph::NodeID(id),juce::AudioProcessorGraph::UpdateKind::none);
+    tailNodes.clear();
+    tailWires.clear();
+    tailMeters.clear();
+    graph.rebuild();
+}
+
+void InstrumentRackHost::collectSongTail()
+{
+    if(tailNodes.empty()) return;
+    const auto now=juce::Time::getMillisecondCounterHiRes();
+    for(const auto& meter:tailMeters)
+    {
+        const auto level=static_cast<GainPanProcessor*>(meter->getProcessor())->drainMeter();
+        if(juce::jmax(level.left,level.right)>.0001f) tailLastSignal=now;
+    }
+    if(now-tailStarted>120000 || (now-tailStarted>tailMinimumMs && now-tailLastSignal>1000))
+        clearSongTail();
+}
+
+void InstrumentRackHost::retireSong()
+{
+    using Graph = juce::AudioProcessorGraph;
+    const auto remember = [&](const Graph::Node::Ptr& node) {if(node) tailNodes.insert(node->nodeID.uid);};
+    const auto physicalWires=graph.getConnections();
+    tailMinimumMs=1500;
+    for(auto& [id,lp]:live)
+    {
+        const auto* part=model.findPart(id);
+        if(lp.instrumentNode && part)
+        {
+            notifyInstrumentWillBeRemoved(id,lp);
+            auto* wrapper=static_cast<GuardedPluginProcessor*>(lp.instrumentNode->getProcessor());
+            int transpose = part->midi.transpose + model.setlist.playingTranspose();
+            bool generated = part->midiSourcePartId.isNotEmpty();
+            for (const auto& slot : part->midiChain)
+            {
+                if (slot.bypassed) continue;
+                if (slot.type == "arp") generated |= slot.arp.enabled;
+                else if (slot.type == "fx" || slot.type == "key")
+                {
+                    transpose += slot.fx.transpose;
+                    generated |= slot.fx.constrainToScale || slot.fx.chord!=perf::MidiFxSettings::ChordType::off
+                              || slot.fx.chordKeyMap || slot.fx.chordPads || slot.fx.chordProgression;
+                }
+                else if (slot.type != "velocity") generated = true;
+            }
+            wrapper->retire(transpose,generated);
+            remember(lp.instrumentNode);
+            tailWires.push_back({{midiInNode->nodeID,midiChannel},{lp.instrumentNode->nodeID,midiChannel}});
+        }
+        // Audio inputs stop feeding the old song immediately. Its inserts may still have a tail.
+        remember(lp.preFaderNode); remember(lp.gainNode); remember(lp.dryGate);
+        {
+            const juce::ScopedLock lock(graph.getCallbackLock());
+            lp.gain->freezeLayerGain();
+        }
+        for(const auto& [_,node]:lp.sendNodes) remember(node);
+        for(const auto& [_,node]:lp.extraOutNodes) remember(node);
+        if (lp.midiSendNode)
+        {
+            juce::MidiBuffer stop;
+            for(int ch=1;ch<=16;++ch)
+            {
+                stop.addEvent(juce::MidiMessage::controllerEvent(ch,64,0),0);
+                stop.addEvent(juce::MidiMessage::allNotesOff(ch),0);
+            }
+            sendHardwareMidi(id,stop);
+        }
+        for(const auto& node:{lp.filterNode,lp.chainOutputNode,lp.inputTrimNode,lp.midiSendNode})
+            if(node) graph.removeNode(node->nodeID,Graph::UpdateKind::none);
+    }
+    live.clear();
+    for(const auto& [id,fx]:liveEffects)
+        if(fx.node)
+        {
+            if(onInstrumentWillBeRemoved) onInstrumentWillBeRemoved(id,*unwrap(fx.node->getProcessor()));
+            remember(fx.node);
+            auto seconds=fx.node->getProcessor()->getTailLengthSeconds();
+            if (std::isfinite(seconds)) tailMinimumMs=juce::jmax(tailMinimumMs,juce::jmin(120000.0,seconds*1000));
+        }
+    liveEffects.clear();
+    for(const auto& [_,node]:busLevelNodes) remember(node);
+    for(const auto& [_,node]:returnLevelNodes) remember(node);
+    for(const auto& [_,node]:missingSilentInserts) remember(node);
+    missingSilentInserts.clear(); busLevelNodes.clear(); returnLevelNodes.clear();
+    remember(masterGainNode);
+    masterGainNode=graph.addNode(std::make_unique<GainPanProcessor>(true,&soundcheckMeter,false,true),{},Graph::UpdateKind::none);
+    std::map<juce::uint32,Graph::Node::Ptr> gates;
+    for(const auto& wire:physicalWires)
+    {
+        if(wire.source.channelIndex==midiChannel || !tailNodes.count(wire.source.nodeID.uid)) continue;
+        if(tailNodes.count(wire.destination.nodeID.uid)) {tailWires.push_back(wire);continue;}
+        auto output=std::find_if(outputStages.begin(),outputStages.end(),[&](const auto& n){return n && n->nodeID==wire.destination.nodeID;});
+        if(output==outputStages.end()) continue;
+        auto& gate=gates[wire.destination.nodeID.uid];
+        if(!gate)
+        {
+            gate=graph.addNode(std::make_unique<GainPanProcessor>(true),{},Graph::UpdateKind::none);
+            remember(gate); tailMeters.push_back(gate);
+            for(int side=0;side<2;++side)
+                tailWires.push_back({{gate->nodeID,side},{wire.destination.nodeID,side}});
+        }
+        tailWires.push_back({wire.source,{gate->nodeID,wire.destination.channelIndex}});
+    }
+    tailStarted=tailLastSignal=juce::Time::getMillisecondCounterHiRes();
+}
+
+juce::Array<InstrumentRackHost::UnresolvedPart> InstrumentRackHost::loadModel (Performance performance,bool keepSongTail)
+{
+    clearSongTail();
+    if(keepSongTail && prepared && (!live.empty() || !liveEffects.empty()))
+    {
+        retireSong();
+    }
     for (auto& [partId, lp] : live)
     {
         if (lp.instrumentNode != nullptr)
@@ -2376,6 +2624,7 @@ void InstrumentRackHost::panicPart (const juce::String& partId)
 
 void InstrumentRackHost::panicAll()
 {
+    clearSongTail();
     // The engine holds notes of its own, and so do the per-part FX and arps: one panic has to
     // reach all three or the "no orphan notes" rule is only true of the zone filter.
     engine.panic();
@@ -2963,6 +3212,8 @@ void InstrumentRackHost::rewireAudio()
             graph.addConnection ({{stage->nodeID,side},{audioOutNode->nodeID,2*pair+side}},
                                  juce::AudioProcessorGraph::UpdateKind::none);
     }
+    for(const auto& wire:tailWires)
+        graph.addConnection(wire,juce::AudioProcessorGraph::UpdateKind::none);
     applyMixerState();
     graph.rebuild();
 }

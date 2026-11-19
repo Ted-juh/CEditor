@@ -34,6 +34,7 @@
 #include "ParameterModel.h"
 #include "HardwarePageProfile.h"
 #include "HardwareDiscovery.h"
+#include "TabletRemote.h"
 #include "Library.h"
 #include "ProductBuilder.h"
 #include "Osc/OscService.h"
@@ -1582,6 +1583,9 @@ private:
     void openHardwarePanel (const juce::String& partId);
     void closeHardwarePanel();
     void pollHardwarePanel();
+    TabletRemote tablet;
+    double nextTabletSnapshot = 0;
+    void tickTablet();
     HardwareDiscovery discovery;
     std::map<juce::String,std::unique_ptr<juce::MidiInput>> discoveryInputs;
     double nextDiscoveryPoll = 0;

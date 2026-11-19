@@ -1,5 +1,5 @@
 <script>
-  import {hardwareOffer,readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
+  import {setTabletRemote,hardwareOffer,readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
   import {setTalkbackInput} from '../stores/instrumentHost.js';
   import PluginSwapReview from "./PluginSwapReview.svelte";
   import { isJuceAvailable } from '../bridge/bridge.js';
@@ -1089,6 +1089,15 @@
           </button>
           {#if transport.linkPeers >= 0}<span>{transport.linkPeers} {transport.linkPeers === 1 ? 'peer' : 'peers'}</span>{/if}
         </label>
+      {/if}
+      <label>Tablet remote
+        <button type="button" aria-pressed={!!$hostState.tabletRemoteUrl}
+          onclick={()=>setTabletRemote(!$hostState.tabletRemoteUrl)}>
+          {$hostState.tabletRemoteUrl?'Stop sharing':'Share on local network'}
+        </button>
+      </label>
+      {#if $hostState.tabletRemoteUrl}
+        <label>Open on the tablet <input readonly value={$hostState.tabletRemoteUrl} onfocus={e=>e.currentTarget.select()}/></label>
       {/if}
       <HostOscOutputs />
       <label>MIDI clock out

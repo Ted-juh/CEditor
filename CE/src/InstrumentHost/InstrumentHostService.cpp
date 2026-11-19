@@ -1897,6 +1897,19 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "configureOscOutput") { configureOscOutput (payload); return; }
 
+    if (cmd == "setTabletRemote")
+    {
+        if ((bool)payload["enabled"])
+        {
+            const auto address = juce::IPAddress::getLocalAddress(false).toString();
+            if (!tablet.open(address)) {emitError("Could not open the tablet remote on "+address);return;}
+            nextTabletSnapshot=0;
+            tickTablet();
+        }
+        else tablet.close();
+        emitState();
+        return;
+    }
     if (cmd == "setAbletonLink") { setLinkEnabled ((bool) payload["enabled"]); return; }
 
     if (cmd == "setMidiClockOutput")
@@ -9895,7 +9908,7 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
     if (! restoringEditHistory)
         for (auto& part : performance.parts)
             if (part.liveInput) part.mute = true;
-    for (const auto& unresolved : rack.loadModel (std::move (performance)))
+    for (const auto& unresolved : rack.loadModel (std::move (performance), consumingSetlistPreloadRecordId.isNotEmpty()))
         if (! restoringEditHistory || ! historyUnloadedParts.contains (unresolved.partId))
             requestInstrument (unresolved.partId, unresolved.ceId);
 
@@ -11984,6 +11997,55 @@ void InstrumentHostService::publishLayerNote()
     }
     event.getDynamicObject()->setProperty("routes",routes);
     options.emit("instrumentHostLayerNote",event);
+}
+
+void InstrumentHostService::tickTablet()
+{
+    if (tablet.url().isEmpty()) return;
+    for (const auto& gesture : tablet.take())
+    {
+        const auto action=gesture["action"].toString();
+        juce::var command(new juce::DynamicObject());
+        if (action=="macro")
+        {
+            const auto id=gesture["id"].toString();
+            const auto& value=gesture["value"];
+            if (!rack.getPerformance().findMacro(id) || !(value.isDouble() || value.isInt() || value.isInt64())) continue;
+            command.getDynamicObject()->setProperty("cmd","setMacroValue");
+            command.getDynamicObject()->setProperty("macroId",id);
+            command.getDynamicObject()->setProperty("value",juce::jlimit(0.0,1.0,(double)value));
+        }
+        else command.getDynamicObject()->setProperty("cmd",action=="next" ? "setlistNext" : "setlistPrev");
+        handleCommand(command);
+    }
+    const auto now=juce::Time::getMillisecondCounterHiRes();
+    if (now < nextTabletSnapshot) return;
+    nextTabletSnapshot=now+200;
+    const auto cue=surfaceCue();
+    const auto& performance=rack.getPerformance();
+    juce::var state(new juce::DynamicObject());
+    auto* fields=state.getDynamicObject();
+    fields->setProperty("song",cue.song);
+    fields->setProperty("section",cue.section);
+    fields->setProperty("notes",cue.notes.joinIntoString("\n").substring(0,16000));
+    fields->setProperty("next",cue.nextSong);
+    fields->setProperty("tempo",rack.getEngine().getTransport().getTempo());
+    fields->setProperty("previousAvailable",cue.current>0);
+    fields->setProperty("nextAvailable",cue.current+1<cue.songs);
+    const auto& arrangement=playingArrangement();
+    if (arrangementPlaying && juce::isPositiveAndBelow(arrangementCurrentIndex,arrangement.items.size()))
+        fields->setProperty("chart",arrangement.items.getReference(arrangementCurrentIndex).chart.substring(0,32000));
+    juce::Array<juce::var> macros;
+    for (const auto& m : performance.macros)
+    {
+        juce::var row(new juce::DynamicObject());
+        row.getDynamicObject()->setProperty("id",m.macroId);
+        row.getDynamicObject()->setProperty("name",m.name);
+        row.getDynamicObject()->setProperty("value",m.value);
+        macros.add(row);
+    }
+    fields->setProperty("macros",macros);
+    tablet.publish(juce::JSON::toString(state,true));
 }
 
 void InstrumentHostService::pollHardwareDiscovery()
@@ -22389,6 +22451,8 @@ void InstrumentHostService::tickPractice (double now)
 void InstrumentHostService::drainParameterEvents()
 {
     tickHardwareWrites();
+    tickTablet();
+    rack.collectSongTail();
     pollHardwareDiscovery();
     pollHardwareRead();
     publishLayerNote();
@@ -23860,6 +23924,7 @@ juce::var InstrumentHostService::buildStatePayload()
             discovered.add(row);
         }
     root->setProperty("discoveredHardware",discovered);
+    root->setProperty("tabletRemoteUrl",tablet.url());
     root->setProperty ("scanning", scanBusy.load());
     juce::Array<juce::var> dockedEditors;
     for (const auto& targetId : editorTargetIds)

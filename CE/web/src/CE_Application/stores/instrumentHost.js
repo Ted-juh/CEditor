@@ -4988,6 +4988,7 @@ export function normalizeHostState(payload) {
       numClasses: Number(m?.numClasses ?? 0),
       numInstruments: Number(m?.numInstruments ?? 0),
     })),
+    tabletRemoteUrl: String(p.tabletRemoteUrl || ""),
     discoveredHardware: Array.isArray(p.discoveredHardware) ? p.discoveredHardware : [],
     noticedModules: (Array.isArray(p.noticedModules) ? p.noticedModules : []).map(String),
     scanPaths: (Array.isArray(p.scanPaths) ? p.scanPaths : []).map(String),
@@ -10692,6 +10693,7 @@ export const clearHardware = (partId) => send({ cmd: 'clearHardware', partId });
 export const importHardwarePanel = partId => send({cmd:"importHardwarePanel",partId});
 export const hardwareOffer = (output,action) => send({cmd:"hardwareOffer",output,action});
 export const movePartLayerGroup = (partId,layerGroupId) => send({cmd:'movePartLayerGroup',partId,layerGroupId});
+export const setTabletRemote = enabled => send({cmd:"setTabletRemote",enabled});
 export const readHardwareControls = (partId,input,dump) => send({cmd:"readHardwareControls",partId,input,dump});
 export const importPanelProfile = partId => send({cmd:"importPanelProfile",partId});
 export const openHardwarePanel = partId => send({cmd:"openHardwarePanel",partId});

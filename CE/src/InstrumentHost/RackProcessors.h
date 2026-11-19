@@ -431,6 +431,16 @@ public:
     {
     }
 
+    void freezeLayerGain() noexcept
+    {
+        if (layerRouter)
+        {
+            const auto gain=layerRouter->gainForPart(partIndex);
+            targetLeft.store(targetLeft.load()*gain);
+            targetRight.store(targetRight.load()*gain);
+            layerRouter=nullptr;
+        }
+    }
     /** Any thread. `audible` folds enabled/mute/solo into one decision the host already made;
         the linear pan law keeps the centre at unity so volume alone predicts the level. */
     void setVolumePan (float volume, float pan, bool audible) noexcept

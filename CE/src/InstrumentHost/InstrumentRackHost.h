@@ -479,7 +479,8 @@ public:
     /** Replaces the whole rack with `performance`: structure and settings become live
         immediately; instruments do not exist yet. Returns the parts that reference a plug-in
         class, for the caller to instantiate and commit through the normal transaction. */
-    juce::Array<UnresolvedPart> loadModel (Performance performance);
+    juce::Array<UnresolvedPart> loadModel (Performance performance, bool keepSongTail = false);
+    void collectSongTail();
 
     // -- panic --------------------------------------------------------------------------
     void panicPart (const juce::String& partId);
@@ -551,6 +552,12 @@ private:
     std::map<juce::String, LiveEffect> liveEffects;   // keyed by effectId, every chain kind
     std::map<juce::String, juce::AudioProcessorGraph::Node::Ptr> returnLevelNodes;   // per returnId
     std::map<juce::String, juce::AudioProcessorGraph::Node::Ptr> busLevelNodes;   // per busId — a group bus's fader
+    void retireSong();
+    void clearSongTail();
+    std::set<juce::uint32> tailNodes;
+    std::vector<juce::AudioProcessorGraph::Connection> tailWires;
+    std::vector<juce::AudioProcessorGraph::Node::Ptr> tailMeters;
+    double tailStarted = 0, tailLastSignal = 0, tailMinimumMs = 0;
     juce::AudioProcessorGraph graph;
     juce::AudioProcessorGraph::Node::Ptr midiInNode, audioInNode, audioOutNode, engineNode;
     juce::AudioProcessorGraph::Node::Ptr masterGainNode;   // the Performance fader (Stage 7)
