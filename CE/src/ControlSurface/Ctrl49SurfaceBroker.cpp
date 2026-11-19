@@ -2630,7 +2630,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         for (int i = 0; i < juce::jmin (8, slots.size()); ++i)
         {
             const auto& s = slots.getReference (i);
-            views[(std::size_t) i] = { s.displayName.toStdString(),
+            views[(std::size_t) i] = { s.shortLabel.toStdString(),
                                        (int) std::lround (s.position * 127.0f),
                                        s.assigned, s.resolved, s.valueText.toStdString() };
         }

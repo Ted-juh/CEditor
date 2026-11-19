@@ -228,7 +228,7 @@ namespace
     {
         static const juce::StringArray editorOnly {
             "hardwareOffer", "readHardwareControls", "importHardwarePanel", "importPanelProfile", "setCommandSequence", "testCommandSequence", "captureCommandSequence",
-            "createTouchedPage", "getTouchedPageCandidates", "addControlPage", "removeControlPage", "renameControlPage", "generateControlPages",
+            "swapSurfaceAssignments", "copyControlPage", "previewControlPageCopy", "createTouchedPage", "getTouchedPageCandidates", "addControlPage", "removeControlPage", "renameControlPage", "generateControlPages",
             "setControlPagePreset", "assignControlSlot", "assignSurfaceControl", "clearControlSlot",
             "learnControlSlotParameter", "quickLearnParameter", "setFaderLayers", "setPadLayers",
             "setUserSurface", "clearUserSurface", "learnUserSurface", "finishUserSurfaceLearn",
@@ -262,7 +262,7 @@ namespace
     {
         static const juce::StringArray edits {
             "addPart", "addLiveInput", "configureLiveInput", "setInputChannelStrip", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
-            "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "createTouchedPage", "addControlPage", "removeControlPage",
+            "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "swapSurfaceAssignments", "copyControlPage", "createTouchedPage", "addControlPage", "removeControlPage",
             "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
             "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
             "movePartLayerGroup", "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
@@ -2898,6 +2898,31 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         touchedPageCommand(cmd,payload);
         return;
     }
+    if (cmd == "swapSurfaceAssignments")
+    {
+        auto& model=const_cast<Performance&>(rack.getPerformance());
+        const auto pageId=payload["pageId"].toString(), source=payload["source"].toString();
+        auto* page=model.findPage(pageId);
+        auto* first=page?page->findSlot(source):nullptr;
+        if (!first || (first->binding.isEmpty() && first->commandSteps.size()==0)) return;
+        const auto kind=payload["kind"].toString();
+        const auto index=(int)payload["index"], layer=(int)payload["layer"];
+        auto* second=page->findSurfaceSlot(kind,index,layer);
+        if ((first->commandSteps.size() && kind!="pad") || (second && second->commandSteps.size() && first->kind!="pad"))
+        {emitError("A command sequence needs a pad.");return;}
+        auto dest=rack.ensureSurfaceSlot(pageId,kind,index,layer);
+        if (dest.isEmpty() || dest==source) return;
+        first=page->findSlot(source);second=page->findSlot(dest);
+        std::swap(first->binding,second->binding);
+        std::swap(first->commandSteps,second->commandSteps);
+        std::swap(first->latched,second->latched);
+        if(first->kind=="pad" && second->kind=="pad") std::swap(first->colour,second->colour);
+        midiPickups.erase({pageId,source});
+        midiPickups.erase({pageId,dest});
+        savePerformance();emitState();return;
+    }
+    if (cmd == "previewControlPageCopy") { reviewPageCopy(payload);return; }
+    if (cmd == "copyControlPage") { finishPageCopy(payload);return; }
     if (cmd == "addControlPage")
     {
         const auto name = payload.getProperty ("name", {}).toString().trim();
@@ -9834,6 +9859,7 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
     rangeCapture = {};
     pageTouches.clear();
     swapReviews.clear();
+    pageCopyReview=juce::var();
     pendingSongRigs.clear();
     practiceSession.stop();
     practiceListening = false;
@@ -12993,6 +13019,107 @@ std::vector<InstrumentHostService::SwapTarget> InstrumentHostService::swapTarget
     for (const auto& pin : parameterFavourites[oldClass])
         if (!isVirtualParameterId(pin)) result.push_back({key("pin",oldClass,pin),"Pinned parameter",pin});
     return result;
+}
+
+void InstrumentHostService::reviewPageCopy (const juce::var& payload)
+{
+    const auto source=payload["source"].toString(), dest=payload["destination"].toString();
+    const auto* page=rack.getPerformance().findPage(payload["pageId"].toString());
+    if (!page || source==dest || !rack.getPerformance().findPart(source) || !rack.getPerformance().findPart(dest))
+    {emitError("Choose a page and two different rack parts.");return;}
+    const auto inventory=[&](const juce::String& part)->const ParameterInventory*
+    {
+        if(auto* profile=pageProfile(part)) return &profile->inventory;
+        const auto found=partParameters.find(part);
+        return found==partParameters.end()?nullptr:&found->second.inventory;
+    };
+    const auto* to=inventory(dest);
+    const auto* from=inventory(source);
+    if(!to) {emitError("The destination needs a loaded instrument or a device profile.");return;}
+    juce::Array<juce::var> choices,rows;
+    const auto label=[](const ParameterDescriptor& p)
+    {return (p.group.isEmpty()?juce::String():p.group+" / ")+p.name+" ["+p.definitionId+"]";};
+    for(const auto& p:to->descriptors)
+    {
+        juce::var option(new juce::DynamicObject());
+        option.getDynamicObject()->setProperty("id",p.definitionId);
+        option.getDynamicObject()->setProperty("name",label(p));
+        choices.add(option);
+    }
+    for(const auto& slot:page->slots)
+    {
+        const auto& binding=slot.binding;
+        if(binding.partId!=source || binding.isEmpty()) continue;
+        if(isVirtualParameterId(binding.parameterId) && !binding.parameterId.startsWith("@device:")) continue;
+        const auto* original=from?from->find(binding.parameterId):nullptr;
+        SwapMatch match;
+        if(original)
+        {
+            if(targetClassCeId(source)==targetClassCeId(dest) && to->find(original->definitionId))
+            {match.definitionId=original->definitionId;match.kind=SwapMatchKind::exact;}
+            else match=suggestSwapParameter(*original,*to);
+        }
+        juce::var row(new juce::DynamicObject());
+        auto* fields=row.getDynamicObject();
+        fields->setProperty("key",slot.slotId);
+        fields->setProperty("location",slot.kind+" "+juce::String(slot.index+1)+(slot.layer?" · layer "+juce::String(slot.layer+1):juce::String()));
+        fields->setProperty("oldId",binding.parameterId);
+        fields->setProperty("oldName",original?label(*original):binding.parameterId);
+        fields->setProperty("suggested",match.definitionId);
+        fields->setProperty("quality",match.kind==SwapMatchKind::exact?"Same name":match.kind==SwapMatchKind::alias?"Known alias":match.kind==SwapMatchKind::guess?"Check guess":"No unique match");
+        fields->setProperty("checked",match.kind==SwapMatchKind::exact || match.kind==SwapMatchKind::alias);
+        rows.add(row);
+    }
+    pageCopyReview=juce::var(new juce::DynamicObject());
+    auto* fields=pageCopyReview.getDynamicObject();
+    fields->setProperty("pageId",page->pageId);
+    fields->setProperty("source",source);
+    fields->setProperty("destination",dest);
+    fields->setProperty("toClass",targetClassCeId(dest));
+    fields->setProperty("fromClass",targetClassCeId(source));
+    fields->setProperty("token",juce::Uuid().toString());
+    fields->setProperty("from",page->name);
+    fields->setProperty("to",targetDisplayName(dest));
+    fields->setProperty("rows",rows);
+    fields->setProperty("choices",choices);
+    emitState();
+}
+
+void InstrumentHostService::finishPageCopy(const juce::var& payload)
+{
+    if (!pageCopyReview.isObject() || payload["token"]!=pageCopyReview["token"]) return;
+    if((bool)payload["cancel"]) {pageCopyReview=juce::var();emitState();return;}
+    auto& model=const_cast<Performance&>(rack.getPerformance());
+    const auto source=pageCopyReview["source"].toString(), dest=pageCopyReview["destination"].toString();
+    const auto* original=model.findPage(pageCopyReview["pageId"].toString());
+    if(!original || !model.findPart(source) || !model.findPart(dest)
+       || targetClassCeId(dest)!=pageCopyReview["toClass"].toString() || targetClassCeId(source)!=pageCopyReview["fromClass"].toString())
+    {pageCopyReview=juce::var();emitError("A part or page changed. Review the copy again.");emitState();return;}
+    auto copy=*original;
+    for(auto& slot:copy.slots)
+    {
+        slot.commandSteps=slot.commandSteps.clone();
+        auto& binding=slot.binding;
+        if(binding.partId!=source || binding.isEmpty()) continue;
+        if(isVirtualParameterId(binding.parameterId) && !binding.parameterId.startsWith("@device:"))
+        {binding.partId=dest;continue;}
+        juce::String replacement;
+        if (const auto* selected=payload["choices"].getArray())
+            for(const auto& row:*selected)
+                if(row["key"].toString()==slot.slotId && row["oldId"].toString()==binding.parameterId)
+                    replacement=row["id"].toString();
+        if(replacement.isEmpty() || !std::any_of(pageCopyReview["choices"].getArray()->begin(),
+                   pageCopyReview["choices"].getArray()->end(),[&](const auto& c){return c["id"].toString()==replacement;}))
+        {binding={};slot.latched=false;continue;}
+        binding.partId=dest; binding.pluginCeId=targetClassCeId(dest); binding.parameterId=replacement;
+        slot.latched=false;
+    }
+    copy.name=targetDisplayName(dest)+" · "+original->name;
+    copy.fromTouches=false; copy.generated=false; copy.generatedForPartId.clear();copy.presetName.clear();copy.presetRecordId.clear();
+    copy.pageId=juce::Uuid().toDashedString();
+    requestedSurfacePageId=copy.pageId;
+    rack.adoptControlPage(std::move(copy));
+    pageCopyReview=juce::var();savePerformance();emitState();
 }
 
 void InstrumentHostService::offerSwap(const juce::String& partId,const juce::String& oldClass,
@@ -18389,6 +18516,10 @@ juce::Array<InstrumentHostService::SurfaceSlot> InstrumentHostService::surfaceSl
         return out;
 
     auto* self = const_cast<InstrumentHostService*> (this);
+    juce::StringArray usedLabels;
+    for (const auto& slot : page->slots)
+        if (slot.kind=="encoder" && slot.binding.label.isNotEmpty())
+            usedLabels.add(slot.binding.label.substring(0,8));
     for (const auto& slot : page->slots)
     {
         const auto& b = slot.binding;
@@ -18398,6 +18529,25 @@ juce::Array<InstrumentHostService::SurfaceSlot> InstrumentHostService::surfaceSl
         view.resolved = bindingResolves (b);
         view.displayName = view.assigned ? slotDisplayName (b, view.resolved) : juce::String();
 
+        view.shortLabel=view.displayName.substring(0,8);
+        if (slot.kind=="encoder" && view.assigned && b.label.isEmpty())
+        {
+            auto name=view.displayName.trim();
+            if(const auto it=partParameters.find(b.partId); it!=partParameters.end())
+                if(const auto* d=it->second.inventory.find(b.parameterId);d && d->group.isNotEmpty()
+                   && name.startsWithIgnoreCase(d->group+" "))
+                    name=name.substring(d->group.length()+1);
+            for(const auto& [word,shorter]:{std::pair{"Envelope","ENV"}, {"Amount","AMT"},
+                                             {"Resonance","RESO"},{"Frequency","FREQ"}})
+                name=name.replace(word,shorter,true);
+            view.shortLabel=name.substring(0,8);
+            for(int n=2; usedLabels.contains(view.shortLabel,true); ++n)
+            {
+                const juce::String suffix(n);
+                view.shortLabel=name.substring(0,8-suffix.length())+suffix;
+            }
+            usedLabels.add(view.shortLabel);
+        }
         if (view.resolved)
         {
             if (isVirtualParameterId (b.parameterId))
@@ -19728,6 +19878,7 @@ void InstrumentHostService::touchedPageCommand(const juce::String& command,const
         return;
     }
     auto page = ControlPage::create(name);
+    page.fromTouches=true;
     std::set<ParameterAddress> used;
     for (int i=0;i<selected.size();++i)
     {
@@ -23407,6 +23558,7 @@ juce::var InstrumentHostService::buildStatePayload()
             s->setProperty ("partId",      b.partId);
             s->setProperty ("parameterId", b.parameterId);
             s->setProperty ("label",       b.label);
+            if(slotIndex < liveSlots.size()) s->setProperty("shortLabel",liveSlots.getReference(slotIndex).shortLabel);
             s->setProperty ("displayName", b.isEmpty() ? juce::String() : displayName);
             s->setProperty ("partName",    targetDisplayName (b.partId));
             s->setProperty ("rangeMin",    b.rangeMin);
@@ -23451,6 +23603,14 @@ juce::var InstrumentHostService::buildStatePayload()
         pg->setProperty ("pageId", page.pageId);
         pg->setProperty ("name",   page.name);
         pg->setProperty ("generated", page.generated);
+        pg->setProperty ("fromTouches", page.fromTouches);
+        pg->setProperty ("generatedForPartId",page.generatedForPartId);
+        juce::StringArray uses;
+        for(const auto& song:performance.setlist.items)
+            if(song.pageId==page.pageId) uses.add("Song · "+song.name);
+        for(const auto& scene:performance.scenes)
+            if(scene.pageId==page.pageId) uses.add("Scene · "+scene.name);
+        pg->setProperty("usedBy",juce::var(uses));
         pg->setProperty ("envelopeLayout", page.envelopeLayout);
         pg->setProperty ("presetRecordId", page.presetRecordId);
         pg->setProperty ("presetName", page.presetName);
@@ -23874,6 +24034,7 @@ juce::var InstrumentHostService::buildStatePayload()
         if (rangeCapture.bottom) capture->setProperty("bottom",*rangeCapture.bottom);
         root->setProperty("rangeCapture",juce::var(capture));
     }
+    root->setProperty("pageCopyReview",pageCopyReview);
     if (!swapReviews.empty()) root->setProperty("swapReview",swapReviews.begin()->second.view);
     root->setProperty("macroLearning",macroLearning);
     juce::Array<juce::var> learned;

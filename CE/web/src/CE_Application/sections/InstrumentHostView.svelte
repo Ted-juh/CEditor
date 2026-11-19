@@ -966,6 +966,9 @@
       <button type="button" onclick={dismissPluginNotice}>Not now</button>
     </aside>
   {/if}
+  {#if $hostState.pageCopyReview && !$hostState.stageLocked}
+    {#key $hostState.pageCopyReview.token}<PluginSwapReview review={$hostState.pageCopyReview} copying />{/key}
+  {/if}
   {#if $hostState.swapReview && !$hostState.stageLocked}
     {#key $hostState.swapReview.token}
       <PluginSwapReview review={$hostState.swapReview} />

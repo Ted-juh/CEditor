@@ -794,6 +794,7 @@ juce::var Performance::toVar() const
         pg->setProperty ("name",   page.name);
         pg->setProperty ("surfaceNameVersion", 1);
         pg->setProperty ("generated", page.generated);
+        pg->setProperty ("fromTouches",page.fromTouches);
         pg->setProperty ("generatedForPartId", page.generatedForPartId);
         if (page.envelopeLayout) pg->setProperty ("envelopeLayout", true);
         if (page.presetRecordId.isNotEmpty())
@@ -1839,6 +1840,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             if (! page.generated && ! pg.hasProperty ("surfaceNameVersion")
                 && ((seenPageIds.size() == 1 && page.name == "Surface") || page.name == "Page " + number))
                 page.name = "Surface - " + number;
+            page.fromTouches=(bool)pg.getProperty("fromTouches",false);
             page.generatedForPartId = pg.getProperty ("generatedForPartId", {}).toString();
             page.envelopeLayout = (bool) pg.getProperty ("envelopeLayout", false);
             page.presetRecordId = pg.getProperty ("presetRecordId", {}).toString();

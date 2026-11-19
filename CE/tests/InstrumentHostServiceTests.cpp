@@ -8373,6 +8373,31 @@ void seedTwoSynthCatalog (const juce::File& dataDir)
 // assignment captures the class the author bound against, a part that later loads a different
 // class shows unresolved and refuses writes even when the new class has a parameter with the
 // SAME id, and loading the original class back reconnects automatically.
+void testCopyControllerPage()
+{
+    auto dir=freshDataDir("copy-surface-to-part");
+    seedTwoSynthCatalog(dir);
+    Harness h(dir);
+    h.cmd("getState");h.cmd("addPart");h.cmd("addPart");
+    const auto a=h.partIdAt(0),b=h.partIdAt(1);
+    for(auto id:{a,b}) h.cmd("loadInstrument",{{"partId",id},{"ceId","VST3-good-synth"}});
+    h.cmd("addControlPage",{{"name","Original"}});
+    const auto& rack=h.service->getRackHost().getPerformance();
+    const auto page=rack.pages.getFirst().pageId;
+    h.cmd("assignControlSlot",{{"pageId",page},{"slotId","s1"},{"partId",a},{"parameterId","cutoff"}});
+    h.cmd("swapSurfaceAssignments",{{"pageId",page},{"source","s1"},{"kind","encoder"},{"index",1},{"layer",0}});
+    check(rack.findPage(page)->findSlot("s1")->binding.isEmpty() && rack.findPage(page)->findSlot("s2")->binding.parameterId=="cutoff",
+          "swapping or moving two surface controls keeps their physical indices");
+    h.cmd("previewControlPageCopy",{{"pageId",page},{"source",a},{"destination",b}});
+    auto review=h.emits.lastState()->getProperty("pageCopyReview",{});
+    check(review["rows"].size()==1 && (bool)review["rows"][0]["checked"],"a copy between two instances of the same synth proposes its stable cutoff ID");
+    auto row=review["rows"][0].clone();row.getDynamicObject()->setProperty("id","cutoff");
+    h.cmd("copyControlPage",{{"token",review["token"]},{"choices",juce::Array<juce::var>{row}}});
+    check(rack.pages.size()==2 && rack.pages.getLast().pageId!=page
+          && rack.pages.getLast().findSlot("s2")->binding.partId==b && rack.findPage(page)->findSlot("s2")->binding.partId==a,
+          "the copy drives the second synth while the original page still drives the first");
+}
+
 void testControlPages()
 {
     std::cout << "\ncontrol pages and bindings" << std::endl;
@@ -18486,6 +18511,7 @@ int main (int argc, char* argv[])
     if (std::getenv ("HOSTAGE_TEST_BACKING")) { testMidiBackingRoutes(); testSongBackingFiles(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_GIG")) { testShows(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_PAGE_COPY")) {testCopyControllerPage();return failures ? 1 : 0;}
     if (std::getenv ("HOSTAGE_TEST_HARDWARE_PANEL")) { testHardwarePanelWindow(); testHardwareReadback(); testDiscoveredHardware(); testTabletRemote(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_SEQUENCE")) { testCommandSequences(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_FEEDBACK")) { testFeedbackFinder(); return failures ? 1 : 0; }
@@ -18554,6 +18580,7 @@ int main (int argc, char* argv[])
     testWrapperContext();
     testParameterModel();
     testControlPages();
+    testCopyControllerPage();
     testAutoPagesAndSurfaceRuntime();
     testEffectsAndMacros();
     testModulationMatrix();

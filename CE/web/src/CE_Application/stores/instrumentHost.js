@@ -675,7 +675,7 @@ export function mockSurfaceScreen(state, cursor, library) {
   if (pageIndex < pages.length) {
     const page = pages[pageIndex];
     const slots = (page.slots ?? []).slice(0, 8).map((slot) => ({
-      label: slot.displayName,
+      label: slot.shortLabel || slot.displayName,
       position: Math.round((cursor.turned[`${page.pageId}/${slot.slotId}`] ?? slot.value ?? 0) * 127),
       assigned: slot.assigned, resolved: slot.resolved, valueText: slot.valueText ?? '',
     }));
@@ -4988,6 +4988,7 @@ export function normalizeHostState(payload) {
       numClasses: Number(m?.numClasses ?? 0),
       numInstruments: Number(m?.numInstruments ?? 0),
     })),
+    pageCopyReview: p.pageCopyReview || null,
     tabletRemoteUrl: String(p.tabletRemoteUrl || ""),
     discoveredHardware: Array.isArray(p.discoveredHardware) ? p.discoveredHardware : [],
     noticedModules: (Array.isArray(p.noticedModules) ? p.noticedModules : []).map(String),
@@ -5308,6 +5309,8 @@ export function normalizeHostState(payload) {
         pageId: String(page?.pageId ?? ''),
         name: String(page?.name ?? ''),
         generated: page?.generated === true,
+        fromTouches: !!page?.fromTouches, generatedForPartId: String(page?.generatedForPartId || ""),
+        usedBy: Array.isArray(page?.usedBy)?page.usedBy:[],
         envelopeLayout: page?.envelopeLayout === true,
         generatedForPartId: String(page?.generatedForPartId ?? ''),
         // A page made for one preset: loading it shows this page (see setControlPagePreset).
@@ -5328,6 +5331,7 @@ export function normalizeHostState(payload) {
           parameterId: String(slot?.parameterId ?? ''),
           label: String(slot?.label ?? ''),
           displayName: String(slot?.displayName ?? ''),
+          shortLabel: String(slot?.shortLabel ?? slot?.displayName ?? '').slice(0,8),
           partName: String(slot?.partName ?? ''),
           rangeMin: Number(slot?.rangeMin ?? 0),
           rangeMax: Number(slot?.rangeMax ?? 1),
@@ -10693,6 +10697,9 @@ export const clearHardware = (partId) => send({ cmd: 'clearHardware', partId });
 export const importHardwarePanel = partId => send({cmd:"importHardwarePanel",partId});
 export const hardwareOffer = (output,action) => send({cmd:"hardwareOffer",output,action});
 export const movePartLayerGroup = (partId,layerGroupId) => send({cmd:'movePartLayerGroup',partId,layerGroupId});
+export const swapSurfaceAssignments=(pageId,source,kind,index,layer)=>send({cmd:"swapSurfaceAssignments",pageId,source,kind,index,layer});
+export const previewPageCopy=(pageId,source,destination)=>send({cmd:"previewControlPageCopy",pageId,source,destination});
+export const finishPageCopy=(token,choices,cancel)=>send({cmd:"copyControlPage",token,choices,cancel});
 export const setTabletRemote = enabled => send({cmd:"setTabletRemote",enabled});
 export const readHardwareControls = (partId,input,dump) => send({cmd:"readHardwareControls",partId,input,dump});
 export const importPanelProfile = partId => send({cmd:"importPanelProfile",partId});

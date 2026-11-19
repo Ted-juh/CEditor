@@ -46,6 +46,10 @@
       <td><button aria-label={'Move '+row.name+' up'} disabled={!i} onclick={()=>move(row.id,list[i-1]?.id)}>↑</button>
       <button aria-label={'Move '+row.name+' down'} disabled={i===list.length-1} onclick={()=>move(row.id,list[i+1]?.id)}>↓</button></td>
       <td>{#if group===0}<input aria-label={'Rename '+row.name} value={row.name} onchange={e=>{const n=e.currentTarget.value.trim();if(n) renameControlPage(row.id,n);}} />
+        {#each $hostState.rack.pages.filter(p=>p.pageId===row.id) as page}
+          <small>{page.presetRecordId?'Preset · '+page.presetName:page.fromTouches?'From touched controls':page.generated?'Auto · '+($hostState.rack.parts.find(p=>p.partId===page.generatedForPartId)?.pluginName||'Instrument'):'Yours'}</small>
+          {#each page.usedBy as use}<small>{use}</small>{/each}
+        {/each}
         {#if $hostState.rack.pages.some(p=>p.pageId===row.id && p.envelopeLayout)}
           {#if pendingRemoval===row.id}
             <button type="button" onclick={()=>{pendingRemoval='';removeControlPage(row.id);}}>Remove {row.name}?</button>

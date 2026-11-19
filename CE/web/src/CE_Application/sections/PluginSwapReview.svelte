@@ -1,8 +1,8 @@
 <script>
   import { flushSync, untrack } from 'svelte';
-  import { finishPluginSwap, hostState } from '../stores/instrumentHost.js';
+  import { finishPageCopy, finishPluginSwap, hostState } from '../stores/instrumentHost.js';
   import { hostTargetContext } from '../utils/hostTargetContext.js';
-  let { review } = $props();
+  let { review, copying=false } = $props();
   let rows = $state(untrack(()=>review.rows.map(r=>({...r,id:r.suggested}))));
   let editing = $state('');
   let labels = $derived(new Map(review.choices.map(c=>[c.id,c.name])));
@@ -10,11 +10,12 @@
   let context = $derived(hostTargetContext($hostState.rack,review.partId));
   function finish(dismiss) {
     const choices = rows.filter(r=>r.checked && r.id).map(({key,oldId,id})=>({key,oldId,id}));
+    if(copying){finishPageCopy(review.token,choices,dismiss);return;}
     finishPluginSwap(review.partId,review.token,choices,dismiss);
   }
 </script>
 <section class="review" aria-label="Review plug-in mappings">
-  <strong>{context?.ownerLabel} · Keep mappings from {review.from}</strong>
+  <strong>{copying ? `Copy ${review.from} to ${review.to}` : `${context?.ownerLabel} · Keep mappings from ${review.from}`}</strong>
   <div class="scroll">
     <table>
       <thead><tr><th>Keep</th><th>Mapping</th><th>Previously</th><th>{review.to}</th><th>Match</th></tr></thead>
@@ -36,8 +37,8 @@
       </tbody>
     </table>
   </div>
-  <button type="button" onclick={()=>finish(false)}>Keep these</button>
-  <button type="button" onclick={()=>finish(true)}>Leave all unresolved</button>
+  <button type="button" onclick={()=>finish(false)}>{copying?'Create page':'Keep these'}</button>
+  <button type="button" onclick={()=>finish(true)}>{copying?'Cancel':'Leave all unresolved'}</button>
 </section>
 <style>
   .review { background:var(--host-surface); border:1px solid var(--host-line); padding:8px; }

@@ -603,6 +603,7 @@ public:
     struct SurfaceSlot
     {
         juce::String slotId;
+        juce::String shortLabel;
         juce::String displayName;   // label override, else the parameter's live name, else the id
         juce::String valueText;     // the plug-in's own formatted value — never a second numeric guess
         float position = 0.0f;      // 0..1 slot position, the binding's range/inversion inverse-mapped
@@ -1586,6 +1587,9 @@ private:
     TabletRemote tablet;
     double nextTabletSnapshot = 0;
     void tickTablet();
+    juce::var pageCopyReview;
+    void reviewPageCopy (const juce::var&);
+    void finishPageCopy (const juce::var&);
     HardwareDiscovery discovery;
     std::map<juce::String,std::unique_ptr<juce::MidiInput>> discoveryInputs;
     double nextDiscoveryPoll = 0;

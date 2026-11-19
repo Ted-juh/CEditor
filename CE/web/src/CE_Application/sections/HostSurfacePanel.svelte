@@ -49,7 +49,7 @@
     setFaderLayers, setFaderActiveLayer,
     setControlSlotOptions, focusRackPart,
     setUserSurface, clearUserSurface, learnUserSurface, finishUserSurfaceLearn,
-    addControlPage, removeControlPage, renameControlPage, generateControlPages, ctrl49Screen, surfaceStatusText,
+    swapSurfaceAssignments, previewPageCopy, addControlPage, removeControlPage, renameControlPage, generateControlPages, ctrl49Screen, surfaceStatusText,
     showControlPage, setControlPagePreset,
   } from '../stores/instrumentHost.js';
 
@@ -142,6 +142,7 @@
 
   // Pages are built here, beside the drawing they fill, rather than only in the Rack view.
   let renaming = $state(false);
+  let copyOpen=$state(false),copySource=$state(""),copyDestination=$state("");
   let touchedOpen = $state(false);
   let pickNewestPage = $state(-1);       // the page count when + Page was pressed
   $effect(() => {
@@ -303,7 +304,9 @@
     // By control, not by slot: a fader or a pad has no slot until this very drop. And by
     // page if there is one — with none, the drop mints it, so the drawing works from the
     // first minute rather than after a trip to the pages list.
-    assignSurfaceControl(page?.pageId ?? '', control.kind, control.index,
+    if ($hostParamDrag.sourceSlot && $hostParamDrag.pageId===page?.pageId)
+      swapSurfaceAssignments(page.pageId,$hostParamDrag.sourceSlot,control.kind,control.index,layersOf(control).active);
+    else if(!$hostParamDrag.sourceSlot) assignSurfaceControl(page?.pageId ?? '', control.kind, control.index,
                          $hostParamDrag.partId, $hostParamDrag.parameterId);
     selectedControlId = control.controlId;
     clearArmed = false;
@@ -567,6 +570,9 @@
       {:else}
       <button type="button" data-testid="surface-page-add" title="Add an empty page of eight controls"
               onclick={() => { pickNewestPage = pages.length; addControlPage(); }}><Plus size={14} /> Page</button>
+      {#if page && $hostState.rack.parts.length>1}
+        <button type="button" aria-expanded={copyOpen} onclick={()=>{copyOpen=!copyOpen;copySource=focusedPart?.partId||'';copyDestination='';}}>Copy to another part…</button>
+      {/if}
       <button type="button" onclick={()=>touchedOpen=!touchedOpen} aria-expanded={touchedOpen}>Page from touched controls…</button>
       <button type="button" data-testid="surface-page-auto" disabled={!(focusedPart?.hasInstrument || focusedPart?.panelProfileName)}
               title={focusedPart?.hasInstrument || focusedPart?.panelProfileName
@@ -577,6 +583,20 @@
     </div>
   </div>
 
+  {#if copyOpen && page && !player}
+    <div class="surface-tools">
+      <label>Copy assignments from <select bind:value={copySource} onchange={()=>copyDestination=''}>
+        {#each $hostState.rack.parts as part,i}<option value={part.partId}>{i+1} · {part.pluginName || part.panelProfileName || 'Part'}</option>{/each}
+      </select></label>
+      <label>To part <select bind:value={copyDestination}>
+        <option value="">Choose part</option>
+        {#each $hostState.rack.parts as part,i}{#if part.partId!==copySource && (part.hasInstrument || part.panelProfileName)}
+          <option value={part.partId}>{i+1} · {part.pluginName || part.panelProfileName}</option>
+        {/if}{/each}
+      </select></label>
+      <button type="button" disabled={!copySource || !copyDestination} onclick={()=>{previewPageCopy(page.pageId,copySource,copyDestination);copyOpen=false;}}>Review mappings</button>
+    </div>
+  {/if}
   {#if touchedOpen && !player}
     <TouchedPage onclose={()=>touchedOpen=false} oncreating={()=>pickNewestPage=pages.length} />
   {/if}
@@ -718,7 +738,11 @@
       <div class="surface-plate" style={`--surface-aspect:${visibleAspect};aspect-ratio:${visibleAspect}`}>
         {#each layout.controls as control (control.controlId)}
           {@const slot = slotFor(control)}
-          <button type="button"
+          {@const canSwap=!player && !stageControls && (slot?.assigned || slot?.commandSteps?.length)}
+          {@const dragSlot={sourceSlot:slot?.slotId,pageId:page?.pageId,parameterId:'@swap',name:slot?.displayName||control.label}}
+          <button draggable={!!canSwap && !usePointerDrag}
+                  onpointerdown={e=>{if(canSwap)beginPointerDrag(e,dragSlot);}}
+                  ondragstart={e=>{if(canSwap)beginNativeDrag(e,dragSlot);}} ondragend={clearDragSource} type="button"
                   class={`ctl ${control.kind}`}
                   class:mapped={control.index >= 0}
                   class:assigned={slot?.assigned}
@@ -892,6 +916,7 @@
               </div>
             {/if}
             <div class="assignment-summary">
+              {#if selectedSlot?.assigned && selectedSlot.shortLabel && selectedSlot.shortLabel!==selectedSlot.displayName}<small>Keyboard label · {selectedSlot.shortLabel}</small>{/if}
               <strong>{selectedSlot?.assigned ? selectedSlot.displayName : 'No parameter assigned'}
                 <HostPickupIndicator direction={selectedSlot?.pickupDirection} /></strong>
               <span>{selectedSlot?.partName || (player ? 'Nothing on this control in this show' : selectedParameter

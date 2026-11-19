@@ -330,6 +330,7 @@ struct ControlPage
     // Generated pages (Stage 3's automatic first pass) are marked so regeneration can
     // replace them without ever touching a user-authored page — and marked with WHOSE
     // registry produced them, so regenerating one part leaves another part's pages alone.
+    bool fromTouches = false;
     bool generated = false;
     juce::String generatedForPartId;
     /** A page made for one preset: loading that preset (on any part) shows this page, and
