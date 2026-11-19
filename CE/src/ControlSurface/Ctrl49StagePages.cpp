@@ -311,6 +311,18 @@ int metersFirstPart (int parts, int first)
     return std::clamp (first, 0, std::max (0, parts - kMetersStrips));
 }
 
+Bytes buildFeedbackPayload (const std::string& name,int candidate,int notch)
+{
+    Bytes out;
+    for (const int hz : {candidate,notch})
+    {
+        out.push_back (byte(hz & 255));
+        out.push_back (byte(hz >> 8));
+    }
+    appendString (out,name,32,true);
+    return out;
+}
+
 Bytes buildChannelPayload (const ChannelView& view)
 {
     Bytes out {byte (view.enabled), byte (view.selected,0,7)};

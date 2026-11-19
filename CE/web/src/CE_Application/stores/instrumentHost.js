@@ -362,7 +362,7 @@ export function emptySurfaceScreen() {
 
 // A stage page is one call with one payload instead of a knob page's set_labels + set_values.
 // Only these two: the name is a function the page runs, so nothing else is let through.
-export const SURFACE_STAGE_CALLS = { channel:'set_channel', lineCheck:'set_linecheck', practice:'set_practice', graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
+export const SURFACE_STAGE_CALLS = { feedback:'set_feedback', channel:'set_channel', lineCheck:'set_linecheck', practice:'set_practice', graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
                                      changes: 'set_changes', meters: 'set_meters', live: 'set_live' };
 
 export function normalizeSurfaceScreen(payload) {
@@ -600,6 +600,12 @@ function mockStageScreen(kind, state, cursor, library) {
   }
   if (kind === 'meters') {
     // The faders are the mock rack's; the demo plays no audio, so every level is silence.
+    const daw=state.product?.daw;
+    if (cursor.finder && daw?.feedbackTarget===cursor.finder) {
+      const name=state.rack.returns.find(r=>r.returnId===cursor.finder)?.name ?? 'Main';
+      const label=Array.from(name.slice(0,32),c=>c.charCodeAt(0)<128?c.charCodeAt(0):63);
+      return {call:'set_feedback',payload:[daw.feedbackHz&255,daw.feedbackHz>>8,daw.feedbackNotchHz&255,daw.feedbackNotchHz>>8,label.length,...label]};
+    }
     const channel = state.rack.parts.find(p=>p.partId===cursor.deskChannel && p.liveInput);
     if (channel) return {call:'set_channel', payload:channelPayload(channel,cursor.channelEncoder ?? 0,
       state.product?.daw?.listenStrip === channel.partId)};
@@ -846,6 +852,21 @@ function mockSurfaceInput(data) {
   const stage = mockStagePages(state, get(mockSurfaceCursor).directKind);
   const pageCount = controlPages + 1 + stage.length;
   const cursor = get(mockSurfaceCursor);
+  if (stage[cursor.page-controlPages-1] === 'meters') {
+    const active=cursor.finder && state.product.daw.feedbackTarget===cursor.finder;
+    if (mockSurfaceShift && cc===33 && value===127 && !cursor.deskChannel) {
+      if (active) stopFeedbackFinder(cursor.finder);
+      else startFeedbackFinder(cursor.deskMix || '@master');
+      mockSurfaceCursor.set({...cursor,finder:active?'':cursor.deskMix || '@master'});
+      return;
+    }
+    if (active && cc>=1 && cc<=8) {
+      if (value && cc===1) applyFeedbackNotch(cursor.finder,state.product.daw.feedbackHz);
+      if (value && cc===2) clearFeedbackNotch(cursor.finder);
+      if (value && cc===8) stopFeedbackFinder(cursor.finder);
+      return;
+    }
+  }
   if (stage[cursor.page-controlPages-1] === 'meters' && !mockSurfaceShift) {
     const mixes = state.rack.returns.filter(r=>r.outputPair>0);
     const mixAt=mixes.findIndex(r=>r.returnId===cursor.deskMix);
@@ -2965,6 +2986,9 @@ export function normalizeProduct(payload) {
       offlineRender: daw.offlineRender === true,
       latencySamples: Number(daw.latencySamples ?? 0),
       tailSeconds: Number(daw.tailSeconds ?? 0),
+      feedbackTarget: String(daw.feedbackTarget ?? ''),
+      feedbackHz: Number(daw.feedbackHz ?? 0),
+      feedbackNotchHz: Number(daw.feedbackNotchHz ?? 0),
       talkbackMix: String(daw.talkbackMix ?? ''),
       listenStrip: String(daw.listenStrip ?? ''),
       outputRoutes: Array.isArray(daw.outputRoutes) ? daw.outputRoutes : [],
@@ -9406,6 +9430,26 @@ function send(payload) {
       hostAudioDevices.update(d=>({...d,talkbackInput:payload.channel}));
       return;
     }
+    if (['startFeedbackFinder','stopFeedbackFinder','applyFeedbackNotch','clearFeedbackNotch'].includes(payload?.cmd)) {
+      hostState.update(s => {
+        const daw = {...s.product.daw};
+        const {cmd,target,hz} = payload;
+        if (cmd === 'startFeedbackFinder') {
+          if (target !== '@master' && !s.rack.returns.some(r=>r.returnId===target && r.outputPair>0)) return s;
+          daw.feedbackTarget=target;
+          daw.feedbackHz=0;
+          daw.feedbackNotchHz=daw.feedbackNotches?.[target] ?? 0;
+        } else if (daw.feedbackTarget !== target) return s;
+        else if (cmd === 'stopFeedbackFinder') Object.assign(daw,{feedbackTarget:'',feedbackHz:0,feedbackNotchHz:0});
+        else {
+          if (cmd === 'applyFeedbackNotch' && (!hz || hz!==daw.feedbackHz)) return s;
+          daw.feedbackNotchHz = cmd === 'applyFeedbackNotch' ? hz : 0;
+          daw.feedbackNotches = {...daw.feedbackNotches,[target]:daw.feedbackNotchHz};
+        }
+        return {...s,product:{...s.product,daw}};
+      });
+      return;
+    }
     if (payload?.cmd === 'holdTalkback') {
       hostState.update(s=>{
         const daw=s.product.daw;
@@ -10510,6 +10554,10 @@ export const setPartDestination = (partId, busId) =>
   send({ cmd: 'setPartDestination', partId, busId });
 export const setSendLevel = (partId, returnId, level) =>
   send({ cmd: 'setSendLevel', partId, returnId, level });
+export const startFeedbackFinder = target => send({cmd:'startFeedbackFinder',target});
+export const stopFeedbackFinder = target => send({cmd:'stopFeedbackFinder',target});
+export const applyFeedbackNotch = (target,hz) => send({cmd:'applyFeedbackNotch',target,hz});
+export const clearFeedbackNotch = target => send({cmd:'clearFeedbackNotch',target});
 export const setMonitorPan = (partId,returnId,pan) => send({cmd:'setMonitorPan',partId,returnId,pan});
 export const setMonitorSend = (partId, returnId, level) =>
   send({ cmd: 'setSendLevel', partId, returnId, level, monitorMix: true });

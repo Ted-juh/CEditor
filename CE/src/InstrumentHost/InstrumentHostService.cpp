@@ -15,6 +15,7 @@
 #include "Performance/MicrotuningMidi.h"
 #include "HostShow.h"
 #include "ShowMedia.h"
+#include "FeedbackFinder.h"
 #include "HoSTageStageCommands.h"
 
 #include <algorithm>
@@ -269,7 +270,7 @@ namespace
             "addMseg", "setMseg", "removeMseg", "addRandomModulator", "setRandomModulator",
             "removeRandomModulator", "addBus", "removeBus", "renameBus", "setBusLevel",
             "setBusDestination", "setPartDestination", "addReturn", "removeReturn", "renameReturn",
-            "setReturnLevel", "setSendLevel", "setMonitorPan", "setExtraOut", "removeExtraOut", "setPartMidiSource",
+            "setReturnLevel", "setSendLevel", "setMonitorPan", "applyFeedbackNotch", "clearFeedbackNotch", "setExtraOut", "removeExtraOut", "setPartMidiSource",
             "addMidiSlot", "removeMidiSlot", "moveMidiSlot", "setMidiSlotBypassed", "setMidiSlotOptions",
             "setPartArp", "setPartMidiFx", "addPattern", "removePattern", "renamePattern",
             "setPatternOptions", "createPatternVariations", "addLane", "removeLane", "setLaneOptions",
@@ -1368,6 +1369,37 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "startFeedbackFinder")
+    {
+        const auto target=payload["target"].toString();
+        auto* tap=rack.feedbackTap(target);
+        if (!tap) { emitError ("Choose Main or an available monitor mix."); return; }
+        endFeedbackFinder();
+        if (!feedbackFinder) feedbackFinder=std::make_unique<FeedbackFinder>();
+        feedbackFinder->reset();
+        feedbackTarget=target;
+        feedbackRack=rack.getPerformance().performanceId;
+        tap->listen(true);
+        emitState();
+        return;
+    }
+    if (cmd == "stopFeedbackFinder")
+    {
+        if (payload["target"].toString()==feedbackTarget) endFeedbackFinder();
+        emitState();
+        return;
+    }
+    if (cmd == "applyFeedbackNotch" || cmd == "clearFeedbackNotch")
+    {
+        pollFeedbackFinder();
+        if (feedbackTarget.isEmpty() || feedbackTarget!=payload["target"].toString()
+            || (cmd=="applyFeedbackNotch" && (feedbackHz<=0 || feedbackHz!=(int)payload["hz"])))
+        { emitError ("The ringing frequency or mix changed. Check the current reading."); emitState(); return; }
+        if (rack.setFeedbackNotch(feedbackTarget,cmd=="applyFeedbackNotch" ? feedbackHz : 0))
+            schedulePerformanceSave();
+        emitState();
+        return;
+    }
     if (cmd == "setTalkbackInput")
     {
         const auto key = inputInterfaceKey();
@@ -10551,6 +10583,26 @@ void InstrumentHostService::applyInputConnections()
         if (part.inputConnection.isNotEmpty())
             rack.bindInputConnection (part.partId, part.inputConnection,
                 inputConnections.resolve (key, part.inputConnection, part.audioReturnStereo ? 2 : 1, available));
+}
+
+void InstrumentHostService::endFeedbackFinder()
+{
+    if (feedbackTarget.isNotEmpty()) rack.stopFeedbackCapture();
+    feedbackTarget.clear();
+    feedbackRack.clear();
+    feedbackHz=0;
+}
+
+bool InstrumentHostService::pollFeedbackFinder()
+{
+    if (feedbackTarget.isEmpty()) return false;
+    auto* tap=rack.feedbackTap(feedbackTarget);
+    if (!tap || !tap->isListening() || feedbackRack!=rack.getPerformance().performanceId)
+    { endFeedbackFinder(); return true; }
+    const int hz=feedbackFinder->poll(*tap,juce::Time::getMillisecondCounterHiRes());
+    if ((hz==0 && feedbackHz!=0) || (hz!=0 && std::abs(hz-feedbackHz)>juce::jmax(1,hz/200)))
+    { feedbackHz=hz; return true; }
+    return false;
 }
 
 int InstrumentHostService::selectedTalkInput() const
@@ -21568,6 +21620,7 @@ void InstrumentHostService::drainParameterEvents()
             emitState();
         }
     }
+    if (pollFeedbackFinder()) emitState();
     pollLineCheck();
     pollMidiPortLearn();
     pollInputLearn();
@@ -23840,6 +23893,9 @@ juce::var InstrumentHostService::productPayload() const
     daw->setProperty ("offlineRender",   offlineRender);
     daw->setProperty ("latencySamples",  reportedLatencySamples());
     daw->setProperty ("tailSeconds",     tailLengthSeconds());
+    daw->setProperty ("feedbackTarget",feedbackTarget);
+    daw->setProperty ("feedbackHz",feedbackHz);
+    daw->setProperty ("feedbackNotchHz",rack.feedbackNotch(feedbackTarget));
     daw->setProperty ("talkbackMix",rack.talkbackMix());
     daw->setProperty ("listenStrip", rack.listenedStrip());
     juce::Array<juce::var> outputLevels;

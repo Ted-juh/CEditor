@@ -5167,6 +5167,17 @@ void testCtrl49GraphicEQ()
            "MIX turns F1 and E1 into pre-fader send gain and pan for the selected monitor");
     check (near(desk.parts[0].volume,1) && near(desk.parts[0].pan,0) && near(desk.masterLevel,.66f)
            && near(desk.findReturn(monitor)->level,.8f), "MIX leaves PA gain, pan and master untouched");
+    h.service->prepareRuntime (48000,256,2);
+    keyboard.feed(0xb0,58,127); tick();
+    keyboard.feed(0xb0,33,127); tick();
+    keyboard.feed(0xb0,58,0); tick();
+    check (h.service->feedbackFinderTarget()==monitor,"Shift and dial opens the selected monitor feedback finder");
+    keyboard.feed(0xb0,7,100); tick();
+    keyboard.feed(0xb0,7,0); tick();
+    check (h.service->getRackHost().talkbackMix().isEmpty(),"finder never opens talkback");
+    keyboard.feed(0xb0,8,100); tick();
+    keyboard.feed(0xb0,8,0); tick();
+    check (h.service->feedbackFinderTarget().isEmpty(),"finder Back ends capture");
     keyboard.feed(0xb0,8,100); tick();
     keyboard.feed(0xb0,8,0); tick();
     h.cmd ("addLiveInput");
@@ -14454,6 +14465,62 @@ void testPractice()
         && (*event)["song"]["bars"].size()==4,"opening the same file under a new name recalls local song settings");
 }
 
+void testFeedbackFinder()
+{
+    Harness h (freshDataDir ("feedback-finder"));
+    h.cmd ("addLiveInput");
+    const auto id = h.firstPartId();
+    h.cmd ("configureLiveInput", {{"partId",id},{"channel",0},{"stereo",true}});
+    h.cmd ("setPartMixer", {{"partId",id},{"mute",false}});
+    h.cmd ("setOutputPairs", {{"pairs",2}});
+    h.service->prepareRuntime (48000.0, 256, 2);
+    h.cmd ("addReturn", {{"name","Wedge"}});
+    auto& rack = h.service->getRackHost();
+    const auto mix = rack.getPerformance().returns.getLast().returnId;
+    h.cmd ("setReturnOutput", {{"returnId",mix},{"pair",1}});
+    h.cmd ("setSendLevel", {{"partId",id},{"returnId",mix},{"level",1.0},{"monitorMix",true}});
+    h.cmd ("startFeedbackFinder", {{"target",mix}});
+    int sample = 0;
+    auto render = [&] (int blocks, float amplitude)
+    {
+        juce::AudioBuffer<float> io (4,256);
+        juce::MidiBuffer midi;
+        while (blocks-- > 0)
+        {
+            io.clear();
+            for (int i=0;i<256;++i,++sample)
+            {
+                const float tone = amplitude * std::sin (sample * juce::MathConstants<double>::twoPi * 997 / 48000);
+                io.setSample (0,i,tone);
+                io.setSample (1,i,-tone);
+            }
+            h.service->getGraph().processBlock (io,midi);
+            if (sample % 4096 == 0) h.service->drainParameterEvents();
+        }
+        return std::pair {io.getMagnitude (0,0,256),io.getMagnitude (2,0,256)};
+    };
+    auto candidate = [&] { return (int)(*h.emits.lastState())["product"]["daw"]["feedbackHz"]; };
+    render (32,0.1f);
+    check (candidate()==0, "a short tone does not qualify as sustained feedback");
+    const auto before=render (80,0.1f);
+    const int hz=candidate();
+    check (std::abs(hz-997)<=2 && rack.feedbackNotch(mix)==0, "finds a sustained stereo ring without changing the mix");
+    h.cmd ("applyFeedbackNotch", {{"target","@master"},{"hz",hz}});
+    h.cmd ("applyFeedbackNotch", {{"target",mix},{"hz",hz+5}});
+    check (rack.feedbackNotch("@master")==0 && rack.feedbackNotch(mix)==0, "rejects stale mix and frequency");
+    h.cmd ("applyFeedbackNotch", {{"target",mix},{"hz",hz}});
+    const auto after=render (32,0.1f);
+    check (before.second>0.01f && after.second/before.second>0.22f && after.second/before.second<0.29f
+           && std::abs(after.first-before.first)<0.002f, "notch attenuates only the chosen monitor by 12 dB, main " + juce::String(before.first) + " to " + juce::String(after.first) + ", monitor " + juce::String(before.second) + " to " + juce::String(after.second));
+    h.cmd ("clearFeedbackNotch", {{"target",mix}});
+    check (std::abs(render (32,0.1f).second-before.second)<0.002f, "removing notch restores the monitor");
+    render (32,0);
+    check (candidate()==0,"silence clears the suggestion");
+    h.cmd ("setReturnOutput", {{"returnId",mix},{"pair",0}});
+    h.service->drainParameterEvents();
+    check ((*h.emits.lastState())["product"]["daw"]["feedbackTarget"].toString().isEmpty(), "rerouting ends capture");
+}
+
 void testLiveInputPart()
 {
     for (int delay : { 7, 64, 1733 })
@@ -18154,6 +18221,7 @@ int main (int argc, char* argv[])
     if (std::getenv ("HOSTAGE_TEST_PORTS")) { testStandaloneContinuity(); testLineCheck(); testInputSignalLearning(); testHardwarePortResolution(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_BACKING")) { testMidiBackingRoutes(); testSongBackingFiles(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_FEEDBACK")) { testFeedbackFinder(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
     if (std::getenv("HOSTAGE_TEST_EDIT_HISTORY")) { testBuildEditHistory(); return failures ? 1 : 0; }
     testCtrl49GraphicEQ();
@@ -18256,6 +18324,7 @@ int main (int argc, char* argv[])
     testLibraryAcrossInstances();
     testUnreadableLibraryIsNotOverwritten();
     testPractice();
+    testFeedbackFinder();
     testLiveInputPart();
     testBuildEditHistory();
     testLibraryConsumers();

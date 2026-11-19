@@ -606,6 +606,19 @@ try {
   });
   const deskPart = (await state()).rack.parts.at(-1);
   await page.getByLabel('Faders show').selectOption(monitorId);
+  await page.getByRole('button',{name:'Feedback finder'}).click();
+  const finder=page.getByRole('region',{name:'Feedback finder'});
+  await finder.getByText('Listening for a sustained ring…').waitFor();
+  assert.equal(await finder.getByRole('button',{name:'Apply notch'}).isEnabled(),false);
+  await page.evaluate(async () => {
+    const s=await import('/src/CE_Application/stores/instrumentHost.js');
+    s.hostState.update(state=>({...state,product:{...state.product,daw:{...state.product.daw,feedbackHz:997}}}));
+  });
+  await finder.getByRole('button',{name:'Apply notch'}).click();
+  await finder.getByText('Active notch · 997 Hz').waitFor();
+  await finder.getByRole('button',{name:'Remove notch'}).click();
+  assert.equal((await state()).product.daw.feedbackNotchHz,0);
+  await finder.getByRole('button',{name:'Close'}).click();
   await page.getByTestId('mixer-part-strip').locator('input.fader').press('ArrowUp');
   const changedPart = (await state()).rack.parts.at(-1);
   assert.equal(changedPart.volume,deskPart.volume);

@@ -2,6 +2,7 @@
 #include "SoundcheckMeter.h"
 #include "MasterEq.h"
 #include "ChannelStrip.h"
+#include "FeedbackTap.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "LayerRouter.h"
@@ -362,11 +363,12 @@ private:
 class GainPanProcessor final : public juce::AudioProcessor
 {
 public:
-    explicit GainPanProcessor (bool meterOutput = false, SoundcheckMeter* soundcheckOutput = nullptr, bool meterBeforeTrim = false)
+    explicit GainPanProcessor (bool meterOutput = false, SoundcheckMeter* soundcheckOutput = nullptr, bool meterBeforeTrim = false, bool feedbackOutput = false)
         : juce::AudioProcessor (BusesProperties()
                                     .withInput ("In", juce::AudioChannelSet::stereo(), true)
                                     .withOutput ("Out", juce::AudioChannelSet::stereo(), true)),
           strip (meterBeforeTrim ? std::make_unique<ChannelStripDSP>() : nullptr),
+          feedback (feedbackOutput ? std::make_unique<FeedbackTap>() : nullptr),
           meterEnabled (meterOutput), meterInput (meterBeforeTrim), soundcheck (soundcheckOutput)
     {
     }
@@ -393,6 +395,7 @@ public:
     {
         if (strip) strip->set (settings);
     }
+    FeedbackTap* feedbackTap() const { return feedback.get(); }
     void enableOutputLimiter() noexcept { limitOutput = true; }
     float drainReductionDb() noexcept { return worstReduction.exchange (0.0f); }
     StereoPeakMeter::Reading drainMeter() noexcept { return meter.drain(); }
@@ -405,6 +408,7 @@ public:
         limiterGain = 1.0f;
         eq.prepare (sampleRate);
         if (strip) strip->prepare (sampleRate);
+        if (feedback) feedback->prepare (sampleRate);
         currentLeft  = targetLeft.load();
         currentRight = targetRight.load();
         meter.drain();
@@ -448,6 +452,7 @@ public:
             const float reduction = -juce::Decibels::gainToDecibels (lowest);
             recordReduction (reduction);
         }
+        if (feedback) feedback->process (audio);
         if (meterEnabled && ! meterInput) meter.capture (audio);
         if (soundcheck != nullptr) soundcheck->capture (audio, measurementRate);
     }
@@ -480,6 +485,7 @@ private:
         while (seen < reduction && ! worstReduction.compare_exchange_weak (seen, reduction)) {}
     }
     std::unique_ptr<ChannelStripDSP> strip;
+    std::unique_ptr<FeedbackTap> feedback;
     const bool meterEnabled, meterInput;
     bool limitOutput = false;
     float limiterGain = 1.0f, releaseStep = 1.0f;

@@ -80,6 +80,7 @@ struct ReturnChain
     juce::Array<EffectSlot> effects;
     float level = 1.0f;               // linear, 0..2, like part volume
     int outputPair = 0;
+    int feedbackNotchHz = 0;
 };
 
 // One part's send into one return chain. Absent = level 0; the pair (part, return) is the
@@ -655,6 +656,7 @@ struct Performance
         product exposes to DAW automation beside its macros, and the fader the standalone
         always lacked. */
     std::array<float,8> outputLevels { 1,1,1,1,1,1,1,1 };
+    int masterNotchHz = 0;
     float masterLevel = 1.0f;
     MasterEqSettings masterEq;
     juce::var controllerNavigation;

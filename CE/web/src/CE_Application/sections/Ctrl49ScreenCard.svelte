@@ -137,6 +137,7 @@
     const box = canvas.getBoundingClientRect();
     const x = ((event.clientX - box.left - canvas.clientLeft) * 480) / canvas.clientWidth;
     const y = ((event.clientY - box.top - canvas.clientTop) * 272) / canvas.clientHeight;
+    if ($ctrl49Screen.call === 'set_feedback') return -1;
     if ($ctrl49Screen.call === 'set_channel') {
       if (x<6 || x>=478 || y<31 || y>=173 || (x-6)%118>=112 || (y-31)%74>=68) return -1;
       return Math.floor((x-6)/118)+4*Math.floor((y-31)/74);
@@ -348,9 +349,11 @@
   const channel = $derived($ctrl49Screen.call === 'set_channel' ? readChannelPayload($ctrl49Screen.payload) : null);
   const desk = $derived($ctrl49Screen.call === 'set_meters' ? readMetersPayload($ctrl49Screen.payload) : null);
   const deskModes = ['Mute','Solo','Listen','Select'];
-  const rowLabel = $derived(channel ? 'Channel controls' : desk?.mixId ? 'Monitor mix controls' : desk ? 'Desk pads' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
+  const finder = $derived($ctrl49Screen.call === 'set_feedback');
+  const finderPads = ['Apply notch','Remove notch','','','','','','Back'];
+  const rowLabel = $derived(finder ? 'Feedback finder controls' : channel ? 'Channel controls' : desk?.mixId ? 'Monitor mix controls' : desk ? 'Desk pads' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
   const cuePick = $derived($ctrl49Screen.pageKind === 'cue' && readCuePayload($ctrl49Screen.payload).pickedSong !== '');
-  const padIdle = (index) => channel ? !channelPads[index] : desk?.mixId ? index !== 7 && !desk.mixNames[index] : desk ? !desk.strips[index] || (desk.strips[index].kind !== 0 && desk.padMode !== 2 && !(desk.padMode === 3 && desk.bank === 'Monitor mixes')) : stage && !($ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
+  const padIdle = (index) => finder ? !finderPads[index] || (index === 0 && !$hostState.product.daw.feedbackHz) || (index === 1 && !$hostState.product.daw.feedbackNotchHz) : channel ? !channelPads[index] : desk?.mixId ? index !== 7 && !desk.mixNames[index] : desk ? !desk.strips[index] || (desk.strips[index].kind !== 0 && desk.padMode !== 2 && !(desk.padMode === 3 && desk.bank === 'Monitor mixes')) : stage && !($ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
                                        || (cuePick && index === 0));
   const setlists = $derived(($hostState.licence?.features ?? [])
     .find((f) => f.feature === 'scenesAndSetlists')?.allowed !== false);
@@ -547,6 +550,7 @@
                   onclick={(event) => pad(index, event.shiftKey)}>
             {#if live}
               {firstStep + index + 1} · {step ? (enabled ? 'On' : 'Off') : 'Outside pattern'}
+            {:else if finder}{finderPads[index] || '—'}
             {:else if channel}{channelPads[index] || '—'}
             {:else if desk?.mixId}{index===7 ? 'Back to desk' : desk.mixNames[index] || '—'}
             {:else if desk}{desk.strips[index]?.name ?? '—'}

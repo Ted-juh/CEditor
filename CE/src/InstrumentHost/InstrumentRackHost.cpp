@@ -274,7 +274,7 @@ InstrumentRackHost::InstrumentRackHost()
     // The Performance fader sits at the very end of the main pair, after the master chain:
     // it is the product's level, not another insert, so nothing on the master bus can be
     // driven by it and it cannot be bypassed by an effect that is.
-    masterGainNode = graph.addNode (std::make_unique<GainPanProcessor> (true, &soundcheckMeter));
+    masterGainNode = graph.addNode (std::make_unique<GainPanProcessor> (true, &soundcheckMeter,false,true));
 
     // The audition preview. It exists from the start and is silent until something is played
     // through it, so no rewiring is needed to begin previewing — which matters, because the
@@ -292,6 +292,42 @@ InstrumentRackHost::InstrumentRackHost()
     graph.addConnection ({ { engineNode->nodeID, midiChannel }, { backingNode->nodeID, midiChannel } });
     practiceClickNode = graph.addNode (std::make_unique<AuditionPlayer>());
     auditionNode = graph.addNode (std::make_unique<AuditionPlayer>());
+}
+
+void InstrumentRackHost::stopFeedbackCapture()
+{
+    if (auto* tap = feedbackTap ("@master")) tap->listen (false);
+    for (const auto& entry : returnLevelNodes)
+        if (auto* tap = static_cast<GainPanProcessor*> (entry.second->getProcessor())->feedbackTap())
+            tap->listen (false);
+}
+
+FeedbackTap* InstrumentRackHost::feedbackTap (const juce::String& target) const
+{
+    if (target=="@master") return static_cast<GainPanProcessor*>(masterGainNode->getProcessor())->feedbackTap();
+    const auto* mix=model.findReturn(target);
+    const auto found=returnLevelNodes.find(target);
+    if (!mix || mix->outputPair<=0 || found==returnLevelNodes.end() || physicalOutputPair(mix->outputPair)<0
+        || physicalOutputPair(mix->outputPair)==physicalOutputPair(0)
+        || 2*physicalOutputPair(mix->outputPair)+1 >= graph.getTotalNumOutputChannels()) return nullptr;
+    return static_cast<GainPanProcessor*>(found->second->getProcessor())->feedbackTap();
+}
+
+int InstrumentRackHost::feedbackNotch (const juce::String& target) const
+{
+    if (target=="@master") return model.masterNotchHz;
+    const auto* mix=model.findReturn(target);
+    return mix ? mix->feedbackNotchHz : 0;
+}
+
+bool InstrumentRackHost::setFeedbackNotch (const juce::String& target,int hz)
+{
+    auto* tap=feedbackTap(target);
+    if (!tap || (hz!=0 && (hz<55 || hz>16000))) return false;
+    if (target=="@master") model.masterNotchHz=hz;
+    else model.findReturn(target)->feedbackNotchHz=hz;
+    tap->setNotch(hz);
+    return true;
 }
 
 bool InstrumentRackHost::beginTalkback (int input, const juce::String& returnId)
@@ -2472,9 +2508,11 @@ void InstrumentRackHost::syncAuxNodes()
     {
         auto& node = returnLevelNodes[chain.returnId];
         if (node == nullptr)
-            node = graph.addNode (std::make_unique<GainPanProcessor> (true));
+            node = graph.addNode (std::make_unique<GainPanProcessor> (true,nullptr,false,true));
         static_cast<GainPanProcessor*> (node->getProcessor())
             ->setVolumePan (chain.level, 0.0f, true);
+        static_cast<GainPanProcessor*>(node->getProcessor())->feedbackTap()->setNotch (
+            chain.outputPair>0 && physicalOutputPair(chain.outputPair)!=physicalOutputPair(0) ? chain.feedbackNotchHz : 0);
     }
 
     // Bus faders: the same life cycle, one per group bus.
@@ -2620,6 +2658,7 @@ void InstrumentRackHost::rewireAudio()
     static_cast<GainPanProcessor*> (masterGainNode->getProcessor())->setMasterEq (model.masterEq);
     auto* masterSink = masterNodes.isEmpty() ? masterGainNode.get() : masterNodes.getFirst();
 
+    static_cast<GainPanProcessor*>(masterGainNode->getProcessor())->feedbackTap()->setNotch (model.masterNotchHz);
     connectAudio (backingNode.get(), masterSink);
 
     // Group buses: every head exists before anything connects, so a bus feeding another bus

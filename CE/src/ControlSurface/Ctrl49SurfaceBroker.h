@@ -258,7 +258,9 @@ private:
     int octaveStep = -1;
     std::array<int, 8> blueLights { -1, -1, -1, -1, -1, -1, -1, -1 };
     // METERS: the first part on a strip (E7) and the strip whose encoder turned last.
-    juce::String deskChannel, deskMix;
+    juce::String deskChannel, deskMix, finderTarget;
+    void finderCommand (const juce::String& cmd);
+    void closeFinder();
     int mixBankIndex = 0;
     int& visibleDeskBank() { return deskMix.isEmpty() ? deskBankIndex : mixBankIndex; }
     void chooseMonitorMix (const juce::String& id);

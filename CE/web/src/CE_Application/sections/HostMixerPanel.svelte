@@ -17,7 +17,7 @@
     hostAudioDevices, hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setMonitorSend, setMonitorPan, setReturnLevel, setPreFaderSend, setReturnOutput, listenStrip,
     setMasterLevel, setPartOutputPair,
     addBus, removeBus, renameBus, setBusLevel, setBusDestination, setPartDestination,
-    busDestinationWouldLoop,
+    busDestinationWouldLoop, startFeedbackFinder, stopFeedbackFinder, applyFeedbackNotch, clearFeedbackNotch,
   } from '../stores/instrumentHost.js';
   import DeskTalkbackButton from './DeskTalkbackButton.svelte';
   import DeskChannelStrip from './DeskChannelStrip.svelte';
@@ -46,6 +46,12 @@
   let mixId = $state('');
   const monitors = $derived(returns.filter(chain => chain.outputPair > 0));
   const mix = $derived(monitors.find(chain => chain.returnId === mixId));
+  const target = $derived(mix?.returnId ?? '@master');
+  const daw = $derived($hostState.product.daw);
+  $effect(() => {
+    const displayed = target;
+    return () => stopFeedbackFinder(displayed);
+  });
   const visibleParts = $derived(parts.filter(part => bank === 'All'
     || (bank === 'Inputs' && part.liveInput) || (bank === 'Parts' && !part.liveInput)));
   const visibleReturns = $derived(returns.filter(chain => bank === 'All'
@@ -123,8 +129,21 @@
       {#each monitors as chain (chain.returnId)}<option value={chain.returnId}>{chain.name}</option>{/each}
     </select></label>
     {#if monitors.length}<DeskTalkbackButton mixId={mix?.returnId ?? ''} owner="mixer" />{/if}
-    <button type="button" class="ghost" data-testid="mixer-clear-peaks" onclick={() => resetHostMeterPeaks()}>Clear peaks</button>
+    <button type="button" class="ghost" aria-expanded={daw.feedbackTarget === target}
+      onclick={() => daw.feedbackTarget === target ? stopFeedbackFinder(target) : startFeedbackFinder(target)}>Feedback finder</button>
+    <button type="button" class="ghost" data-testid="mixer-clear-peaks"  onclick={() => resetHostMeterPeaks()}>Clear peaks</button>
   </div>
+  {#if daw.feedbackTarget === target}
+    <section class="finder" aria-label="Feedback finder">
+      <strong>{mix?.name ?? 'Main'}</strong>
+      <span>{daw.feedbackHz ? `Sustained ring · ${daw.feedbackHz} Hz` : 'Listening for a sustained ring…'}</span>
+      {#if daw.feedbackNotchHz}<span>Active notch · {daw.feedbackNotchHz} Hz</span>{/if}
+      <button class="ghost" disabled={!daw.feedbackHz || daw.feedbackHz === daw.feedbackNotchHz}
+        onclick={() => applyFeedbackNotch(target,daw.feedbackHz)}>{daw.feedbackNotchHz ? 'Replace notch' : 'Apply notch'}</button>
+      {#if daw.feedbackNotchHz}<button class="ghost" onclick={() => clearFeedbackNotch(target)}>Remove notch</button>{/if}
+      <button class="ghost" onclick={() => stopFeedbackFinder(target)}>Close</button>
+    </section>
+  {/if}
   <ModulationSources />
   <div class="desk" class:with-channel={showChannel}>
   <div class="strips">
@@ -316,6 +335,7 @@
 </div>
 
 <style>
+  .finder { display:flex; align-items:center; flex-wrap:wrap; gap:0.65rem; padding:0.5rem; }
   .desk { min-width:0; }
   .desk.with-channel { display:grid; grid-template-columns:minmax(0,1fr) minmax(14rem,18rem); gap:.6rem; }
   @media(max-width:760px) { .desk.with-channel { grid-template-columns:minmax(0,1fr); } }

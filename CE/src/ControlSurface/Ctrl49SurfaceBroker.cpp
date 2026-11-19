@@ -18,7 +18,7 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
     {
         if (currentState == State::connected && reducer.page() == pages().meters)
         {
-            if (chooserGroup < 0) stepDeskBank (delta);
+            if (chooserGroup < 0 && finderTarget.isEmpty()) stepDeskBank (delta);
             return true;
         }
         const auto& eq=service.getRackHost().getPerformance().masterEq;
@@ -171,9 +171,27 @@ bool Ctrl49SurfaceBroker::handleDeskChannel (const Ctrl49Action& action)
     return true;
 }
 
+void Ctrl49SurfaceBroker::finderCommand (const juce::String& cmd)
+{
+    juce::var message (new juce::DynamicObject());
+    auto* args = message.getDynamicObject();
+    args->setProperty ("cmd",cmd);
+    args->setProperty ("target",finderTarget);
+    args->setProperty ("hz",service.feedbackCandidateHz());
+    service.handleCommand (message);
+}
+
+void Ctrl49SurfaceBroker::closeFinder()
+{
+    if (finderTarget.isNotEmpty() && finderTarget==service.feedbackFinderTarget())
+        finderCommand ("stopFeedbackFinder");
+    finderTarget.clear();
+}
+
 void Ctrl49SurfaceBroker::chooseMonitorMix (const juce::String& id)
 {
     service.holdTalkback ({},"surface",false);
+    closeFinder();
     deskMix = id;
     mixBankIndex = 0;
     metersTouched = -1;
@@ -191,6 +209,7 @@ void Ctrl49SurfaceBroker::stepDeskBank (int delta)
 
 Ctrl49SurfaceBroker::~Ctrl49SurfaceBroker()
 {
+    closeFinder();
     service.onCtrl49Fader = {};
     service.onCtrl49Bank = {};
     service.onCtrl49BlueButton = {};
@@ -371,6 +390,7 @@ void Ctrl49SurfaceBroker::beginSessionStart()
 
 void Ctrl49SurfaceBroker::disconnect (const juce::String& why, State next)
 {
+    closeFinder();
     if (session != nullptr)
     {
         session->stop();
@@ -910,6 +930,29 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             const bool inRack = previousPage == layout.rack;
             if (physical && cc == 7 && value == 0)
                 service.holdTalkback ({},"surface",false);
+            if (previousPage==layout.meters && chooserGroup<0 && deskChannel.isEmpty()
+                && cc==33 && value==127 && reducer.shiftHeld())
+            {
+                if (finderTarget.isNotEmpty()) closeFinder();
+                else
+                {
+                    service.holdTalkback ({},"surface",false);
+                    finderTarget=deskMix.isEmpty() ? juce::String("@master") : deskMix;
+                    finderCommand ("startFeedbackFinder");
+                }
+                return;
+            }
+            if (finderTarget.isNotEmpty() && previousPage==layout.meters && chooserGroup<0)
+            {
+                if (cc>=1 && cc<=8)
+                {
+                    if (value>0 && cc==1 && service.feedbackCandidateHz()>0) finderCommand ("applyFeedbackNotch");
+                    if (value>0 && cc==2) finderCommand ("clearFeedbackNotch");
+                    if (value>0 && cc==8) closeFinder();
+                    return;
+                }
+                if (cc==34) return;
+            }
             if (physical && previousPage == layout.meters && deskMix.isNotEmpty()
                 && chooserGroup < 0 && cc == 7 && value > 0)
             {
@@ -1444,6 +1487,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         }
         else if (reducer.page() == layout.meters)
         {
+            if (finderTarget.isNotEmpty()) return;
             if (deskChannel.isNotEmpty() && handleDeskChannel (*action)) return;
             if (action->encoderMoved && juce::isPositiveAndBelow (action->encoderSlot, 8))
             {
@@ -1751,6 +1795,13 @@ void Ctrl49SurfaceBroker::paintPads()
         for (const auto& ret : performance.returns) if (ret.outputPair>0) mixIds.add(ret.returnId);
     const auto deskLight = [&] (size_t slot)
     {
+        if (finderTarget.isNotEmpty())
+        {
+            if (slot==7) return 0x404040;
+            if (slot==0 && service.feedbackCandidateHz()>0) return 0x38ea70;
+            if (slot==1 && service.getRackHost().feedbackNotch(finderTarget)>0) return 0xd08020;
+            return 0;
+        }
         if (!mixIds.isEmpty())
         {
             const int selection=mixIds.indexOf(deskMix);
@@ -1887,6 +1938,8 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     }
     if (reducer.page() != layout.practice) practiceReturnPage = reducer.page();
 
+    if (finderTarget.isNotEmpty() && (reducer.page()!=layout.meters || finderTarget!=service.feedbackFinderTarget()))
+        closeFinder();
     if (deskMix.isNotEmpty())
     {
         const auto* mix = performance.findReturn (deskMix);
@@ -2142,6 +2195,13 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         view.tempo = service.surfaceTransport().tempo;
         stage = buildLivePayload (view);
         stageCall = "set_live";
+    }
+    else if (reducer.page()==layout.meters && finderTarget.isNotEmpty())
+    {
+        const auto* mix=performance.findReturn (finderTarget);
+        stage=buildFeedbackPayload (mix ? mix->name.toStdString() : "Main",service.feedbackCandidateHz(),
+                                    service.getRackHost().feedbackNotch(finderTarget));
+        stageCall="set_feedback";
     }
     else if (reducer.page() == layout.meters && deskChannel.isNotEmpty())
     {

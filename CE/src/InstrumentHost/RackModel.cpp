@@ -987,6 +987,7 @@ juce::var Performance::toVar() const
         r->setProperty ("name",     chain.name);
         r->setProperty ("level",    chain.level);
         r->setProperty ("outputPair", chain.outputPair);
+        r->setProperty ("feedbackNotchHz",chain.feedbackNotchHz);
         r->setProperty ("effects",  effectsToVar (chain.effects));
         returnVars.add (juce::var (r));
     }
@@ -1095,6 +1096,7 @@ juce::var Performance::toVar() const
     root->setProperty("shortcutBanks",bankState());
     root->setProperty ("controllerNavigation", controllerNavigation);
     root->setProperty ("masterEq", masterEq.toVar());
+    root->setProperty ("masterNotchHz",masterNotchHz);
     juce::Array<juce::var> outputNamesStored;
     for (const auto& name : outputNames) outputNamesStored.add (name);
     root->setProperty ("outputNames", outputNamesStored);
@@ -1162,6 +1164,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             parsed.outputLevels[(size_t)i] = juce::jlimit (0.0f,2.0f,(float)(double)levels->getReference(i));
     parsed.masterLevel = floatOf (stored, "masterLevel", 1.0f, 0.0f, 2.0f);
     parsed.controllerNavigation = stored.getProperty ("controllerNavigation", {});
+    parsed.masterNotchHz = intOf (stored,"masterNotchHz",0,0,16000);
     parsed.masterEq.update (stored.getProperty ("masterEq", {}));
     if (const auto* names = stored["outputNames"].getArray())
         for (int i=0;i<juce::jmin(8,names->size());++i)
@@ -1459,6 +1462,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
 
             chain.name  = r.getProperty ("name", {}).toString();
             chain.outputPair = intOf (r, "outputPair", 0, 0, 7);
+            chain.feedbackNotchHz = intOf (r,"feedbackNotchHz",0,0,16000);
             chain.level = floatOf (r, "level", 1.0f, 0.0f, 2.0f);
             if (! effectsFromVar (r.getProperty ("effects", {}), chain.effects, seenEffectIds))
                 return false;

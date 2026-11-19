@@ -334,6 +334,7 @@
 namespace ceditor::host
 {
 
+class FeedbackFinder;
 class InstrumentHostService
 {
 public:
@@ -653,6 +654,8 @@ public:
     std::function<bool(int)> onCtrl49Bank;
     std::function<bool (int, float, float, float)> onCtrl49Fader;
     std::function<bool (int, bool)> onCtrl49BlueButton;
+    const juce::String& feedbackFinderTarget() const { return feedbackTarget; }
+    int feedbackCandidateHz() const { return feedbackHz; }
     void holdTalkback (const juce::String& returnId, const juce::String& owner, bool down);
     bool mackieSectionEnabled() const { return mackieSection.load(); }
 
@@ -1482,6 +1485,11 @@ private:
     std::map<juce::String,int> listenPairByOutput, talkChannelByInput;
     juce::String talkOwner;
     int selectedTalkInput() const;
+    std::unique_ptr<FeedbackFinder> feedbackFinder;
+    juce::String feedbackTarget, feedbackRack;
+    int feedbackHz = 0;
+    void endFeedbackFinder();
+    bool pollFeedbackFinder();
     std::map<juce::String, int> clickPairByOutput;
     juce::StringArray disabledMidiIds;
     std::map<juce::String,juce::String> midiDisabledAt;

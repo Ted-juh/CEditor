@@ -1290,6 +1290,22 @@ local function draw_desk_strip(k, name, l, r, fader, flags, gr, state)
     say(SMALL,status,accent,x+2,220,46,15)
 end
 
+local feedback_view = {}
+function set_feedback(args)
+    feedback_view.hz=get_byte(args,0)+256*get_byte(args,1)
+    feedback_view.notch=get_byte(args,2)+256*get_byte(args,3)
+    feedback_view.name=read_string(args,4)
+    page_kind=18
+end
+
+local function draw_feedback()
+    title_bar("FEEDBACK FINDER",feedback_view.name)
+    local accent=skin>0 and skins[skin][2] or WHITE
+    say(ROWTXT,feedback_view.hz>0 and tostring(feedback_view.hz).." Hz" or "Listening for a sustained ring",accent,12,65,450,36)
+    say(ROWTXT,feedback_view.notch>0 and "Active notch: "..tostring(feedback_view.notch).." Hz" or "No notch applied",WHITE,12,130,450,36)
+    say(SMALL,"PAD 1 APPLY    PAD 2 REMOVE    PAD 8 BACK",GREY,8,249,464,18)
+end
+
 local channel = {values={},positions={},hz={}}
 function set_channel(args)
     channel.flags = get_byte(args,0)
@@ -1347,11 +1363,11 @@ local function draw_meters()
     end
     draw_desk_strip(9,mix and "MIX" or "MAIN",meters.master[1],meters.master[2],meters.master[3],0,0,0)
     if mix then
-        say(SMALL,"1-6 MIX    7 HOLD TALK    8 DESK    DIAL SELECT",GREY,8,249,464,18)
+        say(SMALL,"1-6 MIX   7 TALK   8 DESK   SHIFT+DIAL FINDER",GREY,8,249,464,18)
         return
     end
     local modes = {"A MUTE","B SOLO","C LISTEN","D SELECT"}
-    say(SMALL,"PADS: " .. (modes[(meters.mode or 0)+1] or "") .. "     F1-F8 LEVEL     ENC PAN     VOL MAIN",GREY,8,249,464,18)
+    say(SMALL,"PADS: " .. (modes[(meters.mode or 0)+1] or "") .. "    F1-F8 LEVEL    SHIFT+DIAL FINDER",GREY,8,249,464,18)
 end
 
 -- --- the knob pages -------------------------------------------------------------------------------
@@ -1800,6 +1816,7 @@ function draw(args)
         return
     end
 
+    if page_kind == 18 then draw_feedback(); return end
     if page_kind == 17 then draw_channel(); return end
     if page_kind == 16 then draw_linecheck(); return end
     if page_kind == 15 then draw_practice(); return end

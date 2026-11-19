@@ -291,6 +291,8 @@ struct ChannelView
     std::array<int,8> positions {};
     std::array<int,4> frequencies {};
 };
+Bytes buildFeedbackPayload (const std::string& name,int candidate,int notch);
+
 Bytes buildChannelPayload (const ChannelView& view);
 
 struct MetersPartView

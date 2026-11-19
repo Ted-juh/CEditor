@@ -75,6 +75,7 @@ export function stageSlots({ pageKind, call, payload, labels = [], values = [] }
         { label: 'Mode', text: view.arpOn ? (ARP_MODE_NAMES[view.mode] ?? '?') : 'Off', unused: off },
       ];
     }
+    if (call === 'set_feedback') return Array(8).fill(unused);
     if (call === 'set_channel') return readChannelPayload(payload).slots.map(s=>({
       label:s.label, text:s.hz ? s.text + ' · '+s.hz+' Hz' : s.text
     }));
