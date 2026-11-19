@@ -26,6 +26,8 @@ inline const MidiModulePage* midiModulePage (const juce::String& type, int page)
     static const char* formats="mpe|poly aftertouch|channel pressure|cc";
     static const char* axes="pressure|timbre|pitch bend";
     static const std::map<juce::String, MidiModulePage> pages {
+        {"articulation",{"ARTICULATIONS",{{"@entry","Articulation"},{"@trigger","Trigger"},{"@type","Sends"},
+            {"@value","Value"},{"@channel","Out ch"},{"@extra","Velocity/CC"},{"articulationEnabled","Map"}}, {}}},
         {"drumMap",{"DRUM MAP",{{"@incoming","Incoming"},{"@play","Play note"}}, {}}},
         {"key",{"KEY",{{"transpose","Transpose",-48,48},{"transposeMode","Mode",0,0,1,"chromatic|diatonic"},
             {"scaleRoot","Root",0,11},{"scaleType","Scale",0,0,1,"@scales"},{"scaleFold","Fold",0,0,1,"snap|drop"}},

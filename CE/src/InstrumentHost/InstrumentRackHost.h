@@ -355,6 +355,8 @@ public:
     bool setPartKey (const juce::String& partId, int root, const juce::String& scale);
     /** A part's Chords module (named, or the first): pad hits, progression steps, readout.
         All false / not present when the part is not live. */
+    void selectArticulation (const juce::String& part, const juce::String& slot, const juce::String& entry);
+    bool isArticulationSelected (const juce::String& part, const juce::String& slot, const juce::String& entry) const;
     bool triggerChordPad (const juce::String& partId, const juce::String& slotId, int pad, int velocity);
     bool moveChordProgression (const juce::String& partId, const juce::String& slotId, int value, bool absolute);
     perf::MidiInsertRack::ChordsLive chordsLive (const juce::String& partId, const juce::String& slotId = {}) const;

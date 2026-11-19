@@ -920,7 +920,23 @@ void Ctrl49SurfaceBroker::editChain (int encoder,int delta,int pad)
     if (!slot) { chainAudioPage(delta ? encoder : -1,delta,pad); return; }
     auto* fields=new juce::DynamicObject();
     juce::var command(fields);
-    if(slot->type=="chord")
+    if (slot->type == "articulation")
+    {
+        if (pad >= 0)
+        {
+            const auto index = 8 * (chainEditor.step / 8) + pad;
+            if (!juce::isPositiveAndBelow (index, slot->mod.articulations.size())) return;
+            chainEditor.step = index;
+            fields->setProperty ("cmd", "selectArticulation");
+            fields->setProperty ("partId", chainEditor.partId);
+            fields->setProperty ("slotId", slot->slotId);
+            fields->setProperty ("entryId", slot->mod.articulations.getReference (index).articulationId);
+            service.handleCommand (command);
+            return;
+        }
+        chainEditor.articulationControl (*slot, encoder, delta, *fields);
+    }
+    else if(slot->type=="chord")
     {
         if(pad>=0) return;
         chainEditor.chords.control(slot->fx,chainEditor.page,encoder,delta,*fields);
@@ -2577,7 +2593,8 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             for(size_t i=0;i<module->knobs.size();++i)
             {
                 const auto& field=module->knobs[i];
-                const auto value = slot->type == "drumMap" ? chainEditor.drumMapControl (*slot, (int)i, 0, edit)
+                const auto value = slot->type == "articulation" ? chainEditor.articulationControl (*slot, (int)i, 0, edit)
+                    : slot->type == "drumMap" ? chainEditor.drumMapControl (*slot, (int)i, 0, edit)
                     : readModuleControl (field, values, 0, performance.transport.tempo, edit);
                 views[i].label = (juce::String(field.label) + "|" + value).toStdString();
                 views[i].assigned=views[i].resolved=true;
@@ -2614,6 +2631,22 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
                 const bool hint=!suggested && degree>0 && chord>=0 && (live.likelyNext>=0 ? chord==live.likelyNext : ChordPage::degree(slot->fx,chord,root,scale)==goal);
                 suggested|=hint;
                 stage.push_back((uint8_t)(((live.pads>>pad)&1) | (hint?2:0)));
+            }
+        }
+        else if (slot && slot->type == "articulation")
+        {
+            const auto& entries = slot->mod.articulations;
+            const int first = (chainEditor.step / 8) * 8;
+            for (int i = first; i < juce::jmin (first + 8, entries.size()); ++i)
+            {
+                const auto& entry = entries.getReference (i);
+                auto label = entry.name.retainCharacters (" ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#b-/+").trim().substring (0,8);
+                if (label.isEmpty()) label = juce::String (i+1);
+                const auto bytes = label.toStdString();
+                stage.push_back (static_cast<uint8_t> (bytes.size()));
+                stage.insert (stage.end(), bytes.begin(), bytes.end());
+                stage.push_back (slot->mod.articulationEnabled && !slot->bypassed
+                    && service.getRackHost().isArticulationSelected (chainEditor.partId, slot->slotId, entry.articulationId));
             }
         }
         else if(module)

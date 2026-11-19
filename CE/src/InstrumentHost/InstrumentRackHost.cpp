@@ -904,6 +904,19 @@ std::array<std::uint64_t, 2> InstrumentRackHost::arpLiveNotes (const juce::Strin
     return lp != nullptr ? lp->filter->getMidiInserts().arpNotes(slotId) : std::array<std::uint64_t, 2> {};
 }
 
+void InstrumentRackHost::selectArticulation (const juce::String& part, const juce::String& slot, const juce::String& entry)
+{
+    if (auto* lp = findLive (part))
+        lp->filter->getArticulations().requestSelection (perf::ArticulationManagerEngine::identityOf (slot, entry));
+}
+
+bool InstrumentRackHost::isArticulationSelected (const juce::String& part, const juce::String& slot,
+                                                const juce::String& entry) const
+{
+    const auto* lp = findLive (part);
+    return lp && lp->filter->getArticulations().selected (perf::ArticulationManagerEngine::identityOf (slot, entry));
+}
+
 bool InstrumentRackHost::triggerChordPad (const juce::String& partId, const juce::String& slotId,
                                           int pad, int velocity)
 {

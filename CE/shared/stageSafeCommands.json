@@ -12,6 +12,7 @@
   "cancelSoundComparison",
   "chordPad",
   "chordStep",
+  "selectArticulation",
   "clearSolos",
   "closeEditor",
   "disarmCapture",

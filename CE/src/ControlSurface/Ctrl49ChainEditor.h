@@ -36,6 +36,51 @@ struct ChainEditor
 
     struct Control { juce::String label, value; };
 
+    juce::String articulationControl (const perf::MidiSlot& slot, int encoder, int delta, juce::DynamicObject& edit)
+    {
+        const auto& entries = slot.mod.articulations;
+        if (encoder == 6)
+        {
+            if (delta) edit.setProperty ("articulationEnabled", delta > 0);
+            return slot.mod.articulationEnabled ? "On" : "Off";
+        }
+        if (entries.isEmpty()) return encoder == 0 ? "Empty" : "-";
+        step = juce::jlimit (0, entries.size() - 1, step + (encoder == 0 ? delta : 0));
+        const auto& entry = entries.getReference (step);
+        if (encoder == 0) return entry.name;
+        if (encoder == 5 && entry.type == "program change") return "-";
+        const juce::StringArray types {"keyswitch", "program change", "cc"};
+        const char* field = nullptr;
+        int value = 0, low = 0, high = 127;
+        switch (encoder)
+        {
+            case 1: field = "triggerNote"; value = entry.triggerNote; break;
+            case 2: field = "type"; value = types.indexOf (entry.type); high = types.size()-1; break;
+            case 3:
+                if (entry.type == "program change") { field = "program"; value = entry.program; }
+                else if (entry.type == "cc") { field = "controllerValue"; value = entry.controllerValue; }
+                else { field = "keyswitchNote"; value = entry.keyswitchNote; }
+                break;
+            case 4: field = "outputChannel"; value = entry.outputChannel; high = 16; break;
+            case 5:
+                if (entry.type == "cc") { field = "controller"; value = entry.controller; }
+                else { field = "keyswitchVelocity"; value = entry.keyswitchVelocity; low = 1; }
+                break;
+            default: return {};
+        }
+        if (delta)
+        {
+            value = juce::jlimit (low, high, value + delta);
+            auto rows = perf::noteModuleToVar (slot.mod).getProperty ("articulations", {});
+            rows.getArray()->getReference (step).getDynamicObject()->setProperty (field,
+                encoder == 2 ? juce::var (types[value]) : juce::var (value));
+            edit.setProperty ("articulations", rows);
+        }
+        if (encoder == 2) return types[value];
+        if (encoder == 4 && value == 0) return "Follow";
+        return juce::String (encoder == 3 && entry.type == "program change" ? value + 1 : value);
+    }
+
     juce::String drumMapControl (const perf::MidiSlot& slot, int encoder, int delta, juce::DynamicObject& edit)
     {
         if (encoder == 0)

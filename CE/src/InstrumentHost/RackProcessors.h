@@ -62,6 +62,8 @@ public:
     PartMidiFilterCore& getCore()                             { return core; }
     perf::MidiInsertRack& getMidiInserts()                    { return inserts; }
 
+    perf::ArticulationManagerEngine& getArticulations() { return articulations; }
+
     /** Thread-safe panic request. The audio thread releases both the input filter and every
         MIDI insert on its next block. */
     void requestPanic() noexcept

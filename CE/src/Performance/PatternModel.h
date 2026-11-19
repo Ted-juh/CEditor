@@ -779,7 +779,7 @@ struct MidiSlot
     NoteModuleSettings mod;
 
     /** The module kinds this build understands, in the order the UI offers them. */
-    bool hasControllerEditor() const { return type != "fx" && type != "articulation"; }
+    bool hasControllerEditor() const { return type != "fx"; }
     bool usesArpEngine() const { return type == "arp" || type == "sequencer"; }
     static juce::StringArray types();
     /** A slot of `type` with its settings defaulted so it is audibly transparent until

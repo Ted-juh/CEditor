@@ -1,5 +1,4 @@
 <script>
-  import { onDestroy } from 'svelte';
   import HostConfirmButton from './HostConfirmButton.svelte';
   /**
    * MidiChainPanel.svelte — a part's MIDI inserts, in the order the player put them.
@@ -31,9 +30,9 @@
   import {
     showSurfaceStagePage, hostState, hostArpStep, hostChordLearn,
     midiSlotTypes, midiSlotLabels,
-    previewMidiModule, addMidiSlot, removeMidiSlot, moveMidiSlot, setMidiSlotBypassed, setMidiSlotOptions,
+    previewMidiModule, addMidiSlot, splitLegacyShaping, removeMidiSlot, moveMidiSlot, setMidiSlotBypassed, setMidiSlotOptions,
     reorderIndexForDrop,
-    hostCanvasDrag, hostNote,
+    hostCanvasDrag, selectArticulation,
     learnKeyChord, cancelKeyChordLearn, clearKeyChord, hostChordsLive, chordPad, chordStep,
     hostMidiActivity, saveResponseProfile, removeResponseProfile, setPartKey,
     hostModuleActivity, saveModulePreset, removeModulePreset,
@@ -203,34 +202,6 @@
       entry.articulationId !== articulationId) });
   }
 
-  const auditionTimers = new Map();
-
-  function auditionArticulation(entry) {
-    const channel = entry.triggerChannel || part.channel || 1;
-    const key = `${channel}:${entry.triggerNote}`;
-    const previous = auditionTimers.get(key);
-    if (previous) {
-      clearTimeout(previous);
-      hostNote(entry.triggerNote, 0, false, channel);
-    }
-    hostNote(entry.triggerNote, 100, true, channel);
-    const timer = setTimeout(() => {
-      if (auditionTimers.get(key) !== timer) return;
-      auditionTimers.delete(key);
-      hostNote(entry.triggerNote, 0, false, channel);
-    }, 80);
-    auditionTimers.set(key, timer);
-  }
-
-  onDestroy(() => {
-    for (const [key, timer] of auditionTimers) {
-      clearTimeout(timer);
-      const [channel, note] = key.split(':').map(Number);
-      hostNote(note, 0, false, channel);
-    }
-    auditionTimers.clear();
-  });
-
   /** Beats as a musician reads them. Everything in these modules is timed in beats rather
       than milliseconds — a strum that is right at 90bpm is wrong at 160 — so the labels have
       to be musical too, or the numbers mean nothing on the way in. */
@@ -294,7 +265,7 @@
       <button type="button" aria-expanded={moduleMenu} onclick={()=>moduleMenu=!moduleMenu}>+ Add module…</button>
       {#if moduleMenu}
         <div class="module-list" role="group" aria-label="Audition modules" onpointerleave={()=>audition(part.partId,'')}>
-          {#each midiSlotTypes as type (type)}
+          {#each midiSlotTypes.filter(type => type !== 'fx') as type (type)}
             <button type="button" data-module-type={type} onkeydown={e=>{if(e.key==='Escape') moduleMenu=false;}} onfocus={()=>audition(part.partId,type)} onpointerenter={()=>audition(part.partId,type)}
                     onclick={()=>{addMidiSlot(part.partId,type,true); audition(part.partId,''); moduleMenu=false;}}>{midiSlotLabels[type]}</button>
           {/each}
@@ -328,7 +299,7 @@
           {midiSlotLabels[slot.type]}
           <span class="slot-summary">{summary(slot)}</span>
         </button>
-        {#if !['fx','articulation'].includes(slot.type)}
+        {#if slot.type !== 'fx'}
           <button type="button" class="ghost" title="Edit this module on the CTRL49"
                   onclick={() => showSurfaceStagePage('chain',{partId:part.partId,slotId:slot.slotId})}>CTRL49</button>
         {/if}
@@ -344,6 +315,13 @@
 
       {#if openSlotId === slot.slotId}
         <div class="slot-body">
+          {#if slot.type === 'fx'}
+            {@const needed = slot.fx.drumNotes?.length ? 3 : 2}
+            <button type="button" disabled={chain.length + needed > 8 || $hostState.stageLocked}
+                    onclick={() => splitLegacyShaping(part.partId, slot.slotId)}>Split Note shaping into modules</button>
+            <span class="hint">{chain.length + needed > 8 ? `This split needs ${needed} free MIDI slots.` :
+              'Velocity, Key and Chords become separately editable. Chord trigger ranges then follow the output of Key.'}</span>
+          {/if}
           {#if slot.type !== 'articulation'}
             <ModuleBar {slot} partId={part.partId} presets={$hostState.modulePresets.filter((p) => p.type === slot.type)}
                        set={(fields) => set(slot, fields)}
@@ -515,7 +493,8 @@
                   <div class="articulation-row">
                     <button type="button" class="articulation-trigger"
                             title={`Send ${keyName(articulation.triggerNote)} now`}
-                            onclick={() => auditionArticulation(articulation)}>
+                            disabled={!slot.mod.articulationEnabled || slot.bypassed || !part.enabled}
+                            onclick={() => selectArticulation(part.partId, slot.slotId, articulation.articulationId)}>
                       <span>{keyName(articulation.triggerNote)}</span>
                       <small>play</small>
                     </button>

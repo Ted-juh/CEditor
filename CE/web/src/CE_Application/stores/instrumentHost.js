@@ -8798,7 +8798,7 @@ function applyMockEdit(state, payload) {
       .filter((event) => event.targetId !== payload.targetId);
     return next;
   }
-  if (cmd === 'addMidiSlot' || cmd === 'removeMidiSlot' || cmd === 'moveMidiSlot'
+  if (cmd === 'addMidiSlot' || cmd === 'splitLegacyShaping' || cmd === 'removeMidiSlot' || cmd === 'moveMidiSlot'
       || cmd === 'setMidiSlotBypassed' || cmd === 'setMidiSlotOptions') {
     const target = part(payload.partId);
     if (!target) return next;
@@ -8813,7 +8813,16 @@ function applyMockEdit(state, payload) {
       return next;
     }
     if (index < 0) return next;
-    if (cmd === 'removeMidiSlot') {
+    if (cmd === 'splitLegacyShaping') {
+      const original = chain[index];
+      if (original.type !== 'fx') return next;
+      const types = ['velocity', 'key', 'chord'];
+      if (original.fx.drumNotes?.length) types.unshift('drumMap');
+      if (chain.length - 1 + types.length > 8) return next;
+      chain.splice(index, 1, ...types.map(type => normalizeMidiSlot({
+        ...original, type, slotId: type === 'chord' ? original.slotId : nextMockId('mock-slot'),
+      })));
+    } else if (cmd === 'removeMidiSlot') {
       chain.splice(index, 1);
     } else if (cmd === 'moveMidiSlot') {
       const to = Math.max(0, Math.min(chain.length - 1, Number(payload.index ?? index)));
@@ -10850,6 +10859,8 @@ export const saveResponseProfile = (name, portHint, fields) => send({
 });
 export const removeResponseProfile = (name) => send({ cmd: 'removeResponseProfile', name });
 /** Plays (velocity > 0) or releases a pad of a Chords module: bank * 8 + pad. */
+export const selectArticulation = (partId, slotId, entryId) =>
+  send({ cmd: 'selectArticulation', partId, slotId, entryId });
 export const chordPad = (partId, slotId, pad, velocity) =>
   send({ cmd: 'chordPad', partId, pad, velocity, ...(slotId ? { slotId } : {}) });
 /** Moves a Chords progression: { step } jumps there, { delta } steps by that much. */
@@ -11109,6 +11120,7 @@ export const setPartArp = (partId, fields) => send({ cmd: 'setPartArp', partId, 
 export const inputPerformanceTool=(partId,action)=>send({cmd:"inputPerformanceTool",partId,action});
 export const previewMidiModule = (partId, type) => send({cmd: "previewMidiModule", partId, type});
 export const addMidiSlot = (partId, type, audition=false) => send({ cmd: 'addMidiSlot', partId, type, audition });
+export const splitLegacyShaping = (partId, slotId) => send({ cmd: 'splitLegacyShaping', partId, slotId });
 export const removeMidiSlot = (partId, slotId) => send({ cmd: 'removeMidiSlot', partId, slotId });
 export const moveMidiSlot = (partId, slotId, index) =>
   send({ cmd: 'moveMidiSlot', partId, slotId, index });

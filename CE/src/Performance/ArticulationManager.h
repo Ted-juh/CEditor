@@ -52,6 +52,7 @@ public:
                     break;
 
                 auto& destination = entries[(size_t) next++];
+                destination.identity.store (identityOf (slot.slotId, source.articulationId));
                 destination.triggerNote.store (juce::jlimit (0, 127, source.triggerNote));
                 destination.triggerChannel.store (juce::jlimit (0, 16, source.triggerChannel));
                 destination.type.store (source.type == "program change" ? programChange
@@ -75,17 +76,48 @@ public:
         count.store (next);
     }
 
+    static juce::int64 identityOf (const juce::String& slot, const juce::String& entry)
+    {
+        return (slot + "/" + entry).hashCode64();
+    }
+
+    bool selected (juce::int64 identity) const noexcept { return active.load() == identity; }
+
+    // One producer (controller/UI) and one consumer (the part's audio callback).
+    void requestSelection (juce::int64 identity)
+    {
+        auto region = pending.write (1);
+        if (region.blockSize1) requests[(size_t) region.startIndex1] = identity;
+    }
+
     /** Splits input into ordinary playable/configuration MIDI and articulation actions. Both
         outputs are cleared. Actions must be appended after the musical insert chain. */
     void process (const juce::MidiBuffer& input, juce::MidiBuffer& playable,
-                  juce::MidiBuffer& actions) const noexcept
+                  juce::MidiBuffer& actions) noexcept
     {
         playable.clear();
         actions.clear();
         const auto entriesToRead = count.load();
         const auto partChannel = partInputChannel.load();
 
-        if (! partEnabled.load() || entriesToRead == 0)
+        const bool enabled = partEnabled.load();
+        {
+            auto available = pending.read (pending.getNumReady());
+            available.forEach ([&] (int i)
+            {
+                if (!enabled) return;
+                for (int n = 0; n < entriesToRead; ++n)
+                {
+                    const auto& entry = entries[(size_t) n];
+                    if (entry.identity.load() != requests[(size_t) i]) continue;
+                    const int triggerChannel = entry.triggerChannel.load();
+                    emitSelection (entry, triggerChannel ? triggerChannel : juce::jmax (1, partChannel), 0, actions);
+                    break;
+                }
+            });
+        }
+
+        if (! enabled || entriesToRead == 0)
         {
             playable.addEvents (input, 0, -1, 0);
             return;
@@ -127,40 +159,7 @@ public:
             if (message.isNoteOff())
                 continue;
 
-            const auto outputChannel = matched->outputChannel.load() > 0
-                                         ? matched->outputChannel.load() : incomingChannel;
-            const auto position = metadata.samplePosition;
-            switch (matched->type.load())
-            {
-                case programChange:
-                    if (const auto msb = matched->bankMsb.load(); msb >= 0)
-                        actions.addEvent (juce::MidiMessage::controllerEvent (outputChannel, 0, msb),
-                                          position);
-                    if (const auto lsb = matched->bankLsb.load(); lsb >= 0)
-                        actions.addEvent (juce::MidiMessage::controllerEvent (outputChannel, 32, lsb),
-                                          position);
-                    actions.addEvent (juce::MidiMessage::programChange (outputChannel,
-                                                                         matched->program.load()),
-                                      position);
-                    break;
-                case controller:
-                    actions.addEvent (juce::MidiMessage::controllerEvent (
-                                          outputChannel, matched->controllerNumber.load(),
-                                          matched->controllerValue.load()), position);
-                    break;
-                case keyswitch:
-                default:
-                {
-                    const auto key = matched->keyswitchNote.load();
-                    actions.addEvent (juce::MidiMessage::noteOn (
-                                          outputChannel, key,
-                                          (juce::uint8) matched->keyswitchVelocity.load()), position);
-                    // Most articulation engines latch on note-on; the paired release prevents a
-                    // library that tracks held keys from leaving a silent key logically down.
-                    actions.addEvent (juce::MidiMessage::noteOff (outputChannel, key), position);
-                    break;
-                }
-            }
+            emitSelection (*matched, incomingChannel, metadata.samplePosition, actions);
         }
     }
 
@@ -168,6 +167,7 @@ private:
     enum OutputType { keyswitch = 0, programChange, controller };
     struct Compiled
     {
+        std::atomic<juce::int64> identity {0};
         std::atomic<int> triggerNote { 24 };
         std::atomic<int> triggerChannel { 0 };
         std::atomic<int> type { keyswitch };
@@ -181,6 +181,47 @@ private:
         std::atomic<int> controllerValue { 127 };
     };
 
+    void emitSelection (const Compiled& entry, int incomingChannel, int position, juce::MidiBuffer& actions) noexcept
+    {
+        active.store (entry.identity.load());
+        const auto outputChannel = entry.outputChannel.load() > 0
+                                     ? entry.outputChannel.load() : incomingChannel;
+        switch (entry.type.load())
+        {
+            case programChange:
+                if (const auto msb = entry.bankMsb.load(); msb >= 0)
+                    actions.addEvent (juce::MidiMessage::controllerEvent (outputChannel, 0, msb),
+                                      position);
+                if (const auto lsb = entry.bankLsb.load(); lsb >= 0)
+                    actions.addEvent (juce::MidiMessage::controllerEvent (outputChannel, 32, lsb),
+                                      position);
+                actions.addEvent (juce::MidiMessage::programChange (outputChannel,
+                                                                     entry.program.load()),
+                                  position);
+                break;
+            case controller:
+                actions.addEvent (juce::MidiMessage::controllerEvent (
+                                      outputChannel, entry.controllerNumber.load(),
+                                      entry.controllerValue.load()), position);
+                break;
+            case keyswitch:
+            default:
+            {
+                const auto key = entry.keyswitchNote.load();
+                actions.addEvent (juce::MidiMessage::noteOn (
+                                      outputChannel, key,
+                                      (juce::uint8) entry.keyswitchVelocity.load()), position);
+                // Most articulation engines latch on note-on; the paired release prevents a
+                // library that tracks held keys from leaving a silent key logically down.
+                actions.addEvent (juce::MidiMessage::noteOff (outputChannel, key), position);
+                break;
+            }
+        }
+    }
+
+    juce::AbstractFifo pending {64};
+    std::array<juce::int64,64> requests {};
+    std::atomic<juce::int64> active {0};
     std::array<Compiled, maxArticulations> entries {};
     std::atomic<int> count { 0 };
     std::atomic<int> partInputChannel { 0 };

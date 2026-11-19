@@ -277,7 +277,7 @@ namespace
             "removeRandomModulator", "setGroupSwitch", "addBus", "removeBus", "renameBus", "setBusLevel",
             "setBusDestination", "setPartDestination", "addReturn", "removeReturn", "renameReturn",
             "setReturnLevel", "setSendLevel", "setMonitorPan", "applyFeedbackNotch", "clearFeedbackNotch", "setExtraOut", "removeExtraOut", "setPartMidiSource",
-            "addMidiSlot", "removeMidiSlot", "moveMidiSlot", "setMidiSlotBypassed", "setMidiSlotOptions",
+            "addMidiSlot", "splitLegacyShaping", "removeMidiSlot", "moveMidiSlot", "setMidiSlotBypassed", "setMidiSlotOptions",
             "setPartArp", "setPartMidiFx", "addPattern", "removePattern", "renamePattern",
             "setPatternOptions", "createPatternVariations", "addLane", "removeLane", "setLaneOptions",
             "clearLane", "euclidFill", "setStep", "toggleStep", "setStepParameterLock",
@@ -7603,7 +7603,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         if (!stageLocked && !isPlayer() && entitlements().edition==licensing::Edition::pro) rack.previewMidiModule(payload["partId"].toString(),payload["type"].toString());
         return;
     }
-    if (cmd == "addMidiSlot" || cmd == "removeMidiSlot" || cmd == "moveMidiSlot"
+    if (cmd == "addMidiSlot" || cmd == "splitLegacyShaping" || cmd == "removeMidiSlot" || cmd == "moveMidiSlot"
         || cmd == "setMidiSlotBypassed" || cmd == "setMidiSlotOptions")
     {
         // The chain's own commands: everything addresses (partId, slotId) except add, which
@@ -7659,6 +7659,27 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         {
             emitError ("Unknown MIDI module.");
             return;
+        }
+        else if (cmd == "splitLegacyShaping")
+        {
+            const auto original = chain.getReference (index);
+            if (original.type != "fx") return;
+            juce::StringArray types {"velocity", "key", "chord"};
+            if (!original.fx.drumNotes.isEmpty()) types.insert (0, "drumMap");
+            if (chain.size() - 1 + types.size() > perf::MidiInsertRack::maxSlots)
+            {
+                emitError ("The MIDI chain needs " + juce::String (types.size() - 1) + " free slots to split Note shaping.");
+                return;
+            }
+            chain.remove (index);
+            for (const auto& type : types)
+            {
+                // Chord pads and saved chord targets continue to address the original slot.
+                auto slot = original;
+                slot.slotId = type == "chord" ? original.slotId : juce::Uuid().toDashedString();
+                slot.type = type;
+                chain.insert (index++, std::move (slot));
+            }
         }
         else if (cmd == "removeMidiSlot")
         {
@@ -9731,6 +9752,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             return;
         }
         emitState();
+        return;
+    }
+
+    if (cmd == "selectArticulation")
+    {
+        rack.selectArticulation (payload["partId"].toString(), payload["slotId"].toString(), payload["entryId"].toString());
         return;
     }
 
