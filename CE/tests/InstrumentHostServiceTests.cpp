@@ -12447,6 +12447,42 @@ void testHardwarePanelWindow()
           "the device profile, assigned page and last edited value belong to the rack");
 }
 
+void testHardwareReadback()
+{
+    const auto dir = freshDataDir ("hardware-readback");
+    const auto profile = juce::File(__FILE__).getParentDirectory().getSiblingFile("profiles")
+                             .getChildFile("test/test-sysex-synth.ceditor-device.json");
+    juce::MidiMessage sent;
+    int sends = 0;
+    Harness h (dir, {}, [&] (InstrumentHostService::Options& o)
+    {
+        o.midiInputEnabled = [] (const auto& id) {return id=="synth-in";};
+        o.listMidiOutputs = [] {juce::StringPairArray ports; ports.set("synth-out","Keys"); return ports;};
+        o.openMidiOutput = [&] (const auto&,juce::String&) -> ceditor::host::MidiSendProcessor::Sink
+        {return [&] (const auto& buffer) {for(auto msg : buffer) { ++sends; sent=msg.getMessage(); }};};
+        o.pickDocumentFile = [profile] (bool,const auto&,const auto&,const auto&,auto done) {done(profile.getFullPathName());};
+    });
+    h.cmd("getState"); h.cmd("addPart");
+    const auto id=h.firstPartId();
+    h.cmd("setHardwareConfig",{{"partId",id},{"midiOutputId","synth-out"},{"midiOutputName","Keys"}});
+    h.cmd("importPanelProfile",{{"partId",id}});
+    h.cmd("readHardwareControls",{{"partId",id},{"input","synth-in"},{"dump","currentPatchDump"}});
+    check(juce::String::toHexString(sent.getRawData(),sent.getRawDataSize(),1)=="f0 7d 10 00 01 f7",
+          "the selected hardware part requests its current patch from the profile");
+    const int sentBefore=sends;
+    const juce::uint8 data[]={0xf0,0x7d,0x10,0x01,0x40,0x02,0x43,0xf7};
+    const juce::MidiMessage reply(data,sizeof(data));
+    h.service->observeMidiEndpoint("wrong","Other",reply);
+    h.service->drainParameterEvents();
+    auto values=[&]{return h.service->getRackHost().getPerformance().findPart(id)->profileControlValues;};
+    const juce::String key="@device:test-sysex-synth/filter.cutoff";
+    check(!values().hasProperty(key),"an identical dump from another input is ignored");
+    h.service->observeMidiEndpoint("synth-in","Keys",reply);
+    h.service->drainParameterEvents();
+    check(std::abs((double)values().getProperty(key,-1)-64.0/127)<.001 && sends==sentBefore,
+          "readback updates cutoff from the synth without echoing the setting to the port");
+}
+
 void testHardwarePortResolution()
 {
     const auto dir = freshDataDir ("port-resolution");
@@ -18379,7 +18415,7 @@ int main (int argc, char* argv[])
     if (std::getenv ("HOSTAGE_TEST_BACKING")) { testMidiBackingRoutes(); testSongBackingFiles(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_GIG")) { testShows(); return failures ? 1 : 0; }
-    if (std::getenv ("HOSTAGE_TEST_HARDWARE_PANEL")) { testHardwarePanelWindow(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_HARDWARE_PANEL")) { testHardwarePanelWindow(); testHardwareReadback(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_SEQUENCE")) { testCommandSequences(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_FEEDBACK")) { testFeedbackFinder(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_LIVE_INPUT")) { testLiveInputPart(); return failures ? 1 : 0; }
@@ -18465,6 +18501,7 @@ int main (int argc, char* argv[])
     testLineCheck();
     testInputSignalLearning();
     testHardwarePanelWindow();
+    testHardwareReadback();
     testHardwarePortResolution();
     testHardwareTotalRecall();
     testHardwarePatchesInTheLibrary();

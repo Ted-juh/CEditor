@@ -227,7 +227,7 @@ namespace
     bool isEditorOnlyCommand (const juce::String& command, const juce::var& payload)
     {
         static const juce::StringArray editorOnly {
-            "importHardwarePanel", "importPanelProfile", "setCommandSequence", "testCommandSequence", "captureCommandSequence",
+            "readHardwareControls", "importHardwarePanel", "importPanelProfile", "setCommandSequence", "testCommandSequence", "captureCommandSequence",
             "createTouchedPage", "getTouchedPageCandidates", "addControlPage", "removeControlPage", "renameControlPage", "generateControlPages",
             "setControlPagePreset", "assignControlSlot", "assignSurfaceControl", "clearControlSlot",
             "learnControlSlotParameter", "quickLearnParameter", "setFaderLayers", "setPadLayers",
@@ -985,6 +985,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         importPanelDocument (payload["partId"].toString(), cmd == "importPanelProfile");
         return;
     }
+    if (cmd == "readHardwareControls") { beginHardwareRead (payload); return; }
     if (cmd == "openHardwarePanel") { openHardwarePanel (payload["partId"].toString()); return; }
     if (cmd == "setCommandSequence") { editCommandSequence (payload); return; }
     if (cmd == "testCommandSequence")
@@ -9847,6 +9848,7 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
     requestedSurfacePageId.clear();
     requestedSurfacePageForSong = false;
 
+    clearHardwareRead();
     hardwareProfiles.clear();
     ++panelEpoch;
     closeHardwarePanel();
@@ -11538,6 +11540,16 @@ bool InstrumentHostService::saveMidiConnections (const InterfaceMidiMap& next)
 
 void InstrumentHostService::observeMidiEndpoint (const juce::String& id,const juce::String& name,const juce::MidiMessage& message)
 {
+    if (message.isSysEx() && readingProfile.load())
+    {
+        std::scoped_lock lock (profileReadLock);
+        const auto bytes = (size_t)message.getRawDataSize();
+        if (id == readEndpoint && readBytes + bytes <= 1024 * 1024 && readMessages.size() < 128)
+        {
+            readMessages.push_back (message);
+            readBytes += bytes;
+        }
+    }
     if (panelListening.load() && message.getRawDataSize() <= 1024 * 1024)
     {
         std::scoped_lock lock (panelMidiLock);
@@ -11970,6 +11982,123 @@ void InstrumentHostService::publishLayerNote()
     }
     event.getDynamicObject()->setProperty("routes",routes);
     options.emit("instrumentHostLayerNote",event);
+}
+
+void InstrumentHostService::clearHardwareRead()
+{
+    readingProfile.store (false);
+    std::scoped_lock lock (profileReadLock);
+    readEndpoint.clear();
+    readMessages.clear();
+    readBytes = 0;
+    profileRead = {};
+}
+
+void InstrumentHostService::beginHardwareRead (const juce::var& payload)
+{
+    const auto id = payload["partId"].toString();
+    auto* profile = pageProfile (id);
+    const auto port = resolvedHardwareOutputs.find (id);
+    if (!profile || port == resolvedHardwareOutputs.end())
+    { emitError ("Import a device profile and map the part's MIDI output first."); return; }
+    const auto input = payload["input"].toString();
+    if (input.isEmpty() || !(options.midiInputEnabled ? options.midiInputEnabled(input) : deviceManager.isMidiInputDeviceEnabled(input)))
+    { emitError ("Choose the synth's enabled MIDI return in Audio & MIDI."); return; }
+    const auto dump = payload["dump"].toString();
+    if (!profile->engine.dumpDefinitionIds().contains (dump))
+    { emitError ("Choose a dump defined by this device profile."); return; }
+    auto request = profile->engine.compileDeviceRequest ("rack", dump);
+    if (!request.ok || request.expectedResponseKind != "dump" || request.expectedDumpId != dump)
+    { emitError ("The profile has no matching read request for this dump."); return; }
+    juce::MidiBuffer messages;
+    for (const auto& spec : request.transaction.messages)
+    {
+        if (spec.bytes.size() < 2 || spec.bytes[0] != 0xf0)
+        { emitError ("This device request requires a different transport."); return; }
+        std::vector<juce::uint8> bytes;
+        for (int b : spec.bytes) bytes.push_back ((juce::uint8)b);
+        messages.addEvent (juce::MidiMessage (bytes.data(), (int)bytes.size()), 0);
+    }
+    if (messages.isEmpty()) { emitError ("The profile returned an empty request."); return; }
+    clearHardwareRead();
+    profileRead.part = id;
+    profileRead.source = profile->source;
+    profileRead.channel = rack.getPerformance().findPart(id)->midiOutChannel;
+    profileRead.input = input;
+    profileRead.output = port->second;
+    profileRead.dump = dump;
+    profileRead.deadline = juce::Time::getMillisecondCounterHiRes() + juce::jlimit (100,60000,request.timeoutMs);
+    profileRead.status = "Waiting for " + dump;
+    {
+        std::scoped_lock lock (profileReadLock);
+        readEndpoint = input;
+        readingProfile.store (true);
+    }
+    if (!rack.sendHardwareMidi (id, messages))
+    { clearHardwareRead(); emitError ("The synth's MIDI output is unavailable."); }
+    emitState();
+}
+
+void InstrumentHostService::pollHardwareRead()
+{
+    if (!readingProfile.load()) return;
+    auto* part = const_cast<Performance&>(rack.getPerformance()).findPart (profileRead.part);
+    auto* profile = pageProfile (profileRead.part);
+    const auto port = resolvedHardwareOutputs.find (profileRead.part);
+    const auto finish = [&] (const juce::String& status)
+    {
+        auto id = profileRead.part;
+        clearHardwareRead();
+        profileRead.part = id;
+        profileRead.status = status;
+        emitState();
+    };
+    if (!part || !profile || profileRead.source != profile->source || port == resolvedHardwareOutputs.end()
+        || port->second != profileRead.output || part->midiOutChannel != profileRead.channel)
+    { finish ("Read cancelled because the part or its routing changed."); return; }
+    std::vector<juce::MidiMessage> arrived;
+    {
+        std::scoped_lock lock (profileReadLock);
+        readMessages.swap (arrived);
+        readBytes = 0;
+    }
+    for (const auto& message : arrived)
+    {
+        const auto hex = juce::String::toHexString (message.getRawData(), message.getRawDataSize(), 1);
+        const auto parsed = profile->engine.parseDumpMessage (hex);
+        if (parsed.dumpId != profileRead.dump || !parsed.ok) continue;
+        juce::var values = parsed.values;
+        if (!parsed.complete)
+        {
+            profileRead.bytes += (size_t)message.getRawDataSize();
+            if (profileRead.bytes > 1024*1024 || profileRead.fragments.size() >= 128)
+            { finish ("The reply exceeded the device read limit."); return; }
+            profileRead.fragments.add (hex);
+            const auto collection = profile->engine.collectDumpMessages (profileRead.fragments);
+            if (!collection.ok || !collection.complete) continue;
+            values = collection.values;
+        }
+        auto updated = part->profileControlValues.clone();
+        if (!updated.isObject()) updated = juce::var (new juce::DynamicObject());
+        int count = 0;
+        for (const auto& [id, control] : profile->controls)
+        {
+            const auto key = control.definition["id"].toString();
+            if (!values.hasProperty (key)) continue;
+            if (auto value = control.normalise (values.getProperty(key,{})))
+            {
+                updated.getDynamicObject()->setProperty (id, *value);
+                ++count;
+            }
+        }
+        if (!count) { finish ("The dump contains no mapped page controls."); return; }
+        part->profileControlValues = updated;
+        savePerformance();
+        finish ("Read " + juce::String(count) + " hardware controls.");
+        return;
+    }
+    if (juce::Time::getMillisecondCounterHiRes() >= profileRead.deadline)
+        finish ("Timed out waiting for a complete matching dump.");
 }
 
 void InstrumentHostService::tickHardwareWrites()
@@ -22173,6 +22302,7 @@ void InstrumentHostService::tickPractice (double now)
 void InstrumentHostService::drainParameterEvents()
 {
     tickHardwareWrites();
+    pollHardwareRead();
     publishLayerNote();
     pollHardwarePanel();
     tickCommandSequences();
@@ -23060,6 +23190,12 @@ juce::var InstrumentHostService::buildStatePayload()
             obj->setProperty ("programBank",        part.programBank);
             obj->setProperty ("programNumber",      part.programNumber);
             obj->setProperty ("panelName", part.panelName);
+            juce::Array<juce::var> reads;
+            if (auto* profile = pageProfile (part.partId))
+                for (const auto& dump : profile->engine.dumpDefinitionIds())
+                    reads.add (dump);
+            obj->setProperty ("readableDumps", reads);
+            if (profileRead.part == part.partId) obj->setProperty ("profileReadStatus", profileRead.status);
             obj->setProperty ("panelProfileName", part.panelProfileName);
             obj->setProperty ("deviceProfileId",    part.deviceProfileId);
             const auto errorIt = hardwareMidiErrors.find (part.partId);

@@ -440,6 +440,7 @@ public:
         // thread only — a script never runs anywhere near the scheduler.
         std::function<void (const juce::String& event, const juce::var& payload)> scriptEvent;
         std::function<juce::StringPairArray()> listMidiOutputs;
+        std::function<bool(const juce::String&)> midiInputEnabled;
         std::function<MidiSendProcessor::Sink (const juce::String& deviceId,
                                                juce::String& errorOut)> openMidiOutput;
         struct PanelWindow
@@ -1560,6 +1561,22 @@ private:
     const HardwarePageProfile::Control* profileControl (const juce::String& partId,const juce::String& id) const;
     void writeHardwareControl (const juce::String& partId,const juce::String& id,float value);
     void tickHardwareWrites();
+    void beginHardwareRead (const juce::var&);
+    void pollHardwareRead();
+    void clearHardwareRead();
+    struct ProfileRead
+    {
+        juce::String part, source, input, output, dump, status;
+        int channel = 0;
+        double deadline = 0;
+        juce::StringArray fragments;
+        size_t bytes = 0;
+    } profileRead;
+    std::atomic<bool> readingProfile { false };
+    std::mutex profileReadLock;
+    juce::String readEndpoint;
+    std::vector<juce::MidiMessage> readMessages;
+    size_t readBytes = 0;
     void importPanelDocument (const juce::String& partId, bool profile);
     void openHardwarePanel (const juce::String& partId);
     void closeHardwarePanel();

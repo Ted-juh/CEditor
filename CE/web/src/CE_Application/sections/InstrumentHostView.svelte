@@ -1,5 +1,5 @@
 <script>
-  import {importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
+  import {readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
   import {setTalkbackInput} from '../stores/instrumentHost.js';
   import PluginSwapReview from "./PluginSwapReview.svelte";
   import { isJuceAvailable } from '../bridge/bridge.js';
@@ -2317,6 +2317,27 @@
               {/if}
               {#if focusedPart.panelProfileName}<span>{focusedPart.panelProfileName}</span>{/if}
             </div>
+            {#if focusedPart.readableDumps?.length && !$hostState.stageLocked && !$hostState.player}
+              {#key focusedPart.partId}
+                <form class="fx-head" onsubmit={e=>{
+                  e.preventDefault();
+                  const fields=new FormData(e.currentTarget);
+                  readHardwareControls(focusedPart.partId,fields.get('input'),fields.get('dump'));
+                }}>
+                  <label>MIDI return <select name="input" required>
+                    <option value="">Choose input</option>
+                    {#each $hostAudioDevices.midiInputs.filter(p=>p.enabled) as input}
+                      <option value={input.id}>{input.name}</option>
+                    {/each}
+                  </select></label>
+                  <label>Read settings <select name="dump">
+                    {#each focusedPart.readableDumps as dump}<option value={dump}>{dump}</option>{/each}
+                  </select></label>
+                  <button type="submit">Read from synth</button>
+                  <span role="status">{focusedPart.profileReadStatus}</span>
+                </form>
+              {/key}
+            {/if}
             {#if focusedPart.midiOutError}
               <div class="hw-error" role="alert">{focusedPart.midiOutError}</div>
             {/if}

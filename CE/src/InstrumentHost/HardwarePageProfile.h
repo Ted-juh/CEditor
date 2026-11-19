@@ -4,6 +4,7 @@
 #include "DeviceProfile/DeviceProfileEngine.h"
 #include <map>
 #include <deque>
+#include <optional>
 
 namespace ceditor::host
 {
@@ -22,6 +23,21 @@ struct HardwarePageProfile
             const auto& range = definition["range"];
             const auto numeric = (double)range["min"] + value * ((double)range["max"] - (double)range["min"]);
             return definition["type"].toString() == "float" ? juce::var(numeric) : juce::var(juce::roundToInt(numeric));
+        }
+        std::optional<float> normalise (const juce::var& value) const
+        {
+            const auto& choices = definition["choices"];
+            if (choices.size() > 0)
+            {
+                for (int i = 0; i < choices.size(); ++i)
+                    if (choices[i]["id"] == value || choices[i]["value"] == value)
+                        return choices.size() == 1 ? 0.0f : (float)i / (choices.size()-1);
+                return {};
+            }
+            if (definition["type"].toString() == "boolean") return (bool)value ? 1.0f : 0.0f;
+            const double low = definition["range"]["min"], high = definition["range"]["max"];
+            if (high <= low || !(value.isInt() || value.isInt64() || value.isDouble())) return {};
+            return (float)juce::jlimit (0.0, 1.0, ((double)value-low)/(high-low));
         }
         juce::String text (float value) const
         {
