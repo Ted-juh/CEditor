@@ -31,6 +31,18 @@ try {
   });
   await page.getByTestId('host-utility-devices').click();
   await page.evaluate(async()=>{
+    const {hostAudioDevices}=await import('/src/CE_Application/stores/instrumentHost.js');
+    hostAudioDevices.update(d=>({...d,outputs:['M-Track'],current:'M-Track',listenDevices:[{name:'usb.wireless',label:'Wireless headphones'}]}));
+  });
+  const phones=page.getByRole('combobox',{name:/Headphone Listen output/});
+  await phones.selectOption({label:'Wireless headphones'});
+  await page.getByText('Headphone output connected',{exact:true}).waitFor();
+  assert.equal(await phones.inputValue(),'device:usb.wireless');
+  assert.equal(await page.getByRole('option',{name:'M-Track',exact:true}).evaluate(o=>o.selected),true);
+  await phones.selectOption({label:'Unassigned'});
+  assert.equal(await phones.inputValue(),'-1');
+
+  await page.evaluate(async()=>{
     const {hostLineCheck}=await import('/src/CE_Application/stores/instrumentHost.js');
     hostLineCheck.set({active:true,index:0,passed:0,confirmMain:true,rows:[
       {kind:'Output',name:'Main PA',peak:0,mapped:true,status:'Pending',identified:false}]});

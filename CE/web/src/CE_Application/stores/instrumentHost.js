@@ -555,7 +555,7 @@ function mockDeskBanks(state,mixId = '') {
   const banks = [];
   for (const [bank,rows] of groups) for (let first=0; first<rows.length; first+=8) {
     banks.push({bank,bankTotal:rows.length,bankFirst:first,parts:rows.slice(first,first+8).map(row=>({
-      ...row,listen:state.product?.daw?.listenStrip===row.id
+      ...row,listen:state.product?.daw?.listenStrips?.includes(row.id)
     }))});
   }
   return banks.length ? banks : [{bank:'Parts',bankTotal:0,bankFirst:0,parts:[]}];
@@ -610,10 +610,10 @@ function mockStageScreen(kind, state, cursor, library) {
     }
     const channel = state.rack.parts.find(p=>p.partId===cursor.deskChannel && p.liveInput);
     if (channel) return {call:'set_channel', payload:channelPayload(channel,cursor.channelEncoder ?? 0,
-      state.product?.daw?.listenStrip === channel.partId)};
+      state.product?.daw?.listenStrips?.includes(channel.partId))};
     return { call: SURFACE_STAGE_CALLS.meters, payload: metersPayload({
       masterVolume: state?.product?.daw?.masterLevel ?? 1,
-      ...mockDeskBank(state,cursor), touched:cursor.touched ?? -1, padMode:cursor.deskMode ?? 0,
+      ...mockDeskBank(state,cursor), touched:cursor.touched ?? -1, padMode:0,
     }) };
   }
   if (kind === 'changes') {
@@ -884,8 +884,18 @@ function mockSurfaceInput(data) {
       mockSurfaceCursor.set({...cursor,[key]:bank,touched:-1,deskChannel:''});
       return;
     }
-    if (value === 127 && cc>=42 && cc<=45) {
-      mockSurfaceCursor.set({...cursor,deskMode:cc-42,deskChannel:'',deskMix:''});
+    if (mixAt < 0 && !cursor.deskChannel && !cursor.finder && (cc===34 || (cc===33 && value===127))) {
+      const rows=mockDeskBank(state,cursor).parts;
+      if (!rows.length) return;
+      const delta=cc===34 ? (value<64 ? value : value-128) : 0;
+      const touched=Math.max(0,Math.min(rows.length-1,Math.max(0,cursor.touched ?? 0)+delta));
+      const row=rows[touched];
+      if (cc===34) mockSurfaceCursor.set({...cursor,touched});
+      else if (row.monitor) mockSurfaceCursor.set({...cursor,deskMix:row.id,mixBank:0,touched:-1});
+      else if (row.kind===0) {
+        focusRackPart(row.id,{followEditor:false});
+        mockSurfaceCursor.set({...cursor,touched,deskChannel:row.liveInput ? row.id : '',channelEncoder:0});
+      }
       return;
     }
     if (value > 0 && cc>=1 && cc<=8) {
@@ -898,21 +908,10 @@ function mockSurfaceInput(data) {
       if (input) {
         const field=['highPass','gate','equalizer','compressor'][cc-1];
         if (field) setInputChannelStrip(input.partId,{[field]:!input.channelStrip[field]});
-        if (cc===5) listenStrip(state.product.daw.listenStrip===input.partId?'':input.partId);
+        if (cc===5) listenStrip(input.partId);
         if (cc===8) mockSurfaceCursor.set({...cursor,deskChannel:''});
         return;
       }
-      const row = mockDeskBank(state,cursor).parts[cc-1];
-      if (!row) return;
-      const mode = cursor.deskMode ?? 0;
-      if (mode===2) listenStrip(row.listen ? '' : row.id);
-      else if (row.monitor && mode===3) mockSurfaceCursor.set({...cursor,deskMix:row.id,mixBank:0});
-      else if (row.kind===0 && mode===3) {
-        focusRackPart(row.id,{followEditor:false});
-        if (row.liveInput) mockSurfaceCursor.set({...cursor,deskChannel:row.id,channelEncoder:0});
-      }
-      else if (row.kind!==0 && (mode===0 || mode===1)) setGroupSwitch(row.id,mode===1?'solo':'mute',mode===1?!row.solo:!row.muted);
-      else if (row.kind===0) setPartMixer(row.id,mode===0 ? {mute:!row.muted} : {solo:!row.solo});
       return;
     }
   }
@@ -2532,6 +2531,9 @@ export function normalizeAudioDevices(payload) {
     clockOutput: String(p.clockOutput ?? ''),
     clockOutputReady: p.clockOutputReady === true,
     talkbackInput: Number(p.talkbackInput ?? -1),
+    listenDevices: Array.isArray(p.listenDevices) ? p.listenDevices : [],
+    listenDevice: String(p.listenDevice ?? ''),
+    listenReady: p.listenReady === true,
     listenPair: Number(p.listenPair ?? -1),
     clickPair: Number(p.clickPair ?? -1),
     availableOutputPairs: Number(p.availableOutputPairs ?? 0),
@@ -2949,7 +2951,7 @@ export function normalizeProduct(payload) {
       feedbackHz: Number(daw.feedbackHz ?? 0),
       feedbackNotchHz: Number(daw.feedbackNotchHz ?? 0),
       talkbackMix: String(daw.talkbackMix ?? ''),
-      listenStrip: String(daw.listenStrip ?? ''),
+      listenStrips: Array.isArray(daw.listenStrips) ? daw.listenStrips : daw.listenStrip ? [daw.listenStrip] : [],
       outputRoutes: Array.isArray(daw.outputRoutes) ? daw.outputRoutes : [],
       outputLevels: Array.from({length:8},(_,i)=>Number(daw.outputLevels?.[i] ?? 1)),
       outputPairs: Number(daw.outputPairs ?? 1),
@@ -6297,7 +6299,12 @@ function applyMockEdit(state, payload) {
     next.rack.focusedPartId = partId;
     return next;
   }
-  if (cmd === 'listenStrip') { next.product.daw.listenStrip = payload.strip; return next; }
+  if (cmd === 'listenStrip') {
+    const ids = next.product.daw.listenStrips ?? [];
+    next.product.daw.listenStrips = !payload.strip ? [] : ids.includes(payload.strip)
+      ? ids.filter(id=>id!==payload.strip) : [...ids,payload.strip];
+    return next;
+  }
   if (cmd === 'setGroupSwitch') {
     const group=next.rack.buses.find(b=>b.busId===payload.strip) ?? next.rack.returns.find(r=>r.returnId===payload.strip);
     if (group && ['mute','solo'].includes(payload.field) && typeof payload.on==='boolean') group[payload.field]=payload.on;
@@ -9522,7 +9529,9 @@ function send(payload) {
     }
     if (payload?.cmd === 'setAudioDevice') {
       hostAudioDevices.update((d) => ({ ...d, current: payload.name ?? d.current,
-        clickPair: payload.clickPair ?? d.clickPair, listenPair: payload.listenPair ?? d.listenPair,
+        clickPair: payload.clickPair ?? d.clickPair, listenPair: payload.listenDevice != null ? -1 : payload.listenPair ?? d.listenPair,
+        listenDevice: payload.listenPair != null ? '' : payload.listenDevice ?? d.listenDevice,
+        listenReady: payload.listenPair != null ? false : payload.listenDevice != null ? !!payload.listenDevice : d.listenReady,
         inputName: payload.inputName ?? d.inputName, deviceType: payload.deviceType ?? d.deviceType,
         sampleRate: payload.sampleRate ?? d.sampleRate, bufferSize: payload.bufferSize ?? d.bufferSize }));
       return;

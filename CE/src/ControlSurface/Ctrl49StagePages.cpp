@@ -386,13 +386,17 @@ Bytes buildMetersPayload (const MetersView& view)
             out.push_back (byte ((int) std::lround (row.reduction)));
             out.push_back ((row.solo ? 1 : 0) | (row.listen ? 2 : 0));
         }
-        if (!view.mixId.empty())
         {
             appendString (out,view.mixId,64);
             out.push_back (byte(view.mixSlot));
             out.push_back (byte((int)view.mixNames.size(),0,6));
             for (size_t m=0;m<std::min<size_t>(6,view.mixNames.size());++m) appendString(out,view.mixNames[m],18);
         }
+        // Separate physical travel from the half-decibel meter and readout bytes.
+        auto position = [](float gain) { return byte((int)std::lround(std::clamp(gain, 0.f, 2.f) * 67.f)); };
+        for (int i = first; i < first + strips; ++i)
+            out.push_back(position(view.parts[(size_t)i].volume));
+        out.push_back(position(view.masterVolume));
     }
     return out;
 }

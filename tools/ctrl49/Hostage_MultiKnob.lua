@@ -1280,6 +1280,10 @@ function set_meters(args)
     local count = get_byte(args,i+1)
     i=i+2
     for k=1,math.min(count,6) do meters.mixNames[k],i=read_string(args,i) end
+    if #args >= i + meters.strips + 1 then
+        for k=1,meters.strips do parts[k].handle = get_byte(args,i+k-1) end
+        meters.master[4] = get_byte(args,i+meters.strips)
+    end
     meters.parts = parts
     meters_age(9,meters.master[1],meters.master[2])
     page_kind = 8
@@ -1290,14 +1294,21 @@ local function desk_height(b)
     return math.max(0, math.min(134, math.floor((meter_db(b) + 48) * 134 / 54)))
 end
 
-local function draw_desk_strip(k, name, l, r, fader, flags, gr, state)
+local desk_modes = {
+    {"M","Mute",0xFF50A9FF}, {"L","Listen",0xFF55DB87},
+    {"S","Solo",0xFFFFD257}, {"O","On/Off",0xFFFF6565}
+}
+
+local function draw_desk_strip(k, name, l, r, fader, flags, gr, state, handle, kind)
     local x = 4 + (k - 1) * 52
     local accent = skin > 0 and skins[skin][2] or PART_COLOURS[(k-1)%8+1]
     outline(x,32,50,207,meters.touched == k-1 and WHITE or ROW)
     say(SMALL,name,WHITE,x+2,34,46,26)
     draw_rect(x+17,63,3,134,GREY)
     draw_rect(x+33,63,10,134,ROW)
-    local y = 196-desk_height(fader)
+    -- Older payloads carry only the gain readout. Convert dB back to linear travel.
+    if handle == nil then handle = fader == 0 and 0 or math.floor(67 * 10^(meter_db(fader)/20) + 0.5) end
+    local y = 196-math.min(134,handle)
     if skin > 0 then
         local id,sx,sy = 0x0221,(skin-1)*50,616
         if skin == 4 then id,sx,sy = 0x0241,112,592 end
@@ -1317,11 +1328,14 @@ local function draw_desk_strip(k, name, l, r, fader, flags, gr, state)
     if (meter_clip[k] or 0) > 0 then draw_rect(x+32,60,12,3,WARN) end
     if gr > 0 then draw_rect(x+45,63,2,math.min(134,gr*4),WARN) end
     say(SMALL,meter_db_text(fader),WHITE,x+1,202,48,15)
-    local status = ""
-    if flags % 2 == 1 then status = "M " end
-    if state % 2 == 1 then status = status .. "S " end
-    if state >= 2 then status = status .. "L" end
-    say(SMALL,status,accent,x+2,220,46,15)
+    if k < 9 then
+        draw_rect(x+2,220,46,16,0xFF101216)
+        local active = { flags%2==1, state>=2, state%2==1, math.floor(flags/2)%2==0 }
+        for i=1,(kind==0 and 4 or 3) do
+            local item = desk_modes[i]
+            say(SMALL,item[1],active[i] and item[3] or 0xFFAFB4BC,x+5+(i-1)*11,221,11,14)
+        end
+    end
 end
 
 local feedback_view = {}
@@ -1393,15 +1407,24 @@ local function draw_meters()
     title_bar(mix and "MIX" or "DESK",bank)
     for k = 1,meters.strips do
         local p = meters.parts[k]
-        draw_desk_strip(k,p.name,p.l,p.r,p.fader,p.flags,p.gr,p.state)
+        draw_desk_strip(k,p.name,p.l,p.r,p.fader,p.flags,p.gr,p.state,p.handle,p.kind)
     end
-    draw_desk_strip(9,mix and "MIX" or "MAIN",meters.master[1],meters.master[2],meters.master[3],0,0,0)
+    draw_desk_strip(9,mix and "MIX" or "MAIN",meters.master[1],meters.master[2],meters.master[3],0,0,0,meters.master[4])
     if mix then
-        say(SMALL,"1-6 MIX   7 TALK   8 DESK   SHIFT+DIAL FINDER",GREY,8,249,464,18)
+        say(SMALL,"1-6 MIX   7 TALK   8 DESK   Shift + dial press: Feedback Finder",GREY,8,249,464,18)
         return
     end
-    local modes = {"A MUTE","B SOLO","C LISTEN","D SELECT"}
-    say(SMALL,"PADS: " .. (modes[(meters.mode or 0)+1] or "") .. "    F1-F8 LEVEL    SHIFT+DIAL FINDER",GREY,8,249,464,18)
+    draw_rect(0,240,480,32,BLACK)
+    draw_rect(5,244,470,23,ROW)
+    outline(5,244,470,23,DIM)
+    say(SMALL,"Button Mode:",GREY,12,248,70,16)
+    local starts = {85,137,194,245}
+    for i,item in ipairs(desk_modes) do
+        local x = starts[i]
+        draw_rect(x,252,7,7,item[3])
+        say(SMALL,item[2],WHITE,x+10,248,44,16)
+    end
+    say(SMALL,"Shift + dial: Feedback Finder",GREY,308,248,160,16)
 end
 
 -- --- the knob pages -------------------------------------------------------------------------------

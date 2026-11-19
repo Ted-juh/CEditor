@@ -138,6 +138,9 @@ HostRuntimeShell::HostRuntimeShell()
     editorPane.onLayoutChanged = [this] { resized(); };
 
     InstrumentHostService::Options options;
+   #if JUCE_LINUX
+    options.listenDevice = makePipeWireListen();
+   #endif
     configureHardwarePanelWindow (options);
 
     // The generated product's own per-user directory — never CEditor's, and since each product

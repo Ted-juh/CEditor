@@ -76,6 +76,7 @@ struct Ctrl49SurfaceEndpoints
 {
     std::unique_ptr<IControllerOutput> output;
     std::function<std::optional<Bytes>()> dequeueInput;
+    std::function<bool (int, bool)> setYellowButtonLight, setGreenButtonLight, setRedButtonLight;
     std::function<bool (int, bool)> setBlueButtonLight; // zero-based strip, steady on/off
     std::function<bool()> inputRunning;
     std::function<std::string()> inputFailure;
@@ -182,6 +183,7 @@ private:
     void refreshDisplay (bool toHardware);
     void emitScreen (const Bytes& labels, const Bytes& state, const std::string& stageCall,
                      const Bytes& stage) const;
+    bool onMainDesk() const;
     void paintPads();
     /** LIVE: the part it shows (the rack's focused part, else the first), -1 without parts. */
     int livePart() const;
@@ -259,6 +261,9 @@ private:
     int octaveDetents = 0;
     juce::String octavePart;
     int octaveStep = -1;
+    std::array<int,8> redLights {-1,-1,-1,-1,-1,-1,-1,-1};
+    std::array<int,8> greenLights {-1,-1,-1,-1,-1,-1,-1,-1};
+    std::array<int, 8> yellowLights { -1,-1,-1,-1,-1,-1,-1,-1 };
     std::array<int, 8> blueLights { -1, -1, -1, -1, -1, -1, -1, -1 };
     // METERS: the first part on a strip (E7) and the strip whose encoder turned last.
     juce::String deskChannel, deskMix, finderTarget;
@@ -278,7 +283,7 @@ private:
     void editChain (int encoder, int delta, int pad = -1);
     bool handleDeskChannel (const Ctrl49Action& action);
     void stepDeskBank (int delta);
-    int deskBankIndex = 0, deskPadMode = 0;
+    int deskBankIndex = 0;
     std::array<host::MidiPickup,9> deskPickup {};
     std::array<juce::String,9> deskTargets {};
     int metersTouched = -1;

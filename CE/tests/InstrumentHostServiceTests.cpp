@@ -5155,9 +5155,7 @@ void testCtrl49GraphicEQ()
            "the monitor return and dedicated master fader remain independent");
 
     const auto monitor = desk.returns.getLast().returnId;
-    keyboard.feed(0xb0,45,127); tick();
-    keyboard.feed(0xb0,1,100); tick();
-    keyboard.feed(0xb0,1,0); tick();
+    keyboard.feed(0xb0,33,127); tick();
     fader (1,0.0f); fader (1,0.35f);
     keyboard.feed(0xb0,11,3); tick();
     fader (9,0.75f); fader (9,0.4f);
@@ -5184,7 +5182,7 @@ void testCtrl49GraphicEQ()
     const auto inputId = desk.parts.getLast().partId;
     for (int i=0;i<5;++i) push (juce::MidiMessage::noteOn (1,0x2e,(juce::uint8)127));
     const auto key = [&] (int cc, int value) { keyboard.feed(0xb0,cc,value); tick(); };
-    key(45,127); key(1,100); key(1,0);
+    key(33,127);
     const auto& input = *desk.findPart(inputId);
     key(11,2); key(12,1); key(13,3); key(17,2); key(18,5);
     check (near(input.inputTrimDb,1) && near(input.channelStrip.gateDb,-49)
@@ -6624,7 +6622,22 @@ void testCtrl49Meters()
 
     double fakeNow = 0.0;
     Ctrl49SurfaceBroker::Options options;
-    options.discover = []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
+    FakeSurface fake;
+    std::array<int,8> red {};
+    std::array<int,8> green {};
+    std::array<int,8> yellow;
+    std::array<int,8> blue {};
+    yellow.fill(-1);
+    options.discover = [&] {
+        auto ends = fake.makeEndpoints();
+        ends->setBlueButtonLight = [&](int strip,bool on) {blue[(size_t)strip]=on;return true;};
+        ends->setRedButtonLight = [&](int strip,bool on) {red[(size_t)strip]=on;return true;};
+        ends->setGreenButtonLight = [&](int strip,bool on) {green[(size_t)strip]=on;return true;};
+        ends->setYellowButtonLight = [&](int strip,bool on) {yellow[(size_t)strip]=on;return true;};
+        return ends;
+    };
+    options.sessionSleep = [](int) {};
+    options.loadingMilliseconds = 0;
     options.emit = [&h] (const juce::String& name, const juce::var& payload)
     {
         h.emits.entries.push_back ({ name, payload });
@@ -6653,7 +6666,12 @@ void testCtrl49Meters()
     const auto& performance = h.service->getRackHost().getPerformance();
     const auto near = [] (float a, float b) { return std::abs (a - b) < 1.0e-3f; };
 
-    tickPast();
+    for (int i=0;i<400 && broker.state()!=Ctrl49SurfaceBroker::State::connected;++i)
+    {
+        tickPast();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    check (broker.state()==Ctrl49SurfaceBroker::State::connected,"connected for yellow solo feedback");
     check (! sequentialSurfacePages (h, broker, tickPast).contains (broker.pages().meters), "METERS is not on the surface until it is asked for");
     h.cmd ("layersOnSurface", { { "on", true } });
     h.cmd ("metersOnSurface", { { "on", true } });
@@ -6686,17 +6704,78 @@ void testCtrl49Meters()
            "a pan gesture preserves channel and master gain");
     bytes = payload();
     check (at (bytes, 3) == 0 && at (bytes, 6) == 115, "the desk marks the encoder's strip");
-    press (42,127); press (2,100); press (2,0); tickPast();
-    check (performance.parts[1].mute && !performance.parts[0].mute, "desk pad A2 toggles only the second mute");
-    press (43,127); press (1,100); press (1,0); tickPast();
-    check (performance.parts[0].solo && !performance.parts[1].solo, "desk pad B1 toggles first solo independently");
-    press (45,127); press (2,100); press (2,0); tickPast();
-    check (performance.focusedPartId == performance.parts[1].partId, "desk pad D2 selects the second channel");
+    const auto pressYellow = [&](int strip)
+    {
+        yellow.fill(0); // Simulate firmware switching every other yellow light off.
+        yellow[(size_t)strip]=1;
+        h.service->noteMidiActivity("CTRL49 Mackie/HUI",juce::MidiMessage::noteOn(1,8+strip,(juce::uint8)127));
+        h.service->noteMidiActivity("CTRL49 Mackie/HUI",juce::MidiMessage::noteOff(1,8+strip));
+        h.service->drainParameterEvents();
+        tickPast();
+    };
+    pressYellow(0);
+    pressYellow(1);
+    check(performance.parts[0].solo && performance.parts[1].solo && yellow[0]==1 && yellow[1]==1,
+          "yellow B2 restores the firmware-extinguished B1 while both channels are soloed");
+    const auto bluePress = [&](int strip) {
+        h.service->noteMidiActivity("CTRL49 Mackie/HUI",juce::MidiMessage::noteOn(1,16+strip,(juce::uint8)127));
+        h.service->noteMidiActivity("CTRL49 Mackie/HUI",juce::MidiMessage::noteOff(1,16+strip));
+        h.service->drainParameterEvents();
+        tickPast();
+    };
+    green[0] = 1; // Firmware selects the key before HoSTage replies.
+    h.service->noteMidiActivity("CTRL49 Mackie/HUI",juce::MidiMessage::noteOn(1,24,(juce::uint8)127));
+    h.service->noteMidiActivity("CTRL49 Mackie/HUI",juce::MidiMessage::noteOff(1,24));
+    h.service->drainParameterEvents();
+    tickPast();
+    check(!green[0] && h.emits.lastError().contains("Listen output") && yellow[0] && yellow[1],
+          "green B1 requests Listen, corrects its light without a cue output and preserves both solos");
+    const auto redPress = [&](int slot) {
+        red.fill(0);
+        h.service->noteMidiActivity("CTRL49 Mackie/HUI",juce::MidiMessage::noteOn(1,slot,(juce::uint8)127));
+        h.service->noteMidiActivity("CTRL49 Mackie/HUI",juce::MidiMessage::noteOff(1,slot));
+        h.service->drainParameterEvents();tickPast();
+    };
+    check(red[0] && red[1] && !red[2],"enabled parts light red and unused strips stay dark");
+    redPress(1);
+    check(performance.parts[0].enabled && !performance.parts[1].enabled && red[0] && !red[1],
+          "red B2 disables only the second part and restores B1 feedback");
+    redPress(1);
+    check(performance.parts[1].enabled && red[1] && yellow[1],"red B2 re-enables the part without clearing solo");
+    bluePress(0); bluePress(1);
+    check(performance.parts[0].mute && performance.parts[1].mute && blue[0] && blue[1] && yellow[0] && yellow[1],
+          "both blue mutes can coexist with both yellow solos");
+    bluePress(0);
+    check(!performance.parts[0].mute && performance.parts[1].mute && !blue[0] && blue[1],
+          "unmuting B1 leaves the second blue mute active");
+    h.cmd("setPartMixer",{{"partId",performance.parts[1].partId},{"mute",false}});
+    tickPast();
+    check(!blue[1],"desktop unmute extinguishes the blue light");
+    pressYellow(7);
+    check(yellow[0]==1 && yellow[1]==1 && yellow[7]==0,"empty yellow strip leaves both solos active");
+    pressYellow(1);
+    h.cmd("setPartMixer",{{"partId",h.firstPartId()},{"solo",false}});
+    tickPast();
+    check(!performance.parts[0].solo && !performance.parts[1].solo && yellow[0]==0 && yellow[1]==0,
+          "yellow lights follow hardware and desktop solo changes");
+    for (int bank = 42; bank <= 45; ++bank)
+    {
+        press (bank,127); press (2,100); press (2,0); tickPast();
+    }
+    check (!performance.parts[1].mute && !performance.parts[1].solo && !blue[1] && !yellow[1],
+           "rack drum pads leave DESK switches alone across all four banks");
     h.cmd ("setPartMixer", { { "partId", performance.parts.getReference (1).partId }, { "mute", true } });
     tickPast();
     bytes = payload();
     const auto second = 4 + 5 + (std::size_t) at (bytes, 8);    // past the first strip and its name
     check (at (bytes, second + 3) == 1, "a muted part says so");
+    h.cmd("liveOnSurface",{{"on",true}});
+    h.cmd("showSurfaceStagePage",{{"kind","live"}}); tickPast();
+    check(broker.currentPage()==broker.pages().live && blue[0] && blue[1],"LIVE repaints the blue row with the active steps");
+    bluePress(1);
+    check(!blue[1] && performance.parts[1].mute,"blue B2 on LIVE changes a step and preserves channel mute");
+    h.cmd("showSurfaceStagePage",{{"kind","meters"}}); tickPast();
+    check(broker.currentPage()==broker.pages().meters && !blue[0] && blue[1],"returning to DESK restores the mute lights");
 
     h.cmd ("metersOnSurface", { { "on", false } });
     tickPast();

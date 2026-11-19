@@ -496,20 +496,24 @@ void InstrumentRackHost::endTalkback()
     rewireAudio();
 }
 
-void InstrumentRackHost::setListenPair (int pair)
+void InstrumentRackHost::setListenPair (int pair,bool external)
 {
     const auto next = pair >= 1 && pair <= 7 ? pair : -1;
-    if (listenPair == next) return;
-    listenId.clear();
+    if (listenPair == next && externalListen==external) return;
+    externalListen=external;
+    static_cast<GainPanProcessor*>(listenTap->getProcessor())->sendExternalListen.store(external);
+    listenIds.clear();
     listenPair = next;
     rewireAudio();
 }
 
-bool InstrumentRackHost::listenTo (const juce::String& strip)
+bool InstrumentRackHost::listenTo (const juce::String& strip, bool on)
 {
-    if (strip.isNotEmpty() && (listenPair < 1 || listenPair == physicalOutputPair(0) || (strip != "@master" && ! model.findPart (strip)
+    if (strip.isNotEmpty() && ((!externalListen && (listenPair < 1 || listenPair == physicalOutputPair(0))) || (strip != "@master" && ! model.findPart (strip)
         && ! model.findBus (strip) && ! model.findReturn (strip)))) return false;
-    listenId = strip;
+    if (strip.isEmpty()) listenIds.clear();
+    else if (on) listenIds.addIfNotAlreadyThere(strip);
+    else listenIds.removeString(strip);
     rewireAudio();
     return true;
 }
@@ -1178,6 +1182,7 @@ bool InstrumentRackHost::identifyOutput (int physical)
 
 void InstrumentRackHost::setStandbyOutputs(bool muted)
 {
+    static_cast<GainPanProcessor*>(listenTap->getProcessor())->setStandby(muted);
     for(auto& stage:outputStages)
         static_cast<GainPanProcessor*>(stage->getProcessor())->setStandby(muted);
 }
@@ -2663,7 +2668,7 @@ juce::Array<InstrumentRackHost::UnresolvedPart> InstrumentRackHost::loadModel (P
         graph.removeNode (lp.gainNode->nodeID);
     }
     live.clear();
-    listenId.clear();
+    listenIds.clear();
     talkReturn.clear();
 
     for (auto& [returnId, node] : returnLevelNodes)
@@ -3251,24 +3256,26 @@ void InstrumentRackHost::rewireAudio()
         connectAudioToOutputPair (practiceClickNode.get(), practiceClickPair);
     connectAudioToOutputPair (masterGainNode.get(), physicalOutputPair(0));
     if (identPair >= 0 && identPair < 8) connectAudio (identOutputNode.get(),outputStages[(size_t)identPair].get());
-    if (listenPair > 0 && listenPair != physicalOutputPair(0) && graph.getTotalNumOutputChannels() >= 2 * (listenPair + 1))
+    if (externalListen || (listenPair > 0 && listenPair != physicalOutputPair(0) && graph.getTotalNumOutputChannels() >= 2 * (listenPair + 1)))
     {
-        juce::AudioProcessorGraph::Node* tap = nullptr;
-        if (auto* lp = findLive (listenId)) tap = lp->preFaderNode.get();
-        else if (listenId == "@master") tap = masterGainNode.get();
-        else if (auto b = busLevelNodes.find (listenId); b != busLevelNodes.end()) tap = b->second.get();
-        else if (auto r = returnLevelNodes.find (listenId); r != returnLevelNodes.end()) tap = r->second.get();
-        if (!tap) listenId.clear();
-        else
+        const auto sourceWires = graph.getConnections();
+        for (int i=listenIds.size(); --i>=0;)
         {
-            // Duplicate the fader's input wires, before mute, gain and pan.
-            for (const auto& wire : graph.getConnections())
+            const auto& id = listenIds[i];
+            juce::AudioProcessorGraph::Node* tap = nullptr;
+            if (auto* lp = findLive(id)) tap = lp->preFaderNode.get();
+            else if (id == "@master") tap = masterGainNode.get();
+            else if (auto bus = busLevelNodes.find(id); bus != busLevelNodes.end()) tap = bus->second.get();
+            else if (auto ret = returnLevelNodes.find(id); ret != returnLevelNodes.end()) tap = ret->second.get();
+            if (!tap) { listenIds.remove(i); continue; }
+            // Copy each selected strip's pre-fader input to the headphone summing node.
+            for (const auto& wire : sourceWires)
                 if (wire.destination.nodeID == tap->nodeID && wire.destination.channelIndex != midiChannel)
                     graph.addConnection ({wire.source, {listenTap->nodeID,wire.destination.channelIndex}},
                                          juce::AudioProcessorGraph::UpdateKind::none);
-            connectAudioToOutputPair (listenTap.get(), listenPair);
         }
-        static_cast<GainPanProcessor*> (monitorMix->getProcessor())->setVolumePan (tap ? 0.25f : 1.0f, 0, true);
+        if (!externalListen && !listenIds.isEmpty()) connectAudioToOutputPair(listenTap.get(),listenPair);
+        static_cast<GainPanProcessor*> (monitorMix->getProcessor())->setVolumePan(listenIds.isEmpty()?1.0f:0.25f,0,true);
         connectAudioToOutputPair (monitorMix.get(), listenPair);
     }
 

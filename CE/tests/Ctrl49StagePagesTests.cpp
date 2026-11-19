@@ -433,6 +433,11 @@ int main()
                "the meters payload is the golden the app's test also asserts: 0 dB is 115, +6 the top, "
                "under -57 dB silence, names cut at twelve, muted 1 and off 2");
 
+        view.bank = "Parts";
+        auto desk = c49::buildMetersPayload(view);
+        check (c49::Bytes(desk.end()-4,desk.end()) == c49::Bytes{67,34,0,101} && desk[6] == 115,
+               "desk handles use linear pixels while unity gain still reads zero dB");
+
         check (c49::metersLevelByte (1.0f) == 115 && c49::metersLevelByte (100.0f) == 127
                  && c49::metersLevelByte (0.0f) == 0 && c49::metersLevelByte (-1.0f) == 0,
                "a level byte: 0 dBFS 115, anything louder than +6 the top, nothing and below nothing 0");

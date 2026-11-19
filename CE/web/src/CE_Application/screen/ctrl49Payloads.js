@@ -420,12 +420,15 @@ export function metersPayload(view) {
       out.push(row.kind ?? 0,clampTo(Math.round((row.pan ?? 0)*50)+50,0,100),
         clampTo(Math.round(row.reduction ?? 0),0,255),(row.solo ? 1 : 0) | (row.listen ? 2 : 0));
     }
-    if (view.mixId) {
-      appendCut(out,view.mixId,64);
+    {
+      appendCut(out,view.mixId ?? '',64);
       const names=(view.mixNames ?? []).slice(0,6);
       out.push(view.mixSlot ?? 0,names.length);
       for(const name of names) appendCut(out,name,18);
     }
+    const position = gain => clampTo(Math.round((gain ?? 1) * 67), 0, 134);
+    for (const row of parts.slice(first, first + strips)) out.push(position(row.volume));
+    out.push(position(view.masterVolume));
   }
   return out;
 }

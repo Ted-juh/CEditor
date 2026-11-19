@@ -366,6 +366,7 @@ public:
 
     struct Options
     {
+        std::shared_ptr<ListenDevice> listenDevice;
         juce::File dataDirectory;
         juce::File workerExecutable;
         // Whether the auditioner plays presets in a child process (Stage B2). It uses the same
@@ -679,7 +680,7 @@ public:
     // Message thread. The connected LIVE page consumes this row; other pages use normal mappings.
     std::function<bool(int)> onCtrl49Bank;
     std::function<bool (int, float, float, float)> onCtrl49Fader;
-    std::function<bool (int, bool)> onCtrl49BlueButton;
+    std::function<bool (int, bool)> onCtrl49BlueButton, onCtrl49YellowButton, onCtrl49GreenButton, onCtrl49RedButton;
     const juce::String& feedbackFinderTarget() const { return feedbackTarget; }
     int feedbackCandidateHz() const { return feedbackHz; }
     void holdTalkback (const juce::String& returnId, const juce::String& owner, bool down);
@@ -1502,6 +1503,12 @@ private:
     void hideEditor (const juce::String& targetId = {});
     void startAudio();
     void saveAudioPreferences();
+    void refreshListenRoute();
+    void rememberListenDevice(const juce::String&);
+    juce::String listenDeviceName;
+    std::map<std::string,std::string> listenOutputs;
+    bool listenDeviceReady=false;
+    double nextListenPoll=0;
     void refreshClockOutput();
     juce::MidiDeviceListConnection clockPortListener;
     void setLinkEnabled (bool enabled);

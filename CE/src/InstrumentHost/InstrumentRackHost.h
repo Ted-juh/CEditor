@@ -90,8 +90,12 @@ public:
             }
         return result;
     }
-    void setListenPair (int pair);
-    bool listenTo (const juce::String& strip);
+    void setListenPair (int pair,bool external=false);
+    void attachListenDevice(std::shared_ptr<ListenDevice> device)
+    {
+        static_cast<GainPanProcessor*>(listenTap->getProcessor())->listenDevice=std::move(device);
+    }
+    bool listenTo (const juce::String& strip, bool on = true);
     void refreshShowTranspose();
     void stopFeedbackCapture();
     FeedbackTap* feedbackTap (const juce::String& target) const;
@@ -100,7 +104,7 @@ public:
     bool beginTalkback (int input, const juce::String& returnId);
     void endTalkback();
     const juce::String& talkbackMix() const { return talkReturn; }
-    const juce::String& listenedStrip() const { return listenId; }
+    const juce::StringArray& listenedStrips() const { return listenIds; }
     void setClockOutput (perf::MidiClockOutput::Sink sink)
     {
         static_cast<PerformanceEngineProcessor*> (engineNode->getProcessor())->setClockOutput (std::move (sink));
@@ -573,7 +577,9 @@ private:
     juce::AudioProcessorGraph::Node::Ptr identOutputNode;
     int identPair = -1;
     int listenPair = -1;
-    juce::String listenId, talkReturn;
+    bool externalListen = false;
+    juce::StringArray listenIds;
+    juce::String talkReturn;
     int talkInput = -1, talkPair = -1;
     juce::AudioProcessorGraph::Node::Ptr listenTap, monitorMix;
     int practiceClickPair = -1;

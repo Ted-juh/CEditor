@@ -1178,12 +1178,26 @@
         </select>
       </label>
       <label class="device-output">Headphone Listen output
-        <select value={$hostAudioDevices.listenPair ?? -1} onchange={e => setAudioDevice({listenPair:Number(e.currentTarget.value)})}>
+        <select value={$hostAudioDevices.listenDevice ? 'device:'+$hostAudioDevices.listenDevice : ($hostAudioDevices.listenPair ?? -1)}
+          onchange={e => {
+            const choice=e.currentTarget.value;
+            setAudioDevice(choice.startsWith('device:') ? {listenDevice:choice.slice(7)} :
+              choice==='-1' && $hostAudioDevices.listenDevice ? {listenDevice:''} : {listenPair:Number(choice)});
+          }}>
           <option value={-1}>Unassigned</option>
           {#each Array.from({length: Math.max(0, ($hostAudioDevices.availableOutputPairs || 0) - 1)}, (_, i) => i + 1) as pair}
             <option value={pair} disabled={pair===($hostState.product.daw.outputRoutes?.[0]?.physical ?? 0)}>Outputs {2 * pair + 1}/{2 * pair + 2}</option>
           {/each}
+          {#if $hostAudioDevices.listenDevice && !$hostAudioDevices.listenDevices.some(d=>d.name===$hostAudioDevices.listenDevice)}
+            <option value={'device:'+$hostAudioDevices.listenDevice}>Disconnected · {$hostAudioDevices.listenDevice}</option>
+          {/if}
+          {#each $hostAudioDevices.listenDevices as device}
+            <option value={'device:'+device.name}>{device.label}</option>
+          {/each}
         </select>
+        {#if $hostAudioDevices.listenDevice}
+          <span>{$hostAudioDevices.listenReady ? 'Headphone output connected' : 'Waiting for headphone output'}</span>
+        {/if}
       </label>
       {#if $hostAudioDevices.inputs.length}
         <label class="device-output">Input

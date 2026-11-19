@@ -1,4 +1,5 @@
 #pragma once
+#include "ListenDevice.h"
 #include "SoundcheckMeter.h"
 #include "MasterEq.h"
 #include "ChannelStrip.h"
@@ -526,6 +527,8 @@ public:
     {
     }
 
+    std::shared_ptr<ListenDevice> listenDevice;
+    std::atomic<bool> sendExternalListen {false};
     std::unique_ptr<InputPerformanceTools> inputTools;
     void freezeLayerGain() noexcept
     {
@@ -620,6 +623,8 @@ public:
             const float reduction = -juce::Decibels::gainToDecibels (lowest);
             recordReduction (reduction);
         }
+        if (sendExternalListen.load(std::memory_order_relaxed) && listenDevice && audio.getNumChannels()>=2)
+            listenDevice->write(audio.getReadPointer(0),audio.getReadPointer(1),numSamples,(int)measurementRate);
         if (feedback) feedback->process (audio);
         if (meterEnabled && ! meterInput) meter.capture (audio);
         if (soundcheck != nullptr) soundcheck->capture (audio, measurementRate);

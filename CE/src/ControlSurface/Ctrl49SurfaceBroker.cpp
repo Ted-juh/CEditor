@@ -103,14 +103,77 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
         }
         return true;
     };
-    service.onCtrl49BlueButton = [this] (int strip, bool down)
+    enum class DeskSwitch { mute, solo, enabled };
+    const auto toggleDeskStrip = [this](int strip, DeskSwitch action)
+    {
+        const auto banks = host::deskBanks(service.getRackHost().getPerformance());
+        const auto& rows = banks[(size_t)juce::jlimit(0,(int)banks.size()-1,visibleDeskBank())].strips;
+        if (!juce::isPositiveAndBelow(strip,(int)rows.size())) return;
+        const auto& row = rows[(size_t)strip];
+        auto* command = new juce::DynamicObject();
+        juce::var message(command);
+        const bool enabled = action==DeskSwitch::enabled;
+        if (enabled && row.kind!=host::DeskStrip::Kind::part) return;
+        const bool solo = action==DeskSwitch::solo;
+        const auto field = enabled ? "enabled" : solo ? "solo" : "mute";
+        const bool next = !(enabled ? row.enabled : solo ? row.solo : row.mute);
+        if (row.kind == host::DeskStrip::Kind::part)
+        {
+            command->setProperty("cmd","setPartMixer");
+            command->setProperty("partId",row.id);
+            command->setProperty(field,next);
+        }
+        else
+        {
+            command->setProperty("cmd","setGroupSwitch");
+            command->setProperty("strip",row.id);
+            command->setProperty("field",field);
+            command->setProperty("on",next);
+        }
+        service.handleCommand(message);
+        metersTouched = strip;
+    };
+    service.onCtrl49RedButton = [this,toggleDeskStrip](int strip,bool down)
+    {
+        if (currentState != State::connected || !endpoints || !endpoints->setRedButtonLight || !onMainDesk()) return false;
+        // A local press can also extinguish a sibling's LED.
+        redLights.fill(-1);
+        if (down) toggleDeskStrip(strip,DeskSwitch::enabled);
+        return true;
+    };
+    service.onCtrl49GreenButton = [this](int strip,bool down)
+    {
+        if (currentState != State::connected || !endpoints || !endpoints->setGreenButtonLight || !onMainDesk()) return false;
+        greenLights.fill(-1);
+        if (!down) return true;
+        const auto banks = host::deskBanks(service.getRackHost().getPerformance());
+        const auto& rows = banks[(size_t)juce::jlimit(0,(int)banks.size()-1,visibleDeskBank())].strips;
+        if (!juce::isPositiveAndBelow(strip,(int)rows.size())) return true;
+        juce::var message(new juce::DynamicObject());
+        message.getDynamicObject()->setProperty("cmd","listenStrip");
+        message.getDynamicObject()->setProperty("strip",rows[(size_t)strip].id);
+        service.handleCommand(message);
+        metersTouched = strip;
+        return true;
+    };
+    service.onCtrl49YellowButton = [this,toggleDeskStrip](int strip, bool down)
+    {
+        if (currentState != State::connected || !endpoints || !endpoints->setYellowButtonLight || !onMainDesk())
+            return false;
+        // The keyboard can extinguish every sibling on a local press or release.
+        yellowLights.fill(-1);
+        if (down) toggleDeskStrip(strip,DeskSwitch::solo);
+        return true;
+    };
+    service.onCtrl49BlueButton = [this,toggleDeskStrip] (int strip, bool down)
     {
         if (currentState != State::connected || ! endpoints || ! endpoints->setBlueButtonLight
-            || reducer.page() != pages().live)
+            || (!onMainDesk() && reducer.page() != pages().live))
             return false;
         // The keyboard also changes its own light. Reassert even an out-of-lane rest.
         blueLights[(std::size_t) strip] = -1;
-        if (down)
+        if (down && onMainDesk()) toggleDeskStrip(strip,DeskSwitch::mute);
+        else if (down)
             applyLiveTurns ({}, (liveCursor < 8 ? 0 : 8) + strip, 0);
         return true;
     };
@@ -154,7 +217,7 @@ bool Ctrl49SurfaceBroker::handleDeskChannel (const Ctrl49Action& action)
             {
                 juce::var command (new juce::DynamicObject());
                 command.getDynamicObject()->setProperty ("cmd","listenStrip");
-                command.getDynamicObject()->setProperty ("strip",rack.listenedStrip() == deskChannel ? juce::String() : deskChannel);
+                command.getDynamicObject()->setProperty ("strip",deskChannel);
                 service.handleCommand (command);
                 return true;
             }
@@ -214,6 +277,9 @@ Ctrl49SurfaceBroker::~Ctrl49SurfaceBroker()
     service.onCtrl49Fader = {};
     service.onCtrl49Bank = {};
     service.onCtrl49BlueButton = {};
+    service.onCtrl49YellowButton = {};
+    service.onCtrl49GreenButton = {};
+    service.onCtrl49RedButton = {};
     joinWorker();
 
     if (session != nullptr)
@@ -773,11 +839,11 @@ std::vector<uint8_t> Ctrl49SurfaceBroker::chainAudioPage (int encoder, int delta
             }
         }
         buttons={"On","Mute","Solo","Listen","Meters"};
-        lights=(part->enabled?1:0)|(part->mute?2:0)|(part->solo?4:0)|(rack.listenedStrip()==part->partId?8:0);
+        lights=(part->enabled?1:0)|(part->mute?2:0)|(part->solo?4:0)|(rack.listenedStrips().contains(part->partId)?8:0);
         if(pad==0) write("setPartMixer","enabled",!part->enabled);
         if(pad==1) write("setPartMixer","mute",!part->mute);
         if(pad==2) write("setPartMixer","solo",!part->solo);
-        if(pad==3) write("listenStrip","strip",rack.listenedStrip()==part->partId?juce::String():part->partId);
+        if(pad==3) write("listenStrip","strip",part->partId);
         if(pad==4) reducer.setPage(pages().meters);
     }
     else if(part && edit.slotId=="@input")
@@ -788,9 +854,9 @@ std::vector<uint8_t> Ctrl49SurfaceBroker::chainAudioPage (int encoder, int delta
         put(2,"Channels",part->audioReturnStereo?"Stereo":"Mono");
         if(encoder==0) write("configureLiveInput","trimDb",juce::jlimit(-60.f,24.f,part->inputTrimDb+delta*.5f));
         buttons={"Mute","Listen","Channel"};
-        lights=(part->mute?1:0)|(rack.listenedStrip()==part->partId?2:0);
+        lights=(part->mute?1:0)|(rack.listenedStrips().contains(part->partId)?2:0);
         if(pad==0) write("setPartMixer","mute",!part->mute);
-        if(pad==1) write("listenStrip","strip",rack.listenedStrip()==part->partId?juce::String():part->partId);
+        if(pad==1) write("listenStrip","strip",part->partId);
         if(pad==2){deskChannel=part->partId;reducer.setPage(pages().meters);}
     }
     else if(part && part->hardware && edit.slotId=="@instrument")
@@ -1314,7 +1380,29 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             if (previousPage == layout.meters && !reducer.shiftHeld() && value == 127)
             {
                 if (cc == 29 || cc == 31) { stepDeskBank (cc == 29 ? -1 : 1); return; }
-                if (cc >= 42 && cc <= 45) { if (deskMix.isNotEmpty()) chooseMonitorMix ({}); deskChannel.clear(); deskPadMode = cc-42; return; }
+
+            }
+            if (onMainDesk() && !reducer.shiftHeld() && ((cc == 33 && value == 127) || cc == 34))
+            {
+                const auto banks = host::deskBanks (performance, {});
+                const auto& strips = banks[(size_t) juce::jlimit (0, (int) banks.size()-1, visibleDeskBank())].strips;
+                if (strips.empty()) return;
+                const int last = (int) strips.size()-1;
+                const int delta = cc == 34 ? (value < 64 ? value : value-128) : 0;
+                metersTouched = juce::jlimit (0, last, juce::jlimit (0, last, metersTouched) + delta);
+                if (cc == 34) return;
+                const auto& row = strips[(size_t) metersTouched];
+                if (const auto* part = performance.findPart (row.id))
+                {
+                    auto* message = new juce::DynamicObject();
+                    message->setProperty ("cmd", "focusPart");
+                    message->setProperty ("partId", row.id);
+                    service.handleCommand (juce::var (message));
+                    if (part->liveInput) { deskChannel = row.id; channelEncoder = 0; }
+                }
+                else if (const auto* ret = performance.findReturn (row.id); ret && ret->outputPair > 0)
+                    chooseMonitorMix (row.id);
+                return;
             }
             if (! reducer.shiftHeld() && value == 127 && (cc == 39 || cc == 40))
             {
@@ -1516,7 +1604,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 service.pressSurfacePad (std::exchange (held, juce::String()), action->pad, false, 0, reducer.padBank());
                 return;
             }
-            if (reducer.page() < controlPages || reducer.page() == layout.live)
+            if (reducer.page() < controlPages || reducer.page() == layout.live || onMainDesk())
             {
                 const auto pageId = reducer.page() < controlPages
                     ? performance.pages.getReference (reducer.page()).pageId : rackPadPage();
@@ -1842,8 +1930,6 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             }
             else if (action->padChanged && action->velocity > 0 && juce::isPositiveAndBelow (action->pad - 1,8))
             {
-                const auto banks = host::deskBanks (performance,deskMix);
-                const auto& bank = banks[(size_t) juce::jlimit (0, (int) banks.size()-1, visibleDeskBank())];
                 if (deskMix.isNotEmpty())
                 {
                     if (action->pad == 8) chooseMonitorMix ({});
@@ -1859,42 +1945,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                     }
                     return;
                 }
-                if (action->pad > (int) bank.strips.size()) return;
-                const auto& row = bank.strips[(size_t) action->pad-1];
-                auto* command = new juce::DynamicObject();
-                juce::var message (command);
-                if (deskPadMode == 2)
-                {
-                    command->setProperty ("cmd","listenStrip");
-                    command->setProperty ("strip",service.getRackHost().listenedStrip() == row.id ? juce::String() : row.id);
-                }
-                else if (deskPadMode == 3 && row.kind == host::DeskStrip::Kind::returnChain)
-                {
-                    const auto* ret=performance.findReturn (row.id);
-                    if (ret && ret->outputPair>0) chooseMonitorMix (row.id);
-                    return;
-                }
-                else if (row.kind == host::DeskStrip::Kind::part)
-                {
-                    command->setProperty ("partId",row.id);
-                    command->setProperty ("cmd",deskPadMode == 3 ? "focusPart" : "setPartMixer");
-                    if (deskPadMode == 3)
-                        if (const auto* part = performance.findPart (row.id); part && part->liveInput)
-                        { deskChannel = row.id; channelEncoder = 0; }
-                    if (deskPadMode == 0) command->setProperty ("mute",!row.mute);
-                    if (deskPadMode == 1) command->setProperty ("solo",!row.solo);
-                }
-                else if (deskPadMode==0 || deskPadMode==1)
-                {
-                    const bool solo=deskPadMode==1;
-                    command->setProperty("cmd","setGroupSwitch");
-                    command->setProperty("strip",row.id);
-                    command->setProperty("field",solo ? "solo" : "mute");
-                    command->setProperty("on",solo ? !row.solo : !row.mute);
-                }
-                else return;
-                service.handleCommand (message);
-                metersTouched = action->pad - 1;
+
             }
         }
         else if (reducer.page() == layout.layers)
@@ -2171,7 +2222,16 @@ void Ctrl49SurfaceBroker::forgetPadState()
     switchDownAt.fill (-1.0);
     switchFired.fill (false);
     paintedPads.fill (-1);
+    redLights.fill(-1);
+    greenLights.fill(-1);
+    yellowLights.fill(-1);
     blueLights.fill (-1);
+}
+
+bool Ctrl49SurfaceBroker::onMainDesk() const
+{
+    return reducer.page() == pages().meters && chooserGroup < 0 && deskMix.isEmpty()
+        && deskChannel.isEmpty() && finderTarget.isEmpty();
 }
 
 void Ctrl49SurfaceBroker::paintPads()
@@ -2195,8 +2255,15 @@ void Ctrl49SurfaceBroker::paintPads()
     if (page == layout.live && livePart() >= 0)
         liveSteps = liveLaneOf (performance.parts.getReference (livePart()).arp);
     const auto padPage = onControlPage ? performance.pages.getReference (page).pageId : rackPadPage();
-    const bool paintBlue = page == layout.live && service.mackieSectionEnabled() && endpoints->setBlueButtonLight;
+    const bool mainDesk = onMainDesk();
+    const bool paintBlue = (mainDesk || page == layout.live) && service.mackieSectionEnabled() && endpoints->setBlueButtonLight;
     if (! paintBlue) blueLights.fill (-1);
+    const bool paintYellow = mainDesk && service.mackieSectionEnabled() && endpoints->setYellowButtonLight;
+    if (!paintYellow) yellowLights.fill(-1);
+    const bool paintRed = mainDesk && service.mackieSectionEnabled() && endpoints->setRedButtonLight;
+    if (!paintRed) redLights.fill(-1);
+    const bool paintGreen = mainDesk && service.mackieSectionEnabled() && endpoints->setGreenButtonLight;
+    if (!paintGreen) greenLights.fill(-1);
     std::vector<host::DeskStrip> deskRows;
     if (page == layout.meters)
     {
@@ -2226,24 +2293,16 @@ void Ctrl49SurfaceBroker::paintPads()
         if (const auto* p = performance.findPart (deskChannel); p && page == layout.meters)
         {
             const auto& s = p->channelStrip;
-            const bool on[] {s.highPass,s.gate,s.equalizer,s.compressor,service.getRackHost().listenedStrip()==deskChannel};
+            const bool on[] {s.highPass,s.gate,s.equalizer,s.compressor,service.getRackHost().listenedStrips().contains(deskChannel)};
             return slot < 5 ? (on[slot] ? 0x36c9ed : 0x092431) : slot == 7 ? 0x404040 : 0;
         }
-        if (slot >= deskRows.size()) return 0;
-        const auto& row = deskRows[slot];
-        if (deskPadMode == 2) return row.id == service.getRackHost().listenedStrip() ? 0x35cdff : 0x091823;
-        if (deskPadMode == 3 && row.kind == host::DeskStrip::Kind::returnChain)
-            if (const auto* ret=performance.findReturn(row.id); ret && ret->outputPair>0) return 0x07200e;
-        if (deskPadMode == 0) return row.mute ? 0xff3820 : 0x210703;
-        if (deskPadMode == 1) return row.solo ? 0xffbd18 : 0x241900;
-        if (row.kind != host::DeskStrip::Kind::part) return 0;
-        return row.id == performance.focusedPartId ? 0x38ea70 : 0x07200e;
+        return 0;
     };
     for (int pad = 1; pad <= 8; ++pad)
     {
         const auto liveStep = (liveCursor < 8 ? 0 : 8) + pad - 1;
         const bool stepOn = liveStep < (int) liveSteps.size() && liveSteps[(std::size_t) liveStep].velocity > 0;
-        const auto rgb = (onControlPage || page == layout.live) ? service.padLight (padPage, pad, reducer.padBank())
+        const auto rgb = (onControlPage || page == layout.live || mainDesk) ? service.padLight (padPage, pad, reducer.padBank())
                        : page == layout.meters ? deskLight ((size_t) pad-1)
                        : page == layout.layers || page == layout.soundcheck
                          || page == layout.changes ? 0
@@ -2251,8 +2310,28 @@ void Ctrl49SurfaceBroker::paintPads()
                        : page == layout.discover ? (pad <= discoverRows ? 0xFFA500 : 0)
                                                  : 0xFFA500;
         auto& blue = blueLights[(std::size_t) (pad - 1)];
-        if (paintBlue && blue != int (stepOn) && endpoints->setBlueButtonLight (pad - 1, stepOn))
-            blue = int (stepOn);
+        const auto slot = (size_t)(pad-1);
+        const bool blueOn = mainDesk ? slot < deskRows.size() && deskRows[slot].mute : stepOn;
+        if (paintBlue && blue != int(blueOn) && endpoints->setBlueButtonLight(pad-1,blueOn))
+            blue = int(blueOn);
+        if (paintRed)
+        {
+            const bool enabled = slot < deskRows.size() && deskRows[slot].kind==host::DeskStrip::Kind::part && deskRows[slot].enabled;
+            if (redLights[slot] != int(enabled) && endpoints->setRedButtonLight(pad-1,enabled))
+                redLights[slot] = int(enabled);
+        }
+        if (paintGreen)
+        {
+            const bool listened = slot < deskRows.size() && service.getRackHost().listenedStrips().contains(deskRows[slot].id);
+            if (greenLights[slot] != int(listened) && endpoints->setGreenButtonLight(pad-1,listened))
+                greenLights[slot] = int(listened);
+        }
+        if (paintYellow)
+        {
+            const bool solo = slot < deskRows.size() && deskRows[slot].solo;
+            if (yellowLights[slot] != int(solo) && endpoints->setYellowButtonLight(pad-1,solo))
+                yellowLights[slot] = int(solo);
+        }
         auto& painted = paintedPads[(std::size_t) (pad - 1)];
         if (painted == rgb)
             continue;
@@ -2748,7 +2827,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         for (const auto& fx : part.effects) inserts.add (fx.pluginName + (fx.bypassed ? " (bypass)" : ""));
         view.inserts = inserts.joinIntoString (" > ").toStdString();
         view.enabled = (strip.highPass ? 1 : 0) | (strip.gate ? 2 : 0) | (strip.equalizer ? 4 : 0)
-                     | (strip.compressor ? 8 : 0) | (service.getRackHost().listenedStrip() == deskChannel ? 16 : 0);
+                     | (strip.compressor ? 8 : 0) | (service.getRackHost().listenedStrips().contains(deskChannel) ? 16 : 0);
         view.selected = channelEncoder;
         const auto field = [&] (size_t i,float value,float lo,float hi,const char* unit)
         {
@@ -2776,7 +2855,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         const auto meters = service.takeSurfaceMeters();
         MetersView view;
         view.bank = bank.name.toStdString();
-        view.padMode = deskPadMode;
+        view.padMode = 0; // Reserved in the display protocol.
         view.bankFirst = bank.first;
         view.bankTotal = bank.total;
         for (const auto& strip : bank.strips)
@@ -2786,7 +2865,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             row.pan = strip.pan;
             row.kind = (int) strip.kind;
             row.solo = strip.solo;
-            row.listen = service.getRackHost().listenedStrip() == strip.id;
+            row.listen = service.getRackHost().listenedStrips().contains(strip.id);
             for (const auto& reading : meters.parts)
                 if (reading.id == (deskMix.isEmpty() ? strip.id : "@send:"+strip.id+"/"+deskMix))
                 {
@@ -3092,7 +3171,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     // Only bytes that changed travel — the display link is slow and redraws flicker.
     if (toHardware && session != nullptr)
     {
-        const auto group = chooserGroup >= 0 ? chooserGroup : reducer.page() == layout.meters ? deskPadMode : pageGroup (layout);
+        const auto group = chooserGroup >= 0 ? chooserGroup : pageGroup (layout);
         if (paintedGroup != group) { session->showNavigationGroup (group); paintedGroup = group; }
         const auto skin = service.controlScreenSkin();
         if (skin != lastSkin)

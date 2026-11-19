@@ -27,7 +27,7 @@ async function page() {
     new: () => { const h = next++; texts.set(h, {}); return h; },
     set: (h, p) => { Object.assign(texts.get(h), p); },
   });
-  lua.global.set('draw_text', (h, x, y, w, hh) => { calls.push({ kind: 'text', text: String(texts.get(h).text), size: texts.get(h).font_size, x, y }); });
+  lua.global.set('draw_text', (h, x, y, w, hh) => { calls.push({ kind: 'text', text: String(texts.get(h).text), color: texts.get(h).color >>> 0, size: texts.get(h).font_size, x, y }); });
   lua.global.set('set_hook_enabled', () => {});
   lua.global.set('lua_widget_make_dirty', () => { dirty++; });
   await lua.doString(source);
@@ -215,11 +215,30 @@ test('DESK fits eight channel strips and Main, holds peaks and clip lamps across
   p.close();
 });
 
+test('DESK status letters and legend use the four physical button colours', async () => {
+  const p = await page();
+  for (const skin of [0, 4]) {
+    p.call('set_skin',[skin]);
+    p.call('set_meters',metersPayload({bank:'Parts',parts:[
+      {name:'Part 1',kind:0,enabled:true,muted:true,listen:true,solo:true},
+      {name:'Part 2',kind:0,enabled:false}]}));
+    const calls=p.draw();
+    const letters=calls.filter(c=>c.kind==='text' && c.y===221);
+    assert.deepEqual(letters.map(c=>c.text),['M','L','S','O','M','L','S','O']);
+    assert.deepEqual(letters.slice(4).map(c=>c.color),Array(4).fill(0xffafb4bc));
+    const chips=calls.filter(c=>c.kind==='rect' && c.y===252 && c.w===7);
+    assert.deepEqual(chips.map(c=>c.c>>>0),letters.slice(0,4).map(c=>c.color));
+    for(const label of ['Button Mode:','Mute','Listen','Solo','On/Off','Shift + dial: Feedback Finder'])
+      assert.ok(said(calls).includes(label),label);
+  }
+  p.close();
+});
+
 test('Neon Glass stereo meters follow the audio independently of the fader caps', async () => {
   const p = await page();
   p.call('set_skin', [4]);
   const render = (left, right, volume) => {
-    p.call('set_meters', metersPayload({ parts: [{ name: 'TyrellN6', left, right, volume }], masterVolume: 1 }));
+    p.call('set_meters', metersPayload({ bank: 'Parts', parts: [{ name: 'TyrellN6', left, right, volume }], masterVolume: 1 }));
     return p.draw().filter(c => c.kind === 'image' && c.id === 0x0241);
   };
   const caps = calls => calls.filter(c => c.sw === 34 && c.sh === 40);
@@ -228,6 +247,11 @@ test('Neon Glass stereo meters follow the audio independently of the fader caps'
   const right = render(0.1, 0.8, 1);
   assert.deepEqual(caps(left), caps(right));
   assert.deepEqual(caps(left).map(c => c.x), [5, 421], 'Main stays on its dedicated ninth strip');
+  for (const [gain, pixels] of [[0, 0], [0.5, 34], [1, 67], [1.5, 101], [2, 134]]) {
+    const handles = caps(render(0, 0, gain));
+    assert.equal(handles[0].y, 196 - 17 - pixels);
+    assert.equal(handles[1].y, 196 - 17 - 67);
+  }
   assert.ok(levels(left)[0] > levels(left)[1]);
   assert.deepEqual(levels(right), levels(left).reverse());
   const silent = render(0, 0, 0.1);

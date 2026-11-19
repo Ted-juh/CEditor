@@ -24,6 +24,9 @@ struct Event
     int step = 0;         // bank: -1 or +1
     float value = 0.0f;   // fader position 0..1
     bool fromCtrl49 = false;
+    bool ctrl49Red = false;
+    bool ctrl49Green = false;
+    bool ctrl49Yellow = false;
     bool ctrl49Blue = false;
     bool down = false;    // button, bank, transport: pressed rather than released
 };

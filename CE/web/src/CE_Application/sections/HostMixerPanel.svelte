@@ -123,9 +123,9 @@
   <span class="db">Gain {db(value)} dB</span>
   <span class="peak-reading" data-testid="mixer-peak">Peak {$hostMeters.channels[meterId]
     ? `${meterDbText($hostMeters.channels[meterId].maximumDb)} dBFS` : '—'}</span>
-  <button type="button" class="toggle" class:on={$hostState.product.daw.listenStrip === id}
-    aria-label={'Listen to '+label} aria-pressed={$hostState.product.daw.listenStrip === id}
-    onclick={()=>listenStrip($hostState.product.daw.listenStrip === id ? '' : id)}>Listen</button>
+  <button type="button" class="toggle" class:on={$hostState.product.daw.listenStrips.includes(id)}
+    aria-label={'Listen to '+label} aria-pressed={$hostState.product.daw.listenStrips.includes(id)}
+    onclick={()=>listenStrip(id)}>Listen</button>
 {/snippet}
 
 <div class="mixer" data-testid="host-mixer" style={`--mixer-upper-height:${40 + returns.length * 30}px`}>

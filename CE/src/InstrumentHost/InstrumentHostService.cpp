@@ -90,6 +90,9 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
 {
     // First, before anything reads the data folder: a rig the user asked to bring over from
     // where an earlier build kept it comes over now, while nothing here holds it open.
+    rack.attachListenDevice(options.listenDevice);
+    if (options.listenDevice && options.dataDirectory != juce::File())
+        listenDeviceName=options.dataDirectory.getChildFile("headphone-device.txt").loadFileAsString().trim();
     adoptLegacyDataIfAsked();
     legacyOffered = legacyDataWorthOffering();
     if (options.dataDirectory != juce::File())
@@ -1832,9 +1835,11 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "listenStrip")
     {
-        rack.setListenPair (activeAuxPair (listenPairByOutput));
-        if (! rack.listenTo (payload["strip"].toString()))
-            emitError ("Choose a Listen output in Audio & MIDI first.");
+        refreshListenRoute();
+        const auto strip = payload["strip"].toString();
+        if (! rack.listenTo(strip, !rack.listenedStrips().contains(strip)))
+            emitError (listenDeviceName.isEmpty() ? "Choose a Listen output in Audio & MIDI first."
+                                                  : "The selected headphone device is unavailable.");
         emitState();
         return;
     }
@@ -2136,6 +2141,19 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "setAudioDevice")
     {
+        if (payload.hasProperty("listenDevice"))
+        {
+            const auto name=payload["listenDevice"].toString();
+            if (!options.listenDevice || (name.isNotEmpty() && !options.listenDevice->outputs().count(name.toStdString())))
+            { emitError("That headphone device is unavailable."); emitAudioDevices(); return; }
+            if (auto* device=deviceManager.getCurrentAudioDevice())
+                listenPairByOutput[deviceManager.getCurrentAudioDeviceType()+"/"+device->getName()]=-1;
+            if (name!=listenDeviceName) rack.setListenPair(-1);
+            rememberListenDevice(name);
+            refreshListenRoute();
+            saveAudioPreferences();
+            emitAudioDevices();emitState();return;
+        }
         rack.endTalkback(); talkOwner.clear();
         endLineCheck();
         endInputLearn();
@@ -2206,6 +2224,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (payload.hasProperty (auxProperty))
             {
                 const auto key = deviceManager.getCurrentAudioDeviceType() + "/" + deviceManager.getCurrentAudioDevice()->getName();
+                if(settingListen && listenDeviceName.isNotEmpty()) rememberListenDevice({});
                 (settingListen ? listenPairByOutput : clickPairByOutput)[key] = (int) payload[auxProperty];
             }
             rememberCurrentAudio();
@@ -2215,7 +2234,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             saveAudioPreferences();
         }
         rack.setPracticeClickPair (activeAuxPair (clickPairByOutput));
-        rack.setListenPair (activeAuxPair (listenPairByOutput));
+        refreshListenRoute();
         restartAudioIfNeeded();
         admitExpectedAudio();
         refreshHardwarePorts();
@@ -11380,13 +11399,30 @@ void InstrumentHostService::resumeExpectedAudio()
     if (!d) {waitingForInterface=false;return;}
     rack.prepare(d->getCurrentSampleRate(),d->getCurrentBufferSizeSamples(),d->getActiveInputChannels().countNumberOfSetBits());
     rack.setPracticeClickPair(activeAuxPair(clickPairByOutput));
-    rack.setListenPair(activeAuxPair(listenPairByOutput));
+    refreshListenRoute();
     player.setProcessor(&rack.getGraph());
     deviceManager.addAudioCallback(&deviceGate);
     waitingForInterface=false;
     admitExpectedAudio();
     refreshHardwarePorts();
     emitState();emitAudioDevices();
+}
+
+void InstrumentHostService::rememberListenDevice(const juce::String& name)
+{
+    listenDeviceName=name;
+    if (options.dataDirectory==juce::File()) return;
+    options.dataDirectory.createDirectory();
+    if (!options.dataDirectory.getChildFile("headphone-device.txt").replaceWithText(name))
+        emitError("The headphone selection could not be saved for next time.");
+}
+
+void InstrumentHostService::refreshListenRoute()
+{
+    auto* main=deviceManager.getCurrentAudioDevice();
+    listenDeviceReady=options.listenDevice && options.listenDevice->select(listenDeviceName.toStdString(),
+        main && !waitingForInterface ? juce::roundToInt(main->getCurrentSampleRate()) : 0);
+    rack.setListenPair(listenDeviceName.isEmpty() ? activeAuxPair(listenPairByOutput) : -1, listenDeviceReady);
 }
 
 void InstrumentHostService::pollAudioConnection()
@@ -11505,7 +11541,7 @@ void InstrumentHostService::startAudio()
     applyInputConnections();
     openRequiredOutputPairs();
     rack.setPracticeClickPair (activeAuxPair (clickPairByOutput));
-    rack.setListenPair (activeAuxPair (listenPairByOutput));
+    refreshListenRoute();
 
     // The graph must know the real device shape before the wiring against the input node is
     // rebuilt — prepare runs the rewire.
@@ -11759,6 +11795,17 @@ void InstrumentHostService::emitAudioDevices()
             mackiePorts.add (input.name);
     obj->setProperty ("mackiePorts", mackiePorts);
     obj->setProperty ("talkbackInput",selectedTalkInput());
+    juce::Array<juce::var> listenDevices;
+    for(const auto& [name,label]:listenOutputs)
+    {
+        auto* entry=new juce::DynamicObject();
+        entry->setProperty("name",juce::String(name));
+        entry->setProperty("label",juce::String(label));
+        listenDevices.add(juce::var(entry));
+    }
+    obj->setProperty("listenDevices",listenDevices);
+    obj->setProperty("listenDevice",listenDeviceName);
+    obj->setProperty("listenReady",listenDeviceReady);
     obj->setProperty ("listenPair", activeAuxPair (listenPairByOutput));
     obj->setProperty ("clickPair", activeAuxPair (clickPairByOutput));
     obj->setProperty ("availableOutputPairs", current != nullptr ? juce::jmin (8, current->getOutputChannelNames().size() / 2) : 0);
@@ -13772,7 +13819,7 @@ float InstrumentHostService::virtualParameterValue (const juce::String& targetId
         return 0.0f;
     if(parameterId=="@mute") return part->mute;
     if(parameterId=="@solo") return part->solo;
-    if(parameterId=="@listen") return rack.listenedStrip()==targetId;
+    if(parameterId=="@listen") return rack.listenedStrips().contains(targetId);
     if(parameterId=="@trim") return (part->inputTrimDb+24.f)/48.f;
     if(parameterId.startsWith("@bypass:") || parameterId.startsWith("@wet:"))
         if(const auto* fx=performance.findEffect(parameterId.fromFirstOccurrenceOf(":",false,false)))
@@ -13913,7 +13960,7 @@ void InstrumentHostService::setVirtualParameter (const juce::String& targetId,
 
     if(parameterId=="@mute") rack.setMute(targetId,value>=.5f);
     else if(parameterId=="@solo") rack.setSolo(targetId,value>=.5f);
-    else if(parameterId=="@listen") {if(value>=.5f || rack.listenedStrip()==targetId) rack.listenTo(value>=.5f?targetId:juce::String());}
+    else if(parameterId=="@listen") {rack.listenTo(targetId,value>=.5f);}
     else if(parameterId=="@trim")
     {
         if(const auto* part=rack.getPerformance().findPart(targetId);part && part->liveInput)
@@ -19174,6 +19221,9 @@ void InstrumentHostService::drainMackieEvents()
                 moved = moveSurfaceFader (pageId, event.index, event.value, queued.minimum, queued.maximum) || moved;
                 break;
             case mackie::Event::Kind::button:
+                if (event.ctrl49Red && onCtrl49RedButton && onCtrl49RedButton(event.index,event.down)) break;
+                if (event.ctrl49Green && onCtrl49GreenButton && onCtrl49GreenButton(event.index,event.down)) break;
+                if (event.ctrl49Yellow && onCtrl49YellowButton && onCtrl49YellowButton(event.index,event.down)) break;
                 if (event.ctrl49Blue && onCtrl49BlueButton && onCtrl49BlueButton (event.index, event.down))
                     break;
                 pressSurfaceControl (pageId, "button", event.index, event.down);
@@ -21987,6 +22037,12 @@ void InstrumentHostService::noteMidiActivity (const juce::String& deviceName,
         event.ctrl49Blue = event.kind == mackie::Event::Kind::button && message.getChannel() == 1
                          && juce::isPositiveAndBelow (message.getNoteNumber() - 16, 8)
                          && deviceName.containsIgnoreCase ("CTRL49");
+        event.ctrl49Red = event.fromCtrl49 && event.kind == mackie::Event::Kind::button && message.getChannel() == 1
+                         && juce::isPositiveAndBelow(message.getNoteNumber(),8);
+        event.ctrl49Green = event.fromCtrl49 && event.kind == mackie::Event::Kind::button && message.getChannel() == 1
+                         && juce::isPositiveAndBelow(message.getNoteNumber()-24,8);
+        event.ctrl49Yellow = event.fromCtrl49 && event.kind == mackie::Event::Kind::button && message.getChannel() == 1
+                         && juce::isPositiveAndBelow (message.getNoteNumber() - 8, 8);
         if (event.kind == mackie::Event::Kind::none)
             return;
         const std::scoped_lock lock (midiActivityLock);
@@ -23098,6 +23154,19 @@ void InstrumentHostService::drainParameterEvents()
     pollHardwarePanel();
     tickCommandSequences();
     pollAudioConnection();
+    if (options.listenDevice && juce::Time::getMillisecondCounterHiRes()>=nextListenPoll)
+    {
+        nextListenPoll=juce::Time::getMillisecondCounterHiRes()+500;
+        const bool wasReady=listenDeviceReady;
+        auto outputs=options.listenDevice->outputs();
+        refreshListenRoute();
+        if (wasReady!=listenDeviceReady || outputs!=listenOutputs)
+        {
+            listenOutputs=std::move(outputs);
+            emitAudioDevices();
+            if (wasReady!=listenDeviceReady) emitState();
+        }
+    }
     const auto linkNow = juce::Time::getMillisecondCounterHiRes();
     if (options.joinLink && linkNow >= nextLinkStatus)
     {
@@ -25461,7 +25530,7 @@ juce::var InstrumentHostService::productPayload() const
     daw->setProperty ("feedbackHz",feedbackHz);
     daw->setProperty ("feedbackNotchHz",rack.feedbackNotch(feedbackTarget));
     daw->setProperty ("talkbackMix",rack.talkbackMix());
-    daw->setProperty ("listenStrip", rack.listenedStrip());
+    daw->setProperty ("listenStrips", juce::var(rack.listenedStrips()));
     juce::Array<juce::var> outputLevels;
     for (auto level : performance.outputLevels) outputLevels.add (level);
     daw->setProperty ("outputLevels", outputLevels);

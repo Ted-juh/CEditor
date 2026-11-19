@@ -1421,6 +1421,36 @@ int main()
 {
     std::cout << "RackHost tests" << std::endl;
     {
+        struct Headphones final : ceditor::host::ListenDevice
+        {
+            float peak=0;
+            std::map<std::string,std::string> outputs() override { return {}; }
+            bool select(const std::string&,int) override { return true; }
+            void write(const float* left,const float*,int frames,int) noexcept override
+            {
+                peak=0;
+                for(int i=0;i<frames;++i) peak=std::max(peak,std::abs(left[i]));
+            }
+        };
+        Rig rig;
+        auto phones=std::make_shared<Headphones>();
+        rig.host.attachListenDevice(phones);
+        auto one=rig.host.addPart(), two=rig.host.addPart();
+        rig.load(one,0.125f);rig.load(two,0.375f);
+        rig.host.setListenPair(-1,true);
+        rig.host.setMute(two,true);
+        rig.host.listenTo(two);
+        rig.noteOn(1,60);rig.settle();
+        check(near(rig.level(),0.125f) && near(phones->peak,0.375f),
+              "external headphones receive muted part two while the stereo Main carries only part one");
+        rig.host.listenTo(two,false);rig.settle();
+        check(near(rig.level(),0.125f) && near(phones->peak,0),
+              "releasing Listen silences only the external headphone feed");
+        rig.host.listenTo(two);rig.host.setStandbyOutputs(true);rig.settle();
+        phones->peak=0;rig.settle();
+        check(near(phones->peak,0) && near(rig.level(),0),"spare mode cannot leak headphone audio");
+    }
+    {
         ceditor::host::InputPerformanceTools tools;
         tools.prepare(48000);
         juce::AudioBuffer<float> audio(2,4096);
@@ -1509,6 +1539,20 @@ int main()
         rig.host.listenTo (part);
         rig.settle();
         check (near (rig.level(),0) && near (rig.level(2),0.25f), "Listen hears a muted part only in the headphones");
+        const auto second = rig.host.addPart();
+        rig.load(second);
+        rig.host.setMute(second,true);
+        rig.noteOn(1,64);
+        rig.host.listenTo(second);
+        rig.settle();
+        check(near(rig.level(),0) && near(rig.level(2),0.5f),
+              "Listen sums two muted instruments into headphones and keeps Main silent");
+        rig.host.listenTo(part,false);
+        rig.settle();
+        check(!rig.host.listenedStrips().contains(part) && rig.host.listenedStrips().contains(second)
+              && near(rig.level(2),0.25f),"removing one Listen leaves the second audible");
+        rig.host.listenTo(second,false);
+        rig.host.listenTo(part);
         rig.host.setMute (part,false);
         rig.settle();
         check (near (rig.level(2),0.3125f), "Headphones retain the monitor mix at quarter gain under Listen");
