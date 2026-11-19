@@ -269,6 +269,10 @@ private:
     void chooseMonitorMix (const juce::String& id);
     int channelEncoder = 0;
     ChainEditor chainEditor;
+    struct ChordPadHold { juce::String part,slot; int pad=0; };
+    std::array<ChordPadHold,8> chainPadHolds;
+    void releaseChainPad(int pad);
+
     const perf::MidiSlot* chainModule() const;
     void editChain (int encoder, int delta, int pad = -1);
     bool handleDeskChannel (const Ctrl49Action& action);

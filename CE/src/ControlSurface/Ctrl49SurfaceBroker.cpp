@@ -209,6 +209,7 @@ void Ctrl49SurfaceBroker::stepDeskBank (int delta)
 
 Ctrl49SurfaceBroker::~Ctrl49SurfaceBroker()
 {
+    for(int i=0;i<8;++i) releaseChainPad(i);
     closeFinder();
     service.onCtrl49Fader = {};
     service.onCtrl49Bank = {};
@@ -390,6 +391,7 @@ void Ctrl49SurfaceBroker::beginSessionStart()
 
 void Ctrl49SurfaceBroker::disconnect (const juce::String& why, State next)
 {
+    for(int i=0;i<8;++i) releaseChainPad(i);
     layersLearnPad = 0;
     closeFinder();
     if (session != nullptr)
@@ -648,13 +650,31 @@ const perf::MidiSlot* Ctrl49SurfaceBroker::chainModule() const
     return nullptr;
 }
 
+void Ctrl49SurfaceBroker::releaseChainPad(int pad)
+{
+    auto held=std::exchange(chainPadHolds[(size_t)pad],{});
+    if(held.part.isEmpty()) return;
+    auto* message=new juce::DynamicObject();
+    message->setProperty("cmd","chordPad");
+    message->setProperty("partId",held.part);
+    message->setProperty("slotId",held.slot);
+    message->setProperty("pad",held.pad);
+    message->setProperty("velocity",0);
+    service.handleCommand(juce::var(message));
+}
+
 void Ctrl49SurfaceBroker::editChain (int encoder,int delta,int pad)
 {
     const auto* slot=chainModule();
     if (!slot) return;
     auto* fields=new juce::DynamicObject();
     juce::var command(fields);
-    if (const auto* module=midiModulePage(slot->type,chainEditor.page))
+    if(slot->type=="chord")
+    {
+        if(pad>=0) return;
+        chainEditor.chords.control(slot->fx,chainEditor.page,encoder,delta,*fields);
+    }
+    else if (const auto* module=midiModulePage(slot->type,chainEditor.page))
     {
         const auto values=moduleFields(*slot);
         if (pad>=0)
@@ -686,7 +706,7 @@ void Ctrl49SurfaceBroker::editChain (int encoder,int delta,int pad)
     else
         chainEditor.control(*slot,encoder,delta,service.getRackHost().getPerformance().transport.tempo,*fields);
     if (fields->getProperties().isEmpty()) return;
-    fields->setProperty("cmd", fields->hasProperty("tempo") ? "setTempo" : "setMidiSlotOptions");
+    if(!fields->hasProperty("cmd")) fields->setProperty("cmd", fields->hasProperty("tempo") ? "setTempo" : "setMidiSlotOptions");
     fields->setProperty("partId",chainEditor.partId);
     fields->setProperty("slotId",chainEditor.slotId);
     service.handleCommand(command);
@@ -1279,6 +1299,30 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             switchFired[slot] = false;
         }
 
+        if(action->padChanged && juce::isPositiveAndBelow(action->pad-1,8))
+        {
+            const int index=action->pad-1;
+            if(action->velocity==0 && chainPadHolds[(size_t)index].part.isNotEmpty())
+            {
+                releaseChainPad(index);
+                return;
+            }
+            if(reducer.page()==layout.chain && action->velocity>0)
+                if(const auto* slot=chainModule(); slot && slot->type=="chord")
+                {
+                    releaseChainPad(index);
+                    const int pad=8*chainEditor.chords.bank+index;
+                    chainPadHolds[(size_t)index]={chainEditor.partId,slot->slotId,pad};
+                    auto* message=new juce::DynamicObject();
+                    message->setProperty("cmd","chordPad");
+                    message->setProperty("partId",chainEditor.partId);
+                    message->setProperty("slotId",slot->slotId);
+                    message->setProperty("pad",pad);
+                    message->setProperty("velocity",action->velocity);
+                    service.handleCommand(juce::var(message));
+                    return;
+                }
+        }
         // Physical LIVE pads play the last rack control page, including its layers and chord bank.
         // Remember the press target so leaving that page while a pad is held releases the same slot.
         if (physical && action->padChanged && juce::isPositiveAndBelow (action->pad - 1, 8))
@@ -2247,7 +2291,22 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         juce::String title="No playable module";
         const auto* slot=chainModule();
         const auto* module=slot ? midiModulePage(slot->type,chainEditor.page) : nullptr;
-        if(module)
+        const bool chording=slot && slot->type=="chord";
+        if(chording)
+        {
+            title=ChordPage::names()[chainEditor.page];
+            const auto live=service.getRackHost().chordsLive(chainEditor.partId,slot->slotId);
+            if(live.lastChord>=0 && live.lastChord<slot->fx.chordSet.size())
+                title+=" / "+slot->fx.setChordName(live.lastChord);
+            juce::DynamicObject edit;
+            for(int i=0;i<8;++i)
+            {
+                const auto [label,value]=chainEditor.chords.control(slot->fx,chainEditor.page,i,0,edit);
+                views[i].assigned=views[i].resolved=label.isNotEmpty();
+                views[i].label=(label+"|"+value).toStdString();
+            }
+        }
+        else if(module)
         {
             title=module->name;
             const auto values=moduleFields(*slot);
@@ -2271,7 +2330,28 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             }
         }
         stage=buildRackLabelPayload(title.toStdString(),views);
-        if(module)
+        if(chording)
+        {
+            const auto live=service.getRackHost().chordsLive(chainEditor.partId,slot->slotId);
+            const auto* part=performance.findPart(chainEditor.partId);
+            const auto root=slot->fx.followSongKey && part ? part->keyRoot : slot->fx.scaleRoot;
+            const auto scale=slot->fx.followSongKey && part ? part->keyScale : slot->fx.scaleType;
+            const int degree=ChordPage::degree(slot->fx,live.lastChord,root,scale);
+            const int goal=degree==1?4:degree==4 || degree==2?5:degree==6?7:1;
+            bool suggested=false;
+            for(int i=0;i<8;++i)
+            {
+                const int pad=8*chainEditor.chords.bank+i;
+                const int chord=pad<slot->fx.padMap.size()?slot->fx.padMap[pad]:-1;
+                const auto label=(chord<0 ? juce::String("-") : slot->fx.setChordName(chord)).substring(0,8).retainCharacters(" ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#b-/+").toStdString();
+                stage.push_back((uint8_t)label.size());
+                stage.insert(stage.end(),label.begin(),label.end());
+                const bool hint=!suggested && degree>0 && chord>=0 && (live.likelyNext>=0 ? chord==live.likelyNext : ChordPage::degree(slot->fx,chord,root,scale)==goal);
+                suggested|=hint;
+                stage.push_back((uint8_t)(((live.pads>>pad)&1) | (hint?2:0)));
+            }
+        }
+        else if(module)
         {
             const auto values=moduleFields(*slot);
             for(const auto& pad:module->pads)
@@ -2311,7 +2391,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             for(int i=chainEditor.scroll;i<chainEditor.scroll+24;++i)
                 stage.push_back((uint8_t)((sounding[(size_t)i/64]>>(i%64))&1));
         }
-        stageCall=module ? "set_module" : "set_chain";
+        stageCall=(module || chording) ? "set_module" : "set_chain";
     }
     else if (reducer.page()==layout.lineCheck)
     {

@@ -1755,7 +1755,7 @@ function set_module(args)
     for n=1,9 do i=i+get_byte(args,i)+1 end
     while i < #args and #module_pads<8 do
         local name,j=read_string(args,i)
-        module_pads[#module_pads+1]={name=name,on=get_byte(args,j)>0}
+        module_pads[#module_pads+1]={name=name,on=get_byte(args,j)%2==1,hint=get_byte(args,j)>=2}
         i=j+1
     end
 end
@@ -1776,6 +1776,9 @@ function draw_midi_module()
         if pad and pad.name~="" then
             local x=4+(n-1)*59
             draw_rect(x,189,56,43,pad.on and READY or ROW)
+            if pad.hint then
+                for dash=0,6 do draw_rect(x+2+dash*8,190,4,2,ORANGE);draw_rect(x+2+dash*8,229,4,2,ORANGE) end
+            end
             say(SMALL,pad.name,pad.on and DARK or WHITE,x+1,200,54,20)
         end
     end

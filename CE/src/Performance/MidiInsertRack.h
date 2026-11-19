@@ -89,6 +89,7 @@ public:
     struct ChordsLive
     {
         bool present = false;
+        int likelyNext = -1;
         int lastChord = -1;         // set index last played from the set
         int step = 0;               // the progression step that plays next
         juce::uint32 pads = 0;      // bit N = pad N sounding

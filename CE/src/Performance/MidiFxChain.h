@@ -167,6 +167,18 @@ public:
     /** What the module last played from the set (-1 for a followed shape or nothing yet),
         which progression step plays next, and which pads are sounding — read by the UI and
         the CTRL49, never by the audio path. */
+    int likelyNextChord() const noexcept
+    {
+        const int current=livePlayedChord.load();
+        if(!juce::isPositiveAndBelow(current,MidiFxSettings::maxSetChords)) return -1;
+        int best=-1, count=1;
+        for(int i=0;i<MidiFxSettings::maxSetChords;++i)
+        {
+            const int hits=chordTransitions[(size_t)current][(size_t)i].load(std::memory_order_relaxed);
+            if(hits>count){best=i;count=hits;}
+        }
+        return best;
+    }
     int lastSetChord() const noexcept         { return livePlayedChord.load(); }
     int progressionStep() const noexcept      { return liveStep.load(); }
     juce::uint32 soundingPads() const noexcept { return livePads.load(); }
@@ -289,7 +301,7 @@ public:
                     for (int i = 0; i < count; ++i)
                         notes[i] = juce::jlimit (0, 127, (int) stepNotes[(size_t) step][(size_t) i].load()
                                                             + root - sourceNote);
-                    livePlayedChord.store (stepChord[(size_t) step].load());
+                    rememberChord (stepChord[(size_t) step].load());
                     if (! stepByPedal)
                         progressionAt = (step + 1) % steps;
                     liveStep.store (progressionAt);
@@ -302,7 +314,7 @@ public:
                 }
                 else if (mapped > 0)
                 {
-                    livePlayedChord.store (mappedChord[(size_t) sourceNote].load());
+                    rememberChord (mappedChord[(size_t) sourceNote].load());
                     // Key map: exactly the set chord, moved by whatever transpose and scale
                     // did to the key itself. It wins over following and is never re-voiced.
                     for (int i = 0; i < mapped; ++i)
@@ -401,6 +413,18 @@ public:
         for (int pad = 0; pad < MidiFxSettings::maxPads; ++pad)
             releasePad (pad, out, position);
         clearVoiceHistory();
+    }
+
+    static juce::Array<int> buildSetChord (const MidiFxSettings::SetChord& shape)
+    {
+        int notes[maxVoices] {};
+        const int root=juce::jlimit(0,127,shape.root);
+        int size=chordNotes(MidiFxSettings::chordTypeFromName(shape.quality),root,0x0fff,0x0fff,notes);
+        applyVoicing(notes,size,shape.inversion,MidiFxSettings::chordVoicingFromName(shape.voicing));
+        if(shape.bass && root>=12 && size<maxVoices) notes[size++]=root-12;
+        juce::Array<int> result(notes,size);
+        result.sort();
+        return result;
     }
 
 private:
@@ -657,8 +681,8 @@ private:
     }
 
     /** The notes one incoming note produces. `out` must hold maxVoices. */
-    int chordNotes (MidiFxSettings::ChordType type, int root, juce::uint16 scale,
-                    juce::uint16 diatonic, int (&out)[maxVoices]) const noexcept
+    static int chordNotes (MidiFxSettings::ChordType type, int root, juce::uint16 scale,
+                    juce::uint16 diatonic, int (&out)[maxVoices]) noexcept
     {
         const auto add = [&scale] (int note) { return constrainNoteToScale (juce::jlimit (0, 127, note), scale); };
 
@@ -808,7 +832,7 @@ private:
         }
         padChannel[(size_t) pad] = lastChannel;
         livePads.store (livePads.load() | (1u << pad));
-        livePlayedChord.store (padChord[(size_t) pad].load());
+        rememberChord (padChord[(size_t) pad].load());
     }
 
     void releasePad (int pad, juce::MidiBuffer& out, int position) noexcept
@@ -917,6 +941,16 @@ private:
 
     // Written by the audio thread, read by the message thread.
     std::atomic<int> livePlayedChord { -1 };
+    std::array<std::array<std::atomic<uint16_t>, MidiFxSettings::maxSetChords>, MidiFxSettings::maxSetChords> chordTransitions {};
+    void rememberChord(int next) noexcept
+    {
+        const int current=livePlayedChord.exchange(next);
+        if(current==next || !juce::isPositiveAndBelow(current,MidiFxSettings::maxSetChords)
+                         || !juce::isPositiveAndBelow(next,MidiFxSettings::maxSetChords)) return;
+        auto& hits=chordTransitions[(size_t)current][(size_t)next];
+        const auto count=hits.load(std::memory_order_relaxed);
+        if(count<65535) hits.store(static_cast<uint16_t>(count+1),std::memory_order_relaxed);
+    }
     std::atomic<int> liveStep { 0 };
     std::atomic<juce::uint32> livePads { 0 };
 

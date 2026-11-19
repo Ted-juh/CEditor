@@ -310,7 +310,7 @@
           {midiSlotLabels[slot.type]}
           <span class="slot-summary">{summary(slot)}</span>
         </button>
-        {#if !['fx','chord','articulation'].includes(slot.type)}
+        {#if !['fx','articulation'].includes(slot.type)}
           <button type="button" class="ghost" title="Edit this module on the CTRL49"
                   onclick={() => showSurfaceStagePage('chain',{partId:part.partId,slotId:slot.slotId})}>CTRL49</button>
         {/if}

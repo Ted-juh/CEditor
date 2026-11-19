@@ -9312,6 +9312,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         }
         chordLearn = {};
         chordLearn.armed = true;
+        chordLearn.setOnly = (bool)payload.getProperty("setOnly",false);
         chordLearn.partId = partId;
         chordLearn.slotId = payload.getProperty ("slotId", {}).toString();
         {
@@ -9319,7 +9320,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             pendingChordNotes.clear();
         }
         chordLearnListening.store (true);
-        emitChordLearn (true, "key", -1, 0);
+        emitChordLearn (true, chordLearn.setOnly ? "chord" : "key", -1, 0);
         return;
     }
 
@@ -22344,7 +22345,7 @@ void InstrumentHostService::drainChordLearn()
             continue;
 
         // A group completed: everything pressed since the last silence is now released.
-        if (chordLearn.key < 0)
+        if (!chordLearn.setOnly && chordLearn.key < 0)
         {
             if (chordLearn.groupNotes.size() != 1)
             {
@@ -22372,8 +22373,11 @@ void InstrumentHostService::drainChordLearn()
                 const auto index = fx.findOrAddSetChord (notes);
                 if (index < 0)
                     return false;
-                fx.mapKey (key, index);
-                fx.chordKeyMap = true;
+                if (key>=0)
+                {
+                    fx.mapKey (key, index);
+                    fx.chordKeyMap = true;
+                }
                 return true;
             });
         if (! learned)

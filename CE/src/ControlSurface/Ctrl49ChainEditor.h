@@ -1,5 +1,5 @@
 #pragma once
-#include "Ctrl49MidiModulePage.h"
+#include "Ctrl49ChordPage.h"
 
 namespace ceditor::ctrl49
 {
@@ -7,6 +7,7 @@ struct ChainEditor
 {
     juce::String partId, slotId;
     int page = 0, step = 0, scroll = 48;
+    ChordPage chords;
 
     void open (juce::String part, juce::String slot)
     {
@@ -14,10 +15,12 @@ struct ChainEditor
         slotId = slot;
         page = step = 0;
         scroll = 48;
+        chords={};
     }
 
     juce::StringArray pages (const perf::MidiSlot& slot) const
     {
+        if (slot.type=="chord") return ChordPage::names();
         if (slot.type=="velocity") return {"VELOCITY","EXPRESSION"};
         if (const auto* module=midiModulePage(slot.type,0)) return {module->name};
         if (slot.type == "sequencer") return {"SEQ", "NOTES"};

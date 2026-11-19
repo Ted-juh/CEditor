@@ -367,6 +367,7 @@ MidiInsertRack::ChordsLive MidiInsertRack::chordsLive (const juce::String& slotI
         return live;
     live.present = true;
     live.lastChord = module->fx->lastSetChord();
+    live.likelyNext = module->fx->likelyNextChord();
     live.step = module->fx->progressionStep();
     live.pads = module->fx->soundingPads();
     for (int pad = 0; pad < MidiFxSettings::maxPads; ++pad)

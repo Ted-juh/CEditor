@@ -2606,6 +2606,7 @@ private:
     // pays nothing while nobody is learning.
     struct ChordLearn
     {
+        bool setOnly = false;
         bool armed = false;
         juce::String partId;
         juce::String slotId;           // the Chords module learning; empty = the part's first

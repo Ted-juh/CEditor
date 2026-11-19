@@ -358,7 +358,8 @@
       const length=bytes[i++];
       const name=String.fromCharCode(...bytes.slice(i,i+length));
       i+=length;
-      pads.push({name,on:!!bytes[i++]});
+      const flags=bytes[i++];
+      pads.push({name,on:!!(flags&1),hint:!!(flags&2)});
     }
     return pads;
   });
@@ -574,7 +575,7 @@
                   onclick={(event) => pad(index, event.shiftKey)}>
             {#if live}
               {firstStep + index + 1} · {step ? (enabled ? 'On' : 'Off') : 'Outside pattern'}
-            {:else if modulePads}{modulePads[index]?.name || '—'}{modulePads[index]?.on ? ' · On' : ''}
+            {:else if modulePads}{modulePads[index]?.name || '—'}{modulePads[index]?.on ? ' · On' : modulePads[index]?.hint ? ' · Next?' : ''}
             {:else if finder}{finderPads[index] || '—'}
             {:else if channel}{channelPads[index] || '—'}
             {:else if desk?.mixId}{index===7 ? 'Back to desk' : desk.mixNames[index] || '—'}

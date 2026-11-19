@@ -5224,6 +5224,22 @@ void testCtrl49GraphicEQ()
     const auto timing=desk.findPart(partId)->midiChain.getLast().mod;
     check(timing.humanizeVelocity==3 && timing.humanizePreserveChords,
           "Humanize E2 adjusts velocity and pad one keeps chords together");
+    h.cmd("addMidiSlot",{{"type","chord"},{"partId",partId}});
+    const auto harmonySlot=desk.findPart(partId)->midiChain.getLast().slotId;
+    h.cmd("showSurfaceStagePage",{{"kind","chain"},{"partId",partId},{"slotId",harmonySlot}});
+    tick();
+    keyboard.feed(0xb0,31,127);tick();
+    keyboard.feed(0xb0,12,1);tick();
+    check(desk.findPart(partId)->midiChain.getLast().fx.chordSet[0].notes==juce::Array<int>{61,65,68},
+          "turning SET root builds a real chord with the shared voicing engine");
+    keyboard.feed(0xb0,17,1);tick();
+    for(int note:{62,65,69}) h.service->noteMidiActivity("Keys",juce::MidiMessage::noteOn(1,note,(juce::uint8)100));
+    for(int note:{62,65,69}) h.service->noteMidiActivity("Keys",juce::MidiMessage::noteOff(1,note));
+    h.service->drainParameterEvents();
+    const auto harmony=desk.findPart(partId)->midiChain.getLast().fx;
+    check(harmony.chordSet.size()==2 && harmony.chordSet[1].notes==juce::Array<int>{62,65,69} && harmony.keyMap.isEmpty(),
+          "SET learn adds a played chord with no trigger key or mapping side effect");
+
 
 
 }
