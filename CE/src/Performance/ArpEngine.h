@@ -77,6 +77,13 @@ public:
                 into[(size_t) i].store (juce::jlimit (low, high, from[i]));
             count.store (n);
         };
+        storeRow(settings.notePattern,notes,noteCount,-1,127);
+        storeRow(settings.kindPattern,kinds,kindCount,0,3);
+        root.store(settings.rootNote);
+        follow.store(settings.noteFollow=="off" ? 0 : settings.noteFollow=="chord" ? 2 : 1);
+        accentAmount.store(settings.accent);
+        octaveOrder.store(settings.octaveOrder=="down"?1:settings.octaveOrder=="up-down"?2:settings.octaveOrder=="interleaved"?3:0);
+        resetBars.store(settings.resetBars);
         storeRow (settings.ratchetPattern, ratchets, ratchetCount, 1, maxRatchet);
         storeRow (settings.tiePattern, ties, tieCount, 0, 1);
         storeRow (settings.octavePattern, octaveJumps, octaveJumpCount, -10, 10);
@@ -174,6 +181,12 @@ public:
             if (stepTime < startPpq || stepTime >= endPpq)
                 continue;
 
+            const int bars=resetBars.load();
+            if (bars>0)
+            {
+                const int period=(int)std::floor(stepTime/(bars*juce::jmax(.125,block.barPpq)));
+                if(period!=resetPeriod) {stepCounter=walkStep=0;resetPeriod=period;}
+            }
             emitStep (out, step, stepTime, stepPpq,
                       offsetFor (stepTime, startPpq, block, numSamples));
         }
@@ -215,11 +228,12 @@ private:
         {
             heldCount = 0;
             releasedAll = false;
-            stepCounter = 0;
+            stepCounter = walkStep = 0;
+            resetPeriod=-1;
             // A fresh chord restarts the SEQUENCE while the grid keeps running: the first
             // step of the new chord is the mode's first note, wherever the beat happens to
             // be. Timing stays locked to the transport; only the walk restarts.
-            sequenceOrigin = noOrigin;
+
         }
 
         ++keysPressed;
@@ -388,7 +402,10 @@ private:
         if (! chordAll && randomPercent.load() > (int) (deterministicRandom (step + 32771) % 100u))
             index = (int) (deterministicRandom (step + 8191) % (unsigned) total);
         index = juce::jlimit (0, total - 1, index);
-        const auto octave = index / count;
+        const int order=octaveOrder.load();
+        int octave=order==3 ? index%octaveCount : index/count;
+        if(order==1 || (order==2 && (step/total)%2==1)) octave=octaveCount-1-octave;
+        if(order==3) index=index/octaveCount;
         const auto shift = juce::jmin (inversion.load(), count - 1);
         const auto within = (index + shift) % count;
         const auto lifted = within < shift ? 12 : 0;
@@ -415,11 +432,22 @@ private:
 
     void emitStep (juce::MidiBuffer& out, int step, double stepTime, double stepPpq, int offset)
     {
-        if (sequenceOrigin == noOrigin)
-            sequenceOrigin = step;
 
         // Where this step sits on the lane, read before anything below moves the counter.
         const auto lane = stepCounter;
+        const int kind = laneValue (kinds, kindCount, lane, 0);
+        if (kind == 3)
+        {
+            livePatternStep.store (lane % juce::jmax (1, kindCount.load()));
+            ++stepCounter;
+            return;
+        }
+
+        // A typed tie continues the preceding note. Compute its release while scheduling
+        // that note, including the odd-step swing offset at the far end of the tie.
+        int heldSteps = 0;
+        while (heldSteps < kindCount.load() && laneValue (kinds, kindCount, lane + heldSteps + 1, 0) == 3)
+            ++heldSteps;
         const auto hits = laneValue (ratchets, ratchetCount, lane, 1);
         const auto tied = laneValue (ties, tieCount, lane, 0) != 0;
         const auto jump = laneValue (octaveJumps, octaveJumpCount, lane, 0) * 12;
@@ -432,6 +460,12 @@ private:
         const auto hitGate = (double) gate.load() * hitPpq;
         const auto releaseOf = [&] (int hit)
         {
+            if (heldSteps > 0 && hit == hits - 1)
+            {
+                const double swingOffset = swing.load() * 0.5 * stepPpq;
+                return stepTime + (heldSteps + 1) * stepPpq
+                     + (((step + heldSteps + 1) % 2) - (step % 2)) * swingOffset;
+            }
             if (tied && hit == hits - 1)
                 return stepTime + stepPpq + 0.02 * stepPpq;
             return stepTime + (double) hit * hitPpq + hitGate;
@@ -439,7 +473,7 @@ private:
         const auto releasePpq = releaseOf (0);
 
         const bool patternMode = (ArpSettings::Mode) mode.load() == ArpSettings::Mode::pattern
-                                   && degreeCount.load() > 0;
+                                   && (noteCount.load()>0 || degreeCount.load()>0);
 
         juce::uint8 velocity = 100;
         bool chordAll = false;
@@ -455,8 +489,9 @@ private:
             if (count <= 0 || total <= 0)
                 return;
 
-            const auto position = stepCounter % degreeCount.load();
-            const auto degree = (int) degrees[(size_t) position].load();
+            const bool placed=noteCount.load()>0;
+            const auto position=stepCounter%juce::jmax(1,placed?noteCount.load():degreeCount.load());
+            const auto degree=placed?notes[(size_t)position].load():degrees[(size_t)position].load();
             livePatternStep.store (position);
             if (degree < 0)
             {
@@ -464,7 +499,20 @@ private:
                 return;
             }
 
-            if (semitoneRows.load())
+            if (placed)
+            {
+                velocity=held[0].velocity;
+                note=juce::jlimit(0,127,degree+(follow.load()==0?0:held[0].note-root.load()));
+                if(follow.load()==2)
+                {
+                    int nearest=held[0].note, distance=128;
+                    for(int i=0;i<count;++i)
+                        for(int n=held[(size_t)i].note%12;n<=127;n+=12)
+                            if(std::abs(n-note)<distance){nearest=n;distance=std::abs(n-note);}
+                    note=nearest;
+                }
+            }
+            else if (semitoneRows.load())
             {
                 // Free mode: the row is an offset around the GROUND note — the lowest held
                 // key, since the held set is pitch-sorted. Row 12 is the ground itself, so
@@ -482,7 +530,7 @@ private:
         }
         else
         {
-            note = noteForStep (step - sequenceOrigin, velocity, chordAll);
+            note = noteForStep (walkStep, velocity, chordAll);
             if (note < 0)
                 return;
         }
@@ -512,6 +560,10 @@ private:
         if (chance < 100 && (int) (nextRandom() % 100u) >= chance)
             return;
 
+        if(kind==1) velocity=(juce::uint8)juce::jmin(127,(int)velocity+accentAmount.load());
+        if(kind==2) chordAll=true;
+        if (kind != 2)
+            ++walkStep;
         const auto scale = constrain.load() ? mask.load() : (juce::uint16) 0x0fff;
         const auto play = [&] (int n)
         {
@@ -632,14 +684,14 @@ private:
 
     std::array<Held, maxHeld> held {};
     std::array<Sounding, maxSounding> sounding {};
-    static constexpr int noOrigin = std::numeric_limits<int>::min();
 
     int heldCount = 0;
     int keysDown = 0;
     int keysPressed = 0;
     int orderCounter = 0;
-    int stepCounter = 0;
-    int sequenceOrigin = noOrigin;   // the grid step the current chord's walk starts from
+    int stepCounter = 0, walkStep = 0, resetPeriod = -1;
+    std::array<std::atomic<int>,maxPatternSteps> notes {}, kinds {};
+    std::atomic<int> root{60},follow{1},accentAmount{20},octaveOrder{0},resetBars{0},noteCount{0},kindCount{0};
     bool releasedAll = true;
     double localPpq = 0.0;
 

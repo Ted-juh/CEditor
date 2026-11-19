@@ -3561,6 +3561,9 @@ const normalizeArp = (a) => ({
   velocityPattern: (Array.isArray(a?.velocityPattern) ? a.velocityPattern : []).map(Number),
   degreePattern: (Array.isArray(a?.degreePattern) ? a.degreePattern : []).map(Number),
   patternSemitones: a?.patternSemitones === true,
+  rootNote: Number(a?.rootNote??60), noteFollow:a?.noteFollow||'key', octaveOrder:a?.octaveOrder||'up',
+  accent:Number(a?.accent??20),resetBars:Number(a?.resetBars??0),
+  notePattern:(a?.notePattern||[]).map(Number),kindPattern:(a?.kindPattern||[]).map(Number),
   // The step lane's other rows (ArpSettings): empty means the plain behaviour on every step.
   ratchetPattern: laneRow(a?.ratchetPattern, 1, 4, 1),
   tiePattern: laneRow(a?.tiePattern, 0, 1, 0),
@@ -3575,7 +3578,7 @@ function laneRow(values, low, high, fallback) {
 
 // One MIDI insert. A slot carries both settings blocks and shows the one its type needs —
 // the same shape the native side keeps, so the UI never has to guess which half is live.
-export const midiSlotTypes = ['arp', 'key', 'chord', 'velocity', 'fx',
+export const midiSlotTypes = ['arp', 'sequencer', 'key', 'chord', 'velocity', 'fx',
                               'echo', 'strum', 'humanize', 'chance', 'length', 'latch', 'mpe',
                               'articulation'];
 
@@ -3583,7 +3586,7 @@ export const midiSlotTypes = ['arp', 'key', 'chord', 'velocity', 'fx',
 export const canonicalSlotType = (type) => (type === 'transpose' || type === 'scale' ? 'key' : type);
 
 export const midiSlotLabels = {
-  arp: 'Arpeggiator', key: 'Key', chord: 'Chords',
+  arp: 'Arpeggiator', sequencer: 'Step sequencer', key: 'Key', chord: 'Chords',
   velocity: 'Velocity / Expression', fx: 'Note shaping',
   echo: 'Echo', strum: 'Strum', humanize: 'Humanize', chance: 'Chance',
   length: 'Note length', latch: 'Latch', mpe: 'MPE Transformer',
@@ -3598,7 +3601,7 @@ export function normalizeMidiSlot(slot) {
     bypassed: slot?.bypassed === true,
     // How much of its effect the module applies (MidiSlot::amount); 1 = as set.
     amount: clampNumber(slot?.amount, 0, 1, 1),
-    arp: normalizeArp(slot?.arp),
+    arp: normalizeArp(type === 'sequencer' ? { notePattern: [60, 62, 64, 67], ...slot?.arp, mode: 'pattern' } : slot?.arp),
     fx: normalizeMidiFx(slot?.fx),
     mod: normalizeNoteModule(slot?.mod),
   };
@@ -7720,7 +7723,7 @@ function applyMockEdit(state, payload) {
       fx.keyMap = fx.keyMap.filter((m) => m.key !== Number(payload.key));
     }
     if (!slot) {
-      const mirror = target.midiChain.find((s) => s.type !== 'arp');
+      const mirror = target.midiChain.find((s) => !['arp', 'sequencer'].includes(s.type));
       if (mirror) mirror.fx = { ...fx };
     }
     return next;
@@ -8894,7 +8897,7 @@ function applyMockEdit(state, payload) {
       // a note shaper.
       const laterModules = ['echo', 'strum', 'humanize', 'chance', 'length', 'latch', 'mpe',
                             'articulation'];
-      const block = chain[index].type === 'arp' ? chain[index].arp
+      const block = ['arp', 'sequencer'].includes(chain[index].type) ? chain[index].arp
         : laterModules.includes(chain[index].type) ? chain[index].mod
         : chain[index].fx;
       for (const [key, value] of Object.entries(payload)) {
@@ -8909,7 +8912,7 @@ function applyMockEdit(state, payload) {
       if (block === chain[index].fx) applyLegacyChordField(block, payload);
       if ('amount' in payload) chain[index].amount = clampNumber(payload.amount, 0, 1, 1);
       // The arp's scale lives in its fx block, as on the native side.
-      if (chain[index].type === 'arp')
+      if (['arp', 'sequencer'].includes(chain[index].type))
         for (const key of ['followSongKey', 'scaleType', 'scaleRoot'])
           if (key in payload) chain[index].fx[key] = key === 'followSongKey' ? payload[key] === true
             : key === 'scaleRoot' ? Number(payload[key]) : String(payload[key]);
@@ -8942,7 +8945,7 @@ function applyMockEdit(state, payload) {
     // The part-level setters are doors onto the chain's first slot of that family, exactly
     // as the native side treats them — mirroring here keeps one truth on screen.
     const wantsArp = cmd === 'setPartArp';
-    let slot = target.midiChain.find((s) => (s.type === 'arp') === wantsArp);
+    let slot = target.midiChain.find((s) => ['arp', 'sequencer'].includes(s.type) === wantsArp);
     if (!slot) {
       slot = normalizeMidiSlot({ slotId: nextMockId('mock-slot'), type: wantsArp ? 'arp' : 'fx' });
       target.midiChain[wantsArp ? 'push' : 'unshift'](slot);

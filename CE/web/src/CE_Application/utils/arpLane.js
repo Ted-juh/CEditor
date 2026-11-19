@@ -22,6 +22,7 @@ export const ROWS = {
   octave: { field: 'octavePattern', fallback: 0 },
   chance: { field: 'chancePattern', fallback: 100 },
   melody: { field: 'degreePattern', fallback: -1 },
+  notes: { field: 'notePattern', fallback: -1 }, kind:{field:'kindPattern',fallback:0},
 };
 
 /** Steps per beat, named as the note value they are where there is one. */

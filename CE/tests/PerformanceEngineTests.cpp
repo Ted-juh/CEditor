@@ -1414,6 +1414,52 @@ void testArpeggiator()
                "the walk can be reopened by name");
     }
 
+    {
+        ArpSettings placed=settings;
+        placed.mode=Mode::pattern;
+        placed.notePattern={117, 5};
+        placed.rootNote=65;
+        placed.noteFollow="key";
+        placed.kindPattern={1,0};
+        placed.accent=22;
+        placed.resetBars=2;
+        ArpSettings restored;
+        arpFromVar(arpToVar(placed),restored);
+        check(restored.notePattern==placed.notePattern && restored.accent==22 && restored.resetBars==2,
+              "full-range notes, accent and bar reset reopen from the rack");
+        const auto firstNotes=[&](const ArpSettings& values)
+        {
+            ArpEngine player; player.setSettings(values);
+            Transport time;time.setTempo(120);time.start();
+            std::vector<int> pitches;
+            for(int b=0;b<120 && pitches.size()<4;++b)
+            {
+                juce::MidiBuffer output;
+                player.process(b==0?in:juce::MidiBuffer(),output,time.advance(blockSize,sampleRate),blockSize);
+                for(const auto event:output)
+                    if(event.getMessage().isNoteOn())
+                    {
+                        pitches.push_back(event.getMessage().getNoteNumber());
+                        pitches.push_back(event.getMessage().getVelocity());
+                    }
+            }
+            return pitches;
+        };
+        check(firstNotes(restored)==std::vector<int>{112,122,0,100},
+              "a held key transposes the full-range roll and accents only the marked step");
+        restored.noteFollow="off";
+        check(firstNotes(restored)==std::vector<int>{117,122,5,100},"Follow Off preserves absolute pitches");
+        restored.noteFollow="chord";
+        check(firstNotes(restored)==std::vector<int>{112,122,0,100},"Follow Chord picks pitches in the held chord");
+        ArpSettings walk=settings;
+        walk.velocityPattern={0,100,100};
+        check(firstNotes(walk)==std::vector<int>{60,100,64,100},"a rest advances the lane without consuming a note of the walk");
+        walk.velocityPattern.clear();
+        walk.kindPattern = {0, 3, 0};
+        check (firstNotes (walk) == std::vector<int>{60, 100, 64, 100},
+               "a typed tie continues the note without consuming another walk pitch");
+    }
+
     std::vector<int> played;
     for (int b = 0; b < 93; ++b)   // one beat, less a block
     {
@@ -1894,6 +1940,22 @@ void testMidiInsertRack()
                  && resolved[1].fx.scaleType == "dorian",
                "following modules take the song key; one with its own key keeps it");
         check (MidiSlot::create ("chord", "x").fx.followSongKey, "a module added now follows the song key");
+
+        auto melodic = MidiSlot::create ("sequencer", "lead");
+        check (melodic.arp.mode == ArpSettings::Mode::pattern && !melodic.arp.enabled
+               && !melodic.arp.notePattern.isEmpty(), "a new sequencer has editable pitches and starts bypass-transparent");
+        auto drawn = MidiSlot::create ("arp", "older-drawing");
+        drawn.arp.mode = ArpSettings::Mode::pattern;
+        drawn.arp.degreePattern = {0, -1, 2};
+        auto saved = midiSlotToVar (drawn);
+        MidiSlot reopened;
+        midiSlotFromVar (saved, reopened);
+        check (reopened.type == "arp", "a newly authored NOTES arp stays an arp");
+        saved.getDynamicObject()->removeProperty ("moduleVersion");
+        midiSlotFromVar (saved, reopened);
+        check (reopened.type == "sequencer" && reopened.slotId == drawn.slotId
+               && reopened.arp.degreePattern == drawn.arp.degreePattern,
+               "an old Drawn arp opens as a sequencer with the same notes, rests and identity");
 
         MidiSlot old;
         auto* stored = new juce::DynamicObject();

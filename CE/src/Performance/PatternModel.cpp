@@ -1898,6 +1898,13 @@ juce::var arpToVar (const ArpSettings& arp)
         a->setProperty ("tiePattern",     list (arp.tiePattern));
         a->setProperty ("octavePattern",  list (arp.octavePattern));
         a->setProperty ("chancePattern",  list (arp.chancePattern));
+        a->setProperty ("notePattern",list(arp.notePattern));
+        a->setProperty ("kindPattern",list(arp.kindPattern));
+        a->setProperty ("rootNote",arp.rootNote);
+        a->setProperty ("accent",arp.accent);
+        a->setProperty ("resetBars",arp.resetBars);
+        a->setProperty ("noteFollow",arp.noteFollow);
+        a->setProperty ("octaveOrder",arp.octaveOrder);
         a->setProperty ("feel",           arp.feel);
     }
     a->setProperty ("velocityPattern",   velocities);
@@ -1936,6 +1943,16 @@ void arpFromVar (const juce::var& stored, ArpSettings& out)
         read ("ratchetPattern", 1, 4, out.ratchetPattern);
         read ("tiePattern", 0, 1, out.tiePattern);
         read ("octavePattern", -10, 10, out.octavePattern);
+        read ("notePattern",-1,127,out.notePattern);
+        read ("kindPattern",0,3,out.kindPattern);
+        out.rootNote=intOf(stored,"rootNote",60,0,127);
+        out.accent=intOf(stored,"accent",20,0,127);
+        const auto bars=(int)stored.getProperty("resetBars",0);
+        out.resetBars=bars==1 || bars==2 || bars==4 ? bars : 0;
+        const auto follow=stored["noteFollow"].toString();
+        out.noteFollow=follow=="off" || follow=="chord" ? follow : juce::String("key");
+        const auto order=stored["octaveOrder"].toString();
+        out.octaveOrder=juce::StringArray{"down","up-down","interleaved"}.contains(order) ? order : juce::String("up");
         read ("chancePattern", 0, 100, out.chancePattern);
         const auto feel = stored.getProperty ("feel", "straight").toString();
         out.feel = feel == "triplet" || feel == "dotted" ? feel : "straight";
@@ -2201,7 +2218,7 @@ juce::StringArray MidiSlot::types()
 {
     // Order is the order the UI offers them: the two that reorder or repeat what you play,
     // then the shapers, then the performance processors in the order somebody reaches for them.
-    return { "arp", "key", "chord", "velocity", "fx",
+    return { "arp", "sequencer", "key", "chord", "velocity", "fx",
              "echo", "strum", "humanize", "chance", "length", "latch", "mpe",
              "articulation" };
 }
@@ -2231,6 +2248,11 @@ MidiSlot MidiSlot::create (const juce::String& type, const juce::String& slotId)
     slot.type = types().contains (canonicalType (type)) ? canonicalType (type) : juce::String ("arp");
     // A module added now reads the part's song key; one from before keeps its own scale.
     slot.fx.followSongKey = true;
+    if (slot.type == "sequencer")
+    {
+        slot.arp.mode = ArpSettings::Mode::pattern;
+        slot.arp.notePattern = {60, 62, 64, 67};
+    }
     // Defaults are already transparent: ArpSettings starts disabled, MidiFxSettings starts
     // at no transpose, no scale, no chord, unity velocity. An inserted module must not
     // change the sound by existing — it changes it when you set it up.
@@ -2455,6 +2477,7 @@ juce::var midiSlotToVar (const MidiSlot& slot)
     auto* s = new juce::DynamicObject();
     s->setProperty ("slotId",   slot.slotId);
     s->setProperty ("type",     slot.type);
+    s->setProperty ("moduleVersion", 2);
     s->setProperty ("bypassed", slot.bypassed);
     s->setProperty ("amount",   slot.amount);
     s->setProperty ("arp",      arpToVar (slot.arp));
@@ -2477,6 +2500,10 @@ void midiSlotFromVar (const juce::var& stored, MidiSlot& out)
     out.bypassed = (bool) stored.getProperty ("bypassed", false);
     out.amount   = juce::jlimit (0.0f, 1.0f, (float) (double) stored.getProperty ("amount", 1.0));
     arpFromVar (stored.getProperty ("arp", {}), out.arp);
+    if (out.type == "arp" && ! stored.hasProperty ("moduleVersion") && out.arp.mode == ArpSettings::Mode::pattern)
+        out.type = "sequencer";
+    if (out.type == "sequencer")
+        out.arp.mode = ArpSettings::Mode::pattern;
     midiFxFromVar (stored.getProperty ("fx", {}), out.fx);
     noteModuleFromVar (stored.getProperty ("mod", {}), out.mod);
 }
@@ -2494,6 +2521,7 @@ juce::Array<MidiSlot> migrateLegacyEventChain (const MidiFxSettings& fx, const A
 
     auto arpSlot = MidiSlot::create ("arp", juce::Uuid().toDashedString());
     arpSlot.arp = arp;
+    if (arp.mode == ArpSettings::Mode::pattern) arpSlot.type = "sequencer";
     // The old arp took its scale from the shared note-shaping block, so the slot carries a
     // copy: constrain-to-scale keeps folding into the same scale it always did.
     arpSlot.fx = fx;

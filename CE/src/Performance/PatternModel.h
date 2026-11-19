@@ -470,6 +470,9 @@ struct ArpSettings
     // Semitones (true): the row is an offset from the GROUND note (the lowest held key),
     // row 12 = the ground itself, spanning -12..+12 — the drawing transposes chromatically
     // with one finger and can hold notes the chord does not. Ignored by the walk modes.
+    juce::Array<int> notePattern, kindPattern; // absolute MIDI key (-1 rest), step kind (plain, accent, chord, tie)
+    int rootNote = 60, accent = 20, resetBars = 0;
+    juce::String noteFollow = "key", octaveOrder = "up";
     juce::Array<int> degreePattern;
     bool patternSemitones = false;
     bool constrainToScale = false;
@@ -774,6 +777,7 @@ struct MidiSlot
     NoteModuleSettings mod;
 
     /** The module kinds this build understands, in the order the UI offers them. */
+    bool usesArpEngine() const { return type == "arp" || type == "sequencer"; }
     static juce::StringArray types();
     /** A slot of `type` with its settings defaulted so it is audibly transparent until
         configured — an inserted module must never change the sound by existing. */

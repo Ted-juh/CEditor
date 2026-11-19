@@ -93,6 +93,7 @@ public:
         /** True on the block where playback stopped — the scheduler flushes its notes here. */
         bool justStopped = false;
         int leadingSamples = 0;
+        double barPpq = 4;
 
         /** The sample offset inside this block for a position in the window; clamped so a
             boundary exactly at endPpq lands on the last sample rather than the next block. */
@@ -274,6 +275,7 @@ public:
     BlockTime advance (int numSamples, double sampleRate) noexcept
     {
         BlockTime block;
+        block.barPpq=barLengthPpq();
 
         const bool seek = positionRequested.exchange (false);
         if (seek)

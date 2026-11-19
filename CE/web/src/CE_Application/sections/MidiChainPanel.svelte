@@ -78,7 +78,7 @@
 
   /** What a slot is doing, in a few words, so a collapsed chain still reads. */
   function summary(slot) {
-    if (slot.type === 'arp')
+    if (['arp', 'sequencer'].includes(slot.type))
       return slot.arp.enabled
         ? [slot.arp.mode === 'pattern' ? 'drawn' : slot.arp.mode,
            `${RATE_CHOICES.find(([n]) => n === slot.arp.stepsPerBeat)?.[1] ?? `${slot.arp.stepsPerBeat}/beat`}`
@@ -581,8 +581,8 @@
             </div>
           {/if}
 
-          {#if slot.type === 'arp'}
-            <ArpEditor arp={slot.arp} set={(fields) => set(slot, fields)} identity={slot.slotId}
+          {#if ['arp', 'sequencer'].includes(slot.type)}
+            <ArpEditor sequencer={slot.type === 'sequencer'} arp={slot.arp} set={(fields) => set(slot, fields)} identity={slot.slotId}
                        playStep={$hostArpStep[part.partId] ?? -1} />
           {/if}
         </div>

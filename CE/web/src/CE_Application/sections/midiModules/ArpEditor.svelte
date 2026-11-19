@@ -17,7 +17,7 @@
     nextRepeats, nextOctave, nextChance, clearLane,
   } from '../../utils/arpLane.js';
 
-  let { arp, set, playStep = -1, identity = '' } = $props();
+  let { arp, set, playStep = -1, identity = '', sequencer = false } = $props();
 
   const FEELS = [
     { value: 'straight', label: 'straight' },
@@ -29,7 +29,15 @@
   const length = $derived(laneLength(arp));
   const steps = $derived(Array.from({ length }, (_, i) => i));
   const drawn = $derived(arp.mode === 'pattern');
-  const noteRows = $derived(arp.patternSemitones ? 25 : 8);
+  let firstNote=$state(48);
+  const placed=$derived(!!arp.notePattern?.length);
+  const noteRows = $derived(placed?24:arp.patternSemitones ? 25 : 8);
+  const pitchName=n=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][n%12]+(Math.floor(n/12)-1);
+  function openRoll(){
+    const root=arp.rootNote??60;
+    const previous=arp.degreePattern||[];
+    set({notePattern:Array.from({length},(_,i)=>previous.length ? (previous[i%previous.length]<0?-1:Math.max(0,Math.min(127,root+previous[i%previous.length]-(arp.patternSemitones?12:0)))) : root)});
+  }
   const rowOf = (field, i, fallback) => {
     const row = arp[field] ?? [];
     return row.length ? (row[i % row.length] ?? fallback) : fallback;
@@ -56,8 +64,9 @@
   }
   function melodyPaint(event, el, first) {
     const { step, row } = cellFrom(event, el, noteRows);
-    if (first) painting = draft.values[step] !== row;
-    draft.values[step] = painting ? row : -1;
+    const key=placed?row+firstNote:row;
+    if (first) painting = draft.values[step] !== key;
+    draft.values[step] = painting ? key : -1;
   }
   function dragStart(event, field, fallback, paint) {
     event.preventDefault();
@@ -85,11 +94,11 @@
 
 <div class="editor" data-testid="arp-editor">
   <div class="row">
-    <div class="mf"><span class="lbl">Arp</span>
-      <PropertyToggle compact label={arp.enabled ? 'On' : 'Off'} value={arp.enabled} ariaLabel="Arpeggiator"
+    <div class="mf"><span class="lbl">{sequencer ? "Sequencer" : "Arp"}</span>
+      <PropertyToggle compact label={arp.enabled ? 'On' : 'Off'} value={arp.enabled} ariaLabel={sequencer ? "Step sequencer" : "Arpeggiator"}
                       onchange={(on) => set({ enabled: on })} />
     </div>
-    <div class="mf"><span class="lbl">Mode</span>
+    {#if !sequencer}<div class="mf"><span class="lbl">Mode</span>
       <div class="modes" role="group" aria-label="Arpeggiator mode" data-testid="arp-mode">
         {#each ARP_MODES as m (m.value)}
           <button type="button" class="ctl mode" aria-pressed={arp.mode === m.value} data-value={m.value}
@@ -105,7 +114,7 @@
           </button>
         {/each}
       </div>
-    </div>
+    </div>{/if}
   </div>
 
   <div class="row">
@@ -141,30 +150,52 @@
     </div>
   </div>
 
+  <div class="motion">
+    <label>Octave order <select value={arp.octaveOrder} onchange={e=>set({octaveOrder:e.currentTarget.value})}>
+      {#each ['up','down','up-down','interleaved'] as order}<option value={order}>{order}</option>{/each}
+    </select></label>
+    <label>Reset <select value={arp.resetBars} onchange={e=>set({resetBars:Number(e.currentTarget.value)})}>
+      {#each [0,1,2,4] as bars}<option value={bars}>{bars?bars+' bar'+(bars>1?'s':''):'Free'}</option>{/each}
+    </select></label>
+    <label>Accent <input aria-label="Accent amount" type="number" min="0" max="127" value={arp.accent} onchange={e=>set({accent:e.currentTarget.valueAsNumber})}/></label>
+    {#if drawn && !placed}<button type="button" onclick={openRoll}>Edit full keyboard notes</button>{/if}
+    {#if drawn && placed}
+      <label>Follow <select value={arp.noteFollow} onchange={e=>set({noteFollow:e.currentTarget.value})}>
+        {#each ['key','chord','off'] as f}<option value={f}>{f}</option>{/each}
+      </select></label>
+      <label>Root <input type="number" aria-label="Root MIDI note" min="0" max="127" value={arp.rootNote} onchange={e=>set({rootNote:e.currentTarget.valueAsNumber})}/>{pitchName(arp.rootNote)}</label>
+      <label>Visible keys <input type="range" min="0" max="104" bind:value={firstNote}/>{pitchName(firstNote)}–{pitchName(firstNote+23)}</label>
+    {/if}
+  </div>
   <div class="lane" data-testid="arp-lane" style:--steps={length}>
     {#if drawn}
       <span class="rl">Melody
-        <span class="rows-mode">
+        {#if placed}<span class="keynames">{#each Array.from({length:24},(_,i)=>firstNote+23-i) as n}<small>{pitchName(n)}</small>{/each}</span>{:else}<span class="rows-mode">
           <button type="button" class="ctl" aria-pressed={!arp.patternSemitones} title="Rows are notes of the chord you hold"
                   onclick={() => set({ patternSemitones: false })}>chord</button>
           <button type="button" class="ctl" aria-pressed={arp.patternSemitones} data-testid="arp-rows-free"
                   title="Rows are semitones around your lowest key" onclick={() => set({ patternSemitones: true })}>free</button>
-        </span>
+        </span>{/if}
       </span>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="melody" data-testid="arp-melody" style:--rows={noteRows}
-           onpointerdown={(e) => dragStart(e, 'degreePattern', -1, melodyPaint)}>
+           onpointerdown={(e) => dragStart(e, placed?'notePattern':'degreePattern', -1, melodyPaint)}>
         {#each steps as i (i)}
-          {@const degree = values('degreePattern', -1)[i] ?? -1}
+          {@const degree = values(placed?'notePattern':'degreePattern', -1)[i] ?? -1}
           <div class="mcol" class:play={playStep === i} class:beat={i % 4 === 0}>
             {#each Array.from({ length: noteRows }, (_, r) => noteRows - 1 - r) as r (r)}
-              <i class:on={degree === r} class:ground={arp.patternSemitones && r === 12}></i>
+              <i class:on={degree === r+(placed?firstNote:0)} class:ground={arp.patternSemitones && r === 12}></i>
             {/each}
           </div>
         {/each}
       </div>
     {/if}
 
+    <span class="rl">Step type</span>
+    <div class="types" style:--steps={length}>{#each steps as i}
+      {@const kind=rowOf('kindPattern',i,0)}
+      <button type="button" aria-label={'Step '+(i+1)+' type'} onclick={()=>cycle('kind',i,(kind+1)%4)}>{['Note','Acc','Chord','Tie'][kind]}</button>
+    {/each}</div>
     <span class="rl">Velocity{#if !arp.velocityPattern.length}<small>as played</small>{/if}</span>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="vel" data-testid="arp-velocity" class:unset={!arp.velocityPattern.length && draft?.field !== 'velocityPattern'}
@@ -241,6 +272,10 @@
 </div>
 
 <style>
+  .motion{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}.motion input[type=number]{width:4rem}
+  .types{display:grid;grid-template-columns:repeat(var(--steps),minmax(0,1fr))}.types button{min-width:0;padding:0;font-size:.65rem}
+  .keynames{display:grid;grid-template-rows:repeat(24,1fr);height:100%;min-height:9rem}.keynames small{font-size:7px;line-height:1}
+
   .editor { display: flex; flex-direction: column; gap: 12px; width: 100%; }
   .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
   .mf { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }

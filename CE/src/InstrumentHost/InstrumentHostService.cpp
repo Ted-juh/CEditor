@@ -370,6 +370,19 @@ namespace
         row ("ratchetPattern", 1, 4, arp.ratchetPattern);
         row ("tiePattern", 0, 1, arp.tiePattern);
         row ("octavePattern", -10, 10, arp.octavePattern);
+        row ("notePattern",-1,127,arp.notePattern);
+        row ("kindPattern",0,3,arp.kindPattern);
+        if(fields.hasProperty("rootNote")) arp.rootNote=juce::jlimit(0,127,(int)payload["rootNote"]);
+        if(fields.hasProperty("accent")) arp.accent=juce::jlimit(0,127,(int)payload["accent"]);
+        if(fields.hasProperty("resetBars"))
+        {
+            const int bars=payload["resetBars"];
+            arp.resetBars=bars==1 || bars==2 || bars==4 ? bars : 0;
+        }
+        if(fields.hasProperty("noteFollow") && juce::StringArray{"key","off","chord"}.contains(payload["noteFollow"].toString()))
+            arp.noteFollow=payload["noteFollow"].toString();
+        if(fields.hasProperty("octaveOrder") && juce::StringArray{"up","down","up-down","interleaved"}.contains(payload["octaveOrder"].toString()))
+            arp.octaveOrder=payload["octaveOrder"].toString();
         row ("chancePattern", 0, 100, arp.chancePattern);
         if (fields.hasProperty ("feel"))
         {
@@ -7373,9 +7386,10 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             {
                 if (fields->hasProperty ("amount"))
                     slot.amount = juce::jlimit (0.0f, 1.0f, (float) (double) payload["amount"]);
-                if (slot.type == "arp")
+                if (slot.usesArpEngine())
                 {
                     applyArpFields (slot.arp, payload, *fields);
+                    if (slot.type == "sequencer") slot.arp.mode = perf::ArpSettings::Mode::pattern;
                     // The arp's scale lives in its fx block (it folds into it), so the key
                     // fields go there: which key it plays in, and whether that is the song key.
                     for (const auto* key : { "followSongKey", "scaleType", "scaleRoot" })

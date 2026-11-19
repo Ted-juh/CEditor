@@ -816,7 +816,7 @@ bool InstrumentRackHost::setPartMidiFx (const juce::String& partId,
     auto chain = part->midiChain;
     int target = -1;
     for (int i = 0; i < chain.size(); ++i)
-        if (chain.getReference (i).type != "arp")
+        if (! chain.getReference (i).usesArpEngine())
         {
             target = i;
             break;
@@ -832,7 +832,7 @@ bool InstrumentRackHost::setPartMidiFx (const juce::String& partId,
     // The arp always took its scale from this block, so the mirror keeps that true: a scale
     // chosen here still folds the arpeggio, chain or no chain.
     for (auto& slot : chain)
-        if (slot.type == "arp")
+        if (slot.usesArpEngine())
         {
             slot.fx.scaleType = settings.scaleType;
             slot.fx.scaleRoot = settings.scaleRoot;
@@ -908,7 +908,7 @@ bool InstrumentRackHost::setPartArp (const juce::String& partId, const perf::Arp
     auto chain = part->midiChain;
     int target = -1;
     for (int i = 0; i < chain.size(); ++i)
-        if (chain.getReference (i).type == "arp")
+        if (chain.getReference (i).usesArpEngine())
         {
             target = i;
             break;
@@ -923,6 +923,8 @@ bool InstrumentRackHost::setPartArp (const juce::String& partId, const perf::Arp
         target = chain.size() - 1;
     }
     chain.getReference (target).arp = settings;
+    if (chain.getReference (target).type == "sequencer")
+        chain.getReference (target).arp.mode = perf::ArpSettings::Mode::pattern;
 
     return setPartMidiChain (partId, std::move (chain));
 }
@@ -2492,7 +2494,7 @@ void InstrumentRackHost::retireSong()
             for (const auto& slot : part->midiChain)
             {
                 if (slot.bypassed) continue;
-                if (slot.type == "arp") generated |= slot.arp.enabled;
+                if (slot.usesArpEngine()) generated |= slot.arp.enabled;
                 else if (slot.type == "fx" || slot.type == "key")
                 {
                     transpose += slot.fx.transpose;

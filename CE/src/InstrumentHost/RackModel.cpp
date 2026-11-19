@@ -656,8 +656,8 @@ juce::var Performance::toVar() const
             auto legacyArp = part.arp;
             for (const auto& slot : part.midiChain)
             {
-                if (slot.type == "arp")            legacyArp = slot.arp;
-                else if (slot.type != "arp")       legacyFx  = slot.fx;
+                if (slot.usesArpEngine())            legacyArp = slot.arp;
+                else                               legacyFx  = slot.fx;
             }
             p->setProperty ("midiFx", perf::midiFxToVar (legacyFx));
             p->setProperty ("arp",    perf::arpToVar (legacyArp));

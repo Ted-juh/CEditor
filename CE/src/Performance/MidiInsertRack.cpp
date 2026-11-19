@@ -100,7 +100,7 @@ std::unique_ptr<MidiInsertRack::Module> MidiInsertRack::build (const MidiSlot& s
     module->slotId = slot.slotId;
     module->type = slot.type;
 
-    if (slot.type == "arp")            module->arp      = std::make_unique<ArpEngine>();
+    if (slot.usesArpEngine())            module->arp      = std::make_unique<ArpEngine>();
     else if (slot.type == "echo")      module->echo     = std::make_unique<NoteEchoEngine>();
     else if (slot.type == "strum")     module->strum    = std::make_unique<StrumEngine>();
     else if (slot.type == "humanize")  module->humanize = std::make_unique<HumanizeEngine>();

@@ -20,7 +20,7 @@
 
   const NOTE_MODULES = ['echo', 'strum', 'humanize', 'chance', 'length', 'latch', 'mpe', 'articulation'];
   const AMOUNT = ['strum', 'humanize', 'echo', 'chance'];
-  const blockOf = (s) => (s.type === 'arp' ? s.arp : NOTE_MODULES.includes(s.type) ? s.mod : s.fx);
+  const blockOf = (s) => (['arp', 'sequencer'].includes(s.type) ? s.arp : NOTE_MODULES.includes(s.type) ? s.mod : s.fx);
   const copy = (value) => JSON.parse(JSON.stringify(value));
 
   let side = $state('A');
