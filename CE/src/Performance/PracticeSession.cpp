@@ -20,6 +20,9 @@ void Session::open (Score song, const var& saved)
     stop();
     score = std::move (song);
     clock.clear(); maps.clear(); runs.clear(); dots.clear();
+    due.clear(); edges.clear(); errorsPerBar.clear();
+    position = 0;
+    right = wrong = early = late = onTime = missed = 0;
     lastRun = feedback = var();
     first = cursorBar = 0; last = std::max (0, (int) score.bars.size() - 1);
     tempo = rigLevel = 100; split = 60; countIn = 0; loop = wait = false; hands = "both";

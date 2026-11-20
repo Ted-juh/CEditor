@@ -1,7 +1,7 @@
 <script>
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import HostKeyboard from './HostKeyboard.svelte';
-  import { hostState, hostPractice, practiceCommand, openPracticeSong, showSurfaceStagePage } from '../stores/instrumentHost.js';
+  import { hostState, hostPractice, practiceCommand, openPracticeSong, closePracticeSong, showSurfaceStagePage } from '../stores/instrumentHost.js';
   import { noteName, whiteCount, keySpan } from '../utils/pianoGeometry.js';
   import { hostPartLabel } from '../utils/hostTargetContext.js';
 
@@ -91,15 +91,49 @@
     }
   }
   $effect(()=>draw(chart,canvasWidth,canvasHeight,$hostPractice.beat||0,range,prepared,opts.maps||[],opts.hands,opts.split,bars));
+  let ruler = $state();
+  let rulerWidth = $state(0), scrollLeft = $state(0);
+  const cellWidth = 44;
+  const firstVisible = $derived(Math.max(0, Math.floor(scrollLeft / cellWidth) - 1));
+  const visibleBars = $derived(bars.slice(firstVisible, firstVisible + Math.ceil(rulerWidth / cellWidth) + 3));
+  const currentBar = $derived($hostPractice.bar ?? 0);
+  $effect(() => {
+    const selected = currentBar, node = ruler, score = song;
+    if (!node || !score) return;
+    untrack(() => {
+      if (gesture) return;
+      const x = selected * cellWidth;
+      if (x < node.scrollLeft || x + cellWidth > node.scrollLeft + node.clientWidth)
+        node.scrollLeft = Math.max(0, x - Math.floor(node.clientWidth / cellWidth / 3) * cellWidth);
+    });
+  });
   function barFromPointer(e) {
-    const box=e.currentTarget.getBoundingClientRect(); return clamp(Math.floor((e.clientX-box.left)/box.width*bars.length),0,bars.length-1);
+    const box = ruler.getBoundingClientRect();
+    return clamp(Math.floor((e.clientX - box.left + ruler.scrollLeft) / cellWidth), 0, bars.length - 1);
   }
-  function timelineDown(e) {e.currentTarget.setPointerCapture(e.pointerId);const i=barFromPointer(e);gesture={first:i,last:i};}
+  function timelineDown(e) {
+    if (e.button !== 0 || !e.isPrimary) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const i = barFromPointer(e);
+    gesture = {first:i,last:i};
+  }
+  function timelineMove(e) {
+    if (!gesture || !e.isPrimary) return;
+    const box = ruler.getBoundingClientRect();
+    if (e.clientX < box.left || e.clientX > box.right)
+      ruler.scrollLeft += clamp(e.clientX - clamp(e.clientX,box.left,box.right), -cellWidth, cellWidth);
+    gesture.last = barFromPointer(e);
+  }
   function timelineUp(e) {
-    if(!gesture)return;
+    if (!gesture || !e.isPrimary) return;
     const a=gesture.first,b=barFromPointer(e);gesture=null;
     if(a===b) command('practiceSeek',{bar:a});
     else set({loop:true,first:Math.min(a,b),last:Math.max(a,b)});
+  }
+  function jumpToBar(input) {
+    const n = Number(input.value);
+    if (input.value && Number.isInteger(n)) command('practiceSeek',{bar:clamp(n,1,bars.length)-1});
+    input.value = String(input.value && Number.isInteger(n) ? clamp(n,1,bars.length) : currentBar+1);
   }
   function keys(e) {
     if(!bars.length || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input,select,textarea,button'))return;
@@ -116,16 +150,20 @@
 <svelte:window onkeydown={keys}/>
 <section class="practice">
   <header>
-    <h2>{song?.title || 'Practice'}</h2>
+    <div class="song-row"><h2>{song?.title || 'Practice'}</h2>
     <label class="open">Open song <input type="file" accept=".mid,.midi,.musicxml,.xml,.mxl" onchange={e=>{
-      if(e.currentTarget.files[0]){void openPracticeSong(e.currentTarget.files[0]);setup=true;results=false;}
+      if(e.currentTarget.files[0]){void openPracticeSong(e.currentTarget.files[0]);setup=false;results=false;}
       e.currentTarget.value='';
     }}/></label>
     {#if tracks.length}
-      <button type="button" onclick={()=>setup=!setup} aria-expanded={setup}>Tracks</button>
-      <button type="button" onclick={()=>showSurfaceStagePage('practice')}>Show on CTRL49</button>
-      <button type="button" onclick={toggle}>{playing()?'Stop':'Play'}</button>
-      <label>Tempo <input type="number" min="10" max="100" value={opts.tempo} onchange={e=>set({tempo:Number(e.currentTarget.value)})}/>%</label>
+      <button type="button" onclick={()=>{closePracticeSong();gesture=null;scrollLeft=0;setup=false;results=false;}}>Clear song</button>
+    {/if}
+    </div>
+    {#if tracks.length}
+      <div class="transport">
+      <button class="play" type="button" onclick={toggle}>{playing()?'Stop':'Play'}</button>
+
+      <label>Speed <input type="number" min="10" max="100" value={opts.tempo} onchange={e=>set({tempo:Number(e.currentTarget.value)})}/>%</label>
       <label>You play <select value={opts.hands} onchange={e=>set({hands:e.currentTarget.value})}>
         <option value="both">Both hands</option><option value="left">Left</option><option value="right">Right</option>
       </select></label>
@@ -133,32 +171,52 @@
       <label><input type="checkbox" checked={opts.loop} onchange={e=>set({loop:e.currentTarget.checked})}/> Loop</label>
       <label>Count-in <select value={opts.countIn} onchange={e=>set({countIn:Number(e.currentTarget.value)})}>
         <option value={0}>Off</option><option value={1}>1 bar</option><option value={2}>2 bars</option></select></label>
+      <button type="button" onclick={()=>setup=!setup} aria-expanded={setup}>Tracks ({tracks.length})</button>
+      <button type="button" onclick={()=>showSurfaceStagePage('practice')}>Show on CTRL49</button>
       {#if opts.runs?.length}<button type="button" onclick={()=>results=!results} aria-expanded={results}>Results</button>{/if}
+      </div>
     {/if}
   </header>
   {#if !tracks.length}
-    <p>Open a MIDI or MusicXML song to practise through the current rack. For sheet music on paper or in a PDF, export a corrected MusicXML score from your notation program first.</p>
+    <p class="empty">Choose a MIDI or MusicXML song to practise with your rack.</p>
   {:else}
     {#if setup}
-      <table><thead><tr><th>Track</th><th>Range</th><th>Notes</th><th>Who plays</th><th>Rig output</th></tr></thead><tbody>
+      <div class="track-list"><table><caption>Pitch span shows the lowest and highest notes in each track.
+        {#if song.silentMidiTracks?.length}
+          {song.silentMidiTracks.length===1 ? 'No playable notes on track' : 'No playable notes on tracks'} {song.silentMidiTracks.join(', ')}.
+        {/if}
+      </caption><thead><tr><th>Track</th><th>Pitch span</th><th>Notes</th><th>Who plays</th><th>Rig output</th></tr></thead><tbody>
       {#each prepared as t (t.id)}
-        <tr><td>{t.name}</td><td>{noteName(t.low)}–{noteName(t.high)}<div class="range"><i style:left={t.low/128*100+'%'} style:width={(t.high-t.low+1)/128*100+'%'}></i></div></td><td>{t.notes.length}</td>
+        <tr><td>{t.name}</td><td>{noteName(t.low)}–{noteName(t.high)}<div class="range" aria-hidden="true"><i style:left={t.low/128*100+'%'} style:width={(t.high-t.low+1)/128*100+'%'}></i></div></td><td>{t.notes.length}</td>
         <td><select aria-label={'Who plays '+t.name} value={optsMap(t.id).role} onchange={e=>setMap(t.id,{role:e.currentTarget.value})}>
           {#each [['left','Left hand'],['right','Right hand'],['split','Split at key'],['rig','Rig'],['off','Off']] as [value,label]}<option {value}>{label}</option>{/each}
         </select></td><td><select aria-label={'Rig output for '+t.name} value={optsMap(t.id).part||''} onchange={e=>setMap(t.id,{part:e.currentTarget.value})}>
           <option value="">Through keyboard</option>{#each $hostState.rack.parts as part,i (part.partId)}{#if !part.liveInput}<option value={part.partId}>{hostPartLabel(part,i)}</option>{/if}{/each}
         </select></td></tr>
       {/each}
-      </tbody></table>
+      </tbody></table></div>
       <div class="settings"><label>Split key <input type="number" min="0" max="127" value={opts.split} onchange={e=>set({split:Number(e.currentTarget.value)})}/> {noteName(opts.split)}</label>
         <label>Rig level <input type="range" min="0" max="100" value={opts.rigLevel} onchange={e=>set({rigLevel:Number(e.currentTarget.value)})}/> {opts.rigLevel}%</label></div>
     {/if}
-    <div class="position"><span>Bar {bars[$hostPractice.bar]?.[1] ?? '1'} / {bars.at(-1)?.[1]}</span>
-      <div class="timeline" role="slider" tabindex="0" aria-label="Song position. Drag to set loop bars." aria-valuemin={1} aria-valuemax={bars.length} aria-valuenow={$hostPractice.bar+1}
-        onpointerdown={timelineDown} onpointermove={e=>{if(gesture)gesture.last=barFromPointer(e);}} onpointerup={timelineUp} onpointercancel={()=>gesture=null}>
-        {#if gesture || opts.loop}<i style:left={(gesture?Math.min(gesture.first,gesture.last):opts.first)/bars.length*100+'%'} style:width={((gesture?Math.abs(gesture.first-gesture.last):opts.last-opts.first)+1)/bars.length*100+'%'}></i>{/if}
-        <b style:left={($hostPractice.bar/bars.length)*100+'%'}></b></div>
-      {#if opts.loop}<span>Loop {bars[opts.first]?.[1]}–{bars[opts.last]?.[1]}</span>{/if}
+    <div class="position">
+      <div class="position-head"><strong>Bar {bars[currentBar]?.[1]}</strong>
+        {#if opts.loop}<span>Loop {bars[opts.first]?.[1]}–{bars[opts.last]?.[1]}</span>{/if}
+        <label>Go to bar <input type="number" min="1" max={bars.length} value={currentBar+1}
+          onchange={e=>jumpToBar(e.currentTarget)} onkeydown={e=>{if(e.key==='Enter') e.currentTarget.blur();}} /> of {bars.length}</label>
+      </div>
+      <div class="ruler-scroll" bind:this={ruler} bind:clientWidth={rulerWidth} onscroll={e=>scrollLeft=e.currentTarget.scrollLeft}>
+        <div class="timeline" style:width={bars.length*cellWidth+'px'} role="slider" tabindex="0"
+          aria-label="Song bar" aria-valuemin={1} aria-valuemax={bars.length} aria-valuenow={currentBar+1}
+          aria-valuetext={'Bar '+bars[currentBar]?.[1]}
+          onpointerdown={timelineDown} onpointermove={timelineMove} onpointerup={timelineUp} onpointercancel={()=>gesture=null}>
+          {#each visibleBars as bar,i (firstVisible+i)}
+            {@const index = firstVisible+i}
+            <span class:current={index===currentBar}
+              class:looped={gesture ? index>=Math.min(gesture.first,gesture.last) && index<=Math.max(gesture.first,gesture.last) : opts.loop && index>=opts.first && index<=opts.last}
+              style:left={index*cellWidth+'px'} style:width={cellWidth+'px'}>{bar[1]}</span>
+          {/each}
+        </div>
+      </div>
     </div>
     <div class="readout">
       {#if $hostPractice.countdown}Count-in · {$hostPractice.countdown}
@@ -184,14 +242,29 @@
 </section>
 <style>
   .practice {height:100%; min-height:340px; display:flex; flex-direction:column; overflow:auto; gap:8px; color:var(--host-text);}
-  header,.position,.settings {display:flex; gap:12px; align-items:center; flex-wrap:wrap;}
+  header {display:grid;gap:8px;padding:10px 12px;background:var(--host-surface);border-bottom:1px solid var(--host-line);}
+  .song-row,.transport,.settings,.position-head {display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;}
+  .song-row h2 {flex:1;min-width:12ch;overflow-wrap:anywhere;font-size:17px;}
+  .transport {padding-top:8px;border-top:1px solid var(--host-line-soft);}
+  .play {min-width:58px;border-color:var(--host-accent);}
   h2,h3,p {margin:3px 0;} label {display:inline-flex;align-items:center;gap:5px;}
-  input[type=number] {width:54px;} .open {position:relative; border:1px solid var(--host-border,#49535d); border-radius:4px; padding:4px 10px;}
+  input[type=number] {width:62px;} .open {position:relative;background:var(--host-surface-raised);border:1px solid var(--host-line);border-radius:var(--host-radius-control);padding:5px 10px;}
   .open input {position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;} .open:focus-within {outline:2px solid var(--host-accent);}
-  table {align-self:flex-start;border-collapse:collapse;} th,td {text-align:left;padding:3px 12px 3px 0;}
-  .range,.timeline {position:relative;background:#273745;border-radius:4px;} .range{height:4px;min-width:80px;}
-  i,.timeline b {position:absolute;inset-block:0;background:#528aac;} .timeline {flex:1;height:16px; touch-action:none; cursor:crosshair;}
-  .timeline b {width:3px;background:white;} .roll {position:relative; flex:1;min-height:200px;background:#141c23;overflow:hidden;}
+  .empty {padding:10px 12px;color:var(--host-text-soft);}
+  .track-list {overflow:auto;max-height:28vh;flex:none;}
+  table {border-collapse:collapse;} th,td {text-align:left;padding:4px 12px;}
+  caption {text-align:left;padding:4px 12px;color:var(--host-text-soft);}
+  .range {position:relative;background:var(--host-line-soft);height:4px;min-width:80px;}
+  .range i {position:absolute;inset-block:0;background:var(--host-accent);}
+  .position {min-width:0;padding:0 4px;}
+  .position-head {margin-bottom:5px;font-variant-numeric:tabular-nums;}
+  .position-head label {margin-left:auto;}
+  .ruler-scroll {overflow-x:auto;}
+  .timeline {position:relative;height:32px;min-width:0;touch-action:pan-y;user-select:none;cursor:pointer;background:var(--host-surface);}
+  .timeline span {box-sizing:border-box;position:absolute;inset-block:0;display:grid;place-items:center;border-left:1px solid var(--host-line);font-variant-numeric:tabular-nums;}
+  .timeline span.looped {background:var(--host-accent-surface);}
+  .timeline span.current {color:var(--host-accent-strong);box-shadow:inset 0 -3px var(--host-accent);font-weight:bold;}
+  .roll {position:relative; flex:1;min-height:200px;background:#141c23;overflow:hidden;}
   .roll canvas {position:absolute;inset:0;width:100%;height:100%;} .readout {min-height:1.4em;}
   .results {padding:8px; border-top:1px solid var(--host-border,#49535d);} .results .dots{width:min(100%,700px);height:60px;display:block;}
 </style>

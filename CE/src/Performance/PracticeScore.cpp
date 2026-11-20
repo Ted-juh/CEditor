@@ -46,7 +46,7 @@ int number (const XmlElement& e, const char* name, int fallback)
     return text.isEmpty() ? fallback : text.getIntValue();
 }
 
-void midiScore (MemoryInputStream& stream, Builder& build)
+void midiScore (MemoryInputStream& stream, Builder& build, int trackOffset = 0)
 {
     MidiFile midi;
     int type = 0;
@@ -66,8 +66,12 @@ void midiScore (MemoryInputStream& stream, Builder& build)
             if (!single.writeTo (bytes,0)) throw Unsupported { "Could not read a MIDI sequence." };
             MemoryInputStream input (bytes.getData(),bytes.getDataSize(),false);
             Builder pattern;
-            midiScore (input,pattern);
-            if (pattern.noteCount == 0) continue;
+            midiScore (input, pattern, t);
+            if (pattern.noteCount == 0)
+            {
+                build.score.silentMidiTracks.push_back (t + 1);
+                continue;
+            }
             const auto offset = build.score.end;
             for (const auto& [beat,bpm] : pattern.score.tempo) build.score.tempo[offset+beat]=bpm;
             for (const auto& bar : pattern.score.bars)
@@ -109,11 +113,12 @@ void midiScore (MemoryInputStream& stream, Builder& build)
     std::map<double, double> meters {{ 0, 4 }};
     for (int t = 0; t < midi.getNumTracks(); ++t)
     {
+        const int before = build.noteCount;
         const auto* seq = midi.getTrack (t);
         String name;
         for (const auto* e : *seq)
             if (e->message.isTrackNameEvent()) { name = e->message.getTextFromTextMetaEvent(); break; }
-        if (name.isEmpty()) name = "Track " + String (t + 1);
+        if (name.isEmpty()) name = "Track " + String (trackOffset + t + 1);
         for (const auto* event : *seq)
         {
             const auto& m = event->message;
@@ -130,6 +135,7 @@ void midiScore (MemoryInputStream& stream, Builder& build)
                        {}, ch == 10, { beat, beatAt (event->noteOffObject->message.getTimeStamp()) - beat,
                                        m.getNoteNumber(), m.getVelocity(), ch, 0 });
         }
+        if (build.noteCount == before) build.score.silentMidiTracks.push_back (trackOffset + t + 1);
     }
     int bar = 0;
     for (double beat = 0; beat < build.score.end; )
@@ -412,6 +418,9 @@ var Score::toVar() const
     for (const auto& [beat,bpm] : tempo) timings.add (Array<var>{ beat, bpm });
     auto song = std::make_unique<DynamicObject>();
     song->setProperty ("title", title); song->setProperty ("end", end);
+    Array<var> silent;
+    for (int number : silentMidiTracks) silent.add (number);
+    song->setProperty ("silentMidiTracks", silent);
     song->setProperty ("tracks", rows); song->setProperty ("bars", markers); song->setProperty ("tempo", timings);
     return var (song.release());
 }

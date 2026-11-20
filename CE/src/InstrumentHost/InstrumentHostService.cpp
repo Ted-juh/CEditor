@@ -2741,6 +2741,15 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "closePracticeSong")
+    {
+        practiceListening = false;
+        { const std::scoped_lock lock (midiActivityLock); practiceAttackCount = 0; }
+        practiceSession.open ({});
+        practiceSettingsFile = juce::File();
+        emitPractice (true, true);
+        return;
+    }
     if (cmd == "openPracticeSong")
     {
         const auto name = juce::File::createLegalFileName (payload["name"].toString());

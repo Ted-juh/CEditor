@@ -27,6 +27,7 @@ struct Score
     std::map<double, double> tempo {{ 0.0, 120.0 }};
     std::vector<Bar> bars;
     double end = 0;
+    std::vector<int> silentMidiTracks;
     juce::var toVar() const;
 };
 

@@ -131,12 +131,20 @@ function showShowSaved(payload) {
 }
 export const hostPractice = writable({song:null, options:{}, playing:false, beat:0, bar:0, next:[], rig:[]});
 export const practiceCommand = (cmd, fields = {}) => send({ ...fields, cmd });
+let practiceRead = 0;
+export function closePracticeSong() {
+  ++practiceRead;
+  practiceCommand('closePracticeSong');
+}
 export async function openPracticeSong(file) {
   if (!file) return;
   if (file.size > 32 * 1024 * 1024) { hostLastError.set('Choose a song up to 32 MiB.'); return; }
   const reader = new FileReader();
-  reader.onload = () => practiceCommand('openPracticeSong', {name:file.name, bytes:String(reader.result).split(',')[1]});
-  reader.onerror = () => hostLastError.set('Could not read ' + file.name);
+  const request = ++practiceRead;
+  reader.onload = () => {
+    if (request === practiceRead) practiceCommand('openPracticeSong', {name:file.name, bytes:String(reader.result).split(',')[1]});
+  };
+  reader.onerror = () => { if (request === practiceRead) hostLastError.set('Could not read ' + file.name); };
   reader.readAsDataURL(file);
 }
 export const hostLineCheck = writable({active:false,rows:[],index:0});
