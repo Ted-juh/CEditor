@@ -11,6 +11,7 @@
    * The host owns search, sort and paging; this view owns what is selected, the layout and the
    * gestures.
    */
+  import { palettes } from '../utils/hostageSkin.js';
   import RecordingFinder from './sounds/RecordingFinder.svelte';
   import HostConfirmButton from './HostConfirmButton.svelte';
   import {
@@ -481,8 +482,10 @@
   {#if $hostSurfaceBrowse.browsing}
     <!-- What the hardware is showing, mirrored. Browsing without looking at the computer only
          works if you can check, once, that the two agree. -->
+    {@const lcd = $hostState.surfacePages.skin ? palettes[$hostState.surfacePages.skin] : null}
     <div class="mirror" data-testid="surface-mirror">
-      <div class="lcd">
+      <div class="lcd" style:--lcd-bg={lcd?.bg} style:--lcd-line={lcd?.gridS} style:--lcd-text={lcd?.text}
+           style:--lcd-label={lcd?.label} style:--lcd-dim={lcd?.dim} style:--lcd-on={lcd?.on}>
         <div class="lcd-head"><span>{$hostSurfaceBrowse.title}</span><span>{$hostSurfaceBrowse.total}</span></div>
         {#each $hostSurfaceBrowse.rows as row (row.name + row.detail)}
           <div class="lcd-row" class:on={row.current} class:dim={!row.available}>
@@ -604,7 +607,7 @@
   .browser :global(button.toggle.on) { color: var(--host-text); border-color: var(--skin-primary, #5b9bd5); background: var(--host-accent-surface, #24313d); }
   .browser :global(button.ghost) { background: none; border-color: transparent; color: var(--host-text-dim); }
   .browser :global(button.ghost:hover) { color: var(--host-text); border-color: var(--host-line); }
-  .browser :global(button.ghost.danger):hover { color: #e4b3b3; border-color: #7a4a4a; }
+  .browser :global(button.ghost.danger):hover { color: var(--host-danger, #e4b3b3); border-color: var(--host-danger-line, #7a4a4a); }
   .browser :global(input), .browser :global(textarea) { background: var(--host-field); border: 1px solid var(--host-line); border-radius: 4px;
     color: var(--host-text); padding: 3px 6px; font: inherit; font-size: 12px; }
   .browser :global(.rail-head) { color: var(--host-text-dim); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; margin: 10px 0 3px; }
@@ -646,7 +649,7 @@
                     border: 1px solid var(--host-line, #3b4652); border-radius: 4px; font: inherit;
                     font-size: 12px; padding: 4px 6px; min-width: 0; max-width: 160px; height: 29px; }
   .head :global(button), .head input { height: 29px; box-sizing: border-box; }
-  .load-failed { color: #f3a5a5; }
+  .load-failed { color: var(--host-danger, #f3a5a5); }
   .body { display: flex; flex: 1; min-height: 0; gap: 0; position: relative; flex-direction: row; align-items: stretch; }
   .main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden; }
   .rail-column { width: 240px; flex: 0 0 240px; overflow-y: auto; padding: 8px 10px; box-sizing: border-box;
@@ -750,20 +753,20 @@
   .mirror { display: flex; gap: 12px; padding: 10px; flex-wrap: wrap; max-height: 130px; overflow: auto; flex: none;
             border-top: 1px solid var(--host-line-soft); background: var(--host-bg-deep); }
   .page .mirror { max-height: 200px; }
-  .lcd { width: 268px; flex: 0 0 268px; padding: 8px 9px; border-radius: 4px; background: #06170f; border: 1px solid #1d4a34; color: #8ff0b8;
-         font-family: ui-monospace, monospace; box-shadow: inset 0 0 24px #0b3a2544; }
-  .lcd-head { display: flex; justify-content: space-between; gap: 8px; font-size: 9.5px; color: #4fbf87;
-              border-bottom: 1px solid #1d4a34; padding-bottom: 5px; letter-spacing: 0.06em; }
+  .lcd { width: 268px; flex: 0 0 268px; padding: 8px 9px; border-radius: 4px; background: var(--lcd-bg, #06170f); border: 1px solid var(--lcd-line, #1d4a34); color: var(--lcd-text, #8ff0b8);
+         font-family: ui-monospace, monospace; box-shadow: inset 0 0 24px color-mix(in srgb, var(--lcd-line, #1d4a34) 27%, transparent); }
+  .lcd-head { display: flex; justify-content: space-between; gap: 8px; font-size: 9.5px; color: var(--lcd-label, #4fbf87);
+              border-bottom: 1px solid var(--lcd-line, #1d4a34); padding-bottom: 5px; letter-spacing: 0.06em; }
   .lcd-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 11.5px; }
-  .lcd-row.on { color: #d6ffe8; }
-  .lcd-row.dim { color: #2f6f4f; }
-  .lcd-pip { width: 5px; height: 5px; border-radius: 50%; background: #1d4a34; flex: 0 0 5px; }
-  .lcd-pip.lit { background: #8ff0b8; box-shadow: 0 0 6px #8ff0b8; }
+  .lcd-row.on { color: var(--lcd-on, #d6ffe8); }
+  .lcd-row.dim { color: var(--lcd-dim, #2f6f4f); }
+  .lcd-pip { width: 5px; height: 5px; border-radius: 50%; background: var(--lcd-line, #1d4a34); flex: 0 0 5px; }
+  .lcd-pip.lit { background: var(--lcd-on, #8ff0b8); box-shadow: 0 0 6px var(--lcd-on, #8ff0b8); }
   .lcd-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lcd-detail { font-size: 9px; color: #4fbf87; white-space: nowrap; }
-  .lcd-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; border-top: 1px solid #1d4a34;
-              padding-top: 5px; margin-top: 5px; font-size: 9px; color: #4fbf87; letter-spacing: 0.04em; }
-  .browser.browser button.lcd-btn { color: #4fbf87; font-size: 9px; padding: 1px 3px; font-family: inherit; }
+  .lcd-detail { font-size: 9px; color: var(--lcd-label, #4fbf87); white-space: nowrap; }
+  .lcd-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; border-top: 1px solid var(--lcd-line, #1d4a34);
+              padding-top: 5px; margin-top: 5px; font-size: 9px; color: var(--lcd-label, #4fbf87); letter-spacing: 0.04em; }
+  .browser.browser button.lcd-btn { color: var(--lcd-label, #4fbf87); font-size: 9px; padding: 1px 3px; font-family: inherit; }
   .mirror-right { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 6px; }
   .encgrid, .padgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .browser.browser button.enc { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: left; padding: 5px 6px; min-width: 0; }

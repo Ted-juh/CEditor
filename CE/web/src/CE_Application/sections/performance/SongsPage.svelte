@@ -453,12 +453,12 @@
   .song-text b { font-size: 13px; color: var(--host-text, #d6dbe0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .song-text small { font-size: 10.5px; color: var(--host-text-dim, #6c7783); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chip { font: 600 9.5px var(--host-font-mono, monospace); padding: 1px 6px; border-radius: 8px; border: 1px solid var(--host-line); color: var(--host-text-soft, #9aa5b1); }
-  .chip.now { border-color: #b8782a; color: #ffb347; }
-  .chip.ready { border-color: #2f5a3a; color: #8fd19e; }
-  .chip.degraded { border-color: #7a5a2a; color: #d9a441; }
-  .grip { cursor: grab; color: #4a5866; font-size: 12px; touch-action: none; user-select: none; }
+  .chip.now { border-color: var(--skin-warn, #b8782a); color: var(--skin-warn, #ffb347); }
+  .chip.ready { border-color: var(--skin-on, #2f5a3a); color: var(--skin-on, #8fd19e); }
+  .chip.degraded { border-color: var(--skin-warn, #7a5a2a); color: var(--skin-warn, #d9a441); }
+  .grip { cursor: grab; color: var(--skin-gridS, #4a5866); font-size: 12px; touch-action: none; user-select: none; }
   .song { display: flex; flex-direction: column; gap: 12px; }
-  .field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #aab4bd; }
+  .field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--skin-label, #aab4bd); }
   .field.inline { flex-direction: row; align-items: center; gap: 6px; }
   .name-field input { font-size: 16px; font-weight: 650; width: 220px; }
   .timeline { display: flex; flex-direction: column; gap: 6px; }
@@ -473,8 +473,8 @@
   .block b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .block small { font: 600 10px var(--host-font-mono, monospace); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .block.picked { box-shadow: 0 0 0 2px #fff inset; }
-  .block.playing { box-shadow: 0 0 0 2px #58d68d inset; }
-  .block.missing { background: repeating-linear-gradient(135deg, #3a4450 0 6px, #2c343d 6px 12px); color: #d9a441; }
+  .block.playing { box-shadow: 0 0 0 2px var(--skin-on, #58d68d) inset; }
+  .block.missing { background: repeating-linear-gradient(135deg, var(--skin-gridS, #3a4450) 0 6px, var(--skin-grid, #2c343d) 6px 12px); color: var(--skin-warn, #d9a441); }
   .block.moving { opacity: .55; }
   .block.drop-before { box-shadow: -3px 0 0 #fff; }
   .block.drop-after { box-shadow: 3px 0 0 #fff; }
