@@ -206,6 +206,26 @@ before any real plug-in so a failure on the owner's machine is the tool's, not a
 | A plug-in that crashes or hangs | its own process, five minutes, named in the summary |
 | Plug-ins that only update their GUI from the audio side | they will look unplaced in `diff`; noted per plug-in in the summary |
 
+## Ubuntu development lab
+
+Build the optional `Ctrl49PanelScan` target in the Ubuntu checkout. It opens one disposable instance of a Linux VST3 under X11 or XWayland. The default pass reads the plug-in’s parameter IDs, units and names, then asks its attached editor for control locations using VST3 IParameterFinder. An optional `--probe` pass moves and restores parameters on the lab instance and compares pictures. The supervisor limits each invocation to five minutes. Leave the editor visible and uncovered during a future scan.
+
+```sh
+cmake --build build/linux --target Ctrl49PanelScan
+build/linux/Ctrl49PanelScan "/path/to/Instrument.vst3" "/tmp/instrument-section-report"
+```
+
+Choose a new output directory for each report. For a bundle with several classes the lab prints the identifiers and accepts one as the final argument. For pixel probing add `--probe`. A scan can produce a list-only page when the editor supplies no reliable location. The Linux report uses the SDK’s printable VST3 class ID. Older Windows lab reports wrote the raw class bytes in Windows byte order.
+
+| Linux report file | Contents |
+|---|---|
+| `scan.json` | VST3 IDs, sections, placement source, overlay types and sampled knob colours. Each page associates encoder numbers 1–8 with parameter IDs and rectangles in screen pixels. |
+| `editor.png` | Native editor capture when available. |
+| `backgrounds/N.png` | The fitted 480 × 272 section artwork before drawing encoder overlays, for pages with a located control. |
+| `pages/N.png` | Numbered review image of each page. Unplaced controls are listed separately. |
+
+The lab writes the manifest after the images. The Ubuntu binary has compiled, and actual TyrellN6 placement and legibility still need inspection before hardware integration.
+
 ## Not in this step
 
 - Pages on the keyboard. The next step is a Lua page (one background image, overlays from a

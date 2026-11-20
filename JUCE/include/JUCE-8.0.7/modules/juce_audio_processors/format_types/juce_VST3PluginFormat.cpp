@@ -1639,6 +1639,10 @@ struct VST3PluginWindow final : public AudioProcessorEditor,
     bool keyStateChanged (bool /*isKeyDown*/) override  { return true; }
     bool keyPressed (const KeyPress& /*key*/) override  { return true; }
 
+#if defined (HOSTAGE_SECTION_LAB)
+    friend IPlugView* sectionLabView (AudioProcessorEditor&, unsigned long&);
+#endif
+
 private:
     void checkBounds (Rectangle<int>& bounds,
                       const Rectangle<int>&,
@@ -3441,6 +3445,10 @@ public:
                 param->updateCachedInfo();
     }
 
+#if defined (HOSTAGE_SECTION_LAB)
+    friend Vst::IEditController* sectionLabController (AudioPluginInstance&, String&);
+#endif
+
 private:
     void deactivate()
     {
@@ -4132,6 +4140,27 @@ tresult VST3HostContext::notifyProgramListChange (Vst::ProgramListID, Steinberg:
 
 //==============================================================================
 //==============================================================================
+#if defined (HOSTAGE_SECTION_LAB)
+// The Linux lab queries the exact controller and view attached by the host.
+IPlugView* sectionLabView (AudioProcessorEditor& editor, unsigned long& windowId)
+{
+    auto* window = dynamic_cast<VST3PluginWindow*> (&editor);
+    if (window == nullptr || ! window->attachedCalled) return nullptr;
+    windowId = window->pluginHandle;
+    return window->view.get();
+}
+
+Vst::IEditController* sectionLabController (AudioPluginInstance& plugin, String& classId)
+{
+    auto* instance = dynamic_cast<VST3PluginInstance*> (&plugin);
+    if (instance == nullptr) return nullptr;
+    FUID::String uid {};
+    instance->holder->cidOfComponent.toString (uid);
+    classId = uid;
+    return instance->editController.get();
+}
+#endif
+
 VST3PluginFormat::VST3PluginFormat()  = default;
 VST3PluginFormat::~VST3PluginFormat() = default;
 

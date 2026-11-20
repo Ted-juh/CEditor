@@ -2383,7 +2383,16 @@ endif()
 # The isolated Linux editor uses the X Shape extension to clip its native
 # child to the visible part of the JUCE viewport.
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    foreach(snapshot_target CEditor CEHostStandalone CEHostVST3 Ctrl49RackDemo CEditorInstrumentHostServiceTests CEditorRealPluginCheck)
+    add_executable(Ctrl49PanelScan EXCLUDE_FROM_ALL
+        "${CE_ROOT}/src/ControlSurface/Ctrl49PanelScanLinux.cpp"
+        "${CE_ROOT}/src/InstrumentHost/EditorSnapshot.cpp")
+    target_compile_definitions(Ctrl49PanelScan PRIVATE HOSTAGE_SECTION_LAB=1 JUCE_PLUGINHOST_VST3=1
+        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_include_directories(Ctrl49PanelScan PRIVATE "${CE_ROOT}/src")
+    target_include_directories(Ctrl49PanelScan SYSTEM PRIVATE
+        "${CMAKE_SOURCE_DIR}/JUCE/include/JUCE-8.0.7/modules/juce_audio_processors/format_types/VST3_SDK")
+    target_link_libraries(Ctrl49PanelScan PRIVATE juce::juce_audio_processors)
+    foreach(snapshot_target Ctrl49PanelScan CEditor CEHostStandalone CEHostVST3 Ctrl49RackDemo CEditorInstrumentHostServiceTests CEditorRealPluginCheck)
         if (TARGET ${snapshot_target})
             if (NOT TARGET PkgConfig::HOSTAGE_XCB)
                 find_package(PkgConfig REQUIRED)

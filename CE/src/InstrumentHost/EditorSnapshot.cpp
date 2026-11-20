@@ -275,6 +275,8 @@ juce::Image captureWindow (xcb_window_t window)
     return isBlank (image) ? juce::Image() : image;
 }
 } // namespace
+
+juce::Image captureX11Editor (juce::uint32 window) { return captureWindow (window); }
 #endif
 
 juce::Image capture (juce::Component& editor)

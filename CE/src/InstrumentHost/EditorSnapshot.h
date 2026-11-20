@@ -55,6 +55,10 @@ struct ForeignWindowSource
     virtual juce::int64 foreignWindowHandle() const = 0;
 };
 
+#if JUCE_LINUX
+juce::Image captureX11Editor (juce::uint32 window);
+#endif
+
 /** The editor's own pixels, or an empty image when the platform could not get them. */
 juce::Image capture (juce::Component& editor);
 
