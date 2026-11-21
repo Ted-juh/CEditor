@@ -149,6 +149,8 @@ public:
         int live = -1;
         int layers = -1;
         int meters = -1;
+        int groove=-1, beatbox=-1, steps=-1, duck=-1, samples=-1, keys=-1, energy=-1;
+        int drums = -1, kit = -1, pattern = -1, line = -1;
         int practice = -1, lineCheck = -1, chain = -1;
         int soundcheck = -1;
         int discover = -1;
@@ -230,6 +232,8 @@ private:
     std::string lastStageCall;
     // The stage pages' own cursors: the song SOUNDCHECK shows in full and the part LAYERS edits.
     // -1 until first shown, when they start on the song on stage and the rack's focused part.
+    int lineStep=0;
+    int drumIndex=0,drumBank=0,drumStep=0;juce::String heldBuildFill;
     int practiceReturnPage = 0, lineCheckReturnPage = 0;
     bool lineCheckPageOpen=false, lineCheckStartedOnScreen=false;
     int soundcheckSong = -1;

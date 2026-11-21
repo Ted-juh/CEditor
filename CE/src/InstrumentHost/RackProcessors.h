@@ -1,4 +1,5 @@
 #pragma once
+#include "Performance/MidiRelease.h"
 #include "ListenDevice.h"
 #include "SoundcheckMeter.h"
 #include "MasterEq.h"
@@ -184,6 +185,12 @@ public:
         const auto& liveInput = layerRouter != nullptr && layerRouter->routesPart (partIndex)
                               ? layerRouter->outputFor (partIndex) : midi;
         articulations.process (liveInput, articulationInput, articulationActions);
+        if(engine && engine->steeringOnly(partIndex))
+        {
+            merged.clear();
+            for(auto event:articulationInput)if(!event.getMessage().isNoteOn())merged.addEvent(event.getMessage(),event.samplePosition);
+            articulationInput.swapWith(merged);
+        }
         core.process (articulationInput, scratch);
 
         {
@@ -440,19 +447,22 @@ private:
 // The terminal MIDI node of a hardware-instrument part (Stage 5): forwards the part's
 // filtered MIDI to an injected sink — the opened MIDI output in the app, a capture lambda in
 // tests — rechannelled to the external synth's listening channel. The sink is swapped under a
-// spin lock the audio thread only try-locks: a block that lands mid-swap is dropped rather
-// than blocked on, and a swap only ever happens while the very destination is being
-// reconfigured.
+// spin lock the audio thread only try-locks. If a release lands while the sink is
+// busy, the next delivery resets the affected channel before sending new notes.
 class MidiSendProcessor final : public juce::AudioProcessor
 {
 public:
     using Sink = std::function<void (const juce::MidiBuffer&)>;
 
-    MidiSendProcessor() = default;
+    MidiSendProcessor()
+    {
+        releases.ensureSize (16 * 5 * 16);
+    }
 
     void setSink (Sink newSink)
     {
         const juce::SpinLock::ScopedLockType lock (sinkLock);
+        flushReleases (missedReleases.exchange (0));
         sink = std::move (newSink);
     }
 
@@ -470,7 +480,10 @@ public:
             sink (messages);
     }
 
-    void prepareToPlay (double, int) override {}
+    void prepareToPlay (double, int blockSize) override
+    {
+        rechannelled.ensureSize (static_cast<size_t> (juce::jmax (4096, blockSize * 16)));
+    }
     void releaseResources() override {}
 
     void processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) override
@@ -488,7 +501,21 @@ public:
         }
 
         const juce::SpinLock::ScopedTryLockType lock (sinkLock);
-        if (lock.isLocked() && sink != nullptr && ! rechannelled.isEmpty())
+        if (! lock.isLocked())
+        {
+            for (const auto event : rechannelled)
+                if (perf::isMidiRelease (event.data, event.numBytes))
+                {
+                    missedReleases.fetch_or (1u << (channel - 1));
+                    break;
+                }
+            return;
+        }
+
+        if (sink == nullptr)
+            return;
+        flushReleases (missedReleases.exchange (0));
+        if (! rechannelled.isEmpty())
             sink (rechannelled);
     }
 
@@ -508,10 +535,23 @@ public:
     void setStateInformation (const void*, int) override      {}
 
 private:
+    void flushReleases (unsigned channels)
+    {
+        if (sink == nullptr || channels == 0)
+            return;
+        releases.clear();
+        for (int channel = 1; channel <= 16; ++channel)
+            if ((channels & (1u << (channel - 1))) != 0)
+                for (auto controller : { 120, 64, 66, 69, 123 })
+                    releases.addEvent (juce::MidiMessage::controllerEvent (channel, controller, 0), 0);
+        sink (releases);
+    }
+
     juce::SpinLock sinkLock;
     Sink sink;
     std::atomic<int> outChannel { 1 };
-    juce::MidiBuffer rechannelled;
+    std::atomic<unsigned> missedReleases { 0 };
+    juce::MidiBuffer rechannelled, releases;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MidiSendProcessor)
 };
@@ -529,11 +569,13 @@ public:
     {
     }
 
+    perf::PerformanceEngine* duckEngine=nullptr;
     std::shared_ptr<ListenDevice> listenDevice;
     std::atomic<bool> sendExternalListen {false};
     std::unique_ptr<InputPerformanceTools> inputTools;
     void freezeLayerGain() noexcept
     {
+        duckEngine=nullptr;
         if (layerRouter)
         {
             const auto gain=layerRouter->gainForPart(partIndex);
@@ -596,6 +638,43 @@ public:
         const auto layerGain = layerRouter != nullptr ? layerRouter->gainForPart (partIndex) : 1.0f;
         const float newLeft  = targetLeft.load() * layerGain;
         const float newRight = targetRight.load() * layerGain;
+        if(duckEngine && juce::isPositiveAndBelow(partIndex,perf::PerformanceEngine::maxParts))
+        {
+            const auto& gates=duckEngine->gateFor(partIndex);
+            if(!gates.count)gateTarget=1.f;
+            if(gates.count || gateLevel<1.f)
+            {
+                const float ramp=(float)(1./juce::jmax(1.,measurementRate*.003));
+                int edge=0;
+                for(int i=0;i<numSamples;++i)
+                {
+                    while(edge<gates.count && gates.edges[(size_t)edge].offset<=i)
+                        gateTarget=gates.edges[(size_t)edge++].open?1.f:0.f;
+                    gateLevel+=juce::jlimit(-ramp,ramp,gateTarget-gateLevel);
+                    for(int ch=0;ch<audio.getNumChannels();++ch)audio.getWritePointer(ch)[i]*=gateLevel;
+                }
+            }
+            const auto& hits=duckEngine->duckFor(partIndex);
+            if(hits.count || duckGain<0.99999f)
+            {
+                for(int i=0;i<numSamples;++i)
+                {
+                    for(int h=0;h<hits.count;++h) if(hits.hits[(size_t)h].offset==i)
+                    {
+                        const auto& hit=hits.hits[(size_t)h];
+                        duckTarget=juce::Decibels::decibelsToGain(-(float)hit.depth);
+                        attackSamples=juce::jmax(1,(int)(measurementRate*.001*hit.attack));
+                        holdSamples=(int)(measurementRate*.001*hit.hold);
+                        duckAttack=(duckTarget-duckGain)/attackSamples;
+                        duckRelease=(1-duckTarget)/(float)juce::jmax(1.0,measurementRate*(hit.releaseMs?hit.releaseMs*.001:15.0*hit.release/duckEngine->getTransport().getTempo()));
+                    }
+                    if(attackSamples>0){duckGain+=duckAttack;--attackSamples;}
+                    else if(holdSamples>0)--holdSamples;
+                    else duckGain=juce::jmin(1.0f,duckGain+duckRelease);
+                    for(int ch=0;ch<audio.getNumChannels();++ch)audio.getWritePointer(ch)[i]*=duckGain;
+                }
+            }
+        }
 
         if (audio.getNumChannels() > 0)
             audio.applyGainRamp (0, 0, numSamples, currentLeft, newLeft);
@@ -668,6 +747,9 @@ private:
     std::atomic<float> worstReduction { 0.0f };
     StereoPeakMeter meter;
     SoundcheckMeter* soundcheck = nullptr;
+    float gateLevel=1.f,gateTarget=1.f;
+    float duckGain=1.f,duckTarget=1.f,duckAttack=0.f,duckRelease=1.f;
+    int attackSamples=0,holdSamples=0;
     double measurementRate = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GainPanProcessor)

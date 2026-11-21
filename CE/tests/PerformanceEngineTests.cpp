@@ -365,6 +365,59 @@ void testHostSync()
     check (! block.playing, "after which local control works again");
 }
 
+void testBuildTiming()
+{
+    auto pattern=Pattern::create("Step timing");
+    auto row=makeNoteLane("control","p1",4,4,1);
+    row.type=LaneType::parameter;row.targetId="p1";row.parameterId="#1";
+    row.steps.getReference(1).value=.75f;pattern.lanes.add(row);
+    row.laneId="gate";row.parameterId="@stepGate";row.steps.getReference(1).active=false;
+    pattern.lanes.add(row);
+    Clip clip;clip.clipId="fixture";clip.patternId=pattern.patternId;clip.launchQuantize=Quantize::immediate;
+    auto song=compileSong({pattern},{clip},contextForOnePart());
+    auto points=std::make_shared<TimedParameterBlock>();
+    points->prepare (2);
+    song->parameterTargets.front().timed=points;song->parameterTargets.front().parameter=1;
+    PerformanceEngine engine;engine.prepare(sampleRate,blockSize,1);engine.setSong(std::move(song),1);
+    engine.getTransport().setTempo(120);engine.getTransport().start();engine.launchClip(0);
+    juce::MidiBuffer input;
+    bool timed=false,gated=false;
+    for(int block=0;block<24;++block)
+    {
+        engine.processBlock (blockSize, input);
+        for (const auto& point : points->finish())
+            if (point.value == .75f)
+                timed = block * blockSize + point.offset == 6000;
+        for(int i=0;i<engine.gateFor(0).count;++i)
+            if(!engine.gateFor(0).edges[(size_t)i].open && block*blockSize+engine.gateFor(0).edges[(size_t)i].offset==6000)gated=true;
+    }
+    check(timed,"worker-bound parameter is scheduled at sample 6000 inside the block");
+    check(gated,"built-in gate closes on the same sample as the parameter step");
+    for (int i = 0; i < TimedParameterBlock::detailedPoints; ++i)
+        points->append (0, i, .1f);
+    points->append (0, 900, .7f);
+    points->append (1, 850, .5f);
+    points->append (0, 800, .3f);
+    points->append (0, 900, .9f);
+    const auto dense = points->finish();
+    check (dense.size() == TimedParameterBlock::detailedPoints + 2
+               && dense[dense.size() - 2].parameter == 1
+               && dense[dense.size() - 2].value == .5f
+               && dense.back().offset == 900 && dense.back().value == .9f,
+           "dense automation retains each parameter's final value at its last sample");
+    points->append (0, 7, .4f);
+    const auto next = points->finish();
+    check (next.size() == 1 && next.front().offset == 7 && points->finish().empty(),
+           "the next block starts without previous saturation events");
+    engine.padDuck(0,12,1,4,10,80,12);
+    bool delayed=false;
+    for(int b=0;b<3;++b){engine.processBlock(blockSize,input);for(int i=0;i<engine.duckFor(0).count;++i){
+        const auto hit=engine.duckFor(0).hits[(size_t)i];
+        if(b*blockSize+hit.offset==576 && hit.depth==12 && hit.hold==10 && hit.releaseMs==80)delayed=true;
+    }}
+    check(delayed,"measured external duck delay carries across blocks and keeps the envelope");
+}
+
 void testCompileAndPlay()
 {
     std::cout << "\npatterns: compile, schedule, release" << std::endl;
@@ -4375,6 +4428,7 @@ int main()
     testRetrospectiveMidiJournal();
     testExternalClock();
     testHostSync();
+    testBuildTiming();
     testCompileAndPlay();
     testHeldFillSystem();
     testSwingRatchetsTiesMicrotiming();

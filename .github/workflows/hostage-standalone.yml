@@ -1,0 +1,180 @@
+name: HoSTage standalone packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      linux_version:
+        description: Debian package version
+        required: true
+        default: '0.1.4~linuxpreview68'
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      WINEDEBUG: '-all'
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: CE/web/package-lock.json
+      - name: Install native build and smoke-test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang wine wine64 xauth xvfb xdotool dpkg-dev \
+            libasound2-dev libcurl4-openssl-dev libfreetype-dev libfontconfig-dev libgtk-3-dev \
+            libgl-dev libjack-jackd2-dev libpipewire-0.3-dev libsqlite3-dev libwebkit2gtk-4.1-dev \
+            libx11-dev libxcb1-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev
+      - name: Build and test the embedded interface
+        working-directory: CE/web
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Build native HoSTage and isolated workers
+        run: |
+          helpers="$RUNNER_TEMP/juce-helpers"
+          mkdir -p "$helpers"
+          for helper in juceaide juce_lv2_helper juce_vst3_helper; do
+            printf '#!/bin/sh\nexec wine "%s" "$@"\n' \
+              "$GITHUB_WORKSPACE/JUCE/bin/JUCE-8.0.7/$helper.exe" > "$helpers/$helper.exe"
+            chmod +x "$helpers/$helper.exe"
+          done
+          export WINEPREFIX="$RUNNER_TEMP/juce-wine"
+          export WINEARCH=win64
+          xvfb-run -a bash -e -c '
+            cmake -S . -B build/hostage-ci -G Ninja -DCMAKE_BUILD_TYPE=Release \
+              -DCEDITOR_BUILD_APP=ON -DCEDITOR_DEV_MODE=OFF -DCEDITOR_SCRIPTING=OFF \
+              -DCEDITOR_SCANNER_WORKER=ON -DCEDITOR_PLUGIN_WORKER=ON \
+              -DCEDITOR_JUCE_HELPER_DIR="$1"
+            cmake --build build/hostage-ci --parallel 4 --target CEHostStandalone \
+              CEditorPluginScanner CEditorPluginWorker CEditorInstrumentHostServiceTests \
+              CEditorScannerStub CEditorPluginWorkerBlockBridgeTests CEditorCtrl49ScreenLabTests
+          ' bash "$helpers"
+      - name: Check fresh saves, sample kits, MIDI transport and controller assets
+        run: |
+          native="$PWD/build/hostage-ci"
+          HOSTAGE_TEST_RELIABILITY=1 "$native/CEditorInstrumentHostServiceTests" "$native/CEditorScannerStub"
+          HOSTAGE_TEST_BUILD_DRUMS=1 "$native/CEditorInstrumentHostServiceTests" "$native/CEditorScannerStub"
+          "$native/CEditorPluginWorkerBlockBridgeTests"
+          "$native/CEditorCtrl49ScreenLabTests"
+      - name: Package and smoke-test standalone installation
+        env:
+          PACKAGE_VERSION: ${{ inputs.linux_version }}
+        run: |
+          dpkg --validate-version "$PACKAGE_VERSION"
+          bash tools/scripts/package-hostage-linux.sh build/hostage-ci build/hostage-installers "$PACKAGE_VERSION"
+          sudo apt-get install -y "$PWD"/build/hostage-installers/hostage_*.deb
+          dpkg -V hostage
+          test -x /usr/bin/hostage
+          for app in HoSTage CEditorPluginScanner CEditorPluginWorker; do
+            test -x "/usr/lib/hostage/$app"
+          done
+          test -f '/usr/lib/hostage/Hardware instruments/yamaha-an1x-dpd.cepanel'
+          xvfb-run -a bash -e -c '
+            export XDG_CONFIG_HOME="$RUNNER_TEMP/hostage-smoke-config"
+            export XDG_DATA_HOME="$RUNNER_TEMP/hostage-smoke-data"
+            export WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1
+            cd "$RUNNER_TEMP"
+            /usr/bin/hostage >hostage-startup.log 2>&1 &
+            app_pid=$!
+            trap "kill $app_pid 2>/dev/null || true; wait $app_pid || true" EXIT
+            timeout 90s xdotool search --sync --onlyvisible --pid "$app_pid" --name HoSTage
+            kill -0 "$app_pid"
+          '
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HoSTage-ubuntu-${{ github.sha }}
+          path: build/hostage-installers/*.deb
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: CE/web/package-lock.json
+      - name: Prepare Windows installer dependencies
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
+          $runtime = 'tools/installer/thirdparty/MicrosoftEdgeWebView2RuntimeInstallerX64.exe'
+          New-Item -ItemType Directory -Force (Split-Path $runtime) | Out-Null
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124701' -OutFile $runtime
+          $signature = Get-AuthenticodeSignature $runtime
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') {
+            throw 'Microsoft WebView2 runtime signature validation failed.'
+          }
+      - name: Build the standalone Windows installer
+        shell: pwsh
+        run: ./tools/scripts/package-hostage.ps1
+      - name: Check native save, sampler and MIDI behavior
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $studio = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $vcvars = Join-Path $studio 'VC/Auxiliary/Build/vcvars64.bat'
+          $command = "`"$vcvars`" && cmake --build --preset hostage-windows-release --target CEditorInstrumentHostServiceTests CEditorScannerStub CEditorPluginWorkerBlockBridgeTests CEditorCtrl49ScreenLabTests"
+          cmd /c $command
+          if ($LASTEXITCODE -ne 0) { throw 'Building native HoSTage tests failed.' }
+          $native = 'build/hostage-windows/Release'
+          $stub = (Resolve-Path "$native/CEditorScannerStub.exe").Path
+          $env:HOSTAGE_TEST_RELIABILITY = '1'
+          & "$native/CEditorInstrumentHostServiceTests.exe" $stub
+          if ($LASTEXITCODE -ne 0) { throw 'Native save and MIDI tests failed.' }
+          Remove-Item Env:HOSTAGE_TEST_RELIABILITY
+          $env:HOSTAGE_TEST_BUILD_DRUMS = '1'
+          & "$native/CEditorInstrumentHostServiceTests.exe" $stub
+          if ($LASTEXITCODE -ne 0) { throw 'Native sample-kit tests failed.' }
+          Remove-Item Env:HOSTAGE_TEST_BUILD_DRUMS
+          & "$native/CEditorPluginWorkerBlockBridgeTests.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Native worker tests failed.' }
+          & "$native/CEditorCtrl49ScreenLabTests.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Native controller asset tests failed.' }
+      - name: Smoke-test standalone installation
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem 'build/package/installer/HoSTage-Setup-*.exe')
+          if ($installers.Count -ne 1) { throw 'Expected one HoSTage installer.' }
+          $destination = Join-Path $env:RUNNER_TEMP 'HoSTage installation'
+          $setup = Start-Process -FilePath $installers[0].FullName -ArgumentList @(
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$destination`""
+          ) -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "HoSTage installer exited with $($setup.ExitCode)." }
+          foreach ($item in @('HoSTage.exe', 'CEditorPluginScanner.exe', 'CEditorPluginWorker.exe',
+              'hostage.json', 'Hardware instruments/yamaha-an1x-dpd.cepanel')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $destination $item) -PathType Leaf)) {
+              throw "Missing installed file: $item"
+            }
+          }
+          $app = Start-Process -FilePath (Join-Path $destination 'HoSTage.exe') -WorkingDirectory $destination -PassThru
+          try {
+            $limit = [DateTime]::UtcNow.AddSeconds(90)
+            do {
+              Start-Sleep -Seconds 1
+              $app.Refresh()
+              if ($app.HasExited) { throw "HoSTage closed during startup with code $($app.ExitCode)." }
+              if ($app.MainWindowHandle -ne 0) { break }
+            } while ([DateTime]::UtcNow -lt $limit)
+            if ($app.MainWindowHandle -eq 0) { throw 'HoSTage did not open a window.' }
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id }
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HoSTage-windows-${{ github.sha }}
+          path: build/package/installer/HoSTage-Setup-*.exe
+          if-no-files-found: error

@@ -1,3 +1,4 @@
+-- compact hardware upload
 -- Hostage CTRL49 page: a branded startup screen followed by the live eight-knob page.
 -- The session draws once while mode is 0, keeps that splash visible for its loading dwell,
 -- then calls set_mode(1) and redraws. The logo is uploaded as object 0x0210, already orange.
@@ -2127,6 +2128,45 @@ local function draw_eq()
     say(SMALL, "CURSORS: BAND   SHIFT+SETUP: HELP", GREY, 10, 252, 460, 16)
 end
 
+function set_build_kit(args)
+    set_labels(args)
+    page_kind = 21
+end
+
+local function draw_build_kit()
+    local kind = title:match("^[A-Z]+") or ""
+    local mark=title:find("~",1,true)
+    title_bar(mark and title:sub(1,mark-1) or title,"")
+    if mark then
+        for i=1,#title-mark do
+            local h=math.max(1,(title:byte(mark+i)-65)*1.1)
+            draw_rect(8+(i-1)*14,55-h,12,2*h,role(13,ORANGE))
+        end
+    end
+    local hints = { DRUMS="Pads: steps   E3: strength   E4: chance   E5: repeat", KIT="Pads: play   E4: mode   E5: rate   E6: full", PATTERN="Pads 1-4: variation   5: fill   6: Euclid   7: play   8: double",
+        LINE="Pads: steps   E2: pitch   E3: accent   E4: slide", GROOVE="E2: bars   Pad 8: keep", BEATBOX="Pads: 1 teach   2 record   3 keep   4 cancel", STEPS="Pads: steps   E2: step   E3: value   E4: shape",
+        DUCK="E2: target   E3: depth   E4: attack   E5: hold", ENERGY="E2: density   E3: lines   Pad 8: keep", SAMPLES="Pads: hear sample   E1: select   E2/E3: trim", KEYS="Pads: hear sample   E2: root   E3/E4: key range" }
+    for i=1,8 do
+        local line=labels[i] or ""
+        local split=line:find("|",1,true)
+        if split then
+            local key,value=line:sub(1,split-1),line:sub(split+1)
+            local x,y=8+((i-1)%4)*117,36+math.floor((i-1)/4)*99
+            if mark then y=86+math.floor((i-1)/4)*73 end
+            panel(x,y,112,mark and 67 or 90,ROW)
+            if kind=="DRUMS" then
+                say(VALM,key,WHITE,x+5,y+5,100,28)
+                panel(x+8,y+45,96,28,value=="Hit" and role(13,ORANGE) or DARK)
+            else
+                draw_rect(x,y,112,3,kind=="KIT" and role(13,ORANGE) or role(12,DIM))
+                say(SMALL,key,GREY,x+5,y+9,102,22)
+                say(VALM,value,WHITE,x+5,y+35,102,43)
+            end
+        end
+    end
+    say(SMALL,hints[kind] or "",GREY,9,246,462,20)
+end
+
 function set_practice(args)
     set_labels(args)
     page_kind = 15
@@ -2190,6 +2230,7 @@ function draw(args)
         return
     end
 
+    if page_kind == 21 then draw_build_kit(); return end
     if page_kind == 18 then draw_feedback(); return end
     if page_kind == 17 then draw_channel(); return end
     if page_kind == 16 then draw_linecheck(); return end

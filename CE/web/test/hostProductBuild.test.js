@@ -442,7 +442,9 @@ test('every shipping host entry point uses the isolated live-worker instantiator
       `${name} must report isolation only when its worker executable exists`);
   }
 
-  assert.match(worker, /AudioPluginFormatManager[\s\S]*createPluginInstance\s*\(/,
+  const formats = readRepo('CE', 'src', 'InstrumentHost', 'HostedPluginFormats.h');
+  assert.match(worker, /AudioPluginFormatManager[\s\S]*ceditor::host::createWorkerInstance\s*\(/);
+  assert.match(formats, /createWorkerInstance[\s\S]*initialiseWorkerFormats \(manager, xml\)[\s\S]*manager\.createPluginInstance\s*\(/,
     'the disposable worker owns the only live third-party plug-in constructor');
   assert.doesNotMatch(worker, /enableAllBuses\s*\(/,
     'the worker must preserve negotiated buses instead of activating optional sidechains');
@@ -591,7 +593,7 @@ test('each live worker joins a host-owned bounded Windows job before loading ven
   assert.match(proxy, /createHost \(jobName, error\)[\s\S]*process->start/,
     'Hostage must create and retain the job before starting the child process');
   assert.match(worker,
-    /joinCurrentProcess \(workerJobName, error\)[\s\S]*manager\.addDefaultFormats\(\)/,
+    /joinCurrentProcess \(workerJobName, error\)[\s\S]*ceditor::host::createWorkerInstance\s*\(/,
     'the real worker must join before discovering or constructing vendor code');
   assert.match(stub, /joinCurrentProcess[\s\S]*MessageType::createReply/,
     'the process fixture must obey the same pre-handshake job contract');
@@ -624,7 +626,7 @@ test('unhandled live-worker faults write a fixed-ring minidump with explicit exp
   assert.match(reporter, /metadataPath[\s\S]*WriteFile/,
     'the crash path must persist its precomputed sidecar without JSON work in the handler');
   assert.match(worker,
-    /crashReporter\.install[\s\S]*manager\.createPluginInstance/,
+    /crashReporter\.install[\s\S]*ceditor::host::createWorkerInstance\s*\(/,
     'the reporter must be active before vendor construction begins');
   assert.match(service, /includeWorkerDumps[^\n]*false/,
     'support export must default worker minidumps off at the native command boundary');
@@ -691,6 +693,14 @@ test('every command exposed by the Hostage store has a native service handler', 
   const ui = hostageComponentSources();
   for (const [, cmd] of (store + ui).matchAll(/\b(?:practiceCommand|rangeCommand)\(\s*['"](\w+)['"]/g))
     storeCommands.add(cmd);
+  for (const name of ['BuildKit', 'DrumFileImport', 'SamplePads', 'BuildPatternHead']) {
+    const component = readFileSync(path.join(repoRoot,
+      'CE/web/src/CE_Application/sections/performance', name + '.svelte'), 'utf8');
+    for (const [, cmd] of component.matchAll(/(?:\bcmd:\s*|\bsend\(\s*)['"](\w+)['"]/g))
+      storeCommands.add(cmd);
+  }
+  for (const [, cmd] of ui.matchAll(/\bbuildCommand\(\{\s*cmd:\s*['"](\w+)['"]/g))
+    storeCommands.add(cmd);
   const practice = readFileSync(path.join(repoRoot, 'CE/web/src/CE_Application/sections/PracticePanel.svelte'), 'utf8');
   for (const [, cmd] of practice.matchAll(/\bcommand\(\s*['"](\w+)['"]/g))
     storeCommands.add(cmd);
@@ -700,6 +710,7 @@ test('every command exposed by the Hostage store has a native service handler', 
   const internalNativeCommands = [
     'addLibraryPath',            // continuation of the native directory chooser
     'getLicence',                // state-refresh compatibility route
+    'kitEraseSteps',             // native pad release commits the steps visited as one undo
     'setSurfaceActive',          // sent by the editor's HoSTage tab opening and closing (panels.js)
     'surfacePerformanceEncoder', // CTRL49 callback and recorded replay action
     'surfaceStepPad',            // CTRL49 callback and recorded replay action

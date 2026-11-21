@@ -103,6 +103,7 @@
   import PerformancePanel from './PerformancePanel.svelte';
   import HostMixerPanel from './HostMixerPanel.svelte';
   import LayerGroupsPanel from './LayerGroupsPanel.svelte';
+  import BuildPatternHead from './performance/BuildPatternHead.svelte';
   import MidiChainPanel from './MidiChainPanel.svelte';
   import HostRackCanvas from './HostRackCanvas.svelte';
   import PluginTile from './PluginTile.svelte';
@@ -2371,6 +2372,7 @@
                rules rather than in a panel of their own. -->
           <!-- The part's MIDI inserts. What used to be a fixed row of note-shaping fields
                plus one arpeggiator is a chain you compose — see MidiChainPanel. -->
+          {#if !focusedPart.liveInput && hostMode==='build' && !$hostState.stageLocked}{#key focusedPart.partId}<BuildPatternHead part={focusedPart}/>{/key}{/if}
           {#if !focusedPart.liveInput}<MidiChainPanel part={focusedPart} bind:openSlotId={chainSlot} />{/if}
           {:else if chainSection === 'audio'}
           {@render effectChain(focusedPart.effects, focusedPart.partId,
@@ -2663,6 +2665,10 @@
                                 onchange={(on) => on ? setExtraOut(focusedPart.partId, pairIndex, 1)
                                                      : removeExtraOut(focusedPart.partId, pairIndex)} />
                 {#if route}
+                  <input aria-label="Drum output name" placeholder="Drum name" value={route.label} onchange={e=>setExtraOut(focusedPart.partId,pairIndex,route.gain,{label:e.currentTarget.value})}/>
+                  <label>Pan <input type="range" min="-1" max="1" step=".01" value={route.pan} oninput={e=>setExtraOut(focusedPart.partId,pairIndex,route.gain,{pan:Number(e.currentTarget.value)})}/></label>
+                  <label>Send <select value={route.sendReturn} onchange={e=>setExtraOut(focusedPart.partId,pairIndex,route.gain,{sendReturn:e.currentTarget.value})}><option value="">Off</option>{#each $hostState.rack.returns as ret}<option value={ret.returnId}>{ret.name}</option>{/each}</select></label>
+                  {#if route.sendReturn}<input aria-label="Output send level" type="range" min="0" max="2" step=".01" value={route.sendLevel} oninput={e=>setExtraOut(focusedPart.partId,pairIndex,route.gain,{sendLevel:Number(e.currentTarget.value)})}/>{/if}
                   <input type="range" min="0" max="2" step="0.01" value={route.gain}
                          aria-label={`Pair ${pairIndex * 2 + 1}/${pairIndex * 2 + 2} gain`}
                          oninput={(e) => setExtraOut(focusedPart.partId, pairIndex, Number(e.currentTarget.value))} />

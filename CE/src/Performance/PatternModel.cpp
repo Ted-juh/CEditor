@@ -1171,6 +1171,7 @@ static juce::var stepToVar (const PatternStep& step)
     s->setProperty ("microtiming", step.microtiming);
     s->setProperty ("probability", step.probability);
     s->setProperty ("ratchets",    step.ratchets);
+    s->setProperty("accent",step.accent); s->setProperty("slide",step.slide);
     s->setProperty ("tie",         step.tie);
     s->setProperty ("every",       step.conditionEvery);
     s->setProperty ("offset",      step.conditionOffset);
@@ -1197,6 +1198,7 @@ static PatternStep stepFromVar (const juce::var& stored)
     step.microtiming = floatOf (stored, "microtiming", 0.0f, -0.5f, 0.5f);
     step.probability = intOf (stored, "probability", 100, 0, 100);
     step.ratchets    = intOf (stored, "ratchets", 1, 1, 8);
+    step.accent=(bool)stored.getProperty("accent",false);step.slide=(bool)stored.getProperty("slide",false);
     step.tie         = (bool) stored.getProperty ("tie", false);
     step.conditionEvery  = intOf (stored, "every", 1, 1, 16);
     step.conditionOffset = intOf (stored, "offset", 0, 0, 15);
@@ -1227,10 +1229,23 @@ juce::var patternToVar (const Pattern& pattern)
         l->setProperty ("targetCeId",    lane.targetCeId);
         l->setProperty ("channel",       lane.channel);
         l->setProperty ("ccNumber",      lane.ccNumber);
+        l->setProperty("lineRoot",lane.lineRoot);l->setProperty("lineAccent",lane.lineAccent);l->setProperty("lineFollow",lane.lineFollow);l->setProperty("lineGlide",lane.lineGlide);l->setProperty("bendRange",lane.bendRange);
+        l->setProperty("drumLevel",lane.drumLevel);
+            l->setProperty("duckAttackMs",lane.duckAttackMs);
+            l->setProperty("duckHoldMs",lane.duckHoldMs);
+            l->setProperty("lineSource",lane.lineSource);l->setProperty("lineDiatonic",lane.lineDiatonic);l->setProperty("lineLatch",lane.lineLatch);l->setProperty("duckPads",lane.duckPads);
+            l->setProperty("duckNotes",lane.duckNotes);l->setProperty("duckStrength",lane.duckStrength);l->setProperty("duckReleaseMs",lane.duckReleaseMs);
+            juce::var depths(new juce::DynamicObject());for(auto& [id,db]:lane.duckLevels)depths.getDynamicObject()->setProperty(juce::Identifier(id),db);
+            l->setProperty("duckLevels",depths);
+            l->setProperty("duckExtra",juce::var(lane.duckExtra));
+            l->setProperty("chokeGroup",lane.chokeGroup);
+        l->setProperty("duckPartId",lane.duckPartId); l->setProperty("duckDepthDb",lane.duckDepthDb); l->setProperty("duckReleaseSteps",lane.duckReleaseSteps);
         l->setProperty ("drumNote",      lane.drumNote);
         l->setProperty ("stepCount",     lane.stepCount);
         l->setProperty ("stepsPerBeat",  lane.stepsPerBeat);
         l->setProperty ("muted",         lane.muted);
+        l->setProperty("fxSharedPart",lane.fxSharedPart);
+        l->setProperty("fxRelative",lane.fxRelative);l->setProperty("fxReturn",lane.fxReturn);l->setProperty("fxRange",lane.fxRange);
         l->setProperty ("glide",         lane.glide);
         l->setProperty ("lockSourceLaneId", lane.lockSourceLaneId);
         l->setProperty ("euclidPulses",  lane.euclidPulses);
@@ -1247,6 +1262,16 @@ juce::var patternToVar (const Pattern& pattern)
     p->setProperty ("variationGroupId", pattern.variationGroupId);
     p->setProperty ("variationLabel", pattern.variationLabel);
     p->setProperty ("variationSourcePatternId", pattern.variationSourcePatternId);
+    p->setProperty ("kitRate",pattern.kitRate);
+    p->setProperty ("kitMode", pattern.kitMode);
+    p->setProperty ("kitDrum", pattern.kitDrum);
+    p->setProperty ("kitFull", pattern.kitFull);
+    p->setProperty ("kitVelocity", pattern.kitVelocity);
+    p->setProperty("energyDonor",pattern.energyDonor);
+    p->setProperty ("energy", pattern.energy);
+    p->setProperty("energyLines",pattern.energyLines);
+    p->setProperty("fixedKitVelocity",pattern.fixedKitVelocity);
+    p->setProperty ("energyEnabled", pattern.energyEnabled);
     p->setProperty ("variationAmount", pattern.variationAmount);
     p->setProperty ("appliedGrooveId", pattern.appliedGrooveId);
     p->setProperty ("appliedGrooveAmount", pattern.appliedGrooveAmount);
@@ -1269,6 +1294,16 @@ bool patternFromVar (const juce::var& stored, Pattern& out)
     if (! juce::StringArray { "", "A", "B", "C", "D" }.contains (out.variationLabel))
         out.variationLabel.clear();
     out.variationSourcePatternId = stored.getProperty ("variationSourcePatternId", {}).toString();
+    out.kitRate = intOf(stored,"kitRate",4,2,12);
+    out.kitMode = stored.getProperty ("kitMode","play").toString();
+    out.kitDrum = intOf (stored,"kitDrum",0,0,127);
+    out.kitVelocity = intOf (stored,"kitVelocity",96,1,127);
+    out.kitFull = (bool) stored.getProperty ("kitFull",false);
+    out.energyDonor=stored.getProperty("energyDonor",{}).toString();
+    out.energy = intOf (stored, "energy", 0, -100, 100);
+    out.energyLines=(bool)stored.getProperty("energyLines",false);
+    out.fixedKitVelocity=(bool)stored.getProperty("fixedKitVelocity",false);
+    out.energyEnabled = (bool) stored.getProperty ("energyEnabled", false);
     out.variationAmount = floatOf (stored, "variationAmount", 0.55f, 0.0f, 1.0f);
     out.appliedGrooveId = stored.getProperty ("appliedGrooveId", {}).toString();
     out.appliedGrooveAmount = floatOf (stored, "appliedGrooveAmount", 0.0f, 0.0f, 1.0f);
@@ -1292,10 +1327,22 @@ bool patternFromVar (const juce::var& stored, Pattern& out)
             lane.targetCeId    = l.getProperty ("targetCeId", {}).toString();
             lane.channel       = intOf (l, "channel", 1, 1, 16);
             lane.ccNumber      = intOf (l, "ccNumber", 74, 0, 127);
+            lane.bendRange=intOf(l,"bendRange",2,1,48);lane.lineRoot=intOf(l,"lineRoot",60,0,127);lane.lineAccent=intOf(l,"lineAccent",24,0,127);lane.lineFollow=l.getProperty("lineFollow","off").toString();lane.lineGlide=l.getProperty("lineGlide","synth").toString();
+            lane.drumLevel=intOf(l,"drumLevel",100,0,200);
+            lane.duckAttackMs=intOf(l,"duckAttackMs",1,1,200);
+            lane.duckHoldMs=intOf(l,"duckHoldMs",0,0,500);
+            lane.lineSource=l["lineSource"].toString();lane.lineLatch=(bool)l["lineLatch"];lane.lineDiatonic=(bool)l["lineDiatonic"];lane.duckPads=(bool)l.getProperty("duckPads",true);lane.duckNotes=(bool)l["duckNotes"];
+            lane.duckReleaseMs=intOf(l,"duckReleaseMs",0,0,4000);lane.duckStrength=intOf(l,"duckStrength",0,0,100);
+            if(auto* depths=l["duckLevels"].getDynamicObject())for(auto entry:depths->getProperties())lane.duckLevels[entry.name.toString()]=juce::jlimit(0,30,(int)entry.value);
+            if(auto* ids=l["duckExtra"].getArray())for(auto& id:*ids)lane.duckExtra.addIfNotAlreadyThere(id.toString());
+            lane.chokeGroup=intOf(l,"chokeGroup",0,0,8);
+            lane.duckPartId=l.getProperty("duckPartId",{}).toString(); lane.duckDepthDb=intOf(l,"duckDepthDb",8,0,30); lane.duckReleaseSteps=intOf(l,"duckReleaseSteps",1,1,16);
             lane.drumNote      = intOf (l, "drumNote", 36, 0, 127);
             lane.stepCount     = intOf (l, "stepCount", 16, 1, 128);
             lane.stepsPerBeat  = intOf (l, "stepsPerBeat", 4, 1, 16);
             lane.muted         = (bool) l.getProperty ("muted", false);
+            lane.fxSharedPart=l.getProperty("fxSharedPart",{}).toString();
+            lane.fxRelative=(bool)l.getProperty("fxRelative",false);lane.fxReturn=(bool)l.getProperty("fxReturn",false);lane.fxRange=floatOf(l,"fxRange",.3f,0.f,1.f);
             lane.glide         = (bool) l.getProperty ("glide", false);
             lane.lockSourceLaneId = l.getProperty ("lockSourceLaneId", {}).toString();
             lane.euclidPulses  = intOf (l, "euclidPulses", 0, 0, 128);
@@ -1826,6 +1873,7 @@ juce::var arrangementToVar (const Arrangement& arrangement)
         i->setProperty ("bars",    item.bars);
         i->setProperty ("commandSteps", item.commandSteps);
         i->setProperty ("chart",   item.chart);
+        i->setProperty("useEnergy",item.useEnergy);i->setProperty("startEnergy",item.startEnergy);i->setProperty("endEnergy",item.endEnergy);i->setProperty("riseBars",item.riseBars);
         i->setProperty ("rehearsalNote",item.rehearsalNote);
         itemVars.add (juce::var (i));
     }
@@ -1857,6 +1905,7 @@ bool arrangementFromVar (const juce::var& stored, Arrangement& out)
             item.bars    = intOf (i, "bars", 4, 1, 128);
             item.commandSteps = i.getProperty ("commandSteps", {});
             item.chart   = i.getProperty ("chart", {}).toString();
+            item.useEnergy=(bool)i.getProperty("useEnergy",false);item.startEnergy=intOf(i,"startEnergy",0,-100,100);item.endEnergy=intOf(i,"endEnergy",0,-100,100);item.riseBars=intOf(i,"riseBars",0,0,8);
             item.rehearsalNote=i.getProperty("rehearsalNote",{}).toString();
             out.items.add (std::move (item));
         }

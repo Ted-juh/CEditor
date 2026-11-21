@@ -366,6 +366,12 @@
                 <textarea rows="3" value={section.chart} spellcheck="false"
                   onchange={(e) => setArrangementItem(section.itemId, { chart: e.currentTarget.value }, song.itemId)}></textarea>
               </label>
+              <label><input type="checkbox" checked={section.useEnergy} onchange={e=>setArrangementItem(section.itemId,{useEnergy:e.currentTarget.checked},song.itemId)}/> Pattern energy</label>
+              {#if section.useEnergy}
+                {#each [['startEnergy','From',-100,100],['endEnergy','To',-100,100],['riseBars','Rise (bars)',0,8]] as field}
+                <label>{field[1]} <input type="number" min={field[2]} max={field[3]} value={section[field[0]]} onchange={e=>setArrangementItem(section.itemId,{[field[0]]:Number(e.currentTarget.value)},song.itemId)}/></label>
+                {/each}
+              {/if}
             </div>
           {/if}
         </div>

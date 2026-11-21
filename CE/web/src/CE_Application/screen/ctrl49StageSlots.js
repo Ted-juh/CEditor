@@ -20,7 +20,7 @@ export function stageSlots({ pageKind, call, payload, labels = [], values = [] }
       return Array.from({length:8},(_,i) => ({
         label:(graphicBands[payload[13]||8][(payload[14]||0)*8+i]??'')+' Hz', text:((payload[5+i]-24)/2).toFixed(1)+' dB', unused:!!payload[4] || i>=(payload[13]||8)
       }));
-    if (['eq','practice','lineCheck','chain'].includes(pageKind)) {
+    if (['eq','practice','lineCheck','chain','groove','beatbox','steps','duck','samples','keys','energy','line','drums','kit','pattern'].includes(pageKind)) {
       let at = 1 + (payload[0] ?? 0);
       const fields = Array.from({length:8}, () => {
         const length = payload[at++] ?? 0;

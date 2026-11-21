@@ -13,6 +13,8 @@
 #include "PluginWorkerBoundary.h"
 #include "PluginWorkerCrashDumps.h"
 #include "Performance/MicrotuningMidi.h"
+#include "Performance/BuildPatternTools.h"
+#include "OneShotSampler.h"
 #include "HostShow.h"
 #include "GigHistory.h"
 #include "FeedbackFinder.h"
@@ -230,6 +232,7 @@ namespace
     bool isEditorOnlyCommand (const juce::String& command, const juce::var& payload)
     {
         static const juce::StringArray editorOnly {
+            "getPageLayout", "setPageLayout", "setLayoutBinding", "previewPageLayout", "setControllerNavigation",
             "hardwareOffer", "readHardwareControls", "importHardwarePanel", "importPanelProfile", "setCommandSequence", "testCommandSequence", "captureCommandSequence",
             "swapSurfaceAssignments", "copyControlPage", "previewControlPageCopy", "createTouchedPage", "getTouchedPageCandidates", "addControlPage", "removeControlPage", "renameControlPage", "generateControlPages",
             "setControlPagePreset", "assignControlSlot", "assignSurfaceControl", "clearControlSlot",
@@ -279,7 +282,7 @@ namespace
             "setReturnLevel", "setSendLevel", "setMonitorPan", "applyFeedbackNotch", "clearFeedbackNotch", "setExtraOut", "removeExtraOut", "setPartMidiSource",
             "addMidiSlot", "splitLegacyShaping", "removeMidiSlot", "moveMidiSlot", "setMidiSlotBypassed", "setMidiSlotOptions",
             "setPartArp", "setPartMidiFx", "addPattern", "removePattern", "renamePattern",
-            "setPatternOptions", "createPatternVariations", "addLane", "removeLane", "setLaneOptions",
+            "setPatternOptions", "splitKitOutputs", "recallSampleKit", "enableLineGlide", "evenKitLevels", "configureSamplePad", "loadSamplePad", "keepBeatboxTake", "keepPatternEnergy", "kitEraseSteps", "setPatternEnergy", "doubleBuildPattern", "importDrumBars", "createPatternVariations", "addLane", "removeLane", "setLaneOptions",
             "clearLane", "euclidFill", "setStep", "toggleStep", "setStepParameterLock",
             "setStepCcLock", "removeStepLock", "clearStepLocks", "addClip", "removeClip",
             "setClipOptions", "clearGestureLanes", "removeMidiLoop", "removePerformanceTake", "addScene",
@@ -1361,6 +1364,9 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             surfaceChainPart=partId;
             surfaceChainSlot=slotId;
         }
+        if(payload.hasProperty("partId") && (payload["kind"].toString()=="samples" || payload["kind"].toString()=="keys"))buildSamplePart=payload["partId"].toString();
+        if (payload.hasProperty ("patternId") && rack.getPerformance().findPattern (payload["patternId"].toString()))
+            buildPatternId = payload["patternId"].toString();
         requestedSurfaceStagePage = payload.getProperty ("kind", {}).toString();
         requestedSurfacePageId.clear();
         return;
@@ -1870,6 +1876,70 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if(cmd=="splitKitOutputs")
+    {
+        if(!rack.splitKitOutputs(payload["partId"].toString())){emitError("Choose an instrument with additional audio outputs.");return;}
+        savePerformance();emitState();return;
+    }
+    if (cmd == "addSamplePart")
+    {
+        if (loadedPartCount() >= entitlements().maxLoadedParts) {emitError("The rack has reached its loaded instrument limit.");return;}
+        const auto id=rack.addPart();
+        if(id.isEmpty()){emitError("The rack has reached its part limit.");return;}
+        requestInstrument(id,OneShotSampler::classId);return;
+    }
+    if(cmd=="saveSampleKit" || cmd=="recallSampleKit")
+    {
+        const auto name=payload["name"].toString().trim();
+        auto* sampler=dynamic_cast<OneShotSampler*>(rack.getInstrument(payload["partId"].toString()));
+        if(!sampler || name.isEmpty() || name.length()>100 || juce::File::createLegalFileName(name)!=name)
+        {emitError("Choose a kit name of up to 100 filename characters.");return;}
+        const auto directory=options.dataDirectory.getChildFile("Sample kits");
+        const auto file=directory.getChildFile(name+".json");
+        if(cmd=="saveSampleKit")
+        {
+            if(directory.createDirectory().failed() || !writeTextAtomically(file,juce::JSON::toString(sampler->settings(false))))
+            {emitError("Could not save the sample kit.");return;}
+        }
+        else
+        {
+            const auto data = juce::JSON::parse (file);
+            const bool allowMissing = ! rack.getEngine().getTransport().isPlaying()
+                                   || static_cast<bool> (payload.getProperty ("allowMissing", false));
+            if (const auto result = sampler->recallKit (data, allowMissing); result.failed())
+            {
+                emitError ("Kit was not changed: " + result.getErrorMessage());
+                return;
+            }
+            savePerformance();
+        }
+        emitState();return;
+    }
+    if (cmd=="loadSamplePad" || cmd=="configureSamplePad")
+    {
+        const auto id=payload["partId"].toString();
+        auto* sampler=dynamic_cast<OneShotSampler*>(rack.getInstrument(id));
+        const int pad=(int)payload["pad"];
+        if(!sampler || !juce::isPositiveAndBelow(pad,64)) {emitError("Choose a sample pad.");return;}
+        if(cmd=="loadSamplePad")
+        {
+            const auto encoded=payload["bytes"].toString();
+            juce::MemoryOutputStream data;
+            if(encoded.isEmpty() || encoded.length()>24*1024*1024 || !juce::Base64::convertFromBase64(data,encoded))
+            {emitError("Choose a one-shot smaller than 16 MiB.");return;}
+            const auto folder=options.dataDirectory.getChildFile("Backing files");
+            const auto name=juce::File::createLegalFileName(payload["name"].toString());
+            const auto hash=juce::SHA256(data.getMemoryBlock()).toHexString();
+            const auto file=folder.getChildFile(hash+"-"+name.substring(0,100));
+            if(folder.createDirectory().failed() || (!file.existsAsFile() && !file.replaceWithData(data.getData(),data.getDataSize())))
+            {emitError("Could not store the sample in the HoSTage library.");return;}
+            const auto result=sampler->load(pad,file.getFileName(),name);
+            if(result.failed()){emitError(result.getErrorMessage());return;}
+            if(payload.hasProperty("root"))sampler->configure(pad,payload);
+        }
+        else sampler->configure(pad,payload);
+        savePerformance();emitState();return;
+    }
     if (cmd == "addPart")
     {
         rack.addPart();
@@ -2767,7 +2837,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         practiceListening = false;
         { const std::scoped_lock lock (midiActivityLock); practiceAttackCount = 0; }
         practiceSession.open (std::move (score), practiceSettingsFile.existsAsFile()
-              ? juce::JSON::parse (practiceSettingsFile.loadFileAsString()) : juce::var());
+              ? juce::JSON::parse (practiceSettingsFile.loadFileAsString()) : juce::var(),
+              (bool) payload.getProperty ("legacyShowRig", true));
         emitPractice (true, true);
         return;
     }
@@ -2781,11 +2852,17 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             practiceSession.start (now, (int) payload.getProperty ("bar", -1));
         }
         if (cmd == "practiceStop") practiceSession.stop();
-        if (cmd == "practiceSeek") practiceSession.seek ((int) payload["bar"]);
+        if (cmd == "practiceSeek")
+        {
+            const int target = payload.hasProperty ("barDelta")
+                ? practiceSession.currentBar() + juce::jlimit (-20000, 20000, (int) payload["barDelta"])
+                : (int) payload["bar"];
+            practiceSession.seek (target);
+        }
         if (cmd == "setPracticeOptions")
         { practiceSession.configure (payload, now); savePractice(); }
         practiceListening = practiceSession.isPlaying();
-        emitPractice (cmd == "getPractice", true);
+        emitPractice (cmd == "getPractice", cmd != "practiceSeek");
         return;
     }
 
@@ -2847,6 +2924,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
     if (cmd == "panic")
     {
+        kitGrooveHistory.clear();
+        heldBuildPads.clear();
         practiceSession.stop();
         practiceListening = false;
         emitPractice (false, false);
@@ -5441,7 +5520,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
         if (! rack.setExtraOut (payload.getProperty ("partId", {}).toString(),
                                 (int) payload.getProperty ("pairIndex", 0),
-                                (float) (double) payload.getProperty ("gain", 1.0)))
+                                (float) (double) payload.getProperty ("gain", 1.0),payload))
         {
             emitError ("Unknown part, or that is not an extra output pair.");
             return;
@@ -6103,6 +6182,555 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
+    if (cmd == "inspectDrumMidi" || cmd == "importDrumBars" || cmd=="useDrumMidiBacking")
+    {
+        if (!requireFeature (licensing::Feature::patternEngine)) return;
+        const auto name = juce::File::createLegalFileName (payload["name"].toString());
+        const auto encoded = payload["bytes"].toString();
+        juce::MemoryOutputStream decoded;
+        if (!(name.endsWithIgnoreCase (".mid") || name.endsWithIgnoreCase (".midi"))
+            || encoded.isEmpty() || encoded.length() > 45*1024*1024 || !juce::Base64::convertFromBase64 (decoded,encoded) || decoded.getDataSize()>32*1024*1024)
+        { emitError ("Choose a MIDI file up to 32 MiB."); return; }
+        if(cmd=="useDrumMidiBacking")
+        {
+            if(!requireFeature(licensing::Feature::scenesAndSetlists))return;
+            const auto id=payload["itemId"].toString();
+            for(const auto& item:rack.getPerformance().setlist.items)if(item.itemId==id)
+            {
+                if(item.backing.size()>=64 || std::any_of(item.backing.begin(),item.backing.end(),[](const auto& stem){return stem.isMidi();}))
+                {emitError("Choose a song with space and no existing MIDI backing.");return;}
+                const auto directory=options.dataDirectory.getChildFile("Backing files");
+                const auto asset=directory.getChildFile(juce::SHA256(decoded.getMemoryBlock()).toHexString()+".mid");
+                if(directory.createDirectory().failed() || (!asset.existsAsFile() && !asset.replaceWithData(decoded.getData(),decoded.getDataSize())))
+                {emitError("Could not store MIDI backing.");return;}
+                perf::MidiBackingFile midi;
+                auto read=midi.read(asset);
+                if(read.failed()){emitError(read.getErrorMessage());return;}
+                perf::BackingStem stem;
+                stem.name=name;stem.asset=asset.getFileName();stem.trackNames=midi.names;
+                for(int i=0;i<midi.names.size();++i)stem.trackParts.add({});
+                auto stems=item.backing;stems.add(stem);
+                juce::var update(new juce::DynamicObject());
+                auto& edit=*update.getDynamicObject();
+                edit.setProperty("cmd","setSetlistItem");edit.setProperty("itemId",id);edit.setProperty("backing",perf::backingStemsToVar(stems));
+                handleCommand(update);return;
+            }
+            emitError("Choose a setlist song for the backing.");return;
+        }
+        practice::Score score;
+        auto result = practice::readScore (name,decoded.getMemoryBlock(),score);
+        if (result.failed()) { emitError (result.getErrorMessage()); return; }
+        if (cmd == "inspectDrumMidi")
+        {
+            juce::Array<juce::var> tracks;
+            for (const auto& t : score.tracks)
+            {
+                auto* row = new juce::DynamicObject();
+                row->setProperty ("id",t.id);
+                row->setProperty ("name",t.name);
+                row->setProperty ("drums",t.drums);
+                juce::Array<juce::var> density;
+                const size_t bins=std::min<size_t>(128,score.bars.size());
+                std::vector<int> counts(bins);
+                for(const auto& note:t.notes) if(bins)
+                {
+                    auto next=std::upper_bound(score.bars.begin(),score.bars.end(),note.beat,
+                        [](double beat,const auto& bar){return beat<bar.beat;});
+                    auto bar=std::max<std::ptrdiff_t>(0,next-score.bars.begin()-1);
+                    ++counts[(size_t)bar*bins/score.bars.size()];
+                }
+                for(auto count:counts)density.add(count);
+                row->setProperty("density",density);
+                tracks.add (juce::var(row));
+            }
+            auto* info = new juce::DynamicObject();
+            info->setProperty ("request",payload["request"]);
+            info->setProperty ("tracks",tracks);
+            info->setProperty ("bars",(int)score.bars.size());
+            if (options.emit) options.emit ("instrumentHostDrumFile",juce::var(info));
+            else delete info;
+            return;
+        }
+        auto& performance = const_cast<Performance&> (rack.getPerformance());
+        const auto target = payload["partId"].toString();
+        const auto* part = performance.findPart (target);
+        if (!part || part->liveInput) { emitError ("Choose a drum instrument in the rack."); return; }
+        const auto track = std::find_if (score.tracks.begin(),score.tracks.end(),[&](const auto& t){return t.id==payload["track"].toString();});
+        if (track == score.tracks.end()) {emitError ("Choose a track from the MIDI file."); return;}
+        perf::Pattern imported;
+        int collisions=0;
+        result = perf::importDrumBars (score,*track,(int)payload["first"]-1,(int)payload["count"],
+                                       (int)payload["rate"],(bool)payload["keepFeel"],target,imported,&collisions,(bool)payload["even"],(bool)payload["melodic"]);
+        if (result.failed()) { emitError (result.getErrorMessage()); return; }
+        int skipped=0;
+        const auto destination=payload["destination"].toString();
+        if(destination.isEmpty()) performance.patterns.add (std::move(imported));
+        else
+        {
+            auto* pattern=performance.findPattern(destination);
+            if(!pattern){emitError("The selected destination pattern is gone.");return;}
+            for(auto& row:imported.lanes)
+            {
+                auto found=std::find_if(pattern->lanes.begin(),pattern->lanes.end(),[&](const perf::Lane& lane){
+                    return lane.type==row.type && lane.targetPartId==row.targetPartId && lane.channel==row.channel
+                        && (row.type!=perf::LaneType::drum || lane.drumNote==row.drumNote);
+                });
+                if(found==pattern->lanes.end())
+                {
+                    if(!(bool)payload.getProperty("newLanes",true)){++skipped;continue;}
+                    pattern->lanes.add(std::move(row));
+                }
+                else
+                {
+                    // A matching lane keeps its assignments and locks; the chosen bars replace its step grid.
+                    found->stepCount=row.stepCount;found->stepsPerBeat=row.stepsPerBeat;found->steps=std::move(row.steps);
+                    for(auto& lock:pattern->lanes)if(lock.lockSourceLaneId==found->laneId)
+                    {lock.stepCount=found->stepCount;lock.stepsPerBeat=found->stepsPerBeat;lock.resizeSteps();}
+                }
+            }
+        }
+        if(options.emit)
+        {
+            juce::var report(new juce::DynamicObject());auto& fields=*report.getDynamicObject();
+            fields.setProperty("request",payload["request"]);fields.setProperty("imported",true);
+            fields.setProperty("collisions",collisions);fields.setProperty("skipped",skipped);
+            options.emit("instrumentHostDrumFile",report);
+        }
+        recompilePerformance(); savePerformance(); emitState();
+        return;
+    }
+
+    if(cmd=="beatboxTrain" || cmd=="beatboxRecord" || cmd=="beatboxCancel")
+    {
+        if(!requireFeature(licensing::Feature::patternEngine))return;
+        if(auto* previous=rack.inputTools(beatbox.input))previous->beatbox.listening=false;
+        beatbox.mode={};beatbox.hits.clear();
+        if(cmd=="beatboxCancel"){emitState();return;}
+        const auto input=payload["input"].toString(),id=payload["patternId"].toString();
+        auto* tools=rack.inputTools(input);
+        auto* pattern=rack.getPerformance().findPattern(id);
+        if(!tools || !pattern){emitError("Choose a live microphone part and a drum pattern.");return;}
+        if(input!=beatbox.input || id!=beatbox.pattern || beatbox.classes.empty())
+        {
+            beatbox.classes.clear();
+            if(auto* mic=rack.getPerformance().findPart(input))
+            {
+                const auto endpoint=inputInterfaceKey()+"|"+mic->inputConnection+"|"+juce::String(mic->audioReturnChannel);
+                const auto path=options.dataDirectory.getChildFile("Beatbox").getChildFile(juce::String::toHexString(endpoint.hashCode64())+".json");
+                const auto table=juce::JSON::parse(path);
+                for(const auto& row:pattern->lanes)if(row.type==perf::LaneType::drum)
+                {
+                    if(auto* examples=table[juce::Identifier(juce::String(row.drumNote))].getArray();examples && examples->size()==4)
+                        for(auto& example:*examples)if(example.size()==4)
+                        {
+                            std::array<float,4> shape{};for(int i=0;i<4;++i)shape[(size_t)i]=(float)(double)example[i];
+                            beatbox.classes[row.laneId].push_back(shape);
+                        }
+                }
+            }
+        }
+        beatbox.input=input;beatbox.pattern=id;beatbox.lane=payload["laneId"].toString();
+        if(cmd=="beatboxTrain")
+        {
+            auto* lane=pattern->findLane(beatbox.lane);
+            if(!lane || lane->type!=perf::LaneType::drum){emitError("Choose the drum to teach.");return;}
+            beatbox.classes[beatbox.lane].clear();beatbox.mode="train";
+        }
+        else
+        {
+            auto& transport=rack.getEngine().getTransport();
+            if(!transport.isPlaying()){emitError("Start the transport and click before recording a take.");return;}
+            if(std::none_of(beatbox.classes.begin(),beatbox.classes.end(),[](const auto& item){return item.second.size()==4;}))
+            {emitError("Teach four examples of a drum sound first.");return;}
+            beatbox.start=transport.nextBoundary(transport.getPositionPpq()+0.001,perf::Quantize::bar)+transport.barLengthPpq();
+            beatbox.bars=juce::jlimit(1,4,(int)payload.getProperty("bars",1));
+            beatbox.end=beatbox.start+beatbox.bars*transport.barLengthPpq();
+            if((beatbox.end-beatbox.start)*4>64.0001){emitError("Choose fewer bars to fit 64 steps.");return;}
+            beatbox.mode="record";beatbox.leak=0;
+        }
+        BeatboxCapture::Hit stale;while(tools->beatbox.pop(stale)){}
+        tools->beatbox.listening=true;emitState();return;
+    }
+    if(cmd=="correctBeatboxHit")
+    {
+        if(beatbox.mode!="review" || beatbox.pattern!=payload["patternId"].toString())return;
+        const int index=(int)payload["index"];
+        if(!juce::isPositiveAndBelow(index,beatbox.hits.size()))return;
+        const auto id=payload["laneId"].toString();
+        const auto* pattern=rack.getPerformance().findPattern(beatbox.pattern);
+        if(!pattern)return;
+        if(id.isEmpty())beatbox.hits.remove(index);
+        else
+        {
+            const auto* lane=pattern->findLane(id);
+            if(!lane || lane->type!=perf::LaneType::drum)return;
+            auto* hit=beatbox.hits.getReference(index).getDynamicObject();
+            hit->setProperty("laneId",id);hit->setProperty("unsure",false);
+        }
+        emitState();return;
+    }
+    if(cmd=="keepBeatboxTake")
+    {
+        auto& rig=const_cast<Performance&>(rack.getPerformance());
+        auto* source=rig.findPattern(beatbox.pattern);
+        if(!source || beatbox.hits.isEmpty() || !requireFeature(licensing::Feature::patternEngine)) return;
+        auto take=perf::Pattern::create(source->name+" · beatbox");
+        const int length=juce::jlimit(1,64,juce::roundToInt((beatbox.end-beatbox.start)*4));
+        for(const auto& lane:source->lanes) if(lane.type==perf::LaneType::drum)
+        {
+            auto row=perf::drumLane(lane.drumNote,lane.targetPartId,lane.channel);
+            row.name=lane.name;row.stepCount=length;row.resizeSteps();
+            for(const auto& hit:beatbox.hits) if(hit["laneId"].toString()==lane.laneId)
+            {
+                double phase=(double)hit["beat"]*4;int i=juce::jlimit(0,length-1,juce::roundToInt(phase));
+                auto& step=row.steps.getReference(i);
+                if(step.active && step.velocity>=(int)hit["velocity"]) continue;
+                step.active=true;step.velocity=(int)hit["velocity"];step.microtiming=juce::jlimit(-.5f,.5f,(float)(phase-i));
+            }
+            take.lanes.add(std::move(row));
+        }
+        rig.patterns.add(std::move(take));beatbox.hits.clear();beatbox.mode={};
+        recompilePerformance();savePerformance();emitState();return;
+    }
+    if (cmd=="takeKitGroove")
+    {
+        if (!requireFeature(licensing::Feature::patternEngine)) return;
+        auto& rig=const_cast<Performance&>(rack.getPerformance());
+        auto& transport=rack.getEngine().getTransport();
+        const auto id=payload["patternId"].toString();
+        const auto* pattern=rig.findPattern(id);
+        if (!pattern || !transport.isPlaying()) { emitError("Play along with the running transport before taking the groove."); return; }
+        if(rig.grooves.size()>=32){emitError("Remove a groove before keeping another one.");return;}
+        const int bars=juce::jlimit(1,16,(int)payload.getProperty("bars",4));
+        int size=juce::jlimit(1,64,juce::roundToInt(transport.barLengthPpq()*4));
+        const double end=transport.getPositionPpq(), start=end-bars*transport.barLengthPpq();
+        std::map<juce::String,std::pair<int,int>> means;
+        auto eligible=[&](const KitGrooveHit& h){
+            return h.pattern==id && h.beat>=start && h.beat<=end && std::abs(h.beat*4-std::round(h.beat*4))<=1.0/3.0;
+        };
+        for(const auto& h:kitGrooveHistory) if(eligible(h)) {auto& m=means[h.lane];m.first+=h.velocity;++m.second;}
+        std::vector<double> timing((size_t)size),strength((size_t)size);
+        std::vector<int> counts((size_t)size);
+        for(const auto& h:kitGrooveHistory) if(eligible(h))
+        {
+            const double step=h.beat*4;
+            const int grid=juce::roundToInt(step), slot=(grid%size+size)%size;
+            timing[(size_t)slot]+=step-grid;
+            const auto& m=means[h.lane];
+            strength[(size_t)slot]+=(double)h.velocity*m.second/m.first;
+            ++counts[(size_t)slot];
+        }
+        int rejected=0;
+        for(const auto& h:kitGrooveHistory)if(h.pattern==id && h.beat>=start && h.beat<=end && !eligible(h))++rejected;
+        juce::StringArray omitted;
+        for(int i=0;i<size;++i)if(counts[(size_t)i]<2)omitted.add(juce::String(i+1));
+        grooveReportPattern=id;
+        grooveReport=juce::String(rejected)+" late/early hits excluded. Unchanged positions: "+(omitted.isEmpty()?"none":omitted.joinIntoString(", "));
+        if(std::none_of(counts.begin(),counts.end(),[](int c){return c>=2;}))
+        {emitState();emitError("Play the same subdivision in at least two bars before keeping a groove.");return;}
+        perf::GrooveTemplate groove;
+        groove.grooveId=juce::Uuid().toDashedString();
+        groove.name=payload.getProperty("name",{}).toString().trim();
+        if(groove.name.isEmpty()) groove.name=pattern->name+" · played groove";
+        const bool dynamics=(bool)payload.getProperty("strength",true);
+        for(int i=0;i<size;++i)
+        {
+            const int n=counts[(size_t)i];
+            groove.timingOffsets.add(n<2?0.0f:(float)(timing[(size_t)i]/n));
+            groove.velocityMultipliers.add(n<2||!dynamics?1.0f:juce::jlimit(.25f,2.0f,(float)(strength[(size_t)i]/n)));
+        }
+        rig.grooves.add(std::move(groove));savePerformance();emitState();return;
+    }
+    if (cmd == "kitRelease") { releaseBuildPad (payload["key"].toString()); return; }
+    if (cmd == "kitEraseSteps")
+    {
+        auto* pattern = const_cast<Performance&>(rack.getPerformance()).findPattern(payload["patternId"].toString());
+        auto* lane = pattern ? pattern->findLane(payload["laneId"].toString()) : nullptr;
+        if (!lane || lane->type!=perf::LaneType::drum || !requireFeature(licensing::Feature::patternEngine)) return;
+        if (auto* indices = payload["indices"].getArray())
+            for (auto& index : *indices)
+                if (auto* step=lane->findStep((int)index)) step->active=false;
+        recompilePerformance(); savePerformance(); emitState(); return;
+    }
+    if (cmd == "kitPad")
+    {
+        if (!requireFeature (licensing::Feature::patternEngine)) return;
+        const auto* pattern = rack.getPerformance().findPattern (payload["patternId"].toString());
+        if (!pattern) return;
+        const auto pad = (int)payload["pad"];
+        if (pad < 0) return;
+        juce::Array<const perf::Lane*> drums;
+        for (const auto& lane : pattern->lanes)
+            if (lane.type == perf::LaneType::drum) drums.add (&lane);
+        const bool spread = pattern->kitMode == "strength" || pattern->kitMode == "pitch";
+        const auto* lane = drums[spread ? pattern->kitDrum : pad];
+        if (!lane) return;
+        if(pattern->kitMode=="liveMute")
+        {
+            const auto id=std::make_pair(pattern->patternId,lane->laneId);
+            if(liveKitMutes.erase(id)==0)liveKitMutes.insert(id);
+            if(auto* compiled=rack.getEngine().getSong())
+            {
+                const int pi=compiled->indexOfPattern(pattern->patternId);
+                if(pi>=0)if(auto mute=compiled->patterns[(size_t)pi].lanes[(size_t)(lane-pattern->lanes.begin())].liveMuted)
+                    mute->store(liveKitMutes.count(id)!=0);
+            }
+            emitState();return;
+        }
+        if (pattern->kitMode == "mute")
+        {
+            juce::var command (new juce::DynamicObject());
+            auto& fields = *command.getDynamicObject();
+            fields.setProperty ("cmd","setLaneOptions"); fields.setProperty ("patternId",pattern->patternId);
+            fields.setProperty ("laneId",lane->laneId); fields.setProperty ("muted",!lane->muted);
+            handleCommand (command);
+            return;
+        }
+        int strike=(int)payload.getProperty("velocity",pattern->kitVelocity);
+        if(payload.hasProperty("velocity"))
+        {
+            if(firstKitVelocity<0){firstKitVelocity=strike;emitState();}
+            else if(!variableKitVelocity && strike!=firstKitVelocity){variableKitVelocity=true;emitState();}
+        }
+        if(pattern->fixedKitVelocity)strike=pattern->kitVelocity;
+        const auto key = payload["key"].toString();
+        if ((pattern->kitMode=="erase" || pattern->kitMode=="repeat") && key.isNotEmpty())
+        {
+            releaseBuildPad(key);
+            auto& engine = rack.getEngine();
+            const auto& transport = engine.getTransport();
+            const double phase = transport.getPositionPpq();
+            HeldBuildPad hold {pattern->patternId,lane->laneId,pattern->kitMode,{},pad,
+                strike,pattern->kitRate,-1,
+                (std::floor(phase*pattern->kitRate)+1)/pattern->kitRate,juce::Time::getMillisecondCounterHiRes(),phase,{}};
+            if (pattern->kitMode=="erase")
+            {
+                const auto& clips = rack.getPerformance().clips;
+                for (int i=0;i<clips.size();++i)
+                    if (clips.getReference(i).patternId==pattern->patternId && engine.isClipActive(i))
+                    { hold.clip=clips.getReference(i).clipId; break; }
+                if (hold.clip.isEmpty()) {emitError("Play a clip using this pattern before holding Erase."); return;}
+            }
+            if(pattern->kitMode=="repeat")
+            {
+                const auto* song=engine.getSong();if(!song)return;
+                std::array<bool,perf::PerformanceEngine::repeatPads> used{};
+                for(const auto& entry:heldBuildPads)if(entry.second.repeatSlot>=0)used[(size_t)entry.second.repeatSlot]=true;
+                auto free=std::find(used.begin(),used.end(),false);if(free==used.end())return;
+                hold.repeatSlot=(int)(free-used.begin());
+                if(!engine.startRepeat(hold.repeatSlot,song->indexOfPattern(pattern->patternId),(int)(lane-pattern->lanes.begin()),
+                    pattern->kitFull?127:hold.velocity,pattern->kitRate))return;
+            }
+            heldBuildPads[key]=std::move(hold);
+            if(pattern->kitMode=="repeat")return;
+            if (pattern->kitMode=="erase") {tickBuildPads(); return;}
+        }
+        if (pattern->kitMode=="erase") return;
+        if (lane->muted || buildLaneMuted(pattern->patternId,lane->laneId) || lane->drumLevel==0 || !rack.getPerformance().findPart(lane->targetPartId)) return;
+        const int pitch = juce::jlimit (0,127,lane->drumNote + (pattern->kitMode == "pitch" ? pad % 8 : 0));
+        int velocity=strike;
+        if (pattern->kitMode == "strength") velocity = (pad % 8 + 1) * 16 - 1;
+        if (pattern->kitFull) velocity = 127;
+        velocity=juce::jlimit(1,127,velocity*lane->drumLevel/100);
+        const auto& transport=rack.getEngine().getTransport();
+        if(transport.isPlaying() && !(bool)payload["repeated"])
+        {
+            const double transportBeat = transport.getPositionPpq();
+            double heard = transportBeat;
+            const auto measured=measuredRoundTrips.find(audioTimingKey());
+            if(const auto* part=rack.getPerformance().findPart(lane->targetPartId);part && part->hardware && measured!=measuredRoundTrips.end())
+                heard-=measured->second*transport.getTempo()/60000.;
+            else if(auto* device=deviceManager.getCurrentAudioDevice())
+                heard-=device->getOutputLatencyInSamples()*transport.getTempo()/(60*juce::jmax(1.0,device->getCurrentSampleRate()));
+            if (!kitGrooveHistory.empty() && transportBeat + 0.001 < kitGrooveHistory.back().transportBeat)
+                kitGrooveHistory.clear();
+            kitGrooveHistory.push_back ({pattern->patternId, lane->laneId, heard, transportBeat, velocity});
+            if(buildRecordPads)for(int i=0;i<rack.getPerformance().clips.size();++i)
+                if(rack.getEngine().isClipActive(i) && rack.getPerformance().clips[i].patternId==pattern->patternId)
+                {
+                    int step=juce::roundToInt(rack.getEngine().clipPhase(i)*pattern->lengthPpq()*lane->stepsPerBeat)%lane->stepCount;
+                    juce::var update(new juce::DynamicObject());auto& edit=*update.getDynamicObject();
+                    edit.setProperty("cmd","setStep");edit.setProperty("patternId",pattern->patternId);edit.setProperty("laneId",lane->laneId);
+                    edit.setProperty("index",step);edit.setProperty("active",true);edit.setProperty("velocity",strike);
+                    handleCommand(update);break;
+                }
+            if(kitGrooveHistory.size()>8192) kitGrooveHistory.pop_front();
+        }
+        const auto duckFromPad=[&]{
+            if(lane->duckPartId.isEmpty() || !lane->duckPads)return;
+            double delay=0;
+            if(auto* part=rack.getPerformance().findPart(lane->targetPartId);part && part->hardware)
+                if(auto timing=measuredRoundTrips.find(audioTimingKey());timing!=measuredRoundTrips.end())delay=timing->second;
+            auto ids=lane->duckExtra;ids.addIfNotAlreadyThere(lane->duckPartId);
+            for(const auto& id:ids)
+            {
+                auto it=lane->duckLevels.find(id);const int depth=it==lane->duckLevels.end()?lane->duckDepthDb:it->second;
+                rack.getEngine().padDuck(rack.partIndexFor(id),juce::roundToInt(depth*(1.-lane->duckStrength*.01*(1.-velocity/127.))),
+                    lane->duckReleaseSteps,lane->duckAttackMs,lane->duckHoldMs,lane->duckReleaseMs,delay);
+            }
+        };
+        if(transport.isPlaying() && lane->chokeGroup>0)
+        {
+            auto& engine=rack.getEngine();const auto* song=engine.getSong();
+            if(song && engine.playKitHit(song->indexOfPattern(pattern->patternId),(int)(lane-pattern->lanes.begin()),pitch,velocity))
+            {
+                duckFromPad();
+                return;
+            }
+        }
+        juce::MidiBuffer midi;
+        for (auto it = drumReleases.begin(); it != drumReleases.end();)
+        {
+            if(lane->chokeGroup && it->pattern==pattern->patternId && it->choke==lane->chokeGroup && it->part!=lane->targetPartId)
+            {
+                juce::MidiBuffer stop;stop.addEvent(juce::MidiMessage::noteOff(it->channel,it->note),0);
+                rack.sendPartMidi(it->part,stop);it=drumReleases.erase(it);continue;
+            }
+            if (it->part == lane->targetPartId && ((it->channel == lane->channel && it->note == pitch)
+                || (lane->chokeGroup && it->pattern==pattern->patternId && it->choke==lane->chokeGroup)))
+            {
+                midi.addEvent (juce::MidiMessage::noteOff (it->channel,it->note),0);
+                it = drumReleases.erase (it);
+            }
+            else ++it;
+        }
+        midi.addEvent (juce::MidiMessage::noteOn (lane->channel,pitch,(juce::uint8)juce::jlimit(1,127,velocity)),0);
+        if (rack.sendPartMidi (lane->targetPartId,midi))
+        {
+            duckFromPad();
+            drumReleases.push_back ({lane->targetPartId,lane->channel,pitch,juce::Time::getMillisecondCounterHiRes()+120,pattern->patternId,lane->chokeGroup});
+        }
+        return;
+    }
+
+    if(cmd=="keepPatternEnergy")
+    {
+        if(!requireFeature(licensing::Feature::patternEngine))return;
+        auto& rig=const_cast<Performance&>(rack.getPerformance());
+        auto* source=rig.findPattern(payload["patternId"].toString());
+        const auto* song=rack.getEngine().getSong();
+        const int p=source && song?song->indexOfPattern(source->patternId):-1;
+        if(p<0)return;
+        auto result=*source;
+        result.patternId=juce::Uuid().toDashedString();result.name=source->name+" "+(source->energy>=0?"+":"")+juce::String(source->energy);
+        result.variationGroupId.clear();result.variationSourcePatternId.clear();result.variationLabel.clear();
+        const auto& compiled=song->patterns[(size_t)p];
+        for(int l=0;l<result.lanes.size();++l)
+        {
+            auto& row=result.lanes.getReference(l);if(row.type!=perf::LaneType::drum && !(source->energyLines && row.type==perf::LaneType::note))continue;
+            for(const auto& event:compiled.lanes[(size_t)l].events)
+                if(auto* step=row.findStep(event.sourceStep))
+                {
+                    step->active=source->energy>=event.minimumEnergy;
+                    if(event.minimumEnergy>0){step->velocity=event.data2;step->gate=(float)(event.durationPpq*row.stepsPerBeat);}
+                }
+        }
+        result.energy=0;result.energyEnabled=false;result.energyDonor.clear();rig.patterns.add(std::move(result));
+        recompilePerformance();savePerformance();emitState();return;
+    }
+    if (cmd == "setPatternEnergy")
+    {
+        if (!requireFeature (licensing::Feature::patternEngine)) return;
+        auto& performance = const_cast<Performance&> (rack.getPerformance());
+        auto* pattern = performance.findPattern (payload["patternId"].toString());
+        if (pattern == nullptr) return;
+        std::set<juce::String> ids{pattern->patternId};
+        if(payload.hasProperty("shared"))buildEnergyLinked=(bool)payload["shared"];
+        if(buildEnergyLinked)
+            for(int i=0;i<performance.clips.size();++i)
+                if(rack.getEngine().isClipActive(i))ids.insert(performance.clips.getReference(i).patternId);
+        const auto* song=rack.getEngine().getSong();
+        bool compile=false;
+        for(auto& target:performance.patterns)if(ids.count(target.patternId))
+        {
+            if(energySection.isNotEmpty())manualSectionEnergy.insert(target.patternId);
+            target.energy=juce::jlimit(-100,100,(int)payload["energy"]);
+            target.energyEnabled=true;
+            int index=song?song->indexOfPattern(target.patternId):-1;
+            if(index>=0 && song->patterns[(size_t)index].energy)song->patterns[(size_t)index].energy->store(target.energy);
+            else compile=true;
+        }
+        if(compile)recompilePerformance();
+        savePerformance(); emitState();
+        return;
+    }
+
+    if(cmd=="inspectLineGlide" || cmd=="enableLineGlide")
+    {
+        const auto id=payload["partId"].toString();
+        auto it=partParameters.find(id);
+        if(it==partParameters.end()){emitError("No plug-in parameter inventory for this part.");return;}
+        juce::StringArray report;
+        for(const auto& d:it->second.inventory.descriptors)
+        {
+            const auto n=d.name.toLowerCase();
+            if(!n.contains("glide") && !n.contains("portamento") && !n.contains("legato") && !n.contains("mono") && n!="voice mode")continue;
+            auto* param=resolveParameter(id,d.definitionId);
+            if(!param)continue;
+            int choice=-1;
+            if(d.boolean && (n=="legato" || n=="mono" || n=="glide" || n=="portamento"))choice=1;
+            else if(d.discrete && d.numSteps>=2 && d.numSteps<=16)
+                for(int i=0;i<d.numSteps;++i)
+                {
+                    auto text=param->getText((float)i/(d.numSteps-1),64).trim().toLowerCase();
+                    if(text=="mono legato" || text=="legato" || (text=="mono" && choice<0))choice=i;
+                }
+            if(cmd=="enableLineGlide" && choice>=0)writeTargetBaseValue(id,d.definitionId,(float)choice/(d.boolean?1:d.numSteps-1));
+            report.add(d.name+" "+param->getText(param->getValue(),48));
+        }
+        glideReportPart=id;glideReport=report.isEmpty()?"No named glide controls exposed. Use pitch bend or portamento CC.":report.joinIntoString(" · ");
+        if(cmd=="enableLineGlide")savePerformance();
+        emitState();return;
+    }
+    if(cmd=="identifyKitOutput")
+    {
+        const auto* pattern=rack.getPerformance().findPattern(payload["patternId"].toString());
+        const auto* lane=pattern?pattern->findLane(payload["laneId"].toString()):nullptr;
+        if(!lane || lane->type!=perf::LaneType::drum)return;
+        if(rack.getEngine().getTransport().isPlaying()){emitError("Stop playback to identify one drum output.");return;}
+        if(rack.readKitOutputs(lane->targetPartId).empty()){emitError("Split the instrument outputs first.");return;}
+        juce::MidiBuffer midi;midi.addEvent(juce::MidiMessage::noteOn(lane->channel,lane->drumNote,(juce::uint8)100),0);
+        if(!rack.sendPartMidi(lane->targetPartId,midi))return;
+        auto now=juce::Time::getMillisecondCounterHiRes();
+        drumReleases.push_back({lane->targetPartId,lane->channel,lane->drumNote,now+120,pattern->patternId,0});
+        kitProbe={lane->targetPartId,lane->laneId,pattern->patternId,now+350};
+        kitProbeResult="Listening for "+lane->name;emitState();return;
+    }
+    if(cmd=="armKitPads"){buildRecordPads=(bool)payload["armed"];emitState();return;}
+    if(cmd=="evenKitLevels")
+    {
+        auto& rig=const_cast<Performance&>(rack.getPerformance());auto* pattern=rig.findPattern(payload["patternId"].toString());
+        if(!pattern || !requireFeature(licensing::Feature::patternEngine))return;
+        std::vector<std::pair<perf::Lane*,float>> levels;
+        std::vector<float> peaks;
+        for(auto& lane:pattern->lanes)if(lane.type==perf::LaneType::drum)
+            if(auto* part=rig.findPart(lane.targetPartId))
+            {
+                float peak=0;
+                if(auto* sampler=dynamic_cast<OneShotSampler*>(rack.getInstrument(part->partId)))
+                {
+                    auto pads=sampler->settings();
+                    for(auto& row:*pads.getArray())if(lane.drumNote>=(int)row["low"] && lane.drumNote<=(int)row["high"])
+                        if(auto* bins=row["peaks"].getArray())for(auto& b:*bins)peak=std::max(peak,(float)b*(float)row["level"]);
+                }
+                else if(auto* record=library.find(part->lastPresetRecordId);record && record->sonic.measured && !record->sonic.silent)peak=record->sonic.peak;
+                if(peak>0){peaks.push_back(peak);levels.emplace_back(&lane,peak);}
+            }
+        if(peaks.empty()){emitError("No sample or preset measurements for this kit.");return;}
+        std::sort(peaks.begin(),peaks.end());float reference=peaks[peaks.size()/2];
+        for(auto [lane,peak]:levels)lane->drumLevel=juce::jlimit(1,200,juce::roundToInt(100*reference/peak));
+        recompilePerformance();savePerformance();emitState();return;
+    }
+    if (cmd == "doubleBuildPattern")
+    {
+        if (!requireFeature (licensing::Feature::patternEngine)) return;
+        auto& performance = const_cast<Performance&> (rack.getPerformance());
+        auto* pattern = performance.findPattern (payload["patternId"].toString());
+        if (!pattern || !perf::doublePattern (*pattern)) { emitError ("Doubling would exceed 64 steps."); return; }
+        recompilePerformance(); savePerformance(); emitState();
+        return;
+    }
+
     if (cmd == "addPattern")
     {
         if (! requireFeature (licensing::Feature::patternEngine))
@@ -6116,12 +6744,30 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
 
         // A pattern with no lane cannot be edited into anything, so it arrives with one
         // aimed at the focused part — the shortest path from "new pattern" to a sound.
-        perf::Lane lane;
-        lane.laneId = juce::Uuid().toDashedString();
-        lane.name = "Notes";
-        lane.targetPartId = performance.focusedMidiPart();
-        lane.resizeSteps();
-        pattern.lanes.add (std::move (lane));
+        if (payload["kind"].toString() == "drums")
+        {
+            pattern.energyEnabled=true;
+            const auto part=performance.focusedMidiPart();
+            auto* processor=rack.getInstrument(part);
+            juce::StringArray names;
+            if(auto* proxy=dynamic_cast<PluginWorkerBoundary*>(processor))names=proxy->drumNames();
+            else if(processor)for(int i=0;i<128;++i)names.add(processor->getNameForMidiNoteNumber(i,10).value_or(juce::String()));
+            for(int i=0;i<names.size();++i)if(names[i].isNotEmpty())
+            {
+                auto lane=perf::drumLane(i,part,10);lane.name=names[i];pattern.lanes.add(std::move(lane));
+            }
+            if(pattern.lanes.isEmpty())for(int pitch:{36,38,42,46,39,45,49,51})
+                pattern.lanes.add(perf::drumLane(pitch,part,10));
+        }
+        else
+        {
+            perf::Lane lane;
+            lane.laneId = juce::Uuid().toDashedString();
+            lane.name = "Notes";
+            lane.targetPartId = performance.focusedMidiPart();
+            lane.resizeSteps();
+            pattern.lanes.add (std::move (lane));
+        }
 
         performance.patterns.add (std::move (pattern));
         recompilePerformance();
@@ -6258,6 +6904,18 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             const auto* fields = payload.getDynamicObject();
             if (fields != nullptr)
             {
+                if(fields->hasProperty("energyDonor")){pattern->energyEnabled=true;pattern->energyDonor=payload["energyDonor"].toString();}
+                if (fields->hasProperty ("kitMode"))
+                {
+                    const juce::StringArray modes {"play","repeat","strength","pitch","mute","erase","liveMute"};
+                    if (modes.contains (payload["kitMode"].toString())) pattern->kitMode = payload["kitMode"].toString();
+                }
+                if (fields->hasProperty ("kitRate")) pattern->kitRate = juce::jlimit(2,12,(int)payload["kitRate"]);
+                if (fields->hasProperty ("kitDrum")) pattern->kitDrum = juce::jlimit (0,127,(int)payload["kitDrum"]);
+                if (fields->hasProperty ("kitFull")) pattern->kitFull = (bool)payload["kitFull"];
+                if(fields->hasProperty("energyLines")){pattern->energyLines=(bool)payload["energyLines"];pattern->energyEnabled=true;}
+                if(fields->hasProperty("fixedKitVelocity"))pattern->fixedKitVelocity=(bool)payload["fixedKitVelocity"];
+                if (fields->hasProperty ("kitVelocity")) pattern->kitVelocity = juce::jlimit (1,127,(int)payload["kitVelocity"]);
                 if (fields->hasProperty ("swing"))
                     pattern->swing = juce::jlimit (0.0f, 0.75f, (float) (double) payload["swing"]);
                 if (fields->hasProperty ("seed"))
@@ -6287,6 +6945,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             perf::Lane lane;
             lane.laneId = juce::Uuid().toDashedString();
             lane.type = perf::laneTypeFromName (payload.getProperty ("type", "note").toString());
+            lane.fxReturn=lane.type==perf::LaneType::parameter;
             lane.name = payload.getProperty ("name", {}).toString().trim();
             if (lane.name.isEmpty())
                 lane.name = juce::String (perf::laneTypeName (lane.type)).substring (0, 1).toUpperCase()
@@ -6295,7 +6954,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (const auto* target = performance.findPart (lane.targetPartId);
                 target != nullptr && target->liveInput && lane.type != perf::LaneType::parameter)
             { emitError ("Choose an instrument for this lane."); return; }
+            if((bool)payload["audioGate"])
+            {
+                lane.type=perf::LaneType::parameter;lane.targetId=lane.targetPartId;lane.parameterId="@stepGate";lane.name="Audio gate";
+            }
             lane.resizeSteps();
+            if(lane.parameterId=="@stepGate")for(auto& step:lane.steps)step.active=true;
             pattern->lanes.add (std::move (lane));
         }
         else
@@ -6359,6 +7023,32 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                     }
                     if (fields->hasProperty ("channel"))      lane->channel = juce::jlimit (1, 16, (int) payload["channel"]);
                     if (fields->hasProperty ("ccNumber"))     lane->ccNumber = juce::jlimit (0, 127, (int) payload["ccNumber"]);
+                    if(fields->hasProperty("fxSharedPart"))lane->fxSharedPart=payload["fxSharedPart"].toString();
+                    if(fields->hasProperty("fxRelative"))lane->fxRelative=(bool)payload["fxRelative"];
+                    if(fields->hasProperty("fxReturn"))lane->fxReturn=(bool)payload["fxReturn"];
+                    if(fields->hasProperty("fxRange"))lane->fxRange=juce::jlimit(0.f,1.f,(float)(double)payload["fxRange"]);
+                    if(fields->hasProperty("lineFollow"))lane->lineFollow=payload["lineFollow"].toString();
+                    if(fields->hasProperty("bendRange"))lane->bendRange=juce::jlimit(1,48,(int)payload["bendRange"]);
+                    if(fields->hasProperty("lineGlide"))lane->lineGlide=payload["lineGlide"].toString();
+                    if(fields->hasProperty("lineRoot"))lane->lineRoot=juce::jlimit(0,127,(int)payload["lineRoot"]);
+                    if(fields->hasProperty("lineAccent"))lane->lineAccent=juce::jlimit(0,127,(int)payload["lineAccent"]);
+                    if(fields->hasProperty("chokeGroup"))lane->chokeGroup=juce::jlimit(0,8,(int)payload["chokeGroup"]);
+                    if(fields->hasProperty("duckPartId")) lane->duckPartId=payload["duckPartId"].toString();
+                    if(fields->hasProperty("duckDepthDb")) lane->duckDepthDb=juce::jlimit(0,30,(int)payload["duckDepthDb"]);
+                    if(fields->hasProperty("drumLevel"))lane->drumLevel=juce::jlimit(0,200,(int)payload["drumLevel"]);
+                    if(fields->hasProperty("duckAttackMs"))lane->duckAttackMs=juce::jlimit(1,200,(int)payload["duckAttackMs"]);
+                    if(fields->hasProperty("duckHoldMs"))lane->duckHoldMs=juce::jlimit(0,500,(int)payload["duckHoldMs"]);
+                    if(fields->hasProperty("lineSource"))lane->lineSource=payload["lineSource"].toString();
+                    if(fields->hasProperty("lineDiatonic"))lane->lineDiatonic=(bool)payload["lineDiatonic"];
+                    if(fields->hasProperty("lineLatch"))lane->lineLatch=(bool)payload["lineLatch"];
+                    if(fields->hasProperty("duckNotes"))lane->duckNotes=(bool)payload["duckNotes"];
+                    if(fields->hasProperty("duckReleaseMs"))lane->duckReleaseMs=juce::jlimit(0,4000,(int)payload["duckReleaseMs"]);
+                    if(fields->hasProperty("duckStrength"))lane->duckStrength=juce::jlimit(0,100,(int)payload["duckStrength"]);
+                    if(auto* levels=payload["duckLevels"].getDynamicObject())
+                        for(auto entry:levels->getProperties())if(rack.getPerformance().findPart(entry.name.toString()))lane->duckLevels[entry.name.toString()]=juce::jlimit(0,30,(int)entry.value);
+                    if(fields->hasProperty("duckPads"))lane->duckPads=(bool)payload["duckPads"];
+                    if(auto* ids=payload["duckExtra"].getArray()){lane->duckExtra.clear();for(auto& id:*ids)if(rack.getPerformance().findPart(id.toString()))lane->duckExtra.addIfNotAlreadyThere(id.toString());}
+                    if(fields->hasProperty("duckReleaseSteps")) lane->duckReleaseSteps=juce::jlimit(1,16,(int)payload["duckReleaseSteps"]);
                     if (fields->hasProperty ("drumNote"))     lane->drumNote = juce::jlimit (0, 127, (int) payload["drumNote"]);
                     if (fields->hasProperty ("stepsPerBeat")) lane->stepsPerBeat = juce::jlimit (1, 16, (int) payload["stepsPerBeat"]);
                     if (fields->hasProperty ("muted"))        lane->muted = (bool) payload["muted"];
@@ -6462,6 +7152,8 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (fields->hasProperty ("microtiming")) step->microtiming = juce::jlimit (-0.5f, 0.5f, (float) (double) payload["microtiming"]);
             if (fields->hasProperty ("probability")) step->probability = juce::jlimit (0, 100, (int) payload["probability"]);
             if (fields->hasProperty ("ratchets"))    step->ratchets = juce::jlimit (1, 8, (int) payload["ratchets"]);
+            if(fields->hasProperty("accent"))step->accent=(bool)payload["accent"];
+            if(fields->hasProperty("slide"))step->slide=(bool)payload["slide"];
             if (fields->hasProperty ("tie"))         step->tie = (bool) payload["tie"];
             if (fields->hasProperty ("every"))       step->conditionEvery = juce::jlimit (1, 16, (int) payload["every"]);
             if (fields->hasProperty ("offset"))      step->conditionOffset = juce::jlimit (0, 15, (int) payload["offset"]);
@@ -7480,6 +8172,13 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         else if (const auto* fields = payload.getDynamicObject())
         {
             auto& item = arrangement.items.getReference (index);
+            if(fields->hasProperty("useEnergy"))item.useEnergy=(bool)payload["useEnergy"];
+            if(fields->hasProperty("startEnergy"))item.startEnergy=juce::jlimit(-100,100,(int)payload["startEnergy"]);
+            if(fields->hasProperty("endEnergy"))item.endEnergy=juce::jlimit(-100,100,(int)payload["endEnergy"]);
+            if(fields->hasProperty("riseBars"))item.riseBars=juce::jlimit(0,8,(int)payload["riseBars"]);
+            if(item.useEnergy)
+                if(auto* scene=performance.findScene(item.sceneId))for(auto& id:scene->clipIds)
+                    if(auto* clip=performance.findClip(id))if(auto* p=performance.findPattern(clip->patternId))p->energyEnabled=true;
             if (fields->hasProperty ("name"))
                 item.name = payload["name"].toString().trim();
             if (fields->hasProperty ("sceneId"))
@@ -10090,6 +10789,9 @@ void InstrumentHostService::restoreSessionImpl (bool includePerformance)
                                   ? performanceBaselineText : performanceSource.loadFileAsString();
         Performance restored;
         const auto document = juce::JSON::parse (sourceText);
+        recoveryUsesCachedPlugInState = (bool) document.getProperty ("recoveryUsesCachedPlugInState", false);
+        if (recoveryUsesCachedPlugInState)
+            emitError ("The recovered startup rack includes last-known plug-in settings.");
         if (Performance::fromVar (document, restored))
         {
             if (options.confirmRackChangesOnClose)
@@ -10265,6 +10967,8 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
     queuedCommands.clear();
     sequenceRamps.clear();
     sceneSequencePaths.clear();
+    if(auto* oldInput=rack.inputTools(beatbox.input))oldInput->beatbox.listening=false;
+    beatbox={};buildRecordPads=false;kitProbe={};sampleAuditions.clear();liveKitMutes.clear();heldBuildPads.clear();kitGrooveHistory.clear();drumReleases.clear();stepFxBases.clear();
     pendingScenes.clear();
     sceneMorph = {};
     pendingArrangementLaunches.clear();
@@ -10419,6 +11123,12 @@ void InstrumentHostService::requestInstrument (const juce::String& partId, const
 
         if (const auto* part = rack.getPerformance().findPart (partId); part != nullptr && part->liveInput)
             refusal = "Add effects to the live input, or load the instrument into an instrument part.";
+        else if (ceId == OneShotSampler::classId)
+        {
+            if(!rack.partHasInstrument(partId) && loadedPartCount()>=entitlements().maxLoadedParts)
+                refusal="The rack has reached its loaded instrument limit.";
+            else info={ceId,{},"Sample pads","HoSTage"};
+        }
         else if (record == nullptr || module == nullptr)
         {
             refusal = "Instrument not in the catalogue: " + ceId;
@@ -10483,6 +11193,8 @@ void InstrumentHostService::requestInstrument (const juce::String& partId, const
     }
 
     auto preloaded = takePreloadedProcessor (partId, ceId, false);
+    if(ceId==OneShotSampler::classId)
+        preloaded=std::make_unique<OneShotSampler>(options.dataDirectory.getChildFile("Backing files"));
     if (preloaded == nullptr && options.instantiate == nullptr)
     {
         if (completion != nullptr)
@@ -17397,6 +18109,148 @@ bool InstrumentHostService::ingestProcessorPrograms (juce::AudioProcessor& proce
     return true;
 }
 
+void InstrumentHostService::tickBeatbox()
+{
+    if(beatbox.mode!="train" && beatbox.mode!="record")return;
+    auto* tools=rack.inputTools(beatbox.input);
+    if(!tools){beatbox.mode={};return;}
+    auto& transport=rack.getEngine().getTransport();
+    if(beatbox.mode=="record" && !transport.isPlaying()){tools->beatbox.listening=false;beatbox.mode={};beatbox.hits.clear();emitState();return;}
+    const auto now=juce::Time::getMillisecondCounterHiRes();
+    double latencyMs=0;
+    if(auto* d=deviceManager.getCurrentAudioDevice())
+        latencyMs=1000.0*(d->getInputLatencyInSamples()+d->getOutputLatencyInSamples())/juce::jmax(1.0,d->getCurrentSampleRate());
+    if(auto measured=measuredRoundTrips.find(audioTimingKey());measured!=measuredRoundTrips.end())
+        latencyMs=measured->second;
+    BeatboxCapture::Hit hit;bool changed=false;
+    while(tools->beatbox.pop(hit))
+    {
+        if(beatbox.mode=="train")
+        {
+            auto& examples=beatbox.classes[beatbox.lane];examples.push_back(hit.shape);changed=true;
+            if(examples.size()==4)
+            {
+                tools->beatbox.listening=false;beatbox.mode={};
+                const auto* mic=rack.getPerformance().findPart(beatbox.input);
+                const auto* pattern=rack.getPerformance().findPattern(beatbox.pattern);
+                const auto* lane=pattern?pattern->findLane(beatbox.lane):nullptr;
+                if(mic && lane)
+                {
+                    const auto endpoint=inputInterfaceKey()+"|"+mic->inputConnection+"|"+juce::String(mic->audioReturnChannel);
+                    const auto folder=options.dataDirectory.getChildFile("Beatbox");
+                    const auto path=folder.getChildFile(juce::String::toHexString(endpoint.hashCode64())+".json");
+                    auto table=juce::JSON::parse(path);if(!table.isObject())table=juce::var(new juce::DynamicObject());
+                    juce::Array<juce::var> rows;
+                    for(const auto& shape:examples){juce::Array<juce::var> values;for(float v:shape)values.add(v);rows.add(values);}
+                    table.getDynamicObject()->setProperty(juce::String(lane->drumNote),rows);
+                    if(folder.createDirectory().failed() || !writeTextAtomically(path,juce::JSON::toString(table)))emitError("Microphone training is available for this session, but could not be saved.");
+                }
+                break;
+            }
+            continue;
+        }
+        const double beat=transport.getPositionPpq()-(now-hit.atMs+latencyMs)*transport.getTempo()/60000.0;
+        if(beat<beatbox.start){beatbox.leak=std::max(beatbox.leak,(double)hit.peak);continue;}
+        if(beat>=beatbox.end || hit.peak<beatbox.leak*1.15 || beatbox.hits.size()>=512)continue;
+        double best=1e9,second=1e9;juce::String lane;
+        for(const auto& cls:beatbox.classes) if(cls.second.size()==4)
+        {
+            double distance=0;
+            for(size_t j=0;j<4;++j)
+            {
+                double mean=0;for(auto& example:cls.second)mean+=example[j]*.25;
+                const auto delta=mean-hit.shape[j];distance+=delta*delta;
+            }
+            if(distance<best){second=best;best=distance;lane=cls.first;}
+            else second=std::min(second,distance);
+        }
+        juce::var row(new juce::DynamicObject());auto& fields=*row.getDynamicObject();
+        fields.setProperty("laneId",lane);fields.setProperty("beat",beat-beatbox.start);
+        fields.setProperty("unsure",best>.5 || best>.8*second);
+        fields.setProperty("velocity",juce::jlimit(1,127,juce::roundToInt(127*std::sqrt(hit.peak))));
+        beatbox.hits.add(row);changed=true;
+    }
+    if(beatbox.mode=="record" && transport.getPositionPpq()>beatbox.end+.5)
+    {beatbox.mode="review";tools->beatbox.listening=false;changed=true;}
+    if(changed)emitState();
+}
+
+void InstrumentHostService::releaseBuildPad (const juce::String& key)
+{
+    auto node = heldBuildPads.extract(key);
+    if(node.empty())return;
+    rack.getEngine().stopRepeat(node.mapped().repeatSlot);
+    if(node.mapped().erased.empty())return;
+    const auto& held=node.mapped();
+    juce::var command(new juce::DynamicObject());
+    auto& fields=*command.getDynamicObject();
+    fields.setProperty("cmd","kitEraseSteps");
+    fields.setProperty("patternId",held.pattern);
+    fields.setProperty("laneId",held.lane);
+    juce::Array<juce::var> indices;
+    for (auto index:held.erased) indices.add(index);
+    fields.setProperty("indices",indices);
+    handleCommand(command);
+}
+
+void InstrumentHostService::tickBuildPads()
+{
+    if(kitProbe.deadline && juce::Time::getMillisecondCounterHiRes()>=kitProbe.deadline)
+    {
+        const auto probe=kitProbe;kitProbe={};
+        auto peaks=rack.readKitOutputs(probe.part);
+        std::sort(peaks.begin(),peaks.end(),[](auto a,auto b){return a.second>b.second;});
+        auto& rig=rack.getPerformance();const auto* part=rig.findPart(probe.part);
+        const auto* pattern=rig.findPattern(probe.pattern);const auto* lane=pattern?pattern->findLane(probe.lane):nullptr;
+        kitProbeResult="No isolated extra output detected.";
+        if(part && lane && !peaks.empty() && peaks[0].second>.001f && (peaks.size()==1 || peaks[0].second>peaks[1].second*2))
+            for(const auto& out:part->extraOuts)if(out.pairIndex==peaks[0].first)
+            {
+                juce::var fields(new juce::DynamicObject());fields.getDynamicObject()->setProperty("label",lane->name);
+                rack.setExtraOut(part->partId,out.pairIndex,out.gain,fields);
+                kitProbeResult=lane->name+" on "+juce::String(out.pairIndex*2+1)+"/"+juce::String(out.pairIndex*2+2);savePerformance();break;
+            }
+        emitState();
+    }
+    auto& engine = rack.getEngine();
+    const auto& rig = rack.getPerformance();
+    for (auto it=heldBuildPads.begin();it!=heldBuildPads.end();)
+    {
+        auto& held=(it++)->second;
+        const auto* pattern=rig.findPattern(held.pattern);
+        const auto* lane=pattern ? pattern->findLane(held.lane) : nullptr;
+        if (!lane || pattern->kitMode!=held.mode) continue;
+        if (held.mode=="erase")
+        {
+            const auto* song=engine.getSong();
+            int clip=song ? song->indexOfClip(held.clip) : -1;
+            if (clip<0 || !engine.isClipActive(clip)) continue;
+            int step=(int)std::floor(engine.clipPhase(clip)*pattern->lengthPpq()*lane->stepsPerBeat) % lane->stepCount;
+            int index=held.lastStep<0 ? step : held.lastStep;
+            for(int n=0;n<lane->stepCount;++n)
+            {
+                if(lane->steps[index].active) held.erased.insert(index);
+                if(index==step) break;
+                index=(index+1)%lane->stepCount;
+            }
+            if(const auto* compiled=engine.getSong())
+            {
+                const int p=compiled->indexOfPattern(pattern->patternId);
+                const auto l=(size_t)(lane-pattern->lanes.begin());
+                if(p>=0 && l<compiled->patterns[(size_t)p].lanes.size())
+                    if(const auto& mask=compiled->patterns[(size_t)p].lanes[l].erased)
+                    {
+                        uint64_t removed=0;for(int at:held.erased)removed|=1ULL<<at;
+                        mask->fetch_or(removed,std::memory_order_relaxed);
+                    }
+            }
+            held.lastStep=step;
+            continue;
+        }
+
+    }
+}
+
 void InstrumentHostService::stopPresetAudition()
 {
     if (! presetAuditionHeldNotes.empty() && presetAuditionPartId.isNotEmpty())
@@ -19650,8 +20504,152 @@ bool InstrumentHostService::bindingResolves (const ControlBinding& binding) cons
         && it->second.inventory.find (binding.parameterId) != nullptr;
 }
 
+void InstrumentHostService::releaseSampleAudition(int pad)
+{
+    if(auto held=sampleAuditions.extract(pad);!held.empty())
+    {
+        juce::MidiBuffer midi;midi.addEvent(juce::MidiMessage::noteOff(1,held.mapped().second),0);
+        rack.sendPartMidi(held.mapped().first,midi);
+    }
+}
+
+juce::StringArray InstrumentHostService::buildToolPage(const juce::String& kind,int encoder,int delta,int pad)
+{
+    const auto& rig=rack.getPerformance();
+    juce::var command(new juce::DynamicObject());auto& edit=*command.getDynamicObject();
+    juce::StringArray labels;
+    auto field=[&](const char* key,juce::var value){edit.setProperty(key,value);};
+    auto label=[&](juce::String name,juce::String value){labels.add(name+"|"+value);};
+    if(kind=="samples" || kind=="keys")
+    {
+        auto* source=dynamic_cast<OneShotSampler*>(rack.getInstrument(buildSamplePart));
+        if(!source)return {"Instrument|Choose sample part"};
+        if(encoder==0)toolSample=juce::jlimit(0,63,toolSample+delta);
+        if(pad>=0)toolSample=(toolSample/8)*8+pad;
+        const auto row=source->padSettings(toolSample,true);
+        if(pad>=0)
+        {
+            releaseSampleAudition(pad);
+            const int note=(int)row["root"];juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::noteOn(1,note,(juce::uint8)100),0);
+            if(rack.sendPartMidi(buildSamplePart,midi))sampleAuditions[pad]={buildSamplePart,note};
+        }
+        label("Pad "+juce::String(toolSample+1),row["name"].toString());
+        const bool keys=kind=="keys";
+        const juce::StringArray fields=keys?juce::StringArray{"root","low","high","transpose","held","choke","level"}:juce::StringArray{"start","end","fadeIn","fadeOut","level","transpose","dynamics"};
+        for(int i=0;i<fields.size();++i)
+        {
+            const auto key=fields[i];const auto value=row[juce::Identifier(key)];
+            label(key,value.toString());
+            if(encoder!=i+1)continue;
+            const double step=key=="start"||key=="end"?.005:key=="level"||key=="dynamics"?.01:1.0;
+            edit.setProperty(juce::Identifier(key),key=="held"?juce::var(delta>0):juce::var((double)value+delta*step));
+            field("cmd","configureSamplePad");field("partId",buildSamplePart);field("pad",toolSample);
+        }
+    }
+    else
+    {
+        const auto* pattern=rig.findPattern(buildPatternId);
+        if(!pattern)return {"Pattern|Choose in Build"};
+        juce::Array<const perf::Lane*> lanes;
+        const auto type=kind=="steps"?perf::LaneType::parameter:perf::LaneType::drum;
+        for(const auto& lane:pattern->lanes)if(lane.type==type)lanes.add(&lane);
+        if(lanes.isEmpty())return {kind=="steps"?"Steps|Add parameter lane":"Kit|Add drum lanes"};
+        toolLane=juce::jlimit(0,lanes.size()-1,toolLane+(encoder==0?delta:0));
+        const auto& lane=*lanes[toolLane];
+        field("patternId",pattern->patternId);field("laneId",lane.laneId);
+        label("Lane",lane.name);
+        if(kind=="beatbox")
+        {
+            juce::Array<decltype(rig.findPart(juce::String()))> microphones;
+            for(const auto& part:rig.parts)if(part.liveInput)microphones.add(&part);
+            if(microphones.isEmpty())return {"Microphone|Add live input"};
+            toolMic=juce::jlimit(0,microphones.size()-1,toolMic+(encoder==1?delta:0));
+            const auto* mic=microphones[toolMic];
+            field("input",mic->partId);
+            label("Microphone",mic->pluginName);label("Take",beatbox.mode);
+            label("Pad 1","Teach");label("Pad 2","Record");label("Pad 3","Keep");label("Pad 4","Cancel");
+            if(pad>=0 && pad<4)field("cmd",juce::StringArray{"beatboxTrain","beatboxRecord","keepBeatboxTake","beatboxCancel"}[pad]);
+            field("bars",juce::jlimit(1,4,toolBars));
+        }
+        else if(kind=="groove")
+        {
+            if(encoder==1)toolBars=delta>0?juce::jmin(16,toolBars*2):juce::jmax(4,toolBars/2);
+            label("Bars",juce::String(toolBars));label("Pad 8","Keep groove");label("Status",grooveReport);
+            if(pad==7){field("cmd","takeKitGroove");field("bars",toolBars);}
+            else if(pad>=0){field("cmd","kitPad");field("pad",pad);}
+        }
+        else if(kind=="energy")
+        {
+            label("Energy",juce::String(pattern->energy));label("Lines",pattern->energyLines?"Thin":"Written");
+            label("Pad 8","Keep pattern");
+            if(encoder==1){field("cmd","setPatternEnergy");field("energy",pattern->energy+delta);}
+            if(encoder==2){field("cmd","setPatternOptions");field("energyLines",delta>0);}
+            if(encoder==4)buildEnergyLinked=delta>0;
+            label("Linked",buildEnergyLinked?"Playing patterns":"This pattern");
+            if(pad==7)field("cmd","keepPatternEnergy");
+        }
+        else if(kind=="duck")
+        {
+            const auto* target=rig.findPart(lane.duckPartId);
+            label("Target",target?target->pluginName:"Off");
+            if(encoder==1)
+            {
+                int index=-1;
+                for(int i=0;i<rig.parts.size();++i)if(rig.parts[i].partId==lane.duckPartId)index=i;
+                index=juce::jlimit(-1,rig.parts.size()-1,index+delta);
+                field("cmd","setLaneOptions");field("duckPartId",index<0?juce::String():rig.parts[index].partId);
+            }
+            const juce::StringArray keys{"duckDepthDb","duckAttackMs","duckHoldMs","duckReleaseSteps"};
+            const juce::StringArray titles{"Depth dB","Attack ms","Hold ms","Release 16ths"};
+            const int vals[]{lane.duckDepthDb,lane.duckAttackMs,lane.duckHoldMs,lane.duckReleaseSteps};
+            for(int i=0;i<4;++i)
+            {
+                label(titles[i],juce::String(vals[i]));
+                if(encoder==i+2){field("cmd","setLaneOptions");edit.setProperty(juce::Identifier(keys[i]),vals[i]+delta);}
+            }
+        }
+        else if(kind=="steps")
+        {
+            toolStep=juce::jlimit(0,lane.stepCount-1,toolStep+(encoder==1?delta:0));
+            if(pad>=0)toolStep=juce::jmin(lane.stepCount-1,(toolStep/8)*8+pad);
+            const auto& step=lane.steps.getReference(toolStep);
+            label("Step",juce::String(toolStep+1));label("Value",juce::String(step.value,2));
+            label("Shape",lane.glide?"Glide":"Jump");label("Range",juce::String(lane.fxRange,2));
+            if(pad>=0){field("cmd","toggleStep");field("index",toolStep);}
+            if(encoder==2){field("cmd","setStep");field("index",toolStep);field("value",juce::jlimit(0.,1.,step.value+delta*.01));}
+            if(encoder==3){field("cmd","setLaneOptions");field("glide",delta>0);}
+            if(encoder==4){field("cmd","setLaneOptions");field("fxRange",lane.fxRange+delta*.01);}
+        }
+    }
+    if(kind=="samples" && !command.hasProperty("cmd"))
+        if(auto* source=dynamic_cast<OneShotSampler*>(rack.getInstrument(buildSamplePart)))
+        {
+            const auto row=source->padSettings(toolSample,true);juce::String trace;
+            if(auto* peaks=row["peaks"].getArray();peaks && !peaks->isEmpty())
+                for(int i=0;i<32;++i)
+                {
+                    const float level=(float)(*peaks)[i*peaks->size()/32];
+                    trace+=juce::String::charToString((juce::juce_wchar)('A'+juce::jlimit(0,25,juce::roundToInt(level*25))));
+                }
+            labels.add(trace);
+        }
+    if(command.hasProperty("cmd"))handleCommand(command);
+    return labels;
+}
+
+void InstrumentHostService::buildPressure(int pad,int pressure)
+{
+    auto it=heldBuildPads.find("ctrl-kit-"+juce::String(pad));
+    if(it==heldBuildPads.end() || it->second.repeatSlot<0)return;
+    auto* pattern=rack.getPerformance().findPattern(it->second.pattern);
+    if(pattern && !pattern->kitFull)rack.getEngine().setRepeatPressure(it->second.repeatSlot,pressure);
+    if(!padPressureSeen){padPressureSeen=true;emitState();}
+}
+
 void InstrumentHostService::recompilePerformance()
 {
+    releaseStepFx(-1);
     const auto& performance = rack.getPerformance();
 
     perf::CompileContext context;
@@ -19672,8 +20670,39 @@ void InstrumentHostService::recompilePerformance()
         return targetClassCeId (targetId) == expectedCeId;
     };
 
-    rack.getEngine().setSong (perf::compileSong (performance.patterns, performance.clips, context),
-                              ++songGeneration);
+    auto song=perf::compileSong(performance.patterns,performance.clips,context);
+    for(auto& compiled:song->patterns)if(auto* source=performance.findPattern(compiled.patternId))
+        for(int i=0;i<source->lanes.size();++i)
+        {
+            const auto& row=source->lanes.getReference(i);auto& lane=compiled.lanes[(size_t)i];
+            if(lane.follow || lane.duckNotes)if(auto* part=performance.findPart(row.lineSource.isEmpty()?row.targetPartId:row.lineSource))
+            {lane.scaleRoot=part->keyRoot;lane.minorScale=part->keyScale.containsIgnoreCase("minor");lane.sourceLow=part->midi.keyLow;lane.sourceHigh=part->midi.keyHigh;lane.sourceChannel=part->midi.channel;}
+        }
+    const auto measured=measuredRoundTrips.find(audioTimingKey());
+    if(measured!=measuredRoundTrips.end())
+        for(auto& pattern:song->patterns)for(auto& lane:pattern.lanes)
+            if(lane.type==perf::LaneType::drum && juce::isPositiveAndBelow(lane.partIndex,performance.parts.size()) && performance.parts.getReference(lane.partIndex).hardware)
+                lane.advanceMs=measured->second;
+    std::map<std::pair<juce::String,juce::String>,std::shared_ptr<std::atomic<float>>> bases;
+    for(auto& target:song->parameterTargets)
+        if(auto* proxy=dynamic_cast<PluginWorkerBoundary*>(targetProcessor(target.targetId)))
+            if(auto* parameter=resolveParameter(target.targetId,target.parameterId))
+            {
+                target.timed=proxy->automationBlock();target.parameter=parameter->getParameterIndex();target.base=parameter->getValue();
+                if(target.restore || target.relative)
+                {
+                    auto& base=bases[{target.targetId,target.parameterId}];if(!base)base=std::make_shared<std::atomic<float>>(-1.f);
+                    target.playBase=base;target.mirror=proxy->parameterMirror(target.parameter);
+                }
+            }
+    for(const auto& [id,laneId]:liveKitMutes)
+        if(const auto* pattern=performance.findPattern(id))
+            if(const auto* lane=pattern->findLane(laneId))
+            {
+                int index=song->indexOfPattern(id);
+                if(index>=0)if(auto mute=song->patterns[(size_t)index].lanes[(size_t)(lane-pattern->lanes.begin())].liveMuted)mute->store(true);
+            }
+    rack.getEngine().setSong(std::move(song),++songGeneration);
 }
 
 namespace
@@ -21689,8 +22718,19 @@ bool InstrumentHostService::startArrangementPlayback (int index)
     return true;
 }
 
+void InstrumentHostService::endSectionEnergy()
+{
+    if(energySection.isEmpty())return;
+    if(const auto* song=rack.getEngine().getSong())
+        for(const auto& pattern:song->patterns)
+            if(pattern.energy)if(const auto* model=rack.getPerformance().findPattern(pattern.patternId))
+                pattern.energy->store(model->energy);
+    energySection={};manualSectionEnergy.clear();
+}
+
 void InstrumentHostService::stopArrangementPlayback (bool stopClips)
 {
+    endSectionEnergy();
     rehearsalLoopId.clear();
     if (stopClips)
         rack.getEngine().stopAllClips (perf::Quantize::immediate);
@@ -21746,6 +22786,20 @@ void InstrumentHostService::tickArrangement()
     }
 
     const auto& current = arrangement.items.getReference (arrangementCurrentIndex);
+    if(energySection!=current.itemId || !current.useEnergy)endSectionEnergy();
+    if(current.useEnergy)
+    {
+        energySection=current.itemId;
+        const auto& rig=rack.getPerformance();const auto* compiled=rack.getEngine().getSong();
+        const auto fraction=current.riseBars?juce::jlimit(0.,1.,(position-arrangementItemStartPpq)/(current.riseBars*transport.barLengthPpq())):1.;
+        if(auto* scene=rig.findScene(current.sceneId);scene && compiled)
+            for(const auto& id:scene->clipIds)if(auto* clip=rig.findClip(id))
+            {
+                auto p=compiled->indexOfPattern(clip->patternId);
+                if(p>=0 && !manualSectionEnergy.count(clip->patternId))
+                    if(auto& gain=compiled->patterns[(size_t)p].energy)gain->store(juce::roundToInt(current.startEnergy+(current.endEnergy-current.startEnergy)*fraction));
+            }
+    }
     const auto endPpq = arrangementItemStartPpq
                         + (double) current.bars * transport.barLengthPpq();
     // At 300 BPM the 30 Hz controlling-thread pump advances about 0.17 PPQ per tick. Half a
@@ -21968,12 +23022,28 @@ bool InstrumentHostService::setClipFillState (const juce::String& clipId, bool a
     return true;
 }
 
+void InstrumentHostService::releaseStepFx(int clip)
+{
+    for(auto it=stepFxBases.begin();it!=stepFxBases.end();)
+    {
+        auto& base=it->second;
+        if(clip>=0){base.clips.erase(clip);if(!base.clips.empty()){++it;continue;}}
+        if(base.restore && targetClassCeId(it->first.first)==base.ceId)
+            applyAutomationValue(it->first.first,it->first.second,base.value);
+        if(const auto* song=rack.getEngine().getSong())
+            for(const auto& target:song->parameterTargets)
+                if(target.playBase && target.targetId==it->first.first && target.parameterId==it->first.second)target.playBase->store(-1.f);
+        it=stepFxBases.erase(it);
+    }
+}
+
 void InstrumentHostService::drainEngineEvents()
 {
     auto& engine = rack.getEngine();
     const auto* song = engine.getSong();
     const auto generation = engine.getGeneration();
 
+    if(!engine.getTransport().isPlaying())releaseStepFx(-1);
     bool stateChanged = false;
     bool modulationChanged = false;
     perf::PerformanceEngine::OutEvent event;
@@ -21992,7 +23062,24 @@ void InstrumentHostService::drainEngineEvents()
                     && juce::isPositiveAndBelow (event.index, (int) song->parameterTargets.size()))
                 {
                     const auto& target = song->parameterTargets[(size_t) event.index];
-                    applyAutomationValue (target.targetId, target.parameterId, event.value);
+                    float value=event.value;
+                    if(target.relative || target.restore)
+                    {
+                        const auto key=std::make_pair(target.targetId,target.parameterId);
+                        auto it=stepFxBases.find(key);
+                        if(it==stepFxBases.end())
+                        {
+                            float base;
+                            if(target.timed)base=target.playBase && target.playBase->load()>=0?target.playBase->load():target.base;
+                            else if(isVirtualParameterId(target.parameterId))base=virtualParameterValue(target.targetId,target.parameterId);
+                            else if(auto* p=resolveParameter(target.targetId,target.parameterId))base=p->getValue();
+                            else break;
+                            it=stepFxBases.emplace(key,StepFxBase{base,target.restore,{},targetClassCeId(target.targetId)}).first;
+                        }
+                        it->second.clips.insert(event.data1);
+                        if(target.relative)value=juce::jlimit(0.f,1.f,it->second.value+(2*value-1)*target.range);
+                    }
+                    if(!target.timed)applyAutomationValue (target.targetId, target.parameterId, value);
                 }
                 break;
 
@@ -22033,6 +23120,7 @@ void InstrumentHostService::drainEngineEvents()
             case perf::PerformanceEngine::OutEvent::Type::clipStarted:
             case perf::PerformanceEngine::OutEvent::Type::clipStopped:
             {
+                if(event.type==perf::PerformanceEngine::OutEvent::Type::clipStopped)releaseStepFx(event.index);
                 // Approved script events, on the controlling thread, from what the engine
                 // reported — never from inside the scheduler (§18.8.11).
                 const auto& clips = rack.getPerformance().clips;
@@ -23320,6 +24408,17 @@ void InstrumentHostService::drainParameterEvents()
     drainEngineEvents();
     tickSceneMorph();
     tickArrangement();
+    tickBeatbox();
+    tickBuildPads();
+    const auto drumNow = juce::Time::getMillisecondCounterHiRes();
+    for (auto it = drumReleases.begin(); it != drumReleases.end();)
+    {
+        if (it->due > drumNow) { ++it; continue; }
+        juce::MidiBuffer midi;
+        midi.addEvent (juce::MidiMessage::noteOff (it->channel,it->note),0);
+        rack.sendPartMidi (it->part,midi);
+        it = drumReleases.erase (it);
+    }
     tickPresetAudition();
     // Generators run on this controlling-thread pump (30 Hz in both wrappers), where VST
     // parameter gestures and direct MIDI ports are safe to touch; musical phase still comes
@@ -24091,6 +25190,16 @@ juce::var InstrumentHostService::buildStatePayload()
         obj->setProperty ("effects", effectsProjection (part.effects));
         obj->setProperty ("partId",        part.partId);
         obj->setProperty ("pluginCeId",    part.pluginCeId);
+        if(part.pluginCeId==OneShotSampler::classId)
+            if(auto* sampler=dynamic_cast<OneShotSampler*>(rack.getInstrument(part.partId)))
+                {
+                obj->setProperty("samplePads",sampler->settings());
+                juce::StringArray kits;
+                for(const auto& file:options.dataDirectory.getChildFile("Sample kits").findChildFiles(juce::File::findFiles,false,"*.json"))
+                    kits.add(file.getFileNameWithoutExtension());
+                kits.sort(true);
+                obj->setProperty("sampleKits",juce::var(kits));
+            }
         obj->setProperty ("pluginName",    part.pluginName);
         obj->setProperty ("pluginVendor",  part.pluginVendor);
         loadParameterFavourites();
@@ -24161,6 +25270,8 @@ juce::var InstrumentHostService::buildStatePayload()
             auto* o = new juce::DynamicObject();
             o->setProperty ("pairIndex", extra.pairIndex);
             o->setProperty ("gain",      extra.gain);
+            o->setProperty("pan",extra.pan);o->setProperty("sendLevel",extra.sendLevel);
+            o->setProperty("sendReturn",extra.sendReturn);o->setProperty("label",extra.label);
             extraOuts.add (juce::var (o));
         }
         obj->setProperty ("extraOuts", extraOuts);
@@ -25968,10 +27079,10 @@ void InstrumentHostService::buildHostProduct (const juce::var& payload)
     // whose songs would arrive pointing at a library the product does not have. Stage notes
     // stay out unless the Host Project asks for them, as they always have.
     request.show = options.dataDirectory.getChildFile ("product-show" + show::extension());
-    if (! writeShow (request.show, request.project.name, (bool) hostProject.getProperty ("includeStageNotes", false)))
+    if (const auto result = writeShow (request.show, request.project.name,
+                                      (bool) hostProject.getProperty ("includeStageNotes", false)); result.failed())
     {
-        emitError ("Could not write the show to build into the product, at "
-                   + request.show.getFullPathName() + ".");
+        emitError ("Could not prepare the product show: " + result.getErrorMessage());
         return;
     }
 
@@ -26287,10 +27398,18 @@ juce::File InstrumentHostService::showFile (const juce::String& fileName, bool b
                                                                        : folder.getChildFile (fileName);
 }
 
-juce::var InstrumentHostService::buildShow (const juce::String& name, bool includeStageNotes)
+juce::var InstrumentHostService::buildShow (const juce::String& name, bool includeStageNotes,
+                                           juce::String* captureError)
 {
+    if (captureError != nullptr && historyPendingLoads > 0)
+    {
+        *captureError = "Wait for the rack's plug-ins to finish loading.";
+        return {};
+    }
+    auto performance = rack.captureState (captureError);
+    if (captureError != nullptr && captureError->isNotEmpty())
+        return {};
     ensureLibrary();
-    auto performance = rack.captureState();
     if (! includeStageNotes)
         show::stripStageNotes (performance);
 
@@ -26366,11 +27485,18 @@ juce::var InstrumentHostService::buildShow (const juce::String& name, bool inclu
     return juce::var (root);
 }
 
-bool InstrumentHostService::writeShow (const juce::File& file, const juce::String& name,
-                                       bool includeStageNotes)
+juce::Result InstrumentHostService::writeShow (const juce::File& file, const juce::String& name,
+                                               bool includeStageNotes)
 {
-    file.getParentDirectory().createDirectory();
-    return writeTextAtomically (file, juce::JSON::toString (buildShow (name, includeStageNotes), true));
+    juce::String error;
+    const auto document = buildShow (name, includeStageNotes, &error);
+    if (error.isNotEmpty())
+        return juce::Result::fail (error);
+    if (auto result = file.getParentDirectory().createDirectory(); result.failed())
+        return result;
+    if (! writeTextAtomically (file, juce::JSON::toString (document, true)))
+        return juce::Result::fail ("Could not write " + file.getFullPathName() + ".");
+    return juce::Result::ok();
 }
 
 bool InstrumentHostService::saveCurrentShowAs (const juce::String& name, const juce::String& fileName)
@@ -26378,9 +27504,9 @@ bool InstrumentHostService::saveCurrentShowAs (const juce::String& name, const j
     // Always into this program's own folder: a built-in show is part of the program and is
     // never written, so saving one keeps a copy here that takes its place in the list.
     const auto file = userShowsDirectory().getChildFile (fileName);
-    if (! writeShow (file, name, true))
+    if (const auto result = writeShow (file, name, true); result.failed())
     {
-        emitError ("Could not save the show to " + file.getFullPathName() + ".");
+        emitError ("Show was not saved: " + result.getErrorMessage());
         return false;
     }
     currentShowName = name;
@@ -26756,7 +27882,9 @@ void InstrumentHostService::handleGigCommand (const juce::String& cmd,const juce
         if (label.isEmpty()) { emitError("Give this gig a name."); return; }
         auto file=gigDirectory().getChildFile(juce::String(juce::Time::currentTimeMillis())+"_"
             +juce::Uuid().toString()+"_"+label+show::extension());
-        const auto document=buildShow(currentShowName,true);
+        juce::String captureError;
+        const auto document = buildShow (currentShowName, true, &captureError);
+        if (captureError.isNotEmpty()) { emitError ("Gig was not saved: " + captureError); return; }
         juce::Array<juce::File> assets;
         auto media=collectBackingFiles(document,assets);
         if (media.failed()) { emitError(media.getErrorMessage()); return; }
@@ -26914,7 +28042,10 @@ void InstrumentHostService::handleShowCommand (const juce::String& cmd, const ju
             }
             if (! chosen.hasFileExtension (show::extension()))
                 chosen = chosen.withFileExtension (show::extension());
-            const auto document = buildShow (name.isNotEmpty() ? name : chosen.getFileNameWithoutExtension(), true);
+            juce::String captureError;
+            const auto document = buildShow (name.isNotEmpty() ? name : chosen.getFileNameWithoutExtension(),
+                                             true, &captureError);
+            if (captureError.isNotEmpty()) { emitError ("Show was not exported: " + captureError); return; }
             juce::Array<juce::File> files;
             const auto media = collectBackingFiles (document, files);
             if (media.failed()) { emitError (media.getErrorMessage()); return; }
@@ -27467,6 +28598,7 @@ juce::var InstrumentHostService::performancePayload() const
                 s->setProperty ("microtiming", step.microtiming);
                 s->setProperty ("probability", step.probability);
                 s->setProperty ("ratchets",    step.ratchets);
+                s->setProperty("accent",step.accent);s->setProperty("slide",step.slide);
                 s->setProperty ("tie",         step.tie);
                 if (! step.chordNotes.isEmpty())
                 {
@@ -27502,10 +28634,24 @@ juce::var InstrumentHostService::performancePayload() const
             l->setProperty ("resolved",     resolved);
             l->setProperty ("channel",      lane.channel);
             l->setProperty ("ccNumber",     lane.ccNumber);
+            l->setProperty("lineFollow",lane.lineFollow);l->setProperty("lineRoot",lane.lineRoot);l->setProperty("lineAccent",lane.lineAccent);l->setProperty("lineGlide",lane.lineGlide);l->setProperty("bendRange",lane.bendRange);
+            l->setProperty("drumLevel",lane.drumLevel);
+            l->setProperty("duckAttackMs",lane.duckAttackMs);
+            l->setProperty("duckHoldMs",lane.duckHoldMs);
+            l->setProperty("lineSource",lane.lineSource);l->setProperty("lineDiatonic",lane.lineDiatonic);l->setProperty("lineLatch",lane.lineLatch);l->setProperty("duckPads",lane.duckPads);
+            l->setProperty("duckNotes",lane.duckNotes);l->setProperty("duckStrength",lane.duckStrength);l->setProperty("duckReleaseMs",lane.duckReleaseMs);
+            juce::var depths(new juce::DynamicObject());for(auto& [id,db]:lane.duckLevels)depths.getDynamicObject()->setProperty(juce::Identifier(id),db);
+            l->setProperty("duckLevels",depths);
+            l->setProperty("duckExtra",juce::var(lane.duckExtra));
+            l->setProperty("liveMuted",buildLaneMuted(pattern.patternId,lane.laneId));
+            l->setProperty("chokeGroup",lane.chokeGroup);
+            l->setProperty("duckPartId",lane.duckPartId); l->setProperty("duckDepthDb",lane.duckDepthDb); l->setProperty("duckReleaseSteps",lane.duckReleaseSteps);
             l->setProperty ("drumNote",     lane.drumNote);
             l->setProperty ("stepCount",    lane.stepCount);
             l->setProperty ("stepsPerBeat", lane.stepsPerBeat);
             l->setProperty ("muted",        lane.muted);
+            l->setProperty("fxSharedPart",lane.fxSharedPart);
+            l->setProperty("fxRelative",lane.fxRelative);l->setProperty("fxReturn",lane.fxReturn);l->setProperty("fxRange",lane.fxRange);
             l->setProperty ("glide",        lane.glide);
             l->setProperty ("lockSourceLaneId", lane.lockSourceLaneId);
             l->setProperty ("euclidPulses", lane.euclidPulses);
@@ -27522,6 +28668,22 @@ juce::var InstrumentHostService::performancePayload() const
         p->setProperty ("variationGroupId", pattern.variationGroupId);
         p->setProperty ("variationLabel", pattern.variationLabel);
         p->setProperty ("variationSourcePatternId", pattern.variationSourcePatternId);
+        p->setProperty ("kitRate",pattern.kitRate);
+        p->setProperty ("kitMode",pattern.kitMode);
+        p->setProperty ("kitDrum",pattern.kitDrum);
+        p->setProperty ("kitFull",pattern.kitFull);
+        p->setProperty("fixedKitVelocity",pattern.fixedKitVelocity);p->setProperty ("kitVelocity",pattern.kitVelocity);
+        p->setProperty("energyDonor",pattern.energyDonor);
+        p->setProperty("energyLines",pattern.energyLines);
+        if(const auto* song=engine.getSong())
+        {
+            const int index=song->indexOfPattern(pattern.patternId);
+            if(index>=0)
+            {
+                p->setProperty("energyPreviews",song->patterns[(size_t)index].energyPreviews);
+            }
+        }
+        p->setProperty ("energy", pattern.energy);
         p->setProperty ("variationAmount", pattern.variationAmount);
         p->setProperty ("appliedGrooveId", pattern.appliedGrooveId);
         p->setProperty ("appliedGrooveAmount", pattern.appliedGrooveAmount);
@@ -27642,6 +28804,7 @@ juce::var InstrumentHostService::performancePayload() const
             sv->setProperty ("bars",      section.bars);
             sv->setProperty ("commandSteps", section.commandSteps);
             sv->setProperty ("chart",section.chart);
+            sv->setProperty("useEnergy",section.useEnergy);sv->setProperty("startEnergy",section.startEnergy);sv->setProperty("endEnergy",section.endEnergy);sv->setProperty("riseBars",section.riseBars);
             sv->setProperty ("rehearsalNote",section.rehearsalNote);
             sections.add (juce::var (sv));
         }
@@ -27690,6 +28853,7 @@ juce::var InstrumentHostService::performancePayload() const
         i->setProperty ("bars",      item.bars);
         i->setProperty ("commandSteps", item.commandSteps);
         i->setProperty ("chart",     item.chart);
+        i->setProperty("useEnergy",item.useEnergy);i->setProperty("startEnergy",item.startEnergy);i->setProperty("endEnergy",item.endEnergy);i->setProperty("riseBars",item.riseBars);
         i->setProperty ("rehearsalNote", item.rehearsalNote);
         arrangementItems.add (juce::var (i));
     }
@@ -27823,6 +28987,14 @@ juce::var InstrumentHostService::performancePayload() const
     root->setProperty ("transport", juce::var (transportObj));
     root->setProperty ("grooves",    grooves);
     root->setProperty ("gestureShapes", gestureShapes);
+    juce::var beatboxState(new juce::DynamicObject());auto& b=*beatboxState.getDynamicObject();
+    b.setProperty("velocityStatus",variableKitVelocity?"Variable strike velocity":firstKitVelocity<0?"Waiting for pad input":"One strike strength observed");
+    b.setProperty("kitProbe",kitProbeResult);b.setProperty("recordPads",buildRecordPads);b.setProperty("pressureSeen",padPressureSeen);b.setProperty("glidePart",glideReportPart);b.setProperty("glideReport",glideReport);
+    b.setProperty("grooveReport",grooveReport);b.setProperty("groovePattern",grooveReportPattern);
+    b.setProperty("mode",beatbox.mode);b.setProperty("pattern",beatbox.pattern);b.setProperty("hits",beatbox.hits);
+    juce::var classes(new juce::DynamicObject());
+    for(const auto& cls:beatbox.classes)classes.getDynamicObject()->setProperty(cls.first,(int)cls.second.size());
+    b.setProperty("classes",classes);root->setProperty("beatbox",beatboxState);
     root->setProperty ("patterns",  patterns);
     root->setProperty ("clips",     clips);
     root->setProperty ("scenes",    scenes);
@@ -27894,7 +29066,11 @@ void InstrumentHostService::savePerformance()
         return;
     }
 
-    performanceSavePending.store (! writePerformanceDocument (rack.captureState().toVar()));
+    bool incomplete = false;
+    auto document = rack.captureState (nullptr, &incomplete).toVar();
+    if (incomplete)
+        document.getDynamicObject()->setProperty ("recoveryUsesCachedPlugInState", true);
+    performanceSavePending.store (! writePerformanceDocument (document));
 }
 
 void InstrumentHostService::schedulePerformanceSave()
@@ -27918,7 +29094,10 @@ void InstrumentHostService::savePerformanceModel()
     if (! options.persistSession)
         return;
 
-    performanceSavePending.store (! writePerformanceDocument (rack.getPerformance().toVar()));
+    auto document = rack.getPerformance().toVar();
+    if (recoveryUsesCachedPlugInState)
+        document.getDynamicObject()->setProperty ("recoveryUsesCachedPlugInState", true);
+    performanceSavePending.store (! writePerformanceDocument (document));
 }
 
 bool InstrumentHostService::writePerformanceDocument (const juce::var& document)
@@ -27991,6 +29170,7 @@ bool InstrumentHostService::writePerformanceDocument (const juce::var& document)
         performanceBaselineKnown = true;
         performanceBaselineExisted = true;
         performanceBaselineText = text;
+        recoveryUsesCachedPlugInState = (bool) document.getProperty ("recoveryUsesCachedPlugInState", false);
         sessionWrittenThisRun = true;
         performanceWriteErrorReported = false;
         return true;

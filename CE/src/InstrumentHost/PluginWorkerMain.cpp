@@ -145,14 +145,14 @@ juce::var processorSnapshot (juce::AudioProcessor& processor)
 class WorkerPlayHead final : public juce::AudioPlayHead
 {
 public:
-    void update (const BlockHeader& block)
+    void update (const BlockHeader& block,int offset=0,double rate=0)
     {
         PositionInfo next;
         const auto flags = block.transportFlags;
         if ((flags & transportSamplePositionValid) != 0)
-            next.setTimeInSamples (block.samplePosition);
+            next.setTimeInSamples (block.samplePosition+offset);
         if ((flags & transportPpqValid) != 0)
-            next.setPpqPosition (block.ppqPosition);
+            next.setPpqPosition (block.ppqPosition+(rate>0?offset*block.bpm/(60.*rate):0));
         if ((flags & transportBpmValid) != 0)
             next.setBpm (block.bpm);
         next.setIsPlaying ((flags & transportPlaying) != 0);
@@ -200,6 +200,7 @@ public:
                                      || processor.isMidiEffect())
     {
         midi.ensureSize (config.maxMidiBytes + 512);
+        segmentMidi.ensureSize(config.maxMidiBytes+512);segmentedMidi.ensureSize(config.maxMidiBytes+512);
         processor.setPlayHead (&playHead);
         const auto parameters = processor.getParameters();
         lastParameterValues.reserve (static_cast<size_t> (parameters.size()));
@@ -270,7 +271,7 @@ public:
             }
             try
             {
-                applyParameterEvents (block, *header);
+
                 playHead.update (*header);
                 if (! decodeMidi ({ block.inputMidiCapacity().data(), header->inputMidiBytes },
                                   midi, header->numFrames))
@@ -285,20 +286,20 @@ public:
                 {
                     prepareAudio (doubleBuffer, block, *header);
                     juce::ScopedNoDenormals noDenormals;
-                    processTimed (doubleBuffer);
+                    processTimed (doubleBuffer,block,*header);
                     copyOutput (doubleBuffer, block, *header);
                 }
                 else
                 {
                     prepareAudio (floatBuffer, block, *header);
                     juce::ScopedNoDenormals noDenormals;
-                    processTimed (floatBuffer);
+                    processTimed (floatBuffer,block,*header);
                     copyOutput (floatBuffer, block, *header);
                 }
 
                 captureParameterChanges (block, *header);
-                const auto encoded = encodeMidi (midi, block.outputMidiCapacity());
-                publish (block, sequence, encoded.overflow ? 0 : encoded.bytes,
+                const auto encoded = encodeMidiKeepingReleases (midi, block.outputMidiCapacity());
+                publish (block, sequence, encoded.bytes,
                          encoded.overflow ? BlockStatus::processedMidiOverflow
                                           : BlockStatus::processed);
             }
@@ -311,11 +312,11 @@ public:
     }
 
 private:
-    void applyParameterEvents (const BlockView& block, const BlockHeader& header)
+    void applyParameterEvents (const BlockView& block, const BlockHeader& header,int first,int last)
     {
-        const auto parameters = processor.getParameters();
+        const auto& parameters = processor.getParameters();
         const auto events = block.inputParameterCapacity();
-        for (juce::uint32 index = 0; index < header.inputParameterEvents; ++index)
+        for(int index=first;index<last;++index)
         {
             const auto& event = events[index];
             if (event.parameterIndex >= static_cast<juce::uint32> (parameters.size())
@@ -431,10 +432,27 @@ private:
     }
 
     template <typename Sample>
-    void processTimed (juce::AudioBuffer<Sample>& buffer)
+    void processTimed (juce::AudioBuffer<Sample>& buffer,const BlockView& block,const BlockHeader& header)
     {
         const auto start = juce::Time::getHighResolutionTicks();
-        processor.processBlock (buffer, midi);
+        const auto events=block.inputParameterCapacity();
+        const int total=(int)header.inputParameterEvents;
+        int index=0,first=0;
+        segmentedMidi.clear();
+        while(first<buffer.getNumSamples())
+        {
+            const int begin=index;
+            while(index<total && (int)events[(size_t)index].sampleOffset<=first)++index;
+            applyParameterEvents(block,header,begin,index);
+            const int end=index<total?juce::jlimit(first+1,buffer.getNumSamples(),(int)events[(size_t)index].sampleOffset):buffer.getNumSamples();
+            if(first==0 && end==buffer.getNumSamples()){processor.processBlock(buffer,midi);break;}
+            juce::AudioBuffer<Sample> slice(buffer.getArrayOfWritePointers(),buffer.getNumChannels(),first,end-first);
+            playHead.update(header,first,processor.getSampleRate());
+            segmentMidi.clear();segmentMidi.addEvents(midi,first,end-first,-first);
+            processor.processBlock(slice,segmentMidi);segmentedMidi.addEvents(segmentMidi,0,end-first,first);
+            first=end;
+            if(first==buffer.getNumSamples())midi.swapWith(segmentedMidi);
+        }
         const auto elapsed = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start);
         const auto rate = processor.getSampleRate();
         if (rate <= 0.0 || buffer.getNumSamples() == 0) return;
@@ -453,7 +471,7 @@ private:
     const DataPlaneConfig config;
     juce::AudioBuffer<float> floatBuffer;
     juce::AudioBuffer<double> doubleBuffer;
-    juce::MidiBuffer midi;
+    juce::MidiBuffer midi,segmentMidi,segmentedMidi;
     WorkerPlayHead playHead;
     std::vector<float> lastParameterValues;
     std::vector<bool> midiControllerParameters;
@@ -1062,6 +1080,15 @@ public:
                         && *static_cast<const juce::uint8*> (received.message.payload.getData()) != 0;
                     // A mode hint: not worth holding the control thread for a busy plug-in.
                     invokeProcessor ([&] { processor.setNonRealtime (nonRealtime); }, 40);
+                }
+                else if(received.message.type==MessageType::getDrumNames)
+                {
+                    juce::Array<juce::var> names;
+                    invokeProcessor([&]{
+                        for(int pitch=0;pitch<128;++pitch)
+                            names.add(processor.getNameForMidiNoteNumber(pitch,10).value_or(juce::String()));
+                    },500);
+                    reply=makeJsonMessage(MessageType::getDrumNames,generation,received.message.requestId,names);
                 }
                 else if (received.message.type == MessageType::getPrograms)
                 {

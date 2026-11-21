@@ -207,8 +207,8 @@ public:
         }
 
         copyInputAudio (audio, current);
-        const auto encodedMidi = encodeMidi (midi, current.inputMidiCapacity());
-        current.getHeader()->inputMidiBytes = encodedMidi.overflow ? 0 : encodedMidi.bytes;
+        const auto encodedMidi = encodeMidiKeepingReleases (midi, current.inputMidiCapacity());
+        current.getHeader()->inputMidiBytes = encodedMidi.bytes;
         result.inputMidiOverflow = encodedMidi.overflow;
         auto parameterCapacity = current.inputParameterCapacity();
         const auto parameterCount = juce::jmin (parameterCapacity.size(), parameterEvents.size());

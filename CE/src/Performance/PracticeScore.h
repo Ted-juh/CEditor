@@ -10,6 +10,7 @@ struct Note
 {
     double beat = 0, duration = 0;
     int pitch = 60, velocity = 90, channel = 1, finger = 0;
+    juce::String spelling;
 };
 
 struct Track
@@ -27,7 +28,10 @@ struct Score
     std::map<double, double> tempo {{ 0.0, 120.0 }};
     std::vector<Bar> bars;
     double end = 0;
+    double lastBarEnd = 0;
     std::vector<int> silentMidiTracks;
+    std::map<double, int> keySignatures;
+    juce::String pitchName (int pitch, double beat) const;
     juce::var toVar() const;
 };
 

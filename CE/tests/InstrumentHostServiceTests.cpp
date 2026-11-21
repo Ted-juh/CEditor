@@ -18,6 +18,9 @@
 // The stub worker's path arrives as argv[1] from CTest, same as the coordinator tests.
 
 #include "InstrumentHost/InstrumentHostService.h"
+#include "Performance/BuildPatternTools.h"
+#include "InstrumentHost/OneShotSampler.h"
+#include "InstrumentHost/PluginWorkerBoundary.h"
 #include "InstrumentHost/HostageManifest.h"
 #include "InstrumentHost/HostShow.h"
 #include "InstrumentHost/PlayerCreator.h"
@@ -5796,6 +5799,86 @@ juce::File fakePlayerTemplate (const juce::String& name, ceditor::host::player::
 
 /** A file that is not there, as an absolute path: an Inno Setup that is not installed. */
 juce::File noInnoSetup() { return freshDataDir ("no-inno-setup").getChildFile ("ISCC.exe"); }
+
+void testReliableSaveAndMidi()
+{
+    namespace host = ceditor::host;
+    struct BusyWorker final : StubSynthProcessor, host::PluginWorkerBoundary
+    {
+        bool workerIsRunning() const noexcept override { return true; }
+        void terminateWorker() noexcept override {}
+        bool lastStateReadUsedCache() const noexcept override { return busy; }
+        bool readFreshState (juce::MemoryBlock& state, juce::String& error) override
+        {
+            if (busy) { error = "Fixture worker is busy."; return false; }
+            getStateInformation (state);
+            return true;
+        }
+        bool busy = false;
+    };
+    const auto directory = freshDataDir ("show-fresh-state");
+    seedCatalog (directory);
+    BusyWorker* worker = nullptr;
+    Harness h (directory, {}, [&] (auto& options)
+    {
+        options.instantiate = [&] (const juce::String&, double, int, auto complete)
+        {
+            auto instance = std::make_unique<BusyWorker>();
+            worker = instance.get();
+            complete (std::move (instance), {});
+        };
+    });
+    h.cmd ("getState");
+    h.cmd ("addPart");
+    h.cmd ("loadInstrument", {{"partId", h.firstPartId()}, {"ceId", "VST3-good-synth"}});
+    h.cmd ("saveShow", {{"name", "Fresh set"}});
+    auto file = directory.getChildFile ("shows/Fresh set.hostageshow");
+    auto original = file.loadFileAsString();
+    check (worker != nullptr && original.isNotEmpty(), "fresh worker state permits a show save");
+    if (worker != nullptr && original.isNotEmpty())
+    {
+        worker->busy = true;
+        h.cmd ("addControlPage", {{"name", "Edited while busy"}});
+        const auto recovery = juce::JSON::parse (directory.getChildFile ("session-performance.json"));
+        check ((bool) recovery.getProperty ("recoveryUsesCachedPlugInState", false),
+               "startup recovery records when a worker supplied cached state");
+        h.emits.clear();
+        h.cmd ("saveShow", {{"name", "Fresh set"}});
+        check (h.emits.lastError().contains ("Fixture worker is busy") && file.loadFileAsString() == original,
+               "busy worker leaves the existing show on disk");
+        const auto exportFile = directory.getChildFile ("export.hostageshow");
+        h.cmd ("exportShow", {{"path", exportFile.getFullPathName()}});
+        check (! exportFile.existsAsFile() && h.emits.lastError().contains ("Fixture worker is busy"),
+               "busy worker cannot export stale plug-in state");
+        worker->busy = false;
+        h.cmd ("saveShow", {{"name", "Fresh set"}});
+        check (file.loadFileAsString() != original, "save can be retried after the busy worker responds");
+    }
+
+    host::MidiSendProcessor sender;
+    sender.setOutChannel (3);
+    sender.prepareToPlay (48000.0, 32);
+    juce::AudioBuffer<float> audio (2, 32);
+    juce::MidiBuffer delivered, missed;
+    missed.addEvent (juce::MidiMessage::noteOff (1, 60), 4);
+    bool holdSink = false;
+    sender.setSink ([&] (const auto& messages)
+    {
+        if (holdSink)
+            sender.processBlock (audio, missed); // sendNow holds the sink lock
+        else
+            delivered.addEvents (messages, 0, -1, 0);
+    });
+    holdSink = true;
+    sender.sendNow ({});
+    holdSink = false;
+    juce::MidiBuffer attacks;
+    attacks.addEvent (juce::MidiMessage::noteOn (1, 61, (juce::uint8) 80), 7);
+    sender.processBlock (audio, attacks);
+    check (delivered.getNumEvents() == 6 && (*delivered.begin()).getMessage().isAllSoundOff()
+               && (*delivered.begin()).getMessage().getChannel() == 3,
+           "external port contention resets the affected channel before new notes");
+}
 
 void testShows()
 {
@@ -14790,6 +14873,129 @@ void testSavedLibraryAndLoadResults()
 
 }
 
+void testBuildDrums()
+{
+    using namespace ceditor;
+    practice::Score score;
+    score.title="Loop";score.bars={{0,"1"},{3,"2"}};score.lastBarEnd=6;score.end=5;
+    practice::Track track;
+    track.notes={{3,.1,36,120,10},{3.01,.2,36,30,10},{3.+1./6,.15,42,70,10}};
+    perf::Pattern pattern;
+    check(perf::importDrumBars(score,track,1,1,0,true,"drums",pattern).wasOk(),"chosen 3/4 bar imports");
+    check(pattern.lanes.size()==2 && pattern.lanes[0].stepCount==18 && pattern.lanes[0].steps[0].velocity==120,"triplet grid and louder collision");
+    auto id=pattern.patternId;
+    check(perf::importDrumBars(score,track,0,1,4,false,"drums",pattern).failed() && pattern.patternId==id,"empty range leaves result intact");
+    check(perf::doublePattern(pattern) && pattern.lanes[0].steps[18].velocity==120 && !perf::doublePattern(pattern),"doubling preserves hit strength and enforces cap");
+    auto lane=perf::drumLane(36,"kick",10);lane.steps.getReference(0).active=true;lane.steps.getReference(2).active=true;
+    pattern.lanes.clear();pattern.lanes.add(lane);pattern.energyEnabled=true;
+    perf::CompileContext context;context.partIndexFor=[](auto&){return 0;};
+    auto song=perf::compileSong({pattern},{},context);
+    auto& hits=song->patterns[0].lanes[0].events;
+    check(hits.size()==3 && hits[0].minimumEnergy==-100 && hits[1].minimumEnergy>0 && hits[2].minimumEnergy<0,"energy preserves downbeat and adds a quiet midpoint");
+    perf::PerformanceEngine engine;engine.prepare(48000,512,1);
+    engine.setSong(perf::compileSong({pattern},{},context),1);
+    engine.getTransport().setTempo(120);
+    check(engine.startRepeat(0,0,0,83,4),"arms transport-grid repeats");
+    juce::MidiBuffer input;
+    std::vector<int> ons;
+    for(int block=0;block<30;++block)
+    {
+        engine.processBlock(512,input);
+        for(auto m:engine.stagingFor(0))if(m.getMessage().isNoteOn())
+        {ons.push_back(block*512+m.samplePosition);check(m.getMessage().getVelocity()==83,"repeat keeps the played pad velocity");}
+    }
+    check(ons.size()==3 && ons[0]==0 && ons[1]==6000 && ons[2]==12000,"repeats land at exact sample offsets across audio blocks");
+    engine.stopRepeat(0);engine.processBlock(512,input);
+    bool repeated=false;for(auto m:engine.stagingFor(0))repeated|=m.getMessage().isNoteOn();
+    check(!repeated,"release stops repeat");
+    const auto directory=juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile(juce::Uuid().toString());
+    directory.createDirectory();const juce::ScopeGuard cleanup{[&]{directory.deleteRecursively();}};
+    juce::MemoryOutputStream wav;
+    wav.write("RIFF",4);wav.writeInt(36+4096*2);wav.write("WAVEfmt ",8);
+    wav.writeInt(16);wav.writeShort(1);wav.writeShort(1);wav.writeInt(48000);wav.writeInt(96000);wav.writeShort(2);wav.writeShort(16);
+    wav.write("data",4);wav.writeInt(4096*2);for(int i=0;i<4096;++i)wav.writeShort(8192);
+    auto file=directory.getChildFile("hit.wav");file.replaceWithData(wav.getData(),wav.getDataSize());
+    host::OneShotSampler sampler(directory);sampler.prepareToPlay(48000,512);
+    check(sampler.load(0,"hit.wav","Kick").wasOk(),"load one-shot fixture");
+    juce::MidiBuffer midi;midi.addEvent(juce::MidiMessage::noteOn(10,36,(juce::uint8)100),37);
+    juce::AudioBuffer<float> sound(2,512);sampler.processBlock(sound,midi);
+    check(sound.getMagnitude(0,0,37)==0 && sound.getMagnitude(0,37,200)>.1f,"sampler starts at MIDI offset and produces audio");
+    juce::MemoryBlock state;sampler.getStateInformation(state);host::OneShotSampler recalled(directory);
+    recalled.setStateInformation(state.getData(),(int)state.getSize());
+    check(recalled.settings()[0]["name"].toString()=="Kick","sampler restores its asset and assignment");
+    check(recalled.settings()[0]["peaks"].size()==128 && recalled.settings().size()==64,"waveform bins and four banks are available after recall");
+    auto replacement = directory.getChildFile ("replacement.wav");
+    replacement.replaceWithData (wav.getData(), wav.getDataSize());
+    juce::var assignment (new juce::DynamicObject());
+    assignment.getDynamicObject()->setProperty ("root", 48);
+    assignment.getDynamicObject()->setProperty ("start", .25);
+    assignment.getDynamicObject()->setProperty ("choke", 3);
+    recalled.configure (0, assignment);
+    check (recalled.load (0, "replacement.wav", "Replacement").wasOk(), "replace an assigned sample");
+    const auto pad = recalled.padSettings (0, true);
+    check (pad["name"].toString() == "Replacement" && (int)pad["root"] == 48
+               && (double)pad["start"] == .25 && (int)pad["choke"] == 3,
+           "replacing audio preserves pad assignments");
+    file.deleteFile();
+    host::OneShotSampler missing(directory);missing.setStateInformation(state.getData(),(int)state.getSize());
+    check((bool)missing.settings()[0]["missing"] && missing.settings()[0]["asset"].toString()=="hit.wav","missing files retain a repairable identity");
+    const auto savedKit = juce::JSON::parse (juce::String::fromUTF8 (
+        static_cast<const char*> (state.getData()), static_cast<int> (state.getSize())));
+    check (recalled.recallKit (savedKit, false).failed()
+               && recalled.padSettings (0, false)["name"].toString() == "Replacement",
+           "rejecting an incomplete kit keeps the current kit intact");
+    check (recalled.recallKit (savedKit, true).wasOk()
+               && (bool) recalled.padSettings (0, true)["missing"],
+           "permitting an incomplete kit publishes repairable assignments");
+    file.replaceWithData(wav.getData(),wav.getDataSize());
+    check(missing.load(0,"hit.wav","Kick").wasOk() && !(bool)missing.settings()[0]["missing"],"relink restores missing sample");
+    check(sampler.load(0,"../hit.wav","escape").failed(),"invalid sample path is rejected");
+    const auto appDir=directory.getChildFile("host");
+    seedLicence(appDir,licensing::Edition::pro);
+    Harness hostApp(appDir);
+    hostApp.cmd("addSamplePart");
+    const auto& rig=hostApp.service->getRackHost().getPerformance();
+    auto part=std::find_if(rig.parts.begin(),rig.parts.end(),[](const auto& p){return p.pluginCeId==host::OneShotSampler::classId;});
+    check(part!=rig.parts.end(),"normal command creates the built-in sampler without a plug-in scan");
+    if(part!=rig.parts.end())
+    {
+        const auto id=part->partId;
+        hostApp.cmd("loadSamplePad",{{"partId",id},{"pad",0},{"name","Kick.wav"},{"bytes",juce::Base64::toBase64(wav.getData(),wav.getDataSize())}});
+        auto* built=dynamic_cast<host::OneShotSampler*>(hostApp.service->getRackHost().getInstrument(id));
+        check(built && built->settings()[0]["name"].toString()=="Kick.wav","host loads the sound into the chosen sampler part");
+        juce::var document(new juce::DynamicObject());
+        document.getDynamicObject()->setProperty("rack",const_cast<host::InstrumentRackHost&>(hostApp.service->getRackHost()).captureState().toVar());
+        juce::StringArray assets;
+        check(host::show::backingAssets(document,assets) && assets.size()==1 && appDir.getChildFile("Backing files").getChildFile(assets[0]).existsAsFile(),"portable show collects the played sample");
+        hostApp.cmd("saveSampleKit",{{"partId",id},{"name","Fixture"}});
+        hostApp.cmd("configureSamplePad",{{"partId",id},{"pad",0},{"root",72}});
+        hostApp.cmd("recallSampleKit",{{"partId",id},{"name","Fixture"}});
+        check(built && (int)built->settings()[0]["root"]==36,"library kit recalls key mapping");
+        hostApp.cmd("focusPart",{{"partId",id}});
+        hostApp.cmd("addPattern",{{"kind","drums"},{"name","Fixture kit"}});
+        auto* kit=rig.patterns.isEmpty()?nullptr:&rig.patterns.getReference(rig.patterns.size()-1);
+        check(kit && kit->lanes.size()==8 && kit->lanes[0].targetPartId==id,"new kit targets the focused sampler");
+        if(kit)
+        {
+            const auto kitId=kit->patternId;
+            hostApp.cmd("doubleBuildPattern",{{"patternId",kitId}});
+            check(rig.findPattern(kitId)->lanes[0].stepCount==32,"double command edits the rack document");
+            hostApp.cmd("setPatternEnergy",{{"patternId",kitId},{"energy",75}});
+            check(rig.findPattern(kitId)->energy==75,"live energy writes the selected pattern");
+            auto laneId=kit->lanes[0].laneId;
+            hostApp.cmd("setPatternOptions",{{"patternId",kitId},{"kitMode","liveMute"}});
+            hostApp.cmd("kitPad",{{"patternId",kitId},{"pad",0}});
+            check(hostApp.service->buildLaneMuted(kitId,laneId) && !rig.findPattern(kitId)->lanes[0].muted,"live kit mute leaves the saved lane audible");
+            hostApp.cmd("addLane",{{"patternId",kitId},{"type","parameter"},{"audioGate",true},{"targetPartId",id}});
+            const auto* compiled=hostApp.service->getRackHost().getEngine().getSong();
+            const auto& gate=compiled->patterns[(size_t)compiled->indexOfPattern(kitId)].lanes.back();
+            check(gate.gatePart>=0 && gate.events.size()==16 && gate.events.front().value==1.f,"gate starts open and resolves to the part audio processor");
+        }
+    }
+    perf::Pattern roundTrip;perf::patternFromVar(perf::patternToVar(pattern),roundTrip);
+    check(roundTrip.energyEnabled && roundTrip.lanes[0].drumNote==36,"drum pattern round trip");
+}
+
 void testPractice()
 {
     using namespace ceditor::practice;
@@ -14857,6 +15063,28 @@ void testPractice()
     auto result=session.state()["run"];
     check ((int)result["late"]==2 && (int)result["early"]==1 && (int)result["missed"]==3
         && result["worst"].size()>0,"timed practice counts early, late and missed notes against the 40 ms window");
+    for (bool show : {false,true})
+        for (bool playRig : {false,true})
+        {
+            Score lesson;
+            lesson.end = 4;
+            lesson.bars = {{0,"1"}};
+            lesson.tracks = {{"solo","Piano","right",false,{{0,2,60}}}};
+            rig.clear();
+            session.open (lesson);
+            auto prefs = session.preferences();
+            auto* mapping = prefs["maps"][0].getDynamicObject();
+            mapping->setProperty ("show",show);
+            mapping->setProperty ("rig",playRig);
+            mapping->setProperty ("part","bass");
+            prefs.getDynamicObject()->setProperty ("wait",true);
+            session.open (lesson,prefs);
+            session.start (1000);
+            check ((bool)session.state()["waiting"] == show && !rig.empty() == playRig
+                && (int)session.state()["right"] == 0, "practice visibility and rig playback work independently, including a guide in wait mode");
+            session.stop();
+            check (!playRig || rig == std::vector<int>{60,-60}, "guide playback releases its note");
+        }
     const auto dir=freshDataDir ("practice-song");
     Harness h (dir);
     h.cmd ("getState");
@@ -18725,7 +18953,9 @@ int main (int argc, char* argv[])
     if (std::getenv ("HOSTAGE_TEST_RECORDING_MATCH")) { testSubstitutes(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PORTS")) { testStandaloneContinuity(); testLineCheck(); testInputSignalLearning(); testHardwarePortResolution(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_BACKING")) { testMidiBackingRoutes(); testSongBackingFiles(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_BUILD_DRUMS")) { testBuildDrums(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PRACTICE")) { testPractice(); return failures ? 1 : 0; }
+    if (std::getenv ("HOSTAGE_TEST_RELIABILITY")) { testReliableSaveAndMidi(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_GIG")) { testShows(); return failures ? 1 : 0; }
     if (std::getenv ("HOSTAGE_TEST_PAGE_COPY")) {testCopyControllerPage();return failures ? 1 : 0;}
     if (std::getenv ("HOSTAGE_TEST_HARDWARE_PANEL")) { testHardwarePanelWindow(); testHardwareReadback(); testDiscoveredHardware(); testTabletRemote(); return failures ? 1 : 0; }
@@ -18765,6 +18995,7 @@ int main (int argc, char* argv[])
     testHostageManifest();
     testHardwareClaimShared();
     testLegacyDataOffer();
+    testReliableSaveAndMidi();
     testShows();
     testShowFindsVendorPresetsAlreadyHere();
     testPlayerCreator();

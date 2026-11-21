@@ -1,4 +1,5 @@
 #pragma once
+#include "BeatboxCapture.h"
 #include <juce_audio_basics/juce_audio_basics.h>
 
 namespace ceditor::host
@@ -19,6 +20,7 @@ class InputPerformanceTools
     unsigned frame=0,readFrame=0;
     float detected=0;
 public:
+    BeatboxCapture beatbox;
     void prepare(double sampleRate)
     {
         rate.store(sampleRate);
@@ -39,6 +41,7 @@ public:
     }
     void process(juce::AudioBuffer<float>& audio)
     {
+        beatbox.process(audio,rate.load());
         if(tuning && audio.getNumChannels())
         {
             const int stride=juce::jmax(1,juce::roundToInt(rate.load()/12000.));

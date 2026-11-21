@@ -190,6 +190,7 @@ public:
     bool setReturnLevel (const juce::String& returnId, float level);
 
     // -- group buses (Stage 8) ----------------------------------------------------------
+    bool splitKitOutputs(const juce::String& partId);
     juce::String addBus (const juce::String& name);
     bool removeBus (const juce::String& busId);
     bool renameBus (const juce::String& busId, const juce::String& name);
@@ -207,7 +208,8 @@ public:
     /** Routes the instrument's output pair `pairIndex` (channels 2k/2k+1) to the master path
         with its own gain — added on first call, updated after. Pair 0 is the part's main
         pair and is refused here. */
-    bool setExtraOut (const juce::String& partId, int pairIndex, float gain);
+    std::vector<std::pair<int,float>> readKitOutputs(const juce::String&);
+    bool setExtraOut (const juce::String& partId, int pairIndex, float gain,const juce::var& fields={});
     bool removeExtraOut (const juce::String& partId, int pairIndex);
     /** Output channels the part's LIVE instrument exposes — 0 when none is loaded. */
     int instrumentOutputChannels (const juce::String& partId) const;
@@ -485,7 +487,7 @@ public:
     bool hasPartSoundMark(const juce::String& id) const;
     bool holdPartSoundMark(const juce::String& id, bool held);
     std::optional<juce::String> captureTargetBlob(const juce::String& id);
-    Performance captureState (juce::String* freshCaptureError = nullptr);
+    Performance captureState (juce::String* freshCaptureError = nullptr, bool* incomplete = nullptr);
 
     struct UnresolvedPart
     {
@@ -519,6 +521,7 @@ private:
         GainPanProcessor* gain = nullptr;                      // owned by gainNode
         MidiSendProcessor* midiSend = nullptr;                 // owned by midiSendNode
         std::map<juce::String, juce::AudioProcessorGraph::Node::Ptr> sendNodes;     // per returnId
+        std::map<int,juce::AudioProcessorGraph::Node::Ptr> extraSendNodes;
         std::map<int, juce::AudioProcessorGraph::Node::Ptr> extraOutNodes;          // per pairIndex
         std::optional<juce::String> markedSound, workingSound;
         int loadGeneration = 0;
@@ -539,8 +542,8 @@ private:
     void createLiveNodes (const RackPart& part);
     void applyPartToLive (const RackPart& part, LivePart& live);
     void applyMixerState();
-    void refreshStateBlob (RackPart& part, juce::String* error = nullptr);
-    void refreshEffectBlobs (juce::Array<EffectSlot>& effects, juce::String* error);
+    void refreshStateBlob (RackPart& part, juce::String* error = nullptr, bool* incomplete = nullptr);
+    void refreshEffectBlobs (juce::Array<EffectSlot>& effects, juce::String* error, bool* incomplete);
     /** Stereo-adapting hop: mono fans out, stereo folds into mono, sums where several
         sources meet one input. */
     void connectAudio (juce::AudioProcessorGraph::Node* from, juce::AudioProcessorGraph::Node* to);

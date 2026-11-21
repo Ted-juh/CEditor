@@ -41,7 +41,7 @@
            playKeyboardWidthPercent }
     from '../utils/pianoGeometry.js';
 
-  let { practiceRange = null, practiceRig = [], practiceFeedback = null } = $props();
+  let { practiceKeyColour = null, practiceContact = null, practiceSelected = null, practiceRange = null, practiceRig = [], practiceFeedback = null } = $props();
   const count = savedView?.playOctaves;
   const initialCount = count === FULL_KEYBOARD ||
     (Number.isInteger(count) && count >= 1 && count <= MAX_COMPLETE_OCTAVES) ? count : 4;
@@ -357,11 +357,14 @@
       {#each slots as slot (slot.note)}
         <div class="white-slot">
           <button type="button" class="piano-key white" class:down={pressed.has(slot.note) || $hardwareKeyboardNotes.includes(slot.note)}
+                  class:contact={practiceContact?.has(slot.note)}
+                  class:picked={practiceSelected === slot.note}
                   class:rig={practiceRig.includes(slot.note)}
                   class:correct={practiceFeedback?.pitch === slot.note && !['wrong','missed'].includes(practiceFeedback.result)}
                   class:wrong={practiceFeedback?.pitch === slot.note && ['wrong','missed'].includes(practiceFeedback.result)}
                   class:in-range={inRange(slot.note)}
-                  style={inRange(slot.note) ? `--part-color:${rangeColor}` : ''}
+                  style:--part-color={inRange(slot.note) ? rangeColor : undefined}
+                  style:--practice-colour={practiceKeyColour?.(slot.note)}
                   ondragover={e => keyboardDrop(e, slot.note)} ondrop={e => keyboardDrop(e, slot.note)}
                   data-note={slot.note} aria-label={`Note ${slot.note}`}
                   onmousedown={(e) => keyDown(slot.note, e)}
@@ -383,11 +386,14 @@
           </button>
           {#if slot.sharp >= 0}
             <button type="button" class="piano-key black" class:down={pressed.has(slot.sharp) || $hardwareKeyboardNotes.includes(slot.sharp)}
+                    class:contact={practiceContact?.has(slot.sharp)}
+                  class:picked={practiceSelected === slot.sharp}
                     class:rig={practiceRig.includes(slot.sharp)}
                   class:correct={practiceFeedback?.pitch === slot.sharp && !['wrong','missed'].includes(practiceFeedback.result)}
                   class:wrong={practiceFeedback?.pitch === slot.sharp && ['wrong','missed'].includes(practiceFeedback.result)}
                   class:in-range={inRange(slot.sharp)}
-                    style={inRange(slot.sharp) ? `--part-color:${rangeColor}` : ''}
+                    style:--part-color={inRange(slot.sharp) ? rangeColor : undefined}
+                  style:--practice-colour={practiceKeyColour?.(slot.sharp)}
                     ondragover={e => keyboardDrop(e, slot.sharp)} ondrop={e => keyboardDrop(e, slot.sharp)}
                   data-note={slot.sharp} aria-label={`Note ${slot.sharp}`}
                     onmousedown={(e) => { e.stopPropagation(); keyDown(slot.sharp, e); }}
@@ -539,7 +545,7 @@
   .tab:hover { background: var(--skin-keyW, #ffffff); }
 
   .host-keyboard.practice { padding: 0; gap: 0; border: 0; }
-  .practice .piano-key.rig { background: var(--skin-foot, #909da7); }
-  .practice .piano-key.correct { background: #59c991; }
-  .practice .piano-key.wrong { background: #ed6a65; }
+  .practice .piano-key:is(.down,.contact,.rig,.correct,.picked) { background:var(--practice-colour); }
+  .practice .piano-key.wrong { box-shadow:inset 0 0 0 3px #ed6a65; }
+  .practice .piano-key.picked { outline:2px solid var(--host-text);outline-offset:-2px; }
 </style>

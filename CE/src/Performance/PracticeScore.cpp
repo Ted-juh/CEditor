@@ -73,7 +73,9 @@ void midiScore (MemoryInputStream& stream, Builder& build, int trackOffset = 0)
                 continue;
             }
             const auto offset = build.score.end;
+            build.score.lastBarEnd = offset + pattern.score.lastBarEnd;
             for (const auto& [beat,bpm] : pattern.score.tempo) build.score.tempo[offset+beat]=bpm;
+            for (const auto& [beat, fifths] : pattern.score.keySignatures) build.score.keySignatures[offset+beat] = fifths;
             for (const auto& bar : pattern.score.bars)
                 build.score.bars.push_back ({offset+bar.beat,String ((int)build.score.bars.size()+1)});
             for (const auto& track : pattern.score.tracks)
@@ -123,6 +125,8 @@ void midiScore (MemoryInputStream& stream, Builder& build, int trackOffset = 0)
         {
             const auto& m = event->message;
             const double beat = beatAt (m.getTimeStamp());
+            if (m.isKeySignatureMetaEvent() && m.getMetaEventLength() >= 2)
+                build.score.keySignatures[beat] = jlimit (-7, 7, m.getKeySignatureNumberOfSharpsOrFlats());
             if (m.isTimeSignatureMetaEvent())
             {
                 int n, d;
@@ -137,6 +141,27 @@ void midiScore (MemoryInputStream& stream, Builder& build, int trackOffset = 0)
         }
         if (build.noteCount == before) build.score.silentMidiTracks.push_back (trackOffset + t + 1);
     }
+    if (!build.score.keySignatures.count (0))
+    {
+        // Before the first declared key, prefer the simplest signature covering the notes.
+        const auto until = build.score.keySignatures.empty() ? build.score.end : build.score.keySignatures.begin()->first;
+        std::array<double, 12> weights {};
+        for (const auto& track : build.score.tracks)
+            if (!track.drums)
+                for (const auto& note : track.notes)
+                    if (note.beat < until) weights[(size_t)(note.pitch % 12)] += std::min (note.duration, until - note.beat);
+        int best = 0;
+        double bestFit = -1;
+        for (int fifths = -6; fifths <= 6; ++fifths)
+        {
+            double fit = 0;
+            for (int degree : {0,2,4,5,7,9,11})
+                fit += weights[(size_t)((degree + 84 + fifths * 7) % 12)];
+            if (fit > bestFit + 1e-8 || (std::abs (fit - bestFit) <= 1e-8 && std::abs (fifths) < std::abs (best)))
+            { best = fifths; bestFit = fit; }
+        }
+        build.score.keySignatures[0] = best;
+    }
     int bar = 0;
     for (double beat = 0; beat < build.score.end; )
     {
@@ -145,6 +170,7 @@ void midiScore (MemoryInputStream& stream, Builder& build, int trackOffset = 0)
         auto next = meters.upper_bound (beat);
         const double length = std::prev (next)->second;
         beat = next == meters.end() ? beat + length : std::min (beat + length, next->first);
+        build.score.lastBarEnd = beat;
     }
 }
 
@@ -175,7 +201,8 @@ struct Measure
 std::vector<Measure> xmlPart (const XmlElement& part)
 {
     std::vector<Measure> measures;
-    int divisions = 1, transpose = 0;
+    int divisions = 1, transpose = 0, diatonicShift = 0;
+    bool spellTransposed = true;
     double meterLength = 4;
     std::set<int> endings;
     for (auto* measure : part.getChildWithTagNameIterator ("measure"))
@@ -191,7 +218,13 @@ std::vector<Measure> xmlPart (const XmlElement& part)
             {
                 divisions = std::max (1, number (*e, "divisions", divisions));
                 if (auto* key = e->getChildByName ("transpose"))
-                    transpose = number (*key, "chromatic", 0) + 12 * number (*key, "octave-change", 0);
+                {
+                    const int octaves = number (*key, "octave-change", 0);
+                    const int chromatic = number (*key, "chromatic", 0);
+                    transpose = chromatic + 12 * octaves;
+                    spellTransposed = key->getChildByName ("diatonic") != nullptr || chromatic % 12 == 0;
+                    diatonicShift = number (*key, "diatonic", 7 * (chromatic / 12)) + 7 * octaves;
+                }
                 if (auto* time = e->getChildByName ("time"))
                     meterLength = 4.0 * std::max (1, number (*time, "beats", 4))
                                      / std::max (1, number (*time, "beat-type", 4));
@@ -249,6 +282,17 @@ std::vector<Measure> xmlPart (const XmlElement& part)
                         Measure::Tone tone {{ onset, length,
                             12 * (number (*pitch, "octave", 4) + 1) + offsets[degree] + transpose + number (*pitch, "alter", 0),
                             90, 1, 0 }, number (*e, "staff", 1), number (*e, "voice", 1), false, false };
+                        if (spellTransposed && isPositiveAndBelow (tone.note.pitch, 128))
+                        {
+                            const int letterIndex = 7 * (number (*pitch, "octave", 4) + 1) + degree + diatonicShift;
+                            const int letter = (letterIndex % 7 + 7) % 7;
+                            const int octaveBase = (letterIndex - letter) / 7;
+                            const int alter = tone.note.pitch - (12 * octaveBase + offsets[letter]);
+                            if (std::abs (alter) <= 2)
+                                tone.note.spelling = String::charToString ("CDEFGAB"[letter])
+                                    + String::repeatedString (String (alter < 0 ? "b" : "#"), std::abs (alter))
+                                    + String (octaveBase - 1);
+                        }
                         if (auto* notation = e->getChildByName ("notations"))
                             if (auto* technical = notation->getChildByName ("technical"))
                                 tone.note.finger = jlimit (0, 5, number (*technical, "fingering", 0));
@@ -401,6 +445,23 @@ Result readScore (const String& name, const MemoryBlock& bytes, Score& destinati
     catch (const LimitExceeded&) { return Result::fail ("This song exceeds the supported score size."); }
 }
 
+String Score::pitchName (int pitch, double beat) const
+{
+    if (!isPositiveAndBelow (pitch, 128)) return {};
+    const auto next = keySignatures.upper_bound (beat);
+    const int fifths = next == keySignatures.begin() ? 0 : std::prev (next)->second;
+    const int pc = pitch % 12;
+    // In a neutral key, use the conventional mixed names C#, Eb, F#, Ab and Bb.
+    const bool sharp = fifths > 0 || (fifths == 0 && (pc == 1 || pc == 6));
+    if ((pc == 11 && fifths <= -6) || (pc == 4 && fifths == -7)
+        || (pc == 5 && fifths >= 6) || (pc == 0 && fifths == 7))
+    {
+        const char* name = pc == 11 ? "Cb" : pc == 4 ? "Fb" : pc == 5 ? "E#" : "B#";
+        return String (name) + String (pitch / 12 - 1 + (pc == 11 ? 1 : pc == 0 ? -1 : 0));
+    }
+    return MidiMessage::getMidiNoteName (pitch, sharp, true, 4);
+}
+
 var Score::toVar() const
 {
     Array<var> rows, markers, timings;
@@ -408,7 +469,11 @@ var Score::toVar() const
     {
         Array<var> notes;
         for (const auto& n : t.notes)
-            notes.add (Array<var>{ n.beat, n.duration, n.pitch, n.velocity, n.channel, n.finger });
+        {
+            Array<var> fields { n.beat, n.duration, n.pitch, n.velocity, n.channel, n.finger };
+            fields.add (n.spelling.isNotEmpty() ? n.spelling : pitchName (n.pitch, n.beat));
+            notes.add (std::move (fields));
+        }
         auto row = std::make_unique<DynamicObject>();
         row->setProperty ("id", t.id); row->setProperty ("name", t.name); row->setProperty ("hand", t.hand);
         row->setProperty ("drums", t.drums); row->setProperty ("notes", notes);

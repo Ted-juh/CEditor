@@ -105,6 +105,9 @@ struct ExtraOut
 {
     int pairIndex = 1;
     float gain = 1.0f;                // linear, 0..2
+    juce::String destinationBusId;
+    float pan=0,sendLevel=0;
+    juce::String sendReturn,label;
 };
 
 struct RackPart

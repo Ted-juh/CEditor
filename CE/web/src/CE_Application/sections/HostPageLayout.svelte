@@ -1,6 +1,7 @@
 <script>
   import {createControl,COMPONENT_TYPES} from '../models/componentTypes.js';
   import {hostState,layoutDraft,requestPageLayout,setPageLayout,setLayoutBinding,previewPageLayout} from '../stores/instrumentHost.js';
+  import { deepClone } from '../utils/deepClone.js';
   import {flatControls} from '../utils/containment.js';
   import {collectExportParameters} from '../utils/exportParameters.js';
   import {commandTargets,performanceCommands} from '../utils/performanceCommands.js';
@@ -9,7 +10,7 @@
   $effect(()=>{
     const answer=$layoutDraft;
     if(editing && answer?.pageId===page.pageId)
-      draft=structuredClone(answer.document ?? {formatVersion:4,name:page.name,width:640,height:320,controls:[]});
+      draft=deepClone(answer.document ?? {formatVersion:4,name:page.name,width:640,height:320,controls:[]});
   });
   function addControl(){
     const id='layout_'+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');

@@ -1,4 +1,5 @@
 #pragma once
+#include <map>
 
 #include <juce_core/juce_core.h>
 #include <functional>
@@ -51,6 +52,7 @@ struct PatternStep
     float microtiming = 0.0f;       // -0.5..+0.5 of a step, the humanizing nudge
     int probability = 100;          // 0..100, rolled against a deterministic seed
     int ratchets = 1;               // 1..8 retriggers inside the step
+    bool accent = false, slide = false;
     bool tie = false;               // hold the previous step through this one instead of retriggering
     int conditionEvery = 1;         // play only on every Nth loop (1 = always)
     int conditionOffset = 0;        // which loop of the N (0-based)
@@ -69,10 +71,23 @@ struct Lane
     juce::String targetCeId;        // the class captured at assignment — identity honesty
     int channel = 1;                // 1..16, the channel the events carry
     int ccNumber = 74;              // cc lanes
+    juce::String lineFollow = "off", lineGlide = "synth";
+    int bendRange=2;
+    int lineRoot = 60, lineAccent = 24;
+    int chokeGroup=0,drumLevel=100,duckAttackMs=1,duckHoldMs=0;
+    juce::StringArray duckExtra;
+    int duckStrength=0,duckReleaseMs=0;bool duckNotes=false;
+    std::map<juce::String,int> duckLevels;
+    bool duckPads=true,lineLatch=false,lineDiatonic=false;juce::String lineSource;
+    juce::String duckPartId;
+    int duckDepthDb = 8, duckReleaseSteps = 1;
     int drumNote = 36;              // drum lanes: the one note every hit uses
     int stepCount = 16;             // lane length in steps — polymeter lives here
     int stepsPerBeat = 4;           // rate: 4 = sixteenths, 6 = sextuplets, 2 = eighths
     bool muted = false;
+    juce::String fxSharedPart;
+    bool fxRelative=false, fxReturn=false;
+    float fxRange=0.3f;
     bool glide = false;             // cc/parameter lanes: interpolate between steps
     juce::String lockSourceLaneId;  // non-empty: hidden lane carrying per-step parameter locks
     juce::Array<PatternStep> steps;
@@ -140,6 +155,14 @@ struct Pattern
     juce::String patternId;
     juce::String name;
     juce::Array<Lane> lanes;
+    juce::String kitMode = "play";
+    juce::String energyDonor;
+    int kitRate = 4;
+    int kitVelocity = 96, kitDrum = 0;
+    bool kitFull = false;
+    int energy = 0;
+    bool fixedKitVelocity=false;
+    bool energyEnabled = false, energyLines=false;
     float swing = 0.0f;             // 0..0.75: how late every second step lands
     juce::uint32 seed = 1;          // deterministic randomness (§18.8.13)
 
@@ -393,6 +416,7 @@ struct ArrangementItem
     juce::String chart;             // lyrics and chords, retaining line breaks and spacing
     juce::var commandSteps;
     juce::String rehearsalNote;
+    bool useEnergy=false;int startEnergy=0,endEnergy=0,riseBars=0;
 };
 
 struct Arrangement

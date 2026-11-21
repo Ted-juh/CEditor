@@ -31,6 +31,7 @@ void PerformanceEngine::prepare (double sampleRate, int blockSize, int numParts)
 
 void PerformanceEngine::setSong (std::unique_ptr<CompiledSong> song, int generation)
 {
+    for(auto& key:repeatKeys)key.store(0);
     reclaimRetiredSongs();
 
     auto* raw = song.get();
@@ -460,7 +461,7 @@ void PerformanceEngine::handleCommands (double positionPpq)
 
 void PerformanceEngine::emitNote (int partIndex, int clipIndex, juce::uint8 channel,
                                   juce::uint8 note, juce::uint8 velocity, double releasePpq,
-                                  int sampleOffset, bool postFx)
+                                  int sampleOffset, bool postFx, int chokeGroup, double onset,int chokePattern)
 {
     if (! juce::isPositiveAndBelow (partIndex, maxParts))
         return;
@@ -483,6 +484,8 @@ void PerformanceEngine::emitNote (int partIndex, int clipIndex, juce::uint8 chan
             continue;
 
         slot.active = true;
+        slot.bent=false;slot.chokePattern=chokePattern;slot.chokeGroup=chokeGroup;slot.onset=onset;
+        if(chokeGroup && chokeCount<(int)chokeHits.size())chokeHits[(size_t)chokeCount++]={chokePattern,chokeGroup,sampleOffset,onset};
         slot.releasePpq = releasePpq;
         slot.partIndex = partIndex;
         slot.clipIndex = clipIndex;
@@ -529,6 +532,7 @@ void PerformanceEngine::flushNotes (int clipIndex, int sampleOffset)
         {
             auto& output = slot.postFx ? postFxStaging[(size_t) slot.partIndex]
                                        : staging[(size_t) slot.partIndex];
+            if(slot.bent)output.addEvent(juce::MidiMessage::pitchWheel(slot.channel,8192),sampleOffset);
             output.addEvent (juce::MidiMessage::noteOff (slot.channel, slot.note), sampleOffset);
         }
         slot.active = false;
@@ -643,45 +647,56 @@ void PerformanceEngine::renderClip (int clipIndex, const CompiledSong& song,
         && state.fillAtPpq < clipEnd - timingEpsilon)
     {
         const auto edge = state.fillAtPpq;
-        renderPatternWindow (clipIndex,
+        renderPatternWindow (clipIndex,song,
                              patternFor (state.fillPatternIndex >= 0 ? clip.fillPatternIndex : -1),
                              block, numSamples,
                              clipStart, edge, clip.bypassMidiFx);
         applyFillEdge();
-        renderPatternWindow (clipIndex,
+        renderPatternWindow (clipIndex,song,
                              patternFor (state.fillPatternIndex >= 0 ? clip.fillPatternIndex : -1),
                              block, numSamples,
                              edge, clipEnd, clip.bypassMidiFx);
         return;
     }
 
-    renderPatternWindow (clipIndex,
+    renderPatternWindow (clipIndex,song,
                          patternFor (state.fillPatternIndex >= 0 ? clip.fillPatternIndex : -1),
                          block, numSamples,
                          clipStart, clipEnd, clip.bypassMidiFx);
 }
 
-void PerformanceEngine::renderPatternWindow (int clipIndex, const CompiledPattern& pattern,
+void PerformanceEngine::renderPatternWindow (int clipIndex, const CompiledSong& song,const CompiledPattern& pattern,
                                               const Transport::BlockTime& block, int numSamples,
                                               double clipStart, double clipEnd, bool postFx)
 {
     auto& state = clips[(size_t) clipIndex];
+    const int energy = pattern.energy ? pattern.energy->load (std::memory_order_relaxed) : 0;
     if (clipEnd <= clipStart)
         return;
 
     for (size_t laneIndex = 0; laneIndex < pattern.lanes.size(); ++laneIndex)
     {
         const auto& lane = pattern.lanes[laneIndex];
-        if (lane.muted || lane.events.empty())
+        if(!lane.isMuted() && lane.follow && lane.ownSteering && juce::isPositiveAndBelow(lane.partIndex,maxParts))steerOnly[(size_t)lane.partIndex]=true;
+        if (lane.isMuted() || lane.events.empty())
             continue;
 
         const bool isParameterLane = lane.type == LaneType::parameter;
-        if (isParameterLane ? lane.targetIndex < 0 : lane.partIndex < 0)
+        if (isParameterLane ? (lane.targetIndex < 0 && lane.gatePart<0) : lane.partIndex < 0)
             continue;   // unresolved: marked in the UI, silent here — never retargeted
 
         const auto laneLength = juce::jmax (0.0625, lane.lengthPpq);
-        const auto windowStart = clipStart - state.startPpq;
-        const auto windowEnd = juce::jmin (clipEnd, block.endPpq) - state.startPpq;
+        const double advance=lane.advanceMs*.001*currentSampleRate*block.ppqPerSample;
+        const auto windowStart = clipStart - state.startPpq+(clipStart<=state.startPpq+timingEpsilon?0:advance);
+        const auto windowEnd = juce::jmin (clipEnd, block.endPpq) - state.startPpq+advance;
+        if(juce::isPositiveAndBelow(lane.gatePart,maxParts))
+        {
+            auto& gates=gateBlocks[(size_t)lane.gatePart];
+            const double local=std::fmod(windowStart,laneLength);
+            bool open=lane.events.back().value>.5f;
+            for(const auto& e:lane.events){if(e.ppq>local)break;open=e.value>.5f;}
+            gates.add(block.sampleFor(clipStart,numSamples),open);
+        }
         if (windowEnd <= windowStart)
             continue;
 
@@ -704,17 +719,55 @@ void PerformanceEngine::renderPatternWindow (int clipIndex, const CompiledPatter
             {
                 if (event.ppq < from - timingEpsilon || event.ppq >= to - timingEpsilon)
                     continue;
-                if (! eventPlaysOnLoop (event, loop, (int) laneIndex))
+                if(lane.erased && juce::isPositiveAndBelow(event.sourceStep,64) && (lane.erased->load(std::memory_order_relaxed)&(1ULL<<event.sourceStep)))continue;
+                if (energy < event.minimumEnergy || !eventPlaysOnLoop (event, loop, (int) laneIndex))
                     continue;
 
-                const auto absolute = state.startPpq + loopStartPpq + event.ppq;
+                const auto absolute = juce::jmax(state.startPpq,state.startPpq+loopStartPpq+event.ppq-advance);
                 const auto offset = block.sampleFor (absolute, numSamples);
 
                 switch (event.type)
                 {
                     case CompiledEventType::note:
-                        emitNote (lane.partIndex, clipIndex, event.channel, event.data1,
-                                  event.data2, absolute + event.durationPpq, offset, postFx);
+                        if(lane.drumLevel==0)break;
+                        triggerDucks(lane,offset,event.data2);
+                        {
+                        int pitch=event.data1;
+                        if(lane.follow)
+                        {
+                            const auto mask=lane.sourceChannel?1u<<(lane.sourceChannel-1):65535u;
+                            uint64_t latest=0;int keyDown=-1;
+                            for(int key=lane.sourceLow;key<=lane.sourceHigh;++key)
+                                for(int channel=0;channel<16;++channel)
+                                    if((mask&(1u<<channel)) && ((lineHeld[(size_t)key]&(1u<<channel)) || lane.lineLatch)
+                                        && lineOrder[(size_t)key][(size_t)channel]>latest)
+                                    {keyDown=key;latest=lineOrder[(size_t)key][(size_t)channel];}
+                            if(lane.follow==1 || keyDown<0 || !(lineHeld[(size_t)keyDown]&mask))
+                            {if(keyDown>=0)
+                                {
+                                    pitch=juce::jlimit(0,127,pitch+keyDown-lane.lineRoot);
+                                    if(lane.lineDiatonic)
+                                    {
+                                        const int mask=lane.minorScale?0x5ad:0xab5;
+                                        const int pc=(pitch-lane.scaleRoot+132)%12;
+                                        if(!(mask&(1<<pc)))pitch=juce::jmax(0,pitch-1);
+                                    }
+                                }}
+                            else
+                            {
+                                int distance=128,best=pitch;
+                                for(int key=lane.sourceLow;key<=lane.sourceHigh;++key)if(lineHeld[(size_t)key]&mask)
+                                    for(int octave=-10;octave<=10;++octave)
+                                    {
+                                        const int n=key+12*octave;
+                                        if(n>=0 && n<=127 && std::abs(n-pitch)<distance){best=n;distance=std::abs(n-pitch);}
+                                    }
+                                pitch=best;
+                            }
+                        }
+                        emitNote (lane.partIndex, clipIndex, event.channel, (juce::uint8)pitch,
+                                  (juce::uint8)juce::jlimit(1,127,event.data2*lane.drumLevel/100), absolute + event.durationPpq, offset, postFx,lane.chokeGroup,absolute,(int)(&pattern-song.patterns.data()));
+                        }
                         break;
 
                     case CompiledEventType::controller:
@@ -728,10 +781,22 @@ void PerformanceEngine::renderPatternWindow (int clipIndex, const CompiledPatter
                         }
                         break;
 
+                    case CompiledEventType::pitchBend:
+                        if(juce::isPositiveAndBelow(lane.partIndex,maxParts))
+                        {
+                            auto& out=postFx?postFxStaging[(size_t)lane.partIndex]:staging[(size_t)lane.partIndex];
+                            for(auto& note:sounding)if(note.active && note.clipIndex==clipIndex && note.partIndex==lane.partIndex && note.channel==event.channel)note.bent=event.value!=0;
+                            out.addEvent(juce::MidiMessage::pitchWheel(event.channel,juce::jlimit(0,16383,8192+juce::roundToInt(event.value*8192))),offset);
+                        }
+                        break;
                     case CompiledEventType::parameter:
                         // Straight out to the message thread; the audio thread never touches
                         // a plug-in parameter object.
-                        pushEvent (OutEvent::Type::parameterValue, lane.targetIndex, event.value);
+                        if(juce::isPositiveAndBelow(lane.gatePart,maxParts))
+                        {gateBlocks[(size_t)lane.gatePart].add(offset,event.value>.5f);break;}
+                        if(juce::isPositiveAndBelow(lane.targetIndex,(int)song.parameterTargets.size()))
+                            song.parameterTargets[(size_t)lane.targetIndex].schedule(offset,event.value);
+                        pushEvent (OutEvent::Type::parameterValue, lane.targetIndex, event.value, clipIndex);
                         break;
                 }
             }
@@ -739,7 +804,7 @@ void PerformanceEngine::renderPatternWindow (int clipIndex, const CompiledPatter
 
         // Glide: one interpolated value per block, so a ramp is smooth without the audio
         // thread ever emitting more than a bounded number of events (§18.8.7).
-        if (lane.glide && laneIndex < maxGlideLanes
+        if (lane.gatePart<0 && lane.glide && laneIndex < maxGlideLanes
             && (lane.type == LaneType::parameter || lane.type == LaneType::cc)
             && lane.events.size() >= 2)
         {
@@ -768,7 +833,8 @@ void PerformanceEngine::renderPatternWindow (int clipIndex, const CompiledPatter
                 last = value;
                 if (lane.type == LaneType::parameter)
                 {
-                    pushEvent (OutEvent::Type::parameterValue, lane.targetIndex, value);
+                    if(juce::isPositiveAndBelow(lane.targetIndex,(int)song.parameterTargets.size()))song.parameterTargets[(size_t)lane.targetIndex].schedule(0,value);
+                    pushEvent (OutEvent::Type::parameterValue, lane.targetIndex, value, clipIndex);
                 }
                 else if (juce::isPositiveAndBelow (lane.partIndex, maxParts))
                 {
@@ -832,14 +898,84 @@ void PerformanceEngine::captureFrom (const juce::MidiBuffer& liveInput, const Co
     }
 }
 
+void PerformanceEngine::scheduleDuck(int target,DuckHit hit)
+{
+    if(!juce::isPositiveAndBelow(target,maxParts) || hit.depth<=0)return;
+    if(hit.offset>=duckFrames)
+    {
+        hit.offset-=duckFrames;
+        if(delayedCount<(int)delayedDucks.size())delayedDucks[(size_t)delayedCount++]={target,0,hit};
+        return;
+    }
+    auto& out=duckBlocks[(size_t)target];
+    if(out.count<(int)out.hits.size())out.hits[(size_t)out.count++]=hit;
+}
+void PerformanceEngine::triggerDucks(const CompiledLane& lane,int offset,int velocity)
+{
+    for(size_t i=0;i<lane.duckTargets.size();++i)
+    {
+        const int depth=juce::roundToInt(lane.duckLevels[i]*(1.-lane.duckStrength*.01*(1.-velocity/127.)));
+        scheduleDuck(lane.duckTargets[i],{offset+juce::roundToInt(lane.advanceMs*.001*currentSampleRate),depth,lane.duckRelease,lane.duckAttackMs,lane.duckHoldMs,lane.duckReleaseMs});
+    }
+}
+
+void PerformanceEngine::renderRepeats(const Transport::BlockTime& block,int samples)
+{
+    const auto* song=liveSong.load();
+    const bool playing=block.endPpq>block.startPpq;
+    const double per=playing ? block.ppqPerSample : transport.getTempo()/(60*currentSampleRate);
+    const double start=playing ? block.startPpq : idleRepeatBeat;
+    const int firstSample=playing ? block.leadingSamples : 0;
+    const double end=start+per*(samples-firstSample);idleRepeatBeat=end;
+    for(size_t i=0;i<repeatVoices.size();++i)
+    {
+        const auto key=repeatKeys[i].load();auto& v=repeatVoices[i];
+        auto stop=[&](int offset){
+            if(v.off>=0 && juce::isPositiveAndBelow(v.part,maxParts))
+                staging[(size_t)v.part].addEvent(juce::MidiMessage::noteOff(v.channel,v.note),offset);
+            v.off=-1;
+        };
+        if(v.key!=key){stop(0);v.key=key;}
+        if(!key || !song)continue;
+        const int p=(int)((key>>1)&65535),l=(int)((key>>17)&65535);
+        if(!juce::isPositiveAndBelow(p,(int)song->patterns.size()) || !juce::isPositiveAndBelow(l,(int)song->patterns[(size_t)p].lanes.size())){stop(0);continue;}
+        const auto& lane=song->patterns[(size_t)p].lanes[(size_t)l];
+        if(lane.isMuted() || !juce::isPositiveAndBelow(lane.partIndex,maxParts)){stop(0);continue;}
+        auto offset=[&](double beat){return juce::jlimit(0,samples-1,firstSample+(int)std::round((beat-start)/per));};
+        if(v.off>=0 && v.off<end)stop(offset(v.off));
+        const int rate=(int)((key>>40)&15),pressure=repeatPressure[i].load(),strength=pressure?pressure:(int)((key>>33)&127);
+        for(int grid=(int)std::floor(start*rate)-1;grid<=(int)std::ceil(end*rate)+1;++grid)
+        {
+            if(grid<0 || lane.drumLevel==0)continue;
+            int step=(grid*lane.stepsPerBeat/rate)%juce::jlimit(1,64,lane.stepCount);
+            const double beat=(grid+((grid&1)?lane.swing*.5:0)+lane.repeatNudge[(size_t)step])/rate;
+            if(beat<start || beat>=end)continue;
+            const int at=offset(beat);
+            stop(at);v.part=lane.partIndex;v.note=lane.pitch;v.channel=lane.channel;
+            staging[(size_t)v.part].addEvent(juce::MidiMessage::noteOn(v.channel,v.note,(juce::uint8)juce::jlimit(1,127,strength*lane.drumLevel/100)),at);
+            if(lane.duckPads)triggerDucks(lane,at,strength);
+            v.off=beat+.42/rate;if(v.off<end)stop(offset(v.off));
+        }
+    }
+}
+
 void PerformanceEngine::processBlock (int numSamples, juce::MidiBuffer& liveInput)
 {
+    chokeCount=0;steerOnly.fill(false);
     for (int i = 0; i < maxParts; ++i)
     {
+        gateBlocks[(size_t)i].count=0;
+        auto& ducks=duckBlocks[(size_t)i];ducks.count=0;
+
         staging[(size_t) i].clear();
         postFxStaging[(size_t) i].clear();
     }
 
+    duckFrames=numSamples;
+    const int delayed=delayedCount;delayedCount=0;
+    for(int i=0;i<delayed;++i){auto event=delayedDucks[(size_t)i];scheduleDuck(event.target,event.hit);}
+    auto queued=duckFifo.read(duckFifo.getNumReady());
+    queued.forEach([&](int i){auto event=pendingDuckHits[(size_t)i];event.hit.offset=juce::roundToInt(event.delayMs*.001*currentSampleRate);scheduleDuck(event.target,event.hit);});
     // Replay enters at exactly the same point as a live keyboard. Everything downstream —
     // mapping, splits, modulation, MIDI FX and hardware — therefore sees the same performance.
     injectReplayMidi (liveInput, numSamples);
@@ -855,8 +991,23 @@ void PerformanceEngine::processBlock (int numSamples, juce::MidiBuffer& liveInpu
     for (const auto metadata : liveInput)
     {
         const auto message = metadata.getMessage();
+        if(message.isAllNotesOff()||message.isAllSoundOff()){lineHeld={};lineOrder={};lastLineKey=-1;}
+        else if(message.isNoteOn()){lineOrder[(size_t)message.getNoteNumber()][(size_t)message.getChannel()-1]=++lineSerial;lineHeld[(size_t)message.getNoteNumber()] |= (1u<<(message.getChannel()-1));lastLineKey=message.getNoteNumber();}
+        else if(message.isNoteOff())
+        {
+            lineHeld[(size_t)message.getNoteNumber()] &= ~(1u<<(message.getChannel()-1));
+            if(lastLineKey>=0 && !lineHeld[(size_t)lastLineKey])
+            {lastLineKey=-1;for(int i=127;i>=0;--i)if(lineHeld[(size_t)i]){lastLineKey=i;break;}}
+        }
         if (message.isNoteOn())
         {
+            if(const auto* song=liveSong.load())
+                for(const auto& [pattern,index]:song->noteDucks)
+                {
+                    const auto& lane=song->patterns[(size_t)pattern].lanes[(size_t)index];
+                    if(!lane.isMuted() && lane.pitch==message.getNoteNumber() && (lane.sourceChannel==0 || lane.sourceChannel==message.getChannel()))
+                        triggerDucks(lane,metadata.samplePosition,message.getVelocity());
+                }
             pushEvent (OutEvent::Type::modulationSource, velocitySource,
                        message.getFloatVelocity(), message.getChannel(), message.getNoteNumber());
             pushEvent (OutEvent::Type::envelopeGate, 1, message.getFloatVelocity(),
@@ -891,6 +1042,8 @@ void PerformanceEngine::processBlock (int numSamples, juce::MidiBuffer& liveInpu
 
     if (panicRequested.exchange (false))
     {
+        for(auto& key:repeatKeys)key.store(0);
+        lineHeld={};lineOrder={};lastLineKey=-1;
         flushNotes (-1, 0);
         pendingEmptySceneToken = 0;
         pendingEmptySceneAtPpq = -1.0;
@@ -906,6 +1059,8 @@ void PerformanceEngine::processBlock (int numSamples, juce::MidiBuffer& liveInpu
             state.fillAtPpq = -1.0;
         }
     }
+
+    renderRepeats(block,numSamples);
 
     // A jump or a stop releases everything the engine is holding: no orphan notes, ever
     // (§18.8.13). The notes belong to this engine, so nothing else has to know.
@@ -928,6 +1083,19 @@ void PerformanceEngine::processBlock (int numSamples, juce::MidiBuffer& liveInpu
     }
 
     const auto* song = liveSong.load();
+    {
+        auto pending=kitFifo.read(kitFifo.getNumReady());
+        pending.forEach([&](int i){
+            const auto& hit=kitQueue[(size_t)i];
+            if(!song || !block.playing || hit.generation!=getGeneration() || !juce::isPositiveAndBelow(hit.pattern,(int)song->patterns.size()))return;
+            const auto& pattern=song->patterns[(size_t)hit.pattern];
+            if(!juce::isPositiveAndBelow(hit.lane,(int)pattern.lanes.size()))return;
+            const auto& lane=pattern.lanes[(size_t)hit.lane];
+            if(lane.isMuted())return;
+            emitNote(lane.partIndex,-1,(juce::uint8)lane.channel,(juce::uint8)hit.pitch,(juce::uint8)hit.velocity,
+                block.startPpq+transport.getTempo()*.002,0,false,lane.chokeGroup,block.startPpq,hit.pattern);
+        });
+    }
     if (song == nullptr || ! block.playing)
         return;
 
@@ -955,7 +1123,6 @@ void PerformanceEngine::processBlock (int numSamples, juce::MidiBuffer& liveInpu
         }
     }
 
-    releaseDueNotes (block, numSamples);
     captureFrom (liveInput, *song, block, numSamples);
 
     for (int i = 0; i < (int) song->clips.size() && i < maxClips; ++i)
@@ -981,6 +1148,14 @@ void PerformanceEngine::processBlock (int numSamples, juce::MidiBuffer& liveInpu
             pushEvent (OutEvent::Type::clipStopped, i, 0.0f);
         }
     }
+    for(int i=0;i<chokeCount;++i)
+    {
+        const auto& hit=chokeHits[(size_t)i];
+        for(auto& note:sounding)if(note.active && note.chokePattern==hit.clip && note.chokeGroup==hit.group && note.onset<hit.beat)
+            note.releasePpq=juce::jmin(note.releasePpq,hit.beat);
+    }
+    releaseDueNotes (block, numSamples);
+
 }
 
 } // namespace ceditor::perf

@@ -43,7 +43,12 @@ namespace
         const auto& step = lane.steps.getReference (stepIndex);
         const auto base = stepPosition (stepIndex, stepPpq, pattern.swing, step.microtiming);
         const auto ratchets = juce::jlimit (1, 8, step.ratchets);
-        const auto full = noteDuration (lane, stepIndex, stepPpq);
+        auto full = noteDuration (lane, stepIndex, stepPpq);
+        if(lane.type==LaneType::note && step.slide && lane.lineGlide!="bend")
+        {
+            const auto* next=lane.findStep(stepIndex+1);
+            if(next && next->active) full=juce::jmax(full,stepPpq*1.08);
+        }
         // Ratchets share the step: each retrigger gets its slice, gated like the original.
         const auto slice = stepPpq / (double) ratchets;
         const auto duration = ratchets > 1 ? juce::jmin (full, slice * 0.9) : full;
@@ -51,12 +56,13 @@ namespace
         for (int r = 0; r < ratchets; ++r)
         {
             CompiledEvent event;
+            event.sourceStep=stepIndex;
             event.ppq = base + slice * (double) r;
             event.durationPpq = duration;
             event.type = CompiledEventType::note;
             event.channel = (juce::uint8) juce::jlimit (1, 16, lane.channel);
             event.data1 = (juce::uint8) juce::jlimit (0, 127, noteNumber);
-            event.data2 = (juce::uint8) juce::jlimit (1, 127, step.velocity);
+            event.data2 = (juce::uint8) juce::jlimit (1, 127, step.velocity + (lane.type==LaneType::note && step.accent?lane.lineAccent:0));
             event.probability = (juce::uint8) juce::jlimit (0, 100, step.probability);
             event.conditionEvery = (juce::uint8) juce::jlimit (1, 16, step.conditionEvery);
             event.conditionOffset = (juce::uint8) juce::jlimit (0, 15, step.conditionOffset);
@@ -64,6 +70,15 @@ namespace
             // not correlated between steps the way a single stream would be.
             event.seed = deterministicRoll (pattern.seed, stepIndex,
                                             noteNumber * 31 + r * 7 + (int) lane.laneId.hashCode());
+            if (pattern.energyEnabled && (lane.type == LaneType::drum || (pattern.energyLines && lane.type==LaneType::note)))
+            {
+                const bool onBeat = stepIndex % lane.stepsPerBeat == 0;
+                if (!onBeat || (lane.type==LaneType::drum && step.velocity < 100))
+                {
+                    const int priority = step.velocity < 65 ? 0 : onBeat ? 65 : stepIndex % 2 == 0 ? 42 : 20;
+                    event.minimumEnergy = -1 - priority - (int)(event.seed % 18u);
+                }
+            }
             compiled.events.push_back (event);
         }
     }
@@ -79,19 +94,67 @@ std::unique_ptr<CompiledSong> compileSong (const juce::Array<Pattern>& patterns,
     for (const auto& pattern : patterns)
     {
         CompiledPattern compiledPattern;
+        if (pattern.energyEnabled)
+            compiledPattern.energy = std::make_shared<std::atomic<int>> (pattern.energy);
         compiledPattern.patternId = pattern.patternId;
         compiledPattern.lengthPpq = pattern.lengthPpq();
 
-        for (const auto& lane : pattern.lanes)
+        std::vector<const Lane*> playbackLanes;
+        for(const auto& row:pattern.lanes)playbackLanes.push_back(&row);
+        for(const auto& other:patterns)if(other.patternId!=pattern.patternId)
+            for(const auto& shared:other.lanes)
+            {
+                if(shared.type!=LaneType::parameter || shared.fxSharedPart.isEmpty() || shared.lockSourceLaneId.isNotEmpty())continue;
+                if(std::none_of(pattern.lanes.begin(),pattern.lanes.end(),[&](const Lane& row){return row.targetPartId==shared.fxSharedPart;}))continue;
+                if(std::none_of(playbackLanes.begin(),playbackLanes.end(),[&](const Lane* row){
+                    return row->type==LaneType::parameter && row->targetId==shared.targetId && row->parameterId==shared.parameterId;
+                }))playbackLanes.push_back(&shared);
+            }
+        for (const auto* row : playbackLanes)
         {
+            const auto& lane=*row;
             CompiledLane compiled;
             compiled.type = lane.type;
+            if(lane.type==LaneType::drum)compiled.liveMuted=std::make_shared<std::atomic<bool>>(false);
+            if(lane.type==LaneType::drum)compiled.erased=std::make_shared<std::atomic<uint64_t>>(0);
+            compiled.duckPads=lane.duckPads;compiled.lineLatch=lane.lineLatch;compiled.lineDiatonic=lane.lineDiatonic;compiled.ownSteering=lane.lineSource.isEmpty() || lane.lineSource==lane.targetPartId;
+            compiled.drumLevel=lane.type==LaneType::drum?lane.drumLevel:100;
+            compiled.chokeGroup=lane.type==LaneType::drum?lane.chokeGroup:0;
+            compiled.pitch=lane.drumNote;compiled.channel=lane.channel;compiled.swing=pattern.swing;
+            for(int i=0;i<juce::jmin(64,lane.steps.size());++i)compiled.repeatNudge[(size_t)i]=lane.steps[i].microtiming;
+            if(lane.type==LaneType::note)
+            {
+                compiled.follow=lane.lineFollow=="key"?1:lane.lineFollow=="chord"?2:0;
+                compiled.lineRoot=lane.lineRoot;
+            }
             compiled.lengthPpq = lane.lengthPpq();
             compiled.stepCount = juce::jmax (1, lane.stepCount);
             compiled.stepsPerBeat = juce::jmax (1, lane.stepsPerBeat);
+            if (lane.type==LaneType::drum && lane.duckPartId.isNotEmpty() && context.partIndexFor)
+            {
+                compiled.duckPart=context.partIndexFor(lane.duckPartId);
+                if(compiled.duckPart>=0)compiled.duckTargets.push_back(compiled.duckPart);
+                for(const auto& id:lane.duckExtra)
+                {
+                    const int index=context.partIndexFor(id);
+                    if(index>=0 && std::find(compiled.duckTargets.begin(),compiled.duckTargets.end(),index)==compiled.duckTargets.end())
+                        compiled.duckTargets.push_back(index);
+                }
+                for(int target:compiled.duckTargets)
+                {
+                    int depth=lane.duckDepthDb;
+                    for(const auto& [id,db]:lane.duckLevels)if(context.partIndexFor(id)==target)depth=db;
+                    compiled.duckLevels.push_back(depth);
+                }
+                compiled.duckStrength=lane.duckStrength;compiled.duckNotes=lane.duckNotes;compiled.duckReleaseMs=lane.duckReleaseMs;
+                compiled.duckAttackMs=lane.duckAttackMs;compiled.duckHoldMs=lane.duckHoldMs;
+                compiled.duckDepth=lane.duckDepthDb;compiled.duckRelease=lane.duckReleaseSteps;
+            }
             compiled.muted = lane.muted;
             compiled.glide = lane.glide;
 
+            if(lane.type==LaneType::parameter && lane.parameterId=="@stepGate" && context.partIndexFor)
+                compiled.gatePart=context.partIndexFor(lane.targetId);
             if (lane.type == LaneType::parameter)
             {
                 // An automation lane resolves to a row, or to nothing — and "nothing" is a
@@ -102,7 +165,7 @@ std::unique_ptr<CompiledSong> compileSong (const juce::Array<Pattern>& patterns,
                 if (resolves)
                 {
                     compiled.targetIndex = (int) song->parameterTargets.size();
-                    song->parameterTargets.push_back ({ lane.targetId, lane.parameterId });
+                    song->parameterTargets.push_back ({ lane.targetId, lane.parameterId, lane.fxRelative, lane.fxReturn, lane.fxRange });
                 }
             }
             else
@@ -111,17 +174,81 @@ std::unique_ptr<CompiledSong> compileSong (const juce::Array<Pattern>& patterns,
                                        ? context.partIndexFor (lane.targetPartId) : -1;
             }
 
+            const Lane* donor=nullptr;
+            if(pattern.energyEnabled && pattern.energyDonor.isNotEmpty())
+                for(const auto& other:patterns) if(other.patternId==pattern.energyDonor)
+                    for(const auto& row:other.lanes)
+                        if(row.type==LaneType::drum && row.drumNote==lane.drumNote && row.targetPartId==lane.targetPartId && row.channel==lane.channel && row.stepsPerBeat==lane.stepsPerBeat)
+                        {donor=&row;break;}
             const auto stepPpq = 1.0 / (double) juce::jmax (1, lane.stepsPerBeat);
 
             for (int i = 0; i < lane.steps.size(); ++i)
             {
                 const auto& step = lane.steps.getReference (i);
+                if (pattern.energyEnabled && lane.type == LaneType::drum && !step.active && !step.tie)
+                {
+                    // Insert a quiet midpoint only between two written hits, including across the loop.
+                    const int size = lane.steps.size();
+                    const auto& before = lane.steps.getReference ((i + size - 1) % size);
+                    const auto& after = lane.steps.getReference ((i + 1) % size);
+                    const auto* extra=donor?donor->findStep(i%juce::jmax(1,donor->stepCount)):nullptr;
+                    if ((extra && extra->active) || (pattern.energyDonor.isEmpty() && before.active && after.active && size > 2))
+                    {
+                        CompiledEvent ghost;
+                        ghost.sourceStep=i;
+                        ghost.minimumEnergy = 1 + (int) (deterministicRoll (pattern.seed,i,lane.drumNote) % 100);
+                        ghost.ppq = stepPosition (i, stepPpq, pattern.swing, 0);
+                        ghost.durationPpq = stepPpq * 0.45;
+                        ghost.channel = (juce::uint8) lane.channel;
+                        ghost.data1 = (juce::uint8) lane.drumNote;
+                        ghost.data2 = (juce::uint8) juce::jlimit (1, 127, (before.velocity + after.velocity) / 4);
+                        if(extra)
+                        {
+                            ghost.minimumEnergy=juce::jlimit(1,100,101-extra->velocity*100/127);
+                            ghost.data2=(juce::uint8)extra->velocity;ghost.durationPpq=stepPpq*extra->gate;
+                            ghost.ppq=stepPosition(i,stepPpq,pattern.swing,extra->microtiming);
+                        }
+                        compiled.events.push_back (ghost);
+                    }
+                }
+                if(compiled.gatePart>=0)
+                {
+                    CompiledEvent edge;edge.ppq=stepPosition(i,stepPpq,pattern.swing,step.microtiming);
+                    edge.type=CompiledEventType::parameter;edge.value=step.active?1.f:0.f;
+                    compiled.events.push_back(edge);continue;
+                }
                 if (! step.active || step.tie)
                     continue;   // a tie is duration on the step before it, never an event
 
                 switch (lane.type)
                 {
                     case LaneType::note:
+                        if(lane.lineGlide=="cc" && (step.slide || (i>0 && lane.steps[i-1].slide)))
+                        {
+                            CompiledEvent cc;
+                            cc.type=CompiledEventType::controller;cc.ppq=stepPosition(i,stepPpq,pattern.swing,step.microtiming);
+                            cc.channel=(juce::uint8)lane.channel;cc.data1=65;cc.data2=step.slide?127:0;
+                            compiled.events.push_back(cc);
+                            if(step.slide){cc.data1=5;cc.data2=juce::jlimit(1,127,juce::roundToInt(step.gate*64));compiled.events.push_back(cc);}
+                        }
+                        if(lane.lineGlide=="bend" && step.slide)
+                        {
+                            const auto* next=lane.findStep(i+1);
+                            if(next && next->active && std::abs(next->note-step.note)<=lane.bendRange)
+                            {
+                                const double start=stepPosition(i,stepPpq,pattern.swing,step.microtiming);
+                                const double end=stepPosition(i+1,stepPpq,pattern.swing,next->microtiming);
+                                const double duration=juce::jmax(.001,juce::jmin(end-start,stepPpq*(double)step.gate));
+                                for(int j=0;j<=16;++j)
+                                {
+                                    CompiledEvent e;e.type=CompiledEventType::pitchBend;e.channel=(juce::uint8)lane.channel;
+                                    e.ppq=start+duration*j/16.;e.value=j==16?0.f:(float)(next->note-step.note)/lane.bendRange*j/15.f;
+                                    e.seed=deterministicRoll(pattern.seed,i,step.note*31+(int)lane.laneId.hashCode());
+                                    e.conditionEvery=(juce::uint8)step.conditionEvery;e.conditionOffset=(juce::uint8)step.conditionOffset;e.probability=(juce::uint8)step.probability;
+                                    compiled.events.push_back(e);
+                                }
+                            }
+                        }
                         addNoteEvents (compiled, lane, pattern, i, step.note, stepPpq);
                         break;
 
@@ -167,6 +294,18 @@ std::unique_ptr<CompiledSong> compileSong (const juce::Array<Pattern>& patterns,
             compiledPattern.lanes.push_back (std::move (compiled));
         }
 
+        for(int amount:{-100,-50,0,50,100})
+        {
+            uint64_t mask=0;
+            for(const auto& lane:compiledPattern.lanes)for(const auto& event:lane.events)
+                if(event.type==CompiledEventType::note && event.minimumEnergy<=amount && juce::isPositiveAndBelow(event.sourceStep,64))
+                    mask|=uint64_t(1)<<event.sourceStep;
+            juce::String steps;for(int i=0;i<64;++i)steps+=mask&(uint64_t(1)<<i)?"1":"0";
+            compiledPattern.energyPreviews.add(steps);
+        }
+        for(int i=0;i<(int)compiledPattern.lanes.size();++i)
+            if(compiledPattern.lanes[(size_t)i].duckNotes && !compiledPattern.lanes[(size_t)i].duckTargets.empty())
+                song->noteDucks.emplace_back((int)song->patterns.size(),i);
         song->patterns.push_back (std::move (compiledPattern));
     }
 

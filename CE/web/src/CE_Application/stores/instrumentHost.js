@@ -142,7 +142,10 @@ export async function openPracticeSong(file) {
   const reader = new FileReader();
   const request = ++practiceRead;
   reader.onload = () => {
-    if (request === practiceRead) practiceCommand('openPracticeSong', {name:file.name, bytes:String(reader.result).split(',')[1]});
+    if (request !== practiceRead) return;
+    let legacyShowRig = true;
+    try { legacyShowRig = localStorage.getItem('hostage.practice.showBackingNotes') !== 'false'; } catch {}
+    practiceCommand('openPracticeSong', {name:file.name, bytes:String(reader.result).split(',')[1], legacyShowRig});
   };
   reader.onerror = () => { if (request === practiceRead) hostLastError.set('Could not read ' + file.name); };
   reader.readAsDataURL(file);
@@ -372,7 +375,7 @@ export function emptySurfaceScreen() {
 
 // A stage page is one call with one payload instead of a knob page's set_labels + set_values.
 // Only these two: the name is a function the page runs, so nothing else is let through.
-export const SURFACE_STAGE_CALLS = { chain:"set_chain", module:"set_module", feedback:'set_feedback', channel:'set_channel', lineCheck:'set_linecheck', practice:'set_practice', graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
+export const SURFACE_STAGE_CALLS = { groove:"set_build_kit",beatbox:"set_build_kit",steps:"set_build_kit",duck:"set_build_kit",samples:"set_build_kit",keys:"set_build_kit",energy:"set_build_kit",line:"set_build_kit",drums:"set_build_kit",kit:"set_build_kit",pattern:"set_build_kit", chain:"set_chain", module:"set_module", feedback:'set_feedback', channel:'set_channel', lineCheck:'set_linecheck', practice:'set_practice', graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
                                      changes: 'set_changes', meters: 'set_meters', live: 'set_live' };
 
 export function normalizeSurfaceScreen(payload) {
@@ -388,7 +391,7 @@ export function normalizeSurfaceScreen(payload) {
     pageCount: count,
     chooserGroup: Number(payload?.chooserGroup ?? -1),
     activeGroup: payload?.activeGroup,
-    pageKind: ['chain','lineCheck','practice','chooser','help','eq','presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
+    pageKind: ['groove','beatbox','steps','duck','samples','keys','energy','line','drums','kit','pattern','chain','lineCheck','practice','chooser','help','eq','presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
       .includes(payload?.pageKind)
       ? payload.pageKind : 'control',
     pageId: String(payload?.pageId ?? ''),
@@ -3068,6 +3071,7 @@ const normalizeStep = (s) => ({
   microtiming: Number(s?.microtiming ?? 0),
   probability: Number(s?.probability ?? 100),
   ratchets: Number(s?.ratchets ?? 1),
+  accent:!!s?.accent,slide:!!s?.slide,
   tie: s?.tie === true,
   every: Number(s?.every ?? 1),
   offset: Number(s?.offset ?? 0),
@@ -3933,6 +3937,7 @@ export function normalizeResponseProfile(profile) {
 
 const normalizeSection = (i) => ({
   commandSteps: Array.isArray(i?.commandSteps) ? i.commandSteps : [],
+  useEnergy:!!i?.useEnergy,startEnergy:Number(i?.startEnergy??0),endEnergy:Number(i?.endEnergy??0),riseBars:Number(i?.riseBars??0),
   chart: String(i?.chart ?? ''), rehearsalNote:String(i?.rehearsalNote ?? ''),
   itemId: String(i?.itemId ?? ''),
   name: String(i?.name ?? ''),
@@ -3979,6 +3984,7 @@ export function normalizePerformance(payload) {
     // key on one object is a bug waiting to be found by somebody else.
     gestureShapes: (Array.isArray(p.gestureShapes) ? p.gestureShapes : [])
       .map(normalizeGestureShape).filter((shape) => shape.gestureId && shape.points.length >= 2),
+    beatbox:p.beatbox??{},
     patterns: (Array.isArray(p.patterns) ? p.patterns : []).map((pattern) => ({
       patternId: String(pattern?.patternId ?? ''),
       name: String(pattern?.name ?? ''),
@@ -3989,6 +3995,11 @@ export function normalizePerformance(payload) {
       variationLabel: ['A', 'B', 'C', 'D'].includes(String(pattern?.variationLabel))
         ? String(pattern.variationLabel) : '',
       variationSourcePatternId: String(pattern?.variationSourcePatternId ?? ''),
+      energyLines:!!pattern?.energyLines,energyPreviews:pattern?.energyPreviews||[],
+      energyDonor:pattern?.energyDonor??"",
+      kitRate:Number(pattern?.kitRate??4),
+      energy: Number(pattern?.energy ?? 0), kitMode: pattern?.kitMode ?? 'play',
+      kitDrum: Number(pattern?.kitDrum ?? 0), fixedKitVelocity:!!pattern?.fixedKitVelocity,kitFull: !!pattern?.kitFull, kitVelocity: Number(pattern?.kitVelocity ?? 96),
       variationAmount: Math.max(0, Math.min(1, Number(pattern?.variationAmount ?? 0.55))),
       appliedGrooveId: String(pattern?.appliedGrooveId ?? ''),
       appliedGrooveAmount: Math.max(0, Math.min(1, Number(pattern?.appliedGrooveAmount ?? 0))),
@@ -4003,6 +4014,16 @@ export function normalizePerformance(payload) {
         resolved: lane?.resolved === true,
         channel: Number(lane?.channel ?? 1),
         ccNumber: Number(lane?.ccNumber ?? 74),
+        fxSharedPart:String(lane?.fxSharedPart??""),
+        fxRelative:!!lane?.fxRelative,fxReturn:!!lane?.fxReturn,fxRange:Number(lane?.fxRange??.3),
+        lineFollow:lane?.lineFollow??"off",bendRange:Number(lane?.bendRange??2),lineGlide:lane?.lineGlide??"synth",lineRoot:Number(lane?.lineRoot??60),lineAccent:Number(lane?.lineAccent??24),
+        drumLevel:Number(lane?.drumLevel??100),
+        duckAttackMs:Number(lane?.duckAttackMs??1),
+        duckHoldMs:Number(lane?.duckHoldMs??0),
+        lineLatch:!!lane?.lineLatch,lineDiatonic:!!lane?.lineDiatonic,lineSource:lane?.lineSource||"",duckLevels:lane?.duckLevels||{},duckNotes:!!lane?.duckNotes,duckStrength:Number(lane?.duckStrength||0),duckReleaseMs:Number(lane?.duckReleaseMs||0),duckPads:lane?.duckPads!==false,duckExtra:lane?.duckExtra||[],
+        liveMuted:!!lane?.liveMuted,
+        chokeGroup:Number(lane?.chokeGroup??0),
+        duckPartId:String(lane?.duckPartId??''),duckDepthDb:Number(lane?.duckDepthDb??8),duckReleaseSteps:Number(lane?.duckReleaseSteps??1),
         drumNote: Number(lane?.drumNote ?? 36),
         stepCount: Number(lane?.stepCount ?? 16),
         stepsPerBeat: Number(lane?.stepsPerBeat ?? 4),
@@ -5303,6 +5324,8 @@ export function normalizeHostState(payload) {
       })),
       parts: (Array.isArray(rack.parts) ? rack.parts : []).map((part) => ({
         partId: String(part?.partId ?? ''),
+        sampleKits:part?.sampleKits||[],
+        samplePads: Array.isArray(part?.samplePads)?part.samplePads:[],
         pluginCeId: String(part?.pluginCeId ?? ''),
         pluginName: String(part?.pluginName ?? ''),
         pluginVendor: String(part?.pluginVendor ?? ''),
@@ -5328,7 +5351,7 @@ export function normalizeHostState(payload) {
           pan:Number(s?.pan ?? 0),
         })),
         extraOuts: (Array.isArray(part?.extraOuts) ? part.extraOuts : []).map((o) => ({
-          pairIndex: Number(o?.pairIndex ?? 1),
+          pairIndex: Number(o?.pairIndex ?? 1),pan:Number(o?.pan||0),sendLevel:Number(o?.sendLevel||0),sendReturn:o?.sendReturn||"",label:o?.label||"",
           gain: Number(o?.gain ?? 1),
         })),
         outputChannels: Number(part?.outputChannels ?? 0),
@@ -6762,7 +6785,7 @@ function applyMockEdit(state, payload) {
     if (!target || pairIndex < 1) return next;
     const gain = Math.min(2, Math.max(0, Number(payload.gain ?? 1)));
     const extra = target.extraOuts.find((o) => o.pairIndex === pairIndex);
-    if (extra) extra.gain = gain;
+    if (extra) {extra.gain=gain;for(const key of ["label","pan","sendLevel","sendReturn"])if(key in payload)extra[key]=payload[key];}
     else target.extraOuts.push({ pairIndex, gain });
     return next;
   }
@@ -7851,7 +7874,12 @@ function applyMockEdit(state, payload) {
       patternId,
       seed: mockPatternSeed(patternId),
       name: payload.name || `Pattern ${perf.patterns.length + 1}`,
-      lanes: [{ laneId: `${patternId}-lane-1`, type: 'note', name: 'Notes',
+      lanes: payload.kind==='drums' ? [36,38,42,46,39,45,49,51].map((drumNote,i)=>({
+        laneId:`${patternId}-drum-${i}`,type:'drum',channel:10,drumNote,
+        name:['Bass Drum','Snare','Closed Hi-Hat','Open Hi-Hat','Hand Clap','Tom','Crash','Ride'][i],
+        resolved:!!next.rack.focusedPartId,targetPartId:next.rack.focusedPartId,stepCount:16,stepsPerBeat:4,
+        steps:Array.from({length:16},()=>({}))
+      })) : [{ laneId: `${patternId}-lane-1`, type: 'note', name: 'Notes',
                 targetPartId: next.rack.focusedPartId, resolved: true,
                 targetName: part(next.rack.focusedPartId)?.pluginName ?? '',
                 stepCount: 16, stepsPerBeat: 4,
@@ -7944,8 +7972,22 @@ function applyMockEdit(state, payload) {
     if (target) target.name = String(payload.name ?? target.name);
     return next;
   }
+  if(cmd==='doubleBuildPattern') {
+    const p=pattern(payload.patternId);
+    if(p?.lanes.length && p.lanes.every(l=>l.stepCount<=32)){
+      for(const l of p.lanes){l.steps.push(...l.steps.map(s=>normalizeStep(s)));l.stepCount*=2;}
+      p.lengthPpq=Math.max(...p.lanes.map(l=>l.stepCount/l.stepsPerBeat));
+    }
+    return next;
+  }
+  if(cmd==='setPatternEnergy'){
+    const p=pattern(payload.patternId);if(p)p.energy=Math.max(-100,Math.min(100,Number(payload.energy)));
+    return next;
+  }
   if (cmd === 'setPatternOptions') {
     const target = pattern(payload.patternId);
+    if(target)for(const field of ['kitMode','kitFull','kitDrum','kitVelocity','kitRate','energyDonor'])
+      if(payload[field]!==undefined)target[field]=payload[field];
     if (target && payload.swing !== undefined)
       target.swing = Math.min(0.75, Math.max(0, Number(payload.swing)));
     // Clamped exactly as the native side does (jmax (1, ...) in setPatternOptions): a seed of
@@ -10665,8 +10707,8 @@ export const setGroupSwitch = (strip,field,on) => send({cmd:'setGroupSwitch',str
 export const setMonitorPan = (partId,returnId,pan) => send({cmd:'setMonitorPan',partId,returnId,pan});
 export const setMonitorSend = (partId, returnId, level) =>
   send({ cmd: 'setSendLevel', partId, returnId, level, monitorMix: true });
-export const setExtraOut = (partId, pairIndex, gain) =>
-  send({ cmd: 'setExtraOut', partId, pairIndex, gain });
+export const setExtraOut = (partId, pairIndex, gain,fields={}) =>
+  send({ cmd: 'setExtraOut', partId, pairIndex, gain,...fields });
 export const removeExtraOut = (partId, pairIndex) => send({ cmd: 'removeExtraOut', partId, pairIndex });
 export const setHardwareConfig = (partId, fields) => send({ cmd: 'setHardwareConfig', partId, ...fields });
 export const clearHardware = (partId) => send({ cmd: 'clearHardware', partId });
@@ -11027,7 +11069,8 @@ export const setTimeSignature = (numerator, denominator) =>
   send({ cmd: 'setTimeSignature', numerator, denominator });
 export const setTransportPosition = (ppq) => send({ cmd: 'setTransportPosition', ppq });
 export const setExternalClock = (enabled) => send({ cmd: 'setExternalClock', enabled });
-export const addPattern = (name) => send(name ? { cmd: 'addPattern', name } : { cmd: 'addPattern' });
+export const addPattern = (name,kind) => send({cmd:'addPattern',name,kind});
+export const doubleBuildPattern = patternId => send({cmd:'doubleBuildPattern',patternId});
 export const removePattern = (patternId) => send({ cmd: 'removePattern', patternId });
 export const renamePattern = (patternId, name) => send({ cmd: 'renamePattern', patternId, name });
 export const setPatternOptions = (patternId, fields) =>

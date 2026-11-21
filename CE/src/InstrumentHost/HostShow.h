@@ -58,6 +58,24 @@ inline bool backingAssets (const juce::var& document, juce::StringArray& assets)
 {
     const auto collect = [&] (const juce::var& rack)
     {
+        if(const auto* parts=rack["parts"].getArray()) for(const auto& part:*parts)
+        {
+            if(part["pluginCeId"].toString()!="hostage.builtin.oneshots") continue;
+            const auto encoded=part["stateBlob"].toString();
+            if(encoded.isEmpty()) continue;
+            juce::MemoryOutputStream decoded;
+            if(encoded.length()>65536 || !juce::Base64::convertFromBase64(decoded,encoded))return false;
+            const auto kit=juce::JSON::parse(decoded.toUTF8());
+            const auto* pads=kit.getArray();
+            if(!pads || pads->size()>64)return false;
+            for(const auto& pad:*pads)
+            {
+                auto name=pad["asset"].toString();
+                if(name.isEmpty())continue;
+                if(name.startsWith(".") || name.containsAnyOf("/\\:") || name!=juce::File::createLegalFileName(name))return false;
+                assets.addIfNotAlreadyThere(name);
+            }
+        }
         if (const auto* songs = rack["setlist"]["items"].getArray())
             for (const auto& song : *songs)
             {
@@ -87,7 +105,7 @@ inline void collectPlugins (const Performance& performance, std::map<juce::Strin
 {
     const auto add = [&into] (const juce::String& ceId, const juce::String& name, const juce::String& vendor)
     {
-        if (ceId.isNotEmpty() && into.find (ceId) == into.end())
+        if (ceId.isNotEmpty() && ceId!="hostage.builtin.oneshots" && into.find (ceId) == into.end())
             into[ceId] = { ceId, name, vendor };
     };
     const auto chain = [&add] (const juce::Array<EffectSlot>& effects)

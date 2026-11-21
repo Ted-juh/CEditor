@@ -372,12 +372,13 @@ juce::AudioProcessor* unwrapAvailable (juce::AudioProcessor* processor)
         return guarded->isDisabled() ? nullptr : guarded->getInner();
     return processor;
 }
-void captureBlob (juce::AudioProcessor& wrapper, juce::String& blob, juce::String* error)
+void captureBlob (juce::AudioProcessor& wrapper, juce::String& blob, juce::String* error, bool* incomplete = nullptr)
 {
     auto* processor = unwrapAvailable (&wrapper);
     if (processor == nullptr)
     {
         if (error) *error = "A loaded plug-in is unavailable.";
+        if (incomplete) *incomplete = true;
         return;
     }
     juce::MemoryBlock state;
@@ -397,9 +398,12 @@ void captureBlob (juce::AudioProcessor& wrapper, juce::String& blob, juce::Strin
         if (! unwrapAvailable (&wrapper))
         {
             if (error) *error = "A plug-in failed to return its state.";
+            if (incomplete) *incomplete = true;
             return;
         }
     }
+    if (incomplete && worker && worker->lastStateReadUsedCache())
+        *incomplete = true;
     blob = juce::Base64::toBase64 (state.getData(), state.getSize());
 }
 } // namespace
@@ -1502,6 +1506,7 @@ bool InstrumentRackHost::removeBus (const juce::String& busId)
     for (auto& part : model.parts)
         if (part.destinationBusId == busId)
             part.destinationBusId.clear();
+    for (auto& owner:model.parts) for(auto& out:owner.extraOuts) if(out.destinationBusId==busId)out.destinationBusId.clear();
     for (auto& other : model.buses)
         if (other.destinationBusId == busId)
             other.destinationBusId.clear();
@@ -1692,7 +1697,46 @@ bool InstrumentRackHost::setSendLevel (const juce::String& partId, const juce::S
     return true;
 }
 
-bool InstrumentRackHost::setExtraOut (const juce::String& partId, int pairIndex, float gain)
+bool InstrumentRackHost::splitKitOutputs(const juce::String& id)
+{
+    auto* part=model.findPart(id);
+    auto* instrument=getInstrument(id);
+    if(!part || !instrument || instrument->getTotalNumOutputChannels()<=2) return false;
+    const int pairs=juce::jmin(16,(instrument->getTotalNumOutputChannels()+1)/2);
+    auto ensureBus=[&](const juce::String& busId,const juce::String& name,const juce::String& parent){
+        if(model.findBus(busId))return;
+        BusChain bus;bus.busId=busId;bus.name=name;bus.destinationBusId=parent;model.buses.add(std::move(bus));
+    };
+    const auto group=id+"-kit-group";
+    if(!model.findBus(group))
+    {
+        ensureBus(group,part->pluginName+" kit",part->destinationBusId);
+        part->destinationBusId=group;
+    }
+    for(int i=1;i<pairs;++i)
+    {
+        const auto strip=id+"-kit-out-"+juce::String(i);
+        ensureBus(strip,part->pluginName+" "+juce::String(2*i+1)+"/"+juce::String(2*i+2),group);
+        auto found=std::find_if(part->extraOuts.begin(),part->extraOuts.end(),[&](const ExtraOut& x){return x.pairIndex==i;});
+        if(found==part->extraOuts.end()) part->extraOuts.add({i,1.f,strip});
+        else found->destinationBusId=strip;
+    }
+    rewireAudio();return true;
+}
+
+std::vector<std::pair<int,float>> InstrumentRackHost::readKitOutputs(const juce::String& part)
+{
+    std::vector<std::pair<int,float>> result;
+    if(auto* livePart=findLive(part))
+        for(const auto& [pair,node]:livePart->extraOutNodes)
+        {
+            auto peak=static_cast<GainPanProcessor*>(node->getProcessor())->drainMeter();
+            result.emplace_back(pair,std::max(peak.left,peak.right));
+        }
+    return result;
+}
+
+bool InstrumentRackHost::setExtraOut (const juce::String& partId, int pairIndex, float gain,const juce::var& fields)
 {
     auto* part = model.findPart (partId);
     if (part == nullptr || pairIndex < 1 || pairIndex > 15)
@@ -1710,10 +1754,17 @@ bool InstrumentRackHost::setExtraOut (const juce::String& partId, int pairIndex,
         extra = &part->extraOuts.getReference (part->extraOuts.size() - 1);
     }
 
+    const auto previous=extra->sendReturn;
+    extra->sendReturn=fields.getProperty("sendReturn",extra->sendReturn).toString();
+    if(!model.findReturn(extra->sendReturn))extra->sendReturn.clear();
+    extra->label=fields.getProperty("label",extra->label).toString().substring(0,80);
+    if(fields.hasProperty("label") && extra->label.isNotEmpty())if(auto* bus=model.findBus(extra->destinationBusId))bus->name=extra->label;
+    extra->pan=juce::jlimit(-1.f,1.f,(float)(double)fields.getProperty("pan",extra->pan));
+    extra->sendLevel=juce::jlimit(0.f,2.f,(float)(double)fields.getProperty("sendLevel",extra->sendLevel));
     extra->gain = juce::jlimit (0.0f, 2.0f, gain);
 
     auto* lp = findLive (partId);
-    if (! created && lp != nullptr)
+    if (! created && previous==extra->sendReturn && lp != nullptr)
         if (const auto it = lp->extraOutNodes.find (pairIndex); it != lp->extraOutNodes.end())
         {
             applyMixerState();
@@ -2569,30 +2620,30 @@ std::optional<juce::String> InstrumentRackHost::captureTargetBlob(const juce::St
     return blob;
 }
 
-Performance InstrumentRackHost::captureState (juce::String* freshCaptureError)
+Performance InstrumentRackHost::captureState (juce::String* freshCaptureError, bool* incomplete)
 {
     for (auto& part : model.parts)
     {
-        refreshStateBlob (part, freshCaptureError);
-        refreshEffectBlobs (part.effects, freshCaptureError);
+        refreshStateBlob (part, freshCaptureError, incomplete);
+        refreshEffectBlobs (part.effects, freshCaptureError, incomplete);
     }
-    refreshEffectBlobs (model.masterEffects, freshCaptureError);
+    refreshEffectBlobs (model.masterEffects, freshCaptureError, incomplete);
     for (auto& chain : model.returns)
-        refreshEffectBlobs (chain.effects, freshCaptureError);
+        refreshEffectBlobs (chain.effects, freshCaptureError, incomplete);
     // Group buses carry inserts like everything else, and a capture that skipped them would
     // save a bus chain that comes back empty — found while building chain presets on top.
     for (auto& bus : model.buses)
-        refreshEffectBlobs (bus.effects, freshCaptureError);
+        refreshEffectBlobs (bus.effects, freshCaptureError, incomplete);
     return model;
 }
 
-void InstrumentRackHost::refreshEffectBlobs (juce::Array<EffectSlot>& effects, juce::String* error)
+void InstrumentRackHost::refreshEffectBlobs (juce::Array<EffectSlot>& effects, juce::String* error, bool* incomplete)
 {
     for (auto& slot : effects)
         if (const auto it = liveEffects.find (slot.effectId);
             it != liveEffects.end() && it->second.node != nullptr)
         {
-            captureBlob (*it->second.node->getProcessor(), slot.stateBlobBase64, error);
+            captureBlob (*it->second.node->getProcessor(), slot.stateBlobBase64, error, incomplete);
         }
 }
 
@@ -2660,6 +2711,7 @@ void InstrumentRackHost::retireSong()
             lp.gain->freezeLayerGain();
         }
         for(const auto& [_,node]:lp.sendNodes) remember(node);
+        for(const auto& [_,node]:lp.extraSendNodes) remember(node);
         for(const auto& [_,node]:lp.extraOutNodes) remember(node);
         if (lp.midiSendNode)
         {
@@ -2813,6 +2865,7 @@ void InstrumentRackHost::createLiveNodes (const RackPart& part)
     lp.filterNode = graph.addNode (std::move (filter));
 
     auto gain = std::make_unique<GainPanProcessor> (true);
+    gain->duckEngine=&engine;
     lp.gain = gain.get();
     lp.dryGate=graph.addNode(std::make_unique<GainPanProcessor>());
     lp.preFaderNode = graph.addNode (std::make_unique<GainPanProcessor>());
@@ -2900,6 +2953,8 @@ void InstrumentRackHost::destroyAuxNodes (LivePart& lp)
         graph.removeNode (node->nodeID);
     }
     lp.extraOutNodes.clear();
+    for(const auto& [_,node]:lp.extraSendNodes)graph.removeNode(node->nodeID);
+    lp.extraSendNodes.clear();
 
     if (lp.midiSendNode != nullptr)
     {
@@ -2976,6 +3031,14 @@ void InstrumentRackHost::syncAuxNodes()
                 node = graph.addNode (std::make_unique<GainPanProcessor>(true));
         }
 
+        for(auto it=lp.extraSendNodes.begin();it!=lp.extraSendNodes.end();)
+        {
+            const bool wanted=std::any_of(part->extraOuts.begin(),part->extraOuts.end(),[&](const auto& x){
+                return x.pairIndex==it->first && model.findReturn(x.sendReturn)!=nullptr;
+            });
+            if(wanted){++it;continue;}
+            graph.removeNode(it->second->nodeID);it=lp.extraSendNodes.erase(it);
+        }
         // Extra-out gains per routed pair.
         for (auto it = lp.extraOutNodes.begin(); it != lp.extraOutNodes.end();)
         {
@@ -2992,9 +3055,11 @@ void InstrumentRackHost::syncAuxNodes()
         }
         for (const auto& extra : part->extraOuts)
         {
+            if(model.findReturn(extra.sendReturn) && !lp.extraSendNodes.count(extra.pairIndex))
+                lp.extraSendNodes[extra.pairIndex]=graph.addNode(std::make_unique<GainPanProcessor>(true));
             auto& node = lp.extraOutNodes[extra.pairIndex];
             if (node == nullptr)
-                node = graph.addNode (std::make_unique<GainPanProcessor>());
+                node = graph.addNode (std::make_unique<GainPanProcessor>(true));
         }
 
         const bool publish=!part->liveInput && std::any_of(model.parts.begin(),model.parts.end(),
@@ -3318,7 +3383,12 @@ void InstrumentRackHost::rewireAudio()
                 {
                     connectAudioPair (lp.instrumentNode.get(), extra.pairIndex * 2,
                                       extra.pairIndex * 2 + 1 < channels, it->second.get());
-                    connectAudio (it->second.get(), masterSink);
+                    auto send=lp.extraSendNodes.find(extra.pairIndex);auto ret=returnHeads.find(extra.sendReturn);
+                    if(send!=lp.extraSendNodes.end() && ret!=returnHeads.end()){
+                        connectAudio(it->second.get(),send->second.get());connectAudio(send->second.get(),ret->second);
+                    }
+                    auto head=busHeads.find(extra.destinationBusId);
+                    connectAudio (it->second.get(),head==busHeads.end()?masterSink:head->second);
                 }
         }
     }
@@ -3448,7 +3518,14 @@ void InstrumentRackHost::applyMixerState()
             }
         for (const auto& extra:part.extraOuts)
             if (auto node=lp->extraOutNodes.find(extra.pairIndex);node!=lp->extraOutNodes.end())
-                static_cast<GainPanProcessor*>(node->second->getProcessor())->setVolumePan(extra.gain,0,enabled && (!anySolo || part.solo));
+            {
+                bool hears=!anySolo || part.solo;
+                visitBusPath(extra.destinationBusId,[&](const auto& bus){hears|=bus.solo;});
+                if(hears) visitBusPath(extra.destinationBusId,[&](const auto& bus){audibleBuses.insert(bus.busId);});
+                static_cast<GainPanProcessor*>(node->second->getProcessor())->setVolumePan(extra.gain,extra.pan,enabled && hears);
+                if(auto send=lp->extraSendNodes.find(extra.pairIndex);send!=lp->extraSendNodes.end())
+                    static_cast<GainPanProcessor*>(send->second->getProcessor())->setVolumePan(extra.sendLevel,0,true);
+            }
     }
     for (const auto& bus:model.buses)
         if (auto it=busLevelNodes.find(bus.busId);it!=busLevelNodes.end())
@@ -3464,12 +3541,12 @@ void InstrumentRackHost::notifyInstrumentWillBeRemoved (const juce::String& part
         onInstrumentWillBeRemoved (partId, *unwrap (lp.instrumentNode->getProcessor()));
 }
 
-void InstrumentRackHost::refreshStateBlob (RackPart& part, juce::String* error)
+void InstrumentRackHost::refreshStateBlob (RackPart& part, juce::String* error, bool* incomplete)
 {
     if (auto* live = findLive(part.partId); live && live->workingSound)
         part.stateBlobBase64 = *live->workingSound;
     else if (auto* lp = findLive (part.partId); lp != nullptr && lp->instrumentNode != nullptr)
-        captureBlob (*lp->instrumentNode->getProcessor(), part.stateBlobBase64, error);
+        captureBlob (*lp->instrumentNode->getProcessor(), part.stateBlobBase64, error, incomplete);
 }
 
 } // namespace ceditor::host

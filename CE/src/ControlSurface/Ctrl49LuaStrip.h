@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace ceditor::ctrl49
@@ -152,6 +153,39 @@ inline std::string stripLuaForUpload (const std::string& source)
         }
         if (end == code.size()) break;
         start = end + 1;
+    }
+    if (source.rfind("-- compact hardware upload",0)==0)
+    {
+        std::string compact;
+        compact.reserve(out.size());
+        for (std::size_t at=0;at<out.size();)
+        {
+            const auto begin=at;
+            const auto c=out[at++];
+            if (c=='"' || c==39)
+            {
+                while(at<out.size())
+                {
+                    if(out[at]==92){at+=2;continue;}
+                    if(out[at++]==c)break;
+                }
+            }
+            else if(c=='[' && longBracketLevel(out,begin)>=0)
+                at=longBracketEnd(out,begin,longBracketLevel(out,begin));
+            else if(isSpace(c))
+            {
+                while(at<out.size() && isSpace(out[at]))++at;
+                const auto safe=[](char ch){return std::string_view(",(){};*/+^%").find(ch)!=std::string_view::npos;};
+                const char left=compact.empty()?0:compact.back(), right=at<out.size()?out[at]:0;
+                if((safe(left) || safe(right)) && !(left=='/' && right=='/'))continue;
+                // Keep compound operators and long brackets separated if both sides are operators.
+                const auto word=[](char ch){return (ch>='0'&&ch<='9')||(ch>='A'&&ch<='Z')||(ch>='a'&&ch<='z')||ch=='_';};
+                if((left=='=' && word(right)) || (right=='=' && word(left)))continue;
+                compact.push_back(' ');continue;
+            }
+            compact.append(out,begin,at-begin);
+        }
+        return compact;
     }
     return out;
 }

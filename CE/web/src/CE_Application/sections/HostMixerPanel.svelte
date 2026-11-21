@@ -362,7 +362,7 @@
   .strips { display: flex; gap: 5px; overflow-x: auto; align-items: stretch; }
   .strip { display: flex; flex-direction: column; align-items: center; gap: 8px;
            background: var(--host-surface); border: 1px solid var(--host-line-soft); border-radius: var(--host-radius-panel);
-           padding: 10px 8px; min-width: 92px; flex: none; }
+           padding: 10px 8px; min-width: 98px; flex: none; }
   .strip-header { height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: none; }
   .strip-upper { height: var(--mixer-upper-height); display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; flex: none; }
   .level-control { display: flex; align-items: stretch; justify-content: center; gap: 12px; margin-top: 24px; }

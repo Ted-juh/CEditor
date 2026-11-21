@@ -21,7 +21,7 @@
    */
   import {
     hostState, hostParameters, hostRackCaptures, requestParameters, requestRackCaptures,
-    addPattern, removePattern, renamePattern, setPatternOptions, createPatternVariations,
+    addPattern, doubleBuildPattern, removePattern, renamePattern, setPatternOptions, createPatternVariations,
     importGrooveTemplate, removeGrooveTemplate, applyGrooveTemplate, extractGrooveTemplate,
     removeGestureShape, applyGestureShape, extractGestureShape, importGestureShape,
     addLane, removeLane, setLaneOptions, clearLane, euclidFill,
@@ -52,6 +52,11 @@
   import EnvelopeCard from './performance/EnvelopeCard.svelte';
   import MsegCard from './performance/MsegCard.svelte';
   import RandomCard from './performance/RandomCard.svelte';
+  import SamplePads from "./performance/SamplePads.svelte";
+  import {sendInstrumentHostCommand as buildCommand} from '../bridge/bridge.js';
+  const showBuildLine=patternId=>buildCommand({cmd:'showSurfaceStagePage',kind:'line',patternId});
+  import BuildKit from "./performance/BuildKit.svelte";
+  import DrumFileImport from './performance/DrumFileImport.svelte';
   import PatternStepRows from './performance/PatternStepRows.svelte';
   import ScrubValue from '../components/controls/ScrubValue.svelte';
   import { parseSongLength as parseLength } from '../utils/stageScreen.js';
@@ -459,6 +464,12 @@
   // notes already live. Note lanes are monophonic — clicking another row MOVES the step's
   // note; clicking the lit cell rests the step; dragging paints. Chord lanes stack: each
   // click toggles that pitch in the step's chord.
+  let rollScale=$state('chromatic');
+  function rollPitches(lane){
+    const intervals=rollScale==='major'?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10];
+    return Array.from({length:ROLL_ROWS},(_,i)=>rollBaseFor(lane)+ROLL_ROWS-1-i)
+        .filter(p=>rollScale==='chromatic'||intervals.includes((p-(lane.lineRoot??60)+132)%12));
+  }
   const ROLL_ROWS = 25;
   const BLACK_KEYS = new Set([1, 3, 6, 8, 10]);
   let rollBase = $state({});
@@ -485,9 +496,9 @@
     const rect = event.currentTarget.getBoundingClientRect();
     const index = Math.max(0, Math.min(lane.stepCount - 1,
       Math.floor(((event.clientX - rect.left) / rect.width) * lane.stepCount)));
-    const row = Math.max(0, Math.min(ROLL_ROWS - 1,
-      ROLL_ROWS - 1 - Math.floor(((event.clientY - rect.top) / rect.height) * ROLL_ROWS)));
-    return { index, note: rollBaseFor(lane) + row };
+    const pitches=rollPitches(lane);
+    const row=Math.max(0,Math.min(pitches.length-1,Math.floor((event.clientY-rect.top)*pitches.length/rect.height)));
+    return {index,note:pitches[row]};
   }
 
   function rollDown(lane, event) {
@@ -823,6 +834,10 @@
         <div class="perf-head">
           <strong>Patterns</strong>
           <button type="button" onclick={() => addPattern()} data-testid="perf-add-pattern">+ Pattern</button>
+          <button type="button" onclick={()=>addPattern("Line")}>+ Line</button>
+          <button type="button" onclick={()=>addPattern("Drums","drums")}>+ Drum kit</button>
+          <DrumFileImport {parts} {patterns} songs={performance.setlist.items}/>
+          <SamplePads {parts}/>
         </div>
         {#if patterns.length === 0}
           <div class="empty-hint">No patterns yet — one pattern holds any number of lanes.</div>
@@ -850,6 +865,8 @@
       {#if selectedPattern}
         <div class="pattern-editor">
           <div class="perf-head">
+            <button type="button" title="Copy every lane into a second half" disabled={selectedPattern.lanes.some(lane=>lane.stepCount>32) || !selectedPattern.lanes.length}
+              onclick={()=>doubleBuildPattern(selectedPattern.patternId)}>×2 Double</button>
             <input type="text" class="pattern-title" value={selectedPattern.name}
                    onchange={(e) => renamePattern(selectedPattern.patternId, e.currentTarget.value)} />
             {#if selectedPattern.variationLabel}
@@ -892,12 +909,12 @@
               </span>
             </label>
             <select value="" aria-label="Add a lane"
-                    onchange={(e) => { if (e.currentTarget.value) addLane(selectedPattern.patternId, { type: e.currentTarget.value }); e.currentTarget.value = ''; }}>
+                    onchange={(e) => { if (e.currentTarget.value) addLane(selectedPattern.patternId, { type: e.currentTarget.value==='audioGate'?'parameter':e.currentTarget.value,audioGate:e.currentTarget.value==='audioGate' }); e.currentTarget.value = ''; }}>
               <option value="" disabled>+ Add lane…</option>
               {#each laneTypes as type (type)}
                 <option value={type}>{type}</option>
               {/each}
-            </select>
+            <option value="audioGate">Audio gate</option></select>
           </div>
 
           <div class="groove-toolbar">
@@ -944,6 +961,7 @@
             {#if grooveFileMessage}<span class="groove-message">{grooveFileMessage}</span>{/if}
           </div>
 
+          <BuildKit pattern={selectedPattern} {patterns} {parts} beatbox={performance.beatbox}/>
           {#each editableLanes as lane (lane.laneId)}
             <div class="lane" class:on={selectedLane?.laneId === lane.laneId}
                  class:unresolved={!lane.resolved}>
@@ -968,7 +986,7 @@
                      pitches per column instead of moving one. -->
                 <div class="roll-wrap">
                   <div class="roll-ruler">
-                    {#each Array.from({ length: ROLL_ROWS }, (_, r) => rollBaseFor(lane) + ROLL_ROWS - 1 - r) as rowNote (rowNote)}
+                    {#each rollPitches(lane) as rowNote (rowNote)}
                       <span class="ruler-cell" class:black={BLACK_KEYS.has(rowNote % 12)}>
                         {rowNote % 12 === 0 ? noteName(rowNote) : ''}</span>
                     {/each}
@@ -988,7 +1006,7 @@
                            class:playing={playingColumn(lane) === index}
                            class:locked={stepHasLocks(lane, index)}
                            class:selected={selectedLane?.laneId === lane.laneId && selectedStepIndex === index}>
-                        {#each Array.from({ length: ROLL_ROWS }, (_, r) => rollBaseFor(lane) + ROLL_ROWS - 1 - r) as rowNote (rowNote)}
+                        {#each rollPitches(lane) as rowNote (rowNote)}
                           <div class="roll-cell"
                                class:black={BLACK_KEYS.has(rowNote % 12)}
                                class:on={stepPitches(lane, step).includes(rowNote)}
@@ -998,6 +1016,7 @@
                     {/each}
                   </div>
                   <div class="roll-side" bind:clientWidth={rollSideWidth}>
+                    <select aria-label="Scale from line root" bind:value={rollScale}><option value="chromatic">Chromatic</option><option value="major">Major</option><option value="minor">Minor</option></select>
                     <button type="button" class="ghost" title="One octave up"
                             onclick={() => shiftRoll(lane, 1)}>▲</button>
                     <button type="button" class="ghost" title="One octave down"
@@ -1083,6 +1102,29 @@
                     {/each}
                   </select>
                 </label>
+              {/if}
+              {#if selectedLane.type==='parameter'}
+                <label>Plays in <select value={selectedLane.fxSharedPart} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{fxSharedPart:e.currentTarget.value})}>
+                  <option value="">This pattern</option>{#each parts.filter(p=>!p.liveInput) as p}<option value={p.partId}>All patterns of {p.name||p.pluginName||p.partId}</option>{/each}</select></label>
+                <label><input type="checkbox" checked={selectedLane.fxRelative} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{fxRelative:e.currentTarget.checked})}/> Around the knob</label>
+                {#if selectedLane.fxRelative}<label>Range (%) <input type="number" min="0" max="100" value={Math.round(100*selectedLane.fxRange)} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{fxRange:Number(e.currentTarget.value)/100})}/></label>{/if}
+                <label><input type="checkbox" checked={selectedLane.fxReturn} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{fxReturn:e.currentTarget.checked})}/> Return on stop</label>
+              {/if}
+              {#if selectedLane.type==='note'}
+                <button onclick={()=>showBuildLine(selectedPattern.patternId)}>LINE on CTRL49</button>
+                <label>Follows <select value={selectedLane.lineFollow} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineFollow:e.currentTarget.value})}><option value="off">As written</option><option value="key">Held key</option><option value="chord">Held chord</option></select></label>
+                {#if selectedLane.lineFollow!=='off'}<label>Steering zone <select value={selectedLane.lineSource} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineSource:e.currentTarget.value})}><option value="">This part</option>{#each parts as part}<option value={part.partId}>{part.pluginName||part.partId}</option>{/each}</select></label>
+                <label><input type="checkbox" checked={selectedLane.lineLatch} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineLatch:e.currentTarget.checked})}/> Keep last key on release</label>
+                <label><input type="checkbox" checked={selectedLane.lineDiatonic} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineDiatonic:e.currentTarget.checked})}/> Stay in steering part’s key</label>{/if}
+                <label>Root key <input type="number" min="0" max="127" value={selectedLane.lineRoot} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineRoot:Number(e.currentTarget.value)})}/></label>
+                <label>Accent strength <input type="number" min="0" max="127" value={selectedLane.lineAccent} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineAccent:Number(e.currentTarget.value)})}/></label>
+                <label>Glide <select value={selectedLane.lineGlide} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineGlide:e.currentTarget.value})}><option value="synth">Synth legato</option><option value="cc">Portamento CC</option><option value="bend">Pitch bend</option></select></label>
+                {#if selectedLane.lineGlide==='synth'}<button onclick={()=>buildCommand({cmd:'inspectLineGlide',partId:selectedLane.targetPartId})}>Check synth glide</button>
+                {#if performance.beatbox?.glidePart===selectedLane.targetPartId}<span>{performance.beatbox.glideReport}</span><button onclick={()=>buildCommand({cmd:'enableLineGlide',partId:selectedLane.targetPartId})}>Set mono legato</button>{/if}{/if}
+                {#if selectedLane.lineGlide==='bend'}<label>Synth bend range (semitones) <input type="number" min="1" max="48" value={selectedLane.bendRange} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{bendRange:Number(e.currentTarget.value)})}/></label>{/if}
+                {#if selectedStepIndex>=0 && selectedLane.steps[selectedStepIndex]}
+                  {#each ['accent','slide'] as field}<label><input type="checkbox" checked={selectedLane.steps[selectedStepIndex][field]} onchange={e=>setStep(selectedPattern.patternId,selectedLane.laneId,selectedStepIndex,{[field]:e.currentTarget.checked})}/>{field}</label>{/each}
+                {/if}
               {/if}
               {#if selectedLane.type === 'drum'}
                 <div class="mini-field">Note

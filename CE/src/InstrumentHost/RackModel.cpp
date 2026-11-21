@@ -696,8 +696,11 @@ juce::var Performance::toVar() const
             for (const auto& extra : part.extraOuts)
             {
                 auto* o = new juce::DynamicObject();
+                o->setProperty("destinationBusId",extra.destinationBusId);
                 o->setProperty ("pairIndex", extra.pairIndex);
                 o->setProperty ("gain",      extra.gain);
+            o->setProperty("pan",extra.pan);o->setProperty("sendLevel",extra.sendLevel);
+            o->setProperty("sendReturn",extra.sendReturn);o->setProperty("label",extra.label);
                 outVars.add (juce::var (o));
             }
             p->setProperty ("extraOuts", outVars);
@@ -1359,6 +1362,10 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             {
                 ExtraOut extra;
                 extra.pairIndex = intOf (o, "pairIndex", 1, 1, 15);
+                extra.pan=juce::jlimit(-1.f,1.f,(float)(double)o.getProperty("pan",0));
+                extra.sendLevel=juce::jlimit(0.f,2.f,(float)(double)o.getProperty("sendLevel",0));
+                extra.sendReturn=o["sendReturn"].toString();extra.label=o["label"].toString();
+                extra.destinationBusId=o.getProperty("destinationBusId",{}).toString();
                 extra.gain      = floatOf (o, "gain", 1.0f, 0.0f, 2.0f);
 
                 bool duplicate = false;

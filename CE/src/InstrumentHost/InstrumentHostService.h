@@ -706,6 +706,17 @@ public:
     bool chainFollowsSelection() const { return followingSelection && knobsFollow; }
     std::pair<juce::String,juce::String> requestedChainModule() const { return {surfaceChainPart,surfaceChainSlot}; }
 
+    void releaseBuildPad (const juce::String& key);
+    juce::String buildPatternId,buildSamplePart;
+    bool buildLaneMuted(const juce::String& pattern,const juce::String& lane)const {return liveKitMutes.count({pattern,lane})!=0;}
+    void buildPressure(int pad,int pressure);
+    std::map<int,std::pair<juce::String,int>> sampleAuditions;
+    void releaseSampleAudition(int pad);
+    juce::StringArray buildToolPage(const juce::String& kind,int encoder=-1,int delta=0,int pad=-1);
+    std::set<std::pair<juce::String,juce::String>> liveKitMutes;
+    bool buildEnergyLinked=false,buildRecordPads=false;
+    bool padPressureSeen=false;int firstKitVelocity=-1;bool variableKitVelocity=false;
+    int toolLane=0,toolStep=0,toolBars=4,toolMic=0,toolSample=0;
     juce::String consumeSurfaceStagePageRequest()
     {
         return std::exchange (requestedSurfaceStagePage, {});
@@ -2050,6 +2061,38 @@ private:
         bool noteOn = true;
     };
     std::deque<PresetAuditionEvent> presetAuditionEvents;
+    struct BeatboxTake
+    {
+        juce::String input,pattern,lane,mode;
+        std::map<juce::String,std::vector<std::array<float,4>>> classes;
+        juce::Array<juce::var> hits;
+        double start=0,end=0,leak=0;
+        int bars=1;
+    } beatbox;
+    void tickBeatbox();
+    struct StepFxBase { float value; bool restore; std::set<int> clips; juce::String ceId; };
+    std::map<std::pair<juce::String,juce::String>,StepFxBase> stepFxBases;
+    void releaseStepFx(int clip);
+    juce::String energySection;
+    std::set<juce::String> manualSectionEnergy;
+    void endSectionEnergy();
+    struct KitGrooveHit { juce::String pattern, lane; double beat, transportBeat; int velocity; };
+    std::deque<KitGrooveHit> kitGrooveHistory;
+    struct KitProbe{juce::String part,lane,pattern;double deadline=0;};
+    KitProbe kitProbe;juce::String kitProbeResult;
+    juce::String glideReport,glideReportPart;
+    juce::String grooveReport, grooveReportPattern;
+    struct HeldBuildPad
+    {
+        juce::String pattern, lane, mode, clip;
+        int pad, velocity, rate, lastStep = -1;
+        double nextBeat, startedMs, startBeat;
+        std::set<int> erased;int repeatSlot=-1;
+    };
+    std::map<juce::String,HeldBuildPad> heldBuildPads;
+    void tickBuildPads();
+    struct DrumRelease { juce::String part; int channel, note; double due; juce::String pattern; int choke; };
+    std::vector<DrumRelease> drumReleases;
     std::set<int> presetAuditionHeldNotes;
     juce::String presetAuditionPartId;
     double presetAuditionStartedMs = 0.0;
@@ -2292,8 +2335,9 @@ private:
     juce::File userShowsDirectory() const { return options.dataDirectory.getChildFile ("shows"); }
     juce::File showStateFile() const      { return options.dataDirectory.getChildFile ("show-state.json"); }
     juce::File showFile (const juce::String& fileName, bool builtIn) const;
-    juce::var buildShow (const juce::String& name, bool includeStageNotes);
-    bool writeShow (const juce::File& file, const juce::String& name, bool includeStageNotes);
+    juce::var buildShow (const juce::String& name, bool includeStageNotes,
+                         juce::String* captureError = nullptr);
+    juce::Result writeShow (const juce::File& file, const juce::String& name, bool includeStageNotes);
     bool saveCurrentShowAs (const juce::String& name, const juce::String& fileName);
     bool openShow (const juce::File& file, const juce::String& fileName, bool builtIn);
     bool openFirstBuiltInShow();
@@ -2762,6 +2806,7 @@ private:
     juce::String openingRackComparison;
     juce::var openingRackDocument;
     bool sessionWrittenThisRun = false;
+    bool recoveryUsesCachedPlugInState = false;
     bool performanceBaselineKnown = false;
     bool performanceBaselineExisted = false;
     bool performanceSavesBlocked = false;
