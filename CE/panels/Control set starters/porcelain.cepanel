@@ -744,7 +744,20 @@
         "Background": {"_children":{"Fill":{"colour":"FFD8D9D4"},"Border":{"thickness":0},"Corners":{"radius":4}}},
         "Crossfader": {"showGains":true,"handleSize":34,"handleStyle":"blade","trackSize":8,"trackColour":"FFD8D9D4","fillAColour":"FF477A83","fillBColour":"FFA9A9F0","handleColour":"FFEBEBE5","labelColour":"FF202020"},
         "Text": {"_children":{"Fill":{"colour":"FF202529"},"Font":{"family":"Nunito Sans"}}},
-        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":-3,"offsetY":-3,"blur":6,"spread":0,"colour":"E6FFFFFF"},{"enabled":true,"type":"drop","offsetX":4,"offsetY":4,"blur":8,"spread":0,"colour":"33000000"}]}}}
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":-3,"offsetY":-3,"blur":6,"spread":0,"colour":"E6FFFFFF"},{"enabled":true,"type":"drop","offsetX":4,"offsetY":4,"blur":8,"spread":0,"colour":"33000000"}]}}},
+        "Parts": {
+          "_children": {
+            "track": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FFD8D9D4"},"Corners":{"radius":4}}}}},
+            "fillA": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FF477A83"},"Corners":{"radius":4}}}}},
+            "fillB": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FFA9A9F0"},"Corners":{"radius":4}}}}},
+            "detent": {"visible":true,"_children":{"Layout":{"height":12}}},
+            "gainA": {"visible":true,"_children":{"Background":{"_children":{"Fill":{"colour":"FF477A83"}}}}},
+            "gainB": {"visible":true,"_children":{"Background":{"_children":{"Fill":{"colour":"FFA9A9F0"}}}}},
+            "handle": {"visible":true,"shadowOffsetX":2,"shadowOffset":3,"shadowColour":"66000000","_children":{"Layout":{"width":12,"height":34},"Background":{"_children":{"Fill":{"colour":"FFEBEBE5"},"Border":{"enabled":true,"colour":"FFD8D9D4"},"Corners":{"radius":2}}}}},
+            "shine": {"visible":true,"_children":{"Layout":{"y":-15,"width":8,"height":11.33,"anchorY":"top"},"Background":{"_children":{"Corners":{"radius":1}}}}},
+            "grip": {"visible":true,"shape":"rect","_children":{"Layout":{"width":6,"height":2},"Background":{"_children":{"Fill":{"colour":"FF477A83"}}}}}
+          }
+        }
       },
       "_type": "Control"
     },

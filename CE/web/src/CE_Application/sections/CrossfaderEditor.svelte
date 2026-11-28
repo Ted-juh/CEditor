@@ -7,6 +7,10 @@
   import FieldList from '../properties/FieldList.svelte';
   import { CROSSFADER_FIELDS, CROSSFADER_HANDLE_FIELDS, CROSSFADER_RETURN_FIELDS } from '../models/inspectorFieldSets.js';
   import HeaderPill from '../properties/HeaderPill.svelte';
+  import PropertyButton from '../properties/PropertyButton.svelte';
+  import { selectedComponentIds } from '../stores/panels.js';
+  import { applyCrossfaderAsParts, turnOffCrossfaderParts } from '../stores/controlSets.js';
+  import { crossfaderDeviceDrawn } from '../models/crossfaderDeviceParts.js';
   import ArrowLeftRight from 'lucide-svelte/icons/arrow-left-right';
   import IterationCcw from 'lucide-svelte/icons/iteration-ccw';
   import Palette from 'lucide-svelte/icons/palette';
@@ -20,12 +24,26 @@
     if (!core?.id) return;
     updateControlProperty(core.id, `Crossfader.${prop}`, value);
   }
+
+  // Drawn with its own parts (models/crossfaderDeviceParts.js), the handle style, the groove's and
+  // handle's sizes and the four colours below do nothing: the parts carry their own.
+  let partsDrawn = $derived(crossfaderDeviceDrawn(control));
+  const targets = () => ($selectedComponentIds.size > 1 ? [...$selectedComponentIds] : [core.id]);
 </script>
 
 {#if x}
   <!-- Ordinary fields are data (models/inspectorFieldSets.js); Labels & colours below stays hand-written. -->
   <PropertySection title="Handle design" icon={Palette}>
-    <FieldList fields={CROSSFADER_HANDLE_FIELDS} values={x} {set} />
+    {#if partsDrawn}
+      <PropertyCell label="" span={4} compact hint="This crossfader is drawn with its own parts: the track, the two fills, the detent, the gain bars and the handle with what rides on it. The handle style and colours here do nothing while they are on.">
+        <PropertyButton label="Turn Parts Off" title="Draw this crossfader from its handle style and colours again; its parts are kept, turned off." onclick={() => turnOffCrossfaderParts(targets())} />
+      </PropertyCell>
+    {:else}
+      <FieldList fields={CROSSFADER_HANDLE_FIELDS} values={x} {set} />
+      <PropertyCell label="" span={4} compact hint="Draw this handle style with the crossfader's own parts, every shape, size and colour of it a property. Convert writes them onto this control.">
+        <PropertyButton label="Convert to Parts" title="Draw this handle style, groove and gain bars with the crossfader's own parts." onclick={() => applyCrossfaderAsParts(targets())} />
+      </PropertyCell>
+    {/if}
   </PropertySection>
   <PropertySection title="Crossfader" icon={ArrowLeftRight}>
     <FieldList fields={CROSSFADER_FIELDS} values={x} {set} />
@@ -45,6 +63,7 @@
     <PropertyCell label="Label B" span={1}>
       <input class="val" type="text" value={x.labelB ?? 'B'} onchange={(e) => set('labelB', e.target.value)} />
     </PropertyCell>
+    {#if !partsDrawn}
     <PropertyCell label="Colours" span={4} hint="A-side fill, B-side fill, handle, groove. Click a swatch to edit it in the Colors tab.">
       <SwatchCluster swatches={[
         { key: 'fillAColour', label: 'A', value: x.fillAColour, target: { type: 'control', controlId: core?.id, path: 'Crossfader.fillAColour' } },
@@ -53,6 +72,7 @@
         { key: 'trackColour', label: 'Track', value: x.trackColour, target: { type: 'control', controlId: core?.id, path: 'Crossfader.trackColour' } },
       ]} />
     </PropertyCell>
+    {/if}
   </PropertySection>
 {/if}
 

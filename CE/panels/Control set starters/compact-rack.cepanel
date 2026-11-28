@@ -730,7 +730,20 @@
         "Background": {"_children":{"Fill":{"colour":"FFBEC1BA","gradient":{"type":"linear","angle":180,"edge":0,"stops":[{"color":"CED2D5","position":0},{"color":"B4B9BF","position":55},{"color":"8C9095","position":100}]}},"Border":{"colour":"FF4A4F55"},"Corners":{"radius":4}}},
         "Crossfader": {"showGains":true,"handleSize":34,"handleStyle":"blade","trackSize":8,"trackColour":"FFBEC1BA","fillAColour":"FF867048","fillBColour":"FF5FD3F0","handleColour":"FF3D4545","labelColour":"FF202020"},
         "Text": {"_children":{"Fill":{"colour":"FF202529"},"Font":{"family":"Barlow"}}},
-        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":2,"blur":4,"spread":0,"colour":"77000000"}]},"Bevel":{"enabled":true,"size":2,"softness":1,"highlightOpacity":60,"shadowOpacity":55}}}
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":2,"blur":4,"spread":0,"colour":"77000000"}]},"Bevel":{"enabled":true,"size":2,"softness":1,"highlightOpacity":60,"shadowOpacity":55}}},
+        "Parts": {
+          "_children": {
+            "track": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FFBEC1BA"},"Corners":{"radius":4}}}}},
+            "fillA": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FF867048"},"Corners":{"radius":4}}}}},
+            "fillB": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FF5FD3F0"},"Corners":{"radius":4}}}}},
+            "detent": {"visible":true,"_children":{"Layout":{"height":12}}},
+            "gainA": {"visible":true,"_children":{"Background":{"_children":{"Fill":{"colour":"FF867048"}}}}},
+            "gainB": {"visible":true,"_children":{"Background":{"_children":{"Fill":{"colour":"FF5FD3F0"}}}}},
+            "handle": {"visible":true,"shadowOffsetX":2,"shadowOffset":3,"shadowColour":"66000000","_children":{"Layout":{"width":12,"height":34},"Background":{"_children":{"Fill":{"colour":"FF3D4545"},"Border":{"enabled":true,"colour":"FFBEC1BA"},"Corners":{"radius":2}}}}},
+            "shine": {"visible":true,"_children":{"Layout":{"y":-15,"width":8,"height":11.33,"anchorY":"top"},"Background":{"_children":{"Corners":{"radius":1}}}}},
+            "grip": {"visible":true,"shape":"rect","_children":{"Layout":{"width":6,"height":2},"Background":{"_children":{"Fill":{"colour":"FF867048"}}}}}
+          }
+        }
       },
       "_type": "Control"
     },

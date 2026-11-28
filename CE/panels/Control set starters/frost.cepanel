@@ -455,7 +455,19 @@
         "Background": {"_children":{"Fill":{"colour":"33FFFFFF"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":14}}},
         "Crossfader": {"handleSize":22,"handleStyle":"ring","trackSize":8,"trackColour":"55FFFFFF","fillAColour":"FFFFE27A","fillBColour":"FFFFB6E6","handleColour":"CCFFFFFF","labelColour":"FFF2F2F2"},
         "Text": {"_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk"}}},
-        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}}
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}},
+        "Parts": {
+          "_children": {
+            "track": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"55FFFFFF"},"Corners":{"radius":4}}}}},
+            "fillA": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FFFFE27A"},"Corners":{"radius":4}}}}},
+            "fillB": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FFFFB6E6"},"Corners":{"radius":4}}}}},
+            "detent": {"visible":true,"_children":{"Layout":{"height":12}}},
+            "gainA": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFFFE27A"}}}}},
+            "gainB": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFFFB6E6"}}}}},
+            "handle": {"visible":true,"shape":"ellipse","_children":{"Layout":{"width":22,"height":22},"Background":{"_children":{"Fill":{"colour":"55FFFFFF"},"Border":{"enabled":true,"colour":"CCFFFFFF","thickness":3},"Corners":{"radius":0}}}}},
+            "grip": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFFFE27A"}}}}}
+          }
+        }
       },
       "_type": "Control"
     },

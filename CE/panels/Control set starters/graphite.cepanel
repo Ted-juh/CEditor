@@ -449,7 +449,18 @@
       "_children": {
         "Core": {"name":"Crossfader_1752752637562","controlSetId":"graphite","id":"ctrl_1752752637562","controlType":"Crossfader"},
         "Transform": {"x":364,"y":234,"width":190,"height":62},
-        "Text": {"_children":{"Fill":{"colour":"FFFFFFFF"}}}
+        "Text": {"_children":{"Fill":{"colour":"FFFFFFFF"}}},
+        "Parts": {
+          "_children": {
+            "track": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF2C2C2C"}}}}},
+            "fillA": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF5B9BD5"}}}}},
+            "fillB": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF7BB3FF"}}}}},
+            "gainA": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF5B9BD5"}}}}},
+            "gainB": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF7BB3FF"}}}}},
+            "handle": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFF6F6F6"}}}}},
+            "grip": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF5B9BD5"}}}}}
+          }
+        }
       },
       "_type": "Control"
     },

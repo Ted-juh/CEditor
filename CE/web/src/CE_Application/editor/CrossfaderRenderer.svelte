@@ -4,10 +4,16 @@
   // per-side gain bars. Visual only; the drag is driven by the preview surface,
   // which shares crossfaderLayout geometry (pad = 10). Live mix arrives via
   // Crossfader.__mix.
+  //
+  // With any of its own parts on (models/crossfaderDeviceParts.js) those draw it instead of the
+  // handle style and the colour fields below: editor/CrossfaderDeviceParts.svelte. The A and B
+  // words are drawn either way, where they always came: over the groove, under the handle.
   import {
     crossfaderConfig, crossfaderMix, crossfaderVertical, crossfaderGains,
     crossfaderGeometry, crossfaderHandlePos,
   } from '../utils/crossfaderLayout.js';
+  import CrossfaderDeviceParts from './CrossfaderDeviceParts.svelte';
+  import { crossfaderDeviceDrawn } from '../models/crossfaderDeviceParts.js';
 
   let { control = null, width = 0, height = 0 } = $props();
 
@@ -49,9 +55,28 @@
     return { x: geom.x0, y: geom.y0 + (geom.h - thin) / 2, w: geom.w, h: thin };
   });
   let centerPx = $derived(vertical ? geom.y0 + geom.h / 2 : geom.x0 + geom.w / 2);
+  let partsDrawn = $derived(crossfaderDeviceDrawn(control));
+  let uid = $derived(`xfader-${String(control?._children?.Core?.id ?? 'control').replace(/[^A-Za-z0-9_-]/g, '_')}`);
 </script>
 
+{#snippet endLabels()}
+  {#if cfg.showLabels !== false}
+    {#if vertical}
+      <text x={geom.x0 + geom.w / 2} y={geom.y0 + geom.h - 1} font-size={labelSize} fill={labelCss} text-anchor="middle" dominant-baseline="auto" opacity="0.9">{cfg.labelA ?? 'A'}</text>
+      <text x={geom.x0 + geom.w / 2} y={geom.y0 + 1} font-size={labelSize} fill={labelCss} text-anchor="middle" dominant-baseline="hanging" opacity="0.9">{cfg.labelB ?? 'B'}</text>
+    {:else}
+      <text x={geom.x0} y={geom.y0 - 1} font-size={labelSize} fill={labelCss} text-anchor="start" dominant-baseline="auto" opacity="0.9">{cfg.labelA ?? 'A'}</text>
+      <text x={geom.x0 + geom.w} y={geom.y0 - 1} font-size={labelSize} fill={labelCss} text-anchor="end" dominant-baseline="auto" opacity="0.9">{cfg.labelB ?? 'B'}</text>
+    {/if}
+  {/if}
+{/snippet}
+
 <svg class="xfader" width={width} height={height} viewBox={`0 0 ${Math.max(1, width)} ${Math.max(1, height)}`} style={`font-family:${fontFamily};`}>
+  {#if partsDrawn}
+  <CrossfaderDeviceParts parts={control?._children?.Parts?._children ?? {}} {width} {height} {vertical} {mix} law={cfg.law} {uid} layer="under" />
+  {@render endLabels()}
+  <CrossfaderDeviceParts parts={control?._children?.Parts?._children ?? {}} {width} {height} {vertical} {mix} law={cfg.law} {uid} layer="over" />
+  {:else}
   <rect x={groove.x} y={groove.y} width={groove.w} height={groove.h} rx={Math.min(groove.w, groove.h) / 2} fill={trackCss} />
 
   {#if vertical}
@@ -65,15 +90,7 @@
     <line x1={centerPx} y1={groove.y - 2} x2={centerPx} y2={groove.y + groove.h + 2} stroke={detentCss} stroke-width="1.5" />
   {/if}
 
-  {#if cfg.showLabels !== false}
-    {#if vertical}
-      <text x={geom.x0 + geom.w / 2} y={geom.y0 + geom.h - 1} font-size={labelSize} fill={labelCss} text-anchor="middle" dominant-baseline="auto" opacity="0.9">{cfg.labelA ?? 'A'}</text>
-      <text x={geom.x0 + geom.w / 2} y={geom.y0 + 1} font-size={labelSize} fill={labelCss} text-anchor="middle" dominant-baseline="hanging" opacity="0.9">{cfg.labelB ?? 'B'}</text>
-    {:else}
-      <text x={geom.x0} y={geom.y0 - 1} font-size={labelSize} fill={labelCss} text-anchor="start" dominant-baseline="auto" opacity="0.9">{cfg.labelA ?? 'A'}</text>
-      <text x={geom.x0 + geom.w} y={geom.y0 - 1} font-size={labelSize} fill={labelCss} text-anchor="end" dominant-baseline="auto" opacity="0.9">{cfg.labelB ?? 'B'}</text>
-    {/if}
-  {/if}
+  {@render endLabels()}
 
   {#if cfg.showGains === true}
     {#if vertical}
@@ -101,6 +118,7 @@
     <rect x={geom.x0 + geom.w / 2 - handleSize / 2} y={handle.py - handleSize * 0.34} width={handleSize} height={handleSize * 0.68} rx="3" fill={handleCss} stroke="rgba(0,0,0,0.5)" stroke-width="1" />
   {:else}
     <rect x={handle.px - handleSize * 0.34} y={geom.y0 + geom.h / 2 - handleSize / 2} width={handleSize * 0.68} height={handleSize} rx="3" fill={handleCss} stroke="rgba(0,0,0,0.5)" stroke-width="1" />
+  {/if}
   {/if}
 </svg>
 

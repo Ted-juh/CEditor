@@ -455,7 +455,19 @@
         "Background": {"_children":{"Fill":{"colour":"FFFFFFFF"},"Border":{"thickness":0},"Corners":{"radius":14}}},
         "Crossfader": {"handleSize":22,"handleStyle":"round","trackSize":8,"trackColour":"FFD3D7DE","fillAColour":"FF5B5BD6","fillBColour":"FFA9A9F0","handleColour":"FF5B5BD6","labelColour":"FF202020"},
         "Text": {"_children":{"Fill":{"colour":"FF262A33"},"Font":{"family":"Nunito Sans"}}},
-        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":-3,"offsetY":-3,"blur":6,"spread":0,"colour":"E6FFFFFF"},{"enabled":true,"type":"drop","offsetX":4,"offsetY":4,"blur":8,"spread":0,"colour":"33000000"}]}}}
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":-3,"offsetY":-3,"blur":6,"spread":0,"colour":"E6FFFFFF"},{"enabled":true,"type":"drop","offsetX":4,"offsetY":4,"blur":8,"spread":0,"colour":"33000000"}]}}},
+        "Parts": {
+          "_children": {
+            "track": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FFD3D7DE"},"Corners":{"radius":4}}}}},
+            "fillA": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FF5B5BD6"},"Corners":{"radius":4}}}}},
+            "fillB": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FFA9A9F0"},"Corners":{"radius":4}}}}},
+            "detent": {"visible":true,"_children":{"Layout":{"height":12}}},
+            "gainA": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF5B5BD6"}}}}},
+            "gainB": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFA9A9F0"}}}}},
+            "handle": {"visible":true,"shape":"ellipse","_children":{"Layout":{"width":22,"height":22},"Background":{"_children":{"Fill":{"colour":"FF5B5BD6"},"Border":{"enabled":true,"colour":"FF5B5BD6"},"Corners":{"radius":0}}}}},
+            "grip": {"visible":true,"_children":{"Background":{"_children":{"Fill":{"colour":"FF5B5BD6"}}}}}
+          }
+        }
       },
       "_type": "Control"
     },
