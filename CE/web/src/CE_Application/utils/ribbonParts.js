@@ -109,3 +109,10 @@ export function ribbonDrawnParts(parts = {}, state = {}) {
 export function ribbonGradientAngle(angle, vertical) {
   return num(angle, 180) - (vertical ? 90 : 0);
 }
+
+/** The travel of `control` as it is placed: its Transform's size, its orientation (upright unless set). */
+export function ribbonTravelOf(control) {
+  const transform = control?._children?.Transform ?? {};
+  const vertical = String(control?._children?.Ribbon?.orientation ?? 'vertical') === 'vertical';
+  return ribbonTravel(num(transform.width, 44), num(transform.height, 150), control, vertical);
+}

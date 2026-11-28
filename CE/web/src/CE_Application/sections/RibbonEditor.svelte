@@ -12,6 +12,7 @@
   import { selectedComponentIds } from '../stores/panels.js';
   import { applyRibbonAsParts, turnOffRibbonParts } from '../stores/controlSets.js';
   import { ribbonDeviceDrawn } from '../models/ribbonDeviceParts.js';
+  import RibbonPartsEditor from './RibbonPartsEditor.svelte';
 
   let { control = null } = $props();
 
@@ -67,6 +68,10 @@
       </PropertyCell>
     {/if}
   </PropertySection>
+  {#if partsDrawn}
+    <!-- The parts, as the owner approved them in docs/design/ribbon-tab-mockups.html. -->
+    <RibbonPartsEditor {control} />
+  {/if}
 
   <PropertySection title="Return to rest" icon={IterationCcw}>
     <FieldList fields={RIBBON_RETURN_FIELDS} values={r} {set} />

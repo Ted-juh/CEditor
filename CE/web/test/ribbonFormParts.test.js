@@ -160,3 +160,25 @@ test('the renderer draws the parts, the canvas leaves them to it, and the tab co
   assert.match(tab, /Convert to Parts[\s\S]*applyRibbonAsParts/);
   assert.match(tab, /partsDrawn \? RIBBON_FIELDS\.filter\(\(field\) => field\.key !== 'style'\)/);
 });
+
+test('the Ribbon tab edits every part as the owner approved it, each field naming its property', () => {
+  const tab = source('sections/RibbonEditor.svelte');
+  assert.match(tab, /\{#if partsDrawn\}\s*<!--[^>]*-->\s*<RibbonPartsEditor \{control\} \/>/);
+  const editor = source('sections/RibbonPartsEditor.svelte');
+  assert.match(editor, /\{#each RIBBON_DEVICE_PARTS as name \(name\)\}/);
+  // Along, Length, Across and Thickness, as the crossfader's (decision 9), and how far a part grows.
+  for (const [label, key, unit] of [['Along', 'x', 'xUnit'], ['Length', 'width', 'widthUnit'], ['Across', 'y', 'yUnit'], ['Thickness', 'height', 'heightUnit']]) {
+    assert.ok(editor.includes(`{@render distanceCell('${label}', '${key}', '${unit}'`), label);
+  }
+  // The grip lines and their highlights are one part, edited in its Ridges section (decision 13).
+  assert.match(editor, /\{#if ridged\}\s*<PropertySection title="Ridges"/);
+  const keys = ['follows', 'motion', 'touch', 'onlyBipolar', 'activeOpacity', 'patternCount', 'edgeOpacity', 'activeEdgeOpacity', 'visible', 'shape',
+    'shapeDepth', 'Background.Corners.radius', 'cornerUnit', 'pattern', 'patternRows', 'growAlong', 'growAcross', 'Layout.anchorX', 'Layout.anchorY',
+    'zIndex', 'Background.Fill.solidEnabled', 'opacity', 'Background.Effects.Material.kind', 'Background.Border.thickness',
+    'Background.Fill.gradientEnabled', 'shadowOffsetX', 'shadowOffset', 'shadowBlur'];
+  for (const key of keys) assert.ok(editor.includes(`path={\`\${prefix}.${key}\`}`), key);
+  for (const key of ['Background.Fill.colour', 'Background.Border.colour', 'shadowColour', 'activeColour']) assert.ok(editor.includes(`\`\${prefix}.${key}\``), key);
+  const cells = editor.match(/<PropertyCell /g).length;
+  assert.equal((editor.match(/<PropertyCell [^>]*(path=|\{path\})/g) ?? []).length, cells, 'every cell names its path');
+  assert.doesNotMatch(editor, /type="color"/);
+});
