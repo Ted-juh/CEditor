@@ -25,6 +25,8 @@ import { ownLookControl, resetToSetPatch } from '../models/controlSetOwnership.j
 import { formAsPartsPatch, formAsPartsRecipe } from '../models/formAsParts.js';
 import { applyControlPatchesById, replaceControlsById } from './controls.js';
 import { crossfaderAsPartsPatch } from '../models/crossfaderFormParts.js';
+import { ribbonAsPartsPatch } from '../models/ribbonFormParts.js';
+import { RIBBON_DEVICE_PARTS, RIBBON_DEVICE_TYPES } from '../models/ribbonDeviceParts.js';
 import { CROSSFADER_DEVICE_PARTS } from '../models/crossfaderDeviceParts.js';
 import { findControlById, flatControls } from '../utils/containment.js';
 import { DEFAULT_PANEL_COLOUR } from '../utils/backgroundCSS.js';
@@ -254,6 +256,37 @@ export function applyCrossfaderAsParts(ids) {
     const control = findControlById(context.panel.controls, id);
     if (String(control?._children?.Core?.controlType ?? '') !== 'Crossfader') continue;
     patches.set(id, crossfaderAsPartsPatch(control));
+  }
+  applyControlPatchesById(patches, context.panel.id, { pin: true });
+  return patches.size;
+}
+
+/**
+ * Convert to Parts on ribbons, pitch wheels and mod wheels: each one's style, indicator size and
+ * colours written as its own parts (models/ribbonFormParts.js), pinned, in one undo step.
+ */
+export function applyRibbonAsParts(ids) {
+  const context = activePanelAndSet();
+  if (!context) return 0;
+  const patches = new Map();
+  for (const id of ids ?? []) {
+    const control = findControlById(context.panel.controls, id);
+    if (!RIBBON_DEVICE_TYPES.has(String(control?._children?.Core?.controlType ?? ''))) continue;
+    patches.set(id, ribbonAsPartsPatch(control));
+  }
+  applyControlPatchesById(patches, context.panel.id, { pin: true });
+  return patches.size;
+}
+
+/** The ribbons drawn by their style and fields again: every one of their parts off. */
+export function turnOffRibbonParts(ids) {
+  const context = activePanelAndSet();
+  if (!context) return 0;
+  const patches = new Map();
+  for (const id of ids ?? []) {
+    const control = findControlById(context.panel.controls, id);
+    if (!RIBBON_DEVICE_TYPES.has(String(control?._children?.Core?.controlType ?? ''))) continue;
+    patches.set(id, Object.fromEntries(RIBBON_DEVICE_PARTS.map((name) => [`Parts.${name}.visible`, false])));
   }
   applyControlPatchesById(patches, context.panel.id, { pin: true });
   return patches.size;

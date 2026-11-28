@@ -666,7 +666,15 @@
         "Background": {"_children":{"Fill":{"colour":"33FFFFFF"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":14}}},
         "Ribbon": {"orientation":"horizontal","style":"strip","trackColour":"55FFFFFF","fillColour":"FFFFE27A","indicatorColour":"CCFFFFFF","glowColour":"FFFFE27A","wheelColour":"FFFFFFFF","labelColour":"FFF2F2F2"},
         "Text": {"_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk"}}},
-        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}}
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}},
+        "Parts": {
+          "_children": {
+            "body": {"visible":true,"cornerUnit":"percent","_children":{"Background":{"_children":{"Fill":{"colour":"55FFFFFF"},"Corners":{"radius":18}}}}},
+            "fill": {"visible":true,"_children":{"Background":{"_children":{"Fill":{"colour":"FFFFE27A"}}}}},
+            "glow": {"visible":true,"growAcross":1,"_children":{"Layout":{"width":20},"Background":{"_children":{"Fill":{"colour":"FFFFE27A"}}}}},
+            "indicator": {"visible":true,"_children":{"Background":{"_children":{"Fill":{"colour":"CCFFFFFF"}}}}}
+          }
+        }
       },
       "_type": "Control"
     },

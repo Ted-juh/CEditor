@@ -4,9 +4,14 @@
   // only; the touch drag + return is driven by the preview surface, which shares
   // ribbonLayout geometry (pad = 8). Live value/touch arrive via
   // Ribbon.__value / Ribbon.__touch.
+  //
+  // With any of its own parts on (models/ribbonDeviceParts.js) those draw it instead of the style and
+  // the colour fields: editor/RibbonDeviceParts.svelte. The caption and readout are drawn either way.
   import {
     ribbonConfig, ribbonValue, ribbonVertical, ribbonGeometry, ribbonIndicator, wheelRidges,
   } from '../utils/ribbonLayout.js';
+  import RibbonDeviceParts from './RibbonDeviceParts.svelte';
+  import { ribbonDeviceDrawn } from '../models/ribbonDeviceParts.js';
 
   let { control = null, width = 0, height = 0 } = $props();
 
@@ -55,6 +60,7 @@
   let gid = $derived(`rib-${instanceId}-${String(control?._children?.Core?.id ?? 'x')}`);
   let wheelRx = $derived(Math.min(geom.w, geom.h) * 0.28);
   let ridges = $derived(realistic ? wheelRidges(value, Math.max(6, Math.round((vertical ? geom.h : geom.w) / 6))) : []);
+  let partsDrawn = $derived(ribbonDeviceDrawn(control));
 </script>
 
 <svg class="ribbon" width={width} height={height} viewBox={`0 0 ${Math.max(1, width)} ${Math.max(1, height)}`} style={`font-family:${fontFamily};`}>
@@ -85,7 +91,10 @@
     </clipPath>
   </defs>
 
-  {#if realistic}
+  {#if partsDrawn}
+    <RibbonDeviceParts parts={control?._children?.Parts?._children ?? {}} {control} {width} {height} {vertical} {value} {bipolar} {touched}
+      glow={cfg.showGlow !== false} uid={gid} />
+  {:else if realistic}
     <!-- Recessed slot bezel -->
     <rect x={geom.x0 - 2} y={geom.y0 - 2} width={geom.w + 4} height={geom.h + 4} rx={wheelRx + 2} fill="rgba(0,0,0,0.55)" />
     <!-- Wheel body + gloss -->

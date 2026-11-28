@@ -86,7 +86,20 @@ the sets' sizes (the drawing's gain bars stop 4 px short of the middle). Upright
 match; a blade's and a block's highlight and grip line turn with it, where the drawing kept them
 level, and the gain bars are the horizontal ones turned, both on the right, where the drawing ran
 two full-length bars up the left and right edges; the owner kept them turned (Decisions, 10). The A
-and B words are Labels of their own (Decisions, 11, and piece G below). The Crossfader tab edits the parts as the owner approved them
+and B words are Labels of their own (Decisions, 11, and piece G below).
+The ribbon's, pitch wheel's and mod wheel's three styles are their own parts too
+(`models/ribbonDeviceParts.js`: bezel, body, ridges, shade, centre, fill, glow, indicator, rim;
+recipes in `models/ribbonFormParts.js`), laid along the travel as the crossfader's are. They add what a
+ribbon needs: a box grown or shrunk past its edges, corners in % of the shorter side, a fill from the
+middle when bipolar, parts that show only while touched, only while not, or only when bipolar, an
+opacity while touched, and a realistic wheel's grip lines that scroll round a cylinder as it turns. A
+gradient turns with an upright ribbon. Compared in the browser against the drawing, upright and
+horizontal, at rest, bipolar, at the sets' notch size and touched, at five values, every style is within
+0.03% of its pixels. The sets draw their ribbons with them, with the crossfader's rule for an author's
+change (`partsOnlyWhere`); a set may now write a part's layer, so a wheel's glow lies over its notch.
+Convert to Parts is on the Ribbon tab. The tab that edits the parts is approved as mocked up in
+`ribbon-tab-mockups.html`, the grip lines and their highlights one part (Decisions, 13), and is not
+built yet; the caption and readout become Labels next (Decisions, 12). The Crossfader tab edits the parts as the owner approved them
 in the mock-up (`sections/CrossfaderPartsEditor.svelte`): a row of part chips, then Motion (moves with
 the travel or the handle; fills from the A or B end, up to the handle or a side's gain), Shape,
 Position (Along, Length, Across and Thickness, each in % or px, a change of unit converting the value
@@ -1136,3 +1149,11 @@ Taken by the owner, 2026-11-28 (after the mock-up of the Crossfader tab, `crossf
     design, turned.
 11. **The crossfader's A and B words become Labels of their own next**, as the knob's and the
     meter's text did.
+
+Taken by the owner, 2026-11-28 (after the mock-up of the Ribbon tab, `ribbon-tab-mockups.html`):
+
+12. **The ribbon's caption and value readout become Labels of their own**, as the knob's, the
+    meter's and the crossfader's text did. The caption stays the ribbon's own text, so scripts can
+    still change it.
+13. **A realistic wheel's grip lines and their highlights are one part**, edited together in the
+    tab's Ridges section.

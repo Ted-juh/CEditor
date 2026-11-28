@@ -444,6 +444,9 @@ export const EDITOR_PATHS = [
   /^(shape|shapeDepth|shapePath|shapePathOn|pattern|patternCount|patternRows|travelX|travelY|swing|pivotX|pivotY|follows|activeColour|activeOpacity|offText|onText|fontSize)$/,
   // A crossfader's parts (models/crossfaderDeviceParts.js): a drop shadow moved sideways as well.
   /^shadowOffsetX$/,
+  // A ribbon's parts (models/ribbonDeviceParts.js): grown boxes, corners in %, when a part shows, a
+  // wheel's grip lines, and a part's place in the drawing order (a wheel's glow over its notch).
+  /^(growAlong|growAcross|cornerUnit|onlyBipolar|touch|edgeOpacity|activeEdgeOpacity|zIndex)$/,
   // A meter's parts (models/meterDeviceParts.js), the meter forms as parts.
   /^(motion|fillFrom|lightFrom|source|cellWidth|cellHeight|zoneFrom|zoneColours|clipFrom|textSource|legendText|fontFamily|majorCount|minorCount|majorLength|minorLength|majorWidth|minorWidth|numerals|numeralSize|numeralPlacement|numeralUnits)$/,
   /^Listbox\.(cardRows|rowHeight|selectionStyle|zebra|accentColour)$/,
