@@ -149,7 +149,9 @@ test('the Crossfader editor draws its selects, numbers and conditional fields fr
   const latched = draw({ returnMode: 'none' });
   assert.doesNotMatch(latched, /nc-label[^>]*>Rest</);
   assert.doesNotMatch(latched, /Time \(ms\)/, 'nothing about the spring while it latches');
-  assert.match(latched, /Label A/, 'the hand-written Labels & colours section is still there');
+  // Since the A and B words became Labels of their own (decision 11 in changeable-control-sets.md), the
+  // hand-written section is Words & colours: the crossfader's two words, which its Labels show.
+  assert.match(latched, /A Word/, 'the hand-written Words & colours section is still there');
 });
 
 test('the Chord Pad editor swaps its chord fields for the note span with the mode, and keeps its own cells', () => {
