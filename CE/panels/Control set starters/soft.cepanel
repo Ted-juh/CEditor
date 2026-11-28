@@ -664,9 +664,18 @@
         "Core": {"name":"Ribbon_1732709616386","controlSetId":"soft","id":"ctrl_1732709616386","controlType":"Ribbon"},
         "Transform": {"x":284,"y":484,"width":220,"height":76},
         "Background": {"_children":{"Fill":{"colour":"FFFFFFFF"},"Border":{"thickness":0},"Corners":{"radius":14}}},
-        "Ribbon": {"orientation":"horizontal","style":"wheel","showGlow":false,"indicatorSize":8,"trackColour":"FFD3D7DE","fillColour":"FF5B5BD6","indicatorColour":"FF5B5BD6","glowColour":"FF5B5BD6","wheelColour":"FFF4F5F7","labelColour":"FF202020"},
+        "Ribbon": {"orientation":"horizontal","style":"wheel","showGlow":false,"indicatorSize":8,"trackColour":"FFD3D7DE","fillColour":"FF5B5BD6","indicatorColour":"FF5B5BD6","glowColour":"FF5B5BD6","wheelColour":"FFF4F5F7"},
         "Text": {"_children":{"Fill":{"colour":"FF262A33"},"Font":{"family":"Nunito Sans"}}},
-        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":-3,"offsetY":-3,"blur":6,"spread":0,"colour":"E6FFFFFF"},{"enabled":true,"type":"drop","offsetX":4,"offsetY":4,"blur":8,"spread":0,"colour":"33000000"}]}}}
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":-3,"offsetY":-3,"blur":6,"spread":0,"colour":"E6FFFFFF"},{"enabled":true,"type":"drop","offsetX":4,"offsetY":4,"blur":8,"spread":0,"colour":"33000000"}]}}},
+        "Parts": {
+          "_children": {
+            "body": {"visible":true,"cornerUnit":"percent","_children":{"Background":{"_children":{"Fill":{"colour":"FFF4F5F7","gradientEnabled":true,"gradient":{"type":"linear","angle":180,"edge":0,"stops":[{"color":"8C000000","position":0},{"color":"24FFFFFF","position":50},{"color":"8C000000","position":100}]}},"Corners":{"radius":28}}}}},
+            "centre": {"visible":true,"_children":{"Layout":{"width":1},"Background":{"_children":{"Fill":{"colour":"33FFFFFF"}}}}},
+            "fill": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF5B5BD6"}}}}},
+            "glow": {"visible":true,"opacity":1,"zIndex":9,"follows":"","cornerUnit":"percent","_children":{"Layout":{"width":100,"xUnit":"percent","widthUnit":"percent","anchorX":"left"},"Background":{"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":true,"colour":"FF5B5BD6","thickness":2},"Corners":{"radius":28}}}}},
+            "indicator": {"visible":true,"opacity":0.85,"growAcross":-1,"activeOpacity":1,"_children":{"Layout":{"width":16},"Background":{"_children":{"Fill":{"colour":"FF5B5BD6"},"Corners":{"radius":8}}}}}
+          }
+        }
       },
       "_type": "Control"
     },

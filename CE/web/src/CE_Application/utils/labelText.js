@@ -25,6 +25,18 @@ export function shownText(source, shows, session = null) {
   const behavior = kids.Behavior ?? {};
   const type = String(kids.Core?.controlType ?? '');
   if (shows === 'name') return String(kids.Core?.name ?? '');
+  // A ribbon, pitch wheel or mod wheel: its caption (Ribbon.label, which scripts set) and its value as
+  // its readout printed it, -1 to 1 while bipolar, live where it is touched. It draws neither.
+  if (kids.Ribbon && (type === 'Ribbon' || type === 'PitchWheel' || type === 'ModWheel')) {
+    const r = kids.Ribbon;
+    if (shows === 'text') return String(r.label ?? '');
+    if (shows === 'value') {
+      const live = Math.max(0, Math.min(1, num(r.__value !== undefined ? r.__value : r.value, 0.5)));
+      const places = Math.min(6, Math.max(0, Math.round(num(r.valuePrecision, 2))));
+      return (r.bipolar === true ? live * 2 - 1 : live).toFixed(places);
+    }
+    return '';
+  }
   if (shows === 'text') return String(kids.Text?.content ?? '');
   // A crossfader's two ends: the words it names them by (Crossfader.labelA and labelB), which scripts
   // set (ce.components.crossfader.labelA). It draws no words of its own.

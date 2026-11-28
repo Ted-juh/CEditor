@@ -12,11 +12,15 @@
     svgHeight = 0,
     opacity = 1,
     style = '',
+    // false: the background's gradient is left out, for a drawing that paints it itself on top (a
+    // device part's SVG gradient, which turns with an upright control), so it is not painted twice.
+    withGradient = true,
   } = $props();
 
   function normalizeMaskedBackground(source) {
     if (!source) return null;
     const copy = deepClone(source);
+    if (!withGradient && copy?._children?.Fill) copy._children.Fill.gradientEnabled = false;
 
     if (copy?._children?.Border) {
       copy._children.Border.enabled = false;

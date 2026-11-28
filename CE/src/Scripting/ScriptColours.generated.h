@@ -197,7 +197,6 @@ inline constexpr ColourField kColourFields[] = {
     { "Ribbon", "fillcolour", false, true, false },
     { "Ribbon", "glowcolour", false, true, false },
     { "Ribbon", "indicatorcolour", false, true, false },
-    { "Ribbon", "labelcolour", false, true, false },
     { "Ribbon", "trackcolour", false, true, false },
     { "Ribbon", "wheelcolour", false, true, false },
     { "Router", "curvecolour", false, true, false },

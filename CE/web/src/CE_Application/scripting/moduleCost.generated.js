@@ -12,7 +12,7 @@
 // today; the number is what the panel's scripting surface weighs, and it is the figure the Export
 // tab shows beside the (far larger) Python runtime cost.
 export const MODULE_COST = {
-  "-": { "javascript": 57804, "lua": 46401, "python": 51140, "webview": 243670 },
+  "-": { "javascript": 57772, "lua": 46370, "python": 51108, "webview": 243670 },
   "ce.anim": { "javascript": 8893, "lua": 8526, "python": 8661, "webview": 35794 },
   "ce.ci": { "javascript": 8997, "lua": 9469, "python": 8294, "webview": 0 },
   "ce.components": { "javascript": 0, "lua": 0, "python": 0, "webview": 48487 },
@@ -37,7 +37,7 @@ export const MODULE_COST = {
   "ce.components.phrase": { "javascript": 133, "lua": 133, "python": 133, "webview": 0 },
   "ce.components.pixel": { "javascript": 488, "lua": 487, "python": 487, "webview": 0 },
   "ce.components.recorder": { "javascript": 254, "lua": 254, "python": 254, "webview": 0 },
-  "ce.components.ribbon": { "javascript": 266, "lua": 266, "python": 266, "webview": 0 },
+  "ce.components.ribbon": { "javascript": 248, "lua": 248, "python": 248, "webview": 0 },
   "ce.components.router": { "javascript": 340, "lua": 340, "python": 340, "webview": 0 },
   "ce.components.setlist": { "javascript": 111, "lua": 111, "python": 111, "webview": 0 },
   "ce.components.split": { "javascript": 86, "lua": 86, "python": 86, "webview": 0 },
@@ -57,7 +57,7 @@ export const MODULE_COST = {
   "ce.mpe": { "javascript": 11422, "lua": 11831, "python": 11016, "webview": 0 },
   "ce.music": { "javascript": 23375, "lua": 23457, "python": 22153, "webview": 18519 },
   "ce.osc": { "javascript": 13156, "lua": 13878, "python": 11947, "webview": 0 },
-  "ce.panel": { "javascript": 1980, "lua": 1776, "python": 1772, "webview": 61461 },
+  "ce.panel": { "javascript": 1980, "lua": 1776, "python": 1772, "webview": 61706 },
   "ce.patch": { "javascript": 47644, "lua": 44902, "python": 43245, "webview": 0 },
   "ce.storage": { "javascript": 12089, "lua": 19734, "python": 15611, "webview": 24365 },
   "ce.text": { "javascript": 84, "lua": 84, "python": 84, "webview": 0 },

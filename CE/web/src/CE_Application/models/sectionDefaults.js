@@ -1825,7 +1825,8 @@ export const SECTION_DEFAULTS = {
     returnCurve: 'linear',   // linear | exp | ease
     snap: 0,                      // value snap step (0 = continuous)
     showGlow: true,               // touch glow while held
-    showValue: false,
+    // It draws no text. Its caption and its value are Labels attached to it (utils/labelText.js):
+    // the caption's words are `label`, which scripts set; a value Label prints `valuePrecision` places.
     valuePrecision: 2,
     label: '',
     indicatorSize: 3,
@@ -1835,7 +1836,6 @@ export const SECTION_DEFAULTS = {
     indicatorColour: 'FFFFFFFF',
     glowColour: '885B9BD5',
     wheelColour: 'FF2A2A2A',
-    labelColour: 'FFB9B9B9',
   },
 
   /**

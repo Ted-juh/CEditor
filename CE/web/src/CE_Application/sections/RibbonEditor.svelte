@@ -8,6 +8,12 @@
   import Ribbon from 'lucide-svelte/icons/ribbon';
   import IterationCcw from 'lucide-svelte/icons/iteration-ccw';
   import Monitor from 'lucide-svelte/icons/monitor';
+  import PropertyButton from '../properties/PropertyButton.svelte';
+  import { selectedComponentIds } from '../stores/panels.js';
+  import { applyRibbonAsParts, turnOffRibbonParts } from '../stores/controlSets.js';
+  import { ribbonDeviceDrawn } from '../models/ribbonDeviceParts.js';
+  import RibbonPartsEditor from './RibbonPartsEditor.svelte';
+  import AttachedLabelsEditor from './AttachedLabelsEditor.svelte';
 
   let { control = null } = $props();
 
@@ -18,6 +24,11 @@
     if (!core?.id) return;
     updateControlProperty(core.id, `Ribbon.${prop}`, value);
   }
+
+  // Drawn with its own parts (models/ribbonDeviceParts.js), the style and the colours below do
+  // nothing: the parts carry their own.
+  let partsDrawn = $derived(ribbonDeviceDrawn(control));
+  const targets = () => ($selectedComponentIds.size > 1 ? [...$selectedComponentIds] : [core.id]);
 
   // Quick presets — set the handful of fields that make a ribbon / pitch / mod.
   // Patch is a flat map of dot-paths → values.
@@ -35,7 +46,7 @@
 </script>
 
 {#if r}
-  <!-- Ordinary fields are data (models/inspectorFieldSets.js); the presets, Label and Colours are the editor's own. -->
+  <!-- Ordinary fields are data (models/inspectorFieldSets.js); the presets, Caption and Colours are the editor's own. -->
   {#snippet presets()}
     <PropertyCell label="Preset" span={4} hint="Quick-set for the common hardware controllers.">
       <div class="presets">
@@ -47,18 +58,36 @@
   {/snippet}
 
   <PropertySection title="Ribbon" icon={Ribbon}>
-    <FieldList fields={RIBBON_FIELDS} values={r} {set} slots={{ presets }} />
+    <FieldList fields={partsDrawn ? RIBBON_FIELDS.filter((field) => field.key !== 'style') : RIBBON_FIELDS} values={r} {set} slots={{ presets }} />
+    {#if partsDrawn}
+      <PropertyCell label="" span={4} compact hint="This ribbon is drawn with its own parts. While they are on, the style and the colours on this tab have no effect.">
+        <PropertyButton label="Turn Parts Off" title="Draw this ribbon from its style and colours again; its parts are kept, turned off." onclick={() => turnOffRibbonParts(targets())} />
+      </PropertyCell>
+    {:else}
+      <PropertyCell label="" span={4} compact hint="Draw this style with the ribbon's own parts, so that every shape, size and colour of it is a property. Convert writes them onto this control.">
+        <PropertyButton label="Convert to Parts" title="Draw this style with the ribbon's own parts." onclick={() => applyRibbonAsParts(targets())} />
+      </PropertyCell>
+    {/if}
   </PropertySection>
+  {#if partsDrawn}
+    <!-- The parts, as the owner approved them in docs/design/ribbon-tab-mockups.html. -->
+    <RibbonPartsEditor {control} />
+  {/if}
 
   <PropertySection title="Return to rest" icon={IterationCcw}>
     <FieldList fields={RIBBON_RETURN_FIELDS} values={r} {set} />
   </PropertySection>
 
+  <!-- The ribbon draws no text. Its caption and its value are shown by Labels attached to it, added
+       here and styled on their own Text tab, as a knob's and a crossfader's text is. -->
+  <AttachedLabelsEditor {control} />
+
   <PropertySection title="Display" icon={Monitor}>
     <FieldList fields={RIBBON_DISPLAY_FIELDS} values={r} {set} />
-    <PropertyCell label="Label" span={4} hint="Caption under the strip/wheel.">
-      <input class="val" type="text" value={r.label ?? ''} onchange={(e) => set('label', e.target.value)} />
+    <PropertyCell label="Caption" span={4} path="Ribbon.label" hint="The ribbon's caption. A Label added with + Caption shows it. Scripts can change it with label.">
+      <input class="val" type="text" aria-label="Caption" value={r.label ?? ''} onchange={(e) => set('label', e.target.value)} />
     </PropertyCell>
+    {#if !partsDrawn}
     <PropertyCell label="Colours" span={4} hint="Strip fill / notch accent, position indicator, strip groove, wheel body. Click a swatch to edit it in the Colors tab.">
       <SwatchCluster swatches={[
         { key: 'fillColour', label: 'Fill', value: r.fillColour, target: { type: 'control', controlId: core?.id, path: 'Ribbon.fillColour' } },
@@ -67,6 +96,7 @@
         { key: 'wheelColour', label: 'Wheel', value: r.wheelColour, target: { type: 'control', controlId: core?.id, path: 'Ribbon.wheelColour' } },
       ]} />
     </PropertyCell>
+    {/if}
   </PropertySection>
 {/if}
 

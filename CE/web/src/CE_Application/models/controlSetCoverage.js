@@ -4,6 +4,7 @@ import { KNOB_FORMS_AS_PARTS, knobFormFamily } from './knobFormParts.js';
 import { buttonFormFamily } from './buttonFormParts.js';
 import { meterFormFamily } from './meterFormParts.js';
 import { CROSSFADER_FACTORY_LOOK, CROSSFADER_LOOK_FIELDS, crossfaderStyleFamily } from './crossfaderFormParts.js';
+import { RIBBON_LOOK_FIELDS, ribbonStyleFamily } from './ribbonFormParts.js';
 // Visual properties only. Musical values, routing, gestures and authored edits remain local.
 // Each row is a design direction, not a new name for a palette.
 export const STARTER_CONTROL_SETS = [
@@ -100,7 +101,7 @@ export function extendControlSet(set) {
   });
   for (const type of ['Ribbon', 'PitchWheel', 'ModWheel']) put(type, {
     ...text, 'Ribbon.style': d.ribbon, 'Ribbon.showGlow': ['glass', 'outline'].includes(d.pad), 'Ribbon.indicatorSize': d.handle === 'ring' ? 3 : 8,
-    'Ribbon.trackColour': '{control.track}', 'Ribbon.fillColour': '{control.fill}', 'Ribbon.indicatorColour': '{control.cap}', 'Ribbon.glowColour': '{accent}', 'Ribbon.wheelColour': '{control.body}', 'Ribbon.labelColour': '{text.primary}',
+    'Ribbon.trackColour': '{control.track}', 'Ribbon.fillColour': '{control.fill}', 'Ribbon.indicatorColour': '{control.cap}', 'Ribbon.glowColour': '{accent}', 'Ribbon.wheelColour': '{control.body}',
   });
   put('Crossfader', { ...text, 'Crossfader.handleStyle': d.handle, 'Crossfader.trackSize': d.pad === 'outline' ? 2 : 8, 'Crossfader.handleSize': d.handle === 'blade' ? 34 : 22, 'Crossfader.showGains': d.pad === 'inset', 'Crossfader.trackColour': '{control.track}', 'Crossfader.fillAColour': '{control.fill}', 'Crossfader.fillBColour': '{control.range}', 'Crossfader.handleColour': '{control.cap}' });
   put('DrumPads', { ...text, 'DrumPads.padAppearance': d.pad, 'DrumPads.padRadius': d.radius, 'DrumPads.fieldColour': '{control.field}', 'DrumPads.padColour': '{surface}', 'DrumPads.accentColour': '{accent}', 'DrumPads.hitColour': '{accent.hot}', 'DrumPads.labelColour': '{text.primary}' });
@@ -114,7 +115,7 @@ export function extendControlSet(set) {
     const patch = families[type].component;
     families[type] = { component: { ...frame, 'Background.Fill.gradientEnabled': false, 'Background.Fill.colour': '{control.field}', ...patch, 'Background.Corners.radius': Math.min(d.radius, 14) } };
   }
-  for (const [type, section] of [['Matrix', 'Matrix'], ['Ribbon', 'Ribbon'], ['PitchWheel', 'Ribbon'], ['ModWheel', 'Ribbon'], ['VectorJoystick', 'Joystick']]) families[type].component[`${section}.labelColour`] = fieldInk;
+  for (const [type, section] of [['Matrix', 'Matrix'], ['VectorJoystick', 'Joystick']]) families[type].component[`${section}.labelColour`] = fieldInk;
   for (const type of ['Meter', 'ProgressBar']) families[type].component['Text.Fill.colour'] = fieldInk;
   families.Matrix.component['Matrix.cellBg'] = '{control.field}';
   families.DrumPads.component['DrumPads.labelColour'] = inkOn(set.tokens.surface);
@@ -182,6 +183,18 @@ export function extendControlSet(set) {
       // The parts are these fields drawn as parts. An author who changed one of them (a round handle
       // on a set of blades, a red A fill) keeps the crossfader drawn from its fields, as before.
       partsOnlyWhere: Object.fromEntries(CROSSFADER_LOOK_FIELDS.map((key) => [`Crossfader.${key}`, x[`Crossfader.${key}`] ?? CROSSFADER_FACTORY_LOOK[key]])),
+    };
+  }
+  // The ribbon's, pitch wheel's and mod wheel's style as their own parts (models/ribbonFormParts.js),
+  // in the direction's style and indicator size, as the crossfader's: an author who changed one of the
+  // fields the parts are made from keeps it drawn from its fields.
+  for (const type of ['Ribbon', 'PitchWheel', 'ModWheel']) {
+    const x = families[type].component;
+    const recipe = ribbonStyleFamily(x['Ribbon.style'], { indicatorSize: x['Ribbon.indicatorSize'] });
+    families[type] = {
+      ...families[type],
+      parts: { ...(families[type].parts ?? {}), ...recipe.parts },
+      partsOnlyWhere: Object.fromEntries(RIBBON_LOOK_FIELDS.map((key) => [`Ribbon.${key}`, x[`Ribbon.${key}`]])),
     };
   }
   // A Range is two value fields and two steppers. The fields are the set's value windows, in its

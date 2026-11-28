@@ -606,7 +606,15 @@
         "Core": {"name":"Ribbon_1752752637575","controlSetId":"graphite","id":"ctrl_1752752637575","controlType":"Ribbon"},
         "Transform": {"x":284,"y":484,"width":220,"height":76},
         "Ribbon": {"orientation":"horizontal"},
-        "Text": {"_children":{"Fill":{"colour":"FFFFFFFF"}}}
+        "Text": {"_children":{"Fill":{"colour":"FFFFFFFF"}}},
+        "Parts": {
+          "_children": {
+            "body": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF2C2C2C"}}}}},
+            "fill": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF5B9BD5"}}}}},
+            "glow": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF5B9BD5"}}}}},
+            "indicator": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFF6F6F6"}}}}}
+          }
+        }
       },
       "_type": "Control"
     },

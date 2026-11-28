@@ -1,6 +1,7 @@
 import { createButtonDeviceParts } from './buttonDeviceParts.js';
 import { createMeterDeviceParts } from './meterDeviceParts.js';
 import { createCrossfaderDeviceParts } from './crossfaderDeviceParts.js';
+import { createRibbonDeviceParts } from './ribbonDeviceParts.js';
 import { SECTION_DEFAULTS } from './sectionDefaults.js';
 export {
   METER_FAMILY, RIBBON_FAMILY, isMeterFamily, isRibbonFamily,
@@ -1161,13 +1162,15 @@ export const COMPONENT_TYPES = {
   },
 
   Ribbon: {
-    sections: ['Background', 'Ribbon', 'Text', 'Effects', 'DeviceBindings', 'Scripts'],
+    // Parts: the ribbon a control set draws it as (models/ribbonDeviceParts.js), hidden until on.
+    sections: ['Background', 'Ribbon', 'Text', 'Effects', 'Parts', 'DeviceBindings', 'Scripts'],
     // HOST AUTOMATION. Same shape as the crossfader — one scalar stored 0..1.
     exportValues: [{ field: 'value', section: 'Ribbon', kind: 'float' }],
     ports: getComponentPorts('Ribbon'),
     defaultOverrides: {
       // A tall vertical touch strip / wheel by default.
       Transform: { width: 44, height: 150 },
+      Parts: createRibbonDeviceParts(),
       Background: {
         _children: {
           Fill: { colour: 'FF121212' },
@@ -1425,13 +1428,15 @@ export const COMPONENT_TYPES = {
    * instruments beats one name and a setting nobody can get wrong twice.
    */
   PitchWheel: {
-    sections: ['Background', 'Ribbon', 'Text', 'Effects', 'DeviceBindings', 'Scripts'],
+    // Parts: the ribbon a control set draws it as (models/ribbonDeviceParts.js), hidden until on.
+    sections: ['Background', 'Ribbon', 'Text', 'Effects', 'Parts', 'DeviceBindings', 'Scripts'],
     // HOST AUTOMATION. One scalar stored 0..1, same as the Ribbon — the bipolar flag changes the
     // readout, not the stored domain, so exporting -1..1 would hand the host a range it does not hold.
     exportValues: [{ field: 'value', section: 'Ribbon', kind: 'float' }],
     ports: getComponentPorts('Ribbon'),
     defaultOverrides: {
       Transform: { width: 44, height: 150 },
+      Parts: createRibbonDeviceParts(),
       // 83ms is `returnRate: 12` in the shared spring's vocabulary — the exact conversion,
       // 1000/12. The normaliser would still accept the rate; the default should not teach it.
       Ribbon: { style: 'wheel', bipolar: true, returnMode: 'center', returnValue: 0.5, returnTime: 83, value: 0.5 },
@@ -1447,11 +1452,13 @@ export const COMPONENT_TYPES = {
 
   /** ModWheel — unipolar, and it LATCHES. See PitchWheel for why these are two types. */
   ModWheel: {
-    sections: ['Background', 'Ribbon', 'Text', 'Effects', 'DeviceBindings', 'Scripts'],
+    // Parts: the ribbon a control set draws it as (models/ribbonDeviceParts.js), hidden until on.
+    sections: ['Background', 'Ribbon', 'Text', 'Effects', 'Parts', 'DeviceBindings', 'Scripts'],
     exportValues: [{ field: 'value', section: 'Ribbon', kind: 'float' }],
     ports: getComponentPorts('Ribbon'),
     defaultOverrides: {
       Transform: { width: 44, height: 150 },
+      Parts: createRibbonDeviceParts(),
       Ribbon: { style: 'wheel', bipolar: false, returnMode: 'none', value: 0 },
       Background: {
         _children: {

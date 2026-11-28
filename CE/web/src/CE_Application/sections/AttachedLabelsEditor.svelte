@@ -23,19 +23,24 @@
     : []);
   // What this control can have a Label show: a knob's or slider's name, value and range (a range's
   // handles too); a meter's the same, and a caption in its own words; a button's its text (its
-  // caption, which stays the button's) and its name.
+  // caption, which stays the button's) and its name; a crossfader's A and B words and its name; a
+  // ribbon's caption, its value and its name.
   let type = $derived(String(core?.controlType ?? ''));
   let isMeter = $derived(type === 'Meter' || type === 'ProgressBar');
   // A crossfader's A and B words (utils/labelText.js: 'start' and 'end' of a crossfader).
   let isCrossfader = $derived(type === 'Crossfader');
+  // A ribbon's caption (its text) and its value (utils/labelText.js).
+  let isRibbon = $derived(type === 'Ribbon' || type === 'PitchWheel' || type === 'ModWheel');
   let isSlider = $derived(!!getSection(control, 'Behavior') && String(getSection(control, 'Behavior')?.family ?? '').toLowerCase() === 'range');
   let ranged = $derived(isSlider && getSliderValueMode(getSection(control, 'Behavior')) !== 'single');
   let offered = $derived(isCrossfader ? ['start', 'end', 'name']
+    : isRibbon ? ['text', 'value', 'name']
     : isMeter ? ['name', 'value', 'min', 'max', 'unit', 'caption']
     : isSlider ? ['name', 'value', 'min', 'max', 'unit', ...(ranged ? ['start', 'end'] : [])]
       : ['text', 'name']);
   // A crossfader's ends are its A and B.
-  const wordsFor = (shows) => (isCrossfader && shows === 'start' ? 'A' : isCrossfader && shows === 'end' ? 'B' : WORDS.get(shows));
+  const wordsFor = (shows) => (isCrossfader && shows === 'start' ? 'A' : isCrossfader && shows === 'end' ? 'B'
+    : isRibbon && shows === 'text' ? 'Caption' : WORDS.get(shows));
   const addLabel = (shows) => (shows === 'caption'
     ? addAttachedLabel(core.id, '', { content: 'Caption' })
     : addAttachedLabel(core.id, shows));
