@@ -3,6 +3,7 @@ import { setAnatomy } from './controlAnatomy.js';
 import { KNOB_FORMS_AS_PARTS, knobFormFamily } from './knobFormParts.js';
 import { buttonFormFamily } from './buttonFormParts.js';
 import { meterFormFamily } from './meterFormParts.js';
+import { CROSSFADER_FACTORY_LOOK, CROSSFADER_LOOK_FIELDS, crossfaderStyleFamily } from './crossfaderFormParts.js';
 // Visual properties only. Musical values, routing, gestures and authored edits remain local.
 // Each row is a design direction, not a new name for a palette.
 export const STARTER_CONTROL_SETS = [
@@ -101,7 +102,7 @@ export function extendControlSet(set) {
     ...text, 'Ribbon.style': d.ribbon, 'Ribbon.showGlow': ['glass', 'outline'].includes(d.pad), 'Ribbon.indicatorSize': d.handle === 'ring' ? 3 : 8,
     'Ribbon.trackColour': '{control.track}', 'Ribbon.fillColour': '{control.fill}', 'Ribbon.indicatorColour': '{control.cap}', 'Ribbon.glowColour': '{accent}', 'Ribbon.wheelColour': '{control.body}', 'Ribbon.labelColour': '{text.primary}',
   });
-  put('Crossfader', { ...text, 'Crossfader.handleStyle': d.handle, 'Crossfader.trackSize': d.pad === 'outline' ? 2 : 8, 'Crossfader.handleSize': d.handle === 'blade' ? 34 : 22, 'Crossfader.showGains': d.pad === 'inset', 'Crossfader.trackColour': '{control.track}', 'Crossfader.fillAColour': '{control.fill}', 'Crossfader.fillBColour': '{control.range}', 'Crossfader.handleColour': '{control.cap}', 'Crossfader.labelColour': '{text.primary}' });
+  put('Crossfader', { ...text, 'Crossfader.handleStyle': d.handle, 'Crossfader.trackSize': d.pad === 'outline' ? 2 : 8, 'Crossfader.handleSize': d.handle === 'blade' ? 34 : 22, 'Crossfader.showGains': d.pad === 'inset', 'Crossfader.trackColour': '{control.track}', 'Crossfader.fillAColour': '{control.fill}', 'Crossfader.fillBColour': '{control.range}', 'Crossfader.handleColour': '{control.cap}' });
   put('DrumPads', { ...text, 'DrumPads.padAppearance': d.pad, 'DrumPads.padRadius': d.radius, 'DrumPads.fieldColour': '{control.field}', 'DrumPads.padColour': '{surface}', 'DrumPads.accentColour': '{accent}', 'DrumPads.hitColour': '{accent.hot}', 'DrumPads.labelColour': '{text.primary}' });
   put('Numpad', { ...frame, ...text, 'Numpad.gap': d.radius > 8 ? 8 : 3, 'Numpad.keyColour': '{surface}', 'Numpad.keyDownColour': '{surface.pressed}', 'Numpad.keyLabelColour': '{text.primary}', 'Numpad.actionColour': '{accent}', 'Numpad.displayColour': '{control.field}', 'Numpad.displayTextColour': '{text.primary}', 'Numpad.borderColour': '{border}' });
   put('Matrix', { ...text, 'Matrix.cellStyle': d.matrix, 'Matrix.rowHeaderW': d.pad === 'outline' ? 60 : 42, 'Matrix.gridColour': '{border}', 'Matrix.posColour': '{accent}', 'Matrix.negColour': '{control.range}', 'Matrix.labelColour': '{text.primary}', 'Matrix.activeColour': '{accent.hot}' });
@@ -113,7 +114,7 @@ export function extendControlSet(set) {
     const patch = families[type].component;
     families[type] = { component: { ...frame, 'Background.Fill.gradientEnabled': false, 'Background.Fill.colour': '{control.field}', ...patch, 'Background.Corners.radius': Math.min(d.radius, 14) } };
   }
-  for (const [type, section] of [['Crossfader', 'Crossfader'], ['Matrix', 'Matrix'], ['Ribbon', 'Ribbon'], ['PitchWheel', 'Ribbon'], ['ModWheel', 'Ribbon'], ['VectorJoystick', 'Joystick']]) families[type].component[`${section}.labelColour`] = fieldInk;
+  for (const [type, section] of [['Matrix', 'Matrix'], ['Ribbon', 'Ribbon'], ['PitchWheel', 'Ribbon'], ['ModWheel', 'Ribbon'], ['VectorJoystick', 'Joystick']]) families[type].component[`${section}.labelColour`] = fieldInk;
   for (const type of ['Meter', 'ProgressBar']) families[type].component['Text.Fill.colour'] = fieldInk;
   families.Matrix.component['Matrix.cellBg'] = '{control.field}';
   families.DrumPads.component['DrumPads.labelColour'] = inkOn(set.tokens.surface);
@@ -166,6 +167,22 @@ export function extendControlSet(set) {
   const cellForm = d.padForm ?? STEP_CELLS[d.id];
   if (cellForm) {
     families.StepSequencer = { component: { ...(d.physical ? {'Background.Fill.colour':'{control.field}','Background.Fill.gradientEnabled':false} : {}), 'StepSequencer.cellForm': cellForm, 'StepSequencer.cellColour': '{surface}', 'StepSequencer.cellOnColour': '{accent}', 'StepSequencer.labelColour': '{text.primary}', 'StepSequencer.gridColour': '{border}', 'StepSequencer.playheadColour': '{accent}' } };
+  }
+  // The crossfader's handle, groove and gain bars as its own parts (models/crossfaderFormParts.js),
+  // every one of them editable, in the direction's handle style. The section's fields stay, and draw
+  // it again should its parts be turned off.
+  {
+    const x = families.Crossfader.component;
+    const recipe = crossfaderStyleFamily(x['Crossfader.handleStyle'], {
+      trackSize: x['Crossfader.trackSize'], handleSize: x['Crossfader.handleSize'], showGains: x['Crossfader.showGains'] === true,
+    });
+    families.Crossfader = {
+      ...families.Crossfader,
+      parts: { ...(families.Crossfader.parts ?? {}), ...recipe.parts },
+      // The parts are these fields drawn as parts. An author who changed one of them (a round handle
+      // on a set of blades, a red A fill) keeps the crossfader drawn from its fields, as before.
+      partsOnlyWhere: Object.fromEntries(CROSSFADER_LOOK_FIELDS.map((key) => [`Crossfader.${key}`, x[`Crossfader.${key}`] ?? CROSSFADER_FACTORY_LOOK[key]])),
+    };
   }
   // A Range is two value fields and two steppers. The fields are the set's value windows, in its
   // corners and line; the steppers are its buttons. Only Background paths: a part has no Effects.

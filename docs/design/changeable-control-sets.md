@@ -72,6 +72,26 @@ Ring's frame in metal, the lens keys' highlight line, the second VU's ticks on S
 the paper meters' curved tick lines (an arc of ticks instead). As layers, every one of them
 converts, the sculpted ones' shadows a layer of their own under each part (see piece D2). The twelve classic
 sets' buttons, switches and meters are illustrations like their knobs and stay drawn by code.
+The crossfader's five handle styles are its own parts too (`models/crossfaderDeviceParts.js`: track,
+the A and B fills, detent, the two gain bars, and the handle with the shine and grip that ride on it;
+recipes in `models/crossfaderFormParts.js`). Unlike a meter's, they are not in a frame scaled to fit:
+a crossfader stretches to its box and is sized in pixels, so each part is laid along its travel,
+in % of it or in px, and across its centre line, in px or % of the width across; an upright one is
+the same parts turned, A at the foot. A fill shows its box from one end as far as the handle, or as
+a side's gain under the curve law. The sets draw their crossfader with them in the direction's handle
+style, groove, handle size and gain bars; Convert to Parts on the Crossfader tab writes a crossfader's
+own, and Turn Parts Off draws it from its fields again. Compared in the browser against the drawing,
+horizontal, at 0, 5, 50, 62 and 100%, every style is within 0.23% of its pixels at the factory's and
+the sets' sizes (the drawing's gain bars stop 4 px short of the middle). Upright, the plain styles
+match; a blade's and a block's highlight and grip line turn with it, where the drawing kept them
+level, and the gain bars are the horizontal ones turned, both on the right, where the drawing ran
+two full-length bars up the left and right edges; the owner kept them turned (Decisions, 10). The A
+and B words are Labels of their own (Decisions, 11, and piece G below). The Crossfader tab edits the parts as the owner approved them
+in the mock-up (`sections/CrossfaderPartsEditor.svelte`): a row of part chips, then Motion (moves with
+the travel or the handle; fills from the A or B end, up to the handle or a side's gain), Shape,
+Position (Along, Length, Across and Thickness, each in % or px, a change of unit converting the value
+so the part stays where it is; Decisions, 9), Appearance and Drop Shadow. It shows once the
+crossfader is drawn with its parts, and the Crossfader section's Gain Bars toggle then goes.
 SVG and Photoshop
 drawings import as layered components (Bringing designs in, below).
 
@@ -818,6 +838,13 @@ device, and a flat key its face. The text stays the button's, so scripts and sta
 A flat button's face legend stays its own unless the author asks for a Label; illustrated sets and
 the classic forms print theirs as part of the drawing.
 
+**Crossfaders** (decision 11). A crossfader draws no words. Its A and B words stay its own
+(`Crossfader.labelA`, `labelB`), so scripts still set them, and a Label that shows the crossfader's
+start or end shows them (`utils/labelText.js`), lettered as a range's ends and placed under the two
+ends of its travel, or beside them on an upright one. The Crossfader tab's Labels section adds them
+(+ A, + B, + Name); the starters come with both. Its Labels toggle and label colour are out of the
+model, the sets and the starters, and so is the `showLabels` script verb.
+
 **What the old text left behind is gone** (the owner: CEditor is in beta, existing panels need not
 carry over). The settings for text a knob or a meter no longer draws are out of the model, the set
 recipes and the shipped sets and starters: a knob's show readout, show min/max and the placement,
@@ -1099,3 +1126,13 @@ Taken by the owner, 2026-11-05 (after the mock-up of meters and keys):
 7. **A meter's reading and caption are Labels too, as the knobs'.**
 8. **A key's caption is a Label where the key is drawn as a device; a flat button keeps the text on
    its face.** It lights up and moves with the key there, and already takes every text setting.
+
+Taken by the owner, 2026-11-28 (after the mock-up of the Crossfader tab, `crossfader-tab-mockups.html`):
+
+9. **The crossfader tab names a part's position Along, Length, Across and Thickness**, not X, Y,
+   Width and Height. The words stay correct on an upright crossfader.
+10. **The gain bars of an upright crossfader stay turned.** Both bars are on the right side, A from
+    the bottom to the middle and B from the top to the middle. An upright crossfader is the same
+    design, turned.
+11. **The crossfader's A and B words become Labels of their own next**, as the knob's and the
+    meter's text did.

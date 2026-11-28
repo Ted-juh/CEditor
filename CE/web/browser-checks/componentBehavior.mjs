@@ -480,7 +480,14 @@ try {
       await page.mouse.click(b.x+156,b.y+80);await settle();assert.ok(Math.abs(await mixPosition()-0.5)<0.0001,'detent catches nearby pointer');
       await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
     }
-    await tab('Crossfader');await toggle('Bipolar');await toggle('Labels');assert.equal(await node(id).locator('svg text').count(),0);await toggle('Labels');assert.deepEqual(await node(id).locator('svg text').allTextContents(),['Dry','Wet']);
+    await tab('Crossfader');await toggle('Bipolar');
+    // The A and B words are Labels of their own (decision 11 in changeable-control-sets.md): the
+    // crossfader draws none, and + A on the tab's Labels section adds one that shows its A word.
+    assert.equal(await node(id).locator('svg text').count(),0,'the crossfader draws no words');
+    await props.getByRole('button',{name:'+ A',exact:true}).click();await settle();
+    const labelId=await page.evaluate(async(owner)=>{const stores=await import('/src/CE_Application/stores/panels.js');let list;stores.panels.subscribe(v=>{list=v;})();
+      return list.flatMap(p=>p.controls??[]).find(c=>c._children.Core.attachedTo===owner&&c._children.Text?.shows==='start')?._children.Core.id??'';},id);
+    assert.ok(labelId,'+ A attaches a Label showing the A end');assert.equal((await node(labelId).textContent()).trim(),'Dry','it shows the A word');
     await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const b=await node(id).boundingBox();await page.mouse.click(b.x+10,b.y+80);await settle();
     assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter'&&e.payload.parameterId==='mix').at(-1)?.payload.value),-1,'bipolar left edge sends -1');
     await reopen(id);await tab('Crossfader');await choose('Orientation','vertical');await number('Mix',0.75);

@@ -1,5 +1,6 @@
 import { createButtonDeviceParts } from './buttonDeviceParts.js';
 import { createMeterDeviceParts } from './meterDeviceParts.js';
+import { createCrossfaderDeviceParts } from './crossfaderDeviceParts.js';
 import { SECTION_DEFAULTS } from './sectionDefaults.js';
 export {
   METER_FAMILY, RIBBON_FAMILY, isMeterFamily, isRibbonFamily,
@@ -1201,7 +1202,8 @@ export const COMPONENT_TYPES = {
   },
 
   Crossfader: {
-    sections: ['Background', 'Crossfader', 'Text', 'Effects', 'DeviceBindings', 'Scripts'],
+    // Parts: the crossfader a control set draws it as (models/crossfaderDeviceParts.js), hidden until on.
+    sections: ['Background', 'Crossfader', 'Text', 'Effects', 'Parts', 'DeviceBindings', 'Scripts'],
     // HOST AUTOMATION. `mix` is the whole value, stored 0..1 with 0.5 as centre. `bipolar` is a
     // DISPLAY flag — RibbonRenderer's readout does `value * 2 - 1` for it — so the exported range
     // is the stored domain, not the displayed one.
@@ -1210,6 +1212,7 @@ export const COMPONENT_TYPES = {
     defaultOverrides: {
       // A wide horizontal A/B fader by default.
       Transform: { width: 200, height: 44 },
+      Parts: createCrossfaderDeviceParts(),
       Background: {
         _children: {
           Fill: { colour: 'FF121212' },

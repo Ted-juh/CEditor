@@ -442,6 +442,8 @@ export const EDITOR_PATHS = [
   /^(look|renderProfile|renderCount|renderDepth|renderTaper|renderHeight|renderTop|renderMaterial|renderTopMaterial|renderTopColour|renderCorner)$/,
   // A button's or a switch's device parts (models/buttonDeviceParts.js), the forms as parts.
   /^(shape|shapeDepth|shapePath|shapePathOn|pattern|patternCount|patternRows|travelX|travelY|swing|pivotX|pivotY|follows|activeColour|activeOpacity|offText|onText|fontSize)$/,
+  // A crossfader's parts (models/crossfaderDeviceParts.js): a drop shadow moved sideways as well.
+  /^shadowOffsetX$/,
   // A meter's parts (models/meterDeviceParts.js), the meter forms as parts.
   /^(motion|fillFrom|lightFrom|source|cellWidth|cellHeight|zoneFrom|zoneColours|clipFrom|textSource|legendText|fontFamily|majorCount|minorCount|majorLength|minorLength|majorWidth|minorWidth|numerals|numeralSize|numeralPlacement|numeralUnits)$/,
   /^Listbox\.(cardRows|rowHeight|selectionStyle|zebra|accentColour)$/,
@@ -450,7 +452,7 @@ export const EDITOR_PATHS = [
   /^Meter\.(segments|segmentGap|rounded|thickness|showTicks|trackColour|fillColour|peakColour)$/,
   /^Ribbon\.(style|showGlow|indicatorSize|trackColour|fillColour|indicatorColour|glowColour|wheelColour|labelColour)$/,
   /^Core\.(controlForm|formSize|formDepth|formDivisions|formShowValue|formFaceColour|formHousingColour|formInkColour|formLabelColour|formAccentColour)$/,
-  /^Crossfader\.(handleStyle|trackSize|handleSize|showGains|trackColour|fillAColour|fillBColour|handleColour|labelColour)$/,
+  /^Crossfader\.(handleStyle|trackSize|handleSize|showGains|trackColour|fillAColour|fillBColour|handleColour)$/,
   /^DrumPads\.(padForm|padLayout|padAppearance|padRadius|fieldColour|padColour|accentColour|hitColour|labelColour)$/,
   /^StepSequencer\.(cellForm|cellColour|cellOnColour|labelColour|gridColour|playheadColour)$/,
   /^Numpad\.(gap|keyColour|keyDownColour|keyLabelColour|actionColour|displayColour|displayTextColour|borderColour)$/,

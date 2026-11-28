@@ -26,6 +26,14 @@ export function shownText(source, shows, session = null) {
   const type = String(kids.Core?.controlType ?? '');
   if (shows === 'name') return String(kids.Core?.name ?? '');
   if (shows === 'text') return String(kids.Text?.content ?? '');
+  // A crossfader's two ends: the words it names them by (Crossfader.labelA and labelB), which scripts
+  // set (ce.components.crossfader.labelA). It draws no words of its own.
+  if (type === 'Crossfader') {
+    const x = kids.Crossfader ?? {};
+    if (shows === 'start') return String(x.labelA ?? 'A');
+    if (shows === 'end') return String(x.labelB ?? 'B');
+    return '';
+  }
   // A meter's value as its readout printed it: prefix, figures, suffix.
   if (kids.Meter && (type === 'Meter' || type === 'ProgressBar')) {
     const meter = kids.Meter;

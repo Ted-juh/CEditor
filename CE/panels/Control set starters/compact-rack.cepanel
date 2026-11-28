@@ -293,10 +293,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "StepSequencer_1720127958097.bpm",
-      "label": "StepSequencer_1720127958097 Tempo",
-      "controlName": "StepSequencer_1720127958097",
-      "path": "StepSequencer_1720127958097.bpm",
+      "id": "StepSequencer_1720127958099.bpm",
+      "label": "StepSequencer_1720127958099 Tempo",
+      "controlName": "StepSequencer_1720127958099",
+      "path": "StepSequencer_1720127958099.bpm",
       "min": 0,
       "max": 1,
       "defaultValue": 1,
@@ -309,10 +309,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "StepSequencer_1720127958097.run",
-      "label": "StepSequencer_1720127958097 Run",
-      "controlName": "StepSequencer_1720127958097",
-      "path": "StepSequencer_1720127958097.run",
+      "id": "StepSequencer_1720127958099.run",
+      "label": "StepSequencer_1720127958099 Run",
+      "controlName": "StepSequencer_1720127958099",
+      "path": "StepSequencer_1720127958099.run",
       "min": 0,
       "max": 1,
       "defaultValue": 0,
@@ -325,10 +325,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "VectorJoystick_1720127958101.x",
-      "label": "VectorJoystick_1720127958101 X",
-      "controlName": "VectorJoystick_1720127958101",
-      "path": "VectorJoystick_1720127958101.x",
+      "id": "VectorJoystick_1720127958103.x",
+      "label": "VectorJoystick_1720127958103 X",
+      "controlName": "VectorJoystick_1720127958103",
+      "path": "VectorJoystick_1720127958103.x",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -341,10 +341,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "VectorJoystick_1720127958101.y",
-      "label": "VectorJoystick_1720127958101 Y",
-      "controlName": "VectorJoystick_1720127958101",
-      "path": "VectorJoystick_1720127958101.y",
+      "id": "VectorJoystick_1720127958103.y",
+      "label": "VectorJoystick_1720127958103 Y",
+      "controlName": "VectorJoystick_1720127958103",
+      "path": "VectorJoystick_1720127958103.y",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -726,17 +726,50 @@
     {
       "_children": {
         "Core": {"name":"Crossfader_1720127958096","controlSetId":"compact-rack","id":"ctrl_1720127958096","controlType":"Crossfader"},
-        "Transform": {"x":284,"y":435,"width":220,"height":42},
+        "Transform": {"x":284,"y":431,"width":220,"height":36},
         "Background": {"_children":{"Fill":{"colour":"FFBEC1BA","gradient":{"type":"linear","angle":180,"edge":0,"stops":[{"color":"CED2D5","position":0},{"color":"B4B9BF","position":55},{"color":"8C9095","position":100}]}},"Border":{"colour":"FF4A4F55"},"Corners":{"radius":4}}},
-        "Crossfader": {"showGains":true,"handleSize":34,"handleStyle":"blade","trackSize":8,"trackColour":"FFBEC1BA","fillAColour":"FF867048","fillBColour":"FF5FD3F0","handleColour":"FF3D4545","labelColour":"FF202020"},
+        "Crossfader": {"showGains":true,"handleSize":34,"handleStyle":"blade","trackSize":8,"trackColour":"FFBEC1BA","fillAColour":"FF867048","fillBColour":"FF5FD3F0","handleColour":"FF3D4545"},
         "Text": {"_children":{"Fill":{"colour":"FF202529"},"Font":{"family":"Barlow"}}},
-        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":2,"blur":4,"spread":0,"colour":"77000000"}]},"Bevel":{"enabled":true,"size":2,"softness":1,"highlightOpacity":60,"shadowOpacity":55}}}
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":2,"blur":4,"spread":0,"colour":"77000000"}]},"Bevel":{"enabled":true,"size":2,"softness":1,"highlightOpacity":60,"shadowOpacity":55}}},
+        "Parts": {
+          "_children": {
+            "track": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FFBEC1BA"},"Corners":{"radius":4}}}}},
+            "fillA": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FF867048"},"Corners":{"radius":4}}}}},
+            "fillB": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FF5FD3F0"},"Corners":{"radius":4}}}}},
+            "detent": {"visible":true,"_children":{"Layout":{"height":12}}},
+            "gainA": {"visible":true,"_children":{"Background":{"_children":{"Fill":{"colour":"FF867048"}}}}},
+            "gainB": {"visible":true,"_children":{"Background":{"_children":{"Fill":{"colour":"FF5FD3F0"}}}}},
+            "handle": {"visible":true,"shadowOffsetX":2,"shadowOffset":3,"shadowColour":"66000000","_children":{"Layout":{"width":12,"height":34},"Background":{"_children":{"Fill":{"colour":"FF3D4545"},"Border":{"enabled":true,"colour":"FFBEC1BA"},"Corners":{"radius":2}}}}},
+            "shine": {"visible":true,"_children":{"Layout":{"y":-15,"width":8,"height":11.33,"anchorY":"top"},"Background":{"_children":{"Corners":{"radius":1}}}}},
+            "grip": {"visible":true,"shape":"rect","_children":{"Layout":{"width":6,"height":2},"Background":{"_children":{"Fill":{"colour":"FF867048"}}}}}
+          }
+        }
       },
       "_type": "Control"
     },
     {
       "_children": {
-        "Core": {"name":"StepSequencer_1720127958097","controlSetId":"compact-rack","id":"ctrl_1720127958097","controlType":"StepSequencer"},
+        "Core": {"name":"Label_1720127958097","controlSetId":"compact-rack","id":"ctrl_1720127958097","attachedTo":"ctrl_1720127958096","controlType":"Label"},
+        "Transform": {"x":294,"y":469,"width":24,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FF202529"},"Font":{"family":"Barlow","weight":"SemiBold","weightValue":600,"size":11,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"start"},
+        "ContentLayout": {"horizontalAlign":"left","paddingLeft":0,"paddingRight":0,"lampColour":"FF867048","lampOffColour":"FFBEC1BA","lampBezelColour":"AA3A3E43"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1720127958098","controlSetId":"compact-rack","id":"ctrl_1720127958098","attachedTo":"ctrl_1720127958096","controlType":"Label"},
+        "Transform": {"x":470,"y":469,"width":24,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FF202529"},"Font":{"family":"Barlow","weight":"SemiBold","weightValue":600,"size":11,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"end"},
+        "ContentLayout": {"horizontalAlign":"right","paddingLeft":0,"paddingRight":0,"lampColour":"FF867048","lampOffColour":"FFBEC1BA","lampBezelColour":"AA3A3E43"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepSequencer_1720127958099","controlSetId":"compact-rack","id":"ctrl_1720127958099","controlType":"StepSequencer"},
         "Transform": {"x":284,"y":489,"width":220,"height":77},
         "Background": {"_children":{"Fill":{"colour":"FFBEC1BA"}}},
         "StepSequencer": {"cellForm":"physical-compact-rack","steps":8,"trackHeaderWidth":38,"tracks":[{"id":"kick","label":"Kick","note":36,"channel":10},{"id":"hat","label":"Hat","note":42,"channel":10}],"pattern":{"kick:0":{"on":true,"velocity":100},"kick:4":{"on":true,"velocity":100},"hat:0":{"on":true,"velocity":70},"hat:2":{"on":true,"velocity":70},"hat:4":{"on":true,"velocity":70},"hat:6":{"on":true,"velocity":70}},"cellColour":"FF3D4545","cellOnColour":"FF867048","playheadColour":"FF867048","gridColour":"66303338","labelColour":"FF202529"},
@@ -746,7 +779,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Meter_1720127958098","controlSetId":"compact-rack","id":"ctrl_1720127958098","controlType":"Meter"},
+        "Core": {"name":"Meter_1720127958100","controlSetId":"compact-rack","id":"ctrl_1720127958100","controlType":"Meter"},
         "Transform": {"x":540,"y":352,"width":312,"height":72},
         "Background": {"_children":{"Fill":{"colour":"FFBEC1BA","gradient":{"type":"linear","angle":180,"edge":0,"stops":[{"color":"CED2D5","position":0},{"color":"B4B9BF","position":55},{"color":"8C9095","position":100}]}},"Border":{"colour":"FF4A4F55"},"Corners":{"radius":4}}},
         "Meter": {"value":0.7,"segments":16,"segmentGap":3,"trackColour":"FFBEC1BA","fillColour":"FF867048","thickness":10,"rounded":false,"peakColour":"FF867048","showTicks":true,"valuePrecision":2},
@@ -770,7 +803,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Label_1720127958099","controlSetId":"compact-rack","id":"ctrl_1720127958099","attachedTo":"ctrl_1720127958098","controlType":"Label"},
+        "Core": {"name":"Label_1720127958101","controlSetId":"compact-rack","id":"ctrl_1720127958101","attachedTo":"ctrl_1720127958100","controlType":"Label"},
         "Transform": {"x":676,"y":426,"width":40,"height":19},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FF202529"},"Font":{"family":"JetBrains Mono","letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"value"},
@@ -780,7 +813,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Matrix_1720127958100","controlSetId":"compact-rack","id":"ctrl_1720127958100","controlType":"Matrix"},
+        "Core": {"name":"Matrix_1720127958102","controlSetId":"compact-rack","id":"ctrl_1720127958102","controlType":"Matrix"},
         "Transform": {"x":540,"y":466,"width":166,"height":100},
         "Background": {"_children":{"Fill":{"colour":"FFBEC1BA","gradient":{"type":"linear","angle":180,"edge":0,"stops":[{"color":"CED2D5","position":0},{"color":"B4B9BF","position":55},{"color":"8C9095","position":100}]}},"Border":{"colour":"FF4A4F55"},"Corners":{"radius":4}}},
         "Matrix": {"rows":["LFO","ENV","VEL"],"cols":["OSC","FLT","AMP"],"amounts":[0.6,0,-0.4,0,0.7,0,0,0.4,0.8],"cellStyle":"dot","rowHeaderW":42,"cellBg":"FFBEC1BA","gridColour":"66303338","posColour":"FF867048","negColour":"FF5FD3F0","labelColour":"FF202020","activeColour":"FF867048"},
@@ -791,7 +824,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"VectorJoystick_1720127958101","controlSetId":"compact-rack","id":"ctrl_1720127958101","controlType":"VectorJoystick"},
+        "Core": {"name":"VectorJoystick_1720127958103","controlSetId":"compact-rack","id":"ctrl_1720127958103","controlType":"VectorJoystick"},
         "Transform": {"x":728,"y":466,"width":124,"height":100},
         "Background": {"_children":{"Fill":{"colour":"FFBEC1BA","gradient":{"type":"linear","angle":180,"edge":0,"stops":[{"color":"CED2D5","position":0},{"color":"B4B9BF","position":55},{"color":"8C9095","position":100}]}},"Border":{"colour":"FF4A4F55"},"Corners":{"radius":4}}},
         "Joystick": {"puckRadius":7,"padColour":"FFBEC1BA","gridColour":"66303338","crosshairColour":"FF867048","puckColour":"FF3D4545","cornerColour":"FF202529","labelColour":"FF202020"},
@@ -802,7 +835,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Label_1720127958102","controlSetId":"compact-rack","id":"ctrl_1720127958102","controlType":"Label"},
+        "Core": {"name":"Label_1720127958104","controlSetId":"compact-rack","id":"ctrl_1720127958104","controlType":"Label"},
         "Transform": {"x":26,"y":590,"width":820,"height":26},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Editable synthesizer controls — copy individual controls into your panel.","_children":{"Fill":{"colour":"FF202529"},"Font":{"family":"Barlow","weight":"Bold","weightValue":700,"letterSpacing":0.9}}},

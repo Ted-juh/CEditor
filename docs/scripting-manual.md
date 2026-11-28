@@ -13845,16 +13845,16 @@ Good to know:
 
 ##### `ce.components.crossfader.labelA(target, labelA) -> boolean`
 
-Set the name shown at the A end.
+Set the word for the A end.
 
 Example: `ce.components.crossfader.labelA("Crossfader", "DRY")` names the A end DRY.
 
 - `target` (control name, required): The Crossfader's control, by name.<br>Not a Crossfader: rejected with a console error.
-- `labelA` (text, required): The name.<br>A number: written as text.<br>Left out: rejected with a console error.
+- `labelA` (text, required): The word.<br>A number: written as text.<br>Left out: rejected with a console error.
 
 Good to know:
 
-- Shown while `showLabels()` is on.
+- The crossfader draws no words. A Label attached to it that shows its start shows this word (+ A on the Crossfader tab).
 - Default: "A".
 - Returns true. Already set: true, with a console line.
 - Rejected: false, with a console error. Nothing changes.
@@ -13863,16 +13863,16 @@ Good to know:
 
 ##### `ce.components.crossfader.labelB(target, labelB) -> boolean`
 
-Set the name shown at the B end.
+Set the word for the B end.
 
 Example: `ce.components.crossfader.labelB("Crossfader", "WET")` names the B end WET.
 
 - `target` (control name, required): The Crossfader's control, by name.<br>Not a Crossfader: rejected with a console error.
-- `labelB` (text, required): The name.<br>A number: written as text.<br>Left out: rejected with a console error.
+- `labelB` (text, required): The word.<br>A number: written as text.<br>Left out: rejected with a console error.
 
 Good to know:
 
-- Shown while `showLabels()` is on.
+- The crossfader draws no words. A Label attached to it that shows its end shows this word (+ B on the Crossfader tab).
 - Default: "B".
 - Returns true. Already set: true, with a console line.
 - Rejected: false, with a console error. Nothing changes.
@@ -13895,23 +13895,6 @@ Good to know:
 - Rejected: false, with a console error. Nothing changes.
 
 *Short name: `crossfaderEditable`.*
-
-##### `ce.components.crossfader.showLabels(target [, showLabels]) -> boolean`
-
-Show or hide the names at the two ends.
-
-Example: `ce.components.crossfader.showLabels("Crossfader")` shows the labels if they are hidden, and hides them if they are shown.
-
-- `target` (control name, required): The Crossfader's control, by name.<br>Not a Crossfader: rejected with a console error.
-- `showLabels` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
-
-Good to know:
-
-- Default: shown.
-- Returns true. Already set: true, with a console line.
-- Rejected: false, with a console error. Nothing changes.
-
-*Short name: `crossfaderShowLabels`.*
 
 ##### `ce.components.crossfader.showGains(target [, showGains]) -> boolean`
 

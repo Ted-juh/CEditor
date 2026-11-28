@@ -17,6 +17,7 @@
   import { anatomyForm } from '../models/controlAnatomy.js';
   import { BUTTON_DEVICE_TYPES, buttonDeviceDrawn, isButtonDevicePart } from '../models/buttonDeviceParts.js';
   import { METER_DEVICE_TYPES, meterDeviceDrawn, isMeterDevicePart } from '../models/meterDeviceParts.js';
+  import { CROSSFADER_DEVICE_TYPES, isCrossfaderDevicePart } from '../models/crossfaderDeviceParts.js';
   import LcdDisplayRenderer from './LcdDisplayRenderer.svelte';
   import ParameterStatusEditor from './ParameterStatusEditor.svelte';
   import { parameterStatusDesignModel } from '../utils/parameterStatus.js';
@@ -506,7 +507,7 @@
     String(sourceBehavior?.family ?? behavior?.family ?? '').trim().toLowerCase() === 'range'
     && String(sourceBehavior?.role ?? behavior?.role ?? '').trim().toLowerCase() === 'slider'
   );
-  // A slider's, a button's and a meter's own parts are drawn by their renderers, not as free parts.
+  // A slider's, a button's, a meter's and a crossfader's own parts are drawn by their renderers, not as free parts.
   let visiblePartEntries = $derived.by(() => (
     isSliderControl
       ? renderPartEntries.filter(([partName]) => !SLIDER_SEMANTIC_PARTS.has(String(partName)))
@@ -514,7 +515,9 @@
         ? renderPartEntries.filter(([partName]) => !isButtonDevicePart(partName))
         : METER_DEVICE_TYPES.has(String(core?.controlType ?? ''))
           ? renderPartEntries.filter(([partName]) => !isMeterDevicePart(partName))
-          : renderPartEntries
+          : CROSSFADER_DEVICE_TYPES.has(String(core?.controlType ?? ''))
+            ? renderPartEntries.filter(([partName]) => !isCrossfaderDevicePart(partName))
+            : renderPartEntries
   ));
   // Parts that nothing can ever change are compiled to one SVG and drawn as a single element.
   // On the GAIA panel that is 2,821 of 3,295 parts: 12,025 surface DOM nodes become 5,509 and the

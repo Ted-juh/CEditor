@@ -7562,6 +7562,8 @@ const DEFINE_SPECS = {
       // A meter's parts (models/meterDeviceParts.js).
       'motion', 'fillFrom', 'lightFrom', 'source', 'cellWidth', 'cellHeight', 'zoneFrom', 'zoneColours', 'clipFrom', 'textSource', 'legendText', 'fontFamily',
       'majorCount', 'minorCount', 'majorLength', 'minorLength', 'majorWidth', 'minorWidth', 'numerals', 'numeralSize', 'numeralPlacement', 'numeralUnits',
+      // A crossfader's parts (models/crossfaderDeviceParts.js): a drop shadow moved sideways as well.
+      'shadowOffsetX',
       // A layer's mask (utils/partMask.js).
       'mask'],
   },

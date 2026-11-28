@@ -81,7 +81,6 @@ inline constexpr ColourField kColourFields[] = {
     { "Crossfader", "fillacolour", false, true, false },
     { "Crossfader", "fillbcolour", false, true, false },
     { "Crossfader", "handlecolour", false, true, false },
-    { "Crossfader", "labelcolour", false, true, false },
     { "Crossfader", "trackcolour", false, true, false },
     { "Display", "backlightcolour", false, true, false },
     { "Display", "glasstint", false, false, false },
