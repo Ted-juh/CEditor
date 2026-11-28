@@ -104,3 +104,22 @@ export function crossfaderDrawnParts(parts = {}) {
     .filter(([, part]) => part?.visible === true)
     .sort((a, b) => num(a[1].zIndex, 0) - num(b[1].zIndex, 0));
 }
+
+/** The travel of `control` as it is placed: its Transform's size, its orientation. */
+export function crossfaderTravelOf(control) {
+  const transform = control?._children?.Transform ?? {};
+  const vertical = String(control?._children?.Crossfader?.orientation ?? '') === 'vertical';
+  return crossfaderTravel(num(transform.width, 200), num(transform.height, 44), vertical);
+}
+
+/**
+ * `value` in `from` ('percent' or 'px') as the same distance in `to`, on a span `span` px long: the
+ * travel's length for a position or length along it, its width for one across it. Rounded to 0.01.
+ */
+export function convertCrossfaderUnit(value, from, to, span) {
+  const v = num(value, 0);
+  if (from === to) return v;
+  const s = Math.max(1, num(span, 1));
+  const px = from === 'px' ? v : (v / 100) * s;
+  return Math.round((to === 'px' ? px : (px / s) * 100) * 100) / 100;
+}

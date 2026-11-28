@@ -190,3 +190,41 @@ test('the renderer draws the parts with the A and B words between them, and the 
   assert.match(canvas, /CROSSFADER_DEVICE_TYPES\.has[\s\S]{0,80}renderPartEntries\.filter\(\(\[partName\]\) => !isCrossfaderDevicePart\(partName\)\)/);
   assert.match(source('sections/CrossfaderEditor.svelte'), /Convert to Parts[\s\S]*applyCrossfaderAsParts/);
 });
+
+test('a distance in % or px converts to the other unit on the crossfader as it is placed', async () => {
+  const { convertCrossfaderUnit, crossfaderTravelOf } = await import('../src/CE_Application/utils/crossfaderParts.js');
+  const control = createControl('Crossfader');
+  Object.assign(control._children.Transform, { width: 300, height: 60 });
+  const travel = crossfaderTravelOf(control);
+  assert.deepEqual([travel.length, travel.across], [280, 40], '10 px in from each edge');
+  assert.equal(convertCrossfaderUnit(20, 'px', 'percent', travel.length), 7.14);
+  assert.equal(convertCrossfaderUnit(50, 'percent', 'px', travel.length), 140);
+  assert.equal(convertCrossfaderUnit(12, 'px', 'px', travel.length), 12, 'the same unit is left alone');
+  control._children.Crossfader.orientation = 'vertical';
+  assert.deepEqual([crossfaderTravelOf(control).length, crossfaderTravelOf(control).across], [40, 280], 'upright, the travel runs down the height');
+});
+
+test('the Crossfader tab edits every part as the owner approved it, each field naming its property', () => {
+  const tab = source('sections/CrossfaderEditor.svelte');
+  assert.match(tab, /\{#if partsDrawn\}\s*<!--[^>]*-->\s*<CrossfaderPartsEditor \{control\} \/>/);
+  // Drawn with its parts, the section's gain bars toggle goes: the gain bars are parts of their own.
+  assert.match(tab, /partsDrawn \? CROSSFADER_FIELDS\.filter\(\(field\) => field\.key !== 'showGains'\)/);
+  const editor = source('sections/CrossfaderPartsEditor.svelte');
+  assert.match(editor, /\{#each CROSSFADER_DEVICE_PARTS as name \(name\)\}/);
+  // Along, Length, Across and Thickness (decision 9), each in % or px.
+  for (const [label, key, unit] of [['Along', 'x', 'xUnit'], ['Length', 'width', 'widthUnit'], ['Across', 'y', 'yUnit'], ['Thickness', 'height', 'heightUnit']]) {
+    assert.ok(editor.includes(`{@render distanceCell('${label}', '${key}', '${unit}'`), label);
+  }
+  assert.doesNotMatch(editor, /label="(X|Y|W|H) %"/, 'no X, Y, Width and Height');
+  assert.match(editor, /path=\{`\$\{prefix\}\.Layout\.\$\{valueKey\}`\}/);
+  const keys = ['follows', 'motion', 'source', 'visible', 'shape', 'shapeDepth', 'Background.Corners.radius', 'pattern', 'patternCount',
+    'patternRows', 'Layout.anchorX', 'Layout.anchorY', 'zIndex', 'Background.Fill.solidEnabled', 'opacity', 'Background.Effects.Material.kind',
+    'Background.Border.thickness', 'Background.Fill.gradientEnabled', 'shadowOffsetX', 'shadowOffset', 'shadowBlur'];
+  for (const key of keys) assert.ok(editor.includes(`path={\`\${prefix}.${key}\`}`), key);
+  for (const key of ['Background.Fill.colour', 'Background.Border.colour', 'shadowColour']) assert.ok(editor.includes(`\`\${prefix}.${key}\``), key);
+  const cells = editor.match(/<PropertyCell /g).length;
+  assert.equal((editor.match(/<PropertyCell [^>]*(path=|\{path\})/g) ?? []).length, cells, 'every cell names its path');
+  // Colours through the Colors dock, a gradient through the Gradient dock; no picker of their own.
+  assert.doesNotMatch(editor, /type="color"/);
+  assert.match(editor, /openFillGradientEditor\(\{/);
+});

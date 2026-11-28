@@ -11,6 +11,7 @@
   import { selectedComponentIds } from '../stores/panels.js';
   import { applyCrossfaderAsParts, turnOffCrossfaderParts } from '../stores/controlSets.js';
   import { crossfaderDeviceDrawn } from '../models/crossfaderDeviceParts.js';
+  import CrossfaderPartsEditor from './CrossfaderPartsEditor.svelte';
   import ArrowLeftRight from 'lucide-svelte/icons/arrow-left-right';
   import IterationCcw from 'lucide-svelte/icons/iteration-ccw';
   import Palette from 'lucide-svelte/icons/palette';
@@ -45,8 +46,14 @@
       </PropertyCell>
     {/if}
   </PropertySection>
+  {#if partsDrawn}
+    <!-- The parts, as the owner approved them in docs/design/crossfader-tab-mockups.html. -->
+    <CrossfaderPartsEditor {control} />
+  {/if}
   <PropertySection title="Crossfader" icon={ArrowLeftRight}>
-    <FieldList fields={CROSSFADER_FIELDS} values={x} {set} />
+    <!-- Drawn with its parts, the gain bars are parts of their own, turned on and off on the A Gain and
+         B Gain chips above. -->
+    <FieldList fields={partsDrawn ? CROSSFADER_FIELDS.filter((field) => field.key !== 'showGains') : CROSSFADER_FIELDS} values={x} {set} />
   </PropertySection>
 
   <PropertySection title="Return to rest" icon={IterationCcw}>

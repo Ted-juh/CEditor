@@ -87,8 +87,12 @@ match; a blade's and a block's highlight and grip line turn with it, where the d
 level, and the gain bars are the horizontal ones turned, both on the right, where the drawing ran
 two full-length bars up the left and right edges; the owner kept them turned (Decisions, 10). The A
 and B words are still the crossfader's own, drawn between the groove and the handle as they were;
-they become Labels next (Decisions, 11). The tab that edits the parts is approved as mocked up, with
-Along, Length, Across and Thickness for a part's position (Decisions, 9), and is not built yet.
+they become Labels next (Decisions, 11). The Crossfader tab edits the parts as the owner approved them
+in the mock-up (`sections/CrossfaderPartsEditor.svelte`): a row of part chips, then Motion (moves with
+the travel or the handle; fills from the A or B end, up to the handle or a side's gain), Shape,
+Position (Along, Length, Across and Thickness, each in % or px, a change of unit converting the value
+so the part stays where it is; Decisions, 9), Appearance and Drop Shadow. It shows once the
+crossfader is drawn with its parts, and the Crossfader section's Gain Bars toggle then goes.
 SVG and Photoshop
 drawings import as layered components (Bringing designs in, below).
 
