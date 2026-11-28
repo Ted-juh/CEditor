@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "bb1734dd",
+  "fingerprint": "7ef53baf",
   "set": {
     "id": "bakelite",
     "name": "Classic Poly",
@@ -2344,8 +2344,7 @@
           "Crossfader.trackColour": "{control.track}",
           "Crossfader.fillAColour": "{control.fill}",
           "Crossfader.fillBColour": "{control.range}",
-          "Crossfader.handleColour": "{control.cap}",
-          "Crossfader.labelColour": "FFF2F2F2"
+          "Crossfader.handleColour": "{control.cap}"
         },
         "parts": {
           "track": {

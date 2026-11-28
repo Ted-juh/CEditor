@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "cc026775",
+  "fingerprint": "bf0d1965",
   "set": {
     "id": "atelier",
     "name": "Atelier",
@@ -925,8 +925,7 @@
           "Crossfader.trackColour": "{control.track}",
           "Crossfader.fillAColour": "{control.fill}",
           "Crossfader.fillBColour": "{control.range}",
-          "Crossfader.handleColour": "{control.cap}",
-          "Crossfader.labelColour": "FF202020"
+          "Crossfader.handleColour": "{control.cap}"
         },
         "parts": {
           "track": {

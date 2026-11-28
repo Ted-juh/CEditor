@@ -23,7 +23,8 @@ export function wordsWidth(text, size = 11) {
  * is added to its Core (an id, a name, a layer, a control set).
  */
 export function makeAttachedLabel(owner, shows, { content = '', as = '', at = '', core = {} } = {}) {
-  const kind = as || shows || 'name';
+  const crossfaderEnd = String(owner?._children?.Core?.controlType ?? '') === 'Crossfader' && (shows === 'start' || shows === 'end');
+  const kind = as || (crossfaderEnd ? (shows === 'start' ? 'min' : 'max') : shows) || 'name';
   // A button's caption is lettered as the button lettered it beside its key: its own face, weight,
   // spacing and colour, at a size that reads.
   const ownFont = owner?._children?.Text?._children?.Font ?? {};

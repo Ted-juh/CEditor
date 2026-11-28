@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "d7b4a1b6",
+  "fingerprint": "402e03a4",
   "set": {
     "id": "turret-stack",
     "name": "Turret Stack",
@@ -2873,8 +2873,7 @@
           "Crossfader.trackColour": "{control.track}",
           "Crossfader.fillAColour": "{control.fill}",
           "Crossfader.fillBColour": "{control.range}",
-          "Crossfader.handleColour": "{control.cap}",
-          "Crossfader.labelColour": "FFF2F2F2"
+          "Crossfader.handleColour": "{control.cap}"
         },
         "parts": {
           "track": {

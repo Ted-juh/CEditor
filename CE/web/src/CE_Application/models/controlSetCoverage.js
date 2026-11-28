@@ -102,7 +102,7 @@ export function extendControlSet(set) {
     ...text, 'Ribbon.style': d.ribbon, 'Ribbon.showGlow': ['glass', 'outline'].includes(d.pad), 'Ribbon.indicatorSize': d.handle === 'ring' ? 3 : 8,
     'Ribbon.trackColour': '{control.track}', 'Ribbon.fillColour': '{control.fill}', 'Ribbon.indicatorColour': '{control.cap}', 'Ribbon.glowColour': '{accent}', 'Ribbon.wheelColour': '{control.body}', 'Ribbon.labelColour': '{text.primary}',
   });
-  put('Crossfader', { ...text, 'Crossfader.handleStyle': d.handle, 'Crossfader.trackSize': d.pad === 'outline' ? 2 : 8, 'Crossfader.handleSize': d.handle === 'blade' ? 34 : 22, 'Crossfader.showGains': d.pad === 'inset', 'Crossfader.trackColour': '{control.track}', 'Crossfader.fillAColour': '{control.fill}', 'Crossfader.fillBColour': '{control.range}', 'Crossfader.handleColour': '{control.cap}', 'Crossfader.labelColour': '{text.primary}' });
+  put('Crossfader', { ...text, 'Crossfader.handleStyle': d.handle, 'Crossfader.trackSize': d.pad === 'outline' ? 2 : 8, 'Crossfader.handleSize': d.handle === 'blade' ? 34 : 22, 'Crossfader.showGains': d.pad === 'inset', 'Crossfader.trackColour': '{control.track}', 'Crossfader.fillAColour': '{control.fill}', 'Crossfader.fillBColour': '{control.range}', 'Crossfader.handleColour': '{control.cap}' });
   put('DrumPads', { ...text, 'DrumPads.padAppearance': d.pad, 'DrumPads.padRadius': d.radius, 'DrumPads.fieldColour': '{control.field}', 'DrumPads.padColour': '{surface}', 'DrumPads.accentColour': '{accent}', 'DrumPads.hitColour': '{accent.hot}', 'DrumPads.labelColour': '{text.primary}' });
   put('Numpad', { ...frame, ...text, 'Numpad.gap': d.radius > 8 ? 8 : 3, 'Numpad.keyColour': '{surface}', 'Numpad.keyDownColour': '{surface.pressed}', 'Numpad.keyLabelColour': '{text.primary}', 'Numpad.actionColour': '{accent}', 'Numpad.displayColour': '{control.field}', 'Numpad.displayTextColour': '{text.primary}', 'Numpad.borderColour': '{border}' });
   put('Matrix', { ...text, 'Matrix.cellStyle': d.matrix, 'Matrix.rowHeaderW': d.pad === 'outline' ? 60 : 42, 'Matrix.gridColour': '{border}', 'Matrix.posColour': '{accent}', 'Matrix.negColour': '{control.range}', 'Matrix.labelColour': '{text.primary}', 'Matrix.activeColour': '{accent.hot}' });
@@ -114,7 +114,7 @@ export function extendControlSet(set) {
     const patch = families[type].component;
     families[type] = { component: { ...frame, 'Background.Fill.gradientEnabled': false, 'Background.Fill.colour': '{control.field}', ...patch, 'Background.Corners.radius': Math.min(d.radius, 14) } };
   }
-  for (const [type, section] of [['Crossfader', 'Crossfader'], ['Matrix', 'Matrix'], ['Ribbon', 'Ribbon'], ['PitchWheel', 'Ribbon'], ['ModWheel', 'Ribbon'], ['VectorJoystick', 'Joystick']]) families[type].component[`${section}.labelColour`] = fieldInk;
+  for (const [type, section] of [['Matrix', 'Matrix'], ['Ribbon', 'Ribbon'], ['PitchWheel', 'Ribbon'], ['ModWheel', 'Ribbon'], ['VectorJoystick', 'Joystick']]) families[type].component[`${section}.labelColour`] = fieldInk;
   for (const type of ['Meter', 'ProgressBar']) families[type].component['Text.Fill.colour'] = fieldInk;
   families.Matrix.component['Matrix.cellBg'] = '{control.field}';
   families.DrumPads.component['DrumPads.labelColour'] = inkOn(set.tokens.surface);

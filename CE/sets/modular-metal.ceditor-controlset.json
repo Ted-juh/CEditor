@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "4b785e0d",
+  "fingerprint": "1abbc8dd",
   "set": {
     "id": "flightdeck",
     "name": "Modular Metal",
@@ -2597,8 +2597,7 @@
           "Crossfader.trackColour": "{control.track}",
           "Crossfader.fillAColour": "{control.fill}",
           "Crossfader.fillBColour": "{control.range}",
-          "Crossfader.handleColour": "{control.cap}",
-          "Crossfader.labelColour": "FF202020"
+          "Crossfader.handleColour": "{control.cap}"
         },
         "parts": {
           "track": {

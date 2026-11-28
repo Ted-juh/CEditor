@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "492673f2",
+  "fingerprint": "8903a3e8",
   "set": {
     "id": "machined",
     "name": "Machined",
@@ -2374,8 +2374,7 @@
           "Crossfader.trackColour": "{control.track}",
           "Crossfader.fillAColour": "{control.fill}",
           "Crossfader.fillBColour": "{control.range}",
-          "Crossfader.handleColour": "{control.cap}",
-          "Crossfader.labelColour": "FFF2F2F2"
+          "Crossfader.handleColour": "{control.cap}"
         },
         "parts": {
           "track": {

@@ -1904,9 +1904,10 @@ export const SECTION_DEFAULTS = {
     returnValue: 0.5,
     returnTime: 250,
     returnCurve: 'linear',
+    // The words its two ends are named by. It draws none: Labels attached to it show them
+    // (utils/labelShows.js 'start' and 'end'), and scripts set them (labelA, labelB).
     labelA: 'A',
     labelB: 'B',
-    showLabels: true,
     showGains: false,             // draw per-side gain bars
     handleSize: 14,
     handleStyle: 'default',
@@ -1917,7 +1918,6 @@ export const SECTION_DEFAULTS = {
     fillBColour: 'FFF2994A',
     handleColour: 'FFF2F2F2',
     detentColour: '55FFFFFF',
-    labelColour: 'FFB9B9B9',
   },
 
   /** Joystick — an XY vector pad: a puck blending four corners + X/Y axes. */

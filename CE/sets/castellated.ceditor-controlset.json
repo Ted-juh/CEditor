@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "280438fc",
+  "fingerprint": "d4eb0d02",
   "set": {
     "id": "castellated",
     "name": "Castellated",
@@ -2423,8 +2423,7 @@
           "Crossfader.trackColour": "{control.track}",
           "Crossfader.fillAColour": "{control.fill}",
           "Crossfader.fillBColour": "{control.range}",
-          "Crossfader.handleColour": "{control.cap}",
-          "Crossfader.labelColour": "FFF2F2F2"
+          "Crossfader.handleColour": "{control.cap}"
         },
         "parts": {
           "track": {

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "51dda1c5",
+  "fingerprint": "cc991c63",
   "set": {
     "id": "iris",
     "name": "Iris",
@@ -1408,8 +1408,7 @@
           "Crossfader.trackColour": "{control.track}",
           "Crossfader.fillAColour": "{control.fill}",
           "Crossfader.fillBColour": "{control.range}",
-          "Crossfader.handleColour": "{control.cap}",
-          "Crossfader.labelColour": "FFF2F2F2"
+          "Crossfader.handleColour": "{control.cap}"
         },
         "parts": {
           "track": {

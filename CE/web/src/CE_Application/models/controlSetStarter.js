@@ -103,7 +103,9 @@ export function createControlSetStarter(setId, { materialize = true, nextId = nu
     label('PADS / MODULATION',26,318,360);label('OUTPUT / ROUTING',540,318,300);
     place('DrumPads',26,356,228,206,{DrumPads:{rows:2,cols:2,showHeader:false,showNotes:false}});
     place('Envelope',284,356,220,70);
-    place('Crossfader',284,435,220,42);
+    // Its A and B are Labels under the ends of its travel (utils/labelText.js), so it sits a little
+    // higher and shorter, clear of the step sequencer under them.
+    const crossfader=place('Crossfader',284,431,220,36);attach(crossfader,'start');attach(crossfader,'end');
     place('StepSequencer',284,489,220,77,{StepSequencer:{steps:8,trackHeaderWidth:38,running:false,tracks:[{id:'kick',label:'Kick',note:36,channel:10},{id:'hat',label:'Hat',note:42,channel:10}],pattern:{'kick:0':{on:true,velocity:100},'kick:4':{on:true,velocity:100},'hat:0':{on:true,velocity:70},'hat:2':{on:true,velocity:70},'hat:4':{on:true,velocity:70},'hat:6':{on:true,velocity:70}}}});
     attach(place('Meter',540,352,312,72,{Meter:{orientation:'horizontal',value:.7,valuePrecision:2}}),'value');
     place('Matrix',540,466,166,100,{Matrix:{rows:['LFO','ENV','VEL'],cols:['OSC','FLT','AMP'],amounts:[.6,0,-.4,0,.7,0,0,.4,.8]}});
@@ -122,7 +124,10 @@ export function createControlSetStarter(setId, { materialize = true, nextId = nu
   const slider = place('Slider', 364, 150, 190, 48, { Behavior: { defaultCurrentValue: 0.66 } });
   attach(slider, '', { content: 'LEVEL' });
   attach(slider, 'value');
-  place('Crossfader', 364, 234, 190, 62);
+  // Its A and B are Labels under the ends of its travel (utils/labelText.js).
+  const crossfader = place('Crossfader', 364, 234, 190, 62);
+  attach(crossfader, 'start');
+  attach(crossfader, 'end');
   caption(place('Button', 576, 118, 124, 84, { Text: { content: 'TRIGGER' } }));
   caption(place('ToggleButton', 716, 118, 136, 84, { Text: { content: 'HOLD' }, Behavior: { defaultValue: true } }));
   place('CyclicButton', 576, 220, 124, 36, { Text: { content: 'CYCLE' } });

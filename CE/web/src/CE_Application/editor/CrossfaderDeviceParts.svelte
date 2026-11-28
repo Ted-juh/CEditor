@@ -7,12 +7,10 @@
    */
   import SliderShapeFill from './SliderShapeFill.svelte';
   import { crossfaderDrawnParts, crossfaderPartDrawing } from '../utils/crossfaderParts.js';
-  import { CROSSFADER_WORDS_Z } from '../models/crossfaderDeviceParts.js';
   import { materialActive } from '../utils/materialFilter.js';
   import { numberOr } from '../utils/primitives.js';
 
-  // `layer`: 'under' the parts below the A and B words (CROSSFADER_WORDS_Z), 'over' the rest, 'all'.
-  let { parts = {}, width = 0, height = 0, vertical = false, mix = 0.5, law = 'equalPower', uid = 'xfader', layer = 'all' } = $props();
+  let { parts = {}, width = 0, height = 0, vertical = false, mix = 0.5, law = 'equalPower', uid = 'xfader' } = $props();
 
   function css(value, fallback = 'transparent') {
     const raw = String(value ?? '').trim().replace(/^#/, '');
@@ -52,9 +50,7 @@
     return dx || dy || blur > 0 ? { dx, dy, blur, colour: css(part?.shadowColour, 'rgba(0,0,0,0.6)') } : null;
   }
 
-  const inLayer = (part) => layer === 'all' || ((numberOr(part?.zIndex, 0) < CROSSFADER_WORDS_Z) === (layer === 'under'));
-
-  let drawn = $derived(crossfaderDrawnParts(parts).filter(([, part]) => inLayer(part)).map(([name, part]) => {
+  let drawn = $derived(crossfaderDrawnParts(parts).map(([name, part]) => {
     const background = part?._children?.Background ?? null;
     const fill = background?._children?.Fill ?? {};
     const border = background?._children?.Border ?? {};

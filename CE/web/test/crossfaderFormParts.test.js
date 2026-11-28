@@ -12,7 +12,7 @@ import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { BUILT_IN_CONTROL_SETS, getControlSet } from '../src/CE_Application/models/controlSets.js';
 import { readControlPath, resolveControlForSet } from '../src/CE_Application/models/controlSetFamilies.js';
 import { EDITOR_PATHS } from '../src/CE_Application/models/controlSetDesigns.js';
-import { CROSSFADER_DEVICE_PARTS, CROSSFADER_WORDS_Z, crossfaderDeviceDrawn } from '../src/CE_Application/models/crossfaderDeviceParts.js';
+import { CROSSFADER_DEVICE_PARTS, crossfaderDeviceDrawn } from '../src/CE_Application/models/crossfaderDeviceParts.js';
 import { CROSSFADER_HANDLE_STYLES, crossfaderAsPartsPatch, crossfaderStyleFamily } from '../src/CE_Application/models/crossfaderFormParts.js';
 import { crossfaderPartDrawing, crossfaderTravel } from '../src/CE_Application/utils/crossfaderParts.js';
 import { crossfaderGains, crossfaderGeometry, crossfaderHandlePos } from '../src/CE_Application/utils/crossfaderLayout.js';
@@ -178,14 +178,13 @@ test('Convert to Parts writes a crossfader\'s own look in one step, and Turn Par
   }
 });
 
-test('the renderer draws the parts with the A and B words between them, and the canvas leaves them to it', () => {
+test('the renderer draws the parts and no words, and the canvas leaves the parts to it', () => {
   const renderer = source('editor/CrossfaderRenderer.svelte');
   assert.match(renderer, /crossfaderDeviceDrawn\(control\)/);
-  assert.match(renderer, /layer="under" \/>\s*\{@render endLabels\(\)\}\s*<CrossfaderDeviceParts[^>]*layer="over"/, 'under, the words, over');
-  // The words come over the groove, the fills and the detent and under the gain bars and the handle.
-  const parts = createControl('Crossfader')._children.Parts._children;
-  assert.ok(['track', 'fillA', 'fillB', 'detent'].every((name) => parts[name].zIndex < CROSSFADER_WORDS_Z));
-  assert.ok(['gainA', 'gainB', 'handle', 'shine', 'grip'].every((name) => parts[name].zIndex > CROSSFADER_WORDS_Z));
+  assert.match(renderer, /<CrossfaderDeviceParts parts=\{control\?\._children\?\.Parts\?\._children \?\? \{\}\} \{width\} \{height\} \{vertical\} \{mix\} law=\{cfg\.law\} \{uid\} \/>/);
+  // Its A and B words are Labels of their own (decision 11): it draws no text, in either mode.
+  assert.doesNotMatch(renderer, /<text\b/);
+  assert.doesNotMatch(renderer, /cfg\.(labelA|labelB|showLabels|labelColour)/, 'reads none of the words\' fields');
   const canvas = source('editor/CanvasControl.svelte');
   assert.match(canvas, /CROSSFADER_DEVICE_TYPES\.has[\s\S]{0,80}renderPartEntries\.filter\(\(\[partName\]\) => !isCrossfaderDevicePart\(partName\)\)/);
   assert.match(source('sections/CrossfaderEditor.svelte'), /Convert to Parts[\s\S]*applyCrossfaderAsParts/);
@@ -260,4 +259,50 @@ test('a crossfader whose look the author changed keeps it: the set\'s parts appl
   const resolved = resolveControlForSet(converted, set);
   assert.equal(crossfaderDeviceDrawn(resolved), true);
   assert.equal(resolved._children.Parts._children.fillA._children.Background._children.Fill.colour, 'FF00FF00');
+});
+
+test('the A and B words are Labels attached to the crossfader, which shows them and draws none', async () => {
+  const { shownText } = await import('../src/CE_Application/utils/labelText.js');
+  const { makeAttachedLabel } = await import('../src/CE_Application/utils/attachedLabelFactory.js');
+  const { labelShows } = await import('../src/CE_Application/utils/labelShows.js');
+  const control = createControl('Crossfader', { Core: { id: 'x1' } });
+  Object.assign(control._children.Transform, { x: 100, y: 50, width: 200, height: 44 });
+  // The words stay the crossfader's: scripts set them (labelA, labelB), and a Label shows them.
+  assert.deepEqual([shownText(control, 'start'), shownText(control, 'end')], ['A', 'B']);
+  control._children.Crossfader.labelA = 'DRY';
+  assert.equal(shownText(control, 'start'), 'DRY');
+  assert.equal(shownText(control, 'value'), '', 'a crossfader shows only its two words and its name');
+  // The settings for drawing them are out of the model and the sets.
+  const factory = createControl('Crossfader')._children.Crossfader;
+  assert.equal('showLabels' in factory, false);
+  assert.equal('labelColour' in factory, false);
+  assert.ok(!EDITOR_PATHS.some((re) => re.test('Crossfader.labelColour')), 'no set writes a label colour');
+  for (const { id } of BUILT_IN_CONTROL_SETS) {
+    assert.equal(getControlSet(id).families?.Crossfader?.component?.['Crossfader.labelColour'], undefined, id);
+  }
+  // A Label for each end: attached, showing it, lettered as a range's end, under the end of the travel.
+  const a = makeAttachedLabel(control, 'start');
+  const b = makeAttachedLabel(control, 'end');
+  for (const [label, shows] of [[a, 'start'], [b, 'end']]) {
+    assert.equal(label._children.Core.attachedTo, 'x1');
+    assert.equal(labelShows(label), shows);
+    assert.equal(label._children.Text._children.Fill.colour, '{text.label}', 'not a knob handle\'s colour');
+  }
+  assert.deepEqual([a._children.Transform.x, a._children.Transform.y, a._children.ContentLayout.horizontalAlign], [110, 96, 'left'], 'A under the A end, 10 px in');
+  assert.equal(b._children.Transform.x + b._children.Transform.width, 290, 'B ends under the B end, 10 px in');
+  assert.equal(b._children.ContentLayout.horizontalAlign, 'right');
+  // Upright: beside the ends, A at the foot.
+  control._children.Crossfader.orientation = 'vertical';
+  Object.assign(control._children.Transform, { width: 44, height: 200 });
+  const upA = makeAttachedLabel(control, 'start')._children.Transform;
+  const upB = makeAttachedLabel(control, 'end')._children.Transform;
+  assert.equal(upA.x, 146);
+  assert.ok(upA.y > upB.y, 'A at the foot, B at the top');
+  // The Crossfader tab adds them, and the starters come with them.
+  const tab = source('sections/CrossfaderEditor.svelte');
+  assert.match(tab, /<AttachedLabelsEditor \{control\} \/>/);
+  assert.doesNotMatch(tab, /showLabels/);
+  assert.match(source('sections/AttachedLabelsEditor.svelte'), /isCrossfader \? \['start', 'end', 'name'\]/);
+  const starter = source('models/controlSetStarter.js');
+  assert.equal((starter.match(/attach\(crossfader, ?'start'\);\s*attach\(crossfader, ?'end'\);/g) ?? []).length, 2, 'both starter layouts');
 });

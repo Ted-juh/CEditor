@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "846b9565",
+  "fingerprint": "a3b71a09",
   "set": {
     "id": "fan",
     "name": "Fan",
@@ -741,8 +741,7 @@
           "Crossfader.trackColour": "{control.track}",
           "Crossfader.fillAColour": "{control.fill}",
           "Crossfader.fillBColour": "{control.range}",
-          "Crossfader.handleColour": "{control.cap}",
-          "Crossfader.labelColour": "FF202020"
+          "Crossfader.handleColour": "{control.cap}"
         },
         "parts": {
           "track": {

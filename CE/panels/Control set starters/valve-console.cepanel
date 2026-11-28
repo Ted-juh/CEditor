@@ -293,10 +293,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "StepSequencer_1750795207281.bpm",
-      "label": "StepSequencer_1750795207281 Tempo",
-      "controlName": "StepSequencer_1750795207281",
-      "path": "StepSequencer_1750795207281.bpm",
+      "id": "StepSequencer_1750795207283.bpm",
+      "label": "StepSequencer_1750795207283 Tempo",
+      "controlName": "StepSequencer_1750795207283",
+      "path": "StepSequencer_1750795207283.bpm",
       "min": 0,
       "max": 1,
       "defaultValue": 1,
@@ -309,10 +309,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "StepSequencer_1750795207281.run",
-      "label": "StepSequencer_1750795207281 Run",
-      "controlName": "StepSequencer_1750795207281",
-      "path": "StepSequencer_1750795207281.run",
+      "id": "StepSequencer_1750795207283.run",
+      "label": "StepSequencer_1750795207283 Run",
+      "controlName": "StepSequencer_1750795207283",
+      "path": "StepSequencer_1750795207283.run",
       "min": 0,
       "max": 1,
       "defaultValue": 0,
@@ -325,10 +325,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "VectorJoystick_1750795207285.x",
-      "label": "VectorJoystick_1750795207285 X",
-      "controlName": "VectorJoystick_1750795207285",
-      "path": "VectorJoystick_1750795207285.x",
+      "id": "VectorJoystick_1750795207287.x",
+      "label": "VectorJoystick_1750795207287 X",
+      "controlName": "VectorJoystick_1750795207287",
+      "path": "VectorJoystick_1750795207287.x",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -341,10 +341,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "VectorJoystick_1750795207285.y",
-      "label": "VectorJoystick_1750795207285 Y",
-      "controlName": "VectorJoystick_1750795207285",
-      "path": "VectorJoystick_1750795207285.y",
+      "id": "VectorJoystick_1750795207287.y",
+      "label": "VectorJoystick_1750795207287 Y",
+      "controlName": "VectorJoystick_1750795207287",
+      "path": "VectorJoystick_1750795207287.y",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -726,9 +726,9 @@
     {
       "_children": {
         "Core": {"name":"Crossfader_1750795207280","controlSetId":"valve-console","id":"ctrl_1750795207280","controlType":"Crossfader"},
-        "Transform": {"x":284,"y":435,"width":220,"height":42},
+        "Transform": {"x":284,"y":431,"width":220,"height":36},
         "Background": {"_children":{"Fill":{"colour":"FF28231F","gradient":{"type":"radial","centerX":38,"centerY":30,"radiusX":70,"radiusY":70,"edge":0,"stops":[{"color":"F6EFE0","position":0},{"color":"F1E6CF","position":55},{"color":"A9A191","position":100}]}},"Border":{"thickness":1.5,"colour":"FF3A2E1E"},"Corners":{"radius":6}}},
-        "Crossfader": {"handleSize":22,"handleStyle":"block","trackSize":8,"trackColour":"FF28231F","fillAColour":"FFD0B16F","fillBColour":"FFE2B24A","handleColour":"FF4A3A30","labelColour":"FFF2F2F2"},
+        "Crossfader": {"handleSize":22,"handleStyle":"block","trackSize":8,"trackColour":"FF28231F","fillAColour":"FFD0B16F","fillBColour":"FFE2B24A","handleColour":"FF4A3A30"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Libre Franklin"}}},
         "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":2,"blur":2,"spread":0,"colour":"88000000"}]}}},
         "Parts": {
@@ -749,7 +749,27 @@
     },
     {
       "_children": {
-        "Core": {"name":"StepSequencer_1750795207281","controlSetId":"valve-console","id":"ctrl_1750795207281","controlType":"StepSequencer"},
+        "Core": {"name":"Label_1750795207281","controlSetId":"valve-console","id":"ctrl_1750795207281","attachedTo":"ctrl_1750795207280","controlType":"Label"},
+        "Transform": {"x":294,"y":469,"width":24,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Libre Franklin","weight":"SemiBold","weightValue":600,"size":11,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"start"},
+        "ContentLayout": {"horizontalAlign":"left","paddingLeft":0,"paddingRight":0,"lampColour":"FFD0B16F","lampOffColour":"FF28231F","lampBezelColour":"AA1C1A17"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1750795207282","controlSetId":"valve-console","id":"ctrl_1750795207282","attachedTo":"ctrl_1750795207280","controlType":"Label"},
+        "Transform": {"x":470,"y":469,"width":24,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Libre Franklin","weight":"SemiBold","weightValue":600,"size":11,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"end"},
+        "ContentLayout": {"horizontalAlign":"right","paddingLeft":0,"paddingRight":0,"lampColour":"FFD0B16F","lampOffColour":"FF28231F","lampBezelColour":"AA1C1A17"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepSequencer_1750795207283","controlSetId":"valve-console","id":"ctrl_1750795207283","controlType":"StepSequencer"},
         "Transform": {"x":284,"y":489,"width":220,"height":77},
         "Background": {"_children":{"Fill":{"colour":"FF28231F"}}},
         "StepSequencer": {"cellForm":"physical-valve-console","steps":8,"trackHeaderWidth":38,"tracks":[{"id":"kick","label":"Kick","note":36,"channel":10},{"id":"hat","label":"Hat","note":42,"channel":10}],"pattern":{"kick:0":{"on":true,"velocity":100},"kick:4":{"on":true,"velocity":100},"hat:0":{"on":true,"velocity":70},"hat:2":{"on":true,"velocity":70},"hat:4":{"on":true,"velocity":70},"hat:6":{"on":true,"velocity":70}},"cellColour":"FF4A3A30","cellOnColour":"FFD0B16F","playheadColour":"FFD0B16F","gridColour":"88F1E6CC","labelColour":"FFF7F4EC"},
@@ -759,7 +779,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Meter_1750795207282","controlSetId":"valve-console","formDepth":92,"id":"ctrl_1750795207282","controlType":"Meter"},
+        "Core": {"name":"Meter_1750795207284","controlSetId":"valve-console","formDepth":92,"id":"ctrl_1750795207284","controlType":"Meter"},
         "Transform": {"x":540,"y":352,"width":312,"height":72},
         "Background": {"_children":{"Fill":{"colour":"FF28231F","gradient":{"type":"radial","centerX":38,"centerY":30,"radiusX":70,"radiusY":70,"edge":0,"stops":[{"color":"F6EFE0","position":0},{"color":"F1E6CF","position":55},{"color":"A9A191","position":100}]}},"Border":{"thickness":1.5,"colour":"FF3A2E1E"}}},
         "Meter": {"value":0.7,"segments":20,"segmentGap":3,"trackColour":"FF28231F","fillColour":"FFD0B16F","thickness":16,"rounded":false,"peakColour":"FFD0B16F","showTicks":true,"valuePrecision":2},
@@ -783,7 +803,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Label_1750795207283","controlSetId":"valve-console","id":"ctrl_1750795207283","attachedTo":"ctrl_1750795207282","controlType":"Label"},
+        "Core": {"name":"Label_1750795207285","controlSetId":"valve-console","id":"ctrl_1750795207285","attachedTo":"ctrl_1750795207284","controlType":"Label"},
         "Transform": {"x":676,"y":426,"width":40,"height":19},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"JetBrains Mono","letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"value"},
@@ -793,7 +813,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Matrix_1750795207284","controlSetId":"valve-console","id":"ctrl_1750795207284","controlType":"Matrix"},
+        "Core": {"name":"Matrix_1750795207286","controlSetId":"valve-console","id":"ctrl_1750795207286","controlType":"Matrix"},
         "Transform": {"x":540,"y":466,"width":166,"height":100},
         "Background": {"_children":{"Fill":{"colour":"FF28231F","gradient":{"type":"radial","centerX":38,"centerY":30,"radiusX":70,"radiusY":70,"edge":0,"stops":[{"color":"F6EFE0","position":0},{"color":"F1E6CF","position":55},{"color":"A9A191","position":100}]}},"Border":{"thickness":1.5,"colour":"FF3A2E1E"},"Corners":{"radius":6}}},
         "Matrix": {"rows":["LFO","ENV","VEL"],"cols":["OSC","FLT","AMP"],"amounts":[0.6,0,-0.4,0,0.7,0,0,0.4,0.8],"cellStyle":"dot","rowHeaderW":42,"cellBg":"FF28231F","gridColour":"88F1E6CC","posColour":"FFD0B16F","negColour":"FFE2B24A","labelColour":"FFF2F2F2","activeColour":"FFD0B16F"},
@@ -804,7 +824,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"VectorJoystick_1750795207285","controlSetId":"valve-console","id":"ctrl_1750795207285","controlType":"VectorJoystick"},
+        "Core": {"name":"VectorJoystick_1750795207287","controlSetId":"valve-console","id":"ctrl_1750795207287","controlType":"VectorJoystick"},
         "Transform": {"x":728,"y":466,"width":124,"height":100},
         "Background": {"_children":{"Fill":{"colour":"FF28231F","gradient":{"type":"radial","centerX":38,"centerY":30,"radiusX":70,"radiusY":70,"edge":0,"stops":[{"color":"F6EFE0","position":0},{"color":"F1E6CF","position":55},{"color":"A9A191","position":100}]}},"Border":{"thickness":1.5,"colour":"FF3A2E1E"},"Corners":{"radius":6}}},
         "Joystick": {"puckRadius":7,"padColour":"FF28231F","gridColour":"88F1E6CC","crosshairColour":"FFD0B16F","puckColour":"FF4A3A30","cornerColour":"FFF7F4EC","labelColour":"FFF2F2F2"},
@@ -815,7 +835,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Label_1750795207286","controlSetId":"valve-console","id":"ctrl_1750795207286","controlType":"Label"},
+        "Core": {"name":"Label_1750795207288","controlSetId":"valve-console","id":"ctrl_1750795207288","controlType":"Label"},
         "Transform": {"x":26,"y":590,"width":820,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FFC8A45A"},"Border":{"thickness":1,"colour":"FF7C6638"},"Corners":{"radius":2}}},
         "Text": {"content":"Editable synthesizer controls — copy individual controls into your panel.","_children":{"Fill":{"colour":"FF2A2116"},"Font":{"family":"Libre Franklin","weight":"Bold","weightValue":700,"letterSpacing":0.9},"Effects":{"shadowEnabled":true,"shadowOffsetX":0,"shadowBlur":0,"shadowColour":"99E6D6B5"}}},

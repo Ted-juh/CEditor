@@ -26,11 +26,16 @@
   // caption, which stays the button's) and its name.
   let type = $derived(String(core?.controlType ?? ''));
   let isMeter = $derived(type === 'Meter' || type === 'ProgressBar');
+  // A crossfader's A and B words (utils/labelText.js: 'start' and 'end' of a crossfader).
+  let isCrossfader = $derived(type === 'Crossfader');
   let isSlider = $derived(!!getSection(control, 'Behavior') && String(getSection(control, 'Behavior')?.family ?? '').toLowerCase() === 'range');
   let ranged = $derived(isSlider && getSliderValueMode(getSection(control, 'Behavior')) !== 'single');
-  let offered = $derived(isMeter ? ['name', 'value', 'min', 'max', 'unit', 'caption']
+  let offered = $derived(isCrossfader ? ['start', 'end', 'name']
+    : isMeter ? ['name', 'value', 'min', 'max', 'unit', 'caption']
     : isSlider ? ['name', 'value', 'min', 'max', 'unit', ...(ranged ? ['start', 'end'] : [])]
       : ['text', 'name']);
+  // A crossfader's ends are its A and B.
+  const wordsFor = (shows) => (isCrossfader && shows === 'start' ? 'A' : isCrossfader && shows === 'end' ? 'B' : WORDS.get(shows));
   const addLabel = (shows) => (shows === 'caption'
     ? addAttachedLabel(core.id, '', { content: 'Caption' })
     : addAttachedLabel(core.id, shows));
@@ -45,7 +50,7 @@
   <PropertySection title="Labels" icon={Tags}>
     {#each attached as label (label._children.Core.id)}
       {@const shows = labelShows(label)}
-      <PropertyCell label={WORDS.get(shows) ?? 'Text'} span={4} hint="A Label of its own, attached to this control. Select it to style it with every text property.">
+      <PropertyCell label={wordsFor(shows) ?? 'Text'} span={4} hint="A Label of its own, attached to this control. Select it to style it with every text property.">
         <div class="attached-row">
           <span class="attached-words">{shownWords(label) ? `“${shownWords(label)}”` : '—'}</span>
           <span class="attached-name">{label._children.Core.name}</span>
@@ -56,7 +61,7 @@
     <PropertyCell label="Add" span={4} hint="A Label showing this, placed beside the control and attached to it.">
       <div class="add-row">
         {#each offered as shows (shows)}
-          <button class="add-btn" type="button" onclick={() => addLabel(shows)}>+ {WORDS.get(shows)}</button>
+          <button class="add-btn" type="button" onclick={() => addLabel(shows)}>+ {wordsFor(shows)}</button>
         {/each}
       </div>
     </PropertyCell>

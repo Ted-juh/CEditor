@@ -2,7 +2,6 @@
   import { getSection, updateControlProperty } from '../stores/controls.js';
   import PropertyCell from '../properties/PropertyCell.svelte';
   import PropertySection from '../properties/PropertySection.svelte';
-  import PropertyToggle from '../properties/PropertyToggle.svelte';
   import SwatchCluster from '../properties/SwatchCluster.svelte';
   import FieldList from '../properties/FieldList.svelte';
   import { CROSSFADER_FIELDS, CROSSFADER_HANDLE_FIELDS, CROSSFADER_RETURN_FIELDS } from '../models/inspectorFieldSets.js';
@@ -12,6 +11,7 @@
   import { applyCrossfaderAsParts, turnOffCrossfaderParts } from '../stores/controlSets.js';
   import { crossfaderDeviceDrawn } from '../models/crossfaderDeviceParts.js';
   import CrossfaderPartsEditor from './CrossfaderPartsEditor.svelte';
+  import AttachedLabelsEditor from './AttachedLabelsEditor.svelte';
   import ArrowLeftRight from 'lucide-svelte/icons/arrow-left-right';
   import IterationCcw from 'lucide-svelte/icons/iteration-ccw';
   import Palette from 'lucide-svelte/icons/palette';
@@ -60,15 +60,16 @@
     <FieldList fields={CROSSFADER_RETURN_FIELDS} values={x} {set} />
   </PropertySection>
 
-  <PropertySection title="Labels & colours" icon={Palette}>
-    <PropertyCell label="Labels" span={1} hint="Show the A/B end labels.">
-      <PropertyToggle value={x.showLabels !== false} onchange={() => set('showLabels', !(x.showLabels !== false))} />
+  <!-- The crossfader draws no words. Its A and B words are shown by Labels attached to it, added here
+       and styled on their own Text tab, as a knob's and a meter's text is. -->
+  <AttachedLabelsEditor {control} />
+
+  <PropertySection title="Words & colours" icon={Palette}>
+    <PropertyCell label="A Word" span={2} path="Crossfader.labelA" hint="The word for the A end. A Label added with + A shows it. Scripts can change it with labelA.">
+      <input class="val" type="text" aria-label="A word" value={x.labelA ?? 'A'} onchange={(e) => set('labelA', e.target.value)} />
     </PropertyCell>
-    <PropertyCell label="Label A" span={1}>
-      <input class="val" type="text" value={x.labelA ?? 'A'} onchange={(e) => set('labelA', e.target.value)} />
-    </PropertyCell>
-    <PropertyCell label="Label B" span={1}>
-      <input class="val" type="text" value={x.labelB ?? 'B'} onchange={(e) => set('labelB', e.target.value)} />
+    <PropertyCell label="B Word" span={2} path="Crossfader.labelB" hint="The word for the B end. A Label added with + B shows it. Scripts can change it with labelB.">
+      <input class="val" type="text" aria-label="B word" value={x.labelB ?? 'B'} onchange={(e) => set('labelB', e.target.value)} />
     </PropertyCell>
     {#if !partsDrawn}
     <PropertyCell label="Colours" span={4} hint="A-side fill, B-side fill, handle, groove. Click a swatch to edit it in the Colors tab.">

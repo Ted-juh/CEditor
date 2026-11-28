@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "3ede5253",
+  "fingerprint": "2f957a9b",
   "set": {
     "id": "compact-rack",
     "name": "Compact Rack",
@@ -2521,8 +2521,7 @@
           "Crossfader.trackColour": "{control.track}",
           "Crossfader.fillAColour": "{control.fill}",
           "Crossfader.fillBColour": "{control.range}",
-          "Crossfader.handleColour": "{control.cap}",
-          "Crossfader.labelColour": "FF202020"
+          "Crossfader.handleColour": "{control.cap}"
         },
         "parts": {
           "track": {

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "cd931950",
+  "fingerprint": "a3d99cf8",
   "set": {
     "id": "studio-white",
     "name": "Studio White",
@@ -2182,8 +2182,7 @@
           "Crossfader.trackColour": "{control.track}",
           "Crossfader.fillAColour": "{control.fill}",
           "Crossfader.fillBColour": "{control.range}",
-          "Crossfader.handleColour": "{control.cap}",
-          "Crossfader.labelColour": "FF202020"
+          "Crossfader.handleColour": "{control.cap}"
         },
         "parts": {
           "track": {

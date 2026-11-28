@@ -86,8 +86,7 @@ the sets' sizes (the drawing's gain bars stop 4 px short of the middle). Upright
 match; a blade's and a block's highlight and grip line turn with it, where the drawing kept them
 level, and the gain bars are the horizontal ones turned, both on the right, where the drawing ran
 two full-length bars up the left and right edges; the owner kept them turned (Decisions, 10). The A
-and B words are still the crossfader's own, drawn between the groove and the handle as they were;
-they become Labels next (Decisions, 11). The Crossfader tab edits the parts as the owner approved them
+and B words are Labels of their own (Decisions, 11, and piece G below). The Crossfader tab edits the parts as the owner approved them
 in the mock-up (`sections/CrossfaderPartsEditor.svelte`): a row of part chips, then Motion (moves with
 the travel or the handle; fills from the A or B end, up to the handle or a side's gain), Shape,
 Position (Along, Length, Across and Thickness, each in % or px, a change of unit converting the value
@@ -838,6 +837,13 @@ none itself (`textShownOwners`): a key drawn from its parts then gives the capti
 device, and a flat key its face. The text stays the button's, so scripts and states still set it.
 A flat button's face legend stays its own unless the author asks for a Label; illustrated sets and
 the classic forms print theirs as part of the drawing.
+
+**Crossfaders** (decision 11). A crossfader draws no words. Its A and B words stay its own
+(`Crossfader.labelA`, `labelB`), so scripts still set them, and a Label that shows the crossfader's
+start or end shows them (`utils/labelText.js`), lettered as a range's ends and placed under the two
+ends of its travel, or beside them on an upright one. The Crossfader tab's Labels section adds them
+(+ A, + B, + Name); the starters come with both. Its Labels toggle and label colour are out of the
+model, the sets and the starters, and so is the `showLabels` script verb.
 
 **What the old text left behind is gone** (the owner: CEditor is in beta, existing panels need not
 carry over). The settings for text a knob or a meter no longer draws are out of the model, the set

@@ -43,8 +43,8 @@
 //
 // A part paints as a meter's does: a fill with a gradient over it, a border and a corner (px), a
 // finish, and a drop shadow (`shadowOffsetX`, `shadowOffset` and `shadowBlur` in px, `shadowColour`).
-// The A and B words are still the crossfader's own text, drawn as they were, between the parts below
-// CROSSFADER_WORDS_Z and those above it.
+// The crossfader draws no words: its A and B words are shown by Labels attached to it
+// (utils/labelShows.js 'start' and 'end').
 
 export const CROSSFADER_DEVICE_TYPES = new Set(['Crossfader']);
 export const CROSSFADER_DEVICE_PARTS = ['track', 'fillA', 'fillB', 'detent', 'gainA', 'gainB', 'handle', 'shine', 'grip'];
@@ -52,13 +52,6 @@ export const CROSSFADER_MOTIONS = ['none', 'fill'];
 export const CROSSFADER_FILL_SOURCES = ['mix', 'gainA', 'gainB'];
 const PART_SET = new Set(CROSSFADER_DEVICE_PARTS);
 const RIDES_HANDLE = new Set(['handle', 'shine', 'grip']);
-
-/**
- * Where the A and B words come in the drawing order: over the parts below this z-index (the groove,
- * the fills and the detent, as the factory orders them) and under the rest (the gain bars and the
- * handle), as the crossfader drew them.
- */
-export const CROSSFADER_WORDS_Z = 3.5;
 
 /** The inset of the travel from the control's edges, in px: the renderer's and the drag's. */
 export const CROSSFADER_PAD = 10;

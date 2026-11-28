@@ -267,7 +267,7 @@
           <option value="bottom">Bottom</option>
         </select>
       </PropertyCell>
-      <PropertyCell label="Layer" compact path={`${prefix}.zIndex`} hint="The place of the part in the stack. A higher number draws in front. The A and B words are drawn between layer 3 and layer 4.">
+      <PropertyCell label="Layer" compact path={`${prefix}.zIndex`} hint="The place of the part in the stack. A higher number draws in front.">
         <NumberCell label="Layer" value={numberOr(part.zIndex, 0)} step={1} min={-10} max={50} onchange={(v) => set(`${prefix}.zIndex`, v)} />
       </PropertyCell>
     </PropertySection>
