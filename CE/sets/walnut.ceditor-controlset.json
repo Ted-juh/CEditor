@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "8848d9d5",
+  "fingerprint": "c764f1bb",
   "set": {
     "id": "walnut",
     "name": "Walnut",
@@ -1591,8 +1591,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FFF2F2F2"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {
@@ -1973,8 +1972,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FFF2F2F2"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {
@@ -2355,8 +2353,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FFF2F2F2"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {

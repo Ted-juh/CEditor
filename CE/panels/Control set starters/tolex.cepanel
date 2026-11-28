@@ -665,7 +665,7 @@
         "Core": {"name":"Ribbon_1719767988146","controlSetId":"tolex","id":"ctrl_1719767988146","controlType":"Ribbon"},
         "Transform": {"x":284,"y":484,"width":220,"height":76},
         "Background": {"_children":{"Fill":{"colour":"FFF7EEDA","gradient":{"type":"radial","centerX":38,"centerY":30,"radiusX":70,"radiusY":70,"edge":0,"stops":[{"color":"F6EFE0","position":0},{"color":"F1E6CF","position":55},{"color":"A9A191","position":100}]}},"Border":{"thickness":1.5,"colour":"FF3A2E1E"},"Corners":{"radius":10}}},
-        "Ribbon": {"orientation":"horizontal","style":"wheel3d","showGlow":false,"indicatorSize":8,"trackColour":"FFB8892E","fillColour":"FFE2B24A","indicatorColour":"FFF1E6CC","glowColour":"FFC8342B","wheelColour":"FFF1E6CC","labelColour":"FF202020"},
+        "Ribbon": {"orientation":"horizontal","style":"wheel3d","showGlow":false,"indicatorSize":8,"trackColour":"FFB8892E","fillColour":"FFE2B24A","indicatorColour":"FFF1E6CC","glowColour":"FFC8342B","wheelColour":"FFF1E6CC"},
         "Text": {"_children":{"Fill":{"colour":"FFF1E6CC"},"Font":{"family":"Libre Franklin"}}},
         "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":2,"blur":2,"spread":0,"colour":"88000000"}]}}},
         "Parts": {

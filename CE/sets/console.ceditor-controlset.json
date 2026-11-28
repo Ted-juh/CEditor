@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "ff5cc229",
+  "fingerprint": "72e42dbf",
   "set": {
     "id": "console",
     "name": "Console",
@@ -1674,8 +1674,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FFF2F2F2"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {
@@ -2059,8 +2058,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FFF2F2F2"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {
@@ -2444,8 +2442,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FFF2F2F2"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {

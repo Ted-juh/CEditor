@@ -664,7 +664,7 @@
         "Core": {"name":"Ribbon_1705043164765","controlSetId":"pop","id":"ctrl_1705043164765","controlType":"Ribbon"},
         "Transform": {"x":284,"y":484,"width":220,"height":76},
         "Background": {"_children":{"Fill":{"colour":"FFFFFFFF"},"Border":{"thickness":3,"colour":"FF1B1B1B"},"Corners":{"radius":14}}},
-        "Ribbon": {"orientation":"horizontal","style":"strip","showGlow":false,"indicatorSize":8,"trackColour":"FFFFFFFF","fillColour":"FFFF6B5B","indicatorColour":"FFFF6B5B","glowColour":"FFFF6B5B","wheelColour":"FFFFFFFF","labelColour":"FF202020"},
+        "Ribbon": {"orientation":"horizontal","style":"strip","showGlow":false,"indicatorSize":8,"trackColour":"FFFFFFFF","fillColour":"FFFF6B5B","indicatorColour":"FFFF6B5B","glowColour":"FFFF6B5B","wheelColour":"FFFFFFFF"},
         "Text": {"_children":{"Fill":{"colour":"FF1B1B1B"},"Font":{"family":"Rubik"}}},
         "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":3,"offsetY":3,"blur":0,"spread":0,"colour":"FF1B1B1B"}]}}},
         "Parts": {

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "532f2cd5",
+  "fingerprint": "24bf39ad",
   "set": {
     "id": "porcelain",
     "name": "Compact Analog",
@@ -1858,8 +1858,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FF202020"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {
@@ -2220,8 +2219,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FF202020"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {
@@ -2582,8 +2580,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FF202020"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {

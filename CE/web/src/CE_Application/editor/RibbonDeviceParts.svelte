@@ -98,7 +98,7 @@
       {#if item.full}
         <g opacity={item.opacity}>
           <SliderShapeFill background={item.background} bounds={{ x: item.box.x, y: item.box.y, width: item.box.w, height: item.box.h }}
-            shape={{ kind: 'filled-path', d: item.d }} maskId={`${uid}-${item.name}`} svgWidth={width} svgHeight={height} />
+            shape={{ kind: 'filled-path', d: item.d }} maskId={`${uid}-${item.name}`} svgWidth={width} svgHeight={height} withGradient={!item.gradient} />
         </g>
       {:else}
         <path d={item.d} fill={item.colour} fill-rule="evenodd" opacity={item.opacity} />

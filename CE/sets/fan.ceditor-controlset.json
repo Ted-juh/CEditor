@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "9be27dfc",
+  "fingerprint": "0a80cd48",
   "set": {
     "id": "fan",
     "name": "Fan",
@@ -648,8 +648,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FF202020"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {
@@ -1002,8 +1001,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FF202020"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {
@@ -1356,8 +1354,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FF202020"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {

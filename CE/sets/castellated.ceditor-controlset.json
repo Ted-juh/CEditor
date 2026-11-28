@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "6656a831",
+  "fingerprint": "d518e267",
   "set": {
     "id": "castellated",
     "name": "Castellated",
@@ -2228,8 +2228,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FFF2F2F2"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {
@@ -2616,8 +2615,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FFF2F2F2"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {
@@ -3004,8 +3002,7 @@
           "Ribbon.fillColour": "{control.fill}",
           "Ribbon.indicatorColour": "{control.cap}",
           "Ribbon.glowColour": "{accent}",
-          "Ribbon.wheelColour": "{control.body}",
-          "Ribbon.labelColour": "FFF2F2F2"
+          "Ribbon.wheelColour": "{control.body}"
         },
         "parts": {
           "bezel": {

@@ -141,7 +141,7 @@ export const RIBBON_RETURN_FIELDS = [
 
 export const RIBBON_DISPLAY_FIELDS = [
   { key: 'showGlow', kind: 'toggle', label: 'Touch glow', span: 1, defaultOn: true, hint: 'Glow while held.' },
-  { key: 'showValue', kind: 'toggle', label: 'Readout', span: 1, defaultOn: false, hint: 'Show the numeric value.' },
+  { key: 'valuePrecision', kind: 'number', label: 'Precision', numberLabel: 'Prec', span: 1, compact: true, min: 0, max: 6, default: 2, round: true, clamp: 'min', hint: 'Decimal places a Label showing its value prints.' },
 ];
 
 // Note Ribbon. The key picker (its note names follow the scale's sharps or flats, and it stores a

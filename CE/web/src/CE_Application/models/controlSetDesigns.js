@@ -453,7 +453,7 @@ export const EDITOR_PATHS = [
   /^TabContainer\.(appearance|accentColour|stripColour|tabColour|activeTabColour|labelColour|activeLabelColour)$/,
   /^ScrollArea\.(scrollbarSize|trackColour|thumbColour)$/,
   /^Meter\.(segments|segmentGap|rounded|thickness|showTicks|trackColour|fillColour|peakColour)$/,
-  /^Ribbon\.(style|showGlow|indicatorSize|trackColour|fillColour|indicatorColour|glowColour|wheelColour|labelColour)$/,
+  /^Ribbon\.(style|showGlow|indicatorSize|trackColour|fillColour|indicatorColour|glowColour|wheelColour)$/,
   /^Core\.(controlForm|formSize|formDepth|formDivisions|formShowValue|formFaceColour|formHousingColour|formInkColour|formLabelColour|formAccentColour)$/,
   /^Crossfader\.(handleStyle|trackSize|handleSize|showGains|trackColour|fillAColour|fillBColour|handleColour)$/,
   /^DrumPads\.(padForm|padLayout|padAppearance|padRadius|fieldColour|padColour|accentColour|hitColour|labelColour)$/,

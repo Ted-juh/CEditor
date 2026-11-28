@@ -105,10 +105,10 @@ test('the scripting API reads its ranges from the field sets, so the two cannot 
     }
   }
   // Kinetic gravity, bounce, friction, keepAlive; Crossfader mix, detent, returnValue, returnTime;
-  // Ribbon value, returnValue, returnTime, snap; Note Ribbon baseNote, octaves, bendRange, velocity,
+  // Ribbon value, returnValue, returnTime, snap, valuePrecision; Note Ribbon baseNote, octaves, bendRange, velocity,
   // channel, modCc, echoChannel; Chord Pad inversion, noteSpan, gridCols, octave, velocity, channel,
   // strum, echoChannel; Meter valuePrecision; Mod Matrix step.
-  assert.equal(linked, 29);
+  assert.equal(linked, 30);
   assert.throws(() => scriptRangeOf('Kinetic', 'gravityy'), /no ranged field Kinetic.gravityy/, 'a verb naming a field that is not here fails at load');
 });
 

@@ -13449,7 +13449,7 @@ Example: `ce.components.ribbon.bipolar("Ribbon")` switches the bipolar on if it 
 
 Good to know:
 
-- The readout shows it the same way.
+- A Label that shows its value shows it the same way.
 - Default: false; a Pitch Wheel's: true.
 - Returns true. Already set: true, with a console line.
 - Rejected: false, with a console error. Nothing changes.
@@ -13579,7 +13579,7 @@ Good to know:
 
 ##### `ce.components.ribbon.label(target, label) -> boolean`
 
-Set the caption under it.
+Set its caption.
 
 Example: `ce.components.ribbon.label("Ribbon", "PITCH")` captions it PITCH.
 
@@ -13588,6 +13588,7 @@ Example: `ce.components.ribbon.label("Ribbon", "PITCH")` captions it PITCH.
 
 Good to know:
 
+- The ribbon draws no text. A Label attached to it that shows its text shows the caption (+ Caption on the Ribbon tab).
 - Returns true. Already set: true, with a console line.
 - Rejected: false, with a console error. Nothing changes.
 
@@ -13595,16 +13596,16 @@ Good to know:
 
 ##### `ce.components.ribbon.valuePrecision(target, valuePrecision) -> boolean`
 
-Set how many decimal places the readout shows.
+Set how many decimal places a Label showing its value prints.
 
-Example: `ce.components.ribbon.valuePrecision("Ribbon", 0)` shows the readout as a whole number.
+Example: `ce.components.ribbon.valuePrecision("Ribbon", 0)` prints the value as a whole number.
 
 - `target` (control name, required): The Ribbon's control, by name.<br>Not a Ribbon: rejected with a console error.
 - `valuePrecision` (number, required): Decimal places.<br>Range: 0 ↔ 6, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
 
 Good to know:
 
-- The readout shows while `showValue()` is on.
+- A Label attached to it that shows its value prints it (+ Value on the Ribbon tab), -1 to 1 while `bipolar()` is on.
 - Default: 2.
 - Returns true. Already set: true, with a console line.
 - Rejected: false, with a console error. Nothing changes.
@@ -13644,24 +13645,6 @@ Good to know:
 - Rejected: false, with a console error. Nothing changes.
 
 *Short name: `ribbonShowGlow`.*
-
-##### `ce.components.ribbon.showValue(target [, showValue]) -> boolean`
-
-Show or hide the readout: its value as a number.
-
-Example: `ce.components.ribbon.showValue("Ribbon")` shows the value if it is hidden, and hides it if it is shown.
-
-- `target` (control name, required): The Ribbon's control, by name.<br>Not a Ribbon: rejected with a console error.
-- `showValue` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
-
-Good to know:
-
-- -1 to 1 while `bipolar()` is on.
-- Default: hidden.
-- Returns true. Already set: true, with a console line.
-- Rejected: false, with a console error. Nothing changes.
-
-*Short name: `ribbonShowValue`.*
 
 ##### `ce.components.ribbon.read(target [, name [, index]]) -> value`
 

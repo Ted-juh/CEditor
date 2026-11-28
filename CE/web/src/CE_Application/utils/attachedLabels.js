@@ -205,6 +205,10 @@ export function attachedLabelRect(owner, shows, { size = 11, width = 0 } = {}) {
     }
     return atA ? box(x + pad, y + h + gap, across, 'left') : box(x + w - pad - across, y + h + gap, across, 'right');
   }
+  // A ribbon's value over it, where its readout was drawn, and its name a line above that, so the two
+  // can both be added. Its caption goes under it (the default below), where the caption was drawn.
+  if (owner?._children?.Ribbon && shows === 'value') return centred(middle, y - line - gap, fit(40));
+  if (owner?._children?.Ribbon && shows === 'name') return centred(middle, y - line * 2 - gap * 2, fit(w));
   if (shows === 'name') return centred(middle, y - line - gap, fit(w));
   if (shows === 'value') {
     return String(behavior.valueLabelPlacement ?? '').trim().toLowerCase() === 'center'

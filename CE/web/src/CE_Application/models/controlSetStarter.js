@@ -138,7 +138,7 @@ export function createControlSetStarter(setId, { materialize = true, nextId = nu
   label('MEASURE / ROUTE', 540, 310);
   place('DrumPads', 26, 348, 228, 214, { DrumPads: { rows: 2, cols: 2, showHeader: false, showNotes: false } });
   place('Envelope', 284, 348, 220, 120);
-  place('Ribbon', 284, 484, 220, 76, { Ribbon: { orientation: 'horizontal', showValue: false } });
+  place('Ribbon', 284, 484, 220, 76, { Ribbon: { orientation: 'horizontal' } });
   attach(place('Meter', 540, 342, 312, 86, { Meter: { orientation: 'horizontal', value: 0.7, valuePrecision: 2 } }), 'value');
   place('Matrix', 540, 466, 166, 100, { Matrix: { rows: ['LFO', 'ENV', 'VEL'], cols: ['OSC', 'FLT', 'AMP'], amounts: [.6, 0, -.4, 0, .7, 0, 0, .4, .8] } });
   place('VectorJoystick', 728, 466, 124, 100);

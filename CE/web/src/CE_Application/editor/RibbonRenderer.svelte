@@ -6,7 +6,8 @@
   // Ribbon.__value / Ribbon.__touch.
   //
   // With any of its own parts on (models/ribbonDeviceParts.js) those draw it instead of the style and
-  // the colour fields: editor/RibbonDeviceParts.svelte. The caption and readout are drawn either way.
+  // the colour fields: editor/RibbonDeviceParts.svelte. It draws no text: its caption and its value are
+  // Labels attached to it (utils/labelText.js).
   import {
     ribbonConfig, ribbonValue, ribbonVertical, ribbonGeometry, ribbonIndicator, wheelRidges,
   } from '../utils/ribbonLayout.js';
@@ -42,20 +43,10 @@
   let indCss = $derived(css(cfg.indicatorColour, 'rgba(255,255,255,1)'));
   let glowCss = $derived(css(cfg.glowColour, 'rgba(91,155,213,0.55)'));
   let wheelCss = $derived(css(cfg.wheelColour, 'rgba(42,42,42,1)'));
-  let labelCss = $derived(css(cfg.labelColour, 'rgba(185,185,185,1)'));
   let indSize = $derived(Math.max(1, n(cfg.indicatorSize, 3)));
-
-  let font = $derived(control?._children?.Text?._children?.Font ?? null);
-  let fontFamily = $derived(String(font?.family ?? 'Arial'));
-  let labelSize = $derived(Math.max(8, n(font?.size, 11)));
 
   let centerAxis = $derived(vertical ? geom.y0 + geom.h / 2 : geom.x0 + geom.w / 2);
   let originAxis = $derived(bipolar ? centerAxis : (vertical ? geom.y0 + geom.h : geom.x0)); // fill origin
-  let readout = $derived.by(() => {
-    if (cfg.showValue !== true) return '';
-    const p = Math.max(0, Math.round(n(cfg.valuePrecision, 2)));
-    return (bipolar ? (value * 2 - 1) : value).toFixed(p);
-  });
   const instanceId = $props.id();
   let gid = $derived(`rib-${instanceId}-${String(control?._children?.Core?.id ?? 'x')}`);
   let wheelRx = $derived(Math.min(geom.w, geom.h) * 0.28);
@@ -63,7 +54,7 @@
   let partsDrawn = $derived(ribbonDeviceDrawn(control));
 </script>
 
-<svg class="ribbon" width={width} height={height} viewBox={`0 0 ${Math.max(1, width)} ${Math.max(1, height)}`} style={`font-family:${fontFamily};`}>
+<svg class="ribbon" width={width} height={height} viewBox={`0 0 ${Math.max(1, width)} ${Math.max(1, height)}`}>
   <defs>
     <linearGradient id={`${gid}-wheel`} x1="0" y1="0" x2={vertical ? '1' : '0'} y2={vertical ? '0' : '1'}>
       <stop offset="0" stop-color="rgba(0,0,0,0.55)" />
@@ -162,13 +153,6 @@
       {/if}
       <rect x={ind.axis - indSize / 2} y={geom.y0} width={indSize} height={geom.h} fill={indCss} />
     {/if}
-  {/if}
-
-  {#if cfg.label}
-    <text x={geom.x0 + geom.w / 2} y={height - 2} font-size={labelSize} fill={labelCss} text-anchor="middle" dominant-baseline="text-after-edge" opacity="0.85">{cfg.label}</text>
-  {/if}
-  {#if readout}
-    <text x={geom.x0 + geom.w / 2} y="2" font-size={labelSize} fill={labelCss} text-anchor="middle" dominant-baseline="text-before-edge" opacity="0.9">{readout}</text>
   {/if}
 </svg>
 

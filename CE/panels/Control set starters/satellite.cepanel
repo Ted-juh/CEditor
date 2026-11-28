@@ -656,7 +656,7 @@
         "Core": {"name":"Ribbon_1709143310911","controlSetId":"satellite","id":"ctrl_1709143310911","controlType":"Ribbon"},
         "Transform": {"x":284,"y":427,"width":220,"height":30},
         "Background": {"_children":{"Fill":{"colour":"FF162B35"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":4}}},
-        "Ribbon": {"orientation":"horizontal","style":"wheel3d","showGlow":false,"indicatorSize":8,"trackColour":"FF162B35","fillColour":"FF70CFC0","indicatorColour":"FFC2DADB","glowColour":"FF70CFC0","wheelColour":"FFFFFFFF","labelColour":"FFF2F2F2"},
+        "Ribbon": {"orientation":"horizontal","style":"wheel3d","showGlow":false,"indicatorSize":8,"trackColour":"FF162B35","fillColour":"FF70CFC0","indicatorColour":"FFC2DADB","glowColour":"FF70CFC0","wheelColour":"FFFFFFFF"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk"}}},
         "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}},
         "Parts": {

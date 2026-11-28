@@ -101,7 +101,7 @@ export function extendControlSet(set) {
   });
   for (const type of ['Ribbon', 'PitchWheel', 'ModWheel']) put(type, {
     ...text, 'Ribbon.style': d.ribbon, 'Ribbon.showGlow': ['glass', 'outline'].includes(d.pad), 'Ribbon.indicatorSize': d.handle === 'ring' ? 3 : 8,
-    'Ribbon.trackColour': '{control.track}', 'Ribbon.fillColour': '{control.fill}', 'Ribbon.indicatorColour': '{control.cap}', 'Ribbon.glowColour': '{accent}', 'Ribbon.wheelColour': '{control.body}', 'Ribbon.labelColour': '{text.primary}',
+    'Ribbon.trackColour': '{control.track}', 'Ribbon.fillColour': '{control.fill}', 'Ribbon.indicatorColour': '{control.cap}', 'Ribbon.glowColour': '{accent}', 'Ribbon.wheelColour': '{control.body}',
   });
   put('Crossfader', { ...text, 'Crossfader.handleStyle': d.handle, 'Crossfader.trackSize': d.pad === 'outline' ? 2 : 8, 'Crossfader.handleSize': d.handle === 'blade' ? 34 : 22, 'Crossfader.showGains': d.pad === 'inset', 'Crossfader.trackColour': '{control.track}', 'Crossfader.fillAColour': '{control.fill}', 'Crossfader.fillBColour': '{control.range}', 'Crossfader.handleColour': '{control.cap}' });
   put('DrumPads', { ...text, 'DrumPads.padAppearance': d.pad, 'DrumPads.padRadius': d.radius, 'DrumPads.fieldColour': '{control.field}', 'DrumPads.padColour': '{surface}', 'DrumPads.accentColour': '{accent}', 'DrumPads.hitColour': '{accent.hot}', 'DrumPads.labelColour': '{text.primary}' });
@@ -115,7 +115,7 @@ export function extendControlSet(set) {
     const patch = families[type].component;
     families[type] = { component: { ...frame, 'Background.Fill.gradientEnabled': false, 'Background.Fill.colour': '{control.field}', ...patch, 'Background.Corners.radius': Math.min(d.radius, 14) } };
   }
-  for (const [type, section] of [['Matrix', 'Matrix'], ['Ribbon', 'Ribbon'], ['PitchWheel', 'Ribbon'], ['ModWheel', 'Ribbon'], ['VectorJoystick', 'Joystick']]) families[type].component[`${section}.labelColour`] = fieldInk;
+  for (const [type, section] of [['Matrix', 'Matrix'], ['VectorJoystick', 'Joystick']]) families[type].component[`${section}.labelColour`] = fieldInk;
   for (const type of ['Meter', 'ProgressBar']) families[type].component['Text.Fill.colour'] = fieldInk;
   families.Matrix.component['Matrix.cellBg'] = '{control.field}';
   families.DrumPads.component['DrumPads.labelColour'] = inkOn(set.tokens.surface);

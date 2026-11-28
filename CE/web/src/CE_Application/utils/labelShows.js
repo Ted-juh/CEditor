@@ -18,7 +18,8 @@
 //
 //   ''       its own text (Text.content)
 //   name     the control's name
-//   text     its own text: a button's caption, which stays the button's (scripts and states set it)
+//   text     its own text: a button's caption, which stays the button's (scripts and states set it);
+//            a ribbon's caption
 //   value    its value as it prints it (a knob's readout: "1.20 kHz", a note name, "+3")
 //   min/max  the ends of its range, printed the same way
 //   unit     its unit

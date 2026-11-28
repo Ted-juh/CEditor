@@ -656,7 +656,7 @@
         "Core": {"name":"Ribbon_1723706708846","controlSetId":"phosphor","id":"ctrl_1723706708846","controlType":"Ribbon"},
         "Transform": {"x":284,"y":484,"width":220,"height":76},
         "Background": {"_children":{"Fill":{"colour":"FF0B0D0B"},"Border":{"colour":"FF39FF7A"},"Corners":{"radius":3}}},
-        "Ribbon": {"orientation":"horizontal","style":"strip","trackColour":"FF1F241F","fillColour":"FF39FF7A","indicatorColour":"FF39FF7A","glowColour":"FF39FF7A","wheelColour":"FF39FF7A","labelColour":"FFF2F2F2"},
+        "Ribbon": {"orientation":"horizontal","style":"strip","trackColour":"FF1F241F","fillColour":"FF39FF7A","indicatorColour":"FF39FF7A","glowColour":"FF39FF7A","wheelColour":"FF39FF7A"},
         "Text": {"_children":{"Fill":{"colour":"FFD6FFE3"},"Font":{"family":"JetBrains Mono"}}},
         "Parts": {
           "_children": {

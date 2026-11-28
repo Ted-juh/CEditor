@@ -496,7 +496,7 @@ try {
     const bid = await kit.make(B, { 'Transform.x': 40, 'Transform.y': 60,
       'Transform.width': 120, 'Transform.height': 320, 'Ribbon.orientation': 'vertical',
       'Ribbon.style': 'wheel', 'Ribbon.label': 'Mod', 'Ribbon.indicatorSize': 3,
-      'Ribbon.wheelColour': C.wheel, 'Ribbon.labelColour': C.label });
+      'Ribbon.wheelColour': C.wheel });
     await kit.preview(true);
     await kit.settle(400);
     {
@@ -505,9 +505,10 @@ try {
         true, track.length >= 1);
     }
     {
-      const texts = await kit.shapes(bid, 'text', (n) => n.fill === rgba(C.label));
-      led.check(B, 'labelColour', 'and the name under it takes the label colour',
-        true, texts.length >= 1);
+      // The ribbon draws no text. Its caption is a Label attached to it, coloured on the Label's own
+      // Text tab, so there is no labelColour on the ribbon any more.
+      led.check(B, 'label (the caption)', 'the ribbon draws no text of its own, even with a caption set',
+        0, (await kit.shapes(bid, 'text')).length);
     }
     // indicatorSize is a LENGTH rather than a colour, and it is the half-thickness: the indicator is
     // drawn indSize either side of the axis, so the bar is twice the number. Measured on the

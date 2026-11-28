@@ -13,6 +13,7 @@
   import { applyRibbonAsParts, turnOffRibbonParts } from '../stores/controlSets.js';
   import { ribbonDeviceDrawn } from '../models/ribbonDeviceParts.js';
   import RibbonPartsEditor from './RibbonPartsEditor.svelte';
+  import AttachedLabelsEditor from './AttachedLabelsEditor.svelte';
 
   let { control = null } = $props();
 
@@ -45,7 +46,7 @@
 </script>
 
 {#if r}
-  <!-- Ordinary fields are data (models/inspectorFieldSets.js); the presets, Label and Colours are the editor's own. -->
+  <!-- Ordinary fields are data (models/inspectorFieldSets.js); the presets, Caption and Colours are the editor's own. -->
   {#snippet presets()}
     <PropertyCell label="Preset" span={4} hint="Quick-set for the common hardware controllers.">
       <div class="presets">
@@ -77,10 +78,14 @@
     <FieldList fields={RIBBON_RETURN_FIELDS} values={r} {set} />
   </PropertySection>
 
+  <!-- The ribbon draws no text. Its caption and its value are shown by Labels attached to it, added
+       here and styled on their own Text tab, as a knob's and a crossfader's text is. -->
+  <AttachedLabelsEditor {control} />
+
   <PropertySection title="Display" icon={Monitor}>
     <FieldList fields={RIBBON_DISPLAY_FIELDS} values={r} {set} />
-    <PropertyCell label="Label" span={4} hint="Caption under the strip/wheel.">
-      <input class="val" type="text" value={r.label ?? ''} onchange={(e) => set('label', e.target.value)} />
+    <PropertyCell label="Caption" span={4} path="Ribbon.label" hint="The ribbon's caption. A Label added with + Caption shows it. Scripts can change it with label.">
+      <input class="val" type="text" aria-label="Caption" value={r.label ?? ''} onchange={(e) => set('label', e.target.value)} />
     </PropertyCell>
     {#if !partsDrawn}
     <PropertyCell label="Colours" span={4} hint="Strip fill / notch accent, position indicator, strip groove, wheel body. Click a swatch to edit it in the Colors tab.">

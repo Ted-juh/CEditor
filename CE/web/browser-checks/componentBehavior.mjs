@@ -589,10 +589,27 @@ try {
     assert.equal((await notes()).length,afterBlur.length,'the late pointerup must not send a second note-off');
     await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
   });
-  await check('Ribbon text stays visible and wheel styles honour Touch glow off',async()=>{
-    const id=await fixture('Ribbon',{Ribbon:{label:'Pitch',showValue:true,value:0.75,bipolar:true,showGlow:false,glowColour:'FFFF0000'}});
-    const texts=await node(id).locator('svg.ribbon text').evaluateAll(es=>es.map(e=>{const b=e.getBBox();return {text:e.textContent,x:b.x,y:b.y,w:b.width,h:b.height};}));
-    assert.deepEqual(texts.map(t=>t.text),['Pitch','0.50']);assert.ok(texts.every(t=>t.y>=0&&t.y+t.h<=160),'caption and readout must fit inside the component clip');
+  await check('Ribbon caption and value are Labels, and wheel styles honour Touch glow off',async()=>{
+    const id=await fixture('Ribbon',{Ribbon:{label:'Pitch',value:0.75,bipolar:true,showGlow:false,glowColour:'FFFF0000'}});
+    // The caption and the value are Labels of their own (decision 12 in changeable-control-sets.md):
+    // the ribbon draws no text, and + Caption and + Value on the tab's Labels section add them.
+    assert.equal(await node(id).locator('svg.ribbon text').count(),0,'the ribbon draws no text');
+    await tab('Ribbon');
+    await props.getByRole('button',{name:'+ Caption',exact:true}).click();await settle();
+    await props.getByRole('button',{name:'+ Value',exact:true}).click();await settle();
+    const labelOf=(shows)=>page.evaluate(async({owner,shows})=>{const stores=await import('/src/CE_Application/stores/panels.js');let list;stores.panels.subscribe(v=>{list=v;})();
+      return list.flatMap(p=>p.controls??[]).find(c=>c._children.Core.attachedTo===owner&&c._children.Text?.shows===shows)?._children.Core.id??'';},{owner:id,shows});
+    const captionId=await labelOf('text');const valueId=await labelOf('value');
+    assert.ok(captionId&&valueId,'+ Caption and + Value attach a Label each');
+    assert.equal((await node(captionId).textContent()).trim(),'Pitch','the caption Label shows the caption');
+    assert.equal((await node(valueId).textContent()).trim(),'0.50','the value Label shows the value from -1 to 1');
+    // While it is dragged the value Label follows it.
+    {
+      await props.getByTitle('Enter Preview',{exact:true}).click();const b=await node(id).boundingBox();
+      await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await settle();
+      assert.equal((await node(valueId).textContent()).trim(),'0.00','the value Label shows the live value while it is held');
+      await page.mouse.up();await props.getByTitle('Exit Preview',{exact:true}).click();
+    }
     for(const style of ['wheel','wheel3d']){
       await tab('Ribbon');await choose('Style',style);await props.getByTitle('Enter Preview',{exact:true}).click();const b=await node(id).boundingBox();await page.mouse.move(b.x+150,b.y+80);await page.mouse.down();await settle();
       assert.equal(await node(id).locator('svg.ribbon [stroke="rgba(255,0,0,1)"]').count(),0,`${style} must honour Touch glow off`);await page.mouse.up();await props.getByTitle('Exit Preview',{exact:true}).click();

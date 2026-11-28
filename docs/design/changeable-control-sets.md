@@ -97,9 +97,10 @@ gradient turns with an upright ribbon. Compared in the browser against the drawi
 horizontal, at rest, bipolar, at the sets' notch size and touched, at five values, every style is within
 0.03% of its pixels. The sets draw their ribbons with them, with the crossfader's rule for an author's
 change (`partsOnlyWhere`); a set may now write a part's layer, so a wheel's glow lies over its notch.
-Convert to Parts is on the Ribbon tab. The tab that edits the parts is approved as mocked up in
-`ribbon-tab-mockups.html`, the grip lines and their highlights one part (Decisions, 13), and is not
-built yet; the caption and readout become Labels next (Decisions, 12). The Crossfader tab edits the parts as the owner approved them
+Convert to Parts is on the Ribbon tab, and the tab edits the parts as the owner approved them in
+`ribbon-tab-mockups.html` (`sections/RibbonPartsEditor.svelte`), the grip lines and their highlights
+one part (Decisions, 13). The caption and the value readout are Labels of their own (Decisions, 12,
+and piece G below). The Crossfader tab edits the parts as the owner approved them
 in the mock-up (`sections/CrossfaderPartsEditor.svelte`): a row of part chips, then Motion (moves with
 the travel or the handle; fills from the A or B end, up to the handle or a side's gain), Shape,
 Position (Along, Length, Across and Thickness, each in % or px, a change of unit converting the value
@@ -857,6 +858,17 @@ start or end shows them (`utils/labelText.js`), lettered as a range's ends and p
 ends of its travel, or beside them on an upright one. The Crossfader tab's Labels section adds them
 (+ A, + B, + Name); the starters come with both. Its Labels toggle and label colour are out of the
 model, the sets and the starters, and so is the `showLabels` script verb.
+
+**Ribbons** (decision 12). A ribbon, pitch wheel or mod wheel draws no text, and its travel no longer
+keeps room for any. Its caption stays its own (`Ribbon.label`), so scripts still set it, and a Label
+that shows the ribbon's text shows it, in the ribbon's own lettering, under the ribbon where the
+caption was. A Label that shows its value prints it as the readout did, with `valuePrecision` places
+and from -1 to 1 while bipolar, over the ribbon where the readout was, and follows the value while
+the ribbon is held. A name Label goes a line higher on a ribbon, so a name and a value can both be
+added. The Ribbon tab's Labels section adds them (+ Caption, + Value, + Name), and its Display
+section edits the caption and the precision. The readout toggle and the label colour are out of the
+model and the sets, and so is the `showValue` script verb. No shipped panel had a ribbon caption or
+readout.
 
 **What the old text left behind is gone** (the owner: CEditor is in beta, existing panels need not
 carry over). The settings for text a knob or a meter no longer draws are out of the model, the set

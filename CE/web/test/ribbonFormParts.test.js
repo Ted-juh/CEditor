@@ -182,3 +182,85 @@ test('the Ribbon tab edits every part as the owner approved it, each field namin
   assert.equal((editor.match(/<PropertyCell [^>]*(path=|\{path\})/g) ?? []).length, cells, 'every cell names its path');
   assert.doesNotMatch(editor, /type="color"/);
 });
+
+test('the caption and the value are Labels attached to the ribbon, which shows them and draws no text', async () => {
+  const { shownText } = await import('../src/CE_Application/utils/labelText.js');
+  const { makeAttachedLabel } = await import('../src/CE_Application/utils/attachedLabelFactory.js');
+  const { labelShows } = await import('../src/CE_Application/utils/labelShows.js');
+  const control = createControl('PitchWheel', { Core: { id: 'r1' } });
+  Object.assign(control._children.Transform, { x: 100, y: 50, width: 44, height: 160 });
+  // The caption stays the ribbon's (Ribbon.label, which scripts set), and a Label shows it.
+  assert.equal(shownText(control, 'text'), '');
+  control._children.Ribbon.label = 'PITCH';
+  assert.equal(shownText(control, 'text'), 'PITCH');
+  // The value as the readout printed it: -1 to 1 while bipolar, in its places, live while touched.
+  assert.equal(shownText(control, 'value'), '0.00');
+  control._children.Ribbon.valuePrecision = 1;
+  control._children.Ribbon.__value = 0.75;
+  assert.equal(shownText(control, 'value'), '0.5');
+  control._children.Ribbon.bipolar = false;
+  assert.equal(shownText(control, 'value'), '0.8');
+  assert.equal(shownText(control, 'min'), '', 'a ribbon shows its caption, its value and its name');
+  // The settings for drawing them are out of the model, the sets and the tab.
+  for (const type of RIBBON_DEVICE_TYPES) {
+    const factory = createControl(type)._children.Ribbon;
+    assert.equal('showValue' in factory, false, type);
+    assert.equal('labelColour' in factory, false, type);
+    for (const { id } of BUILT_IN_CONTROL_SETS) assert.equal(getControlSet(id).families?.[type]?.component?.['Ribbon.labelColour'], undefined, `${id} ${type}`);
+  }
+  assert.ok(!EDITOR_PATHS.some((re) => re.test('Ribbon.labelColour')), 'no set writes a label colour');
+  // The travel keeps no room for text: it is the box less the 8 px pad on every side.
+  assert.deepEqual(ribbonGeometry(44, 160, 8, control), { x0: 8, y0: 8, w: 28, h: 144 });
+  // A caption Label under the ribbon in the ribbon's own lettering, a value Label over it, and a name
+  // Label a line above the value, all attached and centred on it.
+  const caption = makeAttachedLabel(control, 'text');
+  const value = makeAttachedLabel(control, 'value');
+  const name = makeAttachedLabel(control, 'name');
+  for (const [label, shows] of [[caption, 'text'], [value, 'value'], [name, 'name']]) {
+    assert.equal(label._children.Core.attachedTo, 'r1');
+    assert.equal(labelShows(label), shows);
+    const t = label._children.Transform;
+    close(t.x + t.width / 2, 122, `${shows} centred on the ribbon`);
+  }
+  assert.equal(caption._children.Transform.y, 212, 'the caption 2 px under the ribbon');
+  assert.equal(caption._children.Text._children.Fill.colour, control._children.Text._children.Fill.colour, 'in the ribbon\'s text colour');
+  const v = value._children.Transform;
+  assert.equal(v.y + v.height, 48, 'the value 2 px over the ribbon');
+  const n = name._children.Transform;
+  assert.ok(n.y + n.height < v.y, 'the name clear of the value');
+  // The renderer draws no text, in either mode, and the Ribbon tab adds the Labels.
+  const renderer = source('editor/RibbonRenderer.svelte');
+  assert.doesNotMatch(renderer, /<text\b/);
+  assert.doesNotMatch(renderer, /cfg\.(label|showValue|labelColour|valuePrecision)\b/, 'reads none of the text\'s fields');
+  const tab = source('sections/RibbonEditor.svelte');
+  assert.match(tab, /<AttachedLabelsEditor \{control\} \/>/);
+  assert.match(tab, /label="Caption"[^>]*path="Ribbon\.label"/);
+  assert.match(source('sections/AttachedLabelsEditor.svelte'), /isRibbon \? \['text', 'value', 'name'\]/);
+});
+
+test('a part with a gradient and a finish, an image or an overlay paints the gradient once', async () => {
+  // The full fill (SliderShapeFill) leaves the gradient to the part's own SVG gradient, which turns
+  // with an upright control. It painted it as well, so a translucent gradient showed twice as dark.
+  const { render } = await import('svelte/server');
+  const { default: RibbonDeviceParts } = await import('../src/CE_Application/editor/RibbonDeviceParts.svelte');
+  const { default: CrossfaderDeviceParts } = await import('../src/CE_Application/editor/CrossfaderDeviceParts.svelte');
+  const { default: MeterDeviceParts } = await import('../src/CE_Application/editor/MeterDeviceParts.svelte');
+  const { createRibbonDeviceParts } = await import('../src/CE_Application/models/ribbonDeviceParts.js');
+  const { createCrossfaderDeviceParts } = await import('../src/CE_Application/models/crossfaderDeviceParts.js');
+  const gradient = { type: 'linear', angle: 180, stops: [{ position: 0, color: 'FF000000' }, { position: 100, color: 'FFFFFFFF' }] };
+  const only = (parts, name) => {
+    const part = structuredClone(parts._children[name]);
+    part.visible = true;
+    Object.assign(part._children.Background._children.Fill, { gradientEnabled: true, gradient, overlayEnabled: true });
+    return { [name]: part };
+  };
+  const painted = (html) => ({ css: (html.match(/linear-gradient\(/g) ?? []).length, svg: (html.match(/<linearGradient/g) ?? []).length });
+  const meter = createControl('Meter');
+  const meterPart = Object.keys(meter._children.Parts._children)[0];
+  const drawings = {
+    ribbon: render(RibbonDeviceParts, { props: { parts: only(createRibbonDeviceParts(), 'body'), width: 44, height: 160, control: createControl('Ribbon'), vertical: true, value: 0.5 } }).body,
+    crossfader: render(CrossfaderDeviceParts, { props: { parts: only(createCrossfaderDeviceParts(), 'track'), width: 200, height: 44 } }).body,
+    meter: render(MeterDeviceParts, { props: { parts: only(meter._children.Parts, meterPart), p: 0.5, meter: meter._children.Meter } }).body,
+  };
+  for (const [name, html] of Object.entries(drawings)) assert.deepEqual(painted(html), { css: 0, svg: 1 }, name);
+});
