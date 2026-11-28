@@ -100,6 +100,15 @@ const EXEMPT = {
   'matrix.cols': 'ditto (open)',
   // How a meter's drawing gets to a level, and a level made up in Preview (utils/meterMotion.js): a
   // script gives a meter its level (meter.value), and the needle follows it as these say.
+  // The LCD's Screen effects (utils/lcdEffects.js): how its screen behaves, set with its look, as a
+  // meter's ballistics are; a script changes the words and the pages the effects play on.
+  'lcd.powerOn': 'how the screen comes on as the panel opens, set with the display\'s look',
+  'lcd.splashText': 'the boot splash\'s words, set with the display\'s look; a script writes the screen itself',
+  'lcd.changeEffect': 'how a change of words plays in the cells, set with the display\'s look',
+  'lcd.pageEffect': 'how a change of page plays, set with the display\'s look; a script changes the page',
+  'lcd.idleDim': 'when the backlight dims for want of anything new, set with the display\'s look',
+  'lcd.idleLevel': 'how far the backlight dims, set with the display\'s look',
+  'lcd.messageFlash': 'whether the backlight flashes as an overlay comes up, set with the display\'s look',
   'meter.riseTime': 'how the drawing reaches a level, set with the meter\'s look; a script moves the level itself',
   'meter.fallTime': 'ditto',
   'meter.overshoot': 'ditto',

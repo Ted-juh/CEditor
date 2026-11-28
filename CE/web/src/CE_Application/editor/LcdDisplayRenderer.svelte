@@ -20,9 +20,15 @@
   import { composeLayout, findLayout, resolveActiveLayoutId, infoFraction, WIDGET_ZONE_KINDS, regionStartOffset } from '../utils/lcdZones.js';
   import { lcdDesignLayoutIds } from '../stores/lcdDesignLayout.js';
   import { hostWindowShown } from '../stores/hostWindow.js';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
+  import {
+    EFFECT_MS, FLASH_MS, changeDuration, changeFrame, changePlays, changedCells, idleDim, messageFlash,
+    pageFrame, powerDuration, powerFrame, screenEffectsOf,
+  } from '../utils/lcdEffects.js';
 
-  let { control = null, allControls = [], width = 0, height = 0 } = $props();
+  // `live`: drawn in Preview or an exported plug-in, where its Screen effects play
+  // (utils/lcdEffects.js); in the editor's canvas they do not, as a test signal does not.
+  let { control = null, allControls = [], width = 0, height = 0, live = false } = $props();
 
   let display = $derived(control?._children?.Display ?? null);
 
@@ -363,10 +369,11 @@
 
   // Pre-scroll source strings: composed from the active layout's zones when the
   // display uses layouts, else the token-expanded lines.
-  let composedLines = $derived.by(() => {
+  let composedLines = $derived(composeLines(zoneScrollActive ? (frameTime / 1000) * scrollSpeed : 0));
+  // Pre-scroll source strings, a zone's own scroll `zoneElapsed` characters along.
+  function composeLines(zoneElapsed) {
     if (hasLayouts) {
       const layout = findLayout(display.layouts, activeLayoutId);
-      const zoneElapsed = zoneScrollActive ? (frameTime / 1000) * scrollSpeed : 0;
       // On a graphic panel, widget zones render as real pixel drawings on the
       // canvas — exclude them from the character composition so their char
       // fallbacks don't rasterise underneath the widgets.
@@ -382,12 +389,151 @@
     const out = [];
     for (let r = 0; r < rows; r += 1) out.push(expandTokens(String(source[r] ?? '')));
     return out;
-  });
+  }
 
   // Apply scroll/pad to get the visible per-row cell arrays.
   let gridLines = $derived.by(() => {
     const elapsedChars = scrolling ? (frameTime / 1000) * scrollSpeed : 0;
     return composedLines.map((line) => visibleChars(String(line ?? ''), elapsedChars));
+  });
+
+  // --- Screen effects (utils/lcdEffects.js) ---
+  // Power as the panel opens, a change in its words cell by cell, a change of page, the backlight
+  // dimming for want of anything new and flashing as a message comes up. They act on the grid the
+  // display has already composed, so every way of setting a display up gets them; reduced motion
+  // plays none. Their clock runs only while one plays.
+  let fx = $derived(live && !prefersReducedMotion() ? screenEffectsOf(display) : null);
+  const fxState = { opened: -1, prevRest: null, prevLayout: null, lastGrid: null, cells: new Map(), page: null, rowAt: [], activity: 0, flashAt: -1 };
+  let fxNow = $state(0);
+  let fxFrame = 0;
+  let fxIdleTimer = 0;
+  // What its words are, before any scroll: a change is a change of words, not of where a marquee is.
+  let restingGrid = $derived.by(() => {
+    if (!fx) return null;
+    return composeLines(0).map((line) => {
+      const raw = String(line ?? '');
+      const chars = [];
+      for (let c = 0; c < cols; c += 1) chars.push(raw[c] ?? ' ');
+      return chars;
+    });
+  });
+  function fxBusy(now) {
+    const f = fx;
+    const st = fxState;
+    if (!f) return false;
+    if (f.power !== 'off' && st.opened >= 0 && now - st.opened < powerDuration(f.power, { rows, cols, splash: f.splash })) return true;
+    if (st.page && now - st.page.start < (EFFECT_MS[st.page.kind] ?? 0)) return true;
+    for (const cell of st.cells.values()) if (now - cell.start < changeDuration(cell.kind, cell.order)) return true;
+    if (st.flashAt >= 0 && now - st.flashAt < FLASH_MS) return true;
+    if (f.idleDim > 0) {
+      const after = now - st.activity - f.idleDim * 1000;
+      if (after >= 0 && after < 760) return true;
+    }
+    return false;
+  }
+  function fxPrune(now) {
+    const st = fxState;
+    for (const [key, cell] of st.cells) if (now - cell.start >= changeDuration(cell.kind, cell.order)) st.cells.delete(key);
+    if (st.page && now - st.page.start >= (EFFECT_MS[st.page.kind] ?? 0)) st.page = null;
+  }
+  function fxKick() {
+    if (fxFrame || typeof requestAnimationFrame !== 'function') return;
+    fxFrame = requestAnimationFrame(fxTick);
+  }
+  function fxTick() {
+    fxFrame = 0;
+    const now = performance.now();
+    fxPrune(now);
+    fxNow = now;
+    if (fxBusy(now)) { fxKick(); return; }
+    const f = fx;
+    if (f?.idleDim > 0) {
+      const wait = fxState.activity + f.idleDim * 1000 - now;
+      clearTimeout(fxIdleTimer);
+      if (wait > 0) fxIdleTimer = setTimeout(fxKick, wait + 10);
+    }
+  }
+  onDestroy(() => {
+    if (fxFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(fxFrame);
+    clearTimeout(fxIdleTimer);
+  });
+  // Opened: the power effect's clock starts, and the idle clock with it.
+  $effect(() => {
+    if (!fx) return;
+    untrack(() => {
+      if (fxState.opened >= 0) return;
+      fxState.opened = performance.now();
+      fxState.activity = fxState.opened;
+      fxKick();
+    });
+  });
+  // What changed: the page, or the words cell by cell; either is something new for the backlight.
+  $effect(() => {
+    const rest = restingGrid;
+    const shown = gridLines;
+    const layoutId = activeLayoutId;
+    const overlay = String(display?.__page?.overlayId ?? '');
+    const f = fx;
+    untrack(() => {
+      const st = fxState;
+      const now = performance.now();
+      let fresh = false;
+      if (f && st.prevLayout !== null && layoutId !== st.prevLayout) {
+        if (f.page !== 'off' && st.lastGrid) st.page = { kind: f.page, from: st.lastGrid, start: now };
+        st.cells.clear();
+        if (f.messageFlash && overlay && overlay === layoutId) st.flashAt = now;
+        fresh = true;
+      } else if (f && rest && st.prevRest) {
+        // A line that scrolls moves under its cells all the time: its changes are not played.
+        const skip = new Set();
+        if (scrolling) composedLines.forEach((line, r) => { if (String(line ?? '').length > cols) skip.add(r); });
+        const diff = changedCells(st.prevRest, rest, skip);
+        if (f.change !== 'off' && !editing) {
+          const rowsChanged = new Set();
+          for (const cell of diff) {
+            const key = `${cell.row}:${cell.col}`;
+            if (changePlays(f.change, now - (st.rowAt[cell.row] ?? -Infinity))) st.cells.set(key, { ...cell, kind: f.change, start: now });
+            else st.cells.delete(key);
+            rowsChanged.add(cell.row);
+          }
+          for (const r of rowsChanged) st.rowAt[r] = now;
+        }
+        fresh = diff.length > 0;
+      }
+      if (fresh) st.activity = now;
+      st.prevRest = rest ?? st.prevRest;
+      st.prevLayout = layoutId;
+      st.lastGrid = shown;
+      if (f && (fresh || st.page || st.cells.size)) fxKick();
+    });
+  });
+  // The screen as it is drawn this moment: its grid, the cells a change is playing in, how dim the
+  // backlight is, and a message's flash.
+  let screen = $derived.by(() => {
+    const now = fxNow;
+    const f = fx;
+    const st = fxState;
+    if (!f) return { grid: gridLines, cells: null, dim: 0, flash: 0 };
+    if (f.power !== 'off' && st.opened >= 0) {
+      const power = powerFrame(f.power, gridLines, now - st.opened, { rows, cols, splash: f.splash });
+      if (!power.done) return { grid: power.grid, cells: null, dim: power.dim, flash: 0 };
+    }
+    let grid = gridLines;
+    let cells = null;
+    if (st.page) {
+      const page = pageFrame(st.page.kind, st.page.from, gridLines, now - st.page.start);
+      if (!page.done) grid = page.grid;
+    } else if (st.cells.size) {
+      cells = new Map();
+      grid = gridLines.map((row) => row.slice());
+      for (const [key, cell] of st.cells) {
+        const frame = changeFrame(cell.kind, cell, now - cell.start, { glyphOnly: isGraphic, segment: isSegment });
+        if (frame.done || !grid[cell.row]) continue;
+        grid[cell.row][cell.col] = frame.ch;
+        cells.set(key, frame);
+      }
+    }
+    return { grid, cells, dim: idleDim(f, now - st.activity), flash: st.flashAt >= 0 ? messageFlash(now - st.flashAt) : 0 };
   });
 
   // Panel type: character cells, segment glyphs, or a true free-pixel graphic
@@ -529,7 +675,7 @@
 
     {#if isGraphic}
       <LcdGraphicCanvas
-        lines={gridLines}
+        lines={screen.grid}
         {cols}
         {rows}
         {litCss}
@@ -558,30 +704,26 @@
       />
     {:else}
     <div class="lcd-screen" style={screenMaskStyle}>
-      {#each gridLines as line, r (r)}
+      {#each screen.grid as line, r (r)}
         <div class="lcd-line" style={lineStyle}>
           {#each line as ch, c (c)}
             {@const isCursor = cursorVisible && r === cursorRow && c === cursorCol}
-            {@const isPressed = isPressedCell(r, c)}
-            <span class="lcd-cell" style={cellStyle}>
+            {@const cellFx = screen.cells?.get(`${r}:${c}`) ?? null}
+            {@const isPressed = isPressedCell(r, c) || cellFx?.invert === true}
+            {@const rolling = cellFx?.roll !== undefined}
+            <span class="lcd-cell" class:lcd-rolling={rolling} style={cellStyle} data-lcd-fx={cellFx ? (rolling ? 'roll' : cellFx.ghost !== undefined ? 'ghost' : cellFx.invert ? 'flash' : 'glyph') : undefined}>
               {#if isSegment}
-                {@const glyph = getSegmentGlyph(segmentType, ch)}
-                <svg class="lcd-seg" viewBox="0 0 100 180" preserveAspectRatio="xMidYMid meet" style={segStyle} aria-hidden="true">
-                  {#each Object.entries(glyph.geometry) as [seg, shape] (seg)}
-                    {@const on = glyph.lit.has(seg) && blinkOn}
-                    {#if on || showGhost}
-                      {#if shape.kind === 'poly'}
-                        <polygon points={shape.points} fill={on ? litCss : unlitCss} opacity={on ? 1 : segUnlitOpacity} />
-                      {:else if shape.kind === 'line'}
-                        <line x1={shape.x1} y1={shape.y1} x2={shape.x2} y2={shape.y2} stroke={on ? litCss : unlitCss} stroke-width={shape.width} stroke-linecap="round" opacity={on ? 1 : segUnlitOpacity} />
-                      {:else if shape.kind === 'path'}
-                        <path d={shape.d} fill="none" stroke={on ? litCss : unlitCss} stroke-width={shape.width} stroke-linecap="round" opacity={on ? 1 : segUnlitOpacity} />
-                      {:else if shape.kind === 'dot'}
-                        <circle cx={shape.cx} cy={shape.cy} r={shape.r} fill={on ? litCss : unlitCss} opacity={on ? 1 : segUnlitOpacity} />
-                      {/if}
-                    {/if}
-                  {/each}
-                </svg>
+                <!-- A changed cell rolls its old glyph up and out as the new one rolls in, or fades
+                     the old one over the new (utils/lcdEffects.js). -->
+                {#if rolling}
+                  {@render segGlyph(cellFx.from, `${segStyle} position:absolute; transform:translateY(${(-cellFx.roll * 100).toFixed(1)}%);`)}
+                  {@render segGlyph(ch, `${segStyle} position:absolute; transform:translateY(${((1 - cellFx.roll) * 100).toFixed(1)}%);`)}
+                {:else}
+                  {#if cellFx?.ghost !== undefined}
+                    {@render segGlyph(cellFx.from, `${segStyle} position:absolute; opacity:${(cellFx.ghost * (0.4 + brightness * 0.6)).toFixed(3)};`, false)}
+                  {/if}
+                  {@render segGlyph(ch, segStyle)}
+                {/if}
                 {#if isCursor && effectiveCursorMode === 'block'}
                   <span class="lcd-cursor-block" style={`background:${litCss}; opacity:0.32; mix-blend-mode:screen;`}></span>
                 {/if}
@@ -592,7 +734,14 @@
                 {#if isPressed || (isCursor && effectiveCursorMode === 'block')}
                   <span class="lcd-cursor-block" style={`background:${litCss};`}></span>
                 {/if}
-                {#if blinkOn}
+                {#if blinkOn && cellFx?.ghost !== undefined}
+                  <!-- The old character fading over the new, as a slow LCD's do. -->
+                  <span class="lcd-char" style={`${charStyle} opacity:${(cellFx.ghost * (0.35 + brightness * 0.65)).toFixed(3)};`}>{cellFx.from}</span>
+                {/if}
+                {#if blinkOn && rolling}
+                  <span class="lcd-char" style={`${charStyle} transform:translateY(${(-cellFx.roll * 100).toFixed(1)}%);`}>{cellFx.from}</span>
+                  <span class="lcd-char" style={`${charStyle} transform:translateY(${((1 - cellFx.roll) * 100).toFixed(1)}%);`}>{ch}</span>
+                {:else if blinkOn}
                   {@const userPath = userGlyphs.get(ch)}
                   {#if userPath}
                     <!-- A user-defined glyph: drawn from its own 5x8 bitmap rather than from the
@@ -617,6 +766,15 @@
     </div>
     {/if}
 
+    {#if screen.dim > 0.001}
+      <!-- The backlight down: coming up as the panel opens, a VFD warming, or dimmed for want of
+           anything new. Over the characters (the screen is a layer of its own, z-index 1), as a
+           backlight going down darkens what it lights. -->
+      <div class="lcd-layer" data-lcd-dim={screen.dim.toFixed(3)} style={`z-index:2; background:#000; opacity:${screen.dim.toFixed(3)};`}></div>
+    {/if}
+    {#if screen.flash > 0.001}
+      <div class="lcd-layer" data-lcd-flash={screen.flash.toFixed(3)} style={`z-index:2; background:${backlightCss}; mix-blend-mode:screen; opacity:${(screen.flash * 0.85).toFixed(3)};`}></div>
+    {/if}
     {#if showGrid}
       <div class="lcd-layer" style={gridStyle}></div>
     {/if}
@@ -628,6 +786,27 @@
     {/if}
   </div>
 {/if}
+
+<!-- One segment glyph in its cell, lit where it is lit; `ghosts` the unlit segments behind it. -->
+{#snippet segGlyph(ch, style, ghosts = true)}
+  {@const glyph = getSegmentGlyph(segmentType, ch)}
+  <svg class="lcd-seg" viewBox="0 0 100 180" preserveAspectRatio="xMidYMid meet" {style} aria-hidden="true">
+    {#each Object.entries(glyph.geometry) as [seg, shape] (seg)}
+      {@const on = glyph.lit.has(seg) && blinkOn}
+      {#if on || (showGhost && ghosts)}
+        {#if shape.kind === 'poly'}
+          <polygon points={shape.points} fill={on ? litCss : unlitCss} opacity={on ? 1 : segUnlitOpacity} />
+        {:else if shape.kind === 'line'}
+          <line x1={shape.x1} y1={shape.y1} x2={shape.x2} y2={shape.y2} stroke={on ? litCss : unlitCss} stroke-width={shape.width} stroke-linecap="round" opacity={on ? 1 : segUnlitOpacity} />
+        {:else if shape.kind === 'path'}
+          <path d={shape.d} fill="none" stroke={on ? litCss : unlitCss} stroke-width={shape.width} stroke-linecap="round" opacity={on ? 1 : segUnlitOpacity} />
+        {:else if shape.kind === 'dot'}
+          <circle cx={shape.cx} cy={shape.cy} r={shape.r} fill={on ? litCss : unlitCss} opacity={on ? 1 : segUnlitOpacity} />
+        {/if}
+      {/if}
+    {/each}
+  </svg>
+{/snippet}
 
 <style>
   .lcd-surface {
@@ -732,5 +911,10 @@
 
   .lcd-seg {
     display: block;
+  }
+
+  /* A cell a change is rolling through: the characters ride in it, cut to it. */
+  .lcd-rolling {
+    overflow: hidden;
   }
 </style>

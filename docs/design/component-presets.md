@@ -1171,3 +1171,118 @@ jump), `svgWords.test.js` (the pieces' fill rules, a reel's columns), `keyCaptio
 `readoutColour.test.js` (the four sets). `meterShowcase` adds the plain look's lamps in Chromium, a
 lazy needle lagging the Self-test it draws on a jumping one, and the words' colour and Reel on a
 meter's and a key's letters; each new check fails on the code before it.
+
+## The LCD display (2026-11-28)
+
+The owner's sixth component, after "finish the meters and buttons, then we can move on". Asked first
+whether it is wise to animate an LCD at all: yes, within narrower limits than a knob's, because an LCD
+is where the eye goes to read a value or a name, and motion there competes with reading.
+
+### What it is
+
+- **What it draws.** A grid of character cells, 16 by 2 unless told otherwise, in one of three panel
+  types: character (a monospace face, an optional dot-matrix look, eight glyphs an author draws),
+  segment (7, 9, 14 or 16 segments: a VFD or an LED readout) or graphic (a free-pixel canvas). Under
+  the characters, a backlight wash, faint unlit ghost cells, glass and optional scanlines, with
+  brightness and contrast.
+- **What it shows.** Lines with value tokens (`{value}`, `{pct}`, `{bar}`), or pages built of zones
+  (a control's name, its value, a bar, a note, a menu), chosen by a selector, by overlays that time
+  out, or by soft keys pressed on the screen; and a name field to edit (`utils/lcdZones.js`).
+- **What moves already**, on its own frame clock (`LcdDisplayRenderer.svelte`): a long line scrolls
+  (a loop or back and forth, forever or so many times), the text blinks, a cursor blinks, a pressed
+  soft key inverts for 140 ms, and a graphic panel plays a layer of its own (Wave, Scanner, Rain,
+  Starfield, Spinner, Plasma, or a GIF). Reduced motion holds the incidental ones still.
+- **What the animation engine reaches.** Only the whole box: Pulse, Pop in and the rest play on it as
+  on any control. It has no Text section for a text effect, no value for a value effect, and no parts:
+  nothing reached its cells.
+- **The sets.** Every set colours it and gives it one of six kinds of glass (backlit 22, glow 26,
+  oled 9, reflective 4, scan 3, drafting 1: `models/displayDesigns.js`) in the set's bezel; every set
+  draws the 16 by 2 character type. No set's starter panel has an LCD; GAIA's is the one shipped.
+
+### Decided (2026-11-28, the owner)
+
+- **Both phases, "like hardware".** The owner weighed the cheap way (its own motion as presets and the
+  whole-box presets that already play) against effects in the screen, and chose the screen.
+- **Detached from every control set.** Each showcase LCD wears one of the LCD's own palettes (Green
+  STN, Amber, Blue / White, VFD Cyan, Red LED, OLED White, Black / Grey), written on the display, so
+  no set's colours or glass reach it. The panels' other controls (a knob that drives a reading) are
+  Graphite's, the factory look.
+- **The rules every effect keeps.** It stays inside the cell grid: no letter leaves its cell. It uses
+  the screen's own lit colour (the display notes rule out per-cell colour on purpose:
+  `display-component-futures.md`, "Deliberately not proposed"). It plays once, when something happens,
+  and it settles quickly; nothing loops over words being read but what the LCD already had (a scroll,
+  a blink). Under reduced motion it jumps to its end.
+
+### The catalogue
+
+**Phase 1: what it can do already, as presets.** Settings, as the Meter's Ballistics are.
+
+| Group | Presets |
+|---|---|
+| Motion | Marquee (a long line scrolls), Ping-pong (back and forth), Ticker once (twice across, then still), Blink, Cursor (a block cursor blinks) |
+| Screens | Wave, Scanner, Rain, Starfield, Spinner, Plasma: a graphic panel's own layer; the preset turns the graphic panel on, as Lamp flash turns on the meter's lamp |
+
+**Phase 2: in the screen.** New engine work, set as the display's own **Screen effects**.
+
+| Group | When | Presets |
+|---|---|---|
+| Power | the panel opens | Power on (the backlight fades up, then the cells fill from the top), Self-test (a row of solid blocks a moment, as an HD44780 shows before it is set up), Warm up (dim to full over a second, as a VFD), Boot splash (a line of its own typed in and held, then the screen) |
+| Change | its words change | Roll digits (only the characters that changed roll in their cells), Flash field (what changed inverts a moment), Type over (what changed is typed again, left to right), Ghosting (the old characters fade, as a slow LCD's), Decode (what changed flickers through other glyphs and settles) |
+| Pages | its page changes | Wipe (column by column), Slide (in from the side, a column a step), Blank (a moment's blank between, as a clear), Dissolve (the cells in a scattered order) |
+| Backlight | idle, or a message | Dim when idle (to 30% after ten seconds with nothing new; anything new wakes it), Flash on message (twice, as an overlay page comes up) |
+
+A value turned without stopping rolls only the cells that change; Type over and Decode wait for it to
+settle. A screen whose glass has no backlight (oled, reflective, drafting) refuses the Backlight
+presets with the reason, as a meter's parts refuse what its set does not draw.
+
+**Panels**, each LCD on a palette of its own: Motion and Screens; Power and Backlight; Change, with
+knobs that drive what it reads; Pages, with soft keys on the screen.
+
+### As built (2026-11-28)
+
+- **The engine** (`utils/lcdEffects.js`, pure; `LcdDisplayRenderer.svelte` keeps the clock). Every
+  way of setting a display up is one grid of characters by the time it is drawn, so the effects act
+  there: lines and tokens, zones and pages, a menu, a name being edited, on a character, a segment
+  and a graphic panel alike. A frame is characters, a dim and a flash; nothing else.
+  - **Power** plays once, from the moment the panel opens in Preview or the plug-in. **Change**
+    compares the screen at rest with the last one drawn and plays in the cells that differ, along
+    each row's changed run; a row that scrolls is left out, and nothing plays while a name is being
+    edited. A change within 180 ms of the last on its row (`QUIET_MS`) is a value being turned: a
+    roll, a flash and a ghost play on it, a retype and a decode wait for it to settle. **Page**
+    plays from the page last drawn to the new one, as a selector, an overlay or a soft key changes
+    it. The **backlight** dims after the set seconds with nothing new (a change of its words or of
+    its page wakes it) and flashes twice as an overlay comes up.
+  - A graphic panel draws its cells into a bitmap, and a segment cell is segments, so each keeps to
+    what a character alone can say: a roll changes at its middle, a flash blanks, a ghost is gone.
+  - Only in Preview and the player (`live`), never on the editor's canvas, and not at all under
+    reduced motion.
+- **The settings** are the Screen tool's new **Screen effects** section (`DisplayEditor.svelte`):
+  Power (and the splash's words), Change, Page, Dim After, Dim To, Message Flash. Scripts do not set
+  them (`componentCoverage.test.js` says so for each): they are how the display looks, as its
+  glass is; a script writes the screen and turns the page, and the effects play on that.
+- **The presets** (`utils/lcdPresets.js`): 26, all settings, in the library under **LCD**, after the
+  Meter. Three refusals (`lcdScreenRefuses`): a backlight preset on glass with none, a page effect on
+  a display with no pages, a message flash on one with no overlay.
+- **The panels** (`CE/panels/Components/LCD/`): five, not four. Motion and Screens became a panel
+  each, as a graphic panel's layer and a scrolling line want different screens. Each LCD wears one
+  of its own palettes, written on it; the panels are Graphite, which designs no display, so no set
+  reaches them.
+- **Found on the way.**
+  - The dim and the flash were first drawn under the characters: the screen is a layer of its own
+    (z-index 1), and a layer without one painted beneath it. The check measured the dim and the
+    picture showed the words as bright as ever. Both now sit over the screen (z-index 2), as a
+    backlight going down darkens what it lights; `lcdEffects.test.js` holds it.
+  - A script cannot press SAVE. `set()` gives a momentary button a value, and a key is read by its
+    being pressed, so the overlay never came. The panel's script turns Level now and then (to wake
+    the idle screen); SAVE is pressed by hand, and the browser check clicks it.
+  - At 1600 px the editor's side panel covered SAVE and the click landed on the tree: the check
+    runs at 2200, and so does the WebKitGTK one.
+- **Verified.** `lcdEffects.test.js` (the frames, the change rules, the renderer's wiring) and
+  `lcdPresets.test.js` (the catalogue, the refusals, the panels, every caption at 4.5:1 and every
+  screen's words on its glass); `browser-checks/lcdShowcase.mjs` in Chromium, 16 checks; and
+  `webkitgtk/lcdScreen.js` in WebKitGTK, 9 checks, with pictures: the dark over the characters, the
+  flash a screen blend of the backlight's colour, rolling characters clipped by their cells, a page
+  caught mid-slide. And in an exported plug-in: Power & Backlight built into the player's
+  standalone on Linux, run under Xvfb. As it opened, Power on was dark and Self-test showed its
+  row of blocks, then both settled; the idle screen dimmed after ten seconds; a click on SAVE brought
+  SAVED up with two pulses of the backlight.

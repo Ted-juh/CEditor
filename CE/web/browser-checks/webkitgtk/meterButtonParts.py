@@ -20,12 +20,20 @@
 #
 # python3.12 because that is the version Ubuntu's python3-gi is built for. Exit code 0 when every
 # check passed; the pictures are left in the directory given, to be looked at.
+#
+# A third argument names another scenario in this folder: lcdScreen.js holds the LCD's Screen
+# effects. It needs a wider screen, as the editor's side panels would cover the panel's right side:
+#
+#   Xvfb :97 -screen 0 2400x1300x24 &
+#   DISPLAY=:97 ... python3.12 CE/web/browser-checks/webkitgtk/meterButtonParts.py http://127.0.0.1:5180/ /tmp/webkit-shots lcdScreen.js
 import json, os, subprocess, sys
 import gi
 gi.require_version('Gtk', '3.0'); gi.require_version('WebKit2', '4.1')
 from gi.repository import GLib, Gtk, WebKit2
 
 URL, OUT = sys.argv[1], sys.argv[2]
+SCENARIO_FILE = sys.argv[3] if len(sys.argv) > 3 else 'meterButtonParts.js'
+WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE == 'lcdScreen.js' else (1700, 1100)
 os.makedirs(OUT, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 PANELS_DIR = os.path.join(HERE, '../../../panels/Components')
@@ -34,12 +42,15 @@ PANELS = {key: open(os.path.join(PANELS_DIR, path), encoding='utf-8').read() for
     'words': 'Meter/Meter Words.cepanel',
     'level': 'Meter/Meter Level.cepanel',
     'thrown': 'Button/Button Thrown.cepanel',
+    'lcd-power': 'LCD/LCD Power & Backlight.cepanel',
+    'lcd-change': 'LCD/LCD Change.cepanel',
+    'lcd-pages': 'LCD/LCD Pages.cepanel',
 }.items()}
-SCENARIO = open(os.path.join(HERE, 'meterButtonParts.js'), encoding='utf-8').read()
+SCENARIO = open(os.path.join(HERE, SCENARIO_FILE), encoding='utf-8').read()
 DISPLAY = os.environ.get('DISPLAY', ':97')
 
 window = Gtk.Window()
-window.set_default_size(1700, 1100)
+window.set_default_size(WIDTH, HEIGHT)
 window.move(0, 0)
 manager = WebKit2.UserContentManager()
 # The app's modules for the scenario, through a loader made before anything runs (behaviourKit.mjs
@@ -65,7 +76,7 @@ def on_title(*_):
     if title.startswith('CMD:'):
         cmd = json.loads(title[4:])
         if 'shot' in cmd:
-            subprocess.run(['import', '-window', 'root', '-crop', '1700x1100+0+0', '+repage',
+            subprocess.run(['import', '-window', 'root', '-crop', f'{WIDTH}x{HEIGHT}+0+0', '+repage',
                             os.path.join(OUT, cmd['shot'] + '.png')], env={**os.environ, 'DISPLAY': DISPLAY})
         if 'click' in cmd:
             x, y = cmd['click']

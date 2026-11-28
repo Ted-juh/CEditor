@@ -1854,7 +1854,9 @@
         cd.__live = live;
         // Active layout: design layout as the resting default, overridden by a
         // live selector value or an overlay (shared resolver).
-        cd.__page = { activeLayoutId: resolveLcdActiveLayoutId(control) };
+        // And the overlay up, if one is: its coming up is a message (a flash of the backlight,
+        // utils/lcdEffects.js).
+        cd.__page = { activeLayoutId: resolveLcdActiveLayoutId(control), overlayId: resolveActiveOverlayLayout(display) || '' };
         // Live edit marker: text edits carry the caret; a choice edit highlights
         // the armed zone (the renderer parks the block on its first cell).
         const controlId = getControlId(control);

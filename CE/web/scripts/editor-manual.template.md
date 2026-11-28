@@ -731,6 +731,16 @@ one — and a **Pixel Display** is a dot-matrix screen. Edit them in the dock's 
 holds no values of its own: each line or element shows the value of another control, as text, a
 number, a bar, a needle or a small graph.
 
+An LCD's **Screen effects**, in the Screen tool, play in the screen itself, as a display on a synth
+does, and only in its cells, in its own colour: **Power**, as the panel opens (the backlight fading
+up and the rows coming on, a row of solid blocks as a self-test, a VFD warming, or a splash of its
+own typed in and held, a `|` between its rows); **Change**, as its words change, in only the cells
+that changed (they roll, flash, are typed again, leave a fading ghost, or flicker through other
+glyphs, and a value turned without stopping only rolls); **Page**, as its page changes (a wipe, a
+slide, a blank or a dissolve); and the backlight, which dims after so many seconds with nothing new
+and flashes as a message, an overlay page, comes up. They play in Preview and the exported plug-in,
+never on the canvas while you edit, and not at all when the computer asks for reduced motion.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1393,6 +1403,12 @@ up); **Level**, as the level clips or crosses a line (a flash, a shudder, a red 
 not animations, so they are set rather than linked; **Segments**, on every lamp of a row, one
 after another; and **Words**, on the words it draws itself (Type on, Shimmer, Shatter, Roll call, and
 Numbers in turn, which turns its scale's numbers on). A meter has no states, so what a hand plays there, a click or a double-click plays.
+**LCD** has its own **Motion** (Marquee, Ping-pong and Ticker once scroll a long line; Blink;
+Cursor) and **Screens**, a graphic panel's own layer (Wave, Scanner, Rain, Starfield, Spinner,
+Plasma), which turn the graphic panel on; then its Screen effects, above: **Power**, **Change**,
+**Pages** and **Backlight**. All of them are settings, as Ballistics are. A page effect is refused on
+a display with no pages, a message flash on one with no overlay page, and the backlight's presets on
+a display whose glass has none, each with the reason.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1401,7 +1417,7 @@ on a button whose set draws no lamp, each with the reason. **Glide**,
 **Snap** and **Spring** take the place of the knob's own glide rather than adding a second one.
 **Name ↔ value** and **Decode** go on the control's name Label, not on the control. The
 **Components** showcase (below) shows every one of them on a knob, a fader, a button, a choice
-group or a meter. They come with
+group, a meter or an LCD. They come with
 CEditor, so a panel that uses one never asks you to add it to your library.
 
 The **States** tab has a **Motion** section for the state you are editing: **Entering** (mouse over,
@@ -1597,7 +1613,12 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   and **Meter Together**, rows of lamps that power on in turn, move like an analyser, chase a peak
   and bounce on the beat; then **Meter Parts**, **Meter Level**, **Meter Ballistics** (five needles
   on one signal, each moving its own way), **Meter Segments** and **Meter Words**, each meter on a test
-  signal of its own so it moves in Preview with nothing plugged in.
+  signal of its own so it moves in Preview with nothing plugged in. **LCD** is the sixth, kept apart
+  from every control set: each screen wears one of the LCD's own palettes (green STN, amber,
+  blue and white, a cyan VFD, a red LED, a white OLED). **LCD Motion** and **LCD Screens**; **LCD
+  Power & Backlight**, the screens powering on as Preview starts, one that dims when nothing new
+  comes and one that flashes when you press SAVE; **LCD Change**, each screen reading the knob under
+  it; and **LCD Pages**, three pages each, a soft key on the screen for the next.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1612,7 +1633,9 @@ Most of them play by themselves. A few wait for you:
 - Most of the **Components** knobs, faders, buttons and choice groups wait for your hand: hover,
   press, turn or move, let go, flick, a turn of the wheel, a double-click or a long press, or a
   choice, as each caption says. Nothing is plugged into **Meter Readout**, so a small script moves
-  its meters; trust its scripts for the readings to change.
+  its meters; trust its scripts for the readings to change. **LCD Change** and **LCD Pages** do the
+  same, turning their knobs and pages; **LCD Power & Backlight** powers on once, as Preview starts,
+  so stop and start Preview to see it again.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

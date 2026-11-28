@@ -1,0 +1,462 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "4d7f9b5f-c0b5-4e1a-9f3d-4d7f9b5f4d7f",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "LCD Change",
+  "scriptId": "component_lcd-change",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 598,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF17191C",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "RollDigitsKnob.value",
+      "label": "RollDigitsKnob",
+      "controlName": "RollDigitsKnob",
+      "path": "RollDigitsKnob.value",
+      "min": 60,
+      "max": 180,
+      "defaultValue": 120,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "FlashFieldKnob.value",
+      "label": "FlashFieldKnob",
+      "controlName": "FlashFieldKnob",
+      "path": "FlashFieldKnob.value",
+      "min": 0,
+      "max": 127,
+      "defaultValue": 64,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "TypeOverKnob.value",
+      "label": "TypeOverKnob",
+      "controlName": "TypeOverKnob",
+      "path": "TypeOverKnob.value",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 7,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GhostingKnob.value",
+      "label": "GhostingKnob",
+      "controlName": "GhostingKnob",
+      "path": "GhostingKnob.value",
+      "min": 0,
+      "max": 100,
+      "defaultValue": 35,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "DecodeKnob.value",
+      "label": "DecodeKnob",
+      "controlName": "DecodeKnob",
+      "path": "DecodeKnob.value",
+      "min": 1000,
+      "max": 9999,
+      "defaultValue": 4821,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [
+    {
+      "id": "component_lcd-change_1",
+      "name": "Signal",
+      "language": "javascript",
+      "source": "// Turns each knob to a new value now and then, one after another, as a hand would: each LCD\n// reads its knob, so its words change and its preset plays in the cells that changed.\nconst knobs = [[\"RollDigitsKnob\",60,180],[\"FlashFieldKnob\",0,127],[\"TypeOverKnob\",1,64],[\"GhostingKnob\",0,100],[\"DecodeKnob\",1000,9999]];\nlet turn = 0;\nfunction next() {\n  const [name, min, max] = knobs[turn % knobs.length];\n  set(name, Math.round(min + Math.random() * (max - min)));\n  turn += 1;\n  after(700, next);\n}\nafter(1500, next);\n"
+    }
+  ],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1740208479000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LCD · Change","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1740208479001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"in only the cells that changed, as its words change. Each LCD reads the knob under it: turn one, or watch a script turn them.","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollDigits","id":"ctrl_1740208479002","description":"Roll digits: only the characters that changed roll in their cells.","controlType":"LcdDisplay"},
+        "Transform": {"x":60,"y":96,"height":92},
+        "Display": {"lines":["TEMPO","{value} BPM"],"litColour":"FF2BE86A","unlitColour":"242BE86A","screenColour":"FF06371C","backlightColour":"FF0E5A2E","changeEffect":"roll","valueSourceId":"ctrl_1740208479003"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollDigitsKnob","id":"ctrl_1740208479003","controlType":"Knob"},
+        "Transform": {"x":168,"y":194,"width":44,"height":44},
+        "Behavior": {"defaultValue":120,"min":60,"max":180,"step":1,"defaultCurrentValue":120}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollDigitsCaption","id":"ctrl_1740208479004","controlType":"Label"},
+        "Transform": {"x":40,"y":250,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Roll digits","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollDigitsHow","id":"ctrl_1740208479005","controlType":"Label"},
+        "Transform": {"x":40,"y":272,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS WORDS CHANGE","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollDigitsWhat","id":"ctrl_1740208479006","controlType":"Label"},
+        "Transform": {"x":44,"y":290,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"only the characters that changed roll in their cells","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlashField","id":"ctrl_1740208479007","description":"Flash field: what changed lights inverse a moment.","controlType":"LcdDisplay"},
+        "Transform": {"x":380,"y":96,"height":92},
+        "Display": {"palette":"amber","lines":["CUTOFF","{value}"],"litColour":"FFFFB000","unlitColour":"26FFB000","screenColour":"FF241400","backlightColour":"FF4A2A00","changeEffect":"flash","valueSourceId":"ctrl_1740208479008"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlashFieldKnob","id":"ctrl_1740208479008","controlType":"Knob"},
+        "Transform": {"x":488,"y":194,"width":44,"height":44},
+        "Behavior": {"defaultValue":64,"max":127,"step":1,"defaultCurrentValue":64}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlashFieldCaption","id":"ctrl_1740208479009","controlType":"Label"},
+        "Transform": {"x":360,"y":250,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Flash field","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlashFieldHow","id":"ctrl_1740208479010","controlType":"Label"},
+        "Transform": {"x":360,"y":272,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS WORDS CHANGE","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlashFieldWhat","id":"ctrl_1740208479011","controlType":"Label"},
+        "Transform": {"x":364,"y":290,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what changed lights inverse a moment","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypeOver","id":"ctrl_1740208479012","description":"Type over: what changed is typed again, left to right.","controlType":"LcdDisplay"},
+        "Transform": {"x":700,"y":96,"height":92},
+        "Display": {"palette":"blueWhite","lines":["PROGRAM","P-{value}"],"litColour":"FFEAF6FF","unlitColour":"2AEAF6FF","screenColour":"FF0A2A5A","backlightColour":"FF17408A","changeEffect":"type","valueSourceId":"ctrl_1740208479013"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypeOverKnob","id":"ctrl_1740208479013","controlType":"Knob"},
+        "Transform": {"x":808,"y":194,"width":44,"height":44},
+        "Behavior": {"defaultValue":7,"min":1,"max":64,"step":1,"defaultCurrentValue":7}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypeOverCaption","id":"ctrl_1740208479014","controlType":"Label"},
+        "Transform": {"x":680,"y":250,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Type over","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypeOverHow","id":"ctrl_1740208479015","controlType":"Label"},
+        "Transform": {"x":680,"y":272,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS WORDS CHANGE","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypeOverWhat","id":"ctrl_1740208479016","controlType":"Label"},
+        "Transform": {"x":684,"y":290,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what changed is typed again, left to right","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Ghosting","id":"ctrl_1740208479017","description":"Ghosting: the old characters fade away, as a slow LCD's do.","controlType":"LcdDisplay"},
+        "Transform": {"x":60,"y":342,"height":92},
+        "Display": {"palette":"blackGrey","lines":["RESONANCE","{value} %"],"litColour":"FF101010","unlitColour":"22101010","screenColour":"FFB9C4A8","backlightColour":"FFC9D4B8","changeEffect":"ghost","valueSourceId":"ctrl_1740208479018"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostingKnob","id":"ctrl_1740208479018","controlType":"Knob"},
+        "Transform": {"x":168,"y":440,"width":44,"height":44},
+        "Behavior": {"defaultValue":35,"max":100,"step":1,"defaultCurrentValue":35}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostingCaption","id":"ctrl_1740208479019","controlType":"Label"},
+        "Transform": {"x":40,"y":496,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Ghosting","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostingHow","id":"ctrl_1740208479020","controlType":"Label"},
+        "Transform": {"x":40,"y":518,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS WORDS CHANGE","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostingWhat","id":"ctrl_1740208479021","controlType":"Label"},
+        "Transform": {"x":44,"y":536,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the old characters fade away, as a slow LCD's do","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Decode","id":"ctrl_1740208479022","description":"Decode: what changed flickers through other glyphs and settles.","controlType":"LcdDisplay"},
+        "Transform": {"x":380,"y":342,"height":92},
+        "Display": {"palette":"vfdCyan","lines":["SEED","{value}"],"litColour":"FF3FF0E0","unlitColour":"223FF0E0","screenColour":"FF001014","backlightColour":"FF00343E","changeEffect":"decode","valueSourceId":"ctrl_1740208479023"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeKnob","id":"ctrl_1740208479023","controlType":"Knob"},
+        "Transform": {"x":488,"y":440,"width":44,"height":44},
+        "Behavior": {"defaultValue":4821,"min":1000,"max":9999,"step":1,"defaultCurrentValue":4821}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeCaption","id":"ctrl_1740208479024","controlType":"Label"},
+        "Transform": {"x":360,"y":496,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Decode","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeHow","id":"ctrl_1740208479025","controlType":"Label"},
+        "Transform": {"x":360,"y":518,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS WORDS CHANGE","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeWhat","id":"ctrl_1740208479026","controlType":"Label"},
+        "Transform": {"x":364,"y":536,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what changed flickers through other glyphs and settles","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

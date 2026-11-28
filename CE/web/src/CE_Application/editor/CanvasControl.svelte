@@ -3756,7 +3756,7 @@
       {#if renderControl?._children?.Display?.parameterEditor}
       <ParameterStatusEditor model={previewParameterEditor ?? parameterStatusDesignModel(allControls)} control={renderControl} {allControls} width={displayW} height={displayH} />
       {:else}
-      <LcdDisplayRenderer control={renderControl} allControls={allControls} width={displayW} height={displayH} />
+      <LcdDisplayRenderer control={renderControl} allControls={allControls} width={displayW} height={displayH} live={previewSessionOverride != null} />
       {/if}
     {:else if ownRenderer === 'Meter' && !hasAnatomy}
       <MeterRenderer control={renderControl} width={displayW} height={displayH} {drawnValue}

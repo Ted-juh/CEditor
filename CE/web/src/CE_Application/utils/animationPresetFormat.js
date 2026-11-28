@@ -48,6 +48,30 @@ const METER_FIELD_RANGES = Object.freeze({
   'Meter.peakDecayPerSec': [0, 10],
 });
 
+// What a preset may set on an LCD (the Components showcase's LCD): its own motion, its graphic
+// panel's layer, and its Screen effects (utils/lcdEffects.js). Words, ranges and switches only.
+const LCD_FIELD_WORDS = Object.freeze({
+  'Display.scroll': ['off', 'left', 'right'],
+  'Display.scrollMode': ['loop', 'bounce'],
+  'Display.cursor': ['off', 'block', 'underline'],
+  'Display.panelType': ['character', 'segment', 'graphic'],
+  'Display.animMode': ['off', 'preset'],
+  'Display.animPreset': ['wave', 'scanner', 'rain', 'starfield', 'spinner', 'plasma'],
+  'Display.powerOn': ['off', 'fade', 'selftest', 'warmup', 'splash'],
+  'Display.changeEffect': ['off', 'roll', 'flash', 'type', 'ghost', 'decode'],
+  'Display.pageEffect': ['off', 'wipe', 'slide', 'blank', 'dissolve'],
+});
+const LCD_FIELD_RANGES = Object.freeze({
+  'Display.scrollSpeed': [0, 60],
+  'Display.scrollRepeat': [0, 99],
+  'Display.scrollGap': [0, 16],
+  'Display.blinkRate': [60, 5000],
+  'Display.animSpeed': [0.1, 5],
+  'Display.idleDim': [0, 600],
+  'Display.idleLevel': [0, 100],
+});
+const LCD_FIELD_SWITCHES = Object.freeze(['Display.blink', 'Display.cursorBlink', 'Display.messageFlash']);
+
 const text = (value, max) => String(value ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
 /**
@@ -107,6 +131,10 @@ export function cleanPreset(raw) {
     // A meter's needle: its ballistics (utils/meterMotion.js), and the peak it holds.
     else if (METER_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(METER_FIELD_RANGES[path][1], Math.max(METER_FIELD_RANGES[path][0], Number(value)));
     else if (path === 'Meter.peakHold' && typeof value === 'boolean') fields[path] = value;
+    // An LCD's motion, its graphic layer and its Screen effects.
+    else if (LCD_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (LCD_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(LCD_FIELD_RANGES[path][1], Math.max(LCD_FIELD_RANGES[path][0], Number(value)));
+    else if (LCD_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

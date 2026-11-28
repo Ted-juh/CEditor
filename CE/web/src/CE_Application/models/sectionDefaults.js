@@ -675,6 +675,15 @@ export const SECTION_DEFAULTS = {
     cursorRow: 0,
     cursorCol: 0,
     cursorBlink: true,
+    // Screen effects (utils/lcdEffects.js; the Components showcase's LCD, phase 2): what plays in the
+    // screen itself, a cell at a time, in Preview and an exported plug-in. All off: as it always was.
+    powerOn: 'off',                // off | fade | selftest | warmup | splash: as the panel opens
+    splashText: '',                // a boot splash's words, '|' between rows ('' = READY)
+    changeEffect: 'off',           // off | roll | flash | type | ghost | decode: as its words change
+    pageEffect: 'off',             // off | wipe | slide | blank | dissolve: as its page changes
+    idleDim: 0,                    // seconds with nothing new before the backlight dims (0 = never)
+    idleLevel: 30,                 // how bright it dims to, percent
+    messageFlash: false,           // the backlight flashes twice as an overlay page comes up
     // Value-driven display: lines can contain {value}, {pct}, {bar} / {bar:N}
     // tokens that expand from this value. It's the binding target for device
     // parameters / routed component values.

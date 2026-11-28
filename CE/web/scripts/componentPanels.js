@@ -13,6 +13,8 @@ import { SLIDER_PRESETS, SLIDER_PRESET_GROUPS } from '../src/CE_Application/util
 import { BUTTON_PRESETS, BUTTON_PRESET_GROUPS } from '../src/CE_Application/utils/buttonPresets.js';
 import { CHOICE_PRESETS, CHOICE_PRESET_GROUPS } from '../src/CE_Application/utils/choicePresets.js';
 import { METER_PRESETS, METER_PRESET_GROUPS } from '../src/CE_Application/utils/meterPresets.js';
+import { LCD_PRESETS } from '../src/CE_Application/utils/lcdPresets.js';
+import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
 import { setNestedValue } from '../src/CE_Application/stores/controlTreeUtils.js';
 import { getControlSet } from '../src/CE_Application/models/controlSets.js';
@@ -856,3 +858,212 @@ export const METER_PANELS = [
   ...METER_PRESET_GROUPS.filter((group) => !METER_PHASE_ONE.includes(group.id)).map((group) => [`meter-${group.id}`, () => meterGroupPanel(group)]),
 ];
 
+
+// --- The LCD display ------------------------------------------------------------------------------
+//
+// Each LCD on a palette of its own (LcdDisplayRenderer's LCD_PALETTES), written on the display, so no
+// control set reaches it: the owner kept the LCD apart from the sets. The panels are Graphite's, the
+// factory look, which gives a display no glass of its own; the knobs that drive what an LCD reads are
+// Graphite's too. Every LCD preset is settings (utils/lcdPresets.js), so the panels carry none.
+
+const LCD_LOOK = { set: 'graphite', bg: 'FF17191C', ink: 'FFEDEFF2', how: 'FF8FD3FF', what: 'FFA9B2BB' };
+const LCD_TILE_W = 320;
+const LCD_SIZE = [260, 92];
+
+/** An LCD on one of its own palettes: its four colours written on it, the set's left out. */
+function onPalette(lcd, id) {
+  const palette = LCD_PALETTES[id];
+  Object.assign(lcd._children.Display, { palette: id, litColour: palette.lit, unlitColour: palette.unlit, screenColour: palette.screen, backlightColour: palette.backlight });
+}
+
+/** A knob that drives what an LCD reads: whole numbers from `min` to `max`, starting at `value`. */
+function drivingKnob(f, name, x, y, size, { min, max, value }) {
+  const knob = f.add('Knob', name, x, y, size, size);
+  Object.assign(knob._children.Behavior, { min, max, step: 1, defaultValue: value, defaultCurrentValue: value });
+  return knob;
+}
+
+/** Captions under a tile, as the other components' panels have them. */
+function lcdCaptions(f, name, entry, x, top, look = LCD_LOOK) {
+  f.label(`${name}Caption`, entry.name, x + 10, top, LCD_TILE_W - 20, 22, { size: 16, colour: look.ink });
+  f.label(`${name}How`, entry.how.toUpperCase(), x + 10, top + 22, LCD_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+  f.label(`${name}What`, entry.what, x + 14, top + 40, LCD_TILE_W - 28, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+}
+
+/** A panel of LCD tiles: a title, a note, and per tile an LCD that wears one preset, set up by `tile`. */
+function lcdPanel(slug, label, note, entries, tile, { extra = 0 } = {}) {
+  const [w, h] = LCD_SIZE;
+  const columns = 3;
+  const tileH = h + extra + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = columns * LCD_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`lcd-${slug}`, `LCD ${label}`, { set: LCD_LOOK.set, bg: LCD_LOOK.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `LCD · ${label}`, 30, 22, 620, 34, { size: 24, colour: LCD_LOOK.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: LCD_LOOK.what, weight: 400, align: 'left' });
+  entries.forEach((entry, i) => {
+    const x = 30 + (i % columns) * LCD_TILE_W;
+    const y = TOP + Math.floor(i / columns) * tileH;
+    const name = pascal(entry.slug);
+    const lcd = f.add('LcdDisplay', name, x + (LCD_TILE_W - w) / 2, y, w, h);
+    lcd._children.Core.description = `${entry.name}: ${entry.what}.`;
+    tile(f, lcd, entry, { x, y, name });
+    wear(lcd, entry, new Map(), LCD_LOOK.set);
+    lcdCaptions(f, name, entry, x, y + h + extra + 12);
+  });
+  return f;
+}
+
+const lcdEntries = (group) => LCD_PRESETS.filter((entry) => entry.group === group);
+
+// Motion: lines too long to fit, for the scrolls; a warning, for the blink; a name to edit, for the cursor.
+const LCD_MOTION_SCREENS = {
+  marquee: { palette: 'greenStn', lines: ['NOW PLAYING: MIDNIGHT DRIVE', 'BANK A   P07'] },
+  'ping-pong': { palette: 'amber', lines: ['FILTER ENVELOPE AMOUNT', 'ENV 2    +32'] },
+  'ticker-once': { palette: 'blueWhite', lines: ['WELCOME TO THE CE-1 POLYSYNTH', 'READY'] },
+  blink: { palette: 'redLed', lines: ['** CLIPPING **', 'INPUT 1  -0.1 DB'] },
+  cursor: { palette: 'vfdCyan', lines: ['NAME: INIT VOICE', 'TURN TO EDIT'], cursorRow: 0, cursorCol: 6 },
+};
+function lcdMotion() {
+  const f = lcdPanel('motion', 'Motion', 'its own motion, each LCD wearing one built-in preset on a palette of its own: Preview (F5) plays it.', lcdEntries('motion'), (_, lcd, entry) => {
+    const screen = LCD_MOTION_SCREENS[entry.slug];
+    onPalette(lcd, screen.palette);
+    Object.assign(lcd._children.Display, { lines: screen.lines, ...(screen.cursorRow !== undefined ? { cursorRow: screen.cursorRow, cursorCol: screen.cursorCol } : {}) });
+  });
+  return f.scenes([]);
+}
+
+// Screens: a graphic panel each, nothing written on it, so the layer plays alone.
+const LCD_SCREEN_PALETTES = { wave: 'greenStn', scanner: 'redLed', rain: 'vfdCyan', starfield: 'blueWhite', spinner: 'amber', plasma: 'oledWhite' };
+function lcdScreens() {
+  const f = lcdPanel('screens', 'Screens', 'a graphic panel\'s own layer, which the preset turns on. Each LCD wears one built-in preset: Preview (F5) plays it.', lcdEntries('screens'), (_, lcd, entry) => {
+    onPalette(lcd, LCD_SCREEN_PALETTES[entry.slug]);
+    lcd._children.Display.lines = ['', ''];
+  });
+  return f.scenes([]);
+}
+
+// Power, as the panel opens; the Backlight, dimmed by an idle screen and flashed by a message.
+const LCD_POWER_SCREENS = {
+  'power-on': { palette: 'greenStn', lines: ['CE-1 POLYSYNTH', 'P01 INIT VOICE'] },
+  'self-test': { palette: 'blueWhite', lines: ['SYSTEM OK', 'MEMORY 512K'] },
+  'warm-up': { palette: 'vfdCyan', lines: ['WARMING UP', 'VFD READY'], segment: true },
+  'boot-splash': { palette: 'amber', lines: ['P01 INIT VOICE', 'BANK A'], splash: 'CE-1|VERSION 2.0' },
+  'dim-when-idle': { palette: 'greenStn', lines: ['LEVEL {value}', '{bar:16}'] },
+  'flash-on-message': { palette: 'amber' },
+};
+function lcdPowerBacklight() {
+  const entries = [...lcdEntries('power'), ...lcdEntries('backlight')];
+  const knobSize = 44;
+  const f = lcdPanel('power', 'Power & Backlight', 'in the screen as the panel opens (reopen Preview to see it again), and the backlight: press SAVE for a message.', entries, (f, lcd, entry, { x, y }) => {
+    const screen = LCD_POWER_SCREENS[entry.slug];
+    onPalette(lcd, screen.palette);
+    const d = lcd._children.Display;
+    if (screen.lines) d.lines = screen.lines;
+    if (screen.segment) Object.assign(d, { panelType: 'segment', segmentType: '16' });
+    if (screen.splash) d.splashText = screen.splash;
+    const below = y + LCD_SIZE[1] + 6;
+    if (entry.slug === 'dim-when-idle') {
+      // Turn it, and the screen has something new: it wakes.
+      const knob = drivingKnob(f, 'Level', x + (LCD_TILE_W - knobSize) / 2, below, knobSize, { min: 0, max: 100, value: 64 });
+      d.valueSourceId = knob._children.Core.id;
+    }
+    if (entry.slug === 'flash-on-message') {
+      // A SAVE key: pressed, the SAVED page comes up for a second and a half, an overlay.
+      const save = f.add('MomentaryButton', 'Save', x + (LCD_TILE_W - 72) / 2, below + 4, 72, 36);
+      save._children.Text.content = 'SAVE';
+      Object.assign(d, {
+        layouts: [
+          { id: 'main', name: 'Main', lines: ['P01 INIT VOICE', 'PRESS SAVE'], zones: [] },
+          { id: 'saved', name: 'Saved', lines: ['   ** SAVED **', '   P01 STORED'], zones: [] },
+        ],
+        pages: { defaultLayoutId: 'main', selectorSourceId: '', selectorMap: [], overlays: [{ id: 'saved', layoutId: 'saved', sourceId: save._children.Core.id, duration: 1500, dismiss: 'timer' }] },
+      });
+    }
+  }, { extra: 50 });
+  f.script('Signal', `// Turns Level now and then, so the screen that dims for want of anything new has something new
+// and wakes. SAVE is pressed by hand: a key is read by its being pressed, not by a value.
+function nudge() {
+  set('Level', Math.round(20 + Math.random() * 70));
+  after(16000, nudge);
+}
+after(16000, nudge);
+`);
+  return f.scenes([]);
+}
+
+// Change: each LCD reads a knob beside it; a script turns them now and then, as a hand would.
+const LCD_CHANGE_SCREENS = {
+  'roll-digits': { palette: 'greenStn', lines: ['TEMPO', '{value} BPM'], range: { min: 60, max: 180, value: 120 } },
+  'flash-field': { palette: 'amber', lines: ['CUTOFF', '{value}'], range: { min: 0, max: 127, value: 64 } },
+  'type-over': { palette: 'blueWhite', lines: ['PROGRAM', 'P-{value}'], range: { min: 1, max: 64, value: 7 } },
+  ghosting: { palette: 'blackGrey', lines: ['RESONANCE', '{value} %'], range: { min: 0, max: 100, value: 35 } },
+  decode: { palette: 'vfdCyan', lines: ['SEED', '{value}'], range: { min: 1000, max: 9999, value: 4821 } },
+};
+function lcdChange() {
+  const knobSize = 44;
+  const knobs = [];
+  const f = lcdPanel('change', 'Change', 'in only the cells that changed, as its words change. Each LCD reads the knob under it: turn one, or watch a script turn them.', lcdEntries('change'), (f, lcd, entry, { x, y }) => {
+    const screen = LCD_CHANGE_SCREENS[entry.slug];
+    onPalette(lcd, screen.palette);
+    const knobName = `${pascal(entry.slug)}Knob`;
+    const knob = drivingKnob(f, knobName, x + (LCD_TILE_W - knobSize) / 2, y + LCD_SIZE[1] + 6, knobSize, screen.range);
+    Object.assign(lcd._children.Display, { lines: screen.lines, valueSourceId: knob._children.Core.id });
+    knobs.push([knobName, screen.range.min, screen.range.max]);
+  }, { extra: 50 });
+  f.script('Signal', `// Turns each knob to a new value now and then, one after another, as a hand would: each LCD
+// reads its knob, so its words change and its preset plays in the cells that changed.
+const knobs = ${JSON.stringify(knobs)};
+let turn = 0;
+function next() {
+  const [name, min, max] = knobs[turn % knobs.length];
+  set(name, Math.round(min + Math.random() * (max - min)));
+  turn += 1;
+  after(700, next);
+}
+after(1500, next);
+`);
+  return f.scenes([]);
+}
+
+// Pages: three pages each, a soft key (>) to the next; a script turns the pages too.
+const LCD_PAGE_PALETTES = { wipe: 'greenStn', slide: 'oledWhite', blank: 'amber', dissolve: 'vfdCyan' };
+const LCD_PAGES = [
+  { id: 'main', name: 'Main', lines: ['MAIN       P01', 'OSC FILTER AMP'] },
+  { id: 'osc', name: 'Osc', lines: ['OSC 1      SAW', 'PITCH +0 DET 4'] },
+  { id: 'filter', name: 'Filter', lines: ['FILTER    LP24', 'CUT 64  RES 12'] },
+];
+function lcdPages() {
+  const names = [];
+  const f = lcdPanel('pages', 'Pages', 'as its page changes. Three pages each: press > on the screen for the next, or watch a script turn them.', lcdEntries('pages'), (_, lcd, entry) => {
+    onPalette(lcd, LCD_PAGE_PALETTES[entry.slug]);
+    lcd._children.Display.layouts = LCD_PAGES.map((page, i) => ({
+      ...page,
+      zones: [{ id: 'next', name: 'next', row: 1, colStart: 16, colEnd: 16, show: 'static', text: '>', press: { layout: LCD_PAGES[(i + 1) % LCD_PAGES.length].id } }],
+    }));
+    lcd._children.Display.pages = { defaultLayoutId: 'main', selectorSourceId: '', selectorMap: [], overlays: [] };
+    names.push(pascal(entry.slug));
+  });
+  f.script('Pages', `// Shows each LCD's next page every two and a half seconds, one after another.
+const screens = ${JSON.stringify(names)};
+const page = {};
+let turn = 0;
+function next() {
+  const name = screens[turn % screens.length];
+  page[name] = ((page[name] ?? 1) % 3) + 1;
+  ce.components.lcd.layout(name, page[name]);
+  turn += 1;
+  after(650, next);
+}
+after(1500, next);
+`);
+  return f.scenes([]);
+}
+
+export const LCD_PANELS = [
+  ['lcd-motion', lcdMotion],
+  ['lcd-screens', lcdScreens],
+  ['lcd-power', lcdPowerBacklight],
+  ['lcd-change', lcdChange],
+  ['lcd-pages', lcdPages],
+];

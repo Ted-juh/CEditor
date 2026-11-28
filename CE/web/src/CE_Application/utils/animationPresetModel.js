@@ -209,6 +209,7 @@ export function presetNeeds(preset) {
   for (const path of Object.keys(preset?.fields ?? {})) {
     if (path.startsWith('Text.')) sections.add('Text');
     if (path.startsWith('Meter.')) sections.add('Meter');
+    if (path.startsWith('Display.')) sections.add('Display');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -308,6 +309,30 @@ export function meterPartsNotDrawn(preset, drawn) {
 }
 
 /**
+ * Why an LCD preset would play on nothing on this display as it is drawn, or '' (the Components
+ * showcase's LCD: utils/lcdEffects.js). A backlight effect wants a screen with a backlight, which an
+ * OLED, a reflective or a drafting glass has not; a page effect wants pages; a message's flash wants
+ * an overlay page to come up.
+ */
+export function lcdScreenRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'LcdDisplay') return '';
+  const fields = preset?.fields ?? {};
+  const display = drawn._children.Display ?? {};
+  const asApplied = (key) => (`Display.${key}` in fields ? fields[`Display.${key}`] : display[key]);
+  const layouts = Array.isArray(display.layouts) ? display.layouts : [];
+  if ((Number(fields['Display.idleDim']) > 0 || fields['Display.messageFlash'] === true) && asApplied('backlightOn') === false) {
+    return 'It plays on the backlight, and this display\'s glass has none (an OLED, a reflective or a drafting screen).';
+  }
+  if (fields['Display.pageEffect'] && fields['Display.pageEffect'] !== 'off' && !layouts.length) {
+    return 'It plays as the screen changes page, and this display has no pages: give it layouts (the Display tab\'s Layouts).';
+  }
+  if (fields['Display.messageFlash'] === true && !(display.pages?.overlays ?? []).length) {
+    return 'It flashes as a message comes up, an overlay page, and this display has none: add one under Pages.';
+  }
+  return '';
+}
+
+/**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
  * preset that turns the readout on is not refused for its being off.
@@ -369,7 +394,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};
