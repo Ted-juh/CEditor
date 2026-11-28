@@ -159,6 +159,15 @@ export function changedCells(before, after, skipRows = new Set()) {
   return out;
 }
 
+/**
+ * What a retype or a decode plays once a value turned without stopping settles: the cells of row
+ * `row` that differ between what it said before the turn and what it says now, in order along it.
+ * The turn's own steps played nothing (`changePlays`), so this is the one time it plays.
+ */
+export function settledCells(before, after, row) {
+  return changedCells([before ?? []], [after ?? []]).map((cell) => ({ ...cell, row }));
+}
+
 /** Whether a change of this kind plays on a row that last changed `sinceLast` ms ago. */
 export function changePlays(kind, sinceLast) {
   if (kind === 'off') return false;

@@ -30,17 +30,19 @@ const PANELS = new URL('../../panels/Components/LCD/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
 
 /** Open a showcase panel as File > Open does; its controls' ids by name. Preview off. */
-async function open(name) {
+async function open(name, { scripts = true } = {}) {
   await kit.preview(false);
   const path = new URL(`LCD ${name}.cepanel`, PANELS);
   const text = readFileSync(path, 'utf8');
-  const ids = await page.evaluate(async ({ text, path }) => {
+  const ids = await page.evaluate(async ({ text, path, scripts }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');
     const { addPanel } = await window.__ceImport('/src/CE_Application/stores/panels.js');
     const panel = deserializePanel(text, path, null);
+    // Without its script, so only a hand changes what the screens read.
+    if (!scripts) panel.scripts = [];
     addPanel(panel);
     return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
-  }, { text, path: decodeURIComponent(path.pathname) });
+  }, { text, path: decodeURIComponent(path.pathname), scripts });
   await kit.settle(600);
   return ids;
 }
@@ -67,6 +69,7 @@ const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => n
       }).join(''));
       out[i].push({
         t: Math.round(performance.now() - t0),
+        at: performance.now(),
         rows,
         fx: [...el.querySelectorAll('[data-lcd-fx]')].map((c) => c.dataset.lcdFx),
         dim: Number(el.querySelector('[data-lcd-dim]')?.dataset.lcdDim ?? 0),
@@ -198,6 +201,34 @@ try {
     assert.ok(decoded.some((row) => /[A-Z#%&*+=<>?]/.test(row)), `glyphs: ${[...new Set(decoded)].slice(0, 8).join(' ')}`);
     assert.ok(/^\d{4}$/.test(decoded.at(-1)), `settles on a number: ${decoded.at(-1)}`);
   });
+
+  // --- A value turned by hand: a retype or a decode waits for it to settle, then plays once --------
+  ids = await open('Change', { scripts: false });
+  await kit.preview(true);
+  await page.waitForTimeout(400);
+  /** Turns a knob round by hand (a circle inside it), watching its LCD from before to after. */
+  const turnByHand = async (knob, lcd) => {
+    const [cx, cy] = await page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, inPreview(ids[knob]));
+    const at = (deg) => [cx + 14 * Math.sin(deg * Math.PI / 180), cy - 14 * Math.cos(deg * Math.PI / 180)];
+    const watching = sample([ids[lcd]], 2400, 16);
+    await page.mouse.move(...at(-60));
+    await page.mouse.down();
+    const downAt = await page.evaluate(() => performance.now());
+    for (let k = 1; k <= 40; k += 1) { await page.mouse.move(...at(-60 + k * 3)); await page.waitForTimeout(16); }
+    await page.mouse.up();
+    const upAt = await page.evaluate(() => performance.now());
+    const run = (await watching)[0];
+    return { run, late: run.filter((s) => s.at > downAt + 600 && s.at < upAt), after: run.filter((s) => s.at >= upAt), steps: new Set(run.filter((s) => s.at < upAt).map((s) => s.rows[1])).size };
+  };
+  for (const [knob, lcd, label] of [['DecodeKnob', 'Decode', 'Decode'], ['TypeOverKnob', 'TypeOver', 'Type over']]) {
+    const turned = await turnByHand(knob, lcd);
+    check(`${label}: a value turned by hand plays nothing while it turns, then once as it settles`, () => {
+      assert.ok(turned.steps > 6, `the value moved: ${turned.steps} readings`);
+      assert.ok(turned.late.length && turned.late.every((s) => !s.fx.length), `nothing while it turns: ${turned.late.map((s) => s.fx.join('')).join(' ')}`);
+      assert.ok(turned.after.some((s) => s.fx.includes('glyph')), `then once: ${turned.after.map((s) => s.fx.length).join(' ')}`);
+      assert.ok(!turned.after.at(-1).fx.length, 'and settles');
+    });
+  }
 
   // --- Pages -------------------------------------------------------------------------------------
   ids = await open('Pages');

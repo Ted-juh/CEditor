@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import {
   CHANGE_EFFECTS, EFFECT_MS, FLASH_MS, PAGE_EFFECTS, POWER_EFFECTS, QUIET_MS,
   changeDuration, changeFrame, changePlays, changedCells, idleDim, messageFlash,
-  pageFrame, powerDuration, powerFrame, screenEffectsOf, splashRows,
+  pageFrame, powerDuration, powerFrame, screenEffectsOf, settledCells, splashRows,
 } from '../src/CE_Application/utils/lcdEffects.js';
 
 const grid = (...rows) => rows.map((row) => [...row]);
@@ -100,6 +100,21 @@ test('a value turned without stopping only rolls: Type over and Decode wait for 
     assert.equal(changePlays(kind, Infinity), true, `${kind}, the first change`);
   }
   assert.equal(changePlays('off', Infinity), false);
+});
+
+test('once a turned value settles, a retype or a decode plays once, on all the turn changed', () => {
+  // The turn's steps played nothing (changePlays); what it changed, from before it began, plays now.
+  const before = [...'SEED 4821       '];
+  const after = [...'SEED 6999       '];
+  assert.deepEqual(settledCells(before, after, 1), [
+    { row: 1, col: 5, from: '4', to: '6', order: 0 },
+    { row: 1, col: 6, from: '8', to: '9', order: 1 },
+    { row: 1, col: 7, from: '2', to: '9', order: 2 },
+    { row: 1, col: 8, from: '1', to: '9', order: 3 },
+  ]);
+  assert.deepEqual(settledCells(before, before, 1), [], 'turned and back where it was: nothing');
+  const renderer = readFileSync(new URL('../src/CE_Application/editor/LcdDisplayRenderer.svelte', import.meta.url), 'utf8');
+  assert.match(renderer, /setTimeout\(fxSettle, QUIET_MS \+ 10\)/, 'the renderer waits for the turn to settle');
 });
 
 test('each change plays in its cell and settles on the new character', () => {

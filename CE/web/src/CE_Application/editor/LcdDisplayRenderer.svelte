@@ -23,7 +23,7 @@
   import { onDestroy, untrack } from 'svelte';
   import {
     EFFECT_MS, FLASH_MS, changeDuration, changeFrame, changePlays, changedCells, idleDim, messageFlash,
-    pageFrame, powerDuration, powerFrame, screenEffectsOf,
+    pageFrame, powerDuration, powerFrame, screenEffectsOf, settledCells, QUIET_MS,
   } from '../utils/lcdEffects.js';
 
   // `live`: drawn in Preview or an exported plug-in, where its Screen effects play
@@ -403,10 +403,13 @@
   // display has already composed, so every way of setting a display up gets them; reduced motion
   // plays none. Their clock runs only while one plays.
   let fx = $derived(live && !prefersReducedMotion() ? screenEffectsOf(display) : null);
-  const fxState = { opened: -1, prevRest: null, prevLayout: null, lastGrid: null, cells: new Map(), page: null, rowAt: [], activity: 0, flashAt: -1 };
+  // `turnFrom` and `turned`, per row: what it said before a value began to be turned, and whether
+  // a turn is under way, for a retype or a decode to play once it settles.
+  const fxState = { opened: -1, prevRest: null, prevLayout: null, lastGrid: null, cells: new Map(), page: null, rowAt: [], activity: 0, flashAt: -1, turnFrom: [], turned: [] };
   let fxNow = $state(0);
   let fxFrame = 0;
   let fxIdleTimer = 0;
+  let fxSettleTimer = 0;
   // What its words are, before any scroll: a change is a change of words, not of where a marquee is.
   let restingGrid = $derived.by(() => {
     if (!fx) return null;
@@ -453,9 +456,32 @@
       if (wait > 0) fxIdleTimer = setTimeout(fxKick, wait + 10);
     }
   }
+  // A value turned without stopping has settled: a retype or a decode plays once, on what changed
+  // over the whole turn, from what the row said before it.
+  function fxSettle() {
+    fxSettleTimer = 0;
+    const f = fx;
+    const st = fxState;
+    if (!f) return;
+    const now = performance.now();
+    let later = Infinity;
+    st.turned.forEach((on, r) => {
+      if (!on) return;
+      const wait = (st.rowAt[r] ?? 0) + QUIET_MS - now;
+      if (wait > 0) { later = Math.min(later, wait); return; }
+      const from = st.turnFrom[r];
+      st.turned[r] = false;
+      st.turnFrom[r] = undefined;
+      if (!from || !st.prevRest?.[r] || editing || f.change === 'off') return;
+      for (const cell of settledCells(from, st.prevRest[r], r)) st.cells.set(`${r}:${cell.col}`, { ...cell, kind: f.change, start: now });
+    });
+    if (later < Infinity) fxSettleTimer = setTimeout(fxSettle, later + 10);
+    fxKick();
+  }
   onDestroy(() => {
     if (fxFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(fxFrame);
     clearTimeout(fxIdleTimer);
+    clearTimeout(fxSettleTimer);
   });
   // Opened: the power effect's clock starts, and the idle clock with it.
   $effect(() => {
@@ -481,6 +507,8 @@
       if (f && st.prevLayout !== null && layoutId !== st.prevLayout) {
         if (f.page !== 'off' && st.lastGrid) st.page = { kind: f.page, from: st.lastGrid, start: now };
         st.cells.clear();
+        st.turned = [];
+        st.turnFrom = [];
         if (f.messageFlash && overlay && overlay === layoutId) st.flashAt = now;
         fresh = true;
       } else if (f && rest && st.prevRest) {
@@ -490,13 +518,25 @@
         const diff = changedCells(st.prevRest, rest, skip);
         if (f.change !== 'off' && !editing) {
           const rowsChanged = new Set();
+          let waiting = false;
           for (const cell of diff) {
             const key = `${cell.row}:${cell.col}`;
-            if (changePlays(f.change, now - (st.rowAt[cell.row] ?? -Infinity))) st.cells.set(key, { ...cell, kind: f.change, start: now });
-            else st.cells.delete(key);
-            rowsChanged.add(cell.row);
+            const r = cell.row;
+            if (changePlays(f.change, now - (st.rowAt[r] ?? -Infinity))) {
+              st.cells.set(key, { ...cell, kind: f.change, start: now });
+              // Should a turn follow, what the row said before it.
+              if (!rowsChanged.has(r)) { st.turned[r] = false; st.turnFrom[r] = st.prevRest[r]?.slice(); }
+            } else {
+              // A step of a value being turned: a retype or a decode waits for it to settle (fxSettle).
+              st.cells.delete(key);
+              if (!st.turnFrom[r]) st.turnFrom[r] = st.prevRest[r]?.slice();
+              st.turned[r] = true;
+              waiting = true;
+            }
+            rowsChanged.add(r);
           }
           for (const r of rowsChanged) st.rowAt[r] = now;
+          if (waiting) { clearTimeout(fxSettleTimer); fxSettleTimer = setTimeout(fxSettle, QUIET_MS + 10); }
         }
         fresh = diff.length > 0;
       }

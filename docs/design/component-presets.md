@@ -1277,9 +1277,15 @@ knobs that drive what it reads; Pages, with soft keys on the screen.
     the idle screen); SAVE is pressed by hand, and the browser check clicks it.
   - At 1600 px the editor's side panel covered SAVE and the click landed on the tree: the check
     runs at 2200, and so does the WebKitGTK one.
+  - Recording the GIFs, Type over and Decode never played after a knob was turned by hand. Each
+    step of the turn came within 180 ms of the last, so each was skipped, and once the knob
+    stopped nothing new came to play on. The script-driven checks had set one value at a time and
+    never saw it. Now a row keeps what it said before the turn, and 180 ms after its last step a
+    retype or a decode plays once, on everything the turn changed (`settledCells`, `fxSettle`).
+    Two hand-turned checks in `lcdShowcase.mjs` hold it, and fail without it.
 - **Verified.** `lcdEffects.test.js` (the frames, the change rules, the renderer's wiring) and
   `lcdPresets.test.js` (the catalogue, the refusals, the panels, every caption at 4.5:1 and every
-  screen's words on its glass); `browser-checks/lcdShowcase.mjs` in Chromium, 16 checks; and
+  screen's words on its glass); `browser-checks/lcdShowcase.mjs` in Chromium, 18 checks; and
   `webkitgtk/lcdScreen.js` in WebKitGTK, 9 checks, with pictures: the dark over the characters, the
   flash a screen blend of the backlight's colour, rolling characters clipped by their cells, a page
   caught mid-slide. And in an exported plug-in: Power & Backlight built into the player's
