@@ -64,7 +64,7 @@ try {
     await chips.getByRole('tab', { name: 'Ridges' }).click();
     await kit.settle(150);
     await expand();
-    const count = props.getByRole('textbox', { name: 'Count', exact: true });
+    const count = props.getByRole('textbox', { name: 'Lines', exact: true });
     assert.equal(await count.inputValue(), '0', 'automatic');
     await count.fill('12'); await count.press('Enter'); await kit.settle(200);
     assert.equal((await part(id, 'ridges')).patternCount, 12);

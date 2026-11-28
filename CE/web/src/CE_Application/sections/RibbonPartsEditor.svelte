@@ -240,8 +240,8 @@
 
     {#if ridged}
       <PropertySection title="Ridges" icon={Rows4}>
-        <PropertyCell label="Count" compact path={`${prefix}.patternCount`} hint="How many grip lines. 0 means one for every 6 pixels of travel, and at least 6.">
-          <NumberCell label="Count" value={numberOr(part.patternCount, 0)} defaultValue={0} step={1} min={0} max={200} onchange={(v) => set(`${prefix}.patternCount`, Math.max(0, Math.round(Number(v) || 0)))} />
+        <PropertyCell label="Lines" compact path={`${prefix}.patternCount`} hint="How many grip lines. 0 means one for every 6 pixels of travel, and at least 6.">
+          <NumberCell label="Lines" value={numberOr(part.patternCount, 0)} defaultValue={0} step={1} min={0} max={200} onchange={(v) => set(`${prefix}.patternCount`, Math.max(0, Math.round(Number(v) || 0)))} />
         </PropertyCell>
         <PropertyCell label="Front Opacity" compact path={`${prefix}.opacity`} hint="How dark a line is where it faces you, from 0 to 100.">
           <NumberCell label="Front %" value={percent(part.opacity)} defaultValue={100} step={1} min={0} max={100} onchange={(v) => set(`${prefix}.opacity`, fraction(v))} />
