@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "26e3b0dc",
+  "fingerprint": "51dda1c5",
   "set": {
     "id": "iris",
     "name": "Iris",
@@ -1627,6 +1627,17 @@
             "Layout.anchorY": "center",
             "Layout.rotation": 0
           }
+        },
+        "partsOnlyWhere": {
+          "Crossfader.handleStyle": "block",
+          "Crossfader.trackSize": 8,
+          "Crossfader.handleSize": 22,
+          "Crossfader.showGains": false,
+          "Crossfader.trackColour": "{control.track}",
+          "Crossfader.fillAColour": "{control.fill}",
+          "Crossfader.fillBColour": "{control.range}",
+          "Crossfader.handleColour": "{control.cap}",
+          "Crossfader.detentColour": "55FFFFFF"
         }
       },
       "DrumPads": {

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "0a105048",
+  "fingerprint": "624dfeea",
   "set": {
     "id": "ivory",
     "name": "Ivory",
@@ -1090,6 +1090,17 @@
           "grip": {
             "visible": false
           }
+        },
+        "partsOnlyWhere": {
+          "Crossfader.handleStyle": "ring",
+          "Crossfader.trackSize": 2,
+          "Crossfader.handleSize": 22,
+          "Crossfader.showGains": false,
+          "Crossfader.trackColour": "{control.track}",
+          "Crossfader.fillAColour": "{control.fill}",
+          "Crossfader.fillBColour": "{control.range}",
+          "Crossfader.handleColour": "{control.cap}",
+          "Crossfader.detentColour": "55FFFFFF"
         }
       },
       "DrumPads": {

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "a743f381",
+  "fingerprint": "d1131433",
   "set": {
     "id": "dual-scale",
     "name": "Dual Scale",
@@ -3095,6 +3095,17 @@
             "Layout.anchorY": "center",
             "Layout.rotation": 0
           }
+        },
+        "partsOnlyWhere": {
+          "Crossfader.handleStyle": "blade",
+          "Crossfader.trackSize": 8,
+          "Crossfader.handleSize": 34,
+          "Crossfader.showGains": true,
+          "Crossfader.trackColour": "{control.track}",
+          "Crossfader.fillAColour": "{control.fill}",
+          "Crossfader.fillBColour": "{control.range}",
+          "Crossfader.handleColour": "{control.cap}",
+          "Crossfader.detentColour": "55FFFFFF"
         }
       },
       "DrumPads": {

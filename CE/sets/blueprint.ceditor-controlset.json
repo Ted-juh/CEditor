@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "1473a6e1",
+  "fingerprint": "5c22d803",
   "set": {
     "id": "blueprint",
     "name": "Blueprint",
@@ -1094,6 +1094,17 @@
           "grip": {
             "visible": false
           }
+        },
+        "partsOnlyWhere": {
+          "Crossfader.handleStyle": "ring",
+          "Crossfader.trackSize": 2,
+          "Crossfader.handleSize": 22,
+          "Crossfader.showGains": false,
+          "Crossfader.trackColour": "{control.track}",
+          "Crossfader.fillAColour": "{control.fill}",
+          "Crossfader.fillBColour": "{control.range}",
+          "Crossfader.handleColour": "{control.cap}",
+          "Crossfader.detentColour": "55FFFFFF"
         }
       },
       "DrumPads": {

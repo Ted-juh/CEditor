@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "636b722f",
+  "fingerprint": "cf63c3f5",
   "set": {
     "id": "soft",
     "name": "Soft",
@@ -1948,6 +1948,17 @@
             "Layout.anchorY": "center",
             "Layout.rotation": 0
           }
+        },
+        "partsOnlyWhere": {
+          "Crossfader.handleStyle": "round",
+          "Crossfader.trackSize": 8,
+          "Crossfader.handleSize": 22,
+          "Crossfader.showGains": false,
+          "Crossfader.trackColour": "{control.track}",
+          "Crossfader.fillAColour": "{control.fill}",
+          "Crossfader.fillBColour": "{control.range}",
+          "Crossfader.handleColour": "{control.cap}",
+          "Crossfader.detentColour": "55FFFFFF"
         }
       },
       "DrumPads": {

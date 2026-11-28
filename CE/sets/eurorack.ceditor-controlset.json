@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "d470d470",
+  "fingerprint": "b3c81d78",
   "set": {
     "id": "eurorack",
     "name": "Eurorack",
@@ -1901,6 +1901,17 @@
           "grip": {
             "visible": false
           }
+        },
+        "partsOnlyWhere": {
+          "Crossfader.handleStyle": "ring",
+          "Crossfader.trackSize": 2,
+          "Crossfader.handleSize": 22,
+          "Crossfader.showGains": false,
+          "Crossfader.trackColour": "{control.track}",
+          "Crossfader.fillAColour": "{control.fill}",
+          "Crossfader.fillBColour": "{control.range}",
+          "Crossfader.handleColour": "{control.cap}",
+          "Crossfader.detentColour": "55FFFFFF"
         }
       },
       "DrumPads": {

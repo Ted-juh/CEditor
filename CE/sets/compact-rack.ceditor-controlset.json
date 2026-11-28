@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "d684a9b9",
+  "fingerprint": "3ede5253",
   "set": {
     "id": "compact-rack",
     "name": "Compact Rack",
@@ -2798,6 +2798,17 @@
             "Layout.anchorY": "center",
             "Layout.rotation": 0
           }
+        },
+        "partsOnlyWhere": {
+          "Crossfader.handleStyle": "blade",
+          "Crossfader.trackSize": 8,
+          "Crossfader.handleSize": 34,
+          "Crossfader.showGains": true,
+          "Crossfader.trackColour": "{control.track}",
+          "Crossfader.fillAColour": "{control.fill}",
+          "Crossfader.fillBColour": "{control.range}",
+          "Crossfader.handleColour": "{control.cap}",
+          "Crossfader.detentColour": "55FFFFFF"
         }
       },
       "DrumPads": {

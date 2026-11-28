@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "145d4dea",
+  "fingerprint": "852915af",
   "set": {
     "id": "saddle",
     "name": "Saddle & Brass",
@@ -1610,6 +1610,17 @@
             "Layout.anchorY": "center",
             "Layout.rotation": 0
           }
+        },
+        "partsOnlyWhere": {
+          "Crossfader.handleStyle": "block",
+          "Crossfader.trackSize": 8,
+          "Crossfader.handleSize": 22,
+          "Crossfader.showGains": false,
+          "Crossfader.trackColour": "{control.track}",
+          "Crossfader.fillAColour": "{control.fill}",
+          "Crossfader.fillBColour": "{control.range}",
+          "Crossfader.handleColour": "{control.cap}",
+          "Crossfader.detentColour": "55FFFFFF"
         }
       },
       "DrumPads": {

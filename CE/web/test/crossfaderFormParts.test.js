@@ -228,3 +228,36 @@ test('the Crossfader tab edits every part as the owner approved it, each field n
   assert.doesNotMatch(editor, /type="color"/);
   assert.match(editor, /openFillGradientEditor\(\{/);
 });
+
+test('a crossfader whose look the author changed keeps it: the set\'s parts apply only to an untouched one', async () => {
+  const { CROSSFADER_FACTORY_LOOK, CROSSFADER_LOOK_FIELDS } = await import('../src/CE_Application/models/crossfaderFormParts.js');
+  // The factory look the gate falls back to is the section's own default.
+  const factory = createControl('Crossfader')._children.Crossfader;
+  for (const key of CROSSFADER_LOOK_FIELDS) assert.equal(factory[key], CROSSFADER_FACTORY_LOOK[key], key);
+  const set = getControlSet('console');
+  assert.ok(set.families.Crossfader.partsOnlyWhere, 'the set names the fields its parts are made from');
+  const drawn = (fields) => {
+    const control = createControl('Crossfader');
+    Object.assign(control._children.Crossfader, fields);
+    return resolveControlForSet(control, set);
+  };
+  assert.equal(crossfaderDeviceDrawn(drawn({})), true, 'untouched: the set\'s parts');
+  // The review's case: a round 40 px handle and a red A fill, on a set of blades.
+  const authored = drawn({ handleStyle: 'round', handleSize: 40, fillAColour: 'FFFF0000' });
+  assert.equal(crossfaderDeviceDrawn(authored), false, 'drawn from its fields, as before the set had parts');
+  assert.deepEqual([authored._children.Crossfader.handleStyle, authored._children.Crossfader.handleSize, authored._children.Crossfader.fillAColour], ['round', 40, 'FFFF0000']);
+  // One changed field is enough; the rest still follow the set.
+  const red = drawn({ fillAColour: 'FFFF0000' });
+  assert.equal(crossfaderDeviceDrawn(red), false);
+  assert.equal(red._children.Crossfader.handleStyle, set.families.Crossfader.component['Crossfader.handleStyle']);
+  // A field the author pinned at the factory value counts as changed too.
+  const pinned = createControl('Crossfader');
+  pinned._children.Core.setOverrides = ['Crossfader.handleStyle'];
+  assert.equal(crossfaderDeviceDrawn(resolveControlForSet(pinned, set)), false);
+  // A crossfader the author converted keeps its own parts, whatever its fields hold.
+  const converted = inParts({ handleStyle: 'ring', fillAColour: 'FF00FF00' });
+  converted._children.Core.setOverrides = Object.keys(crossfaderAsPartsPatch(converted));
+  const resolved = resolveControlForSet(converted, set);
+  assert.equal(crossfaderDeviceDrawn(resolved), true);
+  assert.equal(resolved._children.Parts._children.fillA._children.Background._children.Fill.colour, 'FF00FF00');
+});

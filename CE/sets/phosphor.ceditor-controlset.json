@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "7eb39822",
+  "fingerprint": "19edace4",
   "set": {
     "id": "phosphor",
     "name": "Phosphor",
@@ -1015,6 +1015,17 @@
           "grip": {
             "visible": false
           }
+        },
+        "partsOnlyWhere": {
+          "Crossfader.handleStyle": "ring",
+          "Crossfader.trackSize": 2,
+          "Crossfader.handleSize": 22,
+          "Crossfader.showGains": false,
+          "Crossfader.trackColour": "{control.track}",
+          "Crossfader.fillAColour": "{control.fill}",
+          "Crossfader.fillBColour": "{control.range}",
+          "Crossfader.handleColour": "{control.cap}",
+          "Crossfader.detentColour": "55FFFFFF"
         }
       },
       "DrumPads": {

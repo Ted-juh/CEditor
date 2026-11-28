@@ -20,6 +20,12 @@
 //               the part node, as a State's `patches.parts` writes them.
 //   addParts  — `{ jewel: { _type: 'Part', … } }`: whole parts the family adds when the control
 //               has no part of that name (a jewel lamp, a guard). Not used by the pilot sets.
+//   partsOnlyWhere — `{ 'Crossfader.handleStyle': 'blade', … }`: the parts and addParts apply only
+//               where the control, with the component patch applied, holds every one of these
+//               values. A set that draws a control with parts it makes from the control's own
+//               fields names those fields here: an author who changed one of them keeps the
+//               control drawn from its fields, as it was before the set had parts for it, rather
+//               than getting the set's parts, which would ignore the change.
 // A value may be a colour token reference ('{control.cap}'); the token resolver runs after this.
 // A value may also go with another property (familyConditions.js): a plate's lettering applies only
 // where the plate is drawn. Those are applied after the rest, against what the rest drew.
@@ -204,6 +210,12 @@ export function resolveControlFamily(control, set, sources = {}) {
   return withSetVoices(patchFamily(control, set), set);
 }
 
+/** Whether `control` holds every value of `where` (a map of paths to values); true for none. */
+function holdsEvery(control, where) {
+  if (!isPlainObject(where)) return true;
+  return Object.entries(where).every(([path, value]) => readControlPath(control, path) === value);
+}
+
 function patchFamily(control, set) {
   const type = control?._children?.Core?.controlType;
   if (type === 'Label' && labelShows(control)) return patchShownLabel(control, set);
@@ -215,6 +227,7 @@ function patchFamily(control, set) {
   const overrides = control._children?.Core?.setOverrides;
   const pinned = new Set(Array.isArray(overrides) ? overrides : []);
   let out = applyPatchWhereDefault(control, pristine, family.component, '', control, pinned);
+  if (!holdsEvery(out, family.partsOnlyWhere)) return out;
 
   const parts = control._children?.Parts?._children ?? {};
   const pristineParts = pristine._children?.Parts?._children ?? {};

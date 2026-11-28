@@ -14,6 +14,17 @@
 
 export const CROSSFADER_HANDLE_STYLES = ['default', 'round', 'ring', 'blade', 'block'];
 
+/**
+ * The Crossfader section's fields the parts are made from, and their factory values
+ * (models/sectionDefaults.js). A set's parts apply only where a crossfader still holds the set's
+ * values for all of them (controlSetCoverage.js, `partsOnlyWhere`).
+ */
+export const CROSSFADER_LOOK_FIELDS = ['handleStyle', 'trackSize', 'handleSize', 'showGains', 'trackColour', 'fillAColour', 'fillBColour', 'handleColour', 'detentColour'];
+export const CROSSFADER_FACTORY_LOOK = Object.freeze({
+  handleStyle: 'default', trackSize: 10, handleSize: 14, showGains: false,
+  trackColour: 'FF1B1B1B', fillAColour: 'FF5B9BD5', fillBColour: 'FFF2994A', handleColour: 'FFF2F2F2', detentColour: '55FFFFFF',
+});
+
 /** The colours the recipes paint with, by default a set's roles; the detent's is the factory's. */
 export const CROSSFADER_ROLE_COLOURS = Object.freeze({
   track: '{control.track}', fillA: '{control.fill}', fillB: '{control.range}', handle: '{control.cap}', detent: '55FFFFFF',
