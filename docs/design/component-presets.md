@@ -1394,3 +1394,124 @@ plays in Preview only; note and chord names thrown from the keys.
   thrown, the refusals, the catalogue, the panels and every caption at 4.5:1);
   `browser-checks/keyboardShowcase.mjs` in Chromium, 11 checks, among them that the demos and an echo
   send nothing; `webkitgtk/keyboardKeys.js` in WebKitGTK, 4 checks, with pictures.
+
+## The Pixel Display (2026-11-29)
+
+The owner's eighth component ("go with the pixel display"), the one the Keyboard went ahead of.
+
+### What it is
+
+- **What it draws** (`editor/PixelDisplayRenderer.svelte` over `editor/LcdGraphicCanvas.svelte`). A
+  grid of dots, 128 by 64 unless told otherwise, composed afresh each frame: a layer of its own at
+  the back (Wave, Scanner, Rain, Starfield, Spinner, Plasma, or a GIF or sprite sheet), a dithered
+  image, and over them the elements an author places by the dot: words of a dozen kinds (a value,
+  a name, a percentage, a note, a clock, an icon, a name to edit), bars, sliders and a needle, a
+  synth's wave, a scope, an envelope, small animations and pixel art. Pages (layouts) chosen by a
+  selector, by an overlay on a change, or by a script. Under the dots a backlight wash, ghosts,
+  glass and scanlines; brightness and the backlight can follow a control.
+- **What moves already.** Its layer or GIF; bars that ease and hold their peak; the wave and the
+  scope; an element that blinks or scrolls a long line; the clock. A page change fades or slides the
+  whole screen.
+- **What the animation engine reaches.** Only the whole box. The elements are not parts, and
+  nothing reaches a dot.
+- **Not there.** None of the LCD's Screen effects (power, change, page, backlight). In Preview an
+  element with nothing behind it sits at nothing.
+- **The sets.** Every set but Graphite dresses it from its display window (`models/displayDesigns.js`:
+  OLED, a VFD's glow, phosphor with scanlines, backlit, reflective, drafting). No shipped panel has
+  one; the QA panels do.
+
+### Decided (2026-11-29, the owner)
+
+- **Both phases**, and the **Phosphor** group in.
+- **The LCD's rules carry over**, in dots: nothing leaves the screen, nothing takes a colour the
+  screen does not have, each effect plays once when something happens and settles; only in Preview
+  and the plug-in, never on the editor's canvas; under reduced motion, none.
+- **The test signal plays in Preview only**, as the Meter's does: never in an exported plug-in, and it
+  sends nothing.
+- **Panels:** one a group, Power and Backlight sharing one as on the LCD, each in a set no other
+  component's panel uses, chosen for its glass.
+
+### The catalogue
+
+**Phase 1: what plays today, as presets.**
+
+| Group | Presets |
+|---|---|
+| Attention | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole display |
+| Screens | Wave, Scanner, Rain, Starfield, Spinner, Plasma, Colour plasma: its own layer |
+| Pages | Fade, Slide: as its page changes |
+
+**Phase 2: in the dots.** New engine work, set as the display's own Screen effects.
+
+| Group | When | Presets |
+|---|---|---|
+| Power | the panel opens | Power on (the backlight, then the rows from the top), Self-test (every dot lit a moment), Warm up (dim to full, as a VFD), CRT on (a line opens out to the screen), Boot splash (words of its own typed in and held) |
+| Change | an element's words change | Roll (only the characters that changed roll up a dot at a time), Flash (inverse a moment), Type over, Ghosting (the old dots fade), Decode, Dissolve (the changed dots in a scattered order) |
+| Pages | its page changes | Wipe, Blank, Dissolve, Pixelate (coarse to fine), Cascade (its elements arrive one after another) |
+| Elements | every element | Marquee, Blink, Smooth bars, Peak hold, Slide in, Bounce in, Test signal |
+| Phosphor | always | Afterglow (a dot fades as it goes out: trails behind a needle or a scope), Refresh roll (a brighter band rolls down, as a filmed tube), Burn-in (dots lit a long while stay faintly when they go out) |
+| Backlight | idle, or a message | Dim when idle, Flash on message |
+
+**Panels**, seven: Attention (Atlas), Screens (Field), Elements (Prism Cap), Power & Backlight
+(Helix), Change (Obsidian), Pages (Ladder), Phosphor (Digital Grid).
+
+### As built (2026-11-29)
+
+- **The engine** (`utils/pixelEffects.js`, pure). A Pixel Display is one frame of dots by the time
+  it is drawn (`editor/LcdGraphicCanvas.svelte` composes it, a palette index a dot), and each
+  element's words are a bitmap of their own before they are stamped in, so the effects act there and
+  every element of every kind gets them. The canvas keeps their clock, running only while one plays,
+  and says what plays on itself (`data-px-fx`, `-lit`, `-glowing`, `-sig`) for the checks to read.
+  - **Power** plays from the first frame painted after the panel opens, not from the moment Preview
+    begins: WebKitGTK under software rendering took half a second to paint the first frame, and a
+    450 ms fade timed from before it was over before it was seen. Until then the screen is held
+    where the effect starts, dark or at its first frame. The dims and the message's flash are layers
+    over the glass (a backlight going down darkens what it lights), named by class: Svelte scopes a
+    keyframes' name, so an inline `animation:` reached nothing and the first build's dark layers
+    never lifted.
+  - **Change** finds a character from the dots: the columns where the element's old and new words
+    differ, widened to the columns both leave blank, which is where one glyph ends. Only those roll,
+    flash, retype, ghost, scramble or dissolve; a line that scrolls and a name being edited play
+    nothing. The LCD's turn rule holds: a retype, a decode and a dissolve wait 180 ms for a value
+    turned without stopping to settle, then play once from what it said before the turn. A retype
+    blanks a step first, so a single changed character is typed over too (the first build showed it
+    at once, which the unit test caught).
+  - **Page**: wipe, blank, dissolve and pixelate on the dots, from the frame last drawn. Fade and
+    Slide stay the screen's CSS transition, as they were; a dot page effect takes over from them.
+    Cascade, and the Arrive setting (slide in, bounce in), play in the renderer, on the elements,
+    each in its turn by paint order, as a page shows and as the panel opens.
+  - **Phosphor** is kept from frame to frame (`createPhosphor`): when each dot went out and in what
+    colour. Afterglow fades it over its time and needs the next frame soon; a dot lit three seconds
+    or more leaves a mark at 22% that heals over fifteen, redrawn only every 150 ms. Refresh roll is
+    a band of the lit colour blended over the glass.
+  - **Every element** settings (`scrollAll`, `blinkAll`, `smoothAll`, `peakAll`) reach elements the
+    display gets later too, and any element's own setting still works.
+  - **The test signal** is the Meter's (`meterTestLevel`), each element 1.37 s behind the one
+    before; words with nothing behind them step to a new reading every 1.2 s. The preview surface
+    sets `__testSignal` only where `testSignals` is on, which the exported player's is not.
+- **The settings** are the Screen tool's **Screen effects** and **Every element** sections. Scripts
+  do not set them (`componentCoverage.test.js` says why for each): a script writes the elements and
+  turns the pages, and the effects play on that.
+- **The presets** (`utils/pixelPresets.js`): 42, in the library under **Pixel Display**, after the
+  Keyboard; 14 play on what was there (Attention, Screens, Fade, Slide) and 28 on the new engine.
+  Refused, with the reason: the LCD's three (no backlight, no pages, no overlay), and a change of
+  words with no words, Smooth bars and Peak hold with no bars, Marquee with no text given a width,
+  the test signal where every element has a source.
+- **The panels** (`CE/panels/Components/Pixel Display/`): seven, in Atlas, Field, Helix, Floating
+  Halo, Ladder, Prism Cap and Digital Grid. Change was to be Obsidian: its glass finishes the panel
+  mid-grey (#737477), where no caption colour reaches 4.5:1, so it took Floating Halo, the same OLED
+  screen with a panel that holds its colour.
+- **Found on the way.**
+  - The first build of the panels shipped scripts with empty lists: the script was written when the
+    panel's options were, before the tiles had made the knobs it turns, so every script turned
+    nothing, and the Change panel never changed. A script is now made after the tiles, and
+    `pixelPresets.test.js` checks every name a script calls is on its panel.
+  - A wave's dot count never changes as it rolls, nor a peak marker's as it falls: the browser
+    check reads a frame's signature, not its count of lit dots, to see them move.
+- **Verified.** `pixelEffects.test.js` (the frames, the change rules, the arrivals, the phosphor,
+  the test signal, the wiring) and `pixelPresets.test.js` (the catalogue, the files, the refusals,
+  the panels, every element on its screen, every caption at 4.5:1); `browser-checks/pixelShowcase.mjs`
+  in Chromium, 23 checks; `webkitgtk/pixelScreen.js` in WebKitGTK, 6 checks, with pictures: Power on
+  held dark until painted and then lifted, the self-test's every dot, a message's flash and the
+  refresh band blended over the glass, the six changes, a wipe and a pixelation, the afterglow's
+  trails and a page burnt in behind the next.

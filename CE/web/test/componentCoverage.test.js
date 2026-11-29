@@ -113,6 +113,25 @@ const EXEMPT = {
   'meter.fallTime': 'ditto',
   'meter.overshoot': 'ditto',
   'meter.testSignal': 'a stand-in for a signal in Preview only; a script gives a meter its level with meter.value',
+  // The Pixel Display's Screen effects (utils/pixelEffects.js), as the LCD's: how its screen behaves,
+  // set with its look; a script writes its elements and turns its pages, and the effects play on that.
+  'pixel.powerOn': 'how the screen comes on as the panel opens, set with the display\'s look',
+  'pixel.splashText': 'the boot splash\'s words, set with the display\'s look; a script writes the screen itself',
+  'pixel.changeEffect': 'how a change of words plays in the dots, set with the display\'s look',
+  'pixel.pageEffect': 'how a change of page plays, set with the display\'s look; a script changes the page with layout()',
+  'pixel.elementEntry': 'how a page\'s elements arrive, set with the display\'s look',
+  'pixel.idleDim': 'when the backlight dims for want of anything new, set with the display\'s look',
+  'pixel.idleLevel': 'how far the backlight dims, set with the display\'s look',
+  'pixel.messageFlash': 'whether the backlight flashes as an overlay comes up, set with the display\'s look',
+  'pixel.afterglowMs': 'how its phosphor glows on, set with the display\'s look',
+  'pixel.refreshRoll': 'ditto',
+  'pixel.burnIn': 'ditto',
+  // Every element at once: a script reaches each element by name (blink, show, text …), one at a time.
+  'pixel.scrollAll': 'the whole screen\'s marquee, set with its look; a script reaches each element by name',
+  'pixel.blinkAll': 'ditto; pixel.blink(name) blinks one',
+  'pixel.smoothAll': 'ditto',
+  'pixel.peakAll': 'ditto',
+  'pixel.testSignal': 'a stand-in for a signal in Preview only; a script gives an element a source with pixel.source',
 };
 
 /** Every field of a family's section that no verb writes. */

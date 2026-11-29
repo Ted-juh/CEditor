@@ -15,6 +15,7 @@ import { CHOICE_PRESETS, CHOICE_PRESET_GROUPS } from '../src/CE_Application/util
 import { METER_PRESETS, METER_PRESET_GROUPS } from '../src/CE_Application/utils/meterPresets.js';
 import { LCD_PRESETS } from '../src/CE_Application/utils/lcdPresets.js';
 import { KEYBOARD_PRESETS } from '../src/CE_Application/utils/keyboardPresets.js';
+import { PIXEL_PRESETS } from '../src/CE_Application/utils/pixelPresets.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
 import { setNestedValue } from '../src/CE_Application/stores/controlTreeUtils.js';
@@ -1154,3 +1155,342 @@ after(1500, lookHere);
 
 export const KEYBOARD_PANELS = KEYBOARD_PANELS_LIST;
 
+
+// --- The Pixel Display (docs/design/component-presets.md, The Pixel Display) ----------------------
+// Seven panels, one a group (Power and Backlight share one, as on the LCD), each in a set no other
+// component's panel uses, chosen for its glass: the set dresses the screen (models/displayDesigns.js).
+// Every display is 128 by 64 dots, wearing one preset, its elements placed by the dot.
+
+const PIXEL_LOOKS = {
+  attention: { set: 'atlas', bg: 'FF172D3B', ink: 'FFF7F4EC', how: 'FF76CCD0', what: 'FFC9D3DC' },
+  screens: { set: 'field', bg: 'FF4F5A3C', ink: 'FFF1EBDC', how: 'FFFFC9A0', what: 'FFDCD6C6' },
+  power: { set: 'helix', bg: 'FFD4D9D8', ink: 'FF202529', how: 'FF8A3020', what: 'FF3A4045' },
+  change: { set: 'floating-halo', bg: 'FF151D25', ink: 'FFF7F4EC', how: 'FF83DDE5', what: 'FFAEB8C2' },
+  pages: { set: 'ladder', bg: 'FF1B1B1D', ink: 'FFF1E6CF', how: 'FFE8C77A', what: 'FFC4BBA8' },
+  elements: { set: 'prism-cap', bg: 'FF202A33', ink: 'FFF7F4EC', how: 'FFFFE27A', what: 'FFB9C4CC' },
+  phosphor: { set: 'digital-grid', bg: 'FF242B36', ink: 'FFF7F4EC', how: 'FF8CF0B0', what: 'FFAFC7A8' },
+};
+const PIXEL_TILE_W = 320;
+const PIXEL_SIZE = [260, 136];
+const pixelEntries = (group) => PIXEL_PRESETS.filter((entry) => entry.group === group);
+
+/** An element of a screen, its id fixed (`el_<tile>_<n>`) so the panels are the same each time they are made. */
+function px(tile, n, kind, x, y, w, h, more = {}) {
+  return { id: `el_${tile}_${n}`, name: more.name ?? `${kind}${n}`, kind, x, y, w, h, align: 'left', ...more };
+}
+const words = (tile, n, text, x, y, w, h, more = {}) => px(tile, n, 'static', x, y, w, h, { text, ...more });
+
+/** A wave drawn in dots, as pixel art: `w` by `h`, `cycles` of it, its rises joined up. */
+function waveArt(w, h, cycles = 3) {
+  const bits = Array.from({ length: w * h }, () => '0');
+  let last = null;
+  for (let x = 0; x < w; x += 1) {
+    const y = Math.round((h - 1) / 2 - ((h - 1) / 2) * Math.sin((x / w) * cycles * Math.PI * 2));
+    const [a, b] = last === null ? [y, y] : [Math.min(last, y), Math.max(last, y)];
+    for (let k = a; k <= b; k += 1) bits[k * w + x] = '1';
+    last = y;
+  }
+  return bits.join('');
+}
+
+/** The screen a synth shows at rest: its name, the program, a wave. */
+function homeScreen(tile) {
+  return [
+    words(tile, 1, 'CE-1', 4, 4, 0, 16, { name: 'model' }),
+    words(tile, 2, 'POLYSYNTH', 58, 8, 0, 8, { name: 'kind' }),
+    words(tile, 3, 'P01 INIT VOICE', 4, 28, 0, 8, { name: 'program' }),
+    px(tile, 4, 'bitmap', 4, 44, 120, 14, { name: 'wave', bits: waveArt(120, 14) }),
+  ];
+}
+
+/**
+ * A panel of pixel display tiles: a title, a note, and per tile a display wearing one preset, set up
+ * by `tile` (its elements, a knob to drive it), with its captions. `extra` is room under a display
+ * for what drives it.
+ */
+function pixelPanel(look, groups, label, note, tile, { extra = 0, script = null } = {}) {
+  const style = PIXEL_LOOKS[look];
+  const entries = groups.flatMap(pixelEntries);
+  const [w, h] = PIXEL_SIZE;
+  const columns = 3;
+  const tileH = h + extra + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = columns * PIXEL_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`pixel-${look}`, `Pixel Display ${label}`, { set: style.set, bg: style.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Pixel Display · ${label}`, 30, 22, 620, 34, { size: 24, colour: style.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: style.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  entries.forEach((entry, i) => {
+    const x = 30 + (i % columns) * PIXEL_TILE_W;
+    const y = TOP + Math.floor(i / columns) * tileH;
+    const name = pascal(entry.slug);
+    const display = f.add('PixelDisplay', name, x + (PIXEL_TILE_W - w) / 2, y, w, h);
+    display._children.Core.description = `${entry.name}: ${entry.what}.`;
+    Object.assign(display._children.Pixel, { pixelsW: 128, pixelsH: 64 });
+    tile(f, display, entry, { x, y, name, tile: entry.slug.replace(/-/g, '') });
+    wear(display, entry, carried, style.set);
+    const top = y + h + extra + 12;
+    f.label(`${name}Caption`, entry.name, x + 10, top, PIXEL_TILE_W - 20, 22, { size: 16, colour: style.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, top + 22, PIXEL_TILE_W - 20, 16, { size: 10, colour: style.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 14, top + 40, PIXEL_TILE_W - 28, 36, { size: 12, colour: style.what, weight: 400, lineHeight: 1.25 });
+  });
+  // A function, where the script names what the tiles made (their knobs, their displays).
+  if (script) {
+    const { name: scriptName, source } = typeof script === 'function' ? script() : script;
+    f.script(scriptName, source);
+  }
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+const pagesFrom = (first) => ({ defaultLayoutId: first, selectorSourceId: '', selectorMap: [], overlays: [] });
+
+// Attention: the whole display, a screen of words each.
+const PIXEL_ATTENTION_SCREENS = {
+  pulse: [['TEMPO', 4, 6, 0, 8], ['120 BPM', 4, 24, 0, 24]],
+  breathe: [['STANDBY', 0, 14, 128, 16, 'center'], ['TOUCH TO WAKE', 0, 42, 128, 8, 'center']],
+  'look-here': [['LOOK HERE', 0, 10, 128, 16, 'center'], ['P01 INIT VOICE', 0, 40, 128, 8, 'center']],
+  'pop-in': [['HELLO', 0, 18, 128, 24, 'center']],
+  'beat-pulse': [['BEAT', 4, 6, 0, 8], ['1 2 3 4', 4, 26, 0, 16]],
+};
+function pixelAttention() {
+  return pixelPanel('attention', ['attention'], 'Attention', 'the whole display. Look here plays from a script; Beat pulse waits for the transport: press Play.', (_, d, entry, { tile }) => {
+    d._children.Pixel.elements = PIXEL_ATTENTION_SCREENS[entry.slug].map(([text, x, y, w, h, align = 'left'], n) => words(tile, n + 1, text, x, y, w, h, { align }));
+  }, { script: { name: 'Look here', source: `// Plays the Look here display's own animation every four seconds, as a panel would to draw the
+// eye to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` } });
+}
+
+// Screens: nothing placed on them, so the layer plays alone.
+function pixelScreens() {
+  return pixelPanel('screens', ['screens'], 'Screens', 'its own layer of dots, behind whatever is placed on it. Each display wears one built-in preset: Preview (F5) plays it.', () => {});
+}
+
+// Power, as the panel opens; the Backlight, dimmed by an idle screen and flashed by a message.
+function pixelPowerBacklight() {
+  const knobSize = 44;
+  return pixelPanel('power', ['power', 'backlight'], 'Power & Backlight', 'in the dots as the panel opens (reopen Preview to see it again), and the backlight: press SAVE for a message.', (f, d, entry, { x, y, tile }) => {
+    const p = d._children.Pixel;
+    const below = y + PIXEL_SIZE[1] + 6;
+    if (entry.slug === 'dim-when-idle') {
+      // Turn it, and the screen has something new: it wakes.
+      const knob = drivingKnob(f, 'Level', x + (PIXEL_TILE_W - knobSize) / 2, below, knobSize, { min: 0, max: 100, value: 64 });
+      const id = knob._children.Core.id;
+      p.elements = [
+        words(tile, 1, 'LEVEL', 4, 6, 0, 8),
+        px(tile, 2, 'value', 4, 20, 0, 24, { sourceId: id, name: 'level' }),
+        px(tile, 3, 'hbar', 4, 50, 120, 8, { sourceId: id, frame: true, name: 'bar' }),
+      ];
+    } else if (entry.slug === 'flash-on-message') {
+      // A SAVE key: pressed, the SAVED page comes up for a second and a half, an overlay.
+      const save = f.add('MomentaryButton', 'Save', x + (PIXEL_TILE_W - 72) / 2, below + 4, 72, 36);
+      save._children.Text.content = 'SAVE';
+      p.layouts = [
+        { id: 'main', name: 'Main', elements: [...homeScreen(`${tile}m`).slice(0, 3), words(`${tile}m`, 5, 'PRESS SAVE', 4, 46, 0, 8)] },
+        { id: 'saved', name: 'Saved', elements: [words(`${tile}s`, 1, 'SAVED', 0, 12, 128, 24, { align: 'center' }), words(`${tile}s`, 2, 'P01 STORED', 0, 44, 128, 8, { align: 'center' })] },
+      ];
+      p.pages = { ...pagesFrom('main'), overlays: [{ id: 'saved', layoutId: 'saved', sourceId: save._children.Core.id, duration: 1500, dismiss: 'timer' }] };
+    } else {
+      p.elements = homeScreen(tile);
+      if (entry.slug === 'boot-splash') p.splashText = 'CE-1|VERSION 2.0';
+    }
+  }, { extra: 50, script: { name: 'Signal', source: `// Turns Level now and then, so the screen that dims for want of anything new has something new
+// and wakes. SAVE is pressed by hand: a key is read by its being pressed, not by a value.
+function nudge() {
+  set('Level', Math.round(20 + Math.random() * 70));
+  after(16000, nudge);
+}
+after(16000, nudge);
+` } });
+}
+
+// Change: each display reads a knob under it; a script turns them now and then, as a hand would.
+const PIXEL_CHANGE_SCREENS = {
+  roll: { label: 'TEMPO', suffix: ' BPM', range: { min: 60, max: 180, value: 120 } },
+  flash: { label: 'CUTOFF', range: { min: 0, max: 127, value: 64 } },
+  'type-over': { label: 'PROGRAM', prefix: 'P-', range: { min: 1, max: 64, value: 7 } },
+  ghosting: { label: 'RESONANCE', suffix: ' %', range: { min: 0, max: 100, value: 35 } },
+  decode: { label: 'SEED', range: { min: 1000, max: 9999, value: 4821 } },
+  dissolve: { label: 'VOLUME', range: { min: 0, max: 100, value: 72 } },
+};
+function pixelChange() {
+  const knobSize = 44;
+  const knobs = [];
+  return pixelPanel('change', ['change'], 'Change', 'in only the characters that changed. Each display reads the knob under it: turn one, or watch a script turn them.', (f, d, entry, { x, y, name, tile }) => {
+    const screen = PIXEL_CHANGE_SCREENS[entry.slug];
+    const knobName = `${name}Knob`;
+    const knob = drivingKnob(f, knobName, x + (PIXEL_TILE_W - knobSize) / 2, y + PIXEL_SIZE[1] + 6, knobSize, screen.range);
+    const id = knob._children.Core.id;
+    d._children.Pixel.elements = [
+      words(tile, 1, screen.label, 4, 4, 0, 8),
+      px(tile, 2, 'value', 4, 20, 0, 24, { sourceId: id, prefix: screen.prefix ?? '', suffix: screen.suffix ?? '', name: 'reading' }),
+      px(tile, 3, 'hbar', 4, 52, 120, 6, { sourceId: id, frame: true, name: 'bar' }),
+    ];
+    knobs.push([knobName, screen.range.min, screen.range.max]);
+  }, { extra: 50, script: () => ({ name: 'Signal', source: `// Turns each knob to a new value now and then, one after another, as a hand would: each display
+// reads its knob, so its words change and its preset plays in the characters that changed.
+const knobs = ${JSON.stringify(knobs)};
+let turn = 0;
+function next() {
+  const [name, min, max] = knobs[turn % knobs.length];
+  set(name, Math.round(min + Math.random() * (max - min)));
+  turn += 1;
+  after(700, next);
+}
+after(1500, next);
+` }) });
+}
+
+// Pages: three pages each, which a script turns one display after another.
+function pageScreens(tile) {
+  return [
+    { id: 'main', name: 'Main', elements: [
+      words(`${tile}a`, 1, 'MAIN', 4, 4, 0, 8, { name: 'title' }), words(`${tile}a`, 2, 'P01', 88, 4, 36, 8, { align: 'right', name: 'where' }),
+      words(`${tile}a`, 3, 'INIT VOICE', 4, 20, 0, 16, { name: 'what' }), words(`${tile}a`, 4, 'OSC FILTER AMP', 4, 50, 0, 8, { name: 'more' }),
+    ] },
+    { id: 'osc', name: 'Osc', elements: [
+      words(`${tile}b`, 1, 'OSC 1', 4, 4, 0, 8, { name: 'title' }), words(`${tile}b`, 2, 'SAW', 88, 4, 36, 8, { align: 'right', name: 'where' }),
+      px(`${tile}b`, 3, 'bitmap', 4, 18, 120, 24, { name: 'what', bits: waveArt(120, 24, 2) }), words(`${tile}b`, 4, 'PITCH +0 DET 4', 4, 50, 0, 8, { name: 'more' }),
+    ] },
+    { id: 'filter', name: 'Filter', elements: [
+      words(`${tile}c`, 1, 'FILTER', 4, 4, 0, 8, { name: 'title' }), words(`${tile}c`, 2, 'LP24', 88, 4, 36, 8, { align: 'right', name: 'where' }),
+      px(`${tile}c`, 3, 'adsr', 4, 16, 120, 28, { name: 'what' }), words(`${tile}c`, 4, 'CUT 64 RES 12', 4, 50, 0, 8, { name: 'more' }),
+    ] },
+  ];
+}
+function pixelPages() {
+  const names = [];
+  return pixelPanel('pages', ['pages'], 'Pages', 'as its page changes. Three pages each, which a script turns one display after another.', (_, d, entry, { name, tile }) => {
+    d._children.Pixel.layouts = pageScreens(tile);
+    d._children.Pixel.pages = pagesFrom('main');
+    names.push(name);
+  }, { script: () => ({ name: 'Pages', source: `// Shows each display's next page, one display after another, so each turns every few seconds.
+const screens = ${JSON.stringify(names)};
+const page = {};
+let turn = 0;
+function next() {
+  const name = screens[turn % screens.length];
+  page[name] = ((page[name] ?? 1) % 3) + 1;
+  ce.components.pixel.layout(name, page[name]);
+  turn += 1;
+  after(650, next);
+}
+after(1500, next);
+` }) });
+}
+
+// Every element: words too long, an alarm, bars a knob drives, pages that arrive, and elements with
+// nothing behind them for the test signal.
+function pixelElements() {
+  const knobSize = 44;
+  const driven = [];
+  const flipped = [];
+  return pixelPanel('elements', ['elements'], 'Every element', 'settings that reach every element at once. A script turns the knobs and the pages; the test signal plays in Preview only.', (f, d, entry, { x, y, name, tile }) => {
+    const p = d._children.Pixel;
+    const below = y + PIXEL_SIZE[1] + 6;
+    const knob = () => {
+      const k = drivingKnob(f, `${name}Knob`, x + (PIXEL_TILE_W - knobSize) / 2, below, knobSize, { min: 0, max: 100, value: 40 });
+      driven.push(`${name}Knob`);
+      return k._children.Core.id;
+    };
+    if (entry.slug === 'marquee') {
+      p.elements = [
+        words(tile, 1, 'NOW PLAYING', 4, 4, 0, 8),
+        words(tile, 2, 'MIDNIGHT DRIVE - SIDE A - TRACK 3', 4, 20, 120, 16),
+        words(tile, 3, 'BANK A  P07  INIT VOICE  POLY 8', 4, 48, 120, 8),
+      ];
+    } else if (entry.slug === 'blink') {
+      p.elements = [words(tile, 1, '* CLIP *', 0, 12, 128, 16, { align: 'center' }), words(tile, 2, 'INPUT 1  -0.1 DB', 0, 42, 128, 8, { align: 'center' })];
+    } else if (entry.slug === 'smooth-bars' || entry.slug === 'peak-hold') {
+      const id = knob();
+      p.elements = entry.slug === 'smooth-bars'
+        ? [words(tile, 1, 'DRIVE', 4, 4, 0, 8), px(tile, 2, 'hbar', 4, 16, 120, 10, { sourceId: id, frame: true }), px(tile, 3, 'needle', 24, 30, 80, 32, { sourceId: id, frame: true })]
+        : [words(tile, 1, 'PEAK', 4, 4, 0, 8), px(tile, 2, 'hbar', 4, 16, 120, 10, { sourceId: id, frame: true }),
+          ...[0, 1, 2, 3].map((k) => px(tile, 3 + k, 'vbar', 8 + k * 30, 32, 22, 30, { sourceId: id, frame: true }))];
+    } else if (entry.slug === 'slide-in' || entry.slug === 'bounce-in') {
+      p.layouts = [
+        { id: 'mix', name: 'Mix', elements: [words(`${tile}a`, 1, 'MIX', 4, 4, 0, 16), px(`${tile}a`, 2, 'icon', 112, 6, 0, 8, { icon: 'play' }), words(`${tile}a`, 3, 'CH 1  -3 DB', 4, 26, 0, 8), words(`${tile}a`, 4, 'PAN C', 4, 38, 0, 8), px(`${tile}a`, 5, 'bitmap', 4, 50, 120, 10, { bits: waveArt(120, 10, 4) })] },
+        { id: 'fx', name: 'FX', elements: [words(`${tile}b`, 1, 'FX', 4, 4, 0, 16), px(`${tile}b`, 2, 'icon', 112, 6, 0, 8, { icon: 'star' }), words(`${tile}b`, 3, 'REVERB HALL', 4, 26, 0, 8), words(`${tile}b`, 4, 'TIME 2.4 S', 4, 38, 0, 8), px(`${tile}b`, 5, 'bitmap', 4, 50, 120, 10, { bits: waveArt(120, 10, 2) })] },
+      ];
+      p.pages = pagesFrom('mix');
+      flipped.push(name);
+    } else if (entry.slug === 'test-signal') {
+      p.elements = [
+        ...[0, 1, 2, 3].map((k) => px(tile, 1 + k, 'vbar', 4 + k * 12, 6, 9, 52, { frame: true })),
+        px(tile, 5, 'scope', 56, 4, 68, 38, { frame: true }),
+        words(tile, 6, 'LVL', 56, 50, 0, 8),
+        px(tile, 7, 'pct', 82, 50, 0, 8, { suffix: '%' }),
+      ];
+    }
+  }, { extra: 50, script: () => ({ name: 'Signal', source: `// Jumps each knob to a new level now and then, so the bars it drives have somewhere to ease to
+// and a peak to hold; and turns the pages of the displays whose elements arrive.
+const knobs = ${JSON.stringify(driven)};
+const screens = ${JSON.stringify(flipped)};
+function jump() {
+  for (const name of knobs) set(name, Math.round(5 + Math.random() * 95));
+  after(900, jump);
+}
+const page = {};
+function turn() {
+  for (const name of screens) {
+    page[name] = ((page[name] ?? 1) % 2) + 1;
+    ce.components.pixel.layout(name, page[name]);
+  }
+  after(3000, turn);
+}
+after(1000, jump);
+after(3000, turn);
+` }) });
+}
+
+// Phosphor: what moves leaves a trail; a band rolls down; pages left a while burn in.
+function pixelPhosphor() {
+  const burnt = [];
+  return pixelPanel('phosphor', ['phosphor'], 'Phosphor', 'how its dots glow and go out. The burn-in display turns its page every five seconds.', (_, d, entry, { name, tile }) => {
+    const p = d._children.Pixel;
+    if (entry.slug === 'afterglow') {
+      p.elements = [
+        px(tile, 1, 'wave', 4, 4, 120, 36, { waveShape: 'sine', waveCycles: 2, waveSpeed: 0.6 }),
+        words(tile, 2, 'P31 GREEN PHOSPHOR - AFTERGLOW', 4, 50, 120, 8, { scroll: true }),
+      ];
+    } else if (entry.slug === 'refresh-roll') {
+      p.elements = [words(tile, 1, 'SCOPE', 4, 4, 0, 8), px(tile, 2, 'bitmap', 4, 16, 120, 28, { bits: waveArt(120, 28, 2) }), words(tile, 3, 'CH 1  1V/DIV', 4, 50, 0, 8)];
+    } else {
+      p.layouts = [
+        { id: 'one', name: 'One', elements: [words(`${tile}a`, 1, 'CH 1', 4, 4, 0, 24), words(`${tile}a`, 2, 'GAIN +6 DB', 4, 36, 0, 8), words(`${tile}a`, 3, 'MUTE  SOLO', 4, 50, 0, 8)] },
+        { id: 'two', name: 'Two', elements: [words(`${tile}b`, 1, 'CH 2', 60, 4, 0, 24), words(`${tile}b`, 2, 'PAN L 40', 60, 36, 0, 8), words(`${tile}b`, 3, 'SEND A', 60, 50, 0, 8)] },
+      ];
+      p.pages = pagesFrom('one');
+      burnt.push(name);
+    }
+  }, { script: () => ({ name: 'Pages', source: `// Turns the burn-in display's page every five seconds: what each page showed that long stays
+// faintly on the other, and heals.
+const screens = ${JSON.stringify(burnt)};
+const page = {};
+function turn() {
+  for (const name of screens) {
+    page[name] = ((page[name] ?? 1) % 2) + 1;
+    ce.components.pixel.layout(name, page[name]);
+  }
+  after(5000, turn);
+}
+after(5000, turn);
+` }) });
+}
+
+export const PIXEL_PANELS = [
+  ['pixel-attention', pixelAttention],
+  ['pixel-screens', pixelScreens],
+  ['pixel-power', pixelPowerBacklight],
+  ['pixel-change', pixelChange],
+  ['pixel-pages', pixelPages],
+  ['pixel-elements', pixelElements],
+  ['pixel-phosphor', pixelPhosphor],
+];

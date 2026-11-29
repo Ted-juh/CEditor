@@ -90,6 +90,32 @@ const KEYBOARD_FIELD_RANGES = Object.freeze({
 });
 const KEYBOARD_FIELD_SWITCHES = Object.freeze(['Keyboard.latch', 'Keyboard.followPanelKey', 'Keyboard.lightGuide', 'Keyboard.echo', 'Keyboard.showLabels']);
 
+// What a preset may set on a Pixel Display (the Components showcase's Pixel Display): its own layer,
+// its page fade, its Screen effects (utils/pixelEffects.js), the settings that reach every element,
+// and its test signal. Words, ranges and switches only; literal here, as the LCD's are, so this file
+// imports nothing.
+const PIXEL_FIELD_WORDS = Object.freeze({
+  'Pixel.animMode': ['off', 'preset'],
+  'Pixel.animPreset': ['wave', 'scanner', 'rain', 'starfield', 'spinner', 'plasma'],
+  'Pixel.layoutTransition': ['none', 'fade', 'slide'],
+  'Pixel.powerOn': ['off', 'fade', 'selftest', 'warmup', 'crt', 'splash'],
+  'Pixel.changeEffect': ['off', 'roll', 'flash', 'type', 'ghost', 'decode', 'dissolve'],
+  'Pixel.pageEffect': ['off', 'wipe', 'blank', 'dissolve', 'pixelate', 'cascade'],
+  'Pixel.elementEntry': ['off', 'slide', 'bounce'],
+  'Pixel.testSignal': ['', 'program', 'sweep', 'bursts'],
+});
+const PIXEL_FIELD_RANGES = Object.freeze({
+  'Pixel.animSpeed': [0.1, 5],
+  'Pixel.transitionMs': [0, 2000],
+  'Pixel.idleDim': [0, 600],
+  'Pixel.idleLevel': [0, 100],
+  'Pixel.afterglowMs': [0, 3000],
+});
+const PIXEL_FIELD_SWITCHES = Object.freeze([
+  'Pixel.animColour', 'Pixel.messageFlash', 'Pixel.refreshRoll', 'Pixel.burnIn',
+  'Pixel.scrollAll', 'Pixel.blinkAll', 'Pixel.smoothAll', 'Pixel.peakAll',
+]);
+
 const text = (value, max) => String(value ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
 /**
@@ -157,6 +183,10 @@ export function cleanPreset(raw) {
     else if (KEYBOARD_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (KEYBOARD_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(KEYBOARD_FIELD_RANGES[path][1], Math.max(KEYBOARD_FIELD_RANGES[path][0], Number(value)));
     else if (KEYBOARD_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Pixel Display's layer, its Screen effects, its every-element settings and its test signal.
+    else if (PIXEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (PIXEL_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(PIXEL_FIELD_RANGES[path][1], Math.max(PIXEL_FIELD_RANGES[path][0], Number(value)));
+    else if (PIXEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

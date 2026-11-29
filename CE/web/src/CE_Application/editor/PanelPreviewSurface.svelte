@@ -6408,12 +6408,18 @@
       || ownSession.backlightOverride !== undefined;
     const editingHere = lcdEdit.active && lcdEdit.id === getControlId(control);
 
-    if (!Object.keys(live).length && !brightRange && !backInfo && !hasLayouts && !hasOwnOverride && !editingHere) return resolved;
+    // A test signal stands in for what an element has nothing behind it to show, in Preview only
+    // (`testSignals`, false in an exported plug-in), as a meter's does: the renderer keeps its clock.
+    const testing = testSignals && !!String(pixel.testSignal ?? '');
+
+    if (!Object.keys(live).length && !brightRange && !backInfo && !hasLayouts && !hasOwnOverride && !editingHere && !testing) return resolved;
 
     const base = resolved?.control ?? control;
     const basePixel = base?._children?.Pixel ?? {};
     const cp = { ...basePixel, __live: live };
-    if (hasLayouts) cp.__page = { activeLayoutId: resolvePixelActiveLayoutId(control) };
+    if (testing) cp.__testSignal = true;
+    // The overlay up, if one is: a message's flash plays as it comes up.
+    if (hasLayouts) cp.__page = { activeLayoutId: resolvePixelActiveLayoutId(control), overlayId: resolveActiveOverlayLayout(pixel) || '' };
     if (brightRange) {
       const span = brightRange.max - brightRange.min;
       const frac = span === 0 ? 0 : Math.max(0, Math.min(1, (brightRange.value - brightRange.min) / span));

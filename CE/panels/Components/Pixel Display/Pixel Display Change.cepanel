@@ -1,0 +1,523 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "279d649c-c0b5-4e1a-9f3d-279d649c279d",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Pixel Display Change",
+  "scriptId": "component_pixel-change",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 686,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF151D25",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "RollKnob.value",
+      "label": "RollKnob",
+      "controlName": "RollKnob",
+      "path": "RollKnob.value",
+      "min": 60,
+      "max": 180,
+      "defaultValue": 120,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "FlashKnob.value",
+      "label": "FlashKnob",
+      "controlName": "FlashKnob",
+      "path": "FlashKnob.value",
+      "min": 0,
+      "max": 127,
+      "defaultValue": 64,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "TypeOverKnob.value",
+      "label": "TypeOverKnob",
+      "controlName": "TypeOverKnob",
+      "path": "TypeOverKnob.value",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 7,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GhostingKnob.value",
+      "label": "GhostingKnob",
+      "controlName": "GhostingKnob",
+      "path": "GhostingKnob.value",
+      "min": 0,
+      "max": 100,
+      "defaultValue": 35,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "DecodeKnob.value",
+      "label": "DecodeKnob",
+      "controlName": "DecodeKnob",
+      "path": "DecodeKnob.value",
+      "min": 1000,
+      "max": 9999,
+      "defaultValue": 4821,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "DissolveKnob.value",
+      "label": "DissolveKnob",
+      "controlName": "DissolveKnob",
+      "path": "DissolveKnob.value",
+      "min": 0,
+      "max": 100,
+      "defaultValue": 72,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [
+    {
+      "id": "component_pixel-change_1",
+      "name": "Signal",
+      "language": "javascript",
+      "source": "// Turns each knob to a new value now and then, one after another, as a hand would: each display\n// reads its knob, so its words change and its preset plays in the characters that changed.\nconst knobs = [[\"RollKnob\",60,180],[\"FlashKnob\",0,127],[\"TypeOverKnob\",1,64],[\"GhostingKnob\",0,100],[\"DecodeKnob\",1000,9999],[\"DissolveKnob\",0,100]];\nlet turn = 0;\nfunction next() {\n  const [name, min, max] = knobs[turn % knobs.length];\n  set(name, Math.round(min + Math.random() * (max - min)));\n  turn += 1;\n  after(700, next);\n}\nafter(1500, next);\n"
+    }
+  ],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "floating-halo"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1734626332000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pixel Display · Change","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1734626332001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"in only the characters that changed. Each display reads the knob under it: turn one, or watch a script turn them.","_children":{"Fill":{"colour":"FFAEB8C2"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Roll","id":"ctrl_1734626332002","description":"Roll: only the characters that changed roll up, a dot at a time.","controlType":"PixelDisplay"},
+        "Transform": {"x":60,"y":96,"height":136},
+        "Pixel": {"elements":[{"id":"el_roll_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"TEMPO"},{"id":"el_roll_2","name":"reading","kind":"value","x":4,"y":20,"w":0,"h":24,"align":"left","sourceId":"ctrl_1734626332003","prefix":"","suffix":" BPM"},{"id":"el_roll_3","name":"bar","kind":"hbar","x":4,"y":52,"w":120,"h":6,"align":"left","sourceId":"ctrl_1734626332003","frame":true}],"changeEffect":"roll"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollKnob","id":"ctrl_1734626332003","controlType":"Knob"},
+        "Transform": {"x":168,"y":238,"width":44,"height":44},
+        "Behavior": {"defaultValue":120,"min":60,"max":180,"step":1,"defaultCurrentValue":120}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollCaption","id":"ctrl_1734626332004","controlType":"Label"},
+        "Transform": {"x":40,"y":294,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Roll","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollHow","id":"ctrl_1734626332005","controlType":"Label"},
+        "Transform": {"x":40,"y":316,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS WORDS CHANGE","_children":{"Fill":{"colour":"FF83DDE5"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollWhat","id":"ctrl_1734626332006","controlType":"Label"},
+        "Transform": {"x":44,"y":334,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"only the characters that changed roll up, a dot at a time","_children":{"Fill":{"colour":"FFAEB8C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Flash","id":"ctrl_1734626332007","description":"Flash: what changed lights inverse a moment.","controlType":"PixelDisplay"},
+        "Transform": {"x":380,"y":96,"height":136},
+        "Pixel": {"elements":[{"id":"el_flash_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"CUTOFF"},{"id":"el_flash_2","name":"reading","kind":"value","x":4,"y":20,"w":0,"h":24,"align":"left","sourceId":"ctrl_1734626332008","prefix":"","suffix":""},{"id":"el_flash_3","name":"bar","kind":"hbar","x":4,"y":52,"w":120,"h":6,"align":"left","sourceId":"ctrl_1734626332008","frame":true}],"changeEffect":"flash"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlashKnob","id":"ctrl_1734626332008","controlType":"Knob"},
+        "Transform": {"x":488,"y":238,"width":44,"height":44},
+        "Behavior": {"defaultValue":64,"max":127,"step":1,"defaultCurrentValue":64}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlashCaption","id":"ctrl_1734626332009","controlType":"Label"},
+        "Transform": {"x":360,"y":294,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Flash","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlashHow","id":"ctrl_1734626332010","controlType":"Label"},
+        "Transform": {"x":360,"y":316,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS WORDS CHANGE","_children":{"Fill":{"colour":"FF83DDE5"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlashWhat","id":"ctrl_1734626332011","controlType":"Label"},
+        "Transform": {"x":364,"y":334,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what changed lights inverse a moment","_children":{"Fill":{"colour":"FFAEB8C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypeOver","id":"ctrl_1734626332012","description":"Type over: what changed is typed again, left to right.","controlType":"PixelDisplay"},
+        "Transform": {"x":700,"y":96,"height":136},
+        "Pixel": {"elements":[{"id":"el_typeover_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"PROGRAM"},{"id":"el_typeover_2","name":"reading","kind":"value","x":4,"y":20,"w":0,"h":24,"align":"left","sourceId":"ctrl_1734626332013","prefix":"P-","suffix":""},{"id":"el_typeover_3","name":"bar","kind":"hbar","x":4,"y":52,"w":120,"h":6,"align":"left","sourceId":"ctrl_1734626332013","frame":true}],"changeEffect":"type"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypeOverKnob","id":"ctrl_1734626332013","controlType":"Knob"},
+        "Transform": {"x":808,"y":238,"width":44,"height":44},
+        "Behavior": {"defaultValue":7,"min":1,"max":64,"step":1,"defaultCurrentValue":7}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypeOverCaption","id":"ctrl_1734626332014","controlType":"Label"},
+        "Transform": {"x":680,"y":294,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Type over","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypeOverHow","id":"ctrl_1734626332015","controlType":"Label"},
+        "Transform": {"x":680,"y":316,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS WORDS CHANGE","_children":{"Fill":{"colour":"FF83DDE5"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypeOverWhat","id":"ctrl_1734626332016","controlType":"Label"},
+        "Transform": {"x":684,"y":334,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what changed is typed again, left to right","_children":{"Fill":{"colour":"FFAEB8C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Ghosting","id":"ctrl_1734626332017","description":"Ghosting: the old dots fade away under the new.","controlType":"PixelDisplay"},
+        "Transform": {"x":60,"y":386,"height":136},
+        "Pixel": {"elements":[{"id":"el_ghosting_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"RESONANCE"},{"id":"el_ghosting_2","name":"reading","kind":"value","x":4,"y":20,"w":0,"h":24,"align":"left","sourceId":"ctrl_1734626332018","prefix":"","suffix":" %"},{"id":"el_ghosting_3","name":"bar","kind":"hbar","x":4,"y":52,"w":120,"h":6,"align":"left","sourceId":"ctrl_1734626332018","frame":true}],"changeEffect":"ghost"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostingKnob","id":"ctrl_1734626332018","controlType":"Knob"},
+        "Transform": {"x":168,"y":528,"width":44,"height":44},
+        "Behavior": {"defaultValue":35,"max":100,"step":1,"defaultCurrentValue":35}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostingCaption","id":"ctrl_1734626332019","controlType":"Label"},
+        "Transform": {"x":40,"y":584,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Ghosting","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostingHow","id":"ctrl_1734626332020","controlType":"Label"},
+        "Transform": {"x":40,"y":606,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS WORDS CHANGE","_children":{"Fill":{"colour":"FF83DDE5"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostingWhat","id":"ctrl_1734626332021","controlType":"Label"},
+        "Transform": {"x":44,"y":624,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the old dots fade away under the new","_children":{"Fill":{"colour":"FFAEB8C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Decode","id":"ctrl_1734626332022","description":"Decode: what changed scrambles and settles, character by character.","controlType":"PixelDisplay"},
+        "Transform": {"x":380,"y":386,"height":136},
+        "Pixel": {"elements":[{"id":"el_decode_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"SEED"},{"id":"el_decode_2","name":"reading","kind":"value","x":4,"y":20,"w":0,"h":24,"align":"left","sourceId":"ctrl_1734626332023","prefix":"","suffix":""},{"id":"el_decode_3","name":"bar","kind":"hbar","x":4,"y":52,"w":120,"h":6,"align":"left","sourceId":"ctrl_1734626332023","frame":true}],"changeEffect":"decode"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeKnob","id":"ctrl_1734626332023","controlType":"Knob"},
+        "Transform": {"x":488,"y":528,"width":44,"height":44},
+        "Behavior": {"defaultValue":4821,"min":1000,"max":9999,"step":1,"defaultCurrentValue":4821}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeCaption","id":"ctrl_1734626332024","controlType":"Label"},
+        "Transform": {"x":360,"y":584,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Decode","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeHow","id":"ctrl_1734626332025","controlType":"Label"},
+        "Transform": {"x":360,"y":606,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS WORDS CHANGE","_children":{"Fill":{"colour":"FF83DDE5"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeWhat","id":"ctrl_1734626332026","controlType":"Label"},
+        "Transform": {"x":364,"y":624,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what changed scrambles and settles, character by character","_children":{"Fill":{"colour":"FFAEB8C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Dissolve","id":"ctrl_1734626332027","description":"Dissolve: the changed dots turn over in a scattered order.","controlType":"PixelDisplay"},
+        "Transform": {"x":700,"y":386,"height":136},
+        "Pixel": {"elements":[{"id":"el_dissolve_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"VOLUME"},{"id":"el_dissolve_2","name":"reading","kind":"value","x":4,"y":20,"w":0,"h":24,"align":"left","sourceId":"ctrl_1734626332028","prefix":"","suffix":""},{"id":"el_dissolve_3","name":"bar","kind":"hbar","x":4,"y":52,"w":120,"h":6,"align":"left","sourceId":"ctrl_1734626332028","frame":true}],"changeEffect":"dissolve"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DissolveKnob","id":"ctrl_1734626332028","controlType":"Knob"},
+        "Transform": {"x":808,"y":528,"width":44,"height":44},
+        "Behavior": {"defaultValue":72,"max":100,"step":1,"defaultCurrentValue":72}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DissolveCaption","id":"ctrl_1734626332029","controlType":"Label"},
+        "Transform": {"x":680,"y":584,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Dissolve","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DissolveHow","id":"ctrl_1734626332030","controlType":"Label"},
+        "Transform": {"x":680,"y":606,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS WORDS CHANGE","_children":{"Fill":{"colour":"FF83DDE5"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DissolveWhat","id":"ctrl_1734626332031","controlType":"Label"},
+        "Transform": {"x":684,"y":624,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the changed dots turn over in a scattered order","_children":{"Fill":{"colour":"FFAEB8C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

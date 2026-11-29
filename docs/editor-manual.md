@@ -741,6 +741,20 @@ slide, a blank or a dissolve); and the backlight, which dims after so many secon
 and flashes as a message, an overlay page, comes up. They play in Preview and the exported plug-in,
 never on the canvas while you edit, and not at all when the computer asks for reduced motion.
 
+A Pixel Display has **Screen effects** of its own, in the dots: **Power** (the backlight and then the
+rows, every dot lit a moment as a self-test, a VFD warming, a tube's line opening out to the screen,
+or a splash of words typed and held); **Change**, as an element's words change, in only the
+characters that changed (they roll up a dot at a time, flash, are typed again, leave a fading ghost,
+scramble, or dissolve); **Page** (a wipe, a blank, a dissolve dot by dot, a pixelation coarse to
+fine, or a **Cascade**, its elements coming on one after another); **Arrive**, its elements sliding
+or dropping in as a page shows; the backlight's dim and flash, as on an LCD; and its phosphor:
+**Afterglow**, a dot fading as it goes out so what moves leaves a trail, **Refresh Roll**, a brighter
+band rolling down the glass, and **Burn-in**, what was lit a few seconds staying faintly when it goes
+out, and healing. Under **Every element**, **Marquee**, **Blink**, **Smooth** and **Peak Hold** reach
+every element at once, and **Test Signal** moves the bars, needles, scopes and readings that have
+nothing behind them, in Preview only and never in an exported plug-in. The same rules hold as for the
+LCD: in Preview and the plug-in, never on the canvas, not at all under reduced motion.
+
 ### The keyboard
 
 A **Keyboard** is a piano's keys: a click plays a note, a drag across the keys a glissando, and
@@ -1432,6 +1446,12 @@ Ripple out from the key pressed). A keyboard's keys are parts an animation can p
 key**, **Keys held**, **Keys in the key**), one after another along it, and **When a key goes
 down**, **When a key is let go** and **When a chord is held** play animations as notes are played,
 echoed or demoed.
+**Pixel Display** has **Attention**, the whole display; **Screens**, its own layer (Wave, Scanner,
+Rain, Starfield, Spinner, Plasma, Colour plasma); then its Screen effects, above: **Power**,
+**Change**, **Pages** (with the Fade and Slide it already had), **Every element**, **Phosphor** and
+**Backlight**, all settings. Besides the LCD's three refusals, a change effect is refused on a
+display with no words, Smooth bars and Peak hold on one with no bars, Marquee on one with no text
+element given a width, and the test signal on one whose every element has a source.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1644,7 +1664,10 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   it; and **LCD Pages**, three pages each, a soft key on the screen for the next. **Keyboard** is the
   seventh, each panel in a set of its own: **Keyboard Attention**, **Playing** (the panel in D
   minor), **Travel**, **Light**, **Notes in**, **Words** and **Together**, most of their keyboards
-  playing their demo in Preview.
+  playing their demo in Preview. **Pixel Display** is the eighth, each panel in a set of its own
+  that dresses its screens (an OLED, a red LED matrix, a VFD, a reflective LCD, green phosphor):
+  **Pixel Display Attention**, **Screens**, **Power & Backlight**, **Change** (each screen reading the
+  knob under it), **Pages**, **Every element** and **Phosphor**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1663,7 +1686,10 @@ Most of them play by themselves. A few wait for you:
   same, turning their knobs and pages; **LCD Power & Backlight** powers on once, as Preview starts,
   so stop and start Preview to see it again. The **Keyboard** panels play their demos by
   themselves and under your hand; **Echo MIDI in** waits for a MIDI keyboard played into CEditor,
-  and the power-on sweep and the scale reveal play as Preview starts.
+  and the power-on sweep and the scale reveal play as Preview starts. **Pixel Display Change**,
+  **Pages**, **Every element** and **Phosphor** run small scripts (turning knobs and pages), so trust
+  them; **Pixel Display Power & Backlight** powers on as Preview starts, and its SAVE is yours to
+  press.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

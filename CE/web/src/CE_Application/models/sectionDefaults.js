@@ -833,6 +833,27 @@ export const SECTION_DEFAULTS = {
     layouts: [],
     layoutTransition: 'none',      // none | fade | slide — animate on layout switch
     transitionMs: 250,
+    // Screen effects (utils/pixelEffects.js), played on the dots in Preview and the plug-in, never
+    // on the editor's canvas. Off, every one: a display draws exactly as before.
+    powerOn: 'off',                // as the panel opens: off | fade | selftest | warmup | crt | splash
+    splashText: '',                // the boot splash's words, '|' between lines (empty: READY)
+    changeEffect: 'off',           // as an element's words change: off | roll | flash | type | ghost | decode | dissolve
+    pageEffect: 'off',             // as its page changes: off | wipe | blank | dissolve | pixelate | cascade
+    elementEntry: 'off',           // as a page shows, its elements arrive: off | slide | bounce
+    idleDim: 0,                    // seconds with nothing new before the backlight dims (0 = never)
+    idleLevel: 30,                 // how bright it dims to, percent
+    messageFlash: false,           // the backlight flashes twice as an overlay comes up
+    afterglowMs: 0,                // phosphor: a dot fades over this long as it goes out (0 = at once)
+    refreshRoll: false,            // phosphor: a brighter band rolls down the glass
+    burnIn: false,                 // phosphor: a dot lit a long while stays faintly when it goes out
+    // Settings that reach every element at once; each element's own still works.
+    scrollAll: false,              // every line too long for its box scrolls
+    blinkAll: false,               // everything on it blinks
+    smoothAll: false,              // every bar, slider and needle eases to its value
+    peakAll: false,                // every bar holds its peak
+    // A stand-in for a signal, in Preview only: elements with nothing behind them move ('' = none;
+    // program | sweep | bursts, the Meter's).
+    testSignal: '',
     pages: {
       defaultLayoutId: '',
       selectorSourceId: '',

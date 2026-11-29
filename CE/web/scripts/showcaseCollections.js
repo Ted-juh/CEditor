@@ -9,7 +9,7 @@ import { SONGS } from './songBookPanels.js';
 import { MECHANISMS } from './mechanismsPanels.js';
 import { GALLERY } from './galleryPanels.js';
 import { SYNTHS } from './synthPanels.js';
-import { KNOB_PANELS, SLIDER_PANELS, BUTTON_PANELS, CHOICE_PANELS, METER_PANELS, LCD_PANELS, KEYBOARD_PANELS } from './componentPanels.js';
+import { KNOB_PANELS, SLIDER_PANELS, BUTTON_PANELS, CHOICE_PANELS, METER_PANELS, LCD_PANELS, KEYBOARD_PANELS, PIXEL_PANELS } from './componentPanels.js';
 import { serializePanel } from '../src/CE_Application/stores/panelModel.js';
 
 const PANELS = join(import.meta.dirname, '../../panels');
@@ -28,6 +28,7 @@ export const COLLECTIONS = Object.freeze({
   meter: { folder: 'Components/Meter', list: METER_PANELS },
   lcd: { folder: 'Components/LCD', list: LCD_PANELS },
   keyboard: { folder: 'Components/Keyboard', list: KEYBOARD_PANELS },
+  pixel: { folder: 'Components/Pixel Display', list: PIXEL_PANELS },
 });
 
 /** The folder a collection is written to. */

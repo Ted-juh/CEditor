@@ -3885,6 +3885,7 @@
         height={displayH}
         editable={editorInteractionEnabled && isSelected && !isEditorLocked}
         {scale}
+        live={previewSessionOverride != null}
       />
     {/if}
 

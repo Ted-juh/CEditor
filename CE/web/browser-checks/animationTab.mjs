@@ -849,6 +849,8 @@ assert.deepEqual(await ev(() => window.__anim.builtinRows()), [{
   component: 'LCD', groups: ['Motion', 'Screens', 'Power', 'Change', 'Pages', 'Backlight'], count: 26, first: 'Marquee a line too long',
 }, {
   component: 'Keyboard', groups: ['Attention', 'Playing', 'Travel', 'Light', 'Notes in', 'Words', 'Together'], count: 27, first: 'Pulse always',
+}, {
+  component: 'Pixel Display', groups: ['Attention', 'Screens', 'Power', 'Change', 'Pages', 'Every element', 'Phosphor', 'Backlight'], count: 42, first: 'Pulse always',
 }]);
 await ev(() => window.__anim.libraryButton('ce:knob:lift', 'Apply'));
 await settle();

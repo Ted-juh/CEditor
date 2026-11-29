@@ -212,6 +212,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Meter.')) sections.add('Meter');
     if (path.startsWith('Display.')) sections.add('Display');
     if (path.startsWith('Keyboard.')) sections.add('Keyboard');
+    if (path.startsWith('Pixel.')) sections.add('Pixel');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -345,6 +346,51 @@ export function lcdScreenRefuses(preset, drawn) {
   return '';
 }
 
+// The kinds a Pixel Display draws as words, and as a bar (utils/pixelElements.js), literal so this
+// file keeps its imports.
+const PIXEL_WORD_KINDS = new Set(['static', 'name', 'value', 'pct', 'midiValue', 'note', 'text', 'state', 'edit', 'clock']);
+const PIXEL_BAR_KINDS = new Set(['hbar', 'vbar', 'hslider', 'vslider', 'needle']);
+const PIXEL_SIGNAL_KINDS = new Set([...PIXEL_BAR_KINDS, 'wave', 'scope', 'value', 'pct', 'midiValue', 'note']);
+
+/**
+ * Why a Pixel Display preset would play on nothing on this display as it is drawn, or '' (the
+ * Components showcase's Pixel Display: utils/pixelEffects.js): the LCD's three, and the ones its
+ * elements answer. A change of words wants words; Every element's settings want an element of the
+ * kind they reach; a test signal wants an element with nothing behind it.
+ */
+export function pixelScreenRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'PixelDisplay') return '';
+  const fields = preset?.fields ?? {};
+  const pixel = drawn._children.Pixel ?? {};
+  const asApplied = (key) => (`Pixel.${key}` in fields ? fields[`Pixel.${key}`] : pixel[key]);
+  const layouts = Array.isArray(pixel.layouts) ? pixel.layouts : [];
+  const elements = [...(Array.isArray(pixel.elements) ? pixel.elements : []), ...layouts.flatMap((l) => (Array.isArray(l?.elements) ? l.elements : []))];
+  const has = (test) => elements.some((el) => el && el.visible !== false && test(el, String(el.kind ?? '')));
+  const on = (key, off = 'off') => key in fields && fields[key] !== off;
+  if ((Number(fields['Pixel.idleDim']) > 0 || fields['Pixel.messageFlash'] === true) && asApplied('backlightOn') === false) {
+    return 'It plays on the backlight, and this display\'s glass has none (an OLED, a reflective or a drafting screen).';
+  }
+  if ((on('Pixel.pageEffect') || on('Pixel.layoutTransition', 'none')) && !layouts.length) {
+    return 'It plays as the screen changes page, and this display has no pages: give it layouts (the Pixel tab\'s Layouts).';
+  }
+  if (fields['Pixel.messageFlash'] === true && !(pixel.pages?.overlays ?? []).length) {
+    return 'It flashes as a message comes up, an overlay page, and this display has none: add one under Pages.';
+  }
+  if (on('Pixel.changeEffect') && !has((_, kind) => PIXEL_WORD_KINDS.has(kind))) {
+    return 'It plays as an element\'s words change, and this display shows no words: add a text element.';
+  }
+  if ((fields['Pixel.smoothAll'] === true || fields['Pixel.peakAll'] === true) && !has((_, kind) => PIXEL_BAR_KINDS.has(kind))) {
+    return 'It plays on the bars, sliders and needles, and this display has none: add one under Elements.';
+  }
+  if (fields['Pixel.scrollAll'] === true && !has((el, kind) => PIXEL_WORD_KINDS.has(kind) && Number(el.w) > 0)) {
+    return 'It scrolls a line too long for its box, and no element here has one: give a text element a width.';
+  }
+  if (on('Pixel.testSignal', '') && !has((el, kind) => PIXEL_SIGNAL_KINDS.has(kind) && !el.sourceId)) {
+    return 'It moves the elements with nothing behind them, and every element here has a source.';
+  }
+  return '';
+}
+
 /**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
@@ -407,7 +453,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};
