@@ -10,8 +10,7 @@
   import { CONTROL_SET_CONTEXT_KEY, CONTROL_SET_LAMP_CONTEXT_KEY, CONTROL_SET_SOURCES_CONTEXT_KEY, controlSetForPanel } from '../models/controlSets.js';
   import { PANEL_SURFACE_CONTEXT_KEY } from '../utils/linearEdges.js';
   import { resolveControlFamily, resolveControlForSet } from '../models/controlSetFamilies.js';
-  import { materialActive } from '../utils/materialFilter.js';
-  import MaterialFilter from '../../CE_Panel/components/MaterialFilter.svelte';
+  import PanelSolidLayer from './PanelSolidLayer.svelte';
   import { keyboardConfig, keyboardContext, keyboardNoteAt, keyboardPress } from '../utils/keyboardLayout.js';
   import CanvasControl from './CanvasControl.svelte';
   import GuideLines from './GuideLines.svelte';
@@ -360,14 +359,12 @@
   const panelSetSources = () => ({ document: panel?.controlSets ?? [] });
   setContext(CONTROL_SET_SOURCES_CONTEXT_KEY, panelSetSources);
   // The set's lamp, for every material filter on this panel; and the set's own material for the
-  // panel behind the controls (a black tolex, a bead-blasted plate), lit by the same lamp.
+  // panel behind the controls (a black tolex, a bead-blasted plate), lit by the same lamp
+  // (PanelSolidLayer, which draws it once rather than under every repaint).
   setContext(CONTROL_SET_LAMP_CONTEXT_KEY, () => controlSetForPanel(panel)?.lamp ?? null);
-  const surfaceUid = $props.id();
-  const panelMaterialId = `panel-material-${surfaceUid}`;
   let panelControlSet = $derived(controlSetForPanel(panel));
   // The panel's own, when the author kept a material while applying a set (utils/controlSetApply.js).
   let panelMaterial = $derived(panel?.surfaceMaterial ?? panelControlSet?.panel?.material ?? null);
-  let panelLit = $derived(materialActive(panelMaterial));
 
   const DEFAULT_LAYER_ORDER = ['solid', 'gradient', 'image', 'texture'];
 
@@ -9534,12 +9531,20 @@
   data-mount-pending={mountedCount < allRenderItems.length ? '' : undefined}
   use:bindSurface
 >
-  {#if panelLit}
-    <MaterialFilter id={panelMaterialId} material={panelMaterial} lamp={panelControlSet?.lamp ?? null} />
-  {/if}
   {#each panel.bgLayerOrder ?? DEFAULT_LAYER_ORDER as layerId}
     {#if bgLayers[layerId]}
-      <div class="bg-layer" style={`${bgLayers[layerId]}${layerId === 'solid' && panelLit ? ` filter: url(#${panelMaterialId});` : ''}`}></div>
+      {#if layerId === 'solid'}
+        <PanelSolidLayer
+          layerStyle={bgLayers.solid}
+          material={panelMaterial}
+          lamp={panelControlSet?.lamp ?? null}
+          width={panel.width}
+          height={panel.height}
+          {scale}
+        />
+      {:else}
+        <div class="bg-layer" style={bgLayers[layerId]}></div>
+      {/if}
     {/if}
   {/each}
 
