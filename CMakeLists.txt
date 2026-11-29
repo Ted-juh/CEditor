@@ -2300,6 +2300,7 @@ if (TARGET CEditor)
     install(DIRECTORY "${CE_ROOT}/panels/Control set starters/"
         DESTINATION "CE/panels/Control set starters" COMPONENT CEditor FILES_MATCHING PATTERN "*.cepanel")
     install(TARGETS CEditor
+        BUNDLE DESTINATION "." COMPONENT CEditor
         RUNTIME DESTINATION "." COMPONENT CEditor
         RESOURCE DESTINATION "." COMPONENT CEditor
     )
@@ -2338,14 +2339,14 @@ if(APPLE AND TARGET CEHostStandalone AND TARGET CEditorPluginScanner AND TARGET 
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:CEditorPluginScanner>" "$<TARGET_FILE_DIR:CEHostStandalone>/CEditorPluginScanner"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_SOURCE_DIR}/tools/macos/hostage.json" "$<TARGET_FILE_DIR:CEHostStandalone>/hostage.json"
+            "${CMAKE_SOURCE_DIR}/tools/macos/hostage.json" "$<TARGET_FILE_DIR:CEHostStandalone>/../Resources/hostage.json"
         VERBATIM)
     # A build target also refreshes helpers when only a helper changed and the app
     # itself did not relink (POST_BUILD alone would leave a stale scanner).
     add_custom_target(HoSTageMac
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:CEditorPluginScanner>" "$<TARGET_FILE_DIR:CEHostStandalone>/CEditorPluginScanner"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:CEditorPluginWorker>" "$<TARGET_FILE_DIR:CEHostStandalone>/CEditorPluginWorker"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/tools/macos/hostage.json" "$<TARGET_FILE_DIR:CEHostStandalone>/hostage.json"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/tools/macos/hostage.json" "$<TARGET_FILE_DIR:CEHostStandalone>/../Resources/hostage.json"
         DEPENDS CEHostStandalone CEditorPluginScanner CEditorPluginWorker VERBATIM)
 endif()
 

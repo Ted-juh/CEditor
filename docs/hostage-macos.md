@@ -1,12 +1,52 @@
-# HoSTage macOS port — prepared on Windows, not yet built on macOS
+# HoSTage macOS port — Intel development preview
 
 2026-11-29. Branch: `feature/macos`. Base: local `main`, `a21b3729`.
 Separate worktree: `C:/dev/worktrees/hostage-macos`.
 The existing Windows checkout and its uncommitted work were not changed.
 
-This is source preparation for a standalone Mac preview, **not a verified Mac release**.
-No Mac executable has been compiled or run. Heavy builds, CI, publishing, signing and
-notarization were not run. The owner can continue working in Windows.
+An Intel development preview was compiled, packaged and launched on 2026-11-29 in the
+Windows-hosted copy of the owner's macOS VM. The original Linux VM was not changed.
+This is **not a public Mac release**: the app is ad-hoc signed, not notarized; Apple Silicon,
+physical audio/MIDI hardware and older macOS versions remain untested.
+
+## Verified Intel VM build
+
+- Guest: macOS 26.7.3 (25G342), x86_64, 32 GB RAM, 8 CPUs.
+- Tools: AppleClang 21.0.0.21000101 / Command Line Tools 26.6, CMake 4.5.1,
+  Ninja 1.13.2, Node 22.23.5, npm 10.9.9, native JUCE 8.0.7 juceaide.
+- Independent guest checkout: `/Users/tedjuh/Developer/hostage-macos`, branch `feature/macos`.
+  Portable tools are under `~/Developer/hostage-tools`; source its `env.sh` before rebuilding.
+- `bootstrap-tools.sh` and `build.sh intel` completed (the initial configure exposed the
+  missing macOS `BUNDLE DESTINATION`; the resumed configure/build passed after the fix).
+- All five native tests passed: MachOArchitectures, PluginWorkerMacTransport,
+  PluginWorkerProtocol, PluginWorkerDataPlane and PluginWorkerBlockBridge.
+- Dexed 1.1.1 from its official release passed the real-VST smoke both with build-tree
+  helpers and with the signed helpers in the installed app: isolated scan, handshake,
+  64 blocks at 48 kHz / 256 samples, 17,002 bytes of state restored, 2,264 parameters.
+  This proves the processing/state path ran; it is not a listening or latency assessment.
+- Packaging exposed a manifest in `Contents/MacOS`; it now belongs in `Contents/Resources`,
+  which the existing manifest loader already searches. Ad-hoc signing and
+  `codesign --verify --deep --strict` then passed.
+- Installed outside the checkout at `~/Applications/HoSTage.app`. Launch succeeded;
+  the VM's QMP framebuffer showed the embedded rack, keyboard, library and settings controls.
+  The header selected Apple Virtual Sound Device at 48 kHz / 512 samples.
+  Windows window capture returned a stale desktop, so visual verification used the VM's
+  own framebuffer. Interactive plug-in-editor checks remain to do.
+- No GitHub push, CI change, merge, Developer ID signing or notarization was performed.
+
+To rebuild inside this VM:
+
+```sh
+source ~/Developer/hostage-tools/env.sh
+cd ~/Developer/hostage-macos
+bash tools/macos/build.sh intel
+bash tools/macos/package.sh build/hostage-macos-intel build/mac-preview-next
+```
+
+Use a new packaging destination each time. Copy the resulting app into `~/Applications`
+with the running app closed. The first successful package is in `build/mac-preview-2`.
+Dexed was installed only in the guest user's `~/Library/Audio/Plug-Ins/VST3` for testing;
+it is not included in the HoSTage package.
 
 ## Prepared implementation
 
@@ -89,7 +129,7 @@ bash tools/macos/build.sh intel
 
 Expected app path:
 `build/hostage-macos-intel/CEHostStandalone_artefacts/Release/HoSTage.app`.
-The scripts and this path are prepared from the build configuration; they await a real Mac run.
+The Intel build and this app path were verified in the VM above.
 If the app target is built directly, use `HoSTageMac` afterward to refresh both helper binaries.
 
 Build and run the transport/architecture and existing worker protocol tests before loading
@@ -105,7 +145,7 @@ ctest --test-dir build/hostage-macos-intel -C Release --output-on-failure \
 ```
 
 `PluginWorkerMacTransport` covers duplicate-resource refusal, timeouts, coalescing, ownership
-transfer, actual child-process attachment/data publication, and cleanup. It was added but **not run**.
+transfer, actual child-process attachment/data publication, and cleanup. It passed in the Intel VM.
 The existing real-VST smoke target is enabled by the presets but is not a default test:
 
 ```sh
@@ -164,8 +204,10 @@ are stored in scripts. A development/ad-hoc ZIP is not a notarized release.
 - An attempted additional `hostageDataFolders.test.js` run could not load `svelte`: this clean
   worktree has no installed web dependencies. It was not counted as a pass. No dependency install
   or web build was done merely to rerun that unrelated check.
-- macOS source, Swift inventory, full CMake configuration, app build, runtime tests, hardware,
-  signing and notarization remain unverified. The main checkout was not built or modified.
+- These were the original Windows-only preparation checks. The subsequent Intel Mac build,
+  native tests, packaged smoke and launch are recorded above. Hardware, ARM execution, older
+  macOS, interactive editor checks and notarization remain unverified. The main checkout was
+  not built or modified.
 
 ## Reference points
 
