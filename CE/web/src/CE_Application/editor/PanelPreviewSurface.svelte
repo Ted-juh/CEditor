@@ -12,7 +12,8 @@
   import { resolveControlFamily, resolveControlForSet } from '../models/controlSetFamilies.js';
   import { materialActive } from '../utils/materialFilter.js';
   import MaterialFilter from '../../CE_Panel/components/MaterialFilter.svelte';
-  import { keyboardConfig, keyboardContext, keyboardNoteAt, keyboardPress } from '../utils/keyboardLayout.js';
+  import { keyboardConfig, keyboardContext, keyboardNoteAt, keyboardPress, keyboardRange } from '../utils/keyboardLayout.js';
+  import { demoHeld } from '../utils/keyboardDemo.js';
   import CanvasControl from './CanvasControl.svelte';
   import GuideLines from './GuideLines.svelte';
   import { isDisplayOnly } from '../utils/displayMode.js';
@@ -4522,10 +4523,61 @@
   }
   function applyKeyboardValueSource(control, resolved) {
     if (!isKeyboardControl(control)) return resolved;
-    const base = keyboardControlWith(resolved?.control ?? control, sessionFor(control)?.keyboardLast);
+    const session = sessionFor(control) ?? {};
+    const base = keyboardControlWith(resolved?.control ?? control, session.keyboardLast);
+    const cfg = base._children.Keyboard ?? {};
+    // What its keys show: what is played on it, and, drawn only and never sent, what arrives on MIDI
+    // in (Echo, off unless asked for) and what its Demo plays in Preview. Each with the velocity it
+    // came at, for a light that follows velocity.
+    const shown = new Set(session.keyboardHeld ?? []);
+    const velocities = {};
+    if (cfg.echo === true) {
+      ensureNoteInput();
+      for (const entry of inputHeldEntries($midiNoteState.notes, numberOr(cfg.echoChannel, 0))) {
+        shown.add(entry.note);
+        velocities[entry.note] = entry.velocity;
+      }
+    }
+    if (keyboardDemoKind(control) !== 'off') {
+      ensureKeyboardDemo();
+      for (const entry of session.keyboardDemo ?? []) {
+        shown.add(entry.note);
+        velocities[entry.note] = entry.velocity;
+      }
+    }
     return { ...resolved, control: { ...base, _children: { ...base._children,
-      Keyboard: { ...base._children.Keyboard, __held: sessionFor(control)?.keyboardHeld ?? [], __context: keyboardContext(control) },
+      Keyboard: { ...cfg, __held: [...shown], __velocities: velocities, __context: keyboardContext(control) },
     } } };
+  }
+
+  // A keyboard's Demo (utils/keyboardDemo.js): a phrase or chords on its own keys, so it moves in
+  // Preview with nothing plugged in. In Preview only, as a meter's test signal (`testSignals`, false
+  // in an exported plug-in). It lights keys through the session and nothing else: not
+  // playKeyboardKey, which sends the note, raises onHit and fans the value out to bindings, and not
+  // patchControlSession, which sends the control's device bindings. Its clock stops itself when no
+  // keyboard plays one.
+  const keyboardDemoStart = {};
+  let keyboardDemoRunning = false;
+  let keyboardDemoTimer = null;
+  onDestroy(() => clearTimeout(keyboardDemoTimer));
+  const keyboardDemoKind = (control) => (testSignals && isKeyboardControl(control) ? String(keyboardConfig(control).demo ?? 'off') : 'off');
+  function ensureKeyboardDemo() {
+    if (keyboardDemoRunning) return;
+    keyboardDemoRunning = true;
+    const tick = () => {
+      const demos = surfaceDestroyed ? [] : allControls.filter((c) => keyboardDemoKind(c) !== 'off');
+      if (!demos.length) { keyboardDemoRunning = false; return; }
+      const now = Date.now();
+      for (const c of demos) {
+        const id = getControlId(c);
+        const start = (keyboardDemoStart[id] ??= now);
+        const notes = demoHeld(keyboardDemoKind(c), now - start, { ...keyboardRange(c), context: keyboardContext(c) });
+        const before = sessionFor(c)?.keyboardDemo ?? [];
+        if (JSON.stringify(before) !== JSON.stringify(notes)) updatePanelPreviewSession(id, { keyboardDemo: notes });
+      }
+      keyboardDemoTimer = setTimeout(tick, 30);
+    };
+    keyboardDemoTimer = setTimeout(tick, 0);
   }
 
   // --- Drum Pads: fixed-note trigger grid --------------------------------------

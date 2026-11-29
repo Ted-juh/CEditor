@@ -18,6 +18,8 @@ export const OPTION_ORDERS = Object.freeze(['forward', 'reverse', 'fromChosen', 
 export const OPTION_ORDER_LABELS = Object.freeze({ forward: 'In order', reverse: 'Last first', fromChosen: 'Out from the chosen', scattered: 'Scattered' });
 /** The same orders as a meter's lamps are offered them. */
 export const LAMP_ORDER_LABELS = Object.freeze({ forward: 'Along the row', reverse: 'From the top down', fromChosen: 'Out from the level', scattered: 'Scattered' });
+/** The same orders, as a keyboard's keys hear them (the Keyboard showcase). */
+export const KEY_ORDER_LABELS = Object.freeze({ forward: 'Low to high', reverse: 'High to low', fromChosen: 'Out from the key played', scattered: 'Scattered' });
 const RANK_VARS = Object.freeze({ forward: '--ce-rank-forward', reverse: '--ce-rank-reverse', fromChosen: '--ce-rank-chosen', scattered: '--ce-rank-scattered' });
 const MAX_STAGGER = 2000;
 

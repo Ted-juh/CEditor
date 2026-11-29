@@ -30,6 +30,8 @@
   import ShapeRenderer from './ShapeRenderer.svelte';
   import { ownRendererKind } from '../models/componentFamilies.js';
   import KeyboardRenderer from './KeyboardRenderer.svelte';
+  import { keyboardKeys } from '../utils/keyboardLayout.js';
+  import { chordName, noteLabel } from '../utils/chordNames.js';
   import StepSequencerRenderer from './StepSequencerRenderer.svelte';
   import TabContainerRenderer from './TabContainerRenderer.svelte';
   import { isChildOnActivePage, tabGeometry } from '../utils/tabContainerLayout.js';
@@ -1847,8 +1849,16 @@
   // it clips and When it crosses a level all listen to it. It has no Behavior for the runtime to read
   // a value from, so its level, as it arrives, takes the value's place in what the player is given.
   // Heard, never sent.
+  // A keyboard's keys are what its note triggers hear (the Keyboard showcase): the keys it shows down,
+  // played, echoed from MIDI in or its demo's, as the surface gives them. Heard, never sent.
   let keyframeRuntime = $derived.by(() => {
-    if (!interactionRuntime || !METER_DEVICE_TYPES.has(String(core?.controlType ?? ''))) return interactionRuntime;
+    if (!interactionRuntime) return interactionRuntime;
+    const type = String(core?.controlType ?? '');
+    if (type === 'Keyboard') {
+      const held = renderControl?._children?.Keyboard?.__held ?? previewSessionOverride?.keyboardHeld ?? [];
+      return { ...interactionRuntime, signals: { ...(interactionRuntime.signals ?? {}), keysHeld: [...held].map(Number).sort((a, b) => a - b) } };
+    }
+    if (!METER_DEVICE_TYPES.has(type)) return interactionRuntime;
     return { ...interactionRuntime, signals: { ...(interactionRuntime.signals ?? {}), ...meterLevelSignals(renderControl) } };
   });
   let playerKeyframes = $derived(keyframePlayer.next(previewSessionOverride != null ? keyframeRuntime : null,
@@ -2480,20 +2490,29 @@
   // face. Drawn here, beside the control's content and not in it, so the box does not cut them off as
   // they rise; each fades as it goes, and the player forgets it once it has flown. A knob's and a
   // slider's are the slider renderer's. The Components showcase's Button, and the Meter's "OVER".
+  // A keyboard throws a note's name from the top of its key ("C4"), and a chord's from the middle of
+  // its top edge ("Am7"), each in its own words.
   let keyWords = $derived.by(() => {
     const type = String(core?.controlType ?? '');
-    if (!(BUTTON_DEVICE_TYPES.has(type) || METER_DEVICE_TYPES.has(type)) || !activeKeyframes?.emits?.length) return [];
+    const keyboard = type === 'Keyboard';
+    if (!(BUTTON_DEVICE_TYPES.has(type) || METER_DEVICE_TYPES.has(type) || keyboard) || !activeKeyframes?.emits?.length) return [];
+    const keyRects = keyboard ? new Map(keyboardKeys(renderControl, displayW, displayH).map((key) => [key.note, key.rect])) : null;
     return activeKeyframes.emits.map((word) => {
       const emit = word.emit;
-      const said = emit.shows === 'count' ? String(word.count ?? 1) : (emit.words || '+1');
-      const top = emit.from === 'tip' ? 0 : displayH / 2;
+      const said = emit.shows === 'count' ? String(word.count ?? 1)
+        : emit.shows === 'note' ? noteLabel(Number(word.value))
+          : emit.shows === 'chord' ? chordName(word.value)
+            : (emit.words || '+1');
+      const rect = emit.shows === 'note' ? keyRects?.get(Number(word.value)) : null;
+      const left = rect ? rect.x + rect.w / 2 : displayW / 2;
+      const top = rect ? rect.y : emit.from === 'tip' ? 0 : displayH / 2;
       const colour = emit.colour ? cssColor(emit.colour) : cssColor(textFill?.colour ?? 'FFFFFFFF');
       const family = textFont?.family ? `font-family:'${String(textFont.family).replace(/'/g, '')}', sans-serif` : '';
       return {
         id: word.id,
         text: said,
         style: [
-          `left:${(displayW / 2).toFixed(1)}px`, `top:${top.toFixed(1)}px`, `color:${colour}`, `font-size:${emit.size}px`, family,
+          `left:${left.toFixed(1)}px`, `top:${top.toFixed(1)}px`, `color:${colour}`, `font-size:${emit.size}px`, family,
           `--ce-emit-y:${(-emit.travel).toFixed(1)}px`,
           `animation-duration:${Math.round(emit.duration)}ms`, `animation-delay:${Math.round(emit.delay)}ms`,
           `animation-timing-function:${emit.easing}, cubic-bezier(0.7, 0, 0.9, 0.45)`,
@@ -3769,6 +3788,8 @@
         width={displayW}
         height={displayH}
         held={previewSession?.keyboardHeld ?? []}
+        partAnimations={activeKeyframes?.parts ?? null}
+        partColours={keyframeColours}
       />
     {:else if ownRenderer === 'StepSequencer'}
       <StepSequencerRenderer control={renderControl} width={displayW} height={displayH} />

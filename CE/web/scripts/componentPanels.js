@@ -14,6 +14,7 @@ import { BUTTON_PRESETS, BUTTON_PRESET_GROUPS } from '../src/CE_Application/util
 import { CHOICE_PRESETS, CHOICE_PRESET_GROUPS } from '../src/CE_Application/utils/choicePresets.js';
 import { METER_PRESETS, METER_PRESET_GROUPS } from '../src/CE_Application/utils/meterPresets.js';
 import { LCD_PRESETS } from '../src/CE_Application/utils/lcdPresets.js';
+import { KEYBOARD_PRESETS } from '../src/CE_Application/utils/keyboardPresets.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
 import { setNestedValue } from '../src/CE_Application/stores/controlTreeUtils.js';
@@ -1067,3 +1068,89 @@ export const LCD_PANELS = [
   ['lcd-change', lcdChange],
   ['lcd-pages', lcdPages],
 ];
+
+// --- The Keyboard (docs/design/component-presets.md, The Keyboard) ---------------------------------
+// Seven panels, one a group, each in a set no other component's panel uses. Every keyboard is two
+// octaves, C3 to C5, wearing one preset; most play their Demo in Preview (utils/keyboardDemo.js), so
+// they move with nothing plugged in and still play under the hand.
+
+const KEYBOARD_LOOKS = {
+  attention: { set: 'walnut', bg: 'FF4A3226', ink: 'FFF6ECD8', how: 'FFE8C77A', what: 'FFD8C7AE' },
+  playing: { set: 'console', bg: 'FF5E6166', ink: 'FFF4F4F4', how: 'FFFFE08A', what: 'FFE6E7EA' },
+  travel: { set: 'iris', bg: 'FF171C26', ink: 'FFF4F6FA', how: 'FF8FD3FF', what: 'FFAEB6C4' },
+  light: { set: 'arcade', bg: 'FF202039', ink: 'FFF7F4EC', how: 'FFFF8FA0', what: 'FFC9C5D9' },
+  'notes-in': { set: 'cassette-deck', bg: 'FF34383E', ink: 'FFF7F4EC', how: 'FFE8B49A', what: 'FFC9CCD1' },
+  words: { set: 'brassworks', bg: 'FF242321', ink: 'FFF7F4EC', how: 'FFD8BA7F', what: 'FFBDB8AE' },
+  together: { set: 'kiln', bg: 'FFEEE7DC', ink: 'FF1E1B18', how: 'FF8A3B12', what: 'FF3D3833' },
+};
+const KEYBOARD_TILE_W = 380;
+const KEYBOARD_SIZE = [340, 96];
+const keyboardEntries = (group) => KEYBOARD_PRESETS.filter((entry) => entry.group === group);
+
+/**
+ * A panel of keyboard tiles: a title, a note, and per tile a keyboard wearing one preset, set up by
+ * `tile` (a demo to play, the panel's key), with its captions. `fields` are the panel's own (its key).
+ */
+function keyboardPanel(group, label, note, tile = () => {}, { fields = {}, script = null, lift = 0 } = {}) {
+  const look = KEYBOARD_LOOKS[group];
+  const entries = keyboardEntries(group);
+  const [w, h] = KEYBOARD_SIZE;
+  const columns = 2;
+  // `lift`: room above each keyboard, for words thrown up from its keys.
+  const tileH = h + 98 + lift;
+  const rows = Math.ceil(entries.length / columns);
+  const width = columns * KEYBOARD_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`keyboard-${group}`, `Keyboard ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false, ...fields } });
+  f.label('Title', `Keyboard · ${label}`, 30, 22, 620, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  entries.forEach((entry, i) => {
+    const x = 30 + (i % columns) * KEYBOARD_TILE_W;
+    const y = TOP + lift + Math.floor(i / columns) * tileH;
+    const name = pascal(entry.slug);
+    const kb = f.add('Keyboard', name, x + (KEYBOARD_TILE_W - w) / 2, y, w, h);
+    kb._children.Core.description = `${entry.name}: ${entry.what}.`;
+    // The words it throws, in the panel's lettering.
+    kb._children.Text._children.Fill = { ...(kb._children.Text._children.Fill ?? {}), colour: look.ink };
+    tile(kb, entry);
+    wear(kb, entry, carried, look.set);
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, KEYBOARD_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, KEYBOARD_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 14, y + h + 52, KEYBOARD_TILE_W - 28, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+const demo = (kind) => (kb) => { kb._children.Keyboard.demo = kind; };
+
+const KEYBOARD_PANELS_LIST = [
+  ['keyboard-attention', () => keyboardPanel('attention', 'Attention', 'the whole keyboard. Look here plays from a script; Beat pulse waits for the transport: press Play.', () => {}, {
+    script: { name: 'Look here', source: `// Plays the Look here keyboard's own animation every four seconds, as a panel would to draw the
+// eye to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['keyboard-playing', () => keyboardPanel('playing', 'Playing', 'how it plays. The panel is in D minor: the keys out of it are shaded. Play them.', (kb) => {
+    // The panel's key, D minor, as a keyboard following it carries it (stores/panelKeyActions.js).
+    Object.assign(kb._children.Keyboard, { key: 2, scale: 'minor' });
+  }, { fields: { musicalContext: { root: 2, scale: 'minor', enabled: true } } })],
+  ['keyboard-travel', () => keyboardPanel('travel', 'Travel', 'how a key goes down and comes up. Each plays a phrase in Preview; play it yourself too.', demo('phrase'))],
+  ['keyboard-light', () => keyboardPanel('light', 'Light', 'how a sounding key lights and fades. Each plays in Preview; play it yourself too.', (kb, entry) => demo(entry.slug === 'rainbow' ? 'chords' : 'phrase')(kb))],
+  ['keyboard-notes-in', () => keyboardPanel('notes-in', 'Notes in', 'notes it shows that it did not play, drawn and never sent. Echo needs a MIDI keyboard plugged in.')],
+  ['keyboard-words', () => keyboardPanel('words', 'Words', 'the names of what is played, thrown from the keys. Each plays in Preview; play a chord yourself.', (kb, entry) => demo(entry.slug === 'chord-names' ? 'chords' : 'phrase')(kb), { lift: 34 })],
+  ['keyboard-together', () => keyboardPanel('together', 'Together', 'every key, one after another. Reopen Preview for the sweep and the reveal; drag across for the trail.', (kb, entry) => {
+    if (entry.slug === 'ripple') demo('phrase')(kb);
+    if (entry.slug === 'scale-reveal') Object.assign(kb._children.Keyboard, { key: 9, scale: 'minor' });
+  }, { fields: { musicalContext: { root: 9, scale: 'minor', enabled: true } } })],
+];
+
+export const KEYBOARD_PANELS = KEYBOARD_PANELS_LIST;
+

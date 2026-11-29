@@ -145,7 +145,7 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 58 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 59 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
@@ -373,7 +373,8 @@ above), and grab the window with ImageMagick's `import -window root`.
 `browser-checks/webkitgtk/meterButtonParts.py` does that for the editor on the Vite dev server and
 runs a scenario in the page (lamps, a legend a letter at a time, Reel, thrown words), clicking with
 xdotool; its header has the commands. Given `lcdScreen.js` as a third argument it runs the LCD's
-Screen effects instead (power, the backlight, a change, a page), on a wider screen. Two things it learned: an `import()` in a WebKit user script
+Screen effects instead (power, the backlight, a change, a page), on a wider screen; given
+`keyboardKeys.js`, the Keyboard's keys (travel, light, the sweep, names thrown). Two things it learned: an `import()` in a WebKit user script
 resolves against the user script, not the page, so the loader goes in through a `<script>` element;
 and a title is cut at about a thousand characters, so a report is read back with
 `evaluate_javascript`, not sent in the title.

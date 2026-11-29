@@ -1292,3 +1292,105 @@ knobs that drive what it reads; Pages, with soft keys on the screen.
   standalone on Linux, run under Xvfb. As it opened, Power on was dark and Self-test showed its
   row of blocks, then both settled; the idle screen dimmed after ten seconds; a click on SAVE brought
   SAVED up with two pulses of the backlight.
+
+## The Keyboard (2026-11-28)
+
+The owner's seventh component, chosen over the Pixel Display ("go with the keyboard first").
+
+### What it is
+
+- **What it draws** (`editor/KeyboardRenderer.svelte`, geometry in `utils/keyboardLayout.js` over the
+  Zone Splitter's key maths). A piano's keys as flat rectangles, whites then blacks over them. A
+  held key swaps to the held colour at once: nothing goes down, glows or fades. Keys out of the
+  panel's key are shaded, keys a scale lock refuses are drawn dead, and the C keys carry their
+  octave (C3, C4).
+- **What plays it.** The pointer (a click, a glissando dragged across the keys, latch for a chord
+  with one pointer) and the computer keyboard through `ce.keys` with the Keyboard as its target.
+  Notes arriving on MIDI in do not light it, though the Chord Pad, the Note Ribbon and the Drum Pads
+  echo them; no script command presses a key.
+- **What the animation engine reaches.** Only the whole box: Pulse, Pop in and the rest apply (the
+  preset adds the Animations section). It has no states, no parts and no value, so nothing reaches
+  a key.
+- **The sets.** Every set but Graphite dresses it (`models/instrumentDesigns.js`): ivory keys
+  faintly tinted by the panel, sharps darkened by it, the held colour the set's accent (whichever
+  of its accents reads best on the ivory), its case the set's frame round its display window.
+  Graphite draws the factory look. No shipped panel has a Keyboard.
+
+### Decided (2026-11-28, the owner)
+
+- **Both phases.** Phase 1 alone is thin; phase 2 is where a keyboard shows what it is.
+- **Echo is off unless asked for.** A synth that echoes what is played back to its MIDI out would
+  light every key twice. The Echo preset turns it on; it only shows notes, and never sends one.
+- **The demo plays in Preview only**, as the Meter's test signal does: never in an exported plug-in,
+  and it lights keys without sending a note.
+- **The rules carried over:** a preset on something the keyboard does not draw is refused with the
+  reason; animations never send (the guard of `noSendWhileAnimating`); under reduced motion an
+  effect jumps to its end.
+- **Panels:** one a group, each in a set no other component's panel uses.
+
+### The catalogue
+
+**Phase 1: what plays on a keyboard today.**
+
+| Group | Presets |
+|---|---|
+| Attention | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole keyboard |
+| Playing | Latch chords, Scale guide (follows the panel's key, out-of-key keys shaded), Snap to key (quantize), Only in key (refuse): settings |
+
+**Phase 2: in the keys, like hardware.** New engine work: the keys as parts an animation reaches
+(the held keys, every key, the whites, the blacks); a held key that goes down and springs back;
+triggers on a note played, a note let go and a chord held; Echo of MIDI in, show only; a Demo that
+plays in Preview only; note and chord names thrown from the keys.
+
+| Group | Presets |
+|---|---|
+| Travel | Dip, Spring back, Heavy action, Feather: how a key goes down and comes up |
+| Light | Held glow, Velocity colour, Afterglow (a key fades after it is let go), Light guide (a strip of LEDs above the keys lit, as on a light-up keyboard), Rainbow (each note its own colour) |
+| Notes in | Echo MIDI in, Demo phrase, Demo chords |
+| Words | Note names, Chord names, thrown from the keys |
+| Together | Power-on sweep, Scale reveal, Glissando trail, Ripple from the key pressed |
+
+**Panels**, seven, one a group: Attention, Playing, Travel, Light, Notes in, Words, Together.
+
+### As built (2026-11-29)
+
+- **How a key goes down and lights** (`KeyboardRenderer.svelte`, `keyboardLook` in
+  `utils/keyboardLayout.js`), drawing only: what a key sends is untouched. Each key is its own
+  colour with its light laid over it, shown while it sounds and faded out over the afterglow, so at
+  the defaults a key draws exactly as before. A **dip** gives each key a front lip that closes up as
+  it goes down and a shadow from the keys behind, eased over its press and release times, a spring
+  carrying it past rest on the way up. A glow of the held colour lies over the keys, so a white
+  key's reaches past its neighbours; a light guide takes the splitter's header row for its lamps.
+  All of it is opacity and transform transitions on SVG elements in an SVG, which WebKitGTK eases
+  as Chromium does.
+- **Notes it did not play.** Echo reads MIDI in as the Chord Pad and the Note Ribbon do. The Demo
+  (`utils/keyboardDemo.js`) is an arpeggio in the keyboard's own key and I–V–vi–IV, each written
+  here, not borrowed from a song. It runs on a clock of its own in the preview surface, gated on
+  `testSignals` (false in an exported plug-in), and writes the session store and nothing else: not
+  `playKeyboardKey`, which sends the note, raises onHit and fans the value out, and not
+  `patchControlSession`, which sends the control's device bindings.
+- **The keys as parts**, `pianoKey`, `heldKey` and `scaleKey` (Every key, Keys held, Keys in the
+  key), not `key`, which is a button's: a button's preset must not find one here. Each key is ranked
+  by its place along the keyboard, the key last gone down "the chosen", so the stagger the choice
+  group and the meter's lamps use runs low to high or out from the key played.
+- **Triggers** `noteOn`, `noteOff` and `chord` (three or more keys down, again as it changes), heard
+  from the keys the keyboard shows down, played, echoed or demoed (CanvasControl gives them to the
+  player as `signals.keysHeld`). The first frame only learns what is down. Refused on anything but a
+  keyboard, with the reason.
+- **Words thrown** `note` ("C4", from the top of its key) and `chord` ("Am7", over the keys), named
+  by `utils/chordNames.js`: the chord naming moved out of `chordBuilder.js`, which loads the
+  instrument host, so the exported player does not have to.
+- **Found on the way.** A click on the keyboard's edge played note 0: the splitter's hit test
+  answers -1 off the keys, and the preview took -1 for a key (keyboardLayout's `keyboardNoteAt` said
+  it returned null). It does now; a unit test holds it, and the browser check, pressing on the edge,
+  fails without it. A light guide's lamps would have made it a strip of note-0 buttons.
+- **The panels** (`CE/panels/Components/Keyboard/`): seven, one a group, each in a set no other
+  component's panel uses (Walnut, Console, Iris, Arcade, Cassette Deck, Brassworks, Kiln). Obsidian
+  was first choice for Travel and Flightdeck for Together; Obsidian finishes its panel as light
+  glass, under which the light captions could not be read, and Flightdeck's brushed grey left dark
+  lettering at about 4.5:1, so both were changed. Playing's panel is in D minor, its keyboards
+  following it.
+- **Verified.** `keyboardShowcase.test.js` (the look, the demo, the parts, the triggers, the names
+  thrown, the refusals, the catalogue, the panels and every caption at 4.5:1);
+  `browser-checks/keyboardShowcase.mjs` in Chromium, 11 checks, among them that the demos and an echo
+  send nothing; `webkitgtk/keyboardKeys.js` in WebKitGTK, 4 checks, with pictures.

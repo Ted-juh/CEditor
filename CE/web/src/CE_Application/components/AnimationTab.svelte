@@ -77,8 +77,9 @@
   import PropertyText from '../properties/PropertyText.svelte';
   import { isTimedButtonBehavior } from '../utils/timedButtonPreview.js';
   import { choicePartNames } from '../utils/choiceGroupLayout.js';
-  import { LAMP_ORDER_LABELS, OPTION_ORDERS, OPTION_ORDER_LABELS } from '../utils/optionStagger.js';
-  import { LEVEL_TRIGGER_TYPES } from '../utils/keyframeAnimation.js';
+  import { KEY_ORDER_LABELS, LAMP_ORDER_LABELS, OPTION_ORDERS, OPTION_ORDER_LABELS } from '../utils/optionStagger.js';
+  import { LEVEL_TRIGGER_TYPES, NOTE_TRIGGER_TYPES } from '../utils/keyframeAnimation.js';
+  import { keyboardPartNames, KEYBOARD_PARTS } from '../utils/keyboardLayout.js';
   import { METER_CELL_PART, METER_DEVICE_TYPES, meterPartNames } from '../models/meterDeviceParts.js';
   import { activePanel, selectedComponentIds, openAnimationDesigner } from '../stores/panels.js';
   import Maximize2 from 'lucide-svelte/icons/maximize-2';
@@ -153,16 +154,20 @@
   let controlName = $derived(control?._children?.Core?.name || control?._children?.Core?.controlType || '');
   let section = $derived(getSection(control, 'Animations'));
   // Its own parts, and a choice group's drawn from its rows (the thumb, the chosen option, every option).
-  let partNames = $derived([...Object.keys(getSection(control, 'Parts')?._children ?? {}), ...choicePartNames(control), ...meterPartNames(control)]);
+  let partNames = $derived([...Object.keys(getSection(control, 'Parts')?._children ?? {}), ...choicePartNames(control), ...meterPartNames(control), ...keyboardPartNames(control)]);
   // A choice group's own trigger: its list of options changed (a group that depends on another's choice).
   let choiceOffered = $derived(choicePartNames(control).length > 0);
   // A meter's own triggers: its level reaching where it clips, or crossing a line (the Meter, phase 2).
   let levelOffered = $derived(METER_DEVICE_TYPES.has(String(control?._children?.Core?.controlType ?? '')));
+  // A keyboard's own: a key going down, a key let go, a chord (the Keyboard showcase).
+  let notesOffered = $derived(String(control?._children?.Core?.controlType ?? '') === 'Keyboard');
   // Playing on every option or every label, it can take them one after another.
   let selectedPartName = $derived(String(selected?.part ?? (selected?.animation?.targets?.[0]?.path ?? '').replace(/^Parts\./, '')));
   // Or on every lamp of a meter (models/meterDeviceParts.js METER_CELL_PART): one after another too.
   let lampsStagger = $derived(levelOffered && selectedPartName === METER_CELL_PART);
-  let staggerOffered = $derived((choiceOffered && ['option', 'optionLabel'].includes(selectedPartName)) || lampsStagger);
+  // Or on a keyboard's keys: one after another along it, or out from the key last pressed.
+  let keysStagger = $derived(notesOffered && KEYBOARD_PARTS.includes(selectedPartName));
+  let staggerOffered = $derived((choiceOffered && ['option', 'optionLabel'].includes(selectedPartName)) || lampsStagger || keysStagger);
 
   let rows = $derived(control ? readAnimations(control) : []);
   let allOn = $derived(control ? animationsEnabled(control) : true);
@@ -832,14 +837,14 @@ onMount(() => {
                   <!-- On a choice group's every option or label: each this many ms after the last
                        (utils/optionStagger.js), in this order. -->
                   <div class="r">
-                    <span class="lab">{lampsStagger ? 'Each lamp' : 'Each option'}</span>
+                    <span class="lab">{keysStagger ? 'Each key' : lampsStagger ? 'Each lamp' : 'Each option'}</span>
                     <div class="cell"><NumberCell label="ms later" value={selected.animation.optionStagger ?? 0} min={0} max={2000} step={10}
                       onchange={(value) => setProp('optionStagger', Math.max(0, Math.min(2000, Math.round(value))))} /></div>
                   </div>
                   {#if (selected.animation.optionStagger ?? 0) > 0}
                     <div class="r">
                       <span class="lab">Order</span>
-                      <Segmented options={OPTION_ORDERS.map((value) => ({ value, label: (lampsStagger ? LAMP_ORDER_LABELS : OPTION_ORDER_LABELS)[value] }))}
+                      <Segmented options={OPTION_ORDERS.map((value) => ({ value, label: (keysStagger ? KEY_ORDER_LABELS : lampsStagger ? LAMP_ORDER_LABELS : OPTION_ORDER_LABELS)[value] }))}
                                  value={selected.animation.optionOrder ?? 'forward'} ariaLabel="Option order"
                                  onchange={(value) => setProp('optionOrder', value)} />
                     </div>
@@ -896,6 +901,7 @@ onMount(() => {
                                     .filter((type) => type !== 'hold' || holdOffered || selected.triggerType === 'hold')
                                     .filter((type) => type !== 'optionsChange' || choiceOffered || selected.triggerType === 'optionsChange')
                                     .filter((type) => !LEVEL_TRIGGER_TYPES.includes(type) || levelOffered || selected.triggerType === type)
+                                    .filter((type) => !NOTE_TRIGGER_TYPES.includes(type) || notesOffered || selected.triggerType === type)
                                     .map((value) => ({ value, label: (textKind ? TEXT_TRIGGER_LABELS : KEYFRAME_TRIGGER_LABELS)[value] ?? KEYFRAME_TRIGGER_LABELS[value] }))}
                                   value={selected.triggerType} ariaLabel="Keyframe trigger"
                                   onchange={(value) => setProps({ trigger: {
@@ -1136,6 +1142,7 @@ onMount(() => {
                   <span class="lab">Shows</span>
                   <Segmented options={[
                     ...(fromKey ? [] : [{ value: 'value', label: 'The value' }, { value: 'delta', label: 'How far it moved' }]),
+                    ...(notesOffered ? [{ value: 'note', label: 'The note' }, { value: 'chord', label: 'The chord' }] : []),
                     { value: 'words', label: 'Words' }, { value: 'count', label: 'A count' },
                   ]}
                              value={selected.animation.shows ?? (fromKey ? 'words' : 'value')} ariaLabel="Shows" onchange={(value) => setProps(value === 'words' && !String(selected.animation.words ?? '').trim() ? { shows: value, words: '+1' } : { shows: value })} />

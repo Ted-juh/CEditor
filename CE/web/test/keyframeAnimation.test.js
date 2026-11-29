@@ -49,8 +49,11 @@ test('the trigger types a keyframe animation answers', () => {
   // `hold` on 2026-11-27: while a timed button is held to confirm, over its own hold time.
   // `optionsChange` the same day: a choice group whose list of options changed (choiceGroupParts.test.js).
   // `clip` and `level` the same day: a meter's level reaching where it clips, or crossing a line.
-  assert.deepEqual(KEYFRAME_TRIGGER_TYPES, ['always', 'stateChange', 'valueChange', 'valueStep', 'beat', 'script', 'event', 'hold', 'optionsChange', 'clip', 'level']);
+  // `noteOn`, `noteOff` and `chord` on 2026-11-28: a keyboard's keys going down, let go, or three or
+  // more down together (keyboardShowcase.test.js).
+  assert.deepEqual(KEYFRAME_TRIGGER_TYPES, ['always', 'stateChange', 'valueChange', 'valueStep', 'beat', 'script', 'event', 'hold', 'optionsChange', 'clip', 'level', 'noteOn', 'noteOff', 'chord']);
   assert.equal(defaultIterations('clip'), 1, 'once a clip');
+  for (const type of ['noteOn', 'noteOff', 'chord']) assert.equal(defaultIterations(type), 1, `once a ${type}`);
   assert.equal(defaultIterations('always'), 'infinite');
   assert.equal(defaultIterations('stateChange'), 'infinite', 'a state animation loops while the state holds');
   assert.equal(defaultIterations('valueChange'), 1);

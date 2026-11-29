@@ -51,7 +51,8 @@ import { setByAuthor } from './authorsStateValue.js';
 import { BUTTON_DEVICE_PARTS, BUTTON_DEVICE_TYPES, buttonDeviceDrawn } from '../models/buttonDeviceParts.js';
 import { METER_CELL_PART, METER_DEVICE_PARTS, METER_DEVICE_TYPES, meterDeviceDrawn, meterDrawsCells, meterPartNames, meterPlainLamps } from '../models/meterDeviceParts.js';
 import { anatomyForm } from '../models/controlAnatomy.js';
-import { LEVEL_TRIGGER_TYPES } from './keyframeAnimation.js';
+import { LEVEL_TRIGGER_TYPES, NOTE_TRIGGER_TYPES } from './keyframeAnimation.js';
+import { keyboardPartNames } from './keyboardLayout.js';
 import { choicePartNames } from './choiceGroupLayout.js';
 
 /** The fields of an animation that are its identity in a control, not a setting. */
@@ -210,6 +211,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Text.')) sections.add('Text');
     if (path.startsWith('Meter.')) sections.add('Meter');
     if (path.startsWith('Display.')) sections.add('Display');
+    if (path.startsWith('Keyboard.')) sections.add('Keyboard');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -217,7 +219,7 @@ export function presetNeeds(preset) {
 }
 
 /** The parts a control has, by name: its own, and a choice group's drawn from its rows. */
-const partNamesOf = (control) => new Set([...Object.keys(control?._children?.Parts?._children ?? {}), ...choicePartNames(control), ...meterPartNames(control)]);
+const partNamesOf = (control) => new Set([...Object.keys(control?._children?.Parts?._children ?? {}), ...choicePartNames(control), ...meterPartNames(control), ...keyboardPartNames(control)]);
 
 /**
  * Why a preset cannot go on this control, or '' when it can. A control without an Animations section
@@ -241,6 +243,11 @@ export function presetDoesNotFit(preset, control) {
     && !METER_DEVICE_TYPES.has(String(control._children.Core?.controlType ?? ''))) {
     return 'It plays as a meter\'s level clips or crosses a line, and this control is no meter.';
   }
+  // Only a keyboard's keys go down and come up (NOTE_TRIGGER_TYPES).
+  const isKeyboard = String(control._children.Core?.controlType ?? '') === 'Keyboard';
+  if (Object.values(preset.animations ?? {}).some((node) => NOTE_TRIGGER_TYPES.includes(node?.trigger?.type)) && !isKeyboard) {
+    return 'It plays as a keyboard\'s keys go down, and this control is no keyboard.';
+  }
   // Words are thrown from a knob's or a slider's pointer, from a button's key, or from a meter; a
   // button or a meter throws only words of its own or a count, having no pointer to throw a value from.
   const emits = Object.values(preset.animations ?? {}).filter((node) => node?.kind === 'emit');
@@ -248,6 +255,12 @@ export function presetDoesNotFit(preset, control) {
     const type = String(control._children.Core?.controlType ?? '');
     const button = BUTTON_DEVICE_TYPES.has(type);
     const meter = METER_DEVICE_TYPES.has(type);
+    // A keyboard throws a note's name from its key, a chord's from its top edge, or words of its own.
+    if (isKeyboard) {
+      if (emits.some((node) => !['words', 'count', 'note', 'chord'].includes(node.shows))) return 'It throws a value, and a keyboard has none: a note\'s name, a chord\'s, or words of its own go on a keyboard.';
+      return wordsNotShown(preset, control);
+    }
+    if (emits.some((node) => ['note', 'chord'].includes(node.shows))) return 'It throws the names of the notes played, and this control is no keyboard.';
     if (!button && !meter && !isSliderFamily(control)) return 'It throws words from a pointer, a key or a meter, and this control is none of them: it goes on a knob, a slider, a button or a meter.';
     if (button && emits.some((node) => !['words', 'count'].includes(node.shows))) return 'It throws the value, and a button has none to throw: words of its own or a count go on a button.';
     if (meter && emits.some((node) => !['words', 'count'].includes(node.shows))) return 'It throws the value from a pointer, and a meter has none: words of its own or a count go on a meter.';

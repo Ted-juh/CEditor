@@ -88,8 +88,10 @@ export const EMIT_KIND = 'emit';
  */
 export const throwsFromKey = (control) => {
   const type = String(control?._children?.Core?.controlType ?? '');
-  return BUTTON_DEVICE_TYPES.has(type) || METER_DEVICE_TYPES.has(type);
+  return BUTTON_DEVICE_TYPES.has(type) || METER_DEVICE_TYPES.has(type) || type === 'Keyboard';
 };
+/** Whether a control is a keyboard, which throws the names of the notes played (the Keyboard showcase). */
+export const throwsNotes = (control) => String(control?._children?.Core?.controlType ?? '') === 'Keyboard';
 /** Whether a control is a meter, whose words thrown wait for it to clip unless told otherwise. */
 const isMeter = (control) => METER_DEVICE_TYPES.has(String(control?._children?.Core?.controlType ?? ''));
 /**
@@ -660,6 +662,9 @@ export const KEYFRAME_TRIGGER_LABELS = {
   optionsChange: 'When its options change',
   clip: 'When it clips',
   level: 'When it crosses a level',
+  noteOn: 'When a key goes down',
+  noteOff: 'When a key is let go',
+  chord: 'When a chord is held',
 };
 
 /** Where a keyframe animation plays, as a targets list: a part, or the control itself. */

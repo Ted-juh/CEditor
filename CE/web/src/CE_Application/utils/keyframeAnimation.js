@@ -84,9 +84,16 @@ import { readOptionStagger, staggeredDelay } from './optionStagger.js';
 // (`at`, 0 to 1 along its scale, `way` up, down or both). The level is the meter's reading as it
 // arrives, heard and never sent (CanvasControl gives a meter's level as its value). The Meter,
 // phase 2. 2026-11-27.
-export const KEYFRAME_TRIGGER_TYPES = ['always', 'stateChange', 'valueChange', 'valueStep', 'beat', 'script', 'event', 'hold', 'optionsChange', 'clip', 'level'];
+export const KEYFRAME_TRIGGER_TYPES = ['always', 'stateChange', 'valueChange', 'valueStep', 'beat', 'script', 'event', 'hold', 'optionsChange', 'clip', 'level', 'noteOn', 'noteOff', 'chord'];
 /** The triggers that only a meter's level fires. */
 export const LEVEL_TRIGGER_TYPES = Object.freeze(['clip', 'level']);
+/**
+ * The triggers that only a keyboard's keys fire (the Keyboard showcase, 2026-11-28): a key going
+ * down, a key let go, and three or more keys down together (a chord, again as it changes). Heard
+ * from what its keys show (CanvasControl gives them as `signals.keysHeld`): played, echoed or a
+ * demo's, and never sent by any of this.
+ */
+export const NOTE_TRIGGER_TYPES = Object.freeze(['noteOn', 'noteOff', 'chord']);
 // How far under its line a level must fall before it can cross it again.
 const LEVEL_SLACK = 0.02;
 
@@ -110,7 +117,9 @@ export const FRAME_DEFAULTS = Object.freeze({ scale: 1, rotate: 0, x: 0, y: 0, o
  * showcase's Button.
  */
 export const EMIT_KIND = 'emit';
-export const EMIT_SHOWS = Object.freeze(['value', 'delta', 'words', 'count']);
+export const EMIT_SHOWS = Object.freeze(['value', 'delta', 'words', 'count', 'note', 'chord']);
+/** What a keyboard throws: the name of the note that went down ("C4"), from its key; a chord's ("Am7"). */
+export const NOTE_EMIT_SHOWS = Object.freeze(['note', 'chord']);
 /** Words of its own, as many as read at a glance. */
 export const EMIT_WORDS_LIMIT = 24;
 export const EMIT_FROM = Object.freeze(['tip', 'centre']);
@@ -509,6 +518,7 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
   const heldBefore = new Map();         // name -> whether a looping state animation's state held
   const runs = new Map();               // name -> { phase, startedAt } for anything that has played
   const levelSides = new Map();         // name -> 1 above its line, -1 below: a level trigger's side
+  const keysBefore = new Map();         // name -> the keys down at the last frame, for a note trigger
 
   // Which side of its line a level is on now, and whether it just crossed the way the trigger asks.
   // Above at the line itself; below again only once a little under it (LEVEL_SLACK), so a level that
@@ -529,7 +539,9 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
   // A word thrown: the value now and the value at the last word, for a delta.
   // A word of its own or a count needs no value: a button has none.
   const throwWord = (entry, t, value, turn) => {
-    const own = entry.emit.shows === 'words' || entry.emit.shows === 'count';
+    // A word of its own, a count, a note's name and a chord's are their own words: none is a number
+    // to throw a difference of.
+    const own = entry.emit.shows === 'words' || entry.emit.shows === 'count' || NOTE_EMIT_SHOWS.includes(entry.emit.shows);
     if (!own && !Number.isFinite(value)) return;
     const from = previousEmitValue.get(entry.name) ?? value;
     previousEmitValue.set(entry.name, value);
@@ -622,6 +634,24 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
           // side it is on, as a panel opening loud has not "clipped".
           const crossed = levelCrossing(entry.name, frame.signals, trigger);
           fire = crossed && !requested;
+        } else if (NOTE_TRIGGER_TYPES.includes(trigger.type)) {
+          // A keyboard's keys: once for each frame a key went down (noteOn) or came up (noteOff), and
+          // for a chord once three or more are down, again each time it changes. The first sighting
+          // only learns what is down, as a panel opening with a key held has not "played" it. A word
+          // thrown is the note that went down, the highest if several did at once, or the chord.
+          const held = Array.isArray(frame.signals?.keysHeld) ? frame.signals.keysHeld : [];
+          const before = keysBefore.get(entry.name);
+          keysBefore.set(entry.name, held);
+          if (before) {
+            const down = held.filter((n) => !before.includes(n));
+            const up = before.filter((n) => !held.includes(n));
+            const changed = down.length > 0 || up.length > 0;
+            const word = trigger.type === 'chord' ? held : (trigger.type === 'noteOff' ? up : down).at(-1);
+            fire = trigger.type === 'noteOn' ? down.length > 0
+              : trigger.type === 'noteOff' ? up.length > 0
+                : changed && held.length >= 3;
+            if (fire && !requested && entry.emit) { flip(entry.name, t); fired.push(entry.name); throwWord(entry, t, word, 1); fire = false; }
+          }
         } else if (trigger.type === 'beat') {
           const every = Math.max(1, trigger.every || 1);
           const slot = Number.isFinite(beats) ? Math.floor(beats / every) : null;

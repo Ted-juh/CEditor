@@ -2078,6 +2078,22 @@ export const SECTION_DEFAULTS = {
     scale: 'major',
     showLabels: true,             // C3, C4… on the C keys
     padding: 6,
+    // How a key goes down and lights (utils/keyboardLayout.js keyboardLook; the Keyboard showcase).
+    // Drawing only: what a key sends is untouched. The defaults draw a key as it always was.
+    keyTravel: 'flat',            // flat | dip (a front lip that closes up, a shadow from behind)
+    pressMs: 40,                  // how long a key takes to go down, 0-400
+    releaseMs: 90,                // and to come up, 0-1200
+    spring: 0,                    // how far past rest it comes back up, 0-1
+    keyGlow: 0,                   // a glow of the held colour round a held key, 0-1
+    colourBy: 'held',             // held | velocity | pitch
+    afterglowMs: 0,               // how long a let-go key's light fades, 0-3000
+    lightGuide: false,            // a lamp above each key, lit while it sounds
+    // Notes shown that the keyboard did not play: what arrives on MIDI in (show only, never sent;
+    // off, as a synth that echoes back would light every key twice), and a demo that plays in
+    // Preview only, as a meter's test signal does, lighting keys and sending nothing.
+    echo: false,
+    echoChannel: 0,               // 0 = every channel
+    demo: 'off',                  // off | phrase | chords
     // Colours.
     whiteColour: 'FFE8E8E8',
     blackColour: 'FF1A1A1A',

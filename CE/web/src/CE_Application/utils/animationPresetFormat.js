@@ -72,6 +72,24 @@ const LCD_FIELD_RANGES = Object.freeze({
 });
 const LCD_FIELD_SWITCHES = Object.freeze(['Display.blink', 'Display.cursorBlink', 'Display.messageFlash']);
 
+// What a preset may set on a Keyboard (the Components showcase's Keyboard): how it plays (latch, the
+// scale lock), how a key goes down and lights (utils/keyboardLayout.js keyboardLook), and the notes
+// it shows that it did not play (echo, demo). Words, ranges and switches only.
+const KEYBOARD_FIELD_WORDS = Object.freeze({
+  'Keyboard.scaleLock': ['off', 'quantize', 'refuse'],
+  'Keyboard.keyTravel': ['flat', 'dip'],
+  'Keyboard.colourBy': ['held', 'velocity', 'pitch'],
+  'Keyboard.demo': ['off', 'phrase', 'chords'],
+});
+const KEYBOARD_FIELD_RANGES = Object.freeze({
+  'Keyboard.pressMs': [0, 400],
+  'Keyboard.releaseMs': [0, 1200],
+  'Keyboard.spring': [0, 1],
+  'Keyboard.keyGlow': [0, 1],
+  'Keyboard.afterglowMs': [0, 3000],
+});
+const KEYBOARD_FIELD_SWITCHES = Object.freeze(['Keyboard.latch', 'Keyboard.followPanelKey', 'Keyboard.lightGuide', 'Keyboard.echo', 'Keyboard.showLabels']);
+
 const text = (value, max) => String(value ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
 /**
@@ -135,6 +153,10 @@ export function cleanPreset(raw) {
     else if (LCD_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (LCD_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(LCD_FIELD_RANGES[path][1], Math.max(LCD_FIELD_RANGES[path][0], Number(value)));
     else if (LCD_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Keyboard's playing, its action and light, and the notes it shows.
+    else if (KEYBOARD_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (KEYBOARD_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(KEYBOARD_FIELD_RANGES[path][1], Math.max(KEYBOARD_FIELD_RANGES[path][0], Number(value)));
+    else if (KEYBOARD_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

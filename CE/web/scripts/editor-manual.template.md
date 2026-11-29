@@ -741,6 +741,20 @@ slide, a blank or a dissolve); and the backlight, which dims after so many secon
 and flashes as a message, an overlay page, comes up. They play in Preview and the exported plug-in,
 never on the canvas while you edit, and not at all when the computer asks for reduced motion.
 
+### The keyboard
+
+A **Keyboard** is a piano's keys: a click plays a note, a drag across the keys a glissando, and
+**Latch** holds a chord with one pointer. Under **Action & light** a key can go down as a real one
+does (**Travel: Dip**, its front lip closing up and a shadow falling from the keys behind, with
+**Press**, **Release** and **Spring** times), glow, light in the held colour or paler the softer it
+was played or in a colour of its own note, fade over an **Afterglow** once let go, and light a lamp
+above itself (**Light guide**). None of that changes what a key sends. Under **Notes in**, **Echo**
+lights the keys for notes arriving on MIDI in (it shows them and sends nothing; off unless you turn
+it on, as a synth that echoes what you play back would light every key twice), and **Demo** plays a
+phrase or chords on the keys in Preview, so a keyboard moves with nothing plugged in. The demo sends
+nothing and never plays in an exported plug-in. A click on the keyboard's edge, off the keys, plays
+nothing.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1409,6 +1423,15 @@ Plasma), which turn the graphic panel on; then its Screen effects, above: **Powe
 **Pages** and **Backlight**. All of them are settings, as Ballistics are. A page effect is refused on
 a display with no pages, a message flash on one with no overlay page, and the backlight's presets on
 a display whose glass has none, each with the reason.
+**Keyboard** has **Attention**, the whole keyboard; **Playing** (Latch chords, Scale guide, Snap to
+key, Only in key), **Travel** (Dip, Spring back, Heavy action, Feather), **Light** (Held glow,
+Velocity colour, Afterglow, Light guide, Rainbow) and **Notes in** (Echo MIDI in, Demo phrase, Demo
+chords), all settings; **Words**, a note's name thrown from its key or a chord's over the keys; and
+**Together**, on its keys one after another (Power-on sweep, Scale reveal, Glissando trail, and a
+Ripple out from the key pressed). A keyboard's keys are parts an animation can play on (**Every
+key**, **Keys held**, **Keys in the key**), one after another along it, and **When a key goes
+down**, **When a key is let go** and **When a chord is held** play animations as notes are played,
+echoed or demoed.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1417,7 +1440,7 @@ on a button whose set draws no lamp, each with the reason. **Glide**,
 **Snap** and **Spring** take the place of the knob's own glide rather than adding a second one.
 **Name ↔ value** and **Decode** go on the control's name Label, not on the control. The
 **Components** showcase (below) shows every one of them on a knob, a fader, a button, a choice
-group, a meter or an LCD. They come with
+group, a meter, an LCD or a keyboard. They come with
 CEditor, so a panel that uses one never asks you to add it to your library.
 
 The **States** tab has a **Motion** section for the state you are editing: **Entering** (mouse over,
@@ -1618,7 +1641,10 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   blue and white, a cyan VFD, a red LED, a white OLED). **LCD Motion** and **LCD Screens**; **LCD
   Power & Backlight**, the screens powering on as Preview starts, one that dims when nothing new
   comes and one that flashes when you press SAVE; **LCD Change**, each screen reading the knob under
-  it; and **LCD Pages**, three pages each, a soft key on the screen for the next.
+  it; and **LCD Pages**, three pages each, a soft key on the screen for the next. **Keyboard** is the
+  seventh, each panel in a set of its own: **Keyboard Attention**, **Playing** (the panel in D
+  minor), **Travel**, **Light**, **Notes in**, **Words** and **Together**, most of their keyboards
+  playing their demo in Preview.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1635,7 +1661,9 @@ Most of them play by themselves. A few wait for you:
   choice, as each caption says. Nothing is plugged into **Meter Readout**, so a small script moves
   its meters; trust its scripts for the readings to change. **LCD Change** and **LCD Pages** do the
   same, turning their knobs and pages; **LCD Power & Backlight** powers on once, as Preview starts,
-  so stop and start Preview to see it again.
+  so stop and start Preview to see it again. The **Keyboard** panels play their demos by
+  themselves and under your hand; **Echo MIDI in** waits for a MIDI keyboard played into CEditor,
+  and the power-on sweep and the scale reveal play as Preview starts.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**
