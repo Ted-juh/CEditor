@@ -11,6 +11,10 @@
   import { FONT_W, FONT_H, FONT_ADVANCE, drawCharInto, drawTextInto } from '../utils/pixelFont.js';
   import { decodeGifAnimation } from '../utils/gifAnimation.js';
   import { lcdAnimationCacheKey, pruneLcdAnimationCaches } from './lcdAnimationCache.js';
+  import { onDestroy } from 'svelte';
+  import {
+    QUIET_MS, DOT_PAGE_EFFECTS, changeDots, changePlays, createPhosphor, pageDots, powerDots, splashLayout,
+  } from '../utils/pixelEffects.js';
 
   let {
     lines = [],
@@ -53,6 +57,17 @@
     animTick = 0,                // ms clock from the renderer's rAF
     width = 0,
     height = 0,
+    // A Pixel Display's Screen effects (utils/pixelEffects.js), played on the dots. `live` is Preview
+    // or the plug-in, never the editor's canvas; the renderer leaves it false under reduced motion.
+    live = false,
+    power = 'off',               // as the panel opens; `powerAt` is when (performance.now())
+    powerAt = -1,
+    splashText = '',
+    change = 'off',              // as an element's words change; texts carry a `key` (and `still`)
+    pageKey = '',                // the page shown; a change of it plays `pageEffect`
+    pageEffect = 'off',
+    afterglowMs = 0,             // phosphor: a dot fades as it goes out
+    burnIn = false,              // phosphor: a dot lit a long while stays faintly when it goes out
   } = $props();
 
   const BASE_CELL_W = 6; // per-char pixel cell at scale 1: ~5px glyph + 1px gap
@@ -794,6 +809,92 @@
   }
 
   let lastPaint = null;
+  // --- Screen effects' state (utils/pixelEffects.js) ---
+  // What each element's words were last drawn as, a change playing on one, a value being turned (so
+  // a retype, a decode or a dissolve waits for it to settle), a page change playing, the frame last
+  // drawn (a page change plays from it) and the phosphor. Their clock runs only while one plays.
+  const fxWords = new Map();     // key -> { content, bits }
+  const fxChanges = new Map();   // key -> { kind, from, start }
+  const fxTurns = new Map();     // key -> { at, from, turned }
+  let fxPage = null;             // { kind, from, palette, start }
+  let fxPageKey = null;
+  let fxLast = null;             // { buf, palette }
+  let fxSplash = null;           // { key, bits, glyphs }
+  const phosphor = createPhosphor();
+  let fxNow = $state(0);
+  let fxFrame = 0;
+  let fxSlowTimer = 0;
+  let fxSettleTimer = 0;
+  function fxKick() {
+    if (fxFrame || typeof requestAnimationFrame !== 'function') return;
+    fxFrame = requestAnimationFrame(() => { fxFrame = 0; fxNow = performance.now(); });
+  }
+  function fxSlow() {
+    if (fxSlowTimer || fxFrame) return;
+    fxSlowTimer = setTimeout(() => { fxSlowTimer = 0; fxNow = performance.now(); }, 150);
+  }
+  // A value turned without stopping has settled: a retype, a decode or a dissolve plays once, from
+  // what the element said before the turn to what it says now.
+  function fxSettle() {
+    fxSettleTimer = 0;
+    const now = performance.now();
+    let later = Infinity;
+    for (const [key, turn] of fxTurns) {
+      if (!turn.turned) continue;
+      const wait = turn.at + QUIET_MS - now;
+      if (wait > 0) { later = Math.min(later, wait); continue; }
+      turn.turned = false;
+      if (live && change !== 'off' && turn.from) fxChanges.set(key, { kind: change, from: turn.from, start: now });
+      turn.from = null;
+    }
+    if (later < Infinity) fxSettleTimer = setTimeout(fxSettle, later + 10);
+    fxKick();
+  }
+  onDestroy(() => {
+    if (fxFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(fxFrame);
+    clearTimeout(fxSlowTimer);
+    clearTimeout(fxSettleTimer);
+  });
+  /** One element's words this frame, through a change playing on them: `{ bits, fade }`. */
+  function wordsThroughChange(t, bits, now, seen) {
+    const key = String(t?.key ?? '');
+    if (!key) return { bits, fade: null };
+    seen.add(key);
+    const content = String(t?.content ?? '');
+    const prev = fxWords.get(key);
+    fxWords.set(key, { content, bits });
+    if (prev && prev.content !== content && t?.still !== true) {
+      const turn = fxTurns.get(key);
+      if (changePlays(change, now - (turn?.at ?? -Infinity))) {
+        fxChanges.set(key, { kind: change, from: prev.bits, start: now });
+        fxTurns.set(key, { at: now, from: prev.bits, turned: false });
+      } else {
+        // A step of a value being turned: what plays waits for it to settle (fxSettle).
+        fxChanges.delete(key);
+        fxTurns.set(key, { at: now, from: turn?.from ?? prev.bits, turned: true });
+        clearTimeout(fxSettleTimer);
+        fxSettleTimer = setTimeout(fxSettle, QUIET_MS + 10);
+      }
+    }
+    const playing = fxChanges.get(key);
+    if (!playing) return { bits, fade: null };
+    const frame = changeDots(playing.kind, playing.from, bits ?? new Uint8Array(pixW * pixH), pixW, pixH, now - playing.start);
+    if (frame.done) { fxChanges.delete(key); return { bits, fade: null }; }
+    return { bits: frame.bits, fade: frame.fade, playing: true };
+  }
+  function splashFor() {
+    const key = `${splashText}|${pixW}|${pixH}`;
+    if (fxSplash?.key === key) return fxSplash;
+    const { lines, glyphs } = splashLayout(splashText, pixW, pixH);
+    const bits = new Uint8Array(pixW * pixH);
+    for (const line of lines) {
+      const b = textElementBitmap(line);
+      if (b) for (let i = 0; i < bits.length; i += 1) if (b[i]) bits[i] = 1;
+    }
+    fxSplash = { key, bits, glyphs };
+    return fxSplash;
+  }
+
   function draw() {
     if (!canvasEl) return;
     const w = Math.max(1, Math.round(width));
@@ -854,13 +955,45 @@
     if (!(mode === 'off' && baseIsImage) && blinkOn) {
       stamp(textBitmap(), 1);
     }
+    // A change of page: what was drawn is what the page effect plays from, and no element's words
+    // count as changed by it (the new page's are its own).
+    const fxOn = live === true;
+    let busy = false;
+    if (fxPageKey !== null && pageKey !== fxPageKey) {
+      if (fxOn && DOT_PAGE_EFFECTS.includes(String(pageEffect)) && fxLast) {
+        fxPage = { kind: String(pageEffect), from: fxLast.buf, palette: fxLast.palette, start: now };
+      }
+      fxWords.clear();
+      fxChanges.clear();
+      fxTurns.clear();
+    }
+    fxPageKey = pageKey;
+
     // Pixel-positioned text elements (captions / readouts) always draw on top,
     // including over a background image — a pixel display wants labels over its
-    // artwork, not hidden by it. Gated only by blink.
+    // artwork, not hidden by it. Gated only by blink. Each through a change playing on its words.
+    let wordFade = null;
+    let wordFadeCss = null;
     if (blinkOn) {
+      const seen = new Set();
       for (const t of (Array.isArray(texts) ? texts : [])) {
-        stamp(textElementBitmap(t), colId(t.colour));
+        let bits = textElementBitmap(t);
+        const id = colId(t.colour);
+        if (fxOn && change !== 'off') {
+          const through = wordsThroughChange(t, bits, now, seen);
+          bits = through.bits;
+          if (through.playing) busy = true;
+          if (through.fade) {
+            wordFade ??= new Float32Array(pixW * pixH);
+            wordFadeCss ??= new Array(pixW * pixH);
+            for (let i = 0; i < wordFade.length; i += 1) {
+              if (through.fade[i] > wordFade[i]) { wordFade[i] = through.fade[i]; wordFadeCss[i] = palette[id]; }
+            }
+          }
+        }
+        stamp(bits, id);
       }
+      for (const key of fxWords.keys()) if (!seen.has(key)) { fxWords.delete(key); fxChanges.delete(key); fxTurns.delete(key); }
     }
     // Freehand pixel-art bitmaps: set each element's '1' bits into its rect.
     for (const bm of (Array.isArray(bitmaps) ? bitmaps : [])) {
@@ -929,14 +1062,64 @@
       }
     }
 
+    // The page effect, from the frame last drawn; then the power effect as the panel opens; then the
+    // phosphor: how bright each dark dot still glows (an afterglow, a mark burnt in, an old word's ghost).
+    let shown = buf;
+    if (fxPage) {
+      const from = fxPage;
+      const frame = fxOn ? pageDots(from.kind, from.from, buf, pixW, pixH, now - from.start, (id) => colId(from.palette[id])) : { done: true };
+      if (frame.done) fxPage = null;
+      else { shown = frame.buf; busy = true; }
+    }
+    fxLast = { buf: shown, palette: palette.slice() };
+    let powering = false;
+    // Before its clock starts (the renderer waits for a painted frame), held at its first frame.
+    if (fxOn && power !== 'off' && power !== 'warmup') {
+      const frame = powerDots(String(power), shown, pixW, pixH, powerAt >= 0 ? now - powerAt : 0, { splash: power === 'splash' ? splashFor() : null });
+      if (!frame.done) { shown = frame.buf; busy = true; powering = true; }
+    }
+    let fade = wordFade;
+    let fadeCss = wordFadeCss;
+    let slow = false;
+    if (fxOn && (afterglowMs > 0 || burnIn)) {
+      const glow = phosphor.step(shown, palette, now, { afterglowMs, burnIn });
+      if (glow.busy) busy = true;
+      if (glow.slow) slow = true;
+      if (glow.fade) {
+        if (!fade) { fade = glow.fade; fadeCss = glow.fadeCss; }
+        else for (let i = 0; i < fade.length; i += 1) if (glow.fade[i] > fade[i] && !shown[i]) { fade[i] = glow.fade[i]; fadeCss[i] = glow.fadeCss[i]; }
+      }
+    }
+    if (busy) fxKick();
+    else if (slow) fxSlow();
+    // What plays, for the browser checks to read (as the LCD's dim does): the effects playing, the
+    // dots lit and the dark dots still glowing.
+    if (fxOn) {
+      const playing = [];
+      if (fxPage) playing.push(`page:${fxPage.kind}`);
+      if (powering) playing.push(`power:${power}`);
+      for (const c of fxChanges.values()) playing.push(`change:${c.kind}`);
+      let lit = 0;
+      let glowing = 0;
+      let sig = 0;
+      for (let i = 0; i < shown.length; i += 1) {
+        if (shown[i]) { lit += 1; sig = (Math.imul(sig, 31) + i + 1) >>> 0; }
+        else if (fade && fade[i] > 0) glowing += 1;
+      }
+      canvasEl.dataset.pxSig = String(sig);
+      canvasEl.dataset.pxFx = [...new Set(playing)].join(' ');
+      canvasEl.dataset.pxLit = String(lit);
+      canvasEl.dataset.pxGlowing = String(glowing);
+    }
+
     // Snapshot reactive inputs once, not once per dot. MIDI can update the
     // display's source while its current page still produces identical pixels.
     const gridW = pixW, gridH = pixH;
     const ghosts = showGhost, shape = dotShape, offColour = unlitCss;
     const paintKey = JSON.stringify([w, h, gridW, gridH, palette, ghosts, shape, offColour, gamma, brightness, contrast, glow]);
-    if (lastPaint?.key === paintKey && lastPaint.canvas === canvasEl
-        && lastPaint.bits.length === buf.length && buf.every((value, i) => value === lastPaint.bits[i])) return;
-    lastPaint = { key: paintKey, bits: buf, canvas: canvasEl };
+    if (!fade && !lastPaint?.faded && lastPaint?.key === paintKey && lastPaint.canvas === canvasEl
+        && lastPaint.bits.length === shown.length && shown.every((value, i) => value === lastPaint.bits[i])) return;
+    lastPaint = { key: paintKey, bits: shown, canvas: canvasEl, faded: !!fade };
     if (canvasEl.width !== w) canvasEl.width = w;
     if (canvasEl.height !== h) canvasEl.height = h;
     ctx.clearRect(0, 0, w, h);
@@ -959,11 +1142,20 @@
 
     for (let y = 0; y < gridH; y += 1) {
       for (let x = 0; x < gridW; x += 1) {
-        const id = buf[y * gridW + x];
+        const id = shown[y * gridW + x];
         const on = id > 0;
-        if (!on && !ghosts) continue;
+        const glowing = !on && fade ? fade[y * gridW + x] : 0;
+        if (!on && !ghosts && !(glowing > 0)) continue;
         const cx = x * cellW + cellW / 2;
         const cy = y * cellH + cellH / 2;
+        if (glowing > 0) {
+          // A dark dot still glowing: its ghost, then what is left of its light over it.
+          if (ghosts) { ctx.globalAlpha = ghostOpacity; ctx.fillStyle = offColour; paintDot(cx, cy, rad); }
+          ctx.globalAlpha = litOpacity * glowing;
+          ctx.fillStyle = fadeCss[y * gridW + x] || palette[1];
+          paintDot(cx, cy, rad);
+          continue;
+        }
         // Bloom halo under lit dots (larger, faint) then the crisp dot on top.
         if (on && glowAmt > 0) {
           ctx.globalAlpha = litOpacity * 0.28 * glowAmt;
@@ -987,6 +1179,8 @@
     void widgets; void caret; void bitmaps; void texts; void anims; void elAnimCaches; void animMode; void animCache;
     void customFont;
     void animPreset; void animSpeed; void animLoop; void animTick; void imageColour; void animColour;
+    void fxNow; void live; void power; void powerAt; void splashText; void change; void pageKey; void pageEffect;
+    void afterglowMs; void burnIn;
     try {
       draw();
     } catch (err) {

@@ -9,6 +9,7 @@
     toggleGlyphBit, invertGlyphBits, shiftGlyphBits, barGlyphSet,
   } from '../utils/lcdUserGlyphs.js';
   import { SECTION_DEFAULTS } from '../models/sectionDefaults.js';
+  import { CHANGE_EFFECTS, CHANGE_LABELS, PAGE_EFFECTS, PAGE_LABELS, POWER_EFFECTS, POWER_LABELS } from '../utils/lcdEffects.js';
   import { lcdDesignLayoutIds, setLcdDesignLayout } from '../stores/lcdDesignLayout.js';
   // Reset only appearance (never content: layouts/zones/text/sources).
   const APPEARANCE_KEYS = ['litColour', 'unlitColour', 'screenColour', 'backlightColour', 'glassTint',
@@ -1071,6 +1072,41 @@
     </PropertyCell>
     <PropertyCell label="Cursor Col" span={1} compact hint="Cursor column, counted from 1.">
       <NumberCell label="Col" value={(display.cursorCol ?? 0) + 1} defaultValue={1} step={1} min={1} max={display.cols ?? 16} onchange={(value) => set('cursorCol', Math.round(value) - 1)} />
+    </PropertyCell>
+  </PropertySection>
+  </div>
+  <!-- What plays in the screen itself, a cell at a time, in Preview and an exported plug-in
+       (utils/lcdEffects.js). Each plays once, when something happens, inside the cells. -->
+  <div class="screen-section" class:wide={false} data-screen-section="Screen effects">
+  <PropertySection title="Screen effects" icon={Sparkles}>
+    <PropertyCell label="Power" span={2} hint="As the panel opens: the backlight fading up and the rows coming on, a row of solid blocks (a self-test), a VFD warming, or a splash line typed and held.">
+      <select class="val" value={display.powerOn ?? 'off'} onchange={(event) => set('powerOn', event.target.value)}>
+        {#each POWER_EFFECTS as kind (kind)}<option value={kind}>{POWER_LABELS[kind]}</option>{/each}
+      </select>
+    </PropertyCell>
+    {#if String(display.powerOn ?? 'off') === 'splash'}
+      <PropertyCell label="Splash" span={2} hint="The boot splash's words, a | between rows. Empty: READY.">
+        <input class="val" type="text" value={display.splashText ?? ''} placeholder="READY" onchange={(event) => set('splashText', event.target.value)} />
+      </PropertyCell>
+    {/if}
+    <PropertyCell label="Change" span={2} hint="As its words change, in only the cells that changed: they roll, flash, are typed again, leave a fading ghost, or flicker through other glyphs. Typed and decoded changes wait for a value turned without stopping to settle.">
+      <select class="val" value={display.changeEffect ?? 'off'} onchange={(event) => set('changeEffect', event.target.value)}>
+        {#each CHANGE_EFFECTS as kind (kind)}<option value={kind}>{CHANGE_LABELS[kind]}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Page" span={2} hint="As its page changes, by a selector, an overlay or a soft key: wiped in a column at a time, slid in, blanked a moment, or dissolved.">
+      <select class="val" value={display.pageEffect ?? 'off'} onchange={(event) => set('pageEffect', event.target.value)}>
+        {#each PAGE_EFFECTS as kind (kind)}<option value={kind}>{PAGE_LABELS[kind]}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Dim After" span={1} compact hint="Seconds with nothing new on the screen before the backlight dims; anything new wakes it. 0 = never.">
+      <NumberCell label="Idle s" value={display.idleDim ?? 0} defaultValue={0} step={1} min={0} max={600} onchange={(value) => set('idleDim', Math.max(0, Math.round(value)))} />
+    </PropertyCell>
+    <PropertyCell label="Dim To" span={1} compact hint="How bright the backlight dims to, in percent.">
+      <NumberCell label="Level %" value={display.idleLevel ?? 30} defaultValue={30} step={5} min={0} max={100} onchange={(value) => set('idleLevel', Math.max(0, Math.min(100, Math.round(value))))} />
+    </PropertyCell>
+    <PropertyCell label="Message Flash" span={1} hint="The backlight flashes twice as an overlay page comes up, a SAVED or a MIDI RX.">
+      <PropertyToggle value={display.messageFlash === true} onchange={() => toggle('messageFlash', false)} />
     </PropertyCell>
   </PropertySection>
   </div>

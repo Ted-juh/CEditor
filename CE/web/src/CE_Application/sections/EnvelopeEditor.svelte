@@ -17,6 +17,10 @@
   import Repeat from 'lucide-svelte/icons/repeat';
   import Play from 'lucide-svelte/icons/play';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import {
+    ENVELOPE_PLAY_ON, ENVELOPE_PLAY_LABELS, ENVELOPE_HOLD_MODES, ENVELOPE_HOLD_LABELS, ENVELOPE_TRACES, ENVELOPE_TRACE_LABELS,
+  } from '../utils/envelopeMotion.js';
 
   let { control = null } = $props();
 
@@ -152,6 +156,69 @@
         </PropertyCell>
       {/if}
     {/if}
+  </PropertySection>
+
+  <PropertySection title="Motion" icon={Activity}>
+    <PropertyCell label="Play" span={2} hint="On notes: the playhead runs itself through attack and decay as a note starts, waits at the sustain point while it is held, and releases as it ends, at the envelope's own times. It hears the panel's keyboards and MIDI in, and sends nothing.">
+      <select class="val" value={e.playOn ?? 'off'} onchange={(event) => set('playOn', event.target.value)}>
+        {#each ENVELOPE_PLAY_ON as kind (kind)}<option value={kind}>{ENVELOPE_PLAY_LABELS[kind]}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Hold" span={2} hint="What a held note does at the sustain point: wait there, or loop the loop region (or from the first point to the sustain point).">
+      <select class="val" value={e.holdMode ?? 'sustain'} onchange={(event) => set('holdMode', event.target.value)}>
+        {#each ENVELOPE_HOLD_MODES as kind (kind)}<option value={kind}>{ENVELOPE_HOLD_LABELS[kind]}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Demo" span={1} hint="In Preview only: notes of its own, so the playhead runs with nothing plugged in. Never in an exported plug-in.">
+      <PropertyToggle value={e.demo === true} onchange={() => toggle('demo')} />
+    </PropertyCell>
+    <PropertyCell label="Legato" span={1} hint="A note while another is held carries on rather than starting the envelope again.">
+      <PropertyToggle value={e.legato === true} onchange={() => toggle('legato')} />
+    </PropertyCell>
+    <PropertyCell label="Trace" span={2} hint="How the playhead looks: a dot, a comet with a fading tail, or a glow.">
+      <select class="val" value={e.trace ?? 'dot'} onchange={(event) => set('trace', event.target.value)}>
+        {#each ENVELOPE_TRACES as kind (kind)}<option value={kind}>{ENVELOPE_TRACE_LABELS[kind]}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Level Lines" span={1} hint="Guides from the playhead to both axes, its level beside them.">
+      <PropertyToggle value={e.levelLines === true} onchange={() => toggle('levelLines')} />
+    </PropertyCell>
+    <PropertyCell label="Sweep Fill" span={1} hint="The fill under the curve lit up to the playhead.">
+      <PropertyToggle value={e.sweepFill === true} onchange={() => toggle('sweepFill')} />
+    </PropertyCell>
+    <PropertyCell label="Light Stage" span={1} hint="The segment playing lit.">
+      <PropertyToggle value={e.lightStage === true} onchange={() => toggle('lightStage')} />
+    </PropertyCell>
+    <PropertyCell label="Point Pulse" span={1} hint="A point pulses as the playhead passes it.">
+      <PropertyToggle value={e.pointPulse === true} onchange={() => toggle('pointPulse')} />
+    </PropertyCell>
+    <PropertyCell label="Sustain Breath" span={1} hint="The sustain line breathes while a note is held there.">
+      <PropertyToggle value={e.sustainBreath === true} onchange={() => toggle('sustainBreath')} />
+    </PropertyCell>
+    <PropertyCell label="Stage Names" span={1} hint="ATTACK, DECAY, SUSTAIN, RELEASE thrown from their point as each begins.">
+      <PropertyToggle value={e.stageNames === true} onchange={() => toggle('stageNames')} />
+    </PropertyCell>
+    <PropertyCell label="Morph" span={1} compact hint="A new shape (a fader moved, a preset chosen) eased into over this long, in ms. 0 = at once.">
+      <NumberCell label="ms" value={e.morphMs ?? 0} defaultValue={0} step={20} min={0} max={2000} onchange={(value) => set('morphMs', Math.max(0, Math.min(2000, Math.round(value))))} />
+    </PropertyCell>
+    <PropertyCell label="Ghost" span={1} hint="The old shape left fading when the shape changes.">
+      <PropertyToggle value={e.ghost === true} onchange={() => toggle('ghost')} />
+    </PropertyCell>
+    <PropertyCell label="Draw On" span={1} hint="The curve drawn on as the panel opens.">
+      <PropertyToggle value={e.drawOn === true} onchange={() => toggle('drawOn')} />
+    </PropertyCell>
+    <PropertyCell label="Points In" span={1} hint="The points pop in one after another as the panel opens.">
+      <PropertyToggle value={e.pointsIn === true} onchange={() => toggle('pointsIn')} />
+    </PropertyCell>
+    <PropertyCell label="Grow" span={1} hint="The point under the hand, and the one dragged, grow.">
+      <PropertyToggle value={e.growHand === true} onchange={() => toggle('growHand')} />
+    </PropertyCell>
+    <PropertyCell label="Readout" span={1} hint="The dragged point's time and level beside it.">
+      <PropertyToggle value={e.dragReadout === true} onchange={() => toggle('dragReadout')} />
+    </PropertyCell>
+    <PropertyCell label="Guides" span={1} hint="Guides from the dragged point to both axes.">
+      <PropertyToggle value={e.dragGuides === true} onchange={() => toggle('dragGuides')} />
+    </PropertyCell>
   </PropertySection>
 
   <PropertySection title="Style" icon={Palette}>

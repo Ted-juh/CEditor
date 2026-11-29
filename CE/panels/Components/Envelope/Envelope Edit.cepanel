@@ -1,0 +1,275 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "e8aea040-c0b5-4e1a-9f3d-e8aea040e8ae",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Envelope Edit",
+  "scriptId": "component_envelope-edit",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 360,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF34332D",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "lever-dial"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1733758400000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Envelope · Edit","_children":{"Fill":{"colour":"FFF3EFE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1733758400001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"under the hand: point at a point, and drag it.","_children":{"Fill":{"colour":"FFC8C2B4"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GrowUnderHand","id":"ctrl_1733758400002","description":"Grow under hand: the point under the pointer grows, and more while it is dragged.","controlType":"Envelope"},
+        "Transform": {"x":50,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"growunderhand0","x":0,"y":0,"curve":"linear","tension":0},{"id":"growunderhand1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"growunderhand2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"growunderhand3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"growHand":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GrowUnderHandCaption","id":"ctrl_1733758400003","controlType":"Label"},
+        "Transform": {"x":40,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Grow under hand","_children":{"Fill":{"colour":"FFF3EFE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GrowUnderHandHow","id":"ctrl_1733758400004","controlType":"Label"},
+        "Transform": {"x":40,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A POINT POINTED AT","_children":{"Fill":{"colour":"FFD5B36D"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GrowUnderHandWhat","id":"ctrl_1733758400005","controlType":"Label"},
+        "Transform": {"x":44,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the point under the pointer grows, and more while it is dragged","_children":{"Fill":{"colour":"FFC8C2B4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DragReadout","id":"ctrl_1733758400006","description":"Drag readout: its time and level beside it as it moves.","controlType":"Envelope"},
+        "Transform": {"x":370,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"dragreadout0","x":0,"y":0,"curve":"linear","tension":0},{"id":"dragreadout1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"dragreadout2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"dragreadout3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"dragReadout":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DragReadoutCaption","id":"ctrl_1733758400007","controlType":"Label"},
+        "Transform": {"x":360,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Drag readout","_children":{"Fill":{"colour":"FFF3EFE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DragReadoutHow","id":"ctrl_1733758400008","controlType":"Label"},
+        "Transform": {"x":360,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A POINT DRAGGED","_children":{"Fill":{"colour":"FFD5B36D"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DragReadoutWhat","id":"ctrl_1733758400009","controlType":"Label"},
+        "Transform": {"x":364,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"its time and level beside it as it moves","_children":{"Fill":{"colour":"FFC8C2B4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Guides","id":"ctrl_1733758400010","description":"Guides: lines from it to both axes as it moves.","controlType":"Envelope"},
+        "Transform": {"x":690,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"guides0","x":0,"y":0,"curve":"linear","tension":0},{"id":"guides1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"guides2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"guides3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"dragGuides":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GuidesCaption","id":"ctrl_1733758400011","controlType":"Label"},
+        "Transform": {"x":680,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Guides","_children":{"Fill":{"colour":"FFF3EFE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GuidesHow","id":"ctrl_1733758400012","controlType":"Label"},
+        "Transform": {"x":680,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A POINT DRAGGED","_children":{"Fill":{"colour":"FFD5B36D"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GuidesWhat","id":"ctrl_1733758400013","controlType":"Label"},
+        "Transform": {"x":684,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"lines from it to both axes as it moves","_children":{"Fill":{"colour":"FFC8C2B4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

@@ -1,0 +1,311 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "c123c62b-c0b5-4e1a-9f3d-c123c62bc123",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Envelope Stages",
+  "scriptId": "component_envelope-stages",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 614,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF292728",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "crown"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1700347179000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Envelope · Stages","_children":{"Fill":{"colour":"FFF2F0EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1700347179001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the stage it is in, shown as it comes. Each plays its own notes in Preview.","_children":{"Fill":{"colour":"FFC4C0BA"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LightTheStage","id":"ctrl_1700347179002","description":"Light the stage: the segment playing lights up.","controlType":"Envelope"},
+        "Transform": {"x":50,"y":96,"height":150},
+        "Envelope": {"preset":"dahdsr","points":[{"id":"lightthestage0","x":0,"y":0,"curve":"linear","tension":0},{"id":"lightthestage1","x":0.08,"y":0,"curve":"linear","tension":0},{"id":"lightthestage2","x":0.22,"y":1,"curve":"log","tension":0},{"id":"lightthestage3","x":0.32,"y":1,"curve":"linear","tension":0},{"id":"lightthestage4","x":0.5,"y":0.55,"curve":"exp","tension":0},{"id":"lightthestage5","x":1,"y":0,"curve":"exp","tension":0}],"sustainIndex":4,"timeMax":1400,"demo":true,"lightStage":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LightTheStageCaption","id":"ctrl_1700347179003","controlType":"Label"},
+        "Transform": {"x":40,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Light the stage","_children":{"Fill":{"colour":"FFF2F0EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LightTheStageHow","id":"ctrl_1700347179004","controlType":"Label"},
+        "Transform": {"x":40,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT RUNS","_children":{"Fill":{"colour":"FF91BEAF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LightTheStageWhat","id":"ctrl_1700347179005","controlType":"Label"},
+        "Transform": {"x":44,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the segment playing lights up","_children":{"Fill":{"colour":"FFC4C0BA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PointPulse","id":"ctrl_1700347179006","description":"Point pulse: each point pulses as the playhead passes it.","controlType":"Envelope"},
+        "Transform": {"x":370,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"pointpulse0","x":0,"y":0,"curve":"linear","tension":0},{"id":"pointpulse1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"pointpulse2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"pointpulse3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"demo":true,"pointPulse":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PointPulseCaption","id":"ctrl_1700347179007","controlType":"Label"},
+        "Transform": {"x":360,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Point pulse","_children":{"Fill":{"colour":"FFF2F0EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PointPulseHow","id":"ctrl_1700347179008","controlType":"Label"},
+        "Transform": {"x":360,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A POINT PASSED","_children":{"Fill":{"colour":"FF91BEAF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PointPulseWhat","id":"ctrl_1700347179009","controlType":"Label"},
+        "Transform": {"x":364,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each point pulses as the playhead passes it","_children":{"Fill":{"colour":"FFC4C0BA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SustainBreath","id":"ctrl_1700347179010","description":"Sustain breath: the sustain line breathes while the note waits there.","controlType":"Envelope"},
+        "Transform": {"x":690,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"sustainbreath0","x":0,"y":0,"curve":"linear","tension":0},{"id":"sustainbreath1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"sustainbreath2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"sustainbreath3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"demo":true,"sustainBreath":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SustainBreathCaption","id":"ctrl_1700347179011","controlType":"Label"},
+        "Transform": {"x":680,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Sustain breath","_children":{"Fill":{"colour":"FFF2F0EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SustainBreathHow","id":"ctrl_1700347179012","controlType":"Label"},
+        "Transform": {"x":680,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NOTE HELD","_children":{"Fill":{"colour":"FF91BEAF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SustainBreathWhat","id":"ctrl_1700347179013","controlType":"Label"},
+        "Transform": {"x":684,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the sustain line breathes while the note waits there","_children":{"Fill":{"colour":"FFC4C0BA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StageNames","id":"ctrl_1700347179014","description":"Stage names: ATTACK, DECAY, SUSTAIN, RELEASE thrown from their point.","controlType":"Envelope"},
+        "Transform": {"x":50,"y":350,"height":150},
+        "Envelope": {"preset":"dahdsr","points":[{"id":"stagenames0","x":0,"y":0,"curve":"linear","tension":0},{"id":"stagenames1","x":0.08,"y":0,"curve":"linear","tension":0},{"id":"stagenames2","x":0.22,"y":1,"curve":"log","tension":0},{"id":"stagenames3","x":0.32,"y":1,"curve":"linear","tension":0},{"id":"stagenames4","x":0.5,"y":0.55,"curve":"exp","tension":0},{"id":"stagenames5","x":1,"y":0,"curve":"exp","tension":0}],"sustainIndex":4,"timeMax":1400,"demo":true,"stageNames":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StageNamesCaption","id":"ctrl_1700347179015","controlType":"Label"},
+        "Transform": {"x":40,"y":512,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Stage names","_children":{"Fill":{"colour":"FFF2F0EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StageNamesHow","id":"ctrl_1700347179016","controlType":"Label"},
+        "Transform": {"x":40,"y":534,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A STAGE BEGINS","_children":{"Fill":{"colour":"FF91BEAF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StageNamesWhat","id":"ctrl_1700347179017","controlType":"Label"},
+        "Transform": {"x":44,"y":552,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ATTACK, DECAY, SUSTAIN, RELEASE thrown from their point","_children":{"Fill":{"colour":"FFC4C0BA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}
