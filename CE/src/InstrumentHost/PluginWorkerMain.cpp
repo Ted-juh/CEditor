@@ -598,6 +598,7 @@ private:
        #endif
         frame->setVisible (true);
        #if JUCE_MAC
+        juce::Process::makeForegroundProcess();
         frame->toFront (true);
        #endif
         if (frame->getPeer() == nullptr)
@@ -631,6 +632,7 @@ private:
             #endif
             frame->setVisible (true);
            #if JUCE_MAC
+            juce::Process::makeForegroundProcess();
             frame->toFront (true);
            #endif
             publishHandle();

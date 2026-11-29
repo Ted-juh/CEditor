@@ -206,8 +206,29 @@ are stored in scripts. A development/ad-hoc ZIP is not a notarized release.
   or web build was done merely to rerun that unrelated check.
 - These were the original Windows-only preparation checks. The subsequent Intel Mac build,
   native tests, packaged smoke and launch are recorded above. Hardware, ARM execution, older
-  macOS, interactive editor checks and notarization remain unverified. The main checkout was
+  macOS and notarization remain unverified. The main checkout was
   not built or modified.
+
+## Three-plugin Intel VM validation (2026-11-30)
+
+The installed ad-hoc preview was tested with Dexed 1.1.1 and Surge XT 1.3.4 as
+instruments, and TDR Nova 2.2.3 as an insert on Surge XT. A valid Pro licence
+was installed through the normal licence panel before this test.
+
+- All three ran simultaneously. Each native editor opened, closed through its
+  macOS close button, and reopened through the host's double-click action.
+- Fixed worker foreground activation on Mac when opening/reopening an editor:
+  ordering its NSWindow alone left it behind the host. The worker now calls
+  `juce::Process::makeForegroundProcess()` before bringing the frame forward.
+- Saved a rack to the Library, removed both instrument parts (including Nova),
+  and restored the saved rack. All three plugin state hashes matched exactly.
+- Quit with Save rack, relaunched the installed app, and checked all three
+  workers reached ready. State hashes still matched; Nova's editor reopened.
+- Earlier scanner, processing, state and finite/nonzero audio probes passed
+  for all three plugins. These are not physical audio/MIDI or listening tests.
+
+Apple-silicon execution, physical hardware, older macOS, Nova sidechain routing,
+long-duration stability and notarized distribution still need validation.
 
 ## Reference points
 
