@@ -1,0 +1,320 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "30c26c1b-c0b5-4e1a-9f3d-30c26c1b30c2",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Keyboard Playing",
+  "scriptId": "component_keyboard-playing",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 820,
+  "height": 494,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF5E6166",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "musicalContext": {
+    "root": 2,
+    "scale": "minor",
+    "enabled": true
+  },
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "console"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1708048027000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Keyboard · Playing","_children":{"Fill":{"colour":"FFF4F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1708048027001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":760,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"how it plays. The panel is in D minor: the keys out of it are shaded. Play them.","_children":{"Fill":{"colour":"FFE6E7EA"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LatchChords","id":"ctrl_1708048027002","description":"Latch chords: a key stays down until pressed again: a chord with one pointer.","controlType":"Keyboard"},
+        "Transform": {"x":50,"y":96,"width":340,"height":96},
+        "Keyboard": {"latch":true,"key":2,"scale":"minor"},
+        "Text": {"_children":{"Fill":{"colour":"FFF4F4F4"}}},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LatchChordsCaption","id":"ctrl_1708048027003","controlType":"Label"},
+        "Transform": {"x":40,"y":204,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Latch chords","_children":{"Fill":{"colour":"FFF4F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LatchChordsHow","id":"ctrl_1708048027004","controlType":"Label"},
+        "Transform": {"x":40,"y":226,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY PRESSED","_children":{"Fill":{"colour":"FFFFE08A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LatchChordsWhat","id":"ctrl_1708048027005","controlType":"Label"},
+        "Transform": {"x":44,"y":244,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a key stays down until pressed again: a chord with one pointer","_children":{"Fill":{"colour":"FFE6E7EA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScaleGuide","id":"ctrl_1708048027006","description":"Scale guide: follows the panel's key; keys out of it are shaded.","controlType":"Keyboard"},
+        "Transform": {"x":430,"y":96,"width":340,"height":96},
+        "Keyboard": {"followPanelKey":true,"key":2,"scale":"minor"},
+        "Text": {"_children":{"Fill":{"colour":"FFF4F4F4"}}},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScaleGuideCaption","id":"ctrl_1708048027007","controlType":"Label"},
+        "Transform": {"x":420,"y":204,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Scale guide","_children":{"Fill":{"colour":"FFF4F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScaleGuideHow","id":"ctrl_1708048027008","controlType":"Label"},
+        "Transform": {"x":420,"y":226,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFFE08A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScaleGuideWhat","id":"ctrl_1708048027009","controlType":"Label"},
+        "Transform": {"x":424,"y":244,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"follows the panel's key; keys out of it are shaded","_children":{"Fill":{"colour":"FFE6E7EA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SnapToKey","id":"ctrl_1708048027010","description":"Snap to key: a key out of the panel's key plays the nearest one in it.","controlType":"Keyboard"},
+        "Transform": {"x":50,"y":290,"width":340,"height":96},
+        "Keyboard": {"scaleLock":"quantize","followPanelKey":true,"key":2,"scale":"minor"},
+        "Text": {"_children":{"Fill":{"colour":"FFF4F4F4"}}},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SnapToKeyCaption","id":"ctrl_1708048027011","controlType":"Label"},
+        "Transform": {"x":40,"y":398,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Snap to key","_children":{"Fill":{"colour":"FFF4F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SnapToKeyHow","id":"ctrl_1708048027012","controlType":"Label"},
+        "Transform": {"x":40,"y":420,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY PRESSED","_children":{"Fill":{"colour":"FFFFE08A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SnapToKeyWhat","id":"ctrl_1708048027013","controlType":"Label"},
+        "Transform": {"x":44,"y":438,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a key out of the panel's key plays the nearest one in it","_children":{"Fill":{"colour":"FFE6E7EA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"OnlyInKey","id":"ctrl_1708048027014","description":"Only in key: a key out of the panel's key is drawn dead and sends nothing.","controlType":"Keyboard"},
+        "Transform": {"x":430,"y":290,"width":340,"height":96},
+        "Keyboard": {"scaleLock":"refuse","followPanelKey":true,"key":2,"scale":"minor"},
+        "Text": {"_children":{"Fill":{"colour":"FFF4F4F4"}}},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"OnlyInKeyCaption","id":"ctrl_1708048027015","controlType":"Label"},
+        "Transform": {"x":420,"y":398,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Only in key","_children":{"Fill":{"colour":"FFF4F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"OnlyInKeyHow","id":"ctrl_1708048027016","controlType":"Label"},
+        "Transform": {"x":420,"y":420,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY PRESSED","_children":{"Fill":{"colour":"FFFFE08A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"OnlyInKeyWhat","id":"ctrl_1708048027017","controlType":"Label"},
+        "Transform": {"x":424,"y":438,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a key out of the panel's key is drawn dead and sends nothing","_children":{"Fill":{"colour":"FFE6E7EA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

@@ -1,0 +1,380 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "43b61fa6-c0b5-4e1a-9f3d-43b61fa643b6",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "LCD Screens",
+  "scriptId": "component_lcd-screens",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 498,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF17191C",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1756009126000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LCD · Screens","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1756009126001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a graphic panel's own layer, which the preset turns on. Each LCD wears one built-in preset: Preview (F5) plays it.","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Wave","id":"ctrl_1756009126002","description":"Wave: a wave rolls across the dots.","controlType":"LcdDisplay"},
+        "Transform": {"x":60,"y":96,"height":92},
+        "Display": {"panelType":"graphic","animMode":"preset","lines":["",""],"litColour":"FF2BE86A","unlitColour":"242BE86A","screenColour":"FF06371C","backlightColour":"FF0E5A2E"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WaveCaption","id":"ctrl_1756009126003","controlType":"Label"},
+        "Transform": {"x":40,"y":200,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Wave","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WaveHow","id":"ctrl_1756009126004","controlType":"Label"},
+        "Transform": {"x":40,"y":222,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WaveWhat","id":"ctrl_1756009126005","controlType":"Label"},
+        "Transform": {"x":44,"y":240,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a wave rolls across the dots","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Scanner","id":"ctrl_1756009126006","description":"Scanner: a bar sweeps back and forth.","controlType":"LcdDisplay"},
+        "Transform": {"x":380,"y":96,"height":92},
+        "Display": {"panelType":"graphic","animMode":"preset","animPreset":"scanner","palette":"redLed","lines":["",""],"litColour":"FFFF3B30","unlitColour":"22FF3B30","screenColour":"FF160000","backlightColour":"FF3A0000"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScannerCaption","id":"ctrl_1756009126007","controlType":"Label"},
+        "Transform": {"x":360,"y":200,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Scanner","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScannerHow","id":"ctrl_1756009126008","controlType":"Label"},
+        "Transform": {"x":360,"y":222,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScannerWhat","id":"ctrl_1756009126009","controlType":"Label"},
+        "Transform": {"x":364,"y":240,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a bar sweeps back and forth","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Rain","id":"ctrl_1756009126010","description":"Rain: dots fall down the screen.","controlType":"LcdDisplay"},
+        "Transform": {"x":700,"y":96,"height":92},
+        "Display": {"panelType":"graphic","animMode":"preset","animPreset":"rain","palette":"vfdCyan","lines":["",""],"litColour":"FF3FF0E0","unlitColour":"223FF0E0","screenColour":"FF001014","backlightColour":"FF00343E"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RainCaption","id":"ctrl_1756009126011","controlType":"Label"},
+        "Transform": {"x":680,"y":200,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Rain","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RainHow","id":"ctrl_1756009126012","controlType":"Label"},
+        "Transform": {"x":680,"y":222,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RainWhat","id":"ctrl_1756009126013","controlType":"Label"},
+        "Transform": {"x":684,"y":240,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"dots fall down the screen","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Starfield","id":"ctrl_1756009126014","description":"Starfield: stars stream out from the middle.","controlType":"LcdDisplay"},
+        "Transform": {"x":60,"y":292,"height":92},
+        "Display": {"panelType":"graphic","animMode":"preset","animPreset":"starfield","palette":"blueWhite","lines":["",""],"litColour":"FFEAF6FF","unlitColour":"2AEAF6FF","screenColour":"FF0A2A5A","backlightColour":"FF17408A"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StarfieldCaption","id":"ctrl_1756009126015","controlType":"Label"},
+        "Transform": {"x":40,"y":396,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Starfield","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StarfieldHow","id":"ctrl_1756009126016","controlType":"Label"},
+        "Transform": {"x":40,"y":418,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StarfieldWhat","id":"ctrl_1756009126017","controlType":"Label"},
+        "Transform": {"x":44,"y":436,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"stars stream out from the middle","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Spinner","id":"ctrl_1756009126018","description":"Spinner: a spinner turns, as a screen does while it waits.","controlType":"LcdDisplay"},
+        "Transform": {"x":380,"y":292,"height":92},
+        "Display": {"panelType":"graphic","animMode":"preset","animPreset":"spinner","palette":"amber","lines":["",""],"litColour":"FFFFB000","unlitColour":"26FFB000","screenColour":"FF241400","backlightColour":"FF4A2A00"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpinnerCaption","id":"ctrl_1756009126019","controlType":"Label"},
+        "Transform": {"x":360,"y":396,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Spinner","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpinnerHow","id":"ctrl_1756009126020","controlType":"Label"},
+        "Transform": {"x":360,"y":418,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpinnerWhat","id":"ctrl_1756009126021","controlType":"Label"},
+        "Transform": {"x":364,"y":436,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a spinner turns, as a screen does while it waits","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Plasma","id":"ctrl_1756009126022","description":"Plasma: a plasma pattern swirls.","controlType":"LcdDisplay"},
+        "Transform": {"x":700,"y":292,"height":92},
+        "Display": {"panelType":"graphic","animMode":"preset","animPreset":"plasma","palette":"oledWhite","lines":["",""],"litColour":"FFF2F2F2","unlitColour":"14FFFFFF","screenColour":"FF000000","backlightColour":"00000000"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PlasmaCaption","id":"ctrl_1756009126023","controlType":"Label"},
+        "Transform": {"x":680,"y":396,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Plasma","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PlasmaHow","id":"ctrl_1756009126024","controlType":"Label"},
+        "Transform": {"x":680,"y":418,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PlasmaWhat","id":"ctrl_1756009126025","controlType":"Label"},
+        "Transform": {"x":684,"y":436,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a plasma pattern swirls","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

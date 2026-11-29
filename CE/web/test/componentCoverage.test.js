@@ -98,6 +98,61 @@ const EXEMPT = {
   'constellation.presets': 'ditto (open)',
   'matrix.rows': 'the matrix names its own axes from the panel (open)',
   'matrix.cols': 'ditto (open)',
+  // How a meter's drawing gets to a level, and a level made up in Preview (utils/meterMotion.js): a
+  // script gives a meter its level (meter.value), and the needle follows it as these say.
+  // The LCD's Screen effects (utils/lcdEffects.js): how its screen behaves, set with its look, as a
+  // meter's ballistics are; a script changes the words and the pages the effects play on.
+  'lcd.powerOn': 'how the screen comes on as the panel opens, set with the display\'s look',
+  'lcd.splashText': 'the boot splash\'s words, set with the display\'s look; a script writes the screen itself',
+  'lcd.changeEffect': 'how a change of words plays in the cells, set with the display\'s look',
+  'lcd.pageEffect': 'how a change of page plays, set with the display\'s look; a script changes the page',
+  'lcd.idleDim': 'when the backlight dims for want of anything new, set with the display\'s look',
+  'lcd.idleLevel': 'how far the backlight dims, set with the display\'s look',
+  'lcd.messageFlash': 'whether the backlight flashes as an overlay comes up, set with the display\'s look',
+  'meter.riseTime': 'how the drawing reaches a level, set with the meter\'s look; a script moves the level itself',
+  'meter.fallTime': 'ditto',
+  'meter.overshoot': 'ditto',
+  'meter.testSignal': 'a stand-in for a signal in Preview only; a script gives a meter its level with meter.value',
+  // The Pixel Display's Screen effects (utils/pixelEffects.js), as the LCD's: how its screen behaves,
+  // set with its look; a script writes its elements and turns its pages, and the effects play on that.
+  'pixel.powerOn': 'how the screen comes on as the panel opens, set with the display\'s look',
+  'pixel.splashText': 'the boot splash\'s words, set with the display\'s look; a script writes the screen itself',
+  'pixel.changeEffect': 'how a change of words plays in the dots, set with the display\'s look',
+  'pixel.pageEffect': 'how a change of page plays, set with the display\'s look; a script changes the page with layout()',
+  'pixel.elementEntry': 'how a page\'s elements arrive, set with the display\'s look',
+  'pixel.idleDim': 'when the backlight dims for want of anything new, set with the display\'s look',
+  'pixel.idleLevel': 'how far the backlight dims, set with the display\'s look',
+  'pixel.messageFlash': 'whether the backlight flashes as an overlay comes up, set with the display\'s look',
+  'pixel.afterglowMs': 'how its phosphor glows on, set with the display\'s look',
+  'pixel.refreshRoll': 'ditto',
+  'pixel.burnIn': 'ditto',
+  // Every element at once: a script reaches each element by name (blink, show, text …), one at a time.
+  'pixel.scrollAll': 'the whole screen\'s marquee, set with its look; a script reaches each element by name',
+  'pixel.blinkAll': 'ditto; pixel.blink(name) blinks one',
+  'pixel.smoothAll': 'ditto',
+  'pixel.peakAll': 'ditto',
+  'pixel.testSignal': 'a stand-in for a signal in Preview only; a script gives an element a source with pixel.source',
+  // The Envelope's motion (utils/envelopeMotion.js): how it runs and draws itself, set with its look.
+  // It runs on the notes the panel plays and MIDI in, drawn and never sent; a script moves its
+  // playhead with envelope.phase and its points with pointX/pointY, and hears its stages with onStage.
+  'envelope.playOn': 'whether it runs itself on the panel\'s notes, set with its look; a script moves the playhead with envelope.phase',
+  'envelope.demo': 'notes of its own in Preview only; a script moves the playhead with envelope.phase',
+  'envelope.holdMode': 'how it runs while a note is held, set with its look',
+  'envelope.legato': 'ditto',
+  'envelope.trace': 'how its playhead is drawn as it runs, set with its look',
+  'envelope.levelLines': 'ditto',
+  'envelope.sweepFill': 'ditto',
+  'envelope.lightStage': 'how the stage it is in is shown, set with its look; a script hears the stages with onStage',
+  'envelope.pointPulse': 'ditto',
+  'envelope.sustainBreath': 'ditto',
+  'envelope.stageNames': 'ditto',
+  'envelope.morphMs': 'how a new shape is drawn, set with its look; a script gives it the shape with pointX/pointY',
+  'envelope.ghost': 'ditto',
+  'envelope.drawOn': 'how it opens with the panel, set with its look',
+  'envelope.pointsIn': 'ditto',
+  'envelope.growHand': 'what it draws under the hand as it is edited, set with its look',
+  'envelope.dragReadout': 'ditto',
+  'envelope.dragGuides': 'ditto',
 };
 
 /** Every field of a family's section that no verb writes. */

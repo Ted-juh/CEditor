@@ -52,8 +52,82 @@ export function keyboardRange(control) {
 export function keyboardGeometry(width, height, control) {
   const config = keyboardConfig(control);
   const pad = num(config.padding, 6);
-  // No header and no zone bands: this is a keyboard, not a splitter, so the keys get the whole box.
-  return splitGeometry(num(width, 0), num(height, 0), pad, 0, 0);
+  // No zone bands: this is a keyboard, not a splitter. The keys get the whole box, but for a light
+  // guide's strip of lamps above them, which takes the splitter's header row.
+  return splitGeometry(num(width, 0), num(height, 0), pad, keyboardLook(control).guideH, 0);
+}
+
+// --- Its keys as parts (the Keyboard showcase, phase 2) ------------------------------------------
+// What an animation can play on, key by key: every key; the keys sounding (played, echoed or the
+// demo's); the keys in the panel's key. Not `key`, which is a button's (buttonDeviceParts.js): a
+// button's preset must not find one here.
+export const KEYBOARD_PARTS = Object.freeze(['pianoKey', 'heldKey', 'scaleKey']);
+export const KEYBOARD_PART_LABELS = Object.freeze({ pianoKey: 'Every key', heldKey: 'Keys held', scaleKey: 'Keys in the key' });
+/** The parts a control has as a keyboard: its keys, or none. */
+export function keyboardPartNames(control) {
+  return String(control?._children?.Core?.controlType ?? '') === 'Keyboard' ? [...KEYBOARD_PARTS] : [];
+}
+
+// --- How a key moves and lights (the Keyboard showcase, phase 2) ----------------------------------
+// docs/design/component-presets.md, The Keyboard. All of it is drawing: what a key sends is
+// keyboardPress's, untouched by any of this.
+
+export const KEY_TRAVEL = Object.freeze(['flat', 'dip']);
+export const KEY_COLOUR_BY = Object.freeze(['held', 'velocity', 'pitch']);
+
+/**
+ * How the keyboard draws a key going down and lighting, its settings read and held to range:
+ *   travel       flat (the held colour, at once, as ever) or dip (the key goes down: its front lip
+ *                closes up and a shadow falls from the keys behind)
+ *   pressMs      how long a key takes to go down; releaseMs, to come back up
+ *   spring       how far past rest a key comes back up, 0 to 1 (a spring in the action)
+ *   glow         a glow of the held colour round a held key, 0 to 1
+ *   colourBy     the held colour (held), paler the softer it was played (velocity), or each note
+ *                its own colour (pitch)
+ *   afterglowMs  how long a key's light takes to fade once it is let go; 0, at once
+ *   lightGuide   a lamp above each key, lit while it sounds, as on a light-up keyboard
+ */
+export function keyboardLook(control) {
+  const config = keyboardConfig(control);
+  const pick = (value, list, fallback) => (list.includes(String(value)) ? String(value) : fallback);
+  const clamp = (value, lo, hi, fallback) => Math.min(hi, Math.max(lo, num(value, fallback)));
+  const lightGuide = config.lightGuide === true;
+  return {
+    travel: pick(config.keyTravel, KEY_TRAVEL, 'flat'),
+    pressMs: clamp(config.pressMs, 0, 400, 40),
+    releaseMs: clamp(config.releaseMs, 0, 1200, 90),
+    spring: clamp(config.spring, 0, 1, 0),
+    glow: clamp(config.keyGlow, 0, 1, 0),
+    colourBy: pick(config.colourBy, KEY_COLOUR_BY, 'held'),
+    afterglowMs: clamp(config.afterglowMs, 0, 3000, 0),
+    lightGuide,
+    guideH: lightGuide ? 9 : 0,
+  };
+}
+
+/** Each pitch class its own hue, C red round the wheel to B, for the Rainbow light. */
+export function pitchHue(note) {
+  return Math.round((((Math.round(num(note, 0)) % 12) + 12) % 12) * 30);
+}
+
+/**
+ * The colour a lit key takes, as CSS: the held colour; or that colour paler the softer the note was
+ * played (velocity 127 is the held colour itself, 1 a quarter of the way from the key's own); or a
+ * hue of its own by pitch, as bright as the held colour reads.
+ */
+export function keyLightCss(look, { note, velocity = 127, held, key }) {
+  const rgb = (hex) => {
+    const h = String(hex ?? '').replace(/^#/, '').slice(-6);
+    return /^[0-9a-fA-F]{6}$/.test(h) ? [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) : [91, 155, 213];
+  };
+  if (look.colourBy === 'pitch') return `hsl(${pitchHue(note)}, 78%, 56%)`;
+  if (look.colourBy === 'velocity') {
+    const t = 0.25 + 0.75 * Math.min(1, Math.max(0, num(velocity, 127) / 127));
+    const [a, b] = [rgb(key), rgb(held)];
+    return `rgb(${a.map((c, i) => Math.round(c + (b[i] - c) * t)).join(',')})`;
+  }
+  const [r, g, b] = rgb(held);
+  return `rgb(${r},${g},${b})`;
 }
 
 /** Every key in the range, with its rectangle and its state. Whites first, so blacks draw on top. */
@@ -89,10 +163,17 @@ export function keyboardKeys(control, width, height, { held = [], context = null
   return [...keys.filter((k) => !k.black), ...keys.filter((k) => k.black)];
 }
 
-/** The note under a point, or null. */
+/**
+ * The note under a point, or null.
+ *
+ * The splitter's hit test answers -1 off the keys (in the padding, or a light guide's strip above
+ * them), and -1 is a number: the preview took it for a key and played note 0 for a click on the
+ * keyboard's edge. Off the keys is null, as this always said.
+ */
 export function keyboardNoteAt(control, width, height, px, py) {
   const { lowNote, highNote } = keyboardRange(control);
-  return noteAtPoint(keyboardGeometry(width, height, control), px, py, lowNote, highNote);
+  const note = noteAtPoint(keyboardGeometry(width, height, control), px, py, lowNote, highNote);
+  return note >= 0 ? note : null;
 }
 
 /**

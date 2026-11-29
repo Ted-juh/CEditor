@@ -32,6 +32,10 @@
   import { isActiveSource, activeFilterOf } from '../utils/lcdZones.js';
   import { ICON_GLYPHS, withPixelCustomFontSource } from '../utils/pixelFont.js';
   import { SECTION_DEFAULTS } from '../models/sectionDefaults.js';
+  import {
+    PIXEL_POWER_EFFECTS, PIXEL_POWER_LABELS, PIXEL_CHANGE_EFFECTS, PIXEL_CHANGE_LABELS, PIXEL_PAGE_EFFECTS, PIXEL_PAGE_LABELS,
+    PIXEL_ENTRY_EFFECTS, PIXEL_ENTRY_LABELS, PIXEL_TEST_SIGNALS, PIXEL_TEST_SIGNAL_LABELS,
+  } from '../utils/pixelEffects.js';
   const ICON_NAMES = Object.keys(ICON_GLYPHS);
   // Reset only appearance (never content: elements/layouts/text/sources).
   const APPEARANCE_KEYS = ['litColour', 'unlitColour', 'screenColour', 'backlightColour', 'glassTint',
@@ -923,6 +927,80 @@
         <PropertyToggle value={pixel.animColour === true} onchange={() => toggle('animColour', false)} />
       </PropertyCell>
     {/if}
+  </PropertySection>
+  </div>
+  {/if}
+
+  {#if !dockGroup || dockGroup === 'motion'}
+  <div class="screen-section" class:wide={false} data-screen-section="Screen effects">
+  <PropertySection title="Screen effects" icon={Sparkles}>
+    <PropertyCell label="Power" span={2} hint="As the panel opens: the backlight and then the rows, every dot lit a moment, a VFD warming, a tube's line opening out, or a splash of words typed and held. In Preview and the plug-in.">
+      <select class="val" value={pixel.powerOn ?? 'off'} onchange={(event) => set('powerOn', event.target.value)}>
+        {#each PIXEL_POWER_EFFECTS as kind (kind)}<option value={kind}>{PIXEL_POWER_LABELS[kind]}</option>{/each}
+      </select>
+    </PropertyCell>
+    {#if String(pixel.powerOn ?? 'off') === 'splash'}
+      <PropertyCell label="Splash" span={2} hint="The boot splash's words, a | between lines. Empty: READY.">
+        <input class="val" type="text" value={pixel.splashText ?? ''} placeholder="READY" onchange={(event) => set('splashText', event.target.value)} />
+      </PropertyCell>
+    {/if}
+    <PropertyCell label="Change" span={2} hint="As an element's words change, in only the characters that changed: they roll up a dot at a time, flash, are typed again, leave a fading ghost, scramble, or dissolve. Typed, decoded and dissolved changes wait for a value turned without stopping to settle.">
+      <select class="val" value={pixel.changeEffect ?? 'off'} onchange={(event) => set('changeEffect', event.target.value)}>
+        {#each PIXEL_CHANGE_EFFECTS as kind (kind)}<option value={kind}>{PIXEL_CHANGE_LABELS[kind]}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Page" span={2} hint="As its page changes: wiped in, blanked a moment, dissolved dot by dot, pixelated coarse to fine, or its elements arriving one after another. Takes over from the layout's fade or slide.">
+      <select class="val" value={pixel.pageEffect ?? 'off'} onchange={(event) => set('pageEffect', event.target.value)}>
+        {#each PIXEL_PAGE_EFFECTS as kind (kind)}<option value={kind}>{PIXEL_PAGE_LABELS[kind]}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Arrive" span={2} hint="As a page shows, and as the panel opens, each element slides in from the left or drops in and bounces, one after another.">
+      <select class="val" value={pixel.elementEntry ?? 'off'} onchange={(event) => set('elementEntry', event.target.value)}>
+        {#each PIXEL_ENTRY_EFFECTS as kind (kind)}<option value={kind}>{PIXEL_ENTRY_LABELS[kind]}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Dim After" span={1} compact hint="Seconds with nothing new on the screen before the backlight dims; anything new wakes it. 0 = never.">
+      <NumberCell label="Idle s" value={pixel.idleDim ?? 0} defaultValue={0} step={1} min={0} max={600} onchange={(value) => set('idleDim', Math.max(0, Math.round(value)))} />
+    </PropertyCell>
+    <PropertyCell label="Dim To" span={1} compact hint="How bright the backlight dims to, in percent.">
+      <NumberCell label="Level %" value={pixel.idleLevel ?? 30} defaultValue={30} step={5} min={0} max={100} onchange={(value) => set('idleLevel', Math.max(0, Math.min(100, Math.round(value))))} />
+    </PropertyCell>
+    <PropertyCell label="Message Flash" span={1} hint="The backlight flashes twice as an overlay page comes up.">
+      <PropertyToggle value={pixel.messageFlash === true} onchange={() => toggle('messageFlash', false)} />
+    </PropertyCell>
+    <PropertyCell label="Afterglow" span={1} compact hint="Phosphor: how long a dot takes to fade as it goes out, in ms, leaving trails behind what moves. 0 = at once.">
+      <NumberCell label="ms" value={pixel.afterglowMs ?? 0} defaultValue={0} step={50} min={0} max={3000} onchange={(value) => set('afterglowMs', Math.max(0, Math.min(3000, Math.round(value))))} />
+    </PropertyCell>
+    <PropertyCell label="Refresh Roll" span={1} hint="Phosphor: a brighter band rolls down the glass, as a filmed tube's does.">
+      <PropertyToggle value={pixel.refreshRoll === true} onchange={() => toggle('refreshRoll', false)} />
+    </PropertyCell>
+    <PropertyCell label="Burn-in" span={1} hint="Phosphor: a dot lit a few seconds stays faintly when it goes out, and heals over fifteen.">
+      <PropertyToggle value={pixel.burnIn === true} onchange={() => toggle('burnIn', false)} />
+    </PropertyCell>
+  </PropertySection>
+  </div>
+  {/if}
+
+  {#if !dockGroup || dockGroup === 'motion'}
+  <div class="screen-section" class:wide={false} data-screen-section="Every element">
+  <PropertySection title="Every element" icon={Shapes}>
+    <PropertyCell label="Marquee" span={1} hint="Every line too long for its box scrolls, as an element's own Scroll does.">
+      <PropertyToggle value={pixel.scrollAll === true} onchange={() => toggle('scrollAll', false)} />
+    </PropertyCell>
+    <PropertyCell label="Blink" span={1} hint="Everything on the screen blinks, as an alarm does.">
+      <PropertyToggle value={pixel.blinkAll === true} onchange={() => toggle('blinkAll', false)} />
+    </PropertyCell>
+    <PropertyCell label="Smooth" span={1} hint="Every bar, slider and needle eases to its value.">
+      <PropertyToggle value={pixel.smoothAll === true} onchange={() => toggle('smoothAll', false)} />
+    </PropertyCell>
+    <PropertyCell label="Peak Hold" span={1} hint="Every bar holds its peak a moment.">
+      <PropertyToggle value={pixel.peakAll === true} onchange={() => toggle('peakAll', false)} />
+    </PropertyCell>
+    <PropertyCell label="Test Signal" span={4} hint="In Preview only: the elements with nothing behind them move, bars and needles to a signal and readings stepping, so the screen can be judged with nothing connected. Never in an exported plug-in.">
+      <select class="val" value={pixel.testSignal ?? ''} onchange={(event) => set('testSignal', event.target.value)}>
+        {#each PIXEL_TEST_SIGNALS as kind (kind)}<option value={kind}>{PIXEL_TEST_SIGNAL_LABELS[kind]}</option>{/each}
+      </select>
+    </PropertyCell>
   </PropertySection>
   </div>
   {/if}

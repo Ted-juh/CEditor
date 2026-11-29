@@ -1,0 +1,311 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "fd7c125d-c0b5-4e1a-9f3d-fd7c125dfd7c",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Envelope Trace",
+  "scriptId": "component_envelope-trace",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 614,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1E272C",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "gemstone"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1722766813000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Envelope · Trace","_children":{"Fill":{"colour":"FFF2F6F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1722766813001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"how its playhead looks as it runs. Each plays its own notes in Preview.","_children":{"Fill":{"colour":"FFC9D3D8"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Comet","id":"ctrl_1722766813002","description":"Comet: the playhead leaves a fading tail along the curve.","controlType":"Envelope"},
+        "Transform": {"x":50,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"comet0","x":0,"y":0,"curve":"linear","tension":0},{"id":"comet1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"comet2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"comet3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"demo":true,"trace":"comet"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CometCaption","id":"ctrl_1722766813003","controlType":"Label"},
+        "Transform": {"x":40,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Comet","_children":{"Fill":{"colour":"FFF2F6F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CometHow","id":"ctrl_1722766813004","controlType":"Label"},
+        "Transform": {"x":40,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT RUNS","_children":{"Fill":{"colour":"FFB5D9E1"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CometWhat","id":"ctrl_1722766813005","controlType":"Label"},
+        "Transform": {"x":44,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the playhead leaves a fading tail along the curve","_children":{"Fill":{"colour":"FFC9D3D8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlowDot","id":"ctrl_1722766813006","description":"Glow dot: the playhead glows with a soft light.","controlType":"Envelope"},
+        "Transform": {"x":370,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"glowdot0","x":0,"y":0,"curve":"linear","tension":0},{"id":"glowdot1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"glowdot2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"glowdot3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"demo":true,"trace":"glow"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlowDotCaption","id":"ctrl_1722766813007","controlType":"Label"},
+        "Transform": {"x":360,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Glow dot","_children":{"Fill":{"colour":"FFF2F6F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlowDotHow","id":"ctrl_1722766813008","controlType":"Label"},
+        "Transform": {"x":360,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT RUNS","_children":{"Fill":{"colour":"FFB5D9E1"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlowDotWhat","id":"ctrl_1722766813009","controlType":"Label"},
+        "Transform": {"x":364,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the playhead glows with a soft light","_children":{"Fill":{"colour":"FFC9D3D8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LevelLines","id":"ctrl_1722766813010","description":"Level lines: guides from the playhead to both axes, its level beside them.","controlType":"Envelope"},
+        "Transform": {"x":690,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"levellines0","x":0,"y":0,"curve":"linear","tension":0},{"id":"levellines1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"levellines2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"levellines3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"demo":true,"levelLines":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LevelLinesCaption","id":"ctrl_1722766813011","controlType":"Label"},
+        "Transform": {"x":680,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Level lines","_children":{"Fill":{"colour":"FFF2F6F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LevelLinesHow","id":"ctrl_1722766813012","controlType":"Label"},
+        "Transform": {"x":680,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT RUNS","_children":{"Fill":{"colour":"FFB5D9E1"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LevelLinesWhat","id":"ctrl_1722766813013","controlType":"Label"},
+        "Transform": {"x":684,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"guides from the playhead to both axes, its level beside them","_children":{"Fill":{"colour":"FFC9D3D8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SweepFill","id":"ctrl_1722766813014","description":"Sweep fill: the fill under the curve lights up to the playhead.","controlType":"Envelope"},
+        "Transform": {"x":50,"y":350,"height":150},
+        "Envelope": {"points":[{"id":"sweepfill0","x":0,"y":0,"curve":"linear","tension":0},{"id":"sweepfill1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"sweepfill2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"sweepfill3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"demo":true,"sweepFill":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SweepFillCaption","id":"ctrl_1722766813015","controlType":"Label"},
+        "Transform": {"x":40,"y":512,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Sweep fill","_children":{"Fill":{"colour":"FFF2F6F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SweepFillHow","id":"ctrl_1722766813016","controlType":"Label"},
+        "Transform": {"x":40,"y":534,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT RUNS","_children":{"Fill":{"colour":"FFB5D9E1"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SweepFillWhat","id":"ctrl_1722766813017","controlType":"Label"},
+        "Transform": {"x":44,"y":552,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the fill under the curve lights up to the playhead","_children":{"Fill":{"colour":"FFC9D3D8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

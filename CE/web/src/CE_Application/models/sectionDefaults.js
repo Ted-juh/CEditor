@@ -675,6 +675,15 @@ export const SECTION_DEFAULTS = {
     cursorRow: 0,
     cursorCol: 0,
     cursorBlink: true,
+    // Screen effects (utils/lcdEffects.js; the Components showcase's LCD, phase 2): what plays in the
+    // screen itself, a cell at a time, in Preview and an exported plug-in. All off: as it always was.
+    powerOn: 'off',                // off | fade | selftest | warmup | splash: as the panel opens
+    splashText: '',                // a boot splash's words, '|' between rows ('' = READY)
+    changeEffect: 'off',           // off | roll | flash | type | ghost | decode: as its words change
+    pageEffect: 'off',             // off | wipe | slide | blank | dissolve: as its page changes
+    idleDim: 0,                    // seconds with nothing new before the backlight dims (0 = never)
+    idleLevel: 30,                 // how bright it dims to, percent
+    messageFlash: false,           // the backlight flashes twice as an overlay page comes up
     // Value-driven display: lines can contain {value}, {pct}, {bar} / {bar:N}
     // tokens that expand from this value. It's the binding target for device
     // parameters / routed component values.
@@ -824,6 +833,27 @@ export const SECTION_DEFAULTS = {
     layouts: [],
     layoutTransition: 'none',      // none | fade | slide — animate on layout switch
     transitionMs: 250,
+    // Screen effects (utils/pixelEffects.js), played on the dots in Preview and the plug-in, never
+    // on the editor's canvas. Off, every one: a display draws exactly as before.
+    powerOn: 'off',                // as the panel opens: off | fade | selftest | warmup | crt | splash
+    splashText: '',                // the boot splash's words, '|' between lines (empty: READY)
+    changeEffect: 'off',           // as an element's words change: off | roll | flash | type | ghost | decode | dissolve
+    pageEffect: 'off',             // as its page changes: off | wipe | blank | dissolve | pixelate | cascade
+    elementEntry: 'off',           // as a page shows, its elements arrive: off | slide | bounce
+    idleDim: 0,                    // seconds with nothing new before the backlight dims (0 = never)
+    idleLevel: 30,                 // how bright it dims to, percent
+    messageFlash: false,           // the backlight flashes twice as an overlay comes up
+    afterglowMs: 0,                // phosphor: a dot fades over this long as it goes out (0 = at once)
+    refreshRoll: false,            // phosphor: a brighter band rolls down the glass
+    burnIn: false,                 // phosphor: a dot lit a long while stays faintly when it goes out
+    // Settings that reach every element at once; each element's own still works.
+    scrollAll: false,              // every line too long for its box scrolls
+    blinkAll: false,               // everything on it blinks
+    smoothAll: false,              // every bar, slider and needle eases to its value
+    peakAll: false,                // every bar holds its peak
+    // A stand-in for a signal, in Preview only: elements with nothing behind them move ('' = none;
+    // program | sweep | bursts, the Meter's).
+    testSignal: '',
     pages: {
       defaultLayoutId: '',
       selectorSourceId: '',
@@ -1059,6 +1089,14 @@ export const SECTION_DEFAULTS = {
     // Arc geometry (orientation = arc): clockwise from 3 o'clock in SVG space.
     arcStart: 135,
     arcSweep: 270,
+    // What moves it by itself (utils/meterMotion.js). A needle's ballistics, as drawn: ms to rise to
+    // a new level and to fall back, and how far past it swings (0 to 0.5 of the move); 0 and 0, it
+    // jumps. A test signal in Preview, so it moves with nothing connected: '' none, 'program',
+    // 'sweep', 'bursts'; never in an exported plug-in.
+    riseTime: 0,
+    fallTime: 0,
+    overshoot: 0,
+    testSignal: '',
   },
 
   /** Macro — one knob driving many assignments (depth · curve · range) via fan-out. */
@@ -2025,6 +2063,26 @@ export const SECTION_DEFAULTS = {
     gridColour: '18FFFFFF',
     sustainColour: 'FFF2C94C',
     playheadColour: 'FFFFFFFF',
+    // Motion (utils/envelopeMotion.js; the Components showcase's Envelope). Drawn only, never sent;
+    // off, every one, so an envelope draws as it always did.
+    playOn: 'off',                // off | notes: the playhead runs itself on the panel's notes and MIDI in
+    demo: false,                  // in Preview only: notes of its own, so it runs with nothing plugged in
+    holdMode: 'sustain',          // sustain | loop: what a held note does at the sustain point
+    legato: false,                // a note while another is held carries on rather than starting again
+    trace: 'dot',                 // dot | comet | glow: how the playhead looks
+    levelLines: false,            // guides from the playhead to both axes, its level beside them
+    sweepFill: false,             // the fill lit up to the playhead
+    lightStage: false,            // the segment playing lit
+    pointPulse: false,            // a point pulses as the playhead passes it
+    sustainBreath: false,         // the sustain line breathes while a note is held there
+    stageNames: false,            // a stage's name thrown from its point as it begins
+    morphMs: 0,                   // a new shape eased into over this long (0 = at once)
+    ghost: false,                 // the old shape left fading when the shape changes
+    drawOn: false,                // the curve drawn on as the panel opens
+    pointsIn: false,              // the points popping in one after another as the panel opens
+    growHand: false,              // the point under the hand, and the one dragged, grow
+    dragReadout: false,           // the dragged point's time and level beside it
+    dragGuides: false,            // guides from the dragged point to both axes
   },
 
   /** Parts — named internal sub-elements for advanced controls. */
@@ -2061,6 +2119,22 @@ export const SECTION_DEFAULTS = {
     scale: 'major',
     showLabels: true,             // C3, C4… on the C keys
     padding: 6,
+    // How a key goes down and lights (utils/keyboardLayout.js keyboardLook; the Keyboard showcase).
+    // Drawing only: what a key sends is untouched. The defaults draw a key as it always was.
+    keyTravel: 'flat',            // flat | dip (a front lip that closes up, a shadow from behind)
+    pressMs: 40,                  // how long a key takes to go down, 0-400
+    releaseMs: 90,                // and to come up, 0-1200
+    spring: 0,                    // how far past rest it comes back up, 0-1
+    keyGlow: 0,                   // a glow of the held colour round a held key, 0-1
+    colourBy: 'held',             // held | velocity | pitch
+    afterglowMs: 0,               // how long a let-go key's light fades, 0-3000
+    lightGuide: false,            // a lamp above each key, lit while it sounds
+    // Notes shown that the keyboard did not play: what arrives on MIDI in (show only, never sent;
+    // off, as a synth that echoes back would light every key twice), and a demo that plays in
+    // Preview only, as a meter's test signal does, lighting keys and sending nothing.
+    echo: false,
+    echoChannel: 0,               // 0 = every channel
+    demo: 'off',                  // off | phrase | chords
     // Colours.
     whiteColour: 'FFE8E8E8',
     blackColour: 'FF1A1A1A',
