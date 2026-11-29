@@ -788,6 +788,27 @@ hand, a point that grows (**Grow**), its time and level beside it (**Readout**) 
 axes as it is dragged. All of it plays in Preview and the exported plug-in, never on the canvas
 while you edit; under reduced motion only the playhead moves.
 
+### The XY pad
+
+An **XY pad** (a **Vector Joystick**) sends X and Y as you drag its puck, and how much of each corner
+the puck stands for, each a port a binding can take; it can spring back to rest when let go. Under
+**Motion** it can show more of what it is doing. Under the hand, the puck can grow (**Grow**), send a
+ring from where it is touched (**Ripple**), glow while held (**Glow**), stretch along a fast move
+(**Stretch**) and bounce as it comes to rest (**Settle**). Behind it, under **Trail style**, it can
+leave a **Comet**, a **Ribbon**, **Dots**, **Echo**es of itself or **Ink** that stays a while; the
+old **Line** keeps its count of points. The pad itself can light the grid lines near the puck (**Lit
+grid**), ripple across the grid from a touch (**Grid ripple**), tint the quarter the puck is in
+(**Quadrant**) and draw itself in as the panel opens (**Draw on**). Its corners can grow with their
+share of the blend (**Weights**), light the nearest and throw its name as it changes (**Nearest**),
+and show their shares in per cent (**Shares**). It can show X and Y beside the puck
+(**Coordinates**), where the crosshair meets the edges (**Rulers**), or thrown up as the hand lets go
+(**Throw**), and name its axes along the edges (**Axis names**): **X name** and **Y name**, or, left
+empty, what X and Y are bound to. **Demo** moves the puck by itself (a circle, a figure eight, or a
+wander that never repeats) in Preview only: it moves what is drawn and sends nothing, a hand takes the
+puck over, and a moment after you let go the demo takes it back. All of it plays in Preview and the
+exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced
+motion nothing moves but what your hand moves, and the readouts still show.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1477,6 +1498,12 @@ pulse, Sustain breath, Stage names), **Shape** (Morph, Ghost, Draw on, Points in
 under hand, Drag readout, Guides), all settings. A trace is refused on an envelope that draws no
 playhead, a stage on one that does not run, Sustain breath and Loop while held on one with no sustain
 point, and the edit aids on one whose points cannot be dragged.
+**XY pad** has **Attention**, the whole pad; **Puck** (Grow under hand, Touch ripple, Held glow,
+Stretch, Settle), **Trail** (Comet, Ribbon, Dots, Echo, Ink), **Field** (Lit grid, Grid ripple,
+Quadrant tint, Draw on), **Corners** (Corner weights, Nearest corner, Blend readout), **Readout**
+(Coordinates, Rulers, Values thrown, Axis names) and **Demo** (Circle, Figure eight, Scribble), all
+settings. A corner preset is refused on a pad that hides its corners, Lit grid and Grid ripple on one
+with no grid, what a hand starts on one that cannot be moved, and Stretch on one that nothing moves.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1694,7 +1721,9 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   **Pixel Display Attention**, **Screens**, **Power & Backlight**, **Change** (each screen reading the
   knob under it), **Pages**, **Every element** and **Phosphor**. **Envelope** is the ninth, each panel
   in a set of its own: **Envelope Attention**, **Play** (a keyboard under it to play), **Trace**,
-  **Stages** (two of them a DAHDSR, for its stage names), **Shape** and **Edit**.
+  **Stages** (two of them a DAHDSR, for its stage names), **Shape** and **Edit**. **XY pad** is the
+  tenth, each panel in a set of its own: **XY pad Attention**, **Puck**, **Trail**, **Field**,
+  **Corners**, **Readout** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1720,7 +1749,11 @@ Most of them play by themselves. A few wait for you:
   and **Run on notes**, **Loop while held** and **Legato** follow the keyboard under them too (hold
   a key and press another). **Envelope Shape** runs a small script that reshapes two of them, so
   trust it; its other two draw themselves as Preview starts, so stop and start Preview to see that
-  again. **Envelope Edit** waits for your hand: point at a point and drag it.
+  again. **Envelope Edit** waits for your hand: point at a point and drag it. Most of the **XY pad**
+  pads move by themselves in Preview, and each takes your hand when you grab its puck; **XY pad
+  Puck** waits for it but for **Stretch** (point at a puck, press it, hold it, let it go), as do
+  **Grid ripple** (touch it) and **Values thrown** (drag it and let go). **XY pad Attention**'s Look here runs a small script, so
+  trust it; **Draw on** draws itself as Preview starts, so stop and start Preview to see it again.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

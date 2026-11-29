@@ -9,6 +9,8 @@
   import { sortControlsForRender } from '../utils/controlOrder.js';
   import { anchoredPositions, axisIsDerived, fitSettings, fitsAnyAxis, fittedSizeDeep } from '../utils/containerFit.js';
   import { plainFillCSS, fillShapeCSS } from '../utils/plainFillCSS.js';
+  import { shadowCastShape } from '../utils/shadowCast.js';
+  import { joystickSilhouette } from '../utils/joystickLayout.js';
   import { observeElementMetrics } from '../utils/batchedElementMetrics.js';
   import InteractivePartRenderer from './InteractivePartRenderer.svelte';
   import { drawnPartEntries } from '../utils/booleanGroups.js';
@@ -3660,6 +3662,13 @@
     return rgbaColor({ r, g, b, a: a * alpha });
   }
   let hasIcon = $derived(!hasAnatomy && !isRadioGroupControl && !!resolvedStoredIcon?.dataUrl && icon?.source !== 'none' && contentLayoutMode !== 'text_only');
+  // An XY pad redraws itself every frame while it moves, and WebKitGTK re-ran its set's shadows and
+  // bevel over all of it each time (13 frames a second for three of them). What it draws is its pad,
+  // on its background if it has one, and no text, so the shadows are cast from a still silhouette of
+  // those instead (utils/shadowCast.js; null keeps the filter: a translucent pad, an icon, a blur).
+  let castShape = $derived(ownRenderer === 'VectorJoystick' && !hasAnatomy && !hasIcon
+    ? shadowCastShape({ background, own: joystickSilhouette(renderControl, displayW, displayH), width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
+    : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
   // Where the icon sits and how it is drawn: editor/iconLook.js, which a component's icon layer
   // draws with too.
@@ -3756,7 +3765,7 @@
          (utils/keyframeAnimation.js), never from text in the document, so there is nothing to escape. -->
     {@html `<style>${activeKeyframes.rules}</style>`}
   {/if}
-  <EffectSurface effects={hasAnatomy ? null : effects} width={displayW} height={displayH} shadowsOnly target="component">
+  <EffectSurface effects={hasAnatomy ? null : effects} width={displayW} height={displayH} shadowsOnly target="component" {castShape}>
   {#if separateBackground && !hasAnatomy}
     <div class="control-background" style={filterCSS}>
       <BackgroundRenderer {background} width={displayW} height={displayH} reducedMotion={patternsStill} patternAnimations={activeKeyframes?.patterns ?? null} patternTiming={activeTransitions?.rootTransitions?.get?.('colour') ?? null} {imageMoves} />
@@ -3807,7 +3816,7 @@
     {:else if ownRenderer === 'Matrix'}
       <MatrixRenderer control={renderControl} width={displayW} height={displayH} activeCell={previewSession?.matrixActiveCell ?? null} />
     {:else if ownRenderer === 'VectorJoystick'}
-      <JoystickRenderer control={renderControl} width={displayW} height={displayH} />
+      <JoystickRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Numpad'}
       <NumpadRenderer control={renderControl} width={displayW} height={displayH} />
     {:else if ownRenderer === 'Crossfader'}

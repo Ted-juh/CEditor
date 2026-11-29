@@ -94,18 +94,23 @@ export function rasterPixels(width, height, resolution) {
  * `filterId`) on a `width` × `height` rectangle of `fill`, `resolution` device pixels per panel
  * pixel. The viewBox keeps the filter in panel units, so its noise is the same noise the live filter
  * draws at the same place; only the number of pixels it is sampled at changes.
+ *
+ * Or, given a `body`, that markup in place of the rectangle (it applies the filter itself), over a
+ * region whose top left is `origin`: shadows cast from a silhouette (shadowCastSpecs), which reach
+ * past the box they are cast from.
  */
-export function materialRasterSvg({ filterMarkup, filterId, width, height, fill, resolution = 1 }) {
+export function materialRasterSvg({ filterMarkup, filterId, width, height, fill, resolution = 1, origin = null, body = null }) {
   const { pixelWidth, pixelHeight } = rasterPixels(width, height, resolution);
-  return `<svg xmlns="${SVG_NS}" width="${pixelWidth}" height="${pixelHeight}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">`
+  const [ox, oy] = origin ?? [0, 0];
+  return `<svg xmlns="${SVG_NS}" width="${pixelWidth}" height="${pixelHeight}" viewBox="${ox} ${oy} ${width} ${height}" preserveAspectRatio="none">`
     + `<defs>${filterMarkup}</defs>`
-    + `<rect x="0" y="0" width="${width}" height="${height}" fill="${fill}" filter="url(#${filterId})"/>`
+    + (body ?? `<rect x="${ox}" y="${oy}" width="${width}" height="${height}" fill="${fill}" filter="url(#${filterId})"/>`)
     + '</svg>';
 }
 
 /** Everything a raster depends on, as one string: equal keys draw identical pixels. */
-export function materialRasterKey({ filterMarkup, width, height, fill, resolution }) {
-  return JSON.stringify([filterMarkup, width, height, fill, resolution]);
+export function materialRasterKey({ filterMarkup, width, height, fill, resolution, origin = null, body = null }) {
+  return JSON.stringify([filterMarkup, width, height, fill, resolution, ...(origin || body ? [origin, body] : [])]);
 }
 
 // --- Drawing it -------------------------------------------------------------------------------------
@@ -169,6 +174,41 @@ export function materialMapSpecs(surface, filterId) {
     .map((light) => oneLightFilter(filter, light))
     .filter(Boolean)
     .map((filterMarkup) => ({ filterMarkup, filterId: 'material', width, height, fill: '#ffffff', resolution }));
+}
+
+/**
+ * The specs for shadows cast from a still silhouette over `surface` (utils/shadowCast.js,
+ * components/ShadowCast.svelte): per layer, the page's paints-only shadow filter `filterId`,
+ * applied to the silhouette `markup` (which names the filter `cast`), over the surface's box and
+ * the `reach` its shadows have past it, at the resolution the surface is on screen. In the image the
+ * filter's region is given in user space: it is an SVG image's own element, not HTML, which is
+ * where WebKit misplaces one (ShadowFilter.svelte). Null when there is nothing to draw.
+ */
+export function shadowCastSpecs(surface, layers) {
+  if (!surface || !layers?.length) return null;
+  const width = surface.offsetWidth;
+  const height = surface.offsetHeight;
+  if (!width || !height) return null;
+  const onScreen = surface.getBoundingClientRect().width / width;
+  const specs = [];
+  for (const { filterId, reach, markup } of layers) {
+    const filter = surface.ownerDocument?.getElementById(filterId);
+    if (!filter) return null;
+    const copy = filter.cloneNode(true);
+    copy.setAttribute('id', 'cast');
+    copy.setAttribute('filterUnits', 'userSpaceOnUse');
+    copy.setAttribute('x', String(-reach));
+    copy.setAttribute('y', String(-reach));
+    copy.setAttribute('width', String(width + 2 * reach));
+    copy.setAttribute('height', String(height + 2 * reach));
+    const w = width + 2 * reach;
+    const h = height + 2 * reach;
+    specs.push({
+      filterMarkup: new XMLSerializer().serializeToString(copy), filterId: 'cast', width: w, height: h, fill: '',
+      origin: [-reach, -reach], body: markup, resolution: rasterResolution(w, h, onScreen, globalThis.devicePixelRatio || 1),
+    });
+  }
+  return specs;
 }
 
 function loadSvgImage(svg) {

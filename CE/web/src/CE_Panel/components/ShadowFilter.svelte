@@ -12,9 +12,13 @@
    * an XY pad, whatever its control set gave a shadow — was not drawn at all. Measured in WebKitGTK
    * 2.52; Chromium draws the same region either way. The primitives stay in pixels (primitiveUnits
    * is user space by default), which both engines get right.
+   *
+   * `paintsOnly`: the paints without the source between them — for shadows cast from a still
+   * silhouette (utils/shadowCast.js), where the source is the silhouette, not what is shown.
    */
-  let { id, shadows = [], width = 0, height = 0 } = $props();
-  let padding = $derived(Math.max(1, ...shadows.map((s) => Math.abs(s.x) + Math.abs(s.y) + Math.abs(s.spread) + s.blur * 3)));
+  import { shadowReach } from '../../CE_Application/utils/shadowCast.js';
+  let { id, shadows = [], width = 0, height = 0, paintsOnly = false } = $props();
+  let padding = $derived(shadowReach(shadows));
   let w = $derived(Math.max(1, Number(width) || 0));
   let h = $derived(Math.max(1, Number(height) || 0));
 </script>
@@ -35,7 +39,7 @@
       {/each}
       <feMerge>
         {#each [...shadows.keys()].reverse().filter((i) => !shadows[i].inner) as i}<feMergeNode in={`paint${i}`} />{/each}
-        <feMergeNode in="SourceGraphic" />
+        {#if !paintsOnly}<feMergeNode in="SourceGraphic" />{/if}
         {#each [...shadows.keys()].reverse().filter((i) => shadows[i].inner) as i}<feMergeNode in={`paint${i}`} />{/each}
       </feMerge>
     </filter>

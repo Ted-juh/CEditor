@@ -153,6 +153,29 @@ const EXEMPT = {
   'envelope.growHand': 'what it draws under the hand as it is edited, set with its look',
   'envelope.dragReadout': 'ditto',
   'envelope.dragGuides': 'ditto',
+  // The XY pad's motion (utils/joystickMotion.js): how it draws its puck, trail, field, corners and
+  // readouts, set with its look; drawn and never sent. A script moves the puck with joystick.move,
+  // and the drawing follows.
+  'joystick.growHand': 'how its puck is drawn under the hand, set with its look; a script moves it with joystick.move',
+  'joystick.touchRipple': 'ditto',
+  'joystick.heldGlow': 'ditto',
+  'joystick.stretch': 'ditto',
+  'joystick.settle': 'ditto',
+  'joystick.trailStyle': 'how its trail is drawn, set with its look',
+  'joystick.litGrid': 'how its pad is drawn as the puck moves, set with its look',
+  'joystick.gridRipple': 'ditto',
+  'joystick.quadrantTint': 'ditto',
+  'joystick.drawOn': 'how it opens with the panel, set with its look',
+  'joystick.cornerWeights': 'how its corners show the blend they send, set with its look',
+  'joystick.nearestCorner': 'ditto',
+  'joystick.blendReadout': 'ditto',
+  'joystick.coordinates': 'how its values are shown, set with its look',
+  'joystick.rulers': 'ditto',
+  'joystick.throwValues': 'ditto',
+  'joystick.axisNames': 'ditto',
+  'joystick.xName': 'the names those readouts use, set with its look',
+  'joystick.yName': 'ditto',
+  'joystick.demo': 'a stand-in for a hand in Preview only, drawn and never sent; a script moves the puck with joystick.move',
 };
 
 /** Every field of a family's section that no verb writes. */

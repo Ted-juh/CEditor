@@ -9,6 +9,7 @@
   import { displayDensity, materialRasterSlot } from '../../CE_Application/utils/materialRasterSlot.svelte.js';
   import MaterialFilter from './MaterialFilter.svelte';
   import ShadowFilter from './ShadowFilter.svelte';
+  import ShadowCast from './ShadowCast.svelte';
   // `blend` is the blend mode the thing inside was given where it is edited — a fill layer's Blend
   // in the Background tab. A filter makes this wrapper an isolated group, and inside one a blend
   // mode has nothing beneath it to blend with: an image layer set to Multiply drew as Normal the
@@ -19,7 +20,11 @@
   // for a control's background): the CSS that clips to the shape it paints, and whether it paints
   // that shape opaque and nothing outside it. Then the material's light can be drawn once and laid
   // over the live background instead of filtering it on every repaint (below).
-  let { effects = null, width = 0, height = 0, shadowsOnly = false, target = '', blend = 'normal', materialShape = null, children } = $props();
+  //
+  // `castShape` — `{ parts }`, from a caller that knows the alpha of what it wraps and that it does
+  // not change (utils/shadowCast.js): the shadows and bevel are then cast from that silhouette,
+  // under and over the live content, instead of filtering it (below).
+  let { effects = null, width = 0, height = 0, shadowsOnly = false, target = '', blend = 'normal', materialShape = null, castShape = null, children } = $props();
   let blendStyle = $derived(shadowsOnly ? ''
     : (buildBlendCSS(effects) || (blend && blend !== 'normal' ? `mix-blend-mode: ${blend};` : '')));
   const uid = $props.id();
@@ -57,18 +62,27 @@
     specs: (node) => materialMapSpecs(node, materialId),
   });
   let lightUrls = $derived(lightLook ? light.urls : null);
+
+  // THE SHADOWS, CAST FROM A SILHOUETTE. Where the caller knows the alpha of what this wraps and
+  // that it does not change (`castShape`), the shadows and bevel are cast from a silhouette of it
+  // and drawn once, and what it wraps is not filtered at all (ShadowCast.svelte says why and how).
+  // Only for a surface with nothing but shadows: a material or a filter works on the content.
+  let cast = $derived(castShape?.parts?.length && shadows.length && !lit && !filterStyle ? castShape.parts : null);
   let liveFilter = $derived([lit ? `url(#${materialId})` : '', shadows.length ? `url(#${id})` : '', filterStyle].filter(Boolean).join(' ') || 'none');
   let unlitFilter = $derived([shadows.length ? `url(#${id})` : '', filterStyle].filter(Boolean).join(' ') || 'none');
-  // Isolated, as the filter made it: the light blends with this surface and nothing beneath it.
-  let surfaceStyle = $derived(lightUrls
-    ? `filter: ${unlitFilter}; isolation: isolate; ${blendStyle}`
-    : `filter: ${liveFilter}; ${blendStyle}`);
+  // Isolated, as the filter made it: the light blends with this surface and nothing beneath it; and
+  // what is cast blends within the surface as it did inside the filter.
+  let surfaceStyle = $derived(cast
+    ? `isolation: isolate; ${blendStyle}`
+    : lightUrls
+      ? `filter: ${unlitFilter}; isolation: isolate; ${blendStyle}`
+      : `filter: ${liveFilter}; ${blendStyle}`);
 </script>
 
 {#if lit}
   <MaterialFilter id={materialId} {material} />
 {/if}
-{#if shadows.length}
+{#if shadows.length && !cast}
   <ShadowFilter {id} {shadows} {width} {height} />
 {/if}
 <!-- Material first, so the shadows and bevel fall from the lit surface rather than the light
@@ -79,7 +93,11 @@
   style={surfaceStyle}
   data-material-light={lightUrls ? '' : undefined}
   data-picture-style={lightUrls ? `filter: ${liveFilter}; ${blendStyle}` : undefined}>
-  {@render children()}
+  {#if cast}
+    <ShadowCast {id} parts={cast} {shadows} {width} {height} surface={wrapper}>{@render children()}</ShadowCast>
+  {:else}
+    {@render children()}
+  {/if}
   {#if lightUrls}
     {#each lightUrls as url, i (i)}
       <div class="material-light" data-picture-skip

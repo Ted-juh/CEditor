@@ -1604,3 +1604,94 @@ pitch and mod wheels and the step sequencer as the richest drawn control left.
   `test/envelopePresets.test.js` (the catalogue, files, refusals, panels, captions at 4.5:1);
   `browser-checks/envelopeShowcase.mjs` in Chromium (24 checks, in runAll), and
   `webkitgtk/envelopeMotion.js` in WebKitGTK (7 checks, run by hand through `meterButtonParts.py`).
+
+## The XY pad (2026-11-29)
+
+The owner's tenth component ("Xy pad"), after the Envelope.
+
+### What it is
+
+- **What it draws** (`editor/JoystickRenderer.svelte`, geometry in `utils/joystickLayout.js`). A pad
+  inset 8 px in its box, a grid, a crosshair through the puck, a mark and a letter (or a name) at
+  each corner, and an optional line trail. It sends X and Y and the four corners' bilinear blends
+  (`joystickPortValues`), each a port a binding can take, and can spring back to the middle on release.
+- **What moves already.** The puck under the hand, the glide back, the line trail.
+- **What the animation engine reaches.** Only the whole box.
+- **A fault it had.** Each corner's letter was drawn 3 px in and its mark 5 px in: the letter sat on
+  its mark.
+
+### Decided (2026-11-29, the owner)
+
+- **Both phases, and the corner fix.**
+- **The Demo moves the drawn puck only**: never a value, never a message, in Preview only and never
+  in an exported plug-in. A hand takes the puck over; let go, it stays where the hand left it for a
+  moment (1.5 s) and the demo eases back in from there.
+- **No elastic return.** The spring back stays the glide it was; Settle is drawn, not sent.
+- **The rules carried over:** drawing only (`noSendWhileAnimating`); under reduced motion nothing
+  moves but what a hand moves, while what is information (the readouts) still shows; a preset on
+  what the pad cannot show is refused with the reason.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole pad |
+| Puck | 2 | Grow under hand, Touch ripple, Held glow (breathing while held), Stretch (along a fast move), Settle (a bounce as it comes to rest) |
+| Trail | 2 | Comet, Ribbon, Dots, Echo, Ink: kept by time, not by count |
+| Field | 2 | Lit grid (the lines near the puck), Grid ripple (from a touch), Quadrant tint, Draw on (as the panel opens) |
+| Corners | 2 | Corner weights (each mark grown by its share of the blend), Nearest corner (lit, its name thrown as it changes), Blend readout (in per cent) |
+| Readout | 2 | Coordinates (beside the puck), Rulers (where the crosshair meets the edges), Values thrown (as the hand lets go), Axis names (its own, else what X and Y are bound to) |
+| Demo | 2 | Circle, Figure eight, Scribble: in Preview, never in a plug-in |
+
+**Panels**, seven: Attention (Compact Rack), Puck (Saddle), Trail (Recessed), Field (Chicken
+Head), Corners (Fan), Readout (Leatherbound), Demo (Laboratory). The pads that show what moves have
+a demo of their own; the ones under the hand wait for it.
+
+### As built (2026-11-29)
+
+- **The motion** (`utils/joystickMotion.js`, pure): the demo's paths, kept between 0.1 and 0.9 of
+  the pad (the circle and the eight come round every 4.2 s), and how a hand takes one over; a trail
+  kept by age (a comet 850 ms, ink 4 s, at most 240 points); the puck's stretch (along its way, up to
+  1.45, keeping its area) and its settle; rings, glows and thrown words by time; the corner shares,
+  the same numbers the ports send; and the axes' names: its own (`xName`, `yName`), else the bound
+  parameter's or the CC's, else X and Y.
+- **Where it runs.** The renderer keeps its own clock while something of it moves, and only with
+  `live` (in Preview and the player). The preview surface tells it what the hand is doing
+  (`__held`, `__hover`) and whether a demo may run (`__testSignals`, off in a plug-in). What it
+  draws is `shownPos`, the demo's or the hand's: the value the ports send is the hand's and nothing
+  else's, so a demo writes nothing (`joystickShowcase.mjs` binds a pad's X and counts the writes).
+- **The drawing.** Draw on is a dash offset on paths of length 1 (`pathLength`), the frame first,
+  then the lines one after another, the crosshair, and the puck popping in. The grid ripple is the
+  grid redrawn through a mask filled with a radial gradient, both in user space; the held glow a
+  radial gradient. Ink, comet and ribbon are segments whose width and opacity fall with age; dots are
+  dropped 9 px apart; echoes are the puck where it was, 70 ms apart. The coordinates sit beside the
+  puck where there is room and never off the pad; the axis names go along the top and down the right
+  edge, the rulers along the bottom and the left.
+- **The corners, fixed.** The marks stay 5 px in; the letters are set in past the largest the mark
+  can grow (Corner weights grows it to 7, Nearest corner by 1.5 more).
+- **Refused, with the reason:** the corner presets on a pad that hides its corners; Lit grid and
+  Grid ripple on one with no grid; what a hand starts (Grow under hand, Touch ripple, Held glow, Grid
+  ripple, Settle, Values thrown) on one that cannot be moved; Stretch on one that neither a hand nor a
+  demo moves.
+- **Trail moved from Obsidian to Recessed.** Obsidian finishes its panel in glass, which lightens
+  it to about #737477: no caption colour reaches 4.5:1 on both that and the pads, so the set moved.
+- **Its shadows are cast, not filtered.** A pad redraws itself every frame while it moves, and
+  WebKitGTK re-ran the set's shadow and bevel filter over the whole of it each time: the Demo panel
+  (Laboratory, three pads) painted 13 frames a second, Readout (Leatherbound) 17. The filter's paints
+  depend on its source's alpha alone, and a pad's alpha is its background's shape and its own
+  rectangle, which do not move; so they are cast from a still silhouette of those
+  (`utils/shadowCast.js`, `components/ShadowCast.svelte`), outer under and inner over, and drawn
+  once into bitmaps as the material's light is. Cast from live filtered silhouettes it was still 15:
+  WebKit repaints whatever overlaps what moves, a still filtered layer included. With the bitmaps,
+  62 on Demo, Readout, Corners and Field; Trail, five pads drawing their trails under no shadow at
+  all, 54 to 59. In Chromium a pad matches the live filter to a corner pixel's
+  antialiasing (at most 10 pixels a pad more than 16 levels off, a mean of 0.012 levels): the live
+  filter's source stacks several half-covered edge pixels there, the silhouette one. Only the XY pad
+  casts today; the meter, the LCD and the envelope also redraw themselves, and are candidates.
+- **Found, not changed:** a multi-port source's fan-out (the XY pad's, the Macro's, the Orbit's)
+  sends only device-parameter bindings, so a MIDI CC bound to a port is never sent.
+- **Checked by** `test/joystickMotion.test.js` (the motion as numbers), `test/joystickPresets.test.js`
+  (the catalogue, files, refusals, panels, captions at 4.5:1), `test/shadowCast.test.js` (when a pad
+  casts, and from what); `browser-checks/joystickShowcase.mjs` in Chromium (in runAll), and
+  `webkitgtk/joystickMotion.js` in WebKitGTK (16 checks and the frame rates, run by hand through
+  `meterButtonParts.py`).

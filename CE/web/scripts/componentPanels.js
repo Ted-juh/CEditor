@@ -17,6 +17,7 @@ import { LCD_PRESETS } from '../src/CE_Application/utils/lcdPresets.js';
 import { KEYBOARD_PRESETS } from '../src/CE_Application/utils/keyboardPresets.js';
 import { PIXEL_PRESETS } from '../src/CE_Application/utils/pixelPresets.js';
 import { ENVELOPE_PRESETS } from '../src/CE_Application/utils/envelopePresets.js';
+import { JOYSTICK_PRESETS } from '../src/CE_Application/utils/joystickPresets.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
 import { setNestedValue } from '../src/CE_Application/stores/controlTreeUtils.js';
@@ -1618,3 +1619,105 @@ after(1500, reshape);
 ];
 
 export const ENVELOPE_PANELS = ENVELOPE_PANELS_LIST;
+
+// --- The XY pad (docs/design/component-presets.md, The XY pad) -------------------------------------
+// Seven panels, one a group, each in a set no other component's panel uses: the set colours the pad
+// (models/controlSetCoverage.js). Most pads run a demo of their own in Preview, so what a preset
+// draws as the puck moves is seen without a hand; a hand takes any of them over.
+
+// The captions read at 4.5:1 on each panel as its set finishes it (utils/materialFilter.js
+// finishedColour). Trail was to be on Obsidian, for its black glass pad: its glass finish draws the
+// panel #737477 (measured #727477 in Chromium, 2026-11-29), where only near-pure white reads at
+// 4.5:1 and its highlights dip under that, so it is on Recessed, the darkest plain panel left, whose
+// quiet crosshair leaves the trail the brightest thing on the pad.
+const JOYSTICK_LOOKS = {
+  attention: { set: 'compact-rack', bg: 'FFBEC1BA', ink: 'FF1A1C1E', how: 'FF7A300A', what: 'FF3A3D40' },
+  puck: { set: 'saddle', bg: 'FFB3873A', ink: 'FF1E140A', how: 'FF2C0A02', what: 'FF22170A' },
+  trail: { set: 'recessed', bg: 'FF293138', ink: 'FFF2F4F8', how: 'FF7FD8E8', what: 'FFB8C0CC' },
+  field: { set: 'chicken-head', bg: 'FF312C27', ink: 'FFF3EDE4', how: 'FFE8B26A', what: 'FFCFC6B8' },
+  corners: { set: 'fan', bg: 'FFF1E6D8', ink: 'FF2A2420', how: 'FF9A3A1A', what: 'FF4A433C' },
+  readout: { set: 'leatherbound', bg: 'FF171D24', ink: 'FFEEF2F6', how: 'FF8FD3FF', what: 'FFB0BAC4' },
+  demo: { set: 'laboratory', bg: 'FF5F6B5E', ink: 'FFFFFFFF', how: 'FFFFF0C8', what: 'FFF0F2EE' },
+};
+const JOYSTICK_TILE_W = 320;
+const JOYSTICK_SIZE = [200, 170];
+const joystickEntries = (group) => JOYSTICK_PRESETS.filter((entry) => entry.group === group);
+
+/**
+ * A panel of XY pad tiles: a title, a note, and per tile a pad wearing one preset, set up by `tile`
+ * (a demo of its own, a spring back, its corners' names), with its captions.
+ */
+function joystickPanel(group, label, note, tile = () => {}, { script = null } = {}) {
+  const look = JOYSTICK_LOOKS[group];
+  const entries = joystickEntries(group);
+  const [w, h] = JOYSTICK_SIZE;
+  const columns = Math.min(3, entries.length);
+  const tileH = h + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = Math.max(3, columns) * JOYSTICK_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`joystick-${group}`, `XY pad ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `XY pad · ${label}`, 30, 22, 620, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  entries.forEach((entry, i) => {
+    const x = 30 + (i % columns) * JOYSTICK_TILE_W;
+    const y = TOP + Math.floor(i / columns) * tileH;
+    const name = pascal(entry.slug);
+    const pad = f.add('VectorJoystick', name, x + (JOYSTICK_TILE_W - w) / 2, y, w, h);
+    pad._children.Core.description = `${entry.name}: ${entry.what}.`;
+    tile(pad, entry);
+    wear(pad, entry, carried, look.set);
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, JOYSTICK_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, JOYSTICK_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 14, y + h + 52, JOYSTICK_TILE_W - 28, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** In Preview, a pad moves by itself (never in a plug-in); a hand takes it over. */
+const demoOf = (kind) => (pad) => { pad._children.Joystick.demo = kind; };
+/** Let go, the puck springs back to the middle: what Settle and Values thrown play on. */
+const springBack = (pad) => Object.assign(pad._children.Joystick, { returnMode: 'center', returnTime: 450, returnCurve: 'exp' });
+const DEMO_TURNS = ['circle', 'figure8', 'scribble'];
+
+const JOYSTICK_PANELS_LIST = [
+  ['joystick-attention', () => joystickPanel('attention', 'Attention', 'the whole pad. Look here plays from a script; Beat pulse waits for the transport: press Play.', () => {}, {
+    script: { name: 'Look here', source: `// Plays the Look here pad's own animation every four seconds, as a panel would to draw the eye
+// to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['joystick-puck', () => joystickPanel('puck', 'Puck', 'under the hand: point at a pad, press it, drag the puck and let it go. Stretch moves by itself in Preview too.', (pad, entry) => {
+    if (entry.slug === 'stretch') demoOf('scribble')(pad);
+    if (entry.slug === 'settle') springBack(pad);
+  })],
+  ['joystick-trail', () => joystickPanel('trail', 'Trail', 'what the puck leaves behind it. Each moves by itself in Preview; take a puck and draw with it.', (pad, entry) => {
+    demoOf(entry.slug === 'ink' || entry.slug === 'dots' ? 'scribble' : entry.slug === 'ribbon' ? 'figure8' : 'circle')(pad);
+  })],
+  ['joystick-field', () => joystickPanel('field', 'Field', 'the pad itself. Lit grid and Quadrant tint move in Preview; touch Grid ripple; restart Preview to see Draw on again.', (pad, entry) => {
+    if (entry.slug === 'lit-grid') demoOf('circle')(pad);
+    if (entry.slug === 'quadrant-tint') demoOf('figure8')(pad);
+  })],
+  ['joystick-corners', () => joystickPanel('corners', 'Corners', 'the four blends the pad sends, here a vector synth\'s four waves. Each moves in Preview; take a puck to a corner.', (pad, entry) => {
+    pad._children.Joystick.cornerLabels = ['SAW', 'SQR', 'TRI', 'SIN'];
+    // The figure eight reaches furthest into the corners, where a share grows a mark most; the circle
+    // passes through every quadrant in turn, so each corner is nearest in turn.
+    demoOf({ 'corner-weights': 'figure8', 'nearest-corner': 'circle', 'blend-readout': 'scribble' }[entry.slug])(pad);
+  })],
+  ['joystick-readout', () => joystickPanel('readout', 'Readout', 'its values where the eye already is. Each moves by itself in Preview but Values thrown: drag it and let go.', (pad, entry) => {
+    if (entry.slug === 'values-thrown') springBack(pad);
+    else demoOf(DEMO_TURNS[joystickEntries('readout').indexOf(entry) % DEMO_TURNS.length])(pad);
+    if (entry.slug === 'axis-names') Object.assign(pad._children.Joystick, { xName: 'Cutoff', yName: 'Resonance' });
+  })],
+  ['joystick-demo', () => joystickPanel('demo', 'Demo', 'it moves by itself in Preview, drawn and never sent, never in a plug-in. Take the puck; let go and the demo comes back.')],
+];
+
+export const JOYSTICK_PANELS = JOYSTICK_PANELS_LIST;

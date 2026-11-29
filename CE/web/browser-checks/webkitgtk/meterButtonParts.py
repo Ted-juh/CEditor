@@ -8,8 +8,10 @@
 # Preview, and says what WebKit drew. What it checks is listed at the top of that file.
 #
 # The page asks for what it cannot do itself through the title: CMD:{"shot":"name"} for a picture of
-# the window (ImageMagick's import), CMD:{"click":[x,y]} for a real click through xdotool, and DONE
-# when it is finished, its checks in window.__report.
+# the window (ImageMagick's import), CMD:{"click":[x,y]} for a real click through xdotool ("move",
+# "down" and "up" for the pointer alone, a press and a release), CMD:{"log":"text"} for a line of
+# progress, and DONE when it is finished, its
+# checks in window.__report (and any notes, such as frame rates, in its `notes`).
 #
 # Needs python3-gi with WebKit2 4.1, Xvfb, ImageMagick and xdotool:
 #
@@ -23,7 +25,7 @@
 #
 # A third argument names another scenario in this folder: lcdScreen.js holds the LCD's Screen
 # effects, keyboardKeys.js the Keyboard's keys, pixelScreen.js the Pixel Display's Screen effects,
-# envelopeMotion.js the Envelope's motion. It needs a wider screen, as the editor's side panels would
+# envelopeMotion.js the Envelope's motion, joystickMotion.js the XY pad's. It needs a wider screen, as the editor's side panels would
 # cover the panel's right side:
 #
 #   Xvfb :97 -screen 0 2400x1300x24 &
@@ -35,7 +37,7 @@ from gi.repository import GLib, Gtk, WebKit2
 
 URL, OUT = sys.argv[1], sys.argv[2]
 SCENARIO_FILE = sys.argv[3] if len(sys.argv) > 3 else 'meterButtonParts.js'
-WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE in ('lcdScreen.js', 'keyboardKeys.js', 'pixelScreen.js', 'envelopeMotion.js') else (1700, 1100)
+WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE in ('lcdScreen.js', 'keyboardKeys.js', 'pixelScreen.js', 'envelopeMotion.js', 'joystickMotion.js') else (1700, 1100)
 os.makedirs(OUT, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 PANELS_DIR = os.path.join(HERE, '../../../panels/Components')
@@ -59,6 +61,12 @@ PANELS = {key: open(os.path.join(PANELS_DIR, path), encoding='utf-8').read() for
     'env-stages': 'Envelope/Envelope Stages.cepanel',
     'env-trace': 'Envelope/Envelope Trace.cepanel',
     'env-edit': 'Envelope/Envelope Edit.cepanel',
+    'joy-puck': 'XY pad/XY pad Puck.cepanel',
+    'joy-trail': 'XY pad/XY pad Trail.cepanel',
+    'joy-field': 'XY pad/XY pad Field.cepanel',
+    'joy-corners': 'XY pad/XY pad Corners.cepanel',
+    'joy-readout': 'XY pad/XY pad Readout.cepanel',
+    'joy-demo': 'XY pad/XY pad Demo.cepanel',
 }.items()}
 SCENARIO = open(os.path.join(HERE, SCENARIO_FILE), encoding='utf-8').read()
 DISPLAY = os.environ.get('DISPLAY', ':97')
@@ -89,6 +97,8 @@ def on_title(*_):
     title = view.get_title() or ''
     if title.startswith('CMD:'):
         cmd = json.loads(title[4:])
+        if 'log' in cmd:
+            print('  ..  ' + cmd['log'], flush=True)
         if 'shot' in cmd:
             subprocess.run(['import', '-window', 'root', '-crop', f'{WIDTH}x{HEIGHT}+0+0', '+repage',
                             os.path.join(OUT, cmd['shot'] + '.png')], env={**os.environ, 'DISPLAY': DISPLAY})
@@ -97,11 +107,12 @@ def on_title(*_):
             origin = window.get_position()
             subprocess.run(['xdotool', 'mousemove', str(origin[0] + int(x)), str(origin[1] + int(y)), 'click', '1'],
                            env={**os.environ, 'DISPLAY': DISPLAY})
-        if 'move' in cmd:
-            x, y = cmd['move']
-            origin = window.get_position()
-            subprocess.run(['xdotool', 'mousemove', str(origin[0] + int(x)), str(origin[1] + int(y))],
-                           env={**os.environ, 'DISPLAY': DISPLAY})
+        for key, button in (('move', []), ('down', ['mousedown', '1']), ('up', ['mouseup', '1'])):
+            if key in cmd:
+                x, y = cmd[key]
+                origin = window.get_position()
+                subprocess.run(['xdotool', 'mousemove', str(origin[0] + int(x)), str(origin[1] + int(y))] + button,
+                               env={**os.environ, 'DISPLAY': DISPLAY})
         run('window.__cmdDone && window.__cmdDone(); document.title = "";')
     elif title == 'DONE':
         # A title is cut at about a thousand characters, so the report is read from the page.
@@ -112,6 +123,8 @@ def on_report(_view, task, _data):
     report = json.loads(view.evaluate_javascript_finish(task).to_string())
     for check in report['checks']:
         print(('  ok  ' if check['ok'] else 'FAIL  ') + check['name'] + ('' if check['ok'] else '\n      ' + check['detail']), flush=True)
+    for note in report.get('notes', []):
+        print('      ' + note, flush=True)
     if report.get('error'):
         print('ERROR ' + report['error'], flush=True)
     result['code'] = 0 if report['checks'] and all(c['ok'] for c in report['checks']) and not report.get('error') else 1

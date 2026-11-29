@@ -145,7 +145,7 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 62 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 63 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
@@ -367,6 +367,15 @@ held by `test/shapeClip.test.js` (the reasons are in `editor/SliderShapeFill.sve
 A CSS `filter` is a layer too, so a fill's material and shadows go on SVG groups around it instead,
 one group per filter: WebKit ignores a list of them on one (`utils/svgFillEffects.js`).
 
+**And a filter is slow there under anything that moves.** WebKitGTK as the app runs it does not
+composite: it repaints whatever overlaps what changed, and repaints a filtered element by running
+its filter again, whether that element moved or not. So a filter over or under something that
+redraws every frame costs the filter every frame: a hammered panel finish under four moving bars,
+2 frames a second; three XY pads under their set's bevel, 13. Moving the filter onto a still layer
+is not enough (15); drawing its result once into a bitmap is (62). `utils/materialRaster.js` does
+that for a finish and a material's light, `components/ShadowCast.svelte` for the shadows of a
+control that redraws itself. `meterButtonParts.py` with `joystickMotion.js` notes the frame rates.
+
 To see WebKit draw a fixture page: serve `dist-scenery/`, load it in a WebKit2 4.1 `WebView` from
 `/usr/bin/python3.12` with `gi` under `Xvfb` (the three environment variables in "Running it",
 above), and grab the window with ImageMagick's `import -window root`.
@@ -377,7 +386,9 @@ Screen effects instead (power, the backlight, a change, a page), on a wider scre
 `keyboardKeys.js`, the Keyboard's keys (travel, light, the sweep, names thrown); given
 `pixelScreen.js`, the Pixel Display's Screen effects (power, a message, change, pages, phosphor); given
 `envelopeMotion.js`, the Envelope's motion (drawn on, points in, words thrown, the sweep, a ring under the
-pointer). Two things it learned: an `import()` in a WebKit user script
+pointer); given `joystickMotion.js`, the XY pad's (drawn on, a ripple through a mask, a glow, the puck
+stretched and settling, trails, the corners, the readouts, the demos), pressing and releasing with
+xdotool, and the frame rate of each panel. Two things it learned: an `import()` in a WebKit user script
 resolves against the user script, not the page, so the loader goes in through a `<script>` element;
 and a title is cut at about a thousand characters, so a report is read back with
 `evaluate_javascript`, not sent in the title. A third: restart the dev server after editing a

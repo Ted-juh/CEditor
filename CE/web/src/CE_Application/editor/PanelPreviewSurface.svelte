@@ -104,6 +104,7 @@
   import {
     joystickConfig, joystickPos, joystickGeometry, joyFromPx,
   } from '../utils/joystickLayout.js';
+  import { joystickMotionOf, joystickMoves } from '../utils/joystickMotion.js';
   import {
     crossfaderConfig, crossfaderMix, crossfaderGeometry, crossfaderMixFromPx,
     crossfaderDetent,
@@ -2403,13 +2404,22 @@
     const session = sessionFor(control);
     const sess = session?.joyPos;
     const trail = session?.joyTrail;
-    if (!(sess && typeof sess === 'object') && !Array.isArray(trail)) return resolved;
     const base = resolved?.control ?? control;
     const j = base?._children?.Joystick;
     if (!j) return resolved;
+    // A pad with motion (utils/joystickMotion.js; the Components showcase's XY pad) is told what the
+    // hand is doing, and whether a demo may run here (`testSignals`: never in an exported plug-in).
+    // Drawn only: nothing here is a value a binding sends.
+    const moves = joystickMoves(joystickMotionOf(j));
+    if (!(sess && typeof sess === 'object') && !Array.isArray(trail) && !moves) return resolved;
     const next = { ...j };
     if (sess && typeof sess === 'object') { next.__x = sess.x; next.__y = sess.y; }
     if (Array.isArray(trail)) next.__trail = trail;
+    if (moves) {
+      next.__held = session?.joyHeld === true;
+      next.__hover = session?.joyHover === true;
+      next.__testSignals = testSignals;
+    }
     return { ...resolved, control: { ...base, _children: { ...base._children, Joystick: next } } };
   }
   // Pointer-down on a joystick: jump the puck to the click point + start dragging.
@@ -2417,7 +2427,7 @@
     if (!isJoystickControl(control) || joystickConfig(control).editable === false) return false;
     const pos = joyFromPx(localPoint.x, localPoint.y, joyGeomFor(control));
     joyDrag = { id: getControlId(control) };
-    patchControlSession(getControlId(control), { joyPos: pos, joyTrail: joyTrailNext(control, pos) });
+    patchControlSession(getControlId(control), { joyPos: pos, joyTrail: joyTrailNext(control, pos), joyHeld: true });
     emitControlPortFanout(joyControlWith(control, pos), 'continuous');
     return true;
   }
@@ -8508,6 +8518,13 @@
       moveSplitDrag(control, controlLocalPoint(event));
       return;
     }
+    // XY pad: the pointer over its pad, for Grow under hand (drawn only; never sent).
+    if (isJoystickControl(control) && !joyDrag && joystickConfig(control).growHand === true) {
+      const geom = joyGeomFor(control);
+      const at = controlLocalPoint(event);
+      const over = at.x >= geom.x0 && at.x <= geom.x0 + geom.w && at.y >= geom.y0 && at.y <= geom.y0 + geom.h;
+      if (over !== (sessionFor(control)?.joyHover === true)) updatePanelPreviewSession(getControlId(control), { joyHover: over });
+    }
     // Envelope: the point under the pointer, for Grow under hand (drawn only; never sent).
     if (isEnvelopeControl(control) && !envDrag && envelopeConfig(control).growHand === true) {
       const geom = envGeomFor(control);
@@ -8682,6 +8699,8 @@
     const controlId = getControlId(control);
     // An envelope's point under the pointer (Grow under hand) is no longer under it.
     if (isEnvelopeControl(control) && Number(sessionFor(control)?.envHover ?? -1) >= 0) updatePanelPreviewSession(controlId, { envHover: -1 });
+    // An XY pad's pointer is no longer over it.
+    if (isJoystickControl(control) && sessionFor(control)?.joyHover === true) updatePanelPreviewSession(controlId, { joyHover: false });
     // Drop any listbox hover-row highlight when the pointer leaves.
     if (isListboxControl(control) && (sessionFor(control)?.listboxHoverIndex ?? -1) !== -1) {
       patchControlSession(controlId, { listboxHoverIndex: -1 });
@@ -9211,6 +9230,7 @@
     if (joyDrag && activeControl) {
       const pos = joyWorkingPos(activeControl);
       joyDrag = null;
+      updatePanelPreviewSession(activeId, { joyHeld: false });
       if (!startJoystickReturn(activeControl)) {
         commitJoyPos(activeControl, pos);
         patchControlSession(activeId, { joyPos: undefined, joyTrail: undefined });

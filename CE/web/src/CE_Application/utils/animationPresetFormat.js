@@ -131,6 +131,20 @@ const ENVELOPE_FIELD_SWITCHES = Object.freeze([
   'Envelope.drawOn', 'Envelope.pointsIn', 'Envelope.growHand', 'Envelope.dragReadout', 'Envelope.dragGuides',
 ]);
 
+// What a preset may set on an XY pad (the Components showcase's XY pad): how its puck, trail, field,
+// corners and readouts are drawn and whether it runs a demo (utils/joystickMotion.js). Words and
+// switches only.
+const JOYSTICK_FIELD_WORDS = Object.freeze({
+  'Joystick.trailStyle': ['line', 'comet', 'ribbon', 'dots', 'echo', 'ink'],
+  'Joystick.demo': ['off', 'circle', 'figure8', 'scribble'],
+});
+const JOYSTICK_FIELD_SWITCHES = Object.freeze([
+  'Joystick.showTrail', 'Joystick.growHand', 'Joystick.touchRipple', 'Joystick.heldGlow', 'Joystick.stretch',
+  'Joystick.settle', 'Joystick.litGrid', 'Joystick.gridRipple', 'Joystick.quadrantTint', 'Joystick.drawOn',
+  'Joystick.cornerWeights', 'Joystick.nearestCorner', 'Joystick.blendReadout', 'Joystick.coordinates',
+  'Joystick.rulers', 'Joystick.throwValues', 'Joystick.axisNames',
+]);
+
 const text = (value, max) => String(value ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
 /**
@@ -206,6 +220,9 @@ export function cleanPreset(raw) {
     else if (ENVELOPE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (ENVELOPE_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(ENVELOPE_FIELD_RANGES[path][1], Math.max(ENVELOPE_FIELD_RANGES[path][0], Number(value)));
     else if (ENVELOPE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // An XY pad's puck, trail, field, corners and readouts, and its demo.
+    else if (JOYSTICK_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (JOYSTICK_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

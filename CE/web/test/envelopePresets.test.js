@@ -25,7 +25,7 @@ const envelope = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: six groups in order, 24 presets under Envelope, each surviving its own file, last in the library', () => {
+test('the catalogue: six groups in order, 24 presets under Envelope, each surviving its own file, after the Pixel Display', () => {
   assert.deepEqual(ENVELOPE_PRESET_GROUPS.map((g) => g.id), ['attention', 'play', 'trace', 'stages', 'shape', 'edit']);
   assert.equal(ENVELOPE_PRESETS.length, 24);
   for (const entry of ENVELOPE_PRESETS) {
@@ -35,10 +35,9 @@ test('the catalogue: six groups in order, 24 presets under Envelope, each surviv
     // A caption fits two lines under its tile.
     assert.ok(entry.what.length <= 80, `${entry.slug}: ${entry.what.length} characters`);
   }
-  const last = COMPONENT_PRESETS.at(-1);
-  assert.equal(last.component, 'Envelope');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Pixel Display', 'after the Pixel Display');
-  assert.equal(last.groups.reduce((n, g) => n + g.entries.length, 0), 24);
+  const at = COMPONENT_PRESETS.findIndex((entry) => entry.component === 'Envelope');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Pixel Display', 'after the Pixel Display');
+  assert.equal(COMPONENT_PRESETS[at].groups.reduce((n, g) => n + g.entries.length, 0), 24);
 });
 
 test('all but Attention are settings of the Envelope section alone; the playing ones draw a playhead', () => {

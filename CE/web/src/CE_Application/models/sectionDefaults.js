@@ -1993,6 +1993,28 @@ export const SECTION_DEFAULTS = {
     trailColour: '665B9BD5',
     cornerColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // Motion (utils/joystickMotion.js; the Components showcase's XY pad). Drawn only, in Preview and
+    // the player, never sent; all off, so a pad that sets none draws as it always has.
+    growHand: false,              // the puck grows under the hand
+    touchRipple: false,           // a ring spreads from a touch
+    heldGlow: false,              // the puck glows while held
+    stretch: false,               // it stretches along a fast move
+    settle: false,                // a small bounce as it comes to rest
+    trailStyle: 'line',           // line (by points, as before) | comet | ribbon | dots | echo | ink
+    litGrid: false,               // grid lines lit near the puck
+    gridRipple: false,            // a ripple across the grid from a touch
+    quadrantTint: false,          // the quadrant it is in, tinted
+    drawOn: false,                // the pad drawn in as the panel opens
+    cornerWeights: false,         // each corner's mark grown by its share of the blend
+    nearestCorner: false,         // the nearest corner lit, its name thrown as it changes
+    blendReadout: false,          // each corner's share in per cent
+    coordinates: false,           // X and Y beside the puck
+    rulers: false,                // X and Y where the crosshair meets the edges
+    throwValues: false,           // X and Y thrown as the hand lets go
+    axisNames: false,             // the axes named along the edges
+    xName: '',                    // their names; empty: what X and Y are bound to, else X and Y
+    yName: '',
+    demo: 'off',                  // off | circle | figure8 | scribble: in Preview only, drawn, never sent
   },
 
   /** Matrix — a modulation routing grid: sources (rows) × destinations (cols). */

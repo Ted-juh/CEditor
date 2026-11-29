@@ -214,6 +214,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Keyboard.')) sections.add('Keyboard');
     if (path.startsWith('Pixel.')) sections.add('Pixel');
     if (path.startsWith('Envelope.')) sections.add('Envelope');
+    if (path.startsWith('Joystick.')) sections.add('Joystick');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -422,6 +423,32 @@ export function envelopeRefuses(preset, drawn) {
 }
 
 /**
+ * Why an XY pad preset would play on nothing on this pad as it is drawn, or '' (the Components
+ * showcase's XY pad: utils/joystickMotion.js). The corners' wants corners shown; the grid's, a grid;
+ * what plays under the hand, a pad a hand may move; a stretch, a hand or a demo to move it fast.
+ */
+export function joystickRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'VectorJoystick') return '';
+  const fields = preset?.fields ?? {};
+  const pad = drawn._children.Joystick ?? {};
+  const asApplied = (key) => (`Joystick.${key}` in fields ? fields[`Joystick.${key}`] : pad[key]);
+  const sets = (key) => fields[`Joystick.${key}`] === true;
+  if (['cornerWeights', 'nearestCorner', 'blendReadout'].some(sets) && asApplied('showCorners') === false) {
+    return 'It plays on the corners, and this pad hides them: turn on Corners (Joystick, Corners).';
+  }
+  if (['litGrid', 'gridRipple'].some(sets) && asApplied('showGrid') === false) {
+    return 'It plays on the grid, and this pad draws none: turn on Grid (Joystick, Display).';
+  }
+  if (['growHand', 'touchRipple', 'heldGlow', 'gridRipple', 'settle', 'throwValues'].some(sets) && asApplied('editable') === false) {
+    return 'It plays under the hand, and no hand can move this pad: make it Editable (Joystick).';
+  }
+  if (sets('stretch') && asApplied('editable') === false && String(asApplied('demo') ?? 'off') === 'off') {
+    return 'It plays as the puck moves fast, and nothing moves this one: make it Editable, or give it a Demo.';
+  }
+  return '';
+}
+
+/**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
  * preset that turns the readout on is not refused for its being off.
@@ -483,7 +510,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};
