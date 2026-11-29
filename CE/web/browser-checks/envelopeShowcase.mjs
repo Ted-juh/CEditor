@@ -89,6 +89,10 @@ const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => n
         pulses: svg.querySelectorAll('.env-pulse').length,
         breathing: !!one('line.env-breathe'),
         words: [...svg.querySelectorAll('.env-word')].map((w) => w.textContent),
+        wordBoxes: [...svg.querySelectorAll('.env-word')].map((w) => {
+          const r = w.getBoundingClientRect();
+          return { text: w.textContent, x: r.x, y: r.y, w: r.width, h: r.height, o: Number(getComputedStyle(w.closest('.env-word-rise')).opacity) };
+        }),
         ghost: ghost ? Number(ghost.getAttribute('opacity')) : 0,
         ring: !!one('.env-hover-ring'),
         radii: [...svg.querySelectorAll('.env-node')].map((c) => Number(c.getAttribute('r'))),
@@ -206,6 +210,16 @@ try {
     check('Stages: each stage\'s name is thrown as it begins', () => {
       const words = new Set(run[3].flatMap((s) => s.words));
       for (const w of ['DELAY', 'ATTACK', 'HOLD', 'DECAY', 'SUSTAIN', 'RELEASE']) assert.ok(words.has(w), [...words].join(' '));
+    });
+    check('Stages: two names thrown close together are not drawn on each other', () => {
+      // A delay and a hold last a moment, and their names came from the points beside the next
+      // stage's: HOLD and DECAY were drawn as one word.
+      const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+      const clashes = run[3].flatMap((s) => {
+        const seen = s.wordBoxes.filter((b) => b.o > 0.6 && b.w > 0);
+        return seen.flatMap((a, i) => seen.slice(i + 1).filter((b) => over(a, b) > 0.2 * Math.min(a.w * a.h, b.w * b.h)).map((b) => `${a.text}/${b.text}@${s.t}`));
+      });
+      assert.deepEqual(clashes, []);
     });
   }
 

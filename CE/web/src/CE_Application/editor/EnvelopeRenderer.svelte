@@ -207,8 +207,17 @@
         const at = nodesPx[index] ?? nodesPx[Math.max(0, segment - 1)];
         if (at) {
           const key = ++seq;
-          const x = Math.max(geom.x0 + 20, Math.min(geom.x0 + geom.w - 20, at.px));
-          words = [...words.slice(-2), { key, text: stage.toUpperCase(), px: x, py: Math.max(geom.y0 + 10, at.py - 10) }];
+          const text = stage.toUpperCase();
+          // Half a word's width at 10px, spaced: so it fits, and so it can be kept off another.
+          const half = (t) => t.length * 3.7 + 3;
+          const x = Math.max(geom.x0 + half(text), Math.min(geom.x0 + geom.w - half(text), at.px));
+          const base = Math.max(geom.y0 + 10, at.py - 10);
+          // A short stage (a delay, a hold) throws its word a moment after the last, from the point
+          // beside it: the two were drawn on each other. Stacked clear of the words still showing,
+          // below first, as the older ones rise away.
+          const clash = (y) => words.some((w) => Math.abs(w.px - x) < half(w.text) + half(text) && Math.abs(w.py - y) < 12);
+          const y = [0, 13, -13, 26, -26].map((dy) => Math.max(geom.y0 + 10, Math.min(geom.y0 + geom.h - 2, base + dy))).find((v) => !clash(v)) ?? base;
+          words = [...words.slice(-2), { key, text, px: x, py: y }];
           later(() => { words = words.filter((w) => w.key !== key); }, 1100);
         }
       }

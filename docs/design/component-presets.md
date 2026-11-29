@@ -1583,7 +1583,8 @@ pitch and mod wheels and the step sequencer as the richest drawn control left.
 - **The drawing** (`editor/EnvelopeRenderer.svelte`). A comet's tail from the playhead's last
   320 ms; a glow as a radial gradient; level lines and the level; the fill swept to the playhead
   through a clip path. The segment playing lit, a ring pulsing out from a point passed, the sustain
-  line and point breathing while held, a stage's name thrown. A morph mixes the curve sampled at 96
+  line and point breathing while held, a stage's name thrown, stacked clear of any still showing
+  (a delay or a hold lasts a moment, and its name was drawn on the next one's). A morph mixes the curve sampled at 96
   places, eased out; a ghost is the line last drawn, held 300 ms and faded over 700. Draw on is a dash
   offset on a path of length 1 (`pathLength`); Points in scale each point about its own centre
   (`transform-box: fill-box`); both from the first painted frame, held at the start until then. Under
@@ -1601,5 +1602,5 @@ pitch and mod wheels and the step sequencer as the richest drawn control left.
   matter, raised separately; the showcase should move.
 - **Checked by** `test/envelopeMotion.test.js` (the voice, the stages, the demo, the shapes),
   `test/envelopePresets.test.js` (the catalogue, files, refusals, panels, captions at 4.5:1);
-  `browser-checks/envelopeShowcase.mjs` in Chromium (23 checks, in runAll), and
+  `browser-checks/envelopeShowcase.mjs` in Chromium (24 checks, in runAll), and
   `webkitgtk/envelopeMotion.js` in WebKitGTK (7 checks, run by hand through `meterButtonParts.py`).

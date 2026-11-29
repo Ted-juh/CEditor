@@ -380,7 +380,10 @@ Screen effects instead (power, the backlight, a change, a page), on a wider scre
 pointer). Two things it learned: an `import()` in a WebKit user script
 resolves against the user script, not the page, so the loader goes in through a `<script>` element;
 and a title is cut at about a thousand characters, so a report is read back with
-`evaluate_javascript`, not sent in the title.
+`evaluate_javascript`, not sent in the title. A third: restart the dev server after editing a
+component it has served. Its hot updates leave the app on timestamped copies of the stores, and the
+scenario's loader imports the plain ones, so `addPanel` adds to a store nothing draws: "No document
+open", and every check fails with nothing found (2026-11-29).
 
 Note that the eleven C++ test targets, the Windows-only `#if JUCE_WINDOWS` branches and MSVC's
 opinion of the source are still what they were: a green run here is not a Windows run.
