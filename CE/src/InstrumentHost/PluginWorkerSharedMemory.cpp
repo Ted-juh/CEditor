@@ -1,5 +1,7 @@
 #include "PluginWorkerSharedMemory.h"
 #include <utility>
+#include <cmath>
+#include "PluginWorkerMacTransport.h"
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -20,6 +22,16 @@ namespace ceditor::host::plugin_worker
 
 SharedMemoryNames SharedMemoryNames::createUnique()
 {
+   #if JUCE_MAC
+    // Darwin POSIX shared-memory names have a small limit. Keep the UUID's 96-bit
+    // prefix and use a separate, owner-only directory for FIFO/control endpoints.
+    const auto id = juce::Uuid().toString().removeCharacters ("-").substring (0, 24);
+    const auto directory = juce::File::getSpecialLocation (juce::File::tempDirectory)
+        .getChildFile ("hostage-" + id);
+    return { "hs-" + id, directory.getChildFile ("input").getFullPathName(),
+             directory.getChildFile ("output").getFullPathName(),
+             directory.getChildFile ("control").getFullPathName() };
+   #else
     const auto id = juce::Uuid().toString().removeCharacters ("-");
    #if JUCE_LINUX
     const auto stem = "HostagePlugin-" + id;
@@ -38,6 +50,7 @@ SharedMemoryNames SharedMemoryNames::createUnique()
     const auto pipe = stem + "-control";
    #endif
     return { stem + "-data", stem + "-input", stem + "-output", pipe };
+   #endif
 }
 
 bool SharedMemoryNames::isValid() const noexcept
@@ -78,6 +91,12 @@ void SharedDataPlaneMapping::moveFrom (SharedDataPlaneMapping&& other) noexcept
     mappedBytes = std::exchange (other.mappedBytes, 0);
    #if JUCE_LINUX
     ownsLinuxName = std::exchange (other.ownsLinuxName, false);
+   #endif
+   #if JUCE_MAC
+    ownsMacDirectory = std::exchange (other.ownsMacDirectory, false);
+    ownsMacMapping = std::exchange (other.ownsMacMapping, false);
+    macInput = std::exchange (other.macInput, -1);
+    macOutput = std::exchange (other.macOutput, -1);
    #endif
     plane = other.plane;
     other.plane = {};
@@ -186,6 +205,77 @@ bool SharedDataPlaneMapping::mapLinux (const SharedMemoryNames& names, size_t by
 }
 #endif
 
+#if JUCE_MAC
+bool SharedDataPlaneMapping::mapMac (const SharedMemoryNames& names, size_t bytesToCreate,
+                                     juce::String& error)
+{
+    resourceNames = names;
+    const auto directory = juce::File (names.inputReady).getParentDirectory();
+    // All paths must remain in the same private directory, including JUCE's two
+    // control FIFOs. Never remove a path supplied outside that directory.
+    if (names.mapping.length() > 27 || ! names.mapping.startsWith ("hs-")
+        || names.mapping.containsAnyOf ("/\\")
+        || directory != juce::File (names.outputReady).getParentDirectory()
+        || directory != juce::File (names.controlPipe).getParentDirectory())
+    {
+        error = "Invalid macOS worker endpoint names";
+        return false;
+    }
+    const auto fail = [&] (const char* action)
+    {
+        error = juce::String (action) + ": " + juce::String (strerror (errno));
+        close();
+        return false;
+    };
+    const auto dir = directory.getFullPathName();
+    if (bytesToCreate)
+    {
+        if (::mkdir (dir.toRawUTF8(), 0700) != 0) return fail ("Create worker directory");
+        ownsMacDirectory = true;
+    }
+    struct stat info {};
+    if (::lstat (dir.toRawUTF8(), &info) != 0 || ! S_ISDIR (info.st_mode)
+        || info.st_uid != ::getuid() || (info.st_mode & 0077) != 0)
+        return fail ("Validate worker directory");
+
+    const auto path = "/" + names.mapping;
+    const int fd = ::shm_open (path.toRawUTF8(), O_RDWR | (bytesToCreate ? O_CREAT | O_EXCL : 0), 0600);
+    if (fd < 0) return fail ("Open worker shared memory");
+    ownsMacMapping = bytesToCreate != 0;
+    ::fcntl (fd, F_SETFD, FD_CLOEXEC);
+    const auto valid = (! bytesToCreate || ::ftruncate (fd, static_cast<off_t> (bytesToCreate)) == 0)
+        && ::fstat (fd, &info) == 0 && info.st_uid == ::getuid()
+        && info.st_size >= static_cast<off_t> (sizeof (DataPlaneHeader));
+    if (valid)
+    {
+        mappedBytes = static_cast<size_t> (info.st_size);
+        auto* memory = ::mmap (nullptr, mappedBytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        if (memory != MAP_FAILED) mappedMemory = memory;
+    }
+    const auto savedErrno = errno;
+    ::close (fd);
+    errno = savedErrno;
+    if (! mappedMemory) return fail ("Map worker shared memory");
+    const auto openWake = [&] (const juce::String& name)
+    {
+        if (bytesToCreate && ::mkfifo (name.toRawUTF8(), 0600) != 0) return -1;
+        const auto wake = ::open (name.toRawUTF8(), O_RDWR | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+        struct stat fifo {};
+        if (wake >= 0 && (::fstat (wake, &fifo) != 0 || ! S_ISFIFO (fifo.st_mode)
+                         || fifo.st_uid != ::getuid()))
+        {
+            ::close (wake);
+            return -1;
+        }
+        return wake;
+    };
+    macInput = openWake (names.inputReady);
+    macOutput = openWake (names.outputReady);
+    if (macInput < 0 || macOutput < 0) return fail ("Open worker wake FIFO");
+    return true;
+}
+#endif
+
 bool SharedDataPlaneMapping::createHost (const SharedMemoryNames& namesToUse,
                                          const DataPlaneConfig& config,
                                          juce::uint32 generation,
@@ -255,6 +345,13 @@ bool SharedDataPlaneMapping::createHost (const SharedMemoryNames& namesToUse,
         return false;
     }
     return true;
+#elif JUCE_MAC
+    if (! mapMac (namesToUse, bytes, error)) return false;
+    plane = DataPlaneView::initialise (mappedMemory, mappedBytes, config, generation);
+    if (plane) return true;
+    error = "Invalid macOS worker data layout";
+    close();
+    return false;
 #elif JUCE_LINUX
     if (! mapLinux (namesToUse, bytes, error)) return false;
     plane = DataPlaneView::initialise (static_cast<char*> (mappedMemory) + linuxEventBytes, bytes, config, generation);
@@ -264,7 +361,7 @@ bool SharedDataPlaneMapping::createHost (const SharedMemoryNames& namesToUse,
     return false;
 #else
     juce::ignoreUnused (namesToUse, config, generation, bytes);
-    error = "live plug-in worker mappings are currently implemented for Windows only";
+    error = "live plug-in worker mappings are unavailable on this platform";
     return false;
 #endif
 }
@@ -323,6 +420,18 @@ bool SharedDataPlaneMapping::openWorker (const SharedMemoryNames& namesToUse, ju
         return false;
     }
     return true;
+#elif JUCE_MAC
+    if (! mapMac (namesToUse, 0, error)) return false;
+    plane = DataPlaneView::attach (mappedMemory, mappedBytes);
+    if (plane)
+    {
+        // Both processes have mapped it: a crash no longer leaves a named object.
+        ::shm_unlink (("/" + resourceNames.mapping).toRawUTF8());
+        return true;
+    }
+    error = "Invalid macOS worker data layout";
+    close();
+    return false;
 #elif JUCE_LINUX
     if (! mapLinux (namesToUse, 0, error)) return false;
     plane = DataPlaneView::attach (static_cast<char*> (mappedMemory) + linuxEventBytes, mappedBytes - linuxEventBytes);
@@ -332,7 +441,7 @@ bool SharedDataPlaneMapping::openWorker (const SharedMemoryNames& namesToUse, ju
     return false;
 #else
     juce::ignoreUnused (namesToUse);
-    error = "live plug-in worker mappings are currently implemented for Windows only";
+    error = "live plug-in worker mappings are unavailable on this platform";
     return false;
 #endif
 }
@@ -348,6 +457,22 @@ void SharedDataPlaneMapping::close() noexcept
         CloseHandle (handleOf (inputEventHandle));
     if (mappingHandle != nullptr)
         CloseHandle (handleOf (mappingHandle));
+#elif JUCE_MAC
+    if (mappedMemory) ::munmap (mappedMemory, mappedBytes);
+    if (macInput >= 0) ::close (macInput);
+    if (macOutput >= 0) ::close (macOutput);
+    macInput = macOutput = -1;
+    if (ownsMacMapping) ::shm_unlink (("/" + resourceNames.mapping).toRawUTF8());
+    if (ownsMacDirectory)
+    {
+        ::unlink (resourceNames.inputReady.toRawUTF8());
+        ::unlink (resourceNames.outputReady.toRawUTF8());
+        // Normally the control channel has already removed its two FIFOs.
+        ::unlink ((resourceNames.controlPipe + "_in").toRawUTF8());
+        ::unlink ((resourceNames.controlPipe + "_out").toRawUTF8());
+        ::rmdir (juce::File (resourceNames.inputReady).getParentDirectory().getFullPathName().toRawUTF8());
+    }
+    ownsMacMapping = ownsMacDirectory = false;
 #elif JUCE_LINUX
     if (mappedMemory) munmap (mappedMemory, mappedBytes);
     if (ownsLinuxName) shm_unlink (("/" + resourceNames.mapping).toRawUTF8());
@@ -366,6 +491,8 @@ bool SharedDataPlaneMapping::signalInputReady() const noexcept
 {
 #if JUCE_WINDOWS
     return inputEventHandle != nullptr && SetEvent (handleOf (inputEventHandle)) != FALSE;
+#elif JUCE_MAC
+    return macTransport::signal (macInput);
 #elif JUCE_LINUX
     return signalLinux (inputEventHandle);
 #else
@@ -377,6 +504,8 @@ bool SharedDataPlaneMapping::signalOutputReady() const noexcept
 {
 #if JUCE_WINDOWS
     return outputEventHandle != nullptr && SetEvent (handleOf (outputEventHandle)) != FALSE;
+#elif JUCE_MAC
+    return macTransport::signal (macOutput);
 #elif JUCE_LINUX
     return signalLinux (outputEventHandle);
 #else
@@ -388,6 +517,8 @@ WaitResult SharedDataPlaneMapping::waitForInput (int timeoutMs) const noexcept
 {
 #if JUCE_WINDOWS
     return waitFor (inputEventHandle, timeoutMs);
+#elif JUCE_MAC
+    return macTransport::wait (macInput, timeoutMs);
 #elif JUCE_LINUX
     return waitLinux (inputEventHandle, timeoutMs);
 #else
@@ -400,6 +531,8 @@ WaitResult SharedDataPlaneMapping::waitForOutput (int timeoutMs) const noexcept
 {
 #if JUCE_WINDOWS
     return waitFor (outputEventHandle, timeoutMs);
+#elif JUCE_MAC
+    return macTransport::wait (macOutput, timeoutMs);
 #elif JUCE_LINUX
     return waitLinux (outputEventHandle, timeoutMs);
 #else

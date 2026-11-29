@@ -1,8 +1,15 @@
 cmake_minimum_required(VERSION 3.24)
 project(CEditor VERSION 0.2.0)
+if(APPLE)
+    enable_language(OBJC OBJCXX)
+endif()
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(APPLE)
+    set(CMAKE_OBJCXX_STANDARD 23)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+endif()
 set(CE_ROOT "${CMAKE_SOURCE_DIR}/CE")
 
 # Refuse MinGW here, where the reason still fits on a screen.
@@ -103,6 +110,13 @@ endfunction()
 # source), so the fix is always to copy them in from a JUCE 8.0.7 install.
 set(JUCE_VENDORED_BIN "${CMAKE_SOURCE_DIR}/JUCE/bin/JUCE-8.0.7")
 set(JUCE_REQUIRED_HELPERS juceaide juce_lv2_helper juce_vst3_helper)
+set(CEDITOR_JUCE_HELPER_SUFFIX ".exe")
+if(APPLE)
+    # The Mac standalone preview needs juceaide, not the Windows format helpers.
+    # Other product/export targets are not part of this preview's build presets.
+    set(JUCE_REQUIRED_HELPERS juceaide)
+    set(CEDITOR_JUCE_HELPER_SUFFIX "")
+endif()
 
 # Where to find the helpers, overridable so the vendored .exe files are not the only answer:
 #   -DCEDITOR_JUCE_HELPER_DIR=/path/to/dir
@@ -121,8 +135,8 @@ set(CEDITOR_JUCE_HELPER_DIR "${JUCE_VENDORED_BIN}" CACHE PATH
 
 set(JUCE_MISSING_HELPERS "")
 foreach(helper IN LISTS JUCE_REQUIRED_HELPERS)
-    if(NOT EXISTS "${CEDITOR_JUCE_HELPER_DIR}/${helper}.exe")
-        list(APPEND JUCE_MISSING_HELPERS "  ${CEDITOR_JUCE_HELPER_DIR}/${helper}.exe")
+    if(NOT EXISTS "${CEDITOR_JUCE_HELPER_DIR}/${helper}${CEDITOR_JUCE_HELPER_SUFFIX}")
+        list(APPEND JUCE_MISSING_HELPERS "  ${CEDITOR_JUCE_HELPER_DIR}/${helper}${CEDITOR_JUCE_HELPER_SUFFIX}")
     endif()
 endforeach()
 
@@ -135,6 +149,9 @@ endforeach()
 # vendored helpers are .exe. That was a guard written for one failure standing
 # in front of a build that has nothing to do with it. The 13 test executables
 # compile and pass on Linux; they had simply never been run.
+if(APPLE AND JUCE_MISSING_HELPERS AND CEDITOR_BUILD_APP)
+    message(FATAL_ERROR "Build native JUCE tools with bash tools/macos/bootstrap-tools.sh, then use a hostage-macos preset. See docs/hostage-macos.md.")
+endif()
 if(JUCE_MISSING_HELPERS AND CEDITOR_BUILD_APP)
     string(REPLACE ";" "\n" JUCE_MISSING_HELPERS_TEXT "${JUCE_MISSING_HELPERS}")
     message(FATAL_ERROR
@@ -162,7 +179,7 @@ if(NOT CEDITOR_JUCE_HELPER_DIR STREQUAL JUCE_VENDORED_BIN)
     foreach(helper IN LISTS JUCE_REQUIRED_HELPERS)
         if(TARGET juce::${helper})
             set_target_properties(juce::${helper} PROPERTIES
-                IMPORTED_LOCATION "${CEDITOR_JUCE_HELPER_DIR}/${helper}.exe")
+                IMPORTED_LOCATION "${CEDITOR_JUCE_HELPER_DIR}/${helper}${CEDITOR_JUCE_HELPER_SUFFIX}")
         endif()
     endforeach()
     message(STATUS "CEditor: JUCE helpers from ${CEDITOR_JUCE_HELPER_DIR}")
@@ -327,6 +344,7 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/ControlSurface/Ctrl49SurfaceBroker.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49WindowsEndpoints.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49LinuxEndpoints.cpp"
+        "${CE_ROOT}/src/ControlSurface/Ctrl49MacEndpoints.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49WinMmOutput.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49PrivateInput.cpp"
         "${CTRL49_EMBED_OUT}"
@@ -707,6 +725,7 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/ControlSurface/Ctrl49SurfaceBroker.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49WindowsEndpoints.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49LinuxEndpoints.cpp"
+        "${CE_ROOT}/src/ControlSurface/Ctrl49MacEndpoints.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49WinMmOutput.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49PrivateInput.cpp"
         "${HOSTAGE_CTRL49_EMBED_OUT}"
@@ -719,7 +738,16 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/InstrumentHost/EditorSnapshot.cpp"
     )
 
+    set(CE_HOST_MAC_OPTIONS)
+    if(APPLE)
+        list(APPEND CE_HOST_MAC_OPTIONS
+            BUNDLE_ID "com.tedjuh.hostage"
+            MICROPHONE_PERMISSION_ENABLED TRUE
+            MICROPHONE_PERMISSION_TEXT "HoSTage uses audio input for hardware instrument returns."
+            HARDENED_RUNTIME_ENABLED TRUE)
+    endif()
     juce_add_gui_app(CEHostStandalone
+        ${CE_HOST_MAC_OPTIONS}
         NEEDS_WEB_BROWSER TRUE
         NEEDS_CURL TRUE
         PRODUCT_NAME "${CE_HOST_PRODUCT_NAME}"
@@ -1322,6 +1350,7 @@ if(WIN32)
         "${CE_ROOT}/src/ControlSurface/Ctrl49SurfaceBroker.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49WindowsEndpoints.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49LinuxEndpoints.cpp"
+        "${CE_ROOT}/src/ControlSurface/Ctrl49MacEndpoints.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49WinMmOutput.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49PrivateInput.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49RackDemo.cpp"
@@ -1637,6 +1666,24 @@ target_link_libraries(CEditorPluginWorkerDataPlaneTests PRIVATE
 add_test(NAME PluginWorkerDataPlane COMMAND CEditorPluginWorkerDataPlaneTests)
 ce_configure_test(CEditorPluginWorkerDataPlaneTests)
 
+# The architecture reader is independent of JUCE and can be checked cheaply on Windows.
+add_executable(CEditorMachOArchitecturesTests "${CE_ROOT}/tests/MachOArchitecturesTests.cpp")
+target_compile_features(CEditorMachOArchitecturesTests PRIVATE cxx_std_20)
+target_include_directories(CEditorMachOArchitecturesTests PRIVATE "${CE_ROOT}/src")
+add_test(NAME MachOArchitectures COMMAND CEditorMachOArchitecturesTests)
+
+if(APPLE)
+    add_executable(CEditorPluginWorkerMacTransportTests
+        "${CE_ROOT}/tests/PluginWorkerMacTransportTests.cpp"
+        "${CE_ROOT}/src/InstrumentHost/PluginWorkerSharedMemory.cpp")
+    target_compile_features(CEditorPluginWorkerMacTransportTests PRIVATE cxx_std_23)
+    target_include_directories(CEditorPluginWorkerMacTransportTests PRIVATE "${CE_ROOT}/src")
+    target_link_libraries(CEditorPluginWorkerMacTransportTests PRIVATE juce::juce_core juce::juce_audio_basics)
+    ce_configure_test(CEditorPluginWorkerMacTransportTests)
+    add_test(NAME PluginWorkerMacTransport COMMAND CEditorPluginWorkerMacTransportTests)
+    set_tests_properties(PluginWorkerMacTransport PROPERTIES TIMEOUT 30)
+endif()
+
 # Live plug-in isolation, slice 3: proxy-side one-block pipelining and bounded failure policy.
 add_executable(CEditorPluginWorkerBlockBridgeTests
     "${CE_ROOT}/tests/PluginWorkerBlockBridgeTests.cpp"
@@ -1791,6 +1838,7 @@ add_executable(CEditorInstrumentHostServiceTests
     "${CE_ROOT}/src/ControlSurface/Ctrl49SurfaceBroker.cpp"
     "${CE_ROOT}/src/ControlSurface/Ctrl49WindowsEndpoints.cpp"
     "${CE_ROOT}/src/ControlSurface/Ctrl49LinuxEndpoints.cpp"
+    "${CE_ROOT}/src/ControlSurface/Ctrl49MacEndpoints.cpp"
     "${CE_ROOT}/src/ControlSurface/Ctrl49WinMmOutput.cpp"
     "${CE_ROOT}/src/ControlSurface/Ctrl49PrivateInput.cpp"
     "${CE_ROOT}/src/ControlSurface/Ctrl49Protocol.cpp"
@@ -1884,6 +1932,7 @@ if (CEDITOR_REAL_PLUGIN_CHECK)
         "${CE_ROOT}/src/ControlSurface/Ctrl49SurfaceBroker.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49WindowsEndpoints.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49LinuxEndpoints.cpp"
+        "${CE_ROOT}/src/ControlSurface/Ctrl49MacEndpoints.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49WinMmOutput.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49PrivateInput.cpp"
         "${CE_ROOT}/src/ControlSurface/Ctrl49Protocol.cpp"
@@ -1974,9 +2023,10 @@ if (CEDITOR_SCANNER_WORKER)
     message(STATUS "CEditor: VST3 scanner worker ENABLED (CEditorPluginScanner).")
 endif()
 
-# The persistent live worker uses native shared memory and wake events on Windows and Linux. Unlike the scanner it owns one prepared processor and stays alive for audio.
+# The persistent live worker uses platform shared memory and wake endpoints. Unlike the scanner
+# it owns one prepared processor and stays alive for audio. The macOS path awaits native testing.
 option(CEDITOR_PLUGIN_WORKER "Build the crash-isolated live VST3 worker (CEditorPluginWorker)" ${CEDITOR_BUILD_APP_DEFAULT})
-if (CEDITOR_PLUGIN_WORKER AND (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+if (CEDITOR_PLUGIN_WORKER AND (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
     add_executable(CEditorPluginWorker
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerMain.cpp"
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerCrashReporter.cpp"
@@ -2020,7 +2070,7 @@ endif()
 option(CEDITOR_REAL_VST_SMOKE
     "Add the opt-in real-VST3 isolated-worker acceptance harness (never a default CTest)" OFF)
 if (CEDITOR_REAL_VST_SMOKE)
-    if (NOT WIN32 AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    if (NOT WIN32 AND NOT APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
         message(FATAL_ERROR "The isolation smoke test requires a supported live worker.")
     elseif (NOT TARGET CEditorPluginScanner OR NOT TARGET CEditorPluginWorker)
         message(FATAL_ERROR
@@ -2278,6 +2328,25 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
             target_link_libraries(${host_target} PRIVATE X11::X11 X11::Xext)
         endif()
     endforeach()
+endif()
+
+# Standalone Mac bundle: helpers are deliberately beside the Mach-O executable,
+# matching HostRuntimeShared's existing lookup. Build-time copies precede signing.
+if(APPLE AND TARGET CEHostStandalone AND TARGET CEditorPluginScanner AND TARGET CEditorPluginWorker)
+    add_dependencies(CEHostStandalone CEditorPluginScanner CEditorPluginWorker)
+    add_custom_command(TARGET CEHostStandalone POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:CEditorPluginScanner>" "$<TARGET_FILE_DIR:CEHostStandalone>/CEditorPluginScanner"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_SOURCE_DIR}/tools/macos/hostage.json" "$<TARGET_FILE_DIR:CEHostStandalone>/hostage.json"
+        VERBATIM)
+    # A build target also refreshes helpers when only a helper changed and the app
+    # itself did not relink (POST_BUILD alone would leave a stale scanner).
+    add_custom_target(HoSTageMac
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:CEditorPluginScanner>" "$<TARGET_FILE_DIR:CEHostStandalone>/CEditorPluginScanner"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:CEditorPluginWorker>" "$<TARGET_FILE_DIR:CEHostStandalone>/CEditorPluginWorker"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/tools/macos/hostage.json" "$<TARGET_FILE_DIR:CEHostStandalone>/hostage.json"
+        DEPENDS CEHostStandalone CEditorPluginScanner CEditorPluginWorker VERBATIM)
 endif()
 
 # JUCE handles the entry point via START_JUCE_APPLICATION

@@ -270,6 +270,11 @@ juce::Array<juce::File> PluginScannerCoordinator::defaultWindowsVst3Roots()
             roots.add (f);
     };
 
+   #if JUCE_MAC
+    addIfPresent (juce::File ("/Library/Audio/Plug-Ins/VST3"));
+    addIfPresent (juce::File::getSpecialLocation (juce::File::userHomeDirectory)
+                      .getChildFile ("Library/Audio/Plug-Ins/VST3"));
+   #else
     addIfPresent (juce::File ("C:\\Program Files\\Common Files\\VST3"));
     addIfPresent (juce::File ("C:\\Program Files (x86)\\Common Files\\VST3"));
 
@@ -278,6 +283,7 @@ juce::Array<juce::File> PluginScannerCoordinator::defaultWindowsVst3Roots()
         addIfPresent (juce::File (localAppData).getChildFile ("Programs")
                                                .getChildFile ("Common")
                                                .getChildFile ("VST3"));
+   #endif
 
     return roots;
 }

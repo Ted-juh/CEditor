@@ -19,6 +19,11 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
+#if JUCE_MAC
+ #include <sys/event.h>
+ #include <fcntl.h>
+ #include <unistd.h>
+#endif
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -574,14 +579,27 @@ private:
         // Off-screen until Hostage places it: the window exists at the plug-in's size
         // the moment it is created, and without this it appeared at the host window's
         // origin for up to a poll tick before jumping to where it belonged.
-        #if ! JUCE_LINUX
+        #if JUCE_WINDOWS
         frame->setTopLeftPosition (-32000, -32000);
         #endif
         // On the prewarm path the parent is HWND_MESSAGE; on a cold explicit open it is
         // the Hostage peer. Both make a child with no taskbar button or foreground claim.
+       #if JUCE_MAC
+        juce::ignoreUnused (parentWindow);
+        // NSView pointers cannot be reparented between processes. The worker owns a
+        // native top-level editor; the host only controls its open/close lifecycle.
+        frame->setName (processor.getName());
+        frame->addToDesktop (juce::ComponentPeer::windowHasTitleBar
+                             | juce::ComponentPeer::windowHasCloseButton);
+        frame->centreWithSize (frame->getWidth(), frame->getHeight());
+       #else
         frame->addToDesktop (0, reinterpret_cast<void*> (
             static_cast<juce::pointer_sized_int> (parentWindow)));
+       #endif
         frame->setVisible (true);
+       #if JUCE_MAC
+        frame->toFront (true);
+       #endif
         if (frame->getPeer() == nullptr)
         {
             frame.reset();
@@ -608,10 +626,13 @@ private:
         if (frame != nullptr)
         {
             frameHostWindow = hostWindow;
-            #if ! JUCE_LINUX
+            #if JUCE_WINDOWS
             frame->setTopLeftPosition (-32000, -32000);
             #endif
             frame->setVisible (true);
+           #if JUCE_MAC
+            frame->toFront (true);
+           #endif
             publishHandle();
             publishSize();
             openDurationMs.store (static_cast<int> (
@@ -734,6 +755,14 @@ private:
             return true;
         }
 
+       #if JUCE_MAC
+        void userTriedToCloseWindow() override
+        {
+            setVisible (false);
+            owner.handle.store (0, std::memory_order_release);
+            owner.state.store (State::idle, std::memory_order_release);
+        }
+       #endif
         void paint (juce::Graphics& graphics) override { graphics.fillAll (juce::Colours::black); }
         void resized() override { if (editor != nullptr) editor->setTopLeftPosition (0, 0); }
 
@@ -1335,6 +1364,41 @@ private:
     HANDLE handle = nullptr;
 };
 
+#elif JUCE_MAC
+class ParentProcessHandle
+{
+public:
+    explicit ParentProcessHandle (juce::uint32 processId) : pid (processId)
+    {
+        if (pid != static_cast<juce::uint32> (::getppid())) return;
+        fd = ::kqueue();
+        if (fd < 0) return;
+        ::fcntl (fd, F_SETFD, FD_CLOEXEC);
+        struct kevent event {};
+        EV_SET (&event, pid, EVFILT_PROC, EV_ADD | EV_ENABLE, NOTE_EXIT, 0, nullptr);
+        if (::kevent (fd, &event, 1, nullptr, 0, nullptr) < 0
+            || pid != static_cast<juce::uint32> (::getppid()))
+        {
+            ::close (fd);
+            fd = -1;
+        }
+    }
+    ~ParentProcessHandle() { if (fd >= 0) ::close (fd); }
+    bool isValid() const noexcept { return fd >= 0; }
+    bool isAlive() const noexcept
+    {
+        if (fd < 0 || pid != static_cast<juce::uint32> (::getppid())) return false;
+        struct kevent event {};
+        const timespec immediately {};
+        int result;
+        do { result = ::kevent (fd, nullptr, 0, &event, 1, &immediately); }
+        while (result < 0 && errno == EINTR);
+        return result == 0;
+    }
+private:
+    juce::uint32 pid;
+    int fd = -1;
+};
 #elif JUCE_LINUX
 class ParentProcessHandle
 {
@@ -1357,12 +1421,12 @@ private:
 };
 #endif
 
-#if JUCE_WINDOWS || JUCE_LINUX
+#if JUCE_WINDOWS || JUCE_LINUX || JUCE_MAC
 class ParentProcessWatchdog final : public juce::Thread
 {
 public:
-    explicit ParentProcessWatchdog (juce::uint32 processId)
-        : juce::Thread ("Hostage parent-process watchdog"), parent (processId) {}
+    explicit ParentProcessWatchdog (juce::uint32 processId, const SharedMemoryNames& names)
+        : juce::Thread ("Hostage parent-process watchdog"), parent (processId), resourceNames (names) {}
 
     ~ParentProcessWatchdog() override
     {
@@ -1379,6 +1443,15 @@ public:
         {
             if (! parent.isAlive())
             {
+               #if JUCE_MAC
+                // The host can no longer remove its private endpoints. Names were
+                // validated by openWorker before this watchdog was started.
+                ::unlink (resourceNames.inputReady.toRawUTF8());
+                ::unlink (resourceNames.outputReady.toRawUTF8());
+                ::unlink ((resourceNames.controlPipe + "_in").toRawUTF8());
+                ::unlink ((resourceNames.controlPipe + "_out").toRawUTF8());
+                ::rmdir (juce::File (resourceNames.inputReady).getParentDirectory().getFullPathName().toRawUTF8());
+               #endif
                 // This thread is deliberately independent of JUCE's message loop and the audio
                 // worker. If vendor construction, state code, or an editor has wedged either of
                 // those, a dead Hostage parent must still reap this orphan and its OS handles.
@@ -1394,6 +1467,7 @@ public:
 
 private:
     ParentProcessHandle parent;
+    const SharedMemoryNames resourceNames;
 };
 #else
 class ParentProcessHandle
@@ -1407,7 +1481,7 @@ public:
 class ParentProcessWatchdog final : public juce::Thread
 {
 public:
-    explicit ParentProcessWatchdog (juce::uint32)
+    explicit ParentProcessWatchdog (juce::uint32, const SharedMemoryNames&)
         : juce::Thread ("Hostage parent-process watchdog") {}
     bool isValid() const noexcept { return false; }
     void run() override {}
@@ -1446,7 +1520,7 @@ int main (int argc, char* argv[])
     const auto parentProcessId = static_cast<juce::uint32> (
         juce::String (argv[14]).getLargeIntValue());
     ParentProcessHandle parent (parentProcessId);
-    ParentProcessWatchdog parentWatchdog (parentProcessId);
+    ParentProcessWatchdog parentWatchdog (parentProcessId, names);
 
     SharedDataPlaneMapping mapping;
     PluginWorkerControlChannel control;

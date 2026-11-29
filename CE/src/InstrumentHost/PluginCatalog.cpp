@@ -1,4 +1,5 @@
 #include "PluginCatalog.h"
+#include "MachOArchitectures.h"
 #include "AtomicFileWrite.h"
 
 #include <mutex>
@@ -123,6 +124,17 @@ namespace
         }
 
         return {};
+    }
+
+    juce::StringArray binaryArchitectures (const juce::File& file)
+    {
+        const auto head = readHead (file, 4096);
+        juce::StringArray found;
+        for (const auto arch : machOArchitectures ({ static_cast<const std::uint8_t*> (head.getData()), head.getSize() }))
+            found.add (juce::String::fromUTF8 (arch.data(), static_cast<int> (arch.size())));
+        if (found.isEmpty())
+            if (const auto thin = architectureFromBinaryHeader (file); thin.isNotEmpty()) found.add (thin);
+        return found;
     }
 
     /** VST3 bundles name their slices: Contents/x86_64-win, Contents/x86-win,
@@ -681,8 +693,8 @@ juce::StringArray PluginCatalog::architecturesOf (const juce::File& moduleFileOr
             // macOS spells its slice "MacOS" and puts a fat binary inside, so read the binary.
             if (arch.isEmpty())
                 for (const auto& binary : slice.findChildFiles (juce::File::findFiles, false))
-                    if (arch = architectureFromBinaryHeader (binary); arch.isNotEmpty())
-                        break;
+                    for (const auto& binaryArch : binaryArchitectures (binary))
+                        found.addIfNotAlreadyThere (binaryArch);
 
             if (arch.isNotEmpty())
                 found.addIfNotAlreadyThere (arch);
@@ -691,8 +703,8 @@ juce::StringArray PluginCatalog::architecturesOf (const juce::File& moduleFileOr
         return found;
     }
 
-    if (const auto arch = architectureFromBinaryHeader (moduleFileOrBundle); arch.isNotEmpty())
-        found.add (arch);
+    for (const auto& arch : binaryArchitectures (moduleFileOrBundle))
+        found.addIfNotAlreadyThere (arch);
 
     return found;
 }

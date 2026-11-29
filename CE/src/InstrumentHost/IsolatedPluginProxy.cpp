@@ -9,6 +9,9 @@
 #include <cmath>
 #include <stdexcept>
 #include <thread>
+#if JUCE_MAC
+ #include <unistd.h>
+#endif
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -31,7 +34,7 @@ juce::uint32 currentProcessId() noexcept
 {
 #if JUCE_WINDOWS
     return static_cast<juce::uint32> (GetCurrentProcessId());
-#elif JUCE_LINUX
+#elif JUCE_LINUX || JUCE_MAC
     return static_cast<juce::uint32> (::getpid());
 #else
     return 0;
@@ -180,11 +183,27 @@ public:
     }
 
     // The worker's window, for the thumbnail capture: the pixels are there, not in this.
-    juce::int64 foreignWindowHandle() const override { return child; }
+    juce::int64 foreignWindowHandle() const override
+    {
+       #if JUCE_MAC
+        return 0; // A remote NSView pointer is not a cross-process window identifier.
+       #else
+        return child;
+       #endif
+    }
 
     void paint (juce::Graphics& graphics) override
     {
         graphics.fillAll (juce::Colour (0xff171a1d));
+       #if JUCE_MAC
+        if (child != 0)
+        {
+            graphics.setColour (juce::Colour (0xff9aa5b1));
+            graphics.drawFittedText (owner.getName() + " is open in a separate window. Double-click here to bring it forward.",
+                getLocalBounds().reduced (18), juce::Justification::centred, 3);
+            return;
+        }
+       #endif
         if (child != 0)
             return;         // the plug-in's own window is over this
         graphics.setColour (juce::Colour (0xff9aa5b1));
@@ -328,7 +347,9 @@ private:
             // in a DPI-aware JUCE peer, which makes the OUTER HWND 125% larger on a 125% display.
             // The protocol's reported size is still the plug-in content size and is therefore
             // the size the borrowed HWND must keep. Hostage converts it to logical units once.
+           #if ! JUCE_MAC
             updateSizeFromChild (width, height);
+           #endif
             if (! readyReported)
             {
                 readyReported = true;
@@ -359,6 +380,11 @@ private:
                 startTimer (20);
                 repaint();
             }
+           #if JUCE_MAC
+            failure = state == "idle" ? "Plug-in window closed. Double-click here to reopen." : juce::String();
+            startTimer (state == "idle" ? 250 : 20);
+            repaint();
+           #endif
         }
         else if (state == "failed")
         {
@@ -368,6 +394,13 @@ private:
             repaint();
         }
     }
+
+   #if JUCE_MAC
+    void mouseDoubleClick (const juce::MouseEvent&) override
+    {
+        if (hostWindow != 0) owner.sendEditorOpen (hostWindow);
+    }
+   #endif
 
     void updateSizeFromChild (int reportedWidth, int reportedHeight)
     {
@@ -705,7 +738,7 @@ void IsolatedPluginProxy::launchAsync (const juce::File& workerExecutable,
             std::unique_ptr<juce::AudioProcessor> result;
             juce::String pluginName;
             LiveWorkerDiagnostics::append (diagnosticLog, "launch_requested", generation);
-#if JUCE_WINDOWS || JUCE_LINUX
+#if JUCE_WINDOWS || JUCE_LINUX || JUCE_MAC
             if (! std::isfinite (sampleRate) || sampleRate <= 0.0 || blockSize <= 0
                 || blockSize > static_cast<int> (maxSupportedFrames))
                 error = "invalid live plug-in worker audio configuration";
@@ -857,7 +890,7 @@ void IsolatedPluginProxy::launchAsync (const juce::File& workerExecutable,
 #else
             juce::ignoreUnused (workerExecutable, temporaryDirectory, descriptionXml,
                                 sampleRate, blockSize);
-            error = "live plug-in isolation is currently available on Windows only";
+            error = "live plug-in isolation is unavailable on this platform";
 #endif
             if (result == nullptr && error.isNotEmpty())
                 LiveWorkerDiagnostics::append (diagnosticLog, "launch_failed", generation,

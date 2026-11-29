@@ -2,7 +2,7 @@
 
 #include "PluginWorkerDataPlane.h"
 
-// Owns the Windows named mapping and the two auto-reset wake events used by one live plug-in
+// Owns a platform shared mapping and the two wake endpoints used by one live plug-in
 // worker. No wait is required on Hostage's audio thread: it reads a completed sequence if one is
 // available, publishes the next slot, and signals inputReady. The worker may block on inputReady;
 // its failure cannot block the host process.
@@ -61,6 +61,11 @@ public:
 private:
     void moveFrom (SharedDataPlaneMapping&&) noexcept;
 
+   #if JUCE_MAC
+    bool mapMac (const SharedMemoryNames&, size_t bytesToCreate, juce::String& error);
+    bool ownsMacDirectory = false, ownsMacMapping = false;
+    int macInput = -1, macOutput = -1;
+   #endif
    #if JUCE_LINUX
     bool mapLinux (const SharedMemoryNames&, size_t bytesToCreate, juce::String& error);
     bool ownsLinuxName = false;
