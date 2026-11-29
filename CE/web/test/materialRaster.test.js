@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   MAX_RASTER_PIXELS,
+  RETAINED_RASTERS,
   acquireMaterialRaster,
   materialRasterKey,
   materialRasterStats,
@@ -18,6 +19,7 @@ import {
   rasterResolution,
   releaseMaterialRaster,
 } from '../src/CE_Application/utils/materialRaster.js';
+import { backgroundOpaqueInShape } from '../src/CE_Application/utils/materialLight.js';
 
 // --- Density -----------------------------------------------------------------------------------------
 
@@ -95,7 +97,7 @@ test('a raster nothing shows is revoked once enough newer ones are waiting, neve
   const held = acquireMaterialRaster(spec('held'), draw);
   await held.promise;
   const keys = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < RETAINED_RASTERS + 4; i++) {
     const r = acquireMaterialRaster(spec(`old${i}`), draw);
     await r.promise;
     keys.push(r.key);
@@ -104,7 +106,7 @@ test('a raster nothing shows is revoked once enough newer ones are waiting, neve
   assert.ok(revoked.length >= 4, `the oldest unused are revoked (${revoked.length})`);
   assert.ok(revoked.includes('blob:<filter n="old0"/>'));
   assert.ok(!revoked.includes('blob:<filter n="held"/>'), 'the one a surface shows stays');
-  assert.ok(materialRasterStats().unused <= 4);
+  assert.ok(materialRasterStats().unused <= RETAINED_RASTERS);
   releaseMaterialRaster(held.key);
 }));
 
@@ -114,7 +116,7 @@ test('a raster let go of before it finished drawing is revoked when it does', ()
   const slow = acquireMaterialRaster(spec('slow'), draw);
   releaseMaterialRaster(slow.key);
   // Push it out of the unused list while it is still drawing.
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < RETAINED_RASTERS + 2; i++) {
     const r = acquireMaterialRaster(spec(`push${i}`), async () => `blob:push${i}`);
     await r.promise;
     releaseMaterialRaster(r.key);
@@ -134,6 +136,39 @@ test('an engine that will not draw it leaves the surface on the live filter', as
   releaseMaterialRaster(refused.key);
 });
 
+// --- When a background's light can be laid over it -------------------------------------------------------
+
+const solid = (extra = {}) => ({ colour: 'FF4A5548', solidBlend: 'normal', solidClipMode: 'shape', ...extra });
+const opaque = (fill, more = {}) => backgroundOpaqueInShape({ fill, visibleLayers: ['solid'], ...more });
+
+test('an opaque solid fill within its shape takes the light maps', () => {
+  assert.equal(opaque(solid()), true);
+  assert.equal(opaque(solid({ colour: '4A5548' })), true, 'six digits are opaque');
+  assert.equal(opaque(solid({ colour: '#FF4A5548' })), true);
+  assert.equal(opaque(solid(), { visibleLayers: ['solid', 'gradient'] }), true, 'a gradient over an opaque solid, clipped alike');
+});
+
+test('a translucent fill keeps the filter: under it the material all but vanishes, and laid-over light would not', () => {
+  assert.equal(opaque(solid({ colour: '11FFFFFF' })), false, 'the default Group wash');
+  assert.equal(opaque(solid({ colour: 'FE4A5548' })), false);
+});
+
+test('anything that paints outside the shape the light is clipped to keeps the filter', () => {
+  assert.equal(opaque(solid({ solidClipMode: 'none' })), false);
+  assert.equal(opaque(solid({ solidClipMode: 'border-inner' })), false, 'the border band would go unlit');
+  assert.equal(opaque(solid({ gradientClipMode: 'none' }), { visibleLayers: ['solid', 'gradient'] }), false);
+  assert.equal(opaque(solid(), { layerHasEffects: (id) => id === 'solid' }), false, 'a layer\'s own shadow reaches outside');
+  assert.equal(opaque(solid(), { borderHasEffects: true }), false);
+});
+
+test('a background with no opaque solid under it, or one painted elsewhere, keeps the filter', () => {
+  assert.equal(opaque(solid(), { visibleLayers: ['gradient'] }), false);
+  assert.equal(opaque(solid({ solidBlend: 'multiply' })), false);
+  assert.equal(opaque(solid(), { absorbFill: true }), false);
+  assert.equal(opaque(null), false);
+  assert.equal(opaque(solid({ colour: 'not a colour' })), false);
+});
+
 // --- Where it is used ----------------------------------------------------------------------------------
 
 test('both panel surfaces draw the solid layer through PanelSolidLayer, and no live filter of their own', () => {
@@ -144,9 +179,19 @@ test('both panel surfaces draw the solid layer through PanelSolidLayer, and no l
   }
 });
 
-test('a picture draws the finish from the filter, not from the screen\'s bitmap', () => {
+test('a picture draws the finish from the filter, not from the screen\'s bitmaps', () => {
   const layer = readFileSync(new URL('../src/CE_Application/editor/PanelSolidLayer.svelte', import.meta.url), 'utf8');
-  assert.match(layer, /data-picture-style=\{rastered \? liveStyle : undefined\}/);
+  assert.match(layer, /data-picture-style=\{url \? liveStyle : undefined\}/);
+  const surface = readFileSync(new URL('../src/CE_Panel/components/EffectSurfaceActive.svelte', import.meta.url), 'utf8');
+  assert.match(surface, /data-picture-style=\{lightUrls \?/);
+  assert.match(surface, /class="material-light" data-picture-skip/);
   const picture = readFileSync(new URL('../src/CE_Application/utils/domPicture.js', import.meta.url), 'utf8');
   assert.match(picture, /getAttribute\?\.\('data-picture-style'\)/);
+  assert.match(picture, /hasAttribute\?\.\('data-picture-skip'\)/);
+});
+
+test('a control\'s background tells its surface what the light may be laid over', () => {
+  const renderer = readFileSync(new URL('../src/CE_Panel/components/BackgroundRenderer.svelte', import.meta.url), 'utf8');
+  assert.match(renderer, /target="background" \{materialShape\}/);
+  assert.match(renderer, /clip: fillLayerClipCSS\('solid'\)/);
 });

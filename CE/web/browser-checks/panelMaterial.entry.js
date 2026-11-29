@@ -13,6 +13,7 @@ import PanelMaterialHarness from './PanelMaterialHarness.svelte';
 import { panels, activePanelId } from '../src/CE_Application/stores/panels.js';
 import { setMaterialRasterEnabled } from '../src/CE_Application/utils/materialRaster.js';
 import { pictureOfElement, svgOfElement } from '../src/CE_Application/utils/domPicture.js';
+import { createControl } from '../src/CE_Application/models/componentTypes.js';
 
 window.__JUCE__ = undefined;
 
@@ -23,8 +24,32 @@ let current = null;
 function surface() { return document.querySelector('#host .panel-surface'); }
 function solidLayer() { return surface()?.querySelector('.bg-layer'); }
 
-function panelFor({ setId, width, height, bgColour }) {
-  return { id: 'p1', name: 'M', width, height, controls: [], controlSet: { id: setId }, ...(bgColour ? { bgColour } : {}) };
+/** A section across the panel, 20 px in from its edges: where a real panel's controls sit. */
+function section(width, height, colour = null) {
+  const group = createControl('Group');
+  group._children.Core.id = 'section';
+  Object.assign(group._children.Transform, { x: 20, y: 20, width: width - 40, height: height - 40 });
+  // An author's colour survives the set; the factory one is replaced by the set's section surface.
+  if (colour) group._children.Background._children.Fill.colour = colour;
+  return group;
+}
+
+/** One of each of `types` in a row across the panel, as a set draws them. */
+function row(types, width) {
+  return types.map((type, i) => {
+    const control = createControl(type);
+    control._children.Core.id = `c${i}-${type}`;
+    const w = Math.min(160, (width - 80) / types.length - 10);
+    Object.assign(control._children.Transform, { x: 40 + i * (w + 10), y: 60, width: w, height: Math.min(w, 120) });
+    return control;
+  });
+}
+
+function panelFor({ setId, width, height, bgColour, group, types, sectionColour }) {
+  return {
+    id: 'p1', name: 'M', width, height, controlSet: { id: setId }, ...(bgColour ? { bgColour } : {}),
+    controls: [...(group ? [section(width, height, sectionColour)] : []), ...(types ? row(types, width) : [])],
+  };
 }
 
 function addMovers(count, height) {
@@ -42,18 +67,18 @@ window.__panelMaterial = {
    * Mount one surface with `moving` bars over it (four playheads' worth of motion, each its own
    * lane). `raster: false` asks for the live filter, the way the surfaces drew before.
    */
-  show({ setId, mode = 'preview', width = 1200, height = 600, scale = 1, moving = 4, bgColour, raster = true, hidden = false } = {}) {
+  show({ setId, mode = 'preview', width = 1200, height = 600, scale = 1, moving = 4, bgColour, raster = true, hidden = false, group = false, types = null, sectionColour = null } = {}) {
     if (mounted) { unmount(mounted); mounted = null; }
     document.getElementById('host').style.display = hidden ? 'none' : '';
     setMaterialRasterEnabled(raster);
-    current = { setId, width, height, bgColour };
+    current = { setId, width, height, bgColour, group, types, sectionColour };
     const panel = panelFor(current);
     panels.set([panel]);
     activePanelId.set('p1');
     mounted = mount(PanelMaterialHarness, { target: document.getElementById('host'), props: { initial: { mode, panel, scale } } });
     flushSync();
     addMovers(moving, height);
-    return { mode, setId };
+    return { mode, setId, filters: this.filters() };
   },
   /** Change the mounted surface in place: `{ scale }`, `{ bgColour }`, `{ setId }`. */
   update({ scale, ...look } = {}) {
@@ -67,6 +92,35 @@ window.__panelMaterial = {
     mounted.update(patch);
     flushSync();
     return this.layer();
+  },
+  /** The surfaces lit by light maps, and the material filters still live on the surface. */
+  lights() {
+    const live = [...surface().querySelectorAll('*')].filter((el) => /url\("?#(surface|part)-material-/.test(getComputedStyle(el).filter));
+    const owner = (el) => el.closest('[data-control-id]')?.getAttribute('data-control-id') ?? '?';
+    return {
+      overlaid: surface().querySelectorAll('[data-material-light]').length,
+      liveMaterials: live.length,
+      liveOn: live.map((el) => `${owner(el)}:${el.getAttribute('data-effect-surface') ?? el.className?.baseVal ?? el.className}`),
+    };
+  },
+  /** Resolves once at least `count` backgrounds are lit by maps and no material filter is live, or after `ms`. */
+  async lightsReady(ms = 20000, count = 1) {
+    const started = performance.now();
+    while (performance.now() - started < ms) {
+      const now = this.lights();
+      if (now.overlaid >= count && now.liveMaterials === 0) {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return { ready: true, ms: Math.round(performance.now() - started), ...now };
+      }
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    return { ready: false, ms, ...this.lights() };
+  },
+  /** Every element on the surface drawn through an SVG filter right now, by what it is. */
+  filters() {
+    return [...surface().querySelectorAll('*')]
+      .filter((el) => /url\(/.test(getComputedStyle(el).filter))
+      .map((el) => `${el.className?.baseVal ?? el.className}`.split(' ')[0] + ` ${el.offsetWidth ?? el.getBoundingClientRect().width | 0}×${el.offsetHeight ?? el.getBoundingClientRect().height | 0}`);
   },
   /** What the solid layer is drawn with right now. */
   layer() {
@@ -135,6 +189,8 @@ window.__panelMaterial = {
     const picture = await pictureOfElement(surface(), { scale });
     return {
       usesFilter: /filter:\s*url\(#panel-material-/.test(svg.svg) && /<filter\b/.test(svg.svg),
+      sectionFilter: /filter:\s*url\(#surface-material-/.test(svg.svg),
+      carriesLight: /class="material-light/.test(svg.svg),
       carriesBitmap: svg.svg.includes('blob:') || svg.svg.includes('data:image/png'),
       unresolved: svg.unresolved,
       url: picture.canvas.toDataURL('image/png'),

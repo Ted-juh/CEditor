@@ -14,12 +14,16 @@
  *   - a new colour drops the old bitmap at once (the live filter draws meanwhile), then rasters;
  *     a new opacity alone keeps it;
  *   - a surface mounted hidden is rastered once it is shown;
- *   - File → Export Picture draws the finish from the filter, at its own scale, not the screen's
- *     bitmap enlarged.
+ *   - a section's and a control's background that is opaque within its shape has its light drawn
+ *     once and laid over it, with no material filter left live, and to the filter's pixels but for
+ *     antialiased corners; a translucent one keeps its filter;
+ *   - File → Export Picture draws every finish from its filter, at its own scale, not the screen's
+ *     bitmaps enlarged.
  *
  * The frame rate this is for is WebKitGTK's, and is measured by hand there on the same page:
  * webkitgtk/panelMaterial.py says how. On 2026-11-29 that was 6 frames in 3 s before (Laboratory,
- * both surfaces) and 186 after, the same as Gemstone's with no finish at all.
+ * both surfaces) and 186 after, the same as Gemstone's with no finish at all; with a section and a
+ * row of controls on the panel, 6-7 again until their light was drawn once too, then 184-187.
  *
  * PANEL_MATERIAL_OUT=<dir> keeps the screenshots. PANEL_MATERIAL_URL=<base> runs against a dev server
  * (`npx vite --config browser-checks/vite.config.mjs --port 5310`) instead of the built dist-scenery.
@@ -167,6 +171,48 @@ try {
   assert.equal(same.ready, true, 'the same pixels come back under the new opacity');
   assert.equal(same.image, opaque.image, 'without drawing them again');
   console.log(`  ok  a change of opacity alone keeps the bitmap (${same.ms} ms)`);
+
+  // --- Sections and controls: the light laid over their live backgrounds -----------------------------
+  // One Laboratory section under four moving bars drew 6 frames in 3 s in WebKitGTK once the panel
+  // was rastered: its background's material was the same live filter. A background that is opaque
+  // within its shape now has its light drawn once and laid over it (EffectSurfaceActive).
+  const TYPES = ['Button', 'ToggleButton', 'Meter', 'Envelope', 'Combobox', 'Knob', 'Listbox'];
+  for (const setId of ['laboratory', 'console', 'carbon', 'obsidian']) {
+    const live = await liveShot({ setId, mode: 'preview', group: true, types: TYPES }, `${setId}-controls`);
+    await pm((a) => window.__panelMaterial.show(a), { setId, mode: 'preview', width: W, height: H, group: true, types: TYPES });
+    await pm(() => window.__panelMaterial.rasterReady(20000));
+    const lit = await pm(() => window.__panelMaterial.lightsReady(20000, 3));
+    assert.equal(lit.ready, true, `${setId}: the section's and the controls' materials are drawn as light maps (${JSON.stringify(lit)})`);
+    const cmp = await pm(([a, b]) => window.__panelMaterial.compare(a, b), [live, await screenshot(`${setId}-controls-light`)]);
+    assert.ok(!cmp.sizeMismatch, cmp.sizeMismatch);
+    assert.ok(cmp.far <= 0.001, `${setId}: ${(cmp.far * 100).toFixed(4)}% of pixels far from the live filter, at ${cmp.where.join(' ')}`);
+    assert.ok(cmp.mean < 0.5, `${setId}: mean difference ${cmp.mean.toFixed(3)} levels`);
+    console.log(`  ok  ${setId}: a section and ${lit.overlaid - 1} controls lit by maps, no material filter live, the filter's pixels but for corners (max ${cmp.max}, mean ${cmp.mean.toFixed(3)}, ${(cmp.far * 100).toFixed(3)}% far)`);
+  }
+
+  // A translucent section keeps the filter: under it a material all but vanishes, laid-over light would not.
+  await pm((a) => window.__panelMaterial.show(a), { setId: 'laboratory', mode: 'preview', width: W, height: H, group: true, sectionColour: '40FFFFFF' });
+  await pm(() => window.__panelMaterial.rasterReady(20000));
+  await page.waitForTimeout(800);
+  const wash = await pm(() => window.__panelMaterial.lights());
+  assert.equal(wash.overlaid, 0, 'no light maps over a translucent section');
+  assert.equal(wash.liveMaterials, 1, 'its live filter stays');
+  console.log('  ok  a translucent section keeps its live filter');
+
+  // A picture of a lit section draws its filter, not the maps.
+  await pm((a) => window.__panelMaterial.show(a), { setId: 'laboratory', mode: 'preview', width: W, height: H, group: true });
+  await pm(() => window.__panelMaterial.rasterReady(20000));
+  await pm(() => window.__panelMaterial.lightsReady(20000));
+  const sectionShot = await screenshot('section-picture-screen', true);
+  const sectionPicture = await pm(() => window.__panelMaterial.picture(1));
+  assert.equal(sectionPicture.sectionFilter, true, 'the picture\'s copy of the section carries its filter');
+  assert.equal(sectionPicture.carriesLight, false, 'and not the light maps');
+  assert.equal(sectionPicture.carriesBitmap, false);
+  assert.deepEqual(sectionPicture.unresolved, []);
+  const sectionCmp = await pm(([a, b]) => window.__panelMaterial.compare(a, b), [sectionShot, sectionPicture.url]);
+  assert.ok(!sectionCmp.sizeMismatch, sectionCmp.sizeMismatch);
+  assert.ok(sectionCmp.mean < 0.5, `the picture is the screen's section (mean ${sectionCmp.mean.toFixed(3)}, max ${sectionCmp.max})`);
+  console.log(`  ok  Export Picture draws a lit section from its filter (against the screen: mean ${sectionCmp.mean.toFixed(3)})`);
 
   // --- A picture draws the filter ---------------------------------------------------------------------
   await pm((a) => window.__panelMaterial.show(a), { setId: 'laboratory', mode: 'preview', width: W, height: H });

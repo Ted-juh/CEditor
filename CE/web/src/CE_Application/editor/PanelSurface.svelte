@@ -12,6 +12,7 @@
   import CanvasControl from './CanvasControl.svelte';
   import GuideLines from './GuideLines.svelte';
   import PanelSolidLayer from './PanelSolidLayer.svelte';
+  import { SURFACE_SCALE_CONTEXT_KEY } from '../utils/materialRaster.js';
   import { CONTROL_SET_LAMP_CONTEXT_KEY, controlSetForPanel } from '../models/controlSets.js';
   import SceneryGround from './SceneryGround.svelte';
   import SelectionBoundsOverlay from './SelectionBoundsOverlay.svelte';
@@ -54,6 +55,9 @@
   // (PanelSolidLayer, which draws it once rather than under every repaint).
   // controlSetForPanel finds a chosen library set in the document, where choosing it put it.
   setContext(CONTROL_SET_LAMP_CONTEXT_KEY, () => controlSetForPanel(panel)?.lamp ?? null);
+  // The zoom, for the materials beneath that draw their light once (EffectSurfaceActive): a new zoom
+  // asks for it at the new density.
+  setContext(SURFACE_SCALE_CONTEXT_KEY, () => scale);
   let panelControlSet = $derived(controlSetForPanel(panel));
   // The panel's own, when the author kept a material while applying a set (utils/controlSetApply.js).
   let panelMaterial = $derived(panel?.surfaceMaterial ?? panelControlSet?.panel?.material ?? null);

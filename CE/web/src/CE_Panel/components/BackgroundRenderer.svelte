@@ -7,6 +7,8 @@
   import { fileCache, loadFile } from '../../CE_Application/stores/fileCache.js';
   import { resolveStroke } from '../../CE_Application/utils/strokeResolver.js';
   import { fillShapeCSS, imageLayerStyleParts } from '../../CE_Application/utils/plainFillCSS.js';
+  import { hasSurfaceEffects } from '../../CE_Application/utils/surfaceEffects.js';
+  import { backgroundOpaqueInShape } from '../../CE_Application/utils/materialLight.js';
   import { outlineBorderDepth, outlineInsetKey } from '../../CE_Application/utils/outlineBorder.js';
   import SegmentedBorder from './SegmentedBorder.svelte';
   import OutlineBorder from './OutlineBorder.svelte';
@@ -194,6 +196,20 @@
   // nothing. Filtering here leaves one effect per layer that exists, and one for the loop.
   let visibleFillLayers = $derived(fillLayerOrder().filter((layerId) => fillLayerStyles[layerId]));
 
+  // What the background's material may be drawn over (EffectSurfaceActive): its shape, and whether
+  // it paints that shape opaque and nothing outside it. Only then is the material's light, laid
+  // over it, the filter's own result; otherwise `opaque` is false and the filter stays.
+  let materialShape = $derived(background?._children?.Effects?._children?.Material?.enabled !== true ? null : {
+    clip: fillLayerClipCSS('solid'),
+    opaque: backgroundOpaqueInShape({
+      fill,
+      absorbFill,
+      visibleLayers: visibleFillLayers,
+      layerHasEffects: (layerId) => hasSurfaceEffects(fill?._children?.[`${layerId[0].toUpperCase()}${layerId.slice(1)}Effects`]),
+      borderHasEffects: hasSurfaceEffects(border?._children?.Effects),
+    }),
+  });
+
   // ============ BORDER (SVG) ============
 
   let hasBorder = $derived(border?.enabled && width > 0 && height > 0);
@@ -206,7 +222,7 @@
 </script>
 
 <!-- Fill. Only the layers that draw — see `visibleFillLayers`. -->
-<EffectSurface effects={background?._children?.Effects} {width} {height} target="background">
+<EffectSurface effects={background?._children?.Effects} {width} {height} target="background" {materialShape}>
 {#each visibleFillLayers as layerId (layerId)}
   <EffectSurface effects={fill?._children?.[`${layerId[0].toUpperCase()}${layerId.slice(1)}Effects`]} {width} {height} target={layerId}
     blend={fill?.[`${layerId}Blend`] ?? 'normal'}>

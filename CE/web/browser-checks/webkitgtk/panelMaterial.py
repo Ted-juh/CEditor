@@ -15,10 +15,16 @@
 #   (cd CE/web && npx vite --config browser-checks/vite.config.mjs --port 5310 --strictPort &)
 #   Xvfb :97 & DISPLAY=:97 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 \
 #     LIBGL_ALWAYS_SOFTWARE=1 python3.12 CE/web/browser-checks/webkitgtk/panelMaterial.py \
-#     http://127.0.0.1:5310/panelMaterial.html [out-dir] [sets] [scale]
+#     http://127.0.0.1:5310/panelMaterial.html [out-dir] [sets] [scale] [layout]
 #
 # sets defaults to laboratory,reel,tolex,machined,lever-dial,obsidian,ember,gemstone; the last one
-# with no finish is the reference. out-dir keeps the snapshots (<set>-<surface>-live/raster.png).
+# with no finish is the reference. layout is `controls` (the default: a section across the panel and
+# a row of controls in it, as a real panel is), `section` (the section alone) or `bare` (the panel
+# alone). out-dir keeps the snapshots (<set>-<surface>-live/raster.png).
+#
+# On 2026-11-29: bare, every finished set 185-187 frames in 3 s once the panel was rastered; with a
+# section, Laboratory and Reel went back to 6-7 until sections' light was drawn once too; then, with
+# the section and the controls, every finished set 184-187 on both surfaces and Gemstone 186.
 import json, os, sys, tempfile
 import gi
 gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0'); gi.require_version('WebKit2', '4.1')
@@ -29,10 +35,11 @@ URL = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix='panelMaterial-')
 SETS = sys.argv[3] if len(sys.argv) > 3 else 'laboratory,reel,tolex,machined,lever-dial,obsidian,ember,gemstone'
 SCALE = float(sys.argv[4]) if len(sys.argv) > 4 else 1
+LAYOUT = sys.argv[5] if len(sys.argv) > 5 else 'controls'
 os.makedirs(OUT, exist_ok=True)
 
 SCENARIO = r"""
-(async (sets, scale) => {
+(async (sets, scale, layout) => {
   const snapWaiters = {}; let seq = 0;
   window.__snapDone = (n) => snapWaiters[n]?.();
   const snap = (name) => new Promise((resolve) => { const n = ++seq; snapWaiters[n] = resolve; document.title = 'SNAP ' + n + ' ' + name; });
@@ -41,27 +48,33 @@ SCENARIO = r"""
     for (let i = 0; i < 3000 && !window.__panelMaterial; i++) await wait(100);
     const pm = window.__panelMaterial;
     const width = Math.round(1200 / scale), height = Math.round(600 / scale);
+    const types = ['Button', 'ToggleButton', 'Meter', 'Envelope', 'Combobox', 'Knob', 'Listbox'];
+    const shape = { group: layout !== 'bare', types: layout === 'controls' ? types : null };
+    const settle = async (setId) => {
+      await pm.rasterReady(setId === 'gemstone' ? 300 : 60000);
+      if (layout !== 'bare') await pm.lightsReady(setId === 'gemstone' ? 300 : 60000);
+    };
     const rows = [];
     for (const setId of sets) {
       for (const mode of ['edit', 'preview']) {
         const row = { setId, mode };
-        pm.show({ setId, mode, raster: false, scale, width, height }); pm.hideMovers(); await wait(800);
+        pm.show({ setId, mode, raster: false, scale, width, height, ...shape }); pm.hideMovers(); await wait(800);
         await snap(`${setId}-${mode}-live`);
-        pm.show({ setId, mode, raster: true, scale, width, height });
-        row.ready = await pm.rasterReady(setId === 'gemstone' ? 1000 : 60000);
+        pm.show({ setId, mode, raster: true, scale, width, height, ...shape });
+        const t0 = performance.now(); await settle(setId); row.ready = { ms: Math.round(performance.now() - t0) };
         row.box = pm.box(); pm.hideMovers(); await wait(500);
         await snap(`${setId}-${mode}-raster`);
-        pm.show({ setId, mode, raster: true, scale, width, height });
-        await pm.rasterReady(setId === 'gemstone' ? 300 : 60000); await wait(300);
-        Object.assign(row, await pm.frames(3000), { raster: pm.layer().raster });
+        pm.show({ setId, mode, raster: true, scale, width, height, ...shape });
+        await settle(setId); await wait(300);
+        Object.assign(row, await pm.frames(3000), { raster: pm.layer().raster, live: pm.lights().liveMaterials });
         rows.push(row);
       }
     }
     window.__result = JSON.stringify(rows);
   } catch (e) { window.__result = JSON.stringify({ error: String(e && e.stack || e) }); }
   document.title = 'DONE';
-})(%s, %s);
-""" % (json.dumps(SETS.split(',')), json.dumps(SCALE))
+})(%s, %s, %s);
+""" % (json.dumps(SETS.split(',')), json.dumps(SCALE), json.dumps(LAYOUT))
 
 result = {}
 view = WebKit2.WebView()
@@ -116,10 +129,11 @@ reference = {r['mode']: r['count'] for r in rows if r['setId'] == 'gemstone'}
 for r in rows:
     worst, mean = difference(os.path.join(OUT, f"{r['setId']}-{r['mode']}-live.png"), os.path.join(OUT, f"{r['setId']}-{r['mode']}-raster.png"), r['box'])
     finished = r['setId'] != 'gemstone'
-    ok = not finished or (r['raster'] and (not reference.get(r['mode']) or r['count'] >= 0.75 * reference[r['mode']]))
+    ok = not finished or (r['raster'] and r['live'] == 0 and (not reference.get(r['mode']) or r['count'] >= 0.75 * reference[r['mode']]))
     if not ok: failures.append(f"{r['setId']} {r['mode']}")
     print(f"  {'PASS' if ok else 'FAIL'}  {r['setId']:<11} {r['mode']:<8} {r['count']:>4} frames in {r['ms']} ms"
           f"  {'rastered in ' + str(r['ready']['ms']) + ' ms' if r['raster'] else 'no finish' if not finished else 'NOT RASTERED'}"
+          f"{', ' + str(r['live']) + ' material filters still live' if r['live'] else ''}"
           f"  (against WebKit's live filter: max {worst}, mean {mean:.2f})")
 print(f'snapshots in {OUT}')
 # os._exit, as fontWorker.py: WebKitGTK crashes in its own teardown when the interpreter unwinds.

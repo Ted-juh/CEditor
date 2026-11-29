@@ -1,36 +1,49 @@
 /**
- * materialRaster.js — a panel's lit finish, drawn once into a bitmap.
+ * materialRaster.js — a lit finish, drawn once into bitmaps.
  *
  * WHY. A material is an SVG filter (utils/materialFilter.js): noise, read as a height map, lit by a
- * lamp. Left live under the panel, the engine runs it again for every region it repaints, and
- * anything that moves on the panel (a meter, a playhead, a knob being turned) repaints a region
- * every frame. WebKitGTK without compositing, which is the app off Windows under software
- * rendering, re-runs the whole chain for each of those regions: measured on 2026-11-29, four bars
- * sweeping a 1200×600 Laboratory panel (hammer, strength 80) drew 6 frames in 3 s, the same panel
- * on Gemstone (no finish) 185. Lever-dial's faint brush (strength 16) drew 11. The finish never
- * changes while things move over it, so it is drawn once, here, and the surface paints the result.
+ * lamp. Left live, the engine runs it again for every region it repaints, and anything that moves
+ * (a meter, a playhead, a knob being turned) repaints a region every frame. WebKitGTK without
+ * compositing re-runs the whole chain for each of those regions, and that is how the app runs off
+ * Windows for everyone, not only under software rendering: JUCE's Linux webview sets WebKit's
+ * hardware acceleration policy to "never" (juce_WebBrowserComponent_linux.cpp). Measured on
+ * 2026-11-29, four bars sweeping a 1200×600 Laboratory panel (hammer, strength 80) drew 6 frames in
+ * 3 s, the same panel on Gemstone (no finish) 185; with one Laboratory section on it, 6 again once
+ * the panel was fixed. The finish never changes while things move over it, so it is drawn once.
  *
- * WHAT. The page's own `<filter>` element, the one MaterialFilter.svelte renders for the panel
- * (copied, not rewritten, so the bitmap cannot disagree with the filter it stands for), applied to
- * a rectangle of the layer's own colour in an SVG image; that image drawn onto a canvas at the
- * resolution the panel is on screen, and the canvas kept as a PNG behind a `blob:` URL. The
- * surface's solid layer takes it as its background-image, so no filter is on screen at all.
+ * TWO WAYS, for two kinds of surface.
+ *
+ *   - The panel's solid layer is one colour (PanelSolidLayer.svelte). The page's own `<filter>`
+ *     element (copied, not rewritten, so the bitmap cannot disagree with the filter it stands for)
+ *     is applied to a rectangle of that colour in an SVG image, drawn onto a canvas at the
+ *     resolution the panel is on screen, and kept as a PNG behind a `blob:` URL: the finished
+ *     picture, painted as the layer's background-image.
+ *   - A control's or a section's background is fills and a border, any of which may change or
+ *     animate (EffectSurfaceActive.svelte). What is drawn once there is the LIGHT, not the result:
+ *     the same filter cut down to its noise and one lamp (materialMapSpecs), a diffuse map and a
+ *     specular map, laid over the live background with `mix-blend-mode: multiply` and
+ *     `plus-lighter` and clipped to its shape. For an opaque background that is the filter's own
+ *     arithmetic (lit = diffuse × colour + specular, within the shape), so only such backgrounds
+ *     take it; any other keeps the live filter.
  *
  * WHAT IT IS NOT. Not a second renderer: the browser's own filter makes the pixels, once. And not
  * a picture: File → Export Picture draws at up to 4×, and a bitmap made for the screen would come
- * out enlarged. So the layer carries `data-picture-style` (utils/domPicture.js), the live filter,
- * which the picture's copy draws instead.
+ * out enlarged. So the surfaces carry `data-picture-style` (the live filter) and the light overlays
+ * `data-picture-skip` (utils/domPicture.js), and the picture's copy draws the filter instead.
  *
  * Anything that fails (an engine that will not draw the image, a canvas it will not read back)
  * leaves the surface on the live filter: slower where it was slow, never wrong.
  *
- * WHAT IT LOOKS LIKE. In Chromium (WebView2) the bitmap is the live filter's picture to the pixel,
- * at every zoom and density tried (browser-checks/panelMaterial.mjs). WebKitGTK draws the filter
- * two ways, and they differ: in an SVG image, as here, it agrees with Chromium (within 9 levels,
- * every kind, 900×450 at 1×); as a CSS filter on an HTML element, the old way, it did not, by up to
- * 62 levels on blast and 45 on hammer, 4 or fewer on brushed, glass and rubber (2026-11-29, WebKitGTK
- * 2.52.6). So off Windows a hammertone or bead-blast panel now looks as it does on Windows, and
- * slightly different from how WebKit used to draw it.
+ * WHAT IT LOOKS LIKE. In Chromium (WebView2) the result is the live filter's picture to the pixel,
+ * at every zoom and density tried (browser-checks/panelMaterial.mjs), but for antialiased corner
+ * pixels. In WebKitGTK it agrees with Chromium (within 9 levels, every kind) and is not the same as
+ * WebKit's old live filter, for one reason: as a CSS filter on an HTML element, WebKit measures the
+ * filter's noise from an ancestor's origin rather than the element's own box. The panel's solid
+ * layer sits 1 px inside the surface's border, and the old picture was Chromium's shifted by that
+ * pixel (shift it back and they agree within a mean of 1.3 to 1.7 levels, 2026-11-29, WebKitGTK
+ * 2.52.6); a section 20 px in had its noise 20 px off. The texture looked the same; it lay
+ * differently. Drawn in an SVG image, the noise starts at the surface, where Chromium and the
+ * Filter Effects spec put it, so off Windows a finish now lies as it does on Windows.
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -42,8 +55,18 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
  */
 export const MAX_RASTER_PIXELS = 4096 * 4096;
 
-/** How long a raster nobody shows is kept, for the surface that comes back (edit ⇄ preview). */
-const RETAINED = 4;
+/**
+ * How many rasters nobody shows are kept, for the surface that comes back (edit ⇄ preview). A
+ * panel's controls share theirs by size, so this is a handful, not one per control.
+ */
+export const RETAINED_RASTERS = 24;
+
+/**
+ * Svelte context under which a panel surface hands what lies beneath it its zoom, as a getter: a
+ * change asks for rasters at the new density (PanelSurface, PanelPreviewSurface; read by
+ * EffectSurfaceActive).
+ */
+export const SURFACE_SCALE_CONTEXT_KEY = 'ce.surfaceScale';
 
 /**
  * Device pixels per panel pixel for a raster of a `width` × `height` panel shown at `onScreen`
@@ -104,9 +127,48 @@ export function materialRasterSpec(layer, filterId) {
   const copy = filter.cloneNode(true);
   copy.setAttribute('id', 'material');
   const filterMarkup = new XMLSerializer().serializeToString(copy);
-  const onScreen = layer.getBoundingClientRect().width / width;
-  const resolution = rasterResolution(width, height, onScreen, globalThis.devicePixelRatio || 1);
-  return { filterMarkup, filterId: 'material', width, height, fill, resolution };
+  return { filterMarkup, filterId: 'material', width, height, fill, resolution: onScreenResolution(layer) };
+}
+
+/** Device pixels per CSS pixel `element` is drawn at: its zoom, transforms included, times the display. */
+function onScreenResolution(element) {
+  const onScreen = element.getBoundingClientRect().width / (element.offsetWidth || 1);
+  return rasterResolution(element.offsetWidth, element.offsetHeight, onScreen, globalThis.devicePixelRatio || 1);
+}
+
+/**
+ * The material filter `filter` cut down to one light: its noise, the blur on it, and the
+ * `feDiffuseLighting` or `feSpecularLighting` that `keep` names, which is then the filter's result.
+ * The composites that put the light onto the surface are dropped; the overlays do that. Null when
+ * the filter has no such light (a matte finish has no specular).
+ */
+export function oneLightFilter(filter, keep) {
+  const copy = filter.cloneNode(true);
+  copy.setAttribute('id', 'material');
+  const primitives = [...copy.children];
+  if (!primitives.some((p) => p.localName === keep)) return null;
+  for (const primitive of primitives) {
+    if (primitive.localName !== keep && primitive.localName !== 'feTurbulence' && primitive.localName !== 'feGaussianBlur') primitive.remove();
+  }
+  return new XMLSerializer().serializeToString(copy);
+}
+
+/**
+ * The specs for the light maps over `surface`, lit by the filter `filterId`: the diffuse light and,
+ * if the finish shines, the specular, each on a white rectangle of the surface's size at the
+ * resolution it is on screen. Null when there is nothing to draw.
+ */
+export function materialMapSpecs(surface, filterId) {
+  const filter = surface?.ownerDocument?.getElementById(filterId);
+  if (!surface || !filter) return null;
+  const width = surface.offsetWidth;
+  const height = surface.offsetHeight;
+  if (!width || !height) return null;
+  const resolution = onScreenResolution(surface);
+  return ['feDiffuseLighting', 'feSpecularLighting']
+    .map((light) => oneLightFilter(filter, light))
+    .filter(Boolean)
+    .map((filterMarkup) => ({ filterMarkup, filterId: 'material', width, height, fill: '#ffffff', resolution }));
 }
 
 function loadSvgImage(svg) {
@@ -175,14 +237,14 @@ export function acquireMaterialRaster(spec, draw = drawMaterialRaster) {
   return { key, promise: entry.promise };
 }
 
-/** One user fewer. A raster no surface shows is kept a while (RETAINED), then revoked. */
+/** One user fewer. A raster no surface shows is kept a while (RETAINED_RASTERS), then revoked. */
 export function releaseMaterialRaster(key) {
   const entry = rasters.get(key);
   if (!entry) return;
   entry.users = Math.max(0, entry.users - 1);
   if (entry.users > 0) return;
   unused.push(key);
-  while (unused.length > RETAINED) {
+  while (unused.length > RETAINED_RASTERS) {
     const old = unused.shift();
     const gone = rasters.get(old);
     rasters.delete(old);

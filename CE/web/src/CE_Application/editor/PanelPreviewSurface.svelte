@@ -11,6 +11,7 @@
   import { PANEL_SURFACE_CONTEXT_KEY } from '../utils/linearEdges.js';
   import { resolveControlFamily, resolveControlForSet } from '../models/controlSetFamilies.js';
   import PanelSolidLayer from './PanelSolidLayer.svelte';
+  import { SURFACE_SCALE_CONTEXT_KEY } from '../utils/materialRaster.js';
   import { keyboardConfig, keyboardContext, keyboardNoteAt, keyboardPress } from '../utils/keyboardLayout.js';
   import CanvasControl from './CanvasControl.svelte';
   import GuideLines from './GuideLines.svelte';
@@ -362,6 +363,9 @@
   // panel behind the controls (a black tolex, a bead-blasted plate), lit by the same lamp
   // (PanelSolidLayer, which draws it once rather than under every repaint).
   setContext(CONTROL_SET_LAMP_CONTEXT_KEY, () => controlSetForPanel(panel)?.lamp ?? null);
+  // The zoom, for the materials beneath that draw their light once (EffectSurfaceActive): a new zoom
+  // asks for it at the new density.
+  setContext(SURFACE_SCALE_CONTEXT_KEY, () => scale);
   let panelControlSet = $derived(controlSetForPanel(panel));
   // The panel's own, when the author kept a material while applying a set (utils/controlSetApply.js).
   let panelMaterial = $derived(panel?.surfaceMaterial ?? panelControlSet?.panel?.material ?? null);
