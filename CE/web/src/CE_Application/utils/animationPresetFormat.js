@@ -116,6 +116,21 @@ const PIXEL_FIELD_SWITCHES = Object.freeze([
   'Pixel.scrollAll', 'Pixel.blinkAll', 'Pixel.smoothAll', 'Pixel.peakAll',
 ]);
 
+// What a preset may set on an Envelope (the Components showcase's Envelope): how it runs on notes,
+// how its playhead and stages are drawn, how its shape changes and what helps a hand on it
+// (utils/envelopeMotion.js). Words, ranges and switches only.
+const ENVELOPE_FIELD_WORDS = Object.freeze({
+  'Envelope.playOn': ['off', 'notes'],
+  'Envelope.holdMode': ['sustain', 'loop'],
+  'Envelope.trace': ['dot', 'comet', 'glow'],
+});
+const ENVELOPE_FIELD_RANGES = Object.freeze({ 'Envelope.morphMs': [0, 2000] });
+const ENVELOPE_FIELD_SWITCHES = Object.freeze([
+  'Envelope.showPlayhead', 'Envelope.demo', 'Envelope.legato', 'Envelope.levelLines', 'Envelope.sweepFill',
+  'Envelope.lightStage', 'Envelope.pointPulse', 'Envelope.sustainBreath', 'Envelope.stageNames', 'Envelope.ghost',
+  'Envelope.drawOn', 'Envelope.pointsIn', 'Envelope.growHand', 'Envelope.dragReadout', 'Envelope.dragGuides',
+]);
+
 const text = (value, max) => String(value ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
 /**
@@ -187,6 +202,10 @@ export function cleanPreset(raw) {
     else if (PIXEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (PIXEL_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(PIXEL_FIELD_RANGES[path][1], Math.max(PIXEL_FIELD_RANGES[path][0], Number(value)));
     else if (PIXEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // An Envelope's run, its playhead and stages, its shape changes and its edit aids.
+    else if (ENVELOPE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (ENVELOPE_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(ENVELOPE_FIELD_RANGES[path][1], Math.max(ENVELOPE_FIELD_RANGES[path][0], Number(value)));
+    else if (ENVELOPE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

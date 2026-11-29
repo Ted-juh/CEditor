@@ -213,6 +213,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Display.')) sections.add('Display');
     if (path.startsWith('Keyboard.')) sections.add('Keyboard');
     if (path.startsWith('Pixel.')) sections.add('Pixel');
+    if (path.startsWith('Envelope.')) sections.add('Envelope');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -392,6 +393,35 @@ export function pixelScreenRefuses(preset, drawn) {
 }
 
 /**
+ * Why an Envelope preset would play on nothing on this envelope as it is drawn, or '' (the Components
+ * showcase's Envelope: utils/envelopeMotion.js). A playhead's look wants a playhead; a stage shown
+ * wants the envelope's own run, which has stages; a breath and a loop want a sustain point; a hand's
+ * aids want points a hand may drag.
+ */
+export function envelopeRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Envelope') return '';
+  const fields = preset?.fields ?? {};
+  const env = drawn._children.Envelope ?? {};
+  const asApplied = (key) => (`Envelope.${key}` in fields ? fields[`Envelope.${key}`] : env[key]);
+  const runs = asApplied('playOn') === 'notes' || asApplied('demo') === true;
+  const drawsPlayhead = runs || asApplied('showPlayhead') === true;
+  const sets = (key) => key in fields;
+  if (['Envelope.trace', 'Envelope.levelLines', 'Envelope.sweepFill'].some(sets) && !drawsPlayhead) {
+    return 'It plays on the playhead, and this envelope draws none: give it Run on notes, the Demo or a playhead.';
+  }
+  if (['Envelope.lightStage', 'Envelope.pointPulse', 'Envelope.sustainBreath', 'Envelope.stageNames'].some(sets) && !runs) {
+    return 'It plays as the envelope runs through its stages, and this one does not run: give it Run on notes or the Demo.';
+  }
+  if ((fields['Envelope.sustainBreath'] === true || fields['Envelope.holdMode'] === 'loop') && !(Number(asApplied('sustainIndex') ?? -1) >= 0)) {
+    return 'It plays at the sustain point, and this envelope has none: give it one (Nodes, Sustain).';
+  }
+  if (['Envelope.growHand', 'Envelope.dragReadout', 'Envelope.dragGuides'].some(sets) && asApplied('editable') === false) {
+    return 'It plays as a point is dragged, and this envelope\'s points cannot be: make it editable.';
+  }
+  return '';
+}
+
+/**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
  * preset that turns the readout on is not refused for its being off.
@@ -453,7 +483,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

@@ -1515,3 +1515,91 @@ The owner's eighth component ("go with the pixel display"), the one the Keyboard
   held dark until painted and then lifted, the self-test's every dot, a message's flash and the
   refresh band blended over the glass, the six changes, a wipe and a pixelation, the afterglow's
   trails and a page burnt in behind the next.
+
+## The Envelope (2026-11-29)
+
+The owner's ninth component ("go with the envelope"), chosen from the Envelope, the XY pad, the
+pitch and mod wheels and the step sequencer as the richest drawn control left.
+
+### What it is
+
+- **What it draws** (`editor/EnvelopeRenderer.svelte`, geometry in `utils/envelopeLayout.js`). A
+  curve through breakpoints, each segment its own shape (linear, exponential, log, S, hold), over a
+  grid and a fill, its points as dots, a dashed line at the sustain point, an optional loop region
+  and an optional playhead, a dot and a line. A **linked** graph (GAIA's) takes its points from the
+  A, D, S and R faders it names (`utils/linkedEnvelope.js`), letters them, and a drag moves the fader.
+- **What moves already.** Only the playhead, and only while a control's value moves it
+  (`phaseSourceId`): the envelope has no clock. Its points are dragged in Preview. A script hears
+  `onStage` (attack, release, end) as the playhead crosses one.
+- **What the animation engine reaches.** Only the whole box: no parts, no states, no value.
+- **The sets.** Every set colours it from its tokens (`models/controlSetCoverage.js`: the line in
+  the accent, the fill in the field, the points in the cap colour, the sustain in the range colour,
+  the playhead in the hot accent) and gives it a line width and point size. GAIA's nine graphs are
+  linked to its faders; AN1x has its own; every set's starter panel has one.
+
+### Decided (2026-11-29, the owner)
+
+- **Both phases.**
+- **Run on notes listens to the panel's own note controls and to MIDI in**, shown and never sent,
+  and only where the setting is on: off unless asked for, as the Keyboard's Echo.
+- **GAIA and AN1x are left as they are**; the showcase panels carry the new behaviour.
+- **The rules carried over:** drawing only, never a value or a message sent (`noSendWhileAnimating`
+  holds it); the Demo in Preview only, never in an exported plug-in; under reduced motion, an effect
+  jumps to its end; a preset on what the envelope cannot show is refused with the reason.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole envelope |
+| Play | 2 | Run on notes (attack and decay as a note starts, held at the sustain point, released as it ends, at the envelope's own times), Demo (notes in Preview), Loop while held, Legato |
+| Trace | 2 | Comet (a fading trail along the curve), Glow dot, Level lines (to both axes), Sweep fill (the fill lit up to the playhead) |
+| Stages | 2 | Light the stage (the segment playing), Point pulse (as each is passed), Sustain breath (while held), Stage names (thrown from their point) |
+| Shape | 2 | Morph (a new shape eased into), Ghost (the old shape fading), Draw on (as the panel opens), Points in (one after another) |
+| Edit | 2 | Grow under hand, Drag readout (time and level beside the point), Guides (to the axes while dragging) |
+
+**Panels**, six, one a group: Attention (Balance), Play (Spool), Trace (Gemstone), Stages
+(Crown), Shape (Tessera), Edit (Lever Dial).
+
+### As built (2026-11-29)
+
+- **The engine** (`utils/envelopeMotion.js`, pure). A voice per envelope: the notes held, when the
+  note began, when it was let go. A fresh note starts it again from the beginning (with Legato, only
+  from silence); the last one let go releases it from where it was, or from the sustain point if it
+  had not reached it, as the level does. Held, the playhead runs at the envelope's own speed (`timeMax`
+  is its width) and waits at the sustain point, or goes round the loop region it marks (or its first
+  point to the sustain point) with Loop while held. Without a sustain point it runs to the end and
+  stops. A segment's stage is its point's own name on a linked graph, else its shape: rising is
+  attack, flat at nothing a delay, flat at a level a hold, falling a decay, past the sustain point the
+  release. The Demo holds a long note to the sustain point with a second note over it (so Legato
+  shows), a rest for the release, a short note let go early, and a rest, timed by the envelope's own
+  times.
+- **Where it runs.** In the preview surface (`editor/PanelPreviewSurface.svelte`), so the exported
+  player runs it too: the notes held are the panel's keyboards (played, and their demos) and MIDI in,
+  and the Demo only where `testSignals` is on, never in a plug-in. A clock runs while an envelope plays
+  or a demo waits for its next note, and stops itself. Nothing is written to a session a binding sends
+  from. Its own run takes the playhead (drawn only while it runs) and raises `onStage` with the stages
+  above and `end`; driven by another control, it raises what it did before.
+- **The drawing** (`editor/EnvelopeRenderer.svelte`). A comet's tail from the playhead's last
+  320 ms; a glow as a radial gradient; level lines and the level; the fill swept to the playhead
+  through a clip path. The segment playing lit, a ring pulsing out from a point passed, the sustain
+  line and point breathing while held, a stage's name thrown. A morph mixes the curve sampled at 96
+  places, eased out; a ghost is the line last drawn, held 300 ms and faded over 700. Draw on is a dash
+  offset on a path of length 1 (`pathLength`); Points in scale each point about its own centre
+  (`transform-box: fill-box`); both from the first painted frame, held at the start until then. Under
+  the hand, the point pointed at and the one dragged grow, the readout is its time in ms and level in
+  per cent (a linked graph's stage value), and guides go to both axes. All of it only with `live` (in
+  Preview and the player), and none of it under reduced motion but the playhead.
+- **Its own run's playhead** is drawn over the points and a size larger, with a dark edge: it waits
+  on the sustain point, and was lost under it.
+- **Refused, with the reason:** a trace on an envelope that draws no playhead; a stage on one that
+  does not run; Sustain breath and Loop while held on one with no sustain point; the edit aids on one
+  whose points cannot be dragged.
+- **Trace moved from Laboratory to Gemstone.** Laboratory finishes its panel in a hammered metal, a
+  live filter that WebKitGTK re-runs under anything that moves over it: the panel painted at 2 frames
+  a second in Preview with four envelopes running, 60 with no finish. The finish's cost is its own
+  matter, raised separately; the showcase should move.
+- **Checked by** `test/envelopeMotion.test.js` (the voice, the stages, the demo, the shapes),
+  `test/envelopePresets.test.js` (the catalogue, files, refusals, panels, captions at 4.5:1);
+  `browser-checks/envelopeShowcase.mjs` in Chromium (23 checks, in runAll), and
+  `webkitgtk/envelopeMotion.js` in WebKitGTK (7 checks, run by hand through `meterButtonParts.py`).

@@ -132,6 +132,27 @@ const EXEMPT = {
   'pixel.smoothAll': 'ditto',
   'pixel.peakAll': 'ditto',
   'pixel.testSignal': 'a stand-in for a signal in Preview only; a script gives an element a source with pixel.source',
+  // The Envelope's motion (utils/envelopeMotion.js): how it runs and draws itself, set with its look.
+  // It runs on the notes the panel plays and MIDI in, drawn and never sent; a script moves its
+  // playhead with envelope.phase and its points with pointX/pointY, and hears its stages with onStage.
+  'envelope.playOn': 'whether it runs itself on the panel\'s notes, set with its look; a script moves the playhead with envelope.phase',
+  'envelope.demo': 'notes of its own in Preview only; a script moves the playhead with envelope.phase',
+  'envelope.holdMode': 'how it runs while a note is held, set with its look',
+  'envelope.legato': 'ditto',
+  'envelope.trace': 'how its playhead is drawn as it runs, set with its look',
+  'envelope.levelLines': 'ditto',
+  'envelope.sweepFill': 'ditto',
+  'envelope.lightStage': 'how the stage it is in is shown, set with its look; a script hears the stages with onStage',
+  'envelope.pointPulse': 'ditto',
+  'envelope.sustainBreath': 'ditto',
+  'envelope.stageNames': 'ditto',
+  'envelope.morphMs': 'how a new shape is drawn, set with its look; a script gives it the shape with pointX/pointY',
+  'envelope.ghost': 'ditto',
+  'envelope.drawOn': 'how it opens with the panel, set with its look',
+  'envelope.pointsIn': 'ditto',
+  'envelope.growHand': 'what it draws under the hand as it is edited, set with its look',
+  'envelope.dragReadout': 'ditto',
+  'envelope.dragGuides': 'ditto',
 };
 
 /** Every field of a family's section that no verb writes. */

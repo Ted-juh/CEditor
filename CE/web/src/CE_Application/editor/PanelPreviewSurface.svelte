@@ -93,6 +93,9 @@
     envelopeConfig, envelopePoints, envelopeGeometry, envHitNode, envFromPx,
     envDragNode, envAddNode, envRemoveNode, normalizePoints,
   } from '../utils/envelopeLayout.js';
+  import {
+    createVoice, demoNotes, envelopeMotionOf, envelopeRuns, envelopeTimeline, stepVoice, voicePosition,
+  } from '../utils/envelopeMotion.js';
   import { controlPortValues, isFanoutControl } from '../utils/controlPortValues.js';
   import {
     matrixConfig, matrixAmounts, matrixGeometry, matrixCellAtPoint, matrixCellRect,
@@ -2180,6 +2183,66 @@
   });
   // Inject the live working points + resolved phase onto the resolved Envelope
   // so the renderer draws the in-progress drag and the playhead.
+  // --- An envelope that runs itself (utils/envelopeMotion.js; the Components showcase's Envelope) ---
+  // Run on notes: the panel's own keyboards and MIDI in, shown and never sent; a Demo in Preview
+  // only (`testSignals`, false in an exported plug-in). Each envelope keeps a voice (what is held,
+  // when it began, when it was let go), and a clock runs while one plays or a demo waits for its
+  // next note. Nothing here writes a session a binding could send from.
+  const envVoices = {};
+  const envDemoStart = {};
+  let envClock = $state(0);
+  let envTickerRunning = false;
+  let envAnimationFrame = null;
+  onDestroy(() => { if (envAnimationFrame != null) cancelAnimationFrame(envAnimationFrame); });
+  function envelopeTicks(c) {
+    if (!isEnvelopeControl(c)) return false;
+    const motion = envelopeMotionOf(c._children.Envelope ?? {});
+    if (!envelopeRuns(motion, { testSignals })) return false;
+    const voice = envVoices[getControlId(c)];
+    return (testSignals && motion.demo) || !!(voice && voice.startAt >= 0 && (voice.gate || voice.releaseAt >= 0));
+  }
+  function ensureEnvelopeTicker() {
+    if (envTickerRunning || typeof requestAnimationFrame !== 'function') return;
+    envTickerRunning = true;
+    const loop = () => {
+      if (!flatControls(orderedControls ?? []).some(envelopeTicks)) { envTickerRunning = false; return; }
+      if (hostShown) envClock = performance.now();
+      envAnimationFrame = requestAnimationFrame(loop);
+    };
+    envAnimationFrame = requestAnimationFrame(loop);
+  }
+  /** Every note the panel holds down: its keyboards' (played, and their demos) and MIDI in's. */
+  function panelHeldNotes() {
+    const held = new Set();
+    for (const c of flatControls(orderedControls ?? [])) {
+      if (!isKeyboardControl(c)) continue;
+      const session = sessionFor(c) ?? {};
+      for (const note of session.keyboardHeld ?? []) held.add(Number(note));
+      if (keyboardDemoKind(c) !== 'off') for (const entry of session.keyboardDemo ?? []) held.add(Number(entry.note));
+    }
+    ensureNoteInput();
+    for (const entry of inputHeldEntries($midiNoteState.notes, 0)) held.add(Number(entry.note));
+    return held;
+  }
+  /** Where a running envelope's playhead is now, its voice stepped by what is held. */
+  function envelopeRun(control, env, points) {
+    const motion = envelopeMotionOf(env);
+    if (!envelopeRuns(motion, { testSignals })) return null;
+    ensureEnvelopeTicker();
+    void envClock;
+    const id = getControlId(control);
+    const now = performance.now();
+    const tl = envelopeTimeline(points, env, motion);
+    const held = motion.playOn === 'notes' ? panelHeldNotes() : new Set();
+    if (testSignals && motion.demo) {
+      envDemoStart[id] ??= now;
+      for (const note of demoNotes(now - envDemoStart[id], tl)) held.add(note);
+    }
+    const voice = stepVoice(envVoices[id] ?? createVoice(), held, now, tl, { legato: motion.legato });
+    envVoices[id] = voice;
+    return { ...voicePosition(voice, points, tl, now), startAt: voice.startAt, releaseAt: voice.releaseAt };
+  }
+
   function applyEnvelopeValueSource(control, resolved) {
     if (!isEnvelopeControl(control)) return resolved;
     const base = resolved?.control ?? control;
@@ -2191,11 +2254,21 @@
     const phase = phaseRange
       ? (phaseRange.max === phaseRange.min ? 0 : (phaseRange.value - phaseRange.min) / (phaseRange.max - phaseRange.min))
       : undefined;
-    if (!Array.isArray(sessPoints) && phase === undefined) return resolved;
-    const nextEnv = { ...env };
+    const run = envelopeRun(control, env, Array.isArray(sessPoints) ? sessPoints : envelopePoints(base));
+    // A point being dragged, and the one under the pointer, for the edit aids (Grow, Readout, Guides).
+    const dragging = envDrag && envDrag.id === getControlId(control) ? envDrag.index : -1;
+    const hover = Number(sessionFor(control)?.envHover ?? -1);
+    if (!Array.isArray(sessPoints) && phase === undefined && !run && dragging < 0 && hover < 0) return resolved;
+    const nextEnv = { ...env, __dragging: dragging, __hover: hover };
     if (linked) { nextEnv.__stageValues = linkedEnvValues(control); nextEnv.__hold = linkedEnvelopeHold(sessionFor(control)?.envHold ?? env.holdPreview); }
     if (Array.isArray(sessPoints)) nextEnv.points = sessPoints;
-    if (phase !== undefined) {
+    if (run) {
+      // The envelope's own run takes the playhead; its stages are the envelope's (attack, decay,
+      // sustain, release, end), heard by a script's onStage as they come.
+      nextEnv.__run = run;
+      if (run.active) nextEnv.__phase = run.phase;
+      afterDraw(() => raiseComponentStage(control, run.active ? run.stage : 'end'));
+    } else if (phase !== undefined) {
       nextEnv.__phase = Math.max(0, Math.min(1, phase));
       // Where the playhead is, in the envelope's own terms: before the sustain point, past it, or
       // at the end. Polled, because the phase is driven by whatever value source is bound to it and
@@ -8434,6 +8507,13 @@
       moveSplitDrag(control, controlLocalPoint(event));
       return;
     }
+    // Envelope: the point under the pointer, for Grow under hand (drawn only; never sent).
+    if (isEnvelopeControl(control) && !envDrag && envelopeConfig(control).growHand === true) {
+      const geom = envGeomFor(control);
+      const at = controlLocalPoint(event);
+      const hit = envHitNode(envWorkingPoints(control), geom, at.x, at.y, Math.max(8, numberOr(envelopeConfig(control).nodeRadius, 4) + 6));
+      if (hit !== Number(sessionFor(control)?.envHover ?? -1)) updatePanelPreviewSession(getControlId(control), { envHover: hit });
+    }
     // Envelope: drag the grabbed node (constrained + snapped), live into session.
     if (envDrag && envDrag.id === getControlId(control)) {
       const geom = envGeomFor(control);
@@ -8599,6 +8679,8 @@
     sceneInput(control, 'pointer', { x: 0, y: 0, inside: false });
     if (isDisabled(control)) return;
     const controlId = getControlId(control);
+    // An envelope's point under the pointer (Grow under hand) is no longer under it.
+    if (isEnvelopeControl(control) && Number(sessionFor(control)?.envHover ?? -1) >= 0) updatePanelPreviewSession(controlId, { envHover: -1 });
     // Drop any listbox hover-row highlight when the pointer leaves.
     if (isListboxControl(control) && (sessionFor(control)?.listboxHoverIndex ?? -1) !== -1) {
       patchControlSession(controlId, { listboxHoverIndex: -1 });

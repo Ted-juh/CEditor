@@ -16,6 +16,7 @@ import { METER_PRESETS, METER_PRESET_GROUPS } from '../src/CE_Application/utils/
 import { LCD_PRESETS } from '../src/CE_Application/utils/lcdPresets.js';
 import { KEYBOARD_PRESETS } from '../src/CE_Application/utils/keyboardPresets.js';
 import { PIXEL_PRESETS } from '../src/CE_Application/utils/pixelPresets.js';
+import { ENVELOPE_PRESETS } from '../src/CE_Application/utils/envelopePresets.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
 import { setNestedValue } from '../src/CE_Application/stores/controlTreeUtils.js';
@@ -1494,3 +1495,126 @@ export const PIXEL_PANELS = [
   ['pixel-elements', pixelElements],
   ['pixel-phosphor', pixelPhosphor],
 ];
+
+// --- The Envelope (docs/design/component-presets.md, The Envelope) --------------------------------
+// Six panels, one a group, each in a set no other component's panel uses: the set colours the curve
+// (models/controlSetCoverage.js). Every envelope an ADSR (a DAHDSR where its stages are named) over
+// 1.4 seconds; most run on a Demo of their own in Preview, and on the panel's keyboard and MIDI in.
+
+const ENVELOPE_LOOKS = {
+  attention: { set: 'balance', bg: 'FFEEECE4', ink: 'FF2A2622', how: 'FF8E3B27', what: 'FF4A4540' },
+  play: { set: 'spool', bg: 'FF282620', ink: 'FFF4EEE4', how: 'FFDF744A', what: 'FFC9C1B2' },
+  trace: { set: 'gemstone', bg: 'FF1E272C', ink: 'FFF2F6F8', how: 'FFB5D9E1', what: 'FFC9D3D8' },
+  stages: { set: 'crown', bg: 'FF292728', ink: 'FFF2F0EC', how: 'FF91BEAF', what: 'FFC4C0BA' },
+  shape: { set: 'tessera', bg: 'FFE8E3D7', ink: 'FF2A2520', how: 'FF8E3E1C', what: 'FF4A443C' },
+  edit: { set: 'lever-dial', bg: 'FF34332D', ink: 'FFF3EFE4', how: 'FFD5B36D', what: 'FFC8C2B4' },
+};
+const ENVELOPE_TILE_W = 320;
+const ENVELOPE_SIZE = [280, 150];
+const envelopeEntries = (group) => ENVELOPE_PRESETS.filter((entry) => entry.group === group);
+
+/** An ADSR's points: a quick rise, a fall to the sustain level, a long release. */
+const ADSR = (tile) => [
+  { id: `${tile}0`, x: 0, y: 0, curve: 'linear', tension: 0 },
+  { id: `${tile}1`, x: 0.18, y: 1, curve: 'log', tension: 0 },
+  { id: `${tile}2`, x: 0.42, y: 0.62, curve: 'exp', tension: 0 },
+  { id: `${tile}3`, x: 1, y: 0, curve: 'exp', tension: 0 },
+];
+/** A DAHDSR's: a delay, the rise, a hold at the top, the fall, the release. */
+const DAHDSR = (tile) => [
+  { id: `${tile}0`, x: 0, y: 0, curve: 'linear', tension: 0 },
+  { id: `${tile}1`, x: 0.08, y: 0, curve: 'linear', tension: 0 },
+  { id: `${tile}2`, x: 0.22, y: 1, curve: 'log', tension: 0 },
+  { id: `${tile}3`, x: 0.32, y: 1, curve: 'linear', tension: 0 },
+  { id: `${tile}4`, x: 0.5, y: 0.55, curve: 'exp', tension: 0 },
+  { id: `${tile}5`, x: 1, y: 0, curve: 'exp', tension: 0 },
+];
+
+/**
+ * A panel of envelope tiles: a title, a note, and per tile an envelope wearing one preset, set up by
+ * `tile` (its shape, a demo), with its captions; `below` adds what sits under the tiles (a keyboard).
+ */
+function envelopePanel(group, label, note, tile = () => {}, { script = null, below = 0, after = null } = {}) {
+  const look = ENVELOPE_LOOKS[group];
+  const entries = envelopeEntries(group);
+  const [w, h] = ENVELOPE_SIZE;
+  const columns = 3;
+  const tileH = h + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = columns * ENVELOPE_TILE_W + 60;
+  const height = TOP + rows * tileH + below + 10;
+  const f = panelMaker(`envelope-${group}`, `Envelope ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Envelope · ${label}`, 30, 22, 620, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  entries.forEach((entry, i) => {
+    const x = 30 + (i % columns) * ENVELOPE_TILE_W;
+    const y = TOP + Math.floor(i / columns) * tileH;
+    const name = pascal(entry.slug);
+    const env = f.add('Envelope', name, x + (ENVELOPE_TILE_W - w) / 2, y, w, h);
+    env._children.Core.description = `${entry.name}: ${entry.what}.`;
+    Object.assign(env._children.Envelope, { preset: 'adsr', points: ADSR(entry.slug.replace(/-/g, '')), sustainIndex: 2, timeMax: 1400 });
+    tile(env, entry);
+    wear(env, entry, carried, look.set);
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, ENVELOPE_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, ENVELOPE_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 14, y + h + 52, ENVELOPE_TILE_W - 28, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (after) after(f, { width, top: TOP + rows * tileH });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** In Preview, an envelope plays notes of its own (never in a plug-in). */
+const demoOn = (env) => { env._children.Envelope.demo = true; };
+
+const ENVELOPE_PANELS_LIST = [
+  ['envelope-attention', () => envelopePanel('attention', 'Attention', 'the whole envelope. Look here plays from a script; Beat pulse waits for the transport: press Play.', () => {}, {
+    script: { name: 'Look here', source: `// Plays the Look here envelope's own animation every four seconds, as a panel would to draw the
+// eye to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['envelope-play', () => envelopePanel('play', 'Play', 'it runs itself as notes are played. Each plays its own notes in Preview; play the keyboard too: hold a key and press another.', (env, entry) => {
+    if (entry.slug !== 'demo') demoOn(env);
+  }, {
+    below: 120,
+    after: (f, { width, top }) => {
+      const kb = f.add('Keyboard', 'Keys', 30, top + 6, width - 60, 96);
+      kb._children.Core.description = 'Played, it runs every envelope here that runs on notes. It sends its notes as any keyboard does; the envelopes send nothing.';
+    },
+  })],
+  ['envelope-trace', () => envelopePanel('trace', 'Trace', 'how its playhead looks as it runs. Each plays its own notes in Preview.', demoOn)],
+  ['envelope-stages', () => envelopePanel('stages', 'Stages', 'the stage it is in, shown as it comes. Each plays its own notes in Preview.', (env, entry) => {
+    demoOn(env);
+    if (entry.slug === 'stage-names' || entry.slug === 'light-the-stage') Object.assign(env._children.Envelope, { preset: 'dahdsr', points: DAHDSR(entry.slug.replace(/-/g, '')), sustainIndex: 4 });
+  })],
+  ['envelope-shape', () => envelopePanel('shape', 'Shape', 'as its shape changes (a script reshapes two of them), and as the panel opens: stop and start Preview to see that again.', () => {}, {
+    script: { name: 'Reshape', source: `// Reshapes the Morph and Ghost envelopes now and then, as a fader moved or a preset chosen would:
+// their peak, their sustain level and when they reach it. ce.components.envelope.pointX/pointY.
+const shapes = [[0.18, 1, 0.42, 0.62], [0.3, 0.8, 0.55, 0.3], [0.1, 1, 0.3, 0.85], [0.24, 0.9, 0.62, 0.45]];
+let turn = 0;
+function reshape() {
+  const [ax, ay, sx, sy] = shapes[turn % shapes.length];
+  for (const name of ['Morph', 'Ghost']) {
+    ce.components.envelope.pointX(name, 3, sx);
+    ce.components.envelope.pointY(name, 3, sy);
+    ce.components.envelope.pointX(name, 2, ax);
+    ce.components.envelope.pointY(name, 2, ay);
+  }
+  turn += 1;
+  after(1800, reshape);
+}
+after(1500, reshape);
+` },
+  })],
+  ['envelope-edit', () => envelopePanel('edit', 'Edit', 'under the hand: point at a point, and drag it.')],
+];
+
+export const ENVELOPE_PANELS = ENVELOPE_PANELS_LIST;

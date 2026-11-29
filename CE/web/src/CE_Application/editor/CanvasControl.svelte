@@ -3803,7 +3803,7 @@
         offset={previewSession?.scrollOffset ?? null}
       />
     {:else if ownRenderer === 'Envelope'}
-      <EnvelopeRenderer control={renderControl} width={displayW} height={displayH} activeIndex={previewSession?.envActiveIndex ?? -1} />
+      <EnvelopeRenderer control={renderControl} width={displayW} height={displayH} activeIndex={previewSession?.envActiveIndex ?? -1} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Matrix'}
       <MatrixRenderer control={renderControl} width={displayW} height={displayH} activeCell={previewSession?.matrixActiveCell ?? null} />
     {:else if ownRenderer === 'VectorJoystick'}

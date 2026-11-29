@@ -40,6 +40,7 @@ import { METER_PRESET_GROUPS, METER_PRESETS } from '../utils/meterPresets.js';
 import { LCD_PRESET_GROUPS, LCD_PRESETS } from '../utils/lcdPresets.js';
 import { KEYBOARD_PRESET_GROUPS, KEYBOARD_PRESETS } from '../utils/keyboardPresets.js';
 import { PIXEL_PRESET_GROUPS, PIXEL_PRESETS } from '../utils/pixelPresets.js';
+import { ENVELOPE_PRESET_GROUPS, ENVELOPE_PRESETS } from '../utils/envelopePresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -78,6 +79,7 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'LCD', groups: byGroups(LCD_PRESET_GROUPS, LCD_PRESETS) },
   { component: 'Keyboard', groups: byGroups(KEYBOARD_PRESET_GROUPS, KEYBOARD_PRESETS) },
   { component: 'Pixel Display', groups: byGroups(PIXEL_PRESET_GROUPS, PIXEL_PRESETS) },
+  { component: 'Envelope', groups: byGroups(ENVELOPE_PRESET_GROUPS, ENVELOPE_PRESETS) },
 ]);
 
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));

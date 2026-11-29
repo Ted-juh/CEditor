@@ -34,8 +34,9 @@ test('the catalogue: eight groups in order, 42 presets under Pixel Display, each
     assert.equal(entry.preset.category, 'Pixel Display');
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Pixel Display');
-  assert.equal(COMPONENT_PRESETS.at(-1).groups.reduce((n, g) => n + g.entries.length, 0), 42);
+  const pixel = COMPONENT_PRESETS.find((entry) => entry.component === 'Pixel Display');
+  assert.equal(COMPONENT_PRESETS[COMPONENT_PRESETS.indexOf(pixel) - 1].component, 'Keyboard', 'after the Keyboard');
+  assert.equal(pixel.groups.reduce((n, g) => n + g.entries.length, 0), 42);
   const phase = (n) => PIXEL_PRESETS.filter((e) => PIXEL_PHASES[e.group] === n && !(e.group === 'pages' && !['fade', 'slide'].includes(e.slug)));
   assert.equal(phase(1).length, 14, 'phase 1: Attention, Screens, the fade and the slide');
 });

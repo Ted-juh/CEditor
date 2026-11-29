@@ -257,8 +257,13 @@ try {
     check('Every element: the bars ease to each new value and hold their peak', () => {
       // The script jumps the knob every 900 ms: an eased bar passes through many lengths between.
       assert.ok(distinct(elements[2], 'lit') > 15, `smooth: ${distinct(elements[2], 'lit')} lengths`);
-      // A peak is a line of dots that falls after a moment: the frame changes between the jumps.
-    assert.ok(distinct(elements[3], 'sig') > 15, `peak: ${distinct(elements[3], 'sig')} frames`);
+      // A peak is a line of dots that holds, then falls on its own: the frame changes while the bar
+      // stands still, which a bar without one never does. Counted as those changes, not as frames
+      // over a time: CI's runner drew 13 different frames in five seconds where this machine drew 20,
+      // and a count of frames measured the runner.
+      const run = elements[3];
+      const falls = run.filter((s, i) => i && s.sig !== run[i - 1].sig && s.lit === run[i - 1].lit).length;
+      assert.ok(falls >= 2, `peak: ${falls} changes with the bar still, of ${distinct(run, 'sig')} frames`);
     });
     check('Every element: on a page shown, the elements slide in and bounce in, one after another', () => {
       for (const run of [elements[4], elements[5]]) {

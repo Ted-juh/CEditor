@@ -769,6 +769,25 @@ phrase or chords on the keys in Preview, so a keyboard moves with nothing plugge
 nothing and never plays in an exported plug-in. A click on the keyboard's edge, off the keys, plays
 nothing.
 
+### The envelope
+
+An **Envelope** draws a shape of points you drag, and its playhead moved only as another control's
+value moved it. Under **Motion** it can run itself. **Play: On notes** runs it as notes are played on
+the panel's keyboards and arrive on MIDI in: through its attack and decay at its own times (its width
+stands for a second unless a script's `timeMax()` says otherwise), waiting at the sustain point while
+a note is held, or going round a stretch of the curve with **Hold: Loop**, and through its release as
+the note ends; with **Legato**, a note played while another is held carries on rather than starting
+again. **Demo** plays notes of its own, in Preview only. It shows the notes and sends nothing: an
+envelope running is a drawing, and off unless you turn it on. Then how its playhead looks as it runs
+(**Trace**: a dot, a comet's tail or a glow; **Level Lines** to both axes with its level; **Sweep
+Fill**); the stage it is in (**Light Stage**, **Point Pulse** as a point is passed, **Sustain
+Breath** while held, **Stage Names** thrown as they begin, which a script's `onStage` hears too); a
+new shape eased into over **Morph** milliseconds, or the old one left faintly (**Ghost**); the curve
+drawn on (**Draw On**) and its points popping in (**Points In**) as the panel opens; and under the
+hand, a point that grows (**Grow**), its time and level beside it (**Readout**) and **Guides** to the
+axes as it is dragged. All of it plays in Preview and the exported plug-in, never on the canvas
+while you edit; under reduced motion only the playhead moves.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1452,6 +1471,12 @@ Rain, Starfield, Spinner, Plasma, Colour plasma); then its Screen effects, above
 **Backlight**, all settings. Besides the LCD's three refusals, a change effect is refused on a
 display with no words, Smooth bars and Peak hold on one with no bars, Marquee on one with no text
 element given a width, and the test signal on one whose every element has a source.
+**Envelope** has **Attention**, the whole envelope; **Play** (Run on notes, Demo, Loop while held,
+Legato), **Trace** (Comet, Glow dot, Level lines, Sweep fill), **Stages** (Light the stage, Point
+pulse, Sustain breath, Stage names), **Shape** (Morph, Ghost, Draw on, Points in) and **Edit** (Grow
+under hand, Drag readout, Guides), all settings. A trace is refused on an envelope that draws no
+playhead, a stage on one that does not run, Sustain breath and Loop while held on one with no sustain
+point, and the edit aids on one whose points cannot be dragged.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1667,7 +1692,9 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   playing their demo in Preview. **Pixel Display** is the eighth, each panel in a set of its own
   that dresses its screens (an OLED, a red LED matrix, a VFD, a reflective LCD, green phosphor):
   **Pixel Display Attention**, **Screens**, **Power & Backlight**, **Change** (each screen reading the
-  knob under it), **Pages**, **Every element** and **Phosphor**.
+  knob under it), **Pages**, **Every element** and **Phosphor**. **Envelope** is the ninth, each panel
+  in a set of its own: **Envelope Attention**, **Play** (a keyboard under it to play), **Trace**,
+  **Stages** (two of them a DAHDSR, for its stage names), **Shape** and **Edit**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1689,7 +1716,11 @@ Most of them play by themselves. A few wait for you:
   and the power-on sweep and the scale reveal play as Preview starts. **Pixel Display Change**,
   **Pages**, **Every element** and **Phosphor** run small scripts (turning knobs and pages), so trust
   them; **Pixel Display Power & Backlight** powers on as Preview starts, and its SAVE is yours to
-  press.
+  press. The **Envelope Play**, **Trace** and **Stages** envelopes play their own notes in Preview,
+  and **Run on notes**, **Loop while held** and **Legato** follow the keyboard under them too (hold
+  a key and press another). **Envelope Shape** runs a small script that reshapes two of them, so
+  trust it; its other two draw themselves as Preview starts, so stop and start Preview to see that
+  again. **Envelope Edit** waits for your hand: point at a point and drag it.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

@@ -2063,6 +2063,26 @@ export const SECTION_DEFAULTS = {
     gridColour: '18FFFFFF',
     sustainColour: 'FFF2C94C',
     playheadColour: 'FFFFFFFF',
+    // Motion (utils/envelopeMotion.js; the Components showcase's Envelope). Drawn only, never sent;
+    // off, every one, so an envelope draws as it always did.
+    playOn: 'off',                // off | notes: the playhead runs itself on the panel's notes and MIDI in
+    demo: false,                  // in Preview only: notes of its own, so it runs with nothing plugged in
+    holdMode: 'sustain',          // sustain | loop: what a held note does at the sustain point
+    legato: false,                // a note while another is held carries on rather than starting again
+    trace: 'dot',                 // dot | comet | glow: how the playhead looks
+    levelLines: false,            // guides from the playhead to both axes, its level beside them
+    sweepFill: false,             // the fill lit up to the playhead
+    lightStage: false,            // the segment playing lit
+    pointPulse: false,            // a point pulses as the playhead passes it
+    sustainBreath: false,         // the sustain line breathes while a note is held there
+    stageNames: false,            // a stage's name thrown from its point as it begins
+    morphMs: 0,                   // a new shape eased into over this long (0 = at once)
+    ghost: false,                 // the old shape left fading when the shape changes
+    drawOn: false,                // the curve drawn on as the panel opens
+    pointsIn: false,              // the points popping in one after another as the panel opens
+    growHand: false,              // the point under the hand, and the one dragged, grow
+    dragReadout: false,           // the dragged point's time and level beside it
+    dragGuides: false,            // guides from the dragged point to both axes
   },
 
   /** Parts — named internal sub-elements for advanced controls. */

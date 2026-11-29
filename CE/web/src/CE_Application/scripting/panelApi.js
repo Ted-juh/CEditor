@@ -755,7 +755,7 @@ export const COMPONENT_EVENTS = [
   { id: 'scene', fn: 'onScene', payload: 'scene', runtime: RUNTIME_WEBVIEW,
     summary: 'The Setlist moved to a scene, however it was chosen. `scene.target` is its name, `scene.index` the scene, counted from 1, and `scene.name` its name.' },
   { id: 'stage', fn: 'onStage', payload: 'stage', runtime: RUNTIME_WEBVIEW,
-    summary: 'A Recorder or an Envelope moved to a new stage. `stage.target` is its name, `stage.stage` the new stage and `stage.previous` the old one: the Recorder\'s "idle", "armed", "recording" and "overdub", the Envelope\'s "sustain", "release" and "end". Not onStateChanged, which is hover and press.' },
+    summary: 'A Recorder or an Envelope moved to a new stage. `stage.target` is its name, `stage.stage` the new stage and `stage.previous` the old one: the Recorder\'s "idle", "armed", "recording" and "overdub"; an Envelope\'s, as it runs itself on notes or its Demo, "delay", "attack", "hold", "decay", "sustain", "release" and "end", and, as another control moves its playhead, "start", "attack", "release" and "end". Not onStateChanged, which is hover and press.' },
   { id: 'settled', fn: 'onSettled', payload: 'settled', runtime: RUNTIME_WEBVIEW,
     summary: 'A Ribbon, Crossfader or Vector Joystick finished going back to its rest. `settled.target` is its name and `settled.value` where it came to rest.' },
   { id: 'bounce', fn: 'onBounce', payload: 'bounce', runtime: RUNTIME_WEBVIEW,
