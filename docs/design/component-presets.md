@@ -2658,3 +2658,49 @@ nothing, so nothing is sent.
   `browser-checks/routerShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a node
   taken by a real pointer; and `webkitgtk/routerMotion.js` in WebKitGTK (12 checks and the frame rates, a
   node taken by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Phrase (2026-11-30)
+
+The twenty-eighth component, after the Router, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/PhraseRenderer.svelte`, `utils/phraseLayout.js`). A step grid whose rows
+  are scale degrees (or semitones, chromatic), the playing column lit, ties joined, maybe-notes hollow,
+  ratchets ticked; a header with the key, the steps and the rate; a gutter of degree labels.
+- **What moves already.** The playing column, on its own clock (or the Transport's); cells under a hand
+  that paints them.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole grid |
+| Play | 2 | Column glow, Note flash, Trail, Note thrown |
+| Shape | 2 | Contour, Row light, Bar flash, Velocity |
+| Demo | 2 | Compose (a hand painting a melody, then played), Transpose (the pattern up and down the scale) |
+
+**Panels**, four, four tiles to a row: Attention (Eurorack), Play (Backlit), Shape (Machined), Demo
+(Porcelain). Every phrase but the Demo's runs its own clock, each at its own pace, playing its pattern on
+its channel; the Demo's stand stopped, drawing patterns of their own and walking heads of their own, so
+they play nothing.
+
+### As built (2026-11-30)
+
+- **The Demo draws a pattern, never plays one.** Compose paints one of two melodies a note every 240 ms
+  with a hand drawn on the cell, lets it play 4.2 s, then the other; each folded onto a smaller grid.
+  Transpose moves the phrase's own pattern a degree every 1.6 s, up three and down two, notes off the
+  grid left out. On a stopped phrase the Demo walks a head of its own at the phrase's rate; on a running
+  one it draws over the phrase's own head.
+- **A hand painting the grid takes the Demo over**: Preview marks the phrase held from the press to the
+  release (`phraseHeld`), and two seconds after it lets go the Demo draws again. The first Chromium run
+  pressed between two cells, where a phrase takes no press at all; the check presses a cell's centre.
+- **Refused, with the reason:** what plays as the head steps on a stopped phrase, unless its Demo walks a
+  head; Row light where the gutter is hidden; Bar flash on a phrase one bar long; Contour on a pattern of
+  fewer than two notes, unless Compose paints its own.
+- **Its shadows are cast.** In WebKitGTK the panels draw 59 to 62 frames a second.
+- **Checked by** `test/phraseMotion.test.js` and `test/phrasePresets.test.js`;
+  `browser-checks/phraseShowcase.mjs` in Chromium (in runAll), nothing played through the Demos, a cell
+  painted by a real pointer; and `webkitgtk/phraseMotion.js` in WebKitGTK (11 checks and the frame rates,
+  a cell painted by xdotool, run by hand through `meterButtonParts.py`). The Phrase has no script-verb
+  family, so the coverage test has nothing of it to excuse.

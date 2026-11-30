@@ -1,0 +1,568 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "2597cacb-c0b5-4e1a-9f3d-2597cacb2597",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Phrase Play",
+  "scriptId": "component_phrase-play",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1204,
+  "height": 376,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF0E1014",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "ColumnGlow.transpose",
+      "label": "ColumnGlow Transpose",
+      "controlName": "ColumnGlow",
+      "path": "ColumnGlow.transpose",
+      "min": -24,
+      "max": 24,
+      "defaultValue": 0,
+      "unit": "st",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "transpose",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ColumnGlow.swing",
+      "label": "ColumnGlow Swing",
+      "controlName": "ColumnGlow",
+      "path": "ColumnGlow.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ColumnGlow.gate",
+      "label": "ColumnGlow Gate",
+      "controlName": "ColumnGlow",
+      "path": "ColumnGlow.gate",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "gate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ColumnGlow.rate",
+      "label": "ColumnGlow Rate",
+      "controlName": "ColumnGlow",
+      "path": "ColumnGlow.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 5,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NoteFlash.transpose",
+      "label": "NoteFlash Transpose",
+      "controlName": "NoteFlash",
+      "path": "NoteFlash.transpose",
+      "min": -24,
+      "max": 24,
+      "defaultValue": 0,
+      "unit": "st",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "transpose",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NoteFlash.swing",
+      "label": "NoteFlash Swing",
+      "controlName": "NoteFlash",
+      "path": "NoteFlash.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NoteFlash.gate",
+      "label": "NoteFlash Gate",
+      "controlName": "NoteFlash",
+      "path": "NoteFlash.gate",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "gate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NoteFlash.rate",
+      "label": "NoteFlash Rate",
+      "controlName": "NoteFlash",
+      "path": "NoteFlash.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 6.2,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Trail.transpose",
+      "label": "Trail Transpose",
+      "controlName": "Trail",
+      "path": "Trail.transpose",
+      "min": -24,
+      "max": 24,
+      "defaultValue": 0,
+      "unit": "st",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "transpose",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Trail.swing",
+      "label": "Trail Swing",
+      "controlName": "Trail",
+      "path": "Trail.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Trail.gate",
+      "label": "Trail Gate",
+      "controlName": "Trail",
+      "path": "Trail.gate",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "gate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Trail.rate",
+      "label": "Trail Rate",
+      "controlName": "Trail",
+      "path": "Trail.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 7.4,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NoteThrown.transpose",
+      "label": "NoteThrown Transpose",
+      "controlName": "NoteThrown",
+      "path": "NoteThrown.transpose",
+      "min": -24,
+      "max": 24,
+      "defaultValue": 0,
+      "unit": "st",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "transpose",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NoteThrown.swing",
+      "label": "NoteThrown Swing",
+      "controlName": "NoteThrown",
+      "path": "NoteThrown.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NoteThrown.gate",
+      "label": "NoteThrown Gate",
+      "controlName": "NoteThrown",
+      "path": "NoteThrown.gate",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "gate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NoteThrown.rate",
+      "label": "NoteThrown Rate",
+      "controlName": "NoteThrown",
+      "path": "NoteThrown.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 8.6,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Phrase",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "backlit"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1700704843000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Phrase · Play","_children":{"Fill":{"colour":"FFEAF0F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1700704843001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1144,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the head as it plays. Each phrase runs its own clock in Preview, each at its own pace.","_children":{"Fill":{"colour":"FFA2ACB6"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ColumnGlow","id":"ctrl_1700704843002","description":"Column glow: the playing column lit and outlined.","controlType":"Phrase"},
+        "Transform": {"x":43,"y":112,"width":260,"height":150},
+        "Phrase": {"rate":5,"columnGlow":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ColumnGlowCaption","id":"ctrl_1700704843003","controlType":"Label"},
+        "Transform": {"x":40,"y":274,"width":266,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Column glow","_children":{"Fill":{"colour":"FFEAF0F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ColumnGlowHow","id":"ctrl_1700704843004","controlType":"Label"},
+        "Transform": {"x":40,"y":296,"width":266,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT PLAYS","_children":{"Fill":{"colour":"FF7FD8FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ColumnGlowWhat","id":"ctrl_1700704843005","controlType":"Label"},
+        "Transform": {"x":42,"y":314,"width":262,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the playing column lit and outlined","_children":{"Fill":{"colour":"FFA2ACB6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NoteFlash","id":"ctrl_1700704843006","description":"Note flash: each note flashing as it plays.","controlType":"Phrase"},
+        "Transform": {"x":329,"y":112,"width":260,"height":150},
+        "Phrase": {"rate":6.2,"noteFlash":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NoteFlashCaption","id":"ctrl_1700704843007","controlType":"Label"},
+        "Transform": {"x":326,"y":274,"width":266,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Note flash","_children":{"Fill":{"colour":"FFEAF0F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NoteFlashHow","id":"ctrl_1700704843008","controlType":"Label"},
+        "Transform": {"x":326,"y":296,"width":266,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NOTE PLAYS","_children":{"Fill":{"colour":"FF7FD8FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NoteFlashWhat","id":"ctrl_1700704843009","controlType":"Label"},
+        "Transform": {"x":328,"y":314,"width":262,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each note flashing as it plays","_children":{"Fill":{"colour":"FFA2ACB6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Trail","id":"ctrl_1700704843010","description":"Trail: the columns just played lit behind the head.","controlType":"Phrase"},
+        "Transform": {"x":615,"y":112,"width":260,"height":150},
+        "Phrase": {"rate":7.4,"headTrail":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TrailCaption","id":"ctrl_1700704843011","controlType":"Label"},
+        "Transform": {"x":612,"y":274,"width":266,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Trail","_children":{"Fill":{"colour":"FFEAF0F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TrailHow","id":"ctrl_1700704843012","controlType":"Label"},
+        "Transform": {"x":612,"y":296,"width":266,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT PLAYS","_children":{"Fill":{"colour":"FF7FD8FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TrailWhat","id":"ctrl_1700704843013","controlType":"Label"},
+        "Transform": {"x":614,"y":314,"width":262,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the columns just played lit behind the head","_children":{"Fill":{"colour":"FFA2ACB6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NoteThrown","id":"ctrl_1700704843014","description":"Note thrown: each note's name thrown up as it plays.","controlType":"Phrase"},
+        "Transform": {"x":901,"y":112,"width":260,"height":150},
+        "Phrase": {"rate":8.6,"noteThrown":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NoteThrownCaption","id":"ctrl_1700704843015","controlType":"Label"},
+        "Transform": {"x":898,"y":274,"width":266,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Note thrown","_children":{"Fill":{"colour":"FFEAF0F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NoteThrownHow","id":"ctrl_1700704843016","controlType":"Label"},
+        "Transform": {"x":898,"y":296,"width":266,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NOTE PLAYS","_children":{"Fill":{"colour":"FF7FD8FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NoteThrownWhat","id":"ctrl_1700704843017","controlType":"Label"},
+        "Transform": {"x":900,"y":314,"width":262,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each note's name thrown up as it plays","_children":{"Fill":{"colour":"FFA2ACB6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

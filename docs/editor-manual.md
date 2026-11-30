@@ -1087,6 +1087,21 @@ Preview and the exported plug-in, never on the canvas while you edit, and the De
 under reduced motion nothing moves but the input, and the value and the lanes' glow still show what it
 sends.
 
+### Phrase motion
+
+Under **Motion** a **Phrase** sequencer can show its head at work: the playing column lit and outlined
+(**Column glow**), each note flashing as it plays (**Note flash**), the columns just played lit behind the
+head (**Trail**), and each note's name thrown up from its cell as it plays (**Note thrown**). It can show
+the pattern as a melody: a line through the highest note of each step, in time (**Contour**), the gutter's
+label lit for each row sounding (**Row light**), the bar line flashing as the head crosses it (**Bar
+flash**), and each note's velocity as a bar in its cell (**Velocity**). **Demo** draws a pattern by itself
+in Preview: a melody painted cell by cell by a hand drawn as one, then played (**Compose**), or the
+pattern moved up and down the scale a degree at a time (**Transpose**); on a stopped phrase it walks a head
+of its own. The Demo's notes are drawn only and nothing is played; paint a cell and it waits for you, two
+seconds after you let go it draws again. All of it plays in Preview and the exported plug-in, never on
+the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves but the
+head, and the contour and the velocities still show the pattern.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1864,6 +1879,11 @@ with fewer than two anchors.
 Light, Node flash), **Lanes** (Wires, Peak hold, Glow) and **Demo** (Sweep, Breath), all settings. Light
 is refused on a router with no curve, Node flash on a curve with no node between its ends, and what draws
 on the lanes where no destination is enabled.
+**Phrase** has **Attention**, the whole grid; **Play** (Column glow, Note flash, Trail, Note thrown),
+**Shape** (Contour, Row light, Bar flash, Velocity) and **Demo** (Compose, Transpose), all settings. What
+plays as the head steps is refused on a stopped phrase (unless its Demo walks a head of its own), Row
+light where the gutter is hidden, Bar flash on a phrase one bar long, and Contour on a pattern of fewer
+than two notes.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2102,7 +2122,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   twenty-fourth: **Kinetic Attention**, **Ball**, **Walls**, **Output** and **Demo**. **Constellation** is
   the twenty-fifth: **Constellation Attention**, **Probe**, **Stars**, **Output** and **Demo**. **Timbre**
   is the twenty-sixth: **Timbre Attention**, **Puck**, **Anchors**, **Output** and **Demo**. **Router** is
-  the twenty-seventh: **Router Attention**, **Input**, **Curve**, **Lanes** and **Demo**.
+  the twenty-seventh: **Router Attention**, **Input**, **Curve**, **Lanes** and **Demo**. **Phrase** is
+  the twenty-eighth: **Phrase Attention**, **Play**, **Shape** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2177,6 +2198,9 @@ Most of them play by themselves. A few wait for you:
   controller does, so on the **Input**, **Curve** and **Lanes** panels each input is swept by a Demo, each
   from a value of its own, bound to nothing, so nothing is sent; **Router Demo**'s show both Demos, and
   dragging a curve node makes them wait for you. **Router Attention**'s Look here runs a small script.
+  The **Phrase** panels run their own clocks in Preview, each at its own pace, and play their patterns on
+  their channel; **Phrase Demo**'s stand stopped, drawing patterns of their own and playing nothing, and
+  painting a cell makes them wait for you. **Phrase Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

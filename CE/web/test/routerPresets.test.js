@@ -23,7 +23,7 @@ const router = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 16 presets under Router, each surviving its own file, last after the Timbre', () => {
+test('the catalogue: five groups in order, 16 presets under Router, each surviving its own file, after the Timbre', () => {
   assert.deepEqual(ROUTER_PRESET_GROUPS.map((g) => g.id), ['attention', 'input', 'curve', 'lanes', 'demo']);
   assert.equal(ROUTER_PRESETS.length, 16);
   for (const entry of ROUTER_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: five groups in order, 16 presets under Router, each survivi
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Router');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Timbre', 'after the Timbre');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Router');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Timbre', 'after the Timbre');
 });
 
 test('all but Attention are one setting of the Router section, none of it the curve, the source or the lanes', () => {

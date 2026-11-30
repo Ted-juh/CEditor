@@ -182,6 +182,7 @@
   import { constellationMotionOf, constellationMoves } from '../utils/constellationMotion.js';
   import { timbreMotionOf, timbreMoves } from '../utils/timbreMotion.js';
   import { routerMotionOf, routerMoves } from '../utils/routerMotion.js';
+  import { phraseMotionOf, phraseMoves } from '../utils/phraseMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -5949,6 +5950,13 @@
     const next = { ...cfg, __step: phraseShownStep(control, cfg) };
     const sess = sessionFor(control);
     if (sess?.phrasePattern) next.pattern = sess.phrasePattern;
+    // A phrase with motion (utils/phraseMotion.js; the Components showcase's Phrase) is told whether its
+    // Demo may draw here (`testSignals`: never in an exported plug-in), and whether a hand is painting
+    // its grid, which takes the Demo over. Drawn only: the notes it plays are its own pattern's.
+    if (phraseMoves(phraseMotionOf(cfg))) {
+      next.__testSignals = testSignals;
+      if (sess?.phraseHeld === true) next.__held = true;
+    }
     return { ...resolved, control: { ...base, _children: { ...base._children, Phrase: next } } };
   }
   // Click a cell to toggle a note; drag across to paint a run of them.
@@ -5959,6 +5967,7 @@
     const pattern = phrasePattern(control);
     const turningOn = !pattern[`${hit.step}:${hit.row}`];
     phrasePaint = { id: getControlId(control), on: turningOn, seen: new Set() };
+    patchControlSession(getControlId(control), { phraseHeld: true });
     paintPhraseCell(control, hit);
     return true;
   }
@@ -9368,6 +9377,7 @@
     const inside = !cancelled && isPointInsideActiveHitbox(event.clientX, event.clientY);
     const activeBehavior = getBehavior(activeControl);
 
+    if (phrasePaint) patchControlSession(phrasePaint.id, { phraseHeld: undefined });
     phrasePaint = null;
     seqPaint = null;
     // Commit a split-point drag; release an auditioned key.

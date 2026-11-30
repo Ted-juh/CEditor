@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Phrase's play, shape and demo (utils/phraseMotion.js).
+const PHRASE_FIELD_WORDS = Object.freeze({
+  'Phrase.demo': ['off', 'compose', 'transpose'],
+});
+const PHRASE_FIELD_SWITCHES = Object.freeze([
+  'Phrase.columnGlow', 'Phrase.noteFlash', 'Phrase.headTrail', 'Phrase.noteThrown', 'Phrase.contour', 'Phrase.rowLight',
+  'Phrase.barFlash', 'Phrase.velocityBars',
+]);
 // The Router's input, curve, lanes and demo (utils/routerMotion.js).
 const ROUTER_FIELD_WORDS = Object.freeze({
   'Router.demo': ['off', 'sweep', 'breath'],
@@ -421,6 +429,9 @@ export function cleanPreset(raw) {
     // A Router's input, curve, lanes and demo.
     else if (ROUTER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (ROUTER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Phrase's play, shape and demo.
+    else if (PHRASE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (PHRASE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

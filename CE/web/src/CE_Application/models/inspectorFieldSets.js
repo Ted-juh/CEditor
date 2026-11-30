@@ -25,6 +25,24 @@ import { KINETIC_DEMOS, KINETIC_DEMO_LABELS } from '../utils/kineticMotion.js';
 import { CONSTELLATION_DEMOS, CONSTELLATION_DEMO_LABELS } from '../utils/constellationMotion.js';
 import { TIMBRE_DEMOS, TIMBRE_DEMO_LABELS } from '../utils/timbreMotion.js';
 import { ROUTER_DEMOS, ROUTER_DEMO_LABELS } from '../utils/routerMotion.js';
+import { PHRASE_DEMOS, PHRASE_DEMO_LABELS } from '../utils/phraseMotion.js';
+
+// The Phrase's motion (utils/phraseMotion.js), drawn in Preview and the player, never sent.
+export const PHRASE_MOTION_FIELDS = [
+  { key: 'columnGlow', kind: 'toggle', label: 'Column glow', span: 1, defaultOn: false, hint: 'The playing column lit and outlined.' },
+  { key: 'noteFlash', kind: 'toggle', label: 'Note flash', span: 1, defaultOn: false, hint: 'Each note flashing as it plays.' },
+  { key: 'headTrail', kind: 'toggle', label: 'Trail', span: 1, defaultOn: false, hint: 'The columns just played lit behind the head, fading.' },
+  { key: 'noteThrown', kind: 'toggle', label: 'Note thrown', span: 1, defaultOn: false, hint: 'Each note\'s name thrown up from its cell as it plays.' },
+  { key: 'contour', kind: 'toggle', label: 'Contour', span: 1, defaultOn: false, hint: 'A line through the melody: the highest note of each step, in time.' },
+  { key: 'rowLight', kind: 'toggle', label: 'Row light', span: 1, defaultOn: false, hint: 'The gutter\'s label lit for each row sounding.' },
+  { key: 'barFlash', kind: 'toggle', label: 'Bar flash', span: 1, defaultOn: false, hint: 'The bar line flashing as the head crosses it.' },
+  { key: 'velocityBars', kind: 'toggle', label: 'Velocity', span: 1, defaultOn: false, hint: 'Each note\'s velocity drawn as a bar in its cell.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: PHRASE_DEMOS,
+    hint: 'In Preview only: a pattern drawn by itself, never played, until a hand paints the grid; back a while after. Never in an exported plug-in.',
+    options: PHRASE_DEMOS.map((demo) => [demo, PHRASE_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Router's motion (utils/routerMotion.js), drawn in Preview and the player, never sent.
 export const ROUTER_MOTION_FIELDS = [
@@ -677,6 +695,7 @@ export const FIELD_SETS = {
   Constellation: CONSTELLATION_MOTION_FIELDS,
   Timbre: TIMBRE_MOTION_FIELDS,
   Router: ROUTER_MOTION_FIELDS,
+  Phrase: PHRASE_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

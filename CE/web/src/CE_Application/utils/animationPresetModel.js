@@ -236,6 +236,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Constellation.')) sections.add('Constellation');
     if (path.startsWith('Timbre.')) sections.add('Timbre');
     if (path.startsWith('Router.')) sections.add('Router');
+    if (path.startsWith('Phrase.')) sections.add('Phrase');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -667,6 +668,30 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Phrase preset would play on nothing on this phrase as it is set up, or '' (the Components
+ * showcase's Phrase: utils/phraseMotion.js). What plays as the head steps wants the phrase running, or a
+ * Demo, which walks a head of its own; the contour wants two notes to join (or a Compose demo painting
+ * its own); the bar flash wants more than one bar; the rows' light wants the gutter shown.
+ */
+export function phraseRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Phrase') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Phrase ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Phrase.')) cfg[path.slice('Phrase.'.length)] = value;
+  const sets = (key) => fields[`Phrase.${key}`] === true;
+  const demo = ['compose', 'transpose'].includes(cfg.demo);
+  if (['columnGlow', 'noteFlash', 'headTrail', 'noteThrown', 'rowLight', 'barFlash'].some(sets) && cfg.running === false && !demo) {
+    return 'It plays as the head steps, and this phrase is stopped: set it Running, or give it a Demo.';
+  }
+  if (sets('rowLight') && cfg.showGutter === false) return 'It lights the gutter\'s labels, and this phrase hides them: show the Gutter.';
+  if (sets('barFlash') && Math.max(1, Math.round(Number(cfg.accentEvery ?? 4))) >= Math.round(Number(cfg.steps ?? 16))) {
+    return 'It flashes at each bar, and this phrase is one bar long: set Accent every below its steps.';
+  }
+  if (sets('contour') && Object.keys(cfg.pattern ?? {}).length < 2 && cfg.demo !== 'compose') return 'It joins the notes, and this pattern has fewer than two: add a note.';
+  return '';
+}
+
+/**
  * Why a Router preset would play on nothing on this router as it is set up, or '' (the Components
  * showcase's Router: utils/routerMotion.js). The curve's light wants a curve; a node's flash wants a node
  * between the curve's ends; what draws on the lanes wants a destination it sends to. Nothing is refused
@@ -916,7 +941,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

@@ -36,6 +36,7 @@ import { KINETIC_PRESETS } from '../src/CE_Application/utils/kineticPresets.js';
 import { CONSTELLATION_PRESETS } from '../src/CE_Application/utils/constellationPresets.js';
 import { TIMBRE_PRESETS } from '../src/CE_Application/utils/timbrePresets.js';
 import { ROUTER_PRESETS } from '../src/CE_Application/utils/routerPresets.js';
+import { PHRASE_PRESETS } from '../src/CE_Application/utils/phrasePresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3030,4 +3031,30 @@ export const ROUTER_PANELS = [
   ['router-curve', () => routerPanel('curve', 'Curve', 'the input shaped by the curve. Each input is swept by a Demo in Preview.', (r, e, i) => expresses(r, 'sweep', i))],
   ['router-lanes', () => routerPanel('lanes', 'Lanes', 'what each destination is sent. Each input is swept by a Demo in Preview.', (r, e, i) => expresses(r, 'sweep', i))],
   ['router-demo', () => routerPanel('demo', 'Demo', 'the input moved by itself in Preview, never sent, never in a plug-in. Drag a curve node to take over.', (r, entry, i) => expresses(r, entry.slug, i))],
+];
+
+// --- The Phrase (docs/design/component-presets.md, The Phrase) -------------------------------------------
+// Four panels, four tiles to a row: every phrase but the Demo's runs its own clock in Preview, each at a
+// pace of its own, playing its pattern on its channel; the Demo's stand stopped, walking heads of their
+// own over patterns drawn, so nothing is played.
+const PHRASE_LOOKS = {
+  attention: { set: 'eurorack', bg: 'FFC8CBCE', ink: 'FF1B1D20', how: 'FF0B4027', what: 'FF1C1F23' },
+  play: { set: 'backlit', bg: 'FF0E1014', ink: 'FFEAF0F6', how: 'FF7FD8FF', what: 'FFA2ACB6' },
+  shape: { set: 'machined', bg: 'FF2A2D31', ink: 'FFF2F2F0', how: 'FFE8C27A', what: 'FFC2C4C6' },
+  demo: { set: 'porcelain', bg: 'FFD8D9D4', ink: 'FF202529', how: 'FF0E5A73', what: 'FF3A4045' },
+};
+const phrasePanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'phrase', title: 'Phrase', type: 'Phrase', presets: PHRASE_PRESETS, looks: PHRASE_LOOKS,
+  group, label, note, size: [260, 150], tileW: 286, columns: 4, above: 16, tile, script,
+});
+/** Running at a pace of its own; the Demo's stopped, its Demo walking a head of its own. */
+const phrasePlays = (phrase, demo = 'off', i = 0) => Object.assign(phrase._children.Phrase, {
+  running: demo === 'off', rate: 5 + 1.2 * (i % 5), demo,
+});
+
+export const PHRASE_PANELS = [
+  ['phrase-attention', () => phrasePanel('attention', 'Attention', 'the whole grid. Look here plays from a script; Beat pulse waits for the transport: press Play.', (p, e, i) => phrasePlays(p, 'off', i), lookHereScript('grid'))],
+  ['phrase-play', () => phrasePanel('play', 'Play', 'the head as it plays. Each phrase runs its own clock in Preview, each at its own pace.', (p, e, i) => phrasePlays(p, 'off', i))],
+  ['phrase-shape', () => phrasePanel('shape', 'Shape', 'the pattern read as a melody. Each phrase runs its own clock in Preview.', (p, e, i) => phrasePlays(p, 'off', i))],
+  ['phrase-demo', () => phrasePanel('demo', 'Demo', 'a pattern drawn by itself in Preview, never played, never in a plug-in. Paint a cell to take over.', (p, entry, i) => phrasePlays(p, entry.slug, i))],
 ];

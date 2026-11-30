@@ -1731,6 +1731,20 @@ export const SECTION_DEFAULTS = {
     noteColour: 'FF39D98A',
     playColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/phraseMotion.js; the Components showcase's Phrase). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Play: the column lit, notes flashing, a trail, names thrown.
+    columnGlow: false,
+    noteFlash: false,
+    headTrail: false,
+    noteThrown: false,
+    // Shape: the contour, the sounding rows' labels lit, bar lines flashing, velocities in the cells.
+    contour: false,
+    rowLight: false,
+    barFlash: false,
+    velocityBars: false,
+    // A pattern drawn by itself in Preview: off | compose | transpose. Drawn only, never played, never in
+    // an exported plug-in; a hand painting the grid takes it over.
+    demo: 'off',
   },
 
   Setlist: {
