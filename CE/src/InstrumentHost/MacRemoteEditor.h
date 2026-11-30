@@ -89,6 +89,33 @@ public:
         [bitmap release]; bitmap = nil;
         [view release]; view = nil;
     }
+    // Message-thread only: use the complete vendor bitmap, never the host's
+    // clipped sidebar or other windows on the desktop. Keep IPC images small.
+    juce::MemoryBlock thumbnail()
+    {
+        @autoreleasepool {
+            if (bitmap == nil || bitmap.CGImage == nil) return {};
+            const double scale = juce::jmin (1.0, 256.0 / juce::jmax (bitmap.pixelsWide, bitmap.pixelsHigh));
+            const int width = juce::jmax (1, (int) (bitmap.pixelsWide * scale));
+            const int height = juce::jmax (1, (int) (bitmap.pixelsHigh * scale));
+            auto* small = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
+                pixelsWide:width pixelsHigh:height bitsPerSample:8 samplesPerPixel:4
+                hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+            if (small == nil) return {};
+            [NSGraphicsContext saveGraphicsState];
+            [NSGraphicsContext setCurrentContext:[NSGraphicsContext graphicsContextWithBitmapImageRep:small]];
+            auto* source = [[NSImage alloc] initWithCGImage:bitmap.CGImage size:NSZeroSize];
+            [source drawInRect:NSMakeRect (0, 0, width, height) fromRect:NSZeroRect
+                    operation:NSCompositingOperationCopy fraction:1.0];
+            [source release];
+            [NSGraphicsContext restoreGraphicsState];
+            auto* data = [small representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+            juce::MemoryBlock result (data.bytes, data.length);
+            [small release];
+            return result;
+        }
+    }
+
     void input (const juce::var& message)
     {
         if (view == nil || view.window == nil) return;

@@ -214,6 +214,19 @@ public:
        #endif
     }
 
+    juce::Image foreignWindowSnapshot() override
+    {
+       #if JUCE_MAC
+        if (child == 0) return {};
+        juce::MemoryBlock png;
+        juce::String error;
+        if (owner.request (MessageType::editorSnapshot, {}, MessageType::editorSnapshot,
+                           png, 1500, error, false) && png.getSize() > 0)
+            return juce::ImageFileFormat::loadFrom (png.getData(), png.getSize());
+       #endif
+        return {};
+    }
+
     void paint (juce::Graphics& graphics) override
     {
         graphics.fillAll (juce::Colour (0xff171a1d));

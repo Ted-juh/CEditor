@@ -56,6 +56,8 @@ struct ForeignWindowSource
 {
     virtual ~ForeignWindowSource() = default;
     virtual juce::int64 foreignWindowHandle() const = 0;
+    // Platforms without cross-process window capture can supply the worker's pixels.
+    virtual juce::Image foreignWindowSnapshot() { return {}; }
 };
 
 /** The editor's own pixels, or an empty image when the platform could not get them. */

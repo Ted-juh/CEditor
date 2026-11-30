@@ -353,6 +353,21 @@ panes return their space to the rack. The native stack restored its vertical
 scroll and Surge's horizontal fly-out position; all three worker PIDs remained
 unchanged. The dock bridge unit test and bundle signature verification passed.
 
+## Mac plug-in screenshot thumbnails (2026-11-30)
+
+Mac isolated editors now supply a PNG from the worker's complete rendered vendor
+view through an editorSnapshot control message. The worker scales it to at most
+256 pixels per edge before sending it. The existing snapshot code rejects blank
+images, caches accepted images and updates both rack and catalogue tiles.
+This does not photograph the desktop or require screen-recording permission,
+and sidebar clipping/scrolling cannot crop the saved image. A plug-in without
+cached artwork receives a screenshot after its editor is opened.
+
+Built and installed `mac-thumbnails-1`. Dexed, Surge XT and TDR Nova produced
+256x199, 256x159 and 256x184 PNGs respectively. Verified the real images in rack
+and plug-in browser tiles and their persistence across an app restart. Five
+native tests passed, including the new snapshot-message round-trip assertion.
+
 ## Reference points
 
 - [Apple: universal macOS binaries](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary)

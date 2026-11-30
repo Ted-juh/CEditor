@@ -827,6 +827,7 @@ public:
     {
         juce::MessageManager::callAsync ([this, event] { macPublisher.input (event); });
     }
+    juce::MemoryBlock remoteSnapshot() { return macPublisher.thumbnail(); }
 private:
     ceditor::host::macEditor::Publisher macPublisher;
    #endif
@@ -1232,6 +1233,10 @@ public:
                                              received.message.requestId, juce::var (object));
                 }
                #if JUCE_MAC
+                else if (received.message.type == MessageType::editorSnapshot)
+                {
+                    invokeMessageThread ([&] { reply.payload = editor.remoteSnapshot(); }, 100, false);
+                }
                 else if (received.message.type == MessageType::editorInput)
                 {
                     juce::String inputError;

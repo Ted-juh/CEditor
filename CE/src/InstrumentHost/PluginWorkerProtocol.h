@@ -50,13 +50,14 @@ enum class MessageType : juce::uint16
     error,
     editorPrewarm,
     getPrograms,
-    editorInput
+    editorInput,
+    editorSnapshot
 };
 
 inline bool isKnownType (juce::uint16 raw) noexcept
 {
     return raw >= static_cast<juce::uint16> (MessageType::hello)
-        && raw <= static_cast<juce::uint16> (MessageType::editorInput);
+        && raw <= static_cast<juce::uint16> (MessageType::editorSnapshot);
 }
 
 struct Message
