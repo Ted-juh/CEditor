@@ -168,6 +168,7 @@
   } from '../utils/stepSequencerLayout.js';
   import { stepMotionOf, stepMotionMoves } from '../utils/stepSequencerMotion.js';
   import { wheelMotionOf, wheelMoves } from '../utils/wheelMotion.js';
+  import { drumMotionOf, drumMotionMoves } from '../utils/drumPadMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
   import {
@@ -4749,7 +4750,20 @@
     const id = getControlId(control);
     const patch = { drumHits: Object.keys(drumHits[id] ?? {}) };
     if (last !== undefined) patch.drumLast = last;
+    if (drumStrikeLog[id]) patch.drumStrikes = drumStrikeLog[id];
     patchControlSession(id, patch);
+  }
+  // Every strike, numbered, for the renderer to draw (utils/drumPadMotion.js; the Components showcase's
+  // Drum Pads): a hit, a roll's restrike, a flam's grace note, a pad cut by its choke group, with how
+  // hard and where on the pad. The last few only; the renderer draws each once, by its number.
+  const drumStrikeLog = {};   // id -> [{ seq, pad, velocity, kind, x, y }]
+  let drumStrikeSeq = 0;
+  function logDrumStrike(control, pad, kind, velocity = 0, x = 0.5, y = 0.5) {
+    if (!drumMotionMoves(drumMotionOf(drumConfig(control)))) return false;
+    const id = getControlId(control);
+    drumStrikeSeq += 1;
+    drumStrikeLog[id] = [...(drumStrikeLog[id] ?? []).slice(-15), { seq: drumStrikeSeq, pad: pad.id, velocity, kind, x, y }];
+    return true;
   }
   function drumNoteOff(control, padId) {
     const id = getControlId(control);
@@ -4787,7 +4801,7 @@
     }
     // Choke: this pad's group-mates stop first.
     for (const other of chokedBy(drumPads(control), pad)) {
-      if (map[other.id]) drumNoteOff(control, other.id);
+      if (map[other.id]) { drumNoteOff(control, other.id); logDrumStrike(control, other, 'choke'); }
     }
     if (map[pad.id]) drumNoteOff(control, pad.id);        // restrike cleanly
     // A corner action may have decided the velocity already (accent, ghost) or forced a roll on a
@@ -4797,6 +4811,7 @@
       : strikeVelocity(control, strikeY);
     sendNoteBytes(noteOnBytes(ch, pad.note, strikeVel), `note_on_${pad.note}`);
     map[pad.id] = { note: pad.note, mode, velocity: strikeVel };
+    logDrumStrike(control, pad, 'hit', strikeVel, opts?.strikeX ?? 0.5, strikeY ?? 0.5);
     raiseComponent(control, 'onHit', { id: pad.id, note: pad.note, notes: [pad.note], velocity: strikeVel });
     startDrumRoll(control, pad, mode, opts?.roll === true);
     if (mode === 'oneShot') {
@@ -4832,6 +4847,7 @@
     sendNoteBytes(noteOnBytes(ch, held.note, vel), `note_on_${held.note}`);
     raiseComponent(control, 'onHit',
       { id: pad.id, note: held.note, notes: [held.note], velocity: vel, roll: true });
+    if (logDrumStrike(control, pad, 'roll', vel)) syncDrumSession(control);
   }
 
   function startDrumRoll(control, pad, mode, forced = false) {
@@ -4874,6 +4890,10 @@
     switch (action) {
       case 'choke': {
         // Silence this pad's group — including the pad itself if it is ringing — and sound nothing.
+        const ringing = drumHits[getControlId(control)] ?? {};
+        for (const other of [...chokedBy(drumPads(control), hit.pad), hit.pad]) {
+          if (ringing[other.id]) logDrumStrike(control, other, 'choke');
+        }
         for (const other of chokedBy(drumPads(control), hit.pad)) drumNoteOff(control, other.id);
         drumNoteOff(control, hit.pad.id);
         syncDrumSession(control, null);
@@ -4882,10 +4902,10 @@
         return false;
       }
       case 'accent':
-        drumHit(control, hit.pad, hit.strikeY, { velocity: drumVelocity(control), roll: false });
+        drumHit(control, hit.pad, hit.strikeY, { velocity: drumVelocity(control), roll: false, strikeX: hit.strikeX });
         return true;
       case 'ghost':
-        drumHit(control, hit.pad, hit.strikeY, { velocity: ghostVelocity(cfg, base), roll: false });
+        drumHit(control, hit.pad, hit.strikeY, { velocity: ghostVelocity(cfg, base), roll: false, strikeX: hit.strikeX });
         return true;
       case 'flam': {
         // A grace note just before the main one. Quiet, and it does NOT choke — a flam is one
@@ -4894,6 +4914,7 @@
         const ch = drumChannel(control);
         const grace = ghostVelocity(cfg, base);
         sendNoteBytes(noteOnBytes(ch, hit.pad.note, grace), `note_on_${hit.pad.note}`);
+        if (logDrumStrike(control, hit.pad, 'grace', grace, hit.strikeX, hit.strikeY)) syncDrumSession(control);
         const id = getControlId(control);
         const timers = (drumTimers[id] ??= new Map());
         const pending = timers.get(hit.pad.id) ?? new Set();
@@ -4903,7 +4924,7 @@
           pending.delete(entry);
           if (pending.size === 0) timers.delete(hit.pad.id);
           sendNoteBytes(noteOffBytes(ch, hit.pad.note), `note_off_${hit.pad.note}`);
-          drumHit(control, hit.pad, hit.strikeY, { velocity: base, roll: false });
+          drumHit(control, hit.pad, hit.strikeY, { velocity: base, roll: false, strikeX: hit.strikeX });
         }, flamMs(cfg));
         entry.timer = timer;
         pending.add(entry);
@@ -4912,7 +4933,7 @@
       case 'roll':
         // The corner rolls whether or not the pad's own flag does. Both are true unions of the
         // same thing: "this strike should repeat".
-        drumHit(control, hit.pad, hit.strikeY, { velocity: base, roll: true });
+        drumHit(control, hit.pad, hit.strikeY, { velocity: base, roll: true, strikeX: hit.strikeX });
         return true;
       default:
         // `base` and not a recomputation. drumHit only receives strikeY, so when it works the
@@ -4921,7 +4942,7 @@
         // documented Chebyshev falloff to the vertical axis alone: a strike on the left rim came
         // out as loud as one dead centre, which is the exact case the rule was written for. Every
         // corner branch above already passes `base`; only the plain hit threw it away.
-        drumHit(control, hit.pad, hit.strikeY, { velocity: base });
+        drumHit(control, hit.pad, hit.strikeY, { velocity: base, strikeX: hit.strikeX });
         return true;
     }
   }
@@ -6466,9 +6487,14 @@
     if (!d) return resolved;
     const sess = sessionFor(control);
     const echo = echoNotesFor(d);
-    if (!sess?.drumHits && !sess?.drumLast && !echo.length) return resolved;
+    // Pads with motion (utils/drumPadMotion.js; the Components showcase's Drum Pads) are told whether
+    // their Demo may play here (`testSignals`: never in an exported plug-in), and handed the strikes
+    // to draw. Drawn only: the Demo's strikes are never sent.
+    const moves = drumMotionMoves(drumMotionOf(d));
+    if (!sess?.drumHits && !sess?.drumLast && !echo.length && !moves) return resolved;
     const next = { ...d, __hits: sess?.drumHits ?? [], __last: sess?.drumLast ?? null };
     if (echo.length) { next.__echo = echo; next.__echoLevels = echoLevelsFor(d); }
+    if (moves) { next.__testSignals = testSignals; next.__strikes = sess?.drumStrikes ?? []; }
     return { ...resolved, control: { ...base, _children: { ...base._children, DrumPads: next } } };
   }
 

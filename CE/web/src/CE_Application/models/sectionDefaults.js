@@ -1498,6 +1498,29 @@ export const SECTION_DEFAULTS = {
     accentColour: 'FF5B9BD5',
     hitColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/drumPadMotion.js; the Components showcase's Drum Pads). Drawn in Preview and the
+    // player only, never on the canvas and never sent. A strike: a flash, a ripple from where it was
+    // struck, the pad sinking, light spilling onto its neighbours.
+    flash: false,
+    ripple: false,
+    press: false,
+    splash: false,
+    // Light: a held pad as bright as it was struck, a glow after it is let go, heat by how often it is
+    // struck, a pad cut by its choke group pinched out.
+    velocityLight: false,
+    afterglow: false,
+    heat: false,
+    chokeSnuff: false,
+    // Rolls and flams: each restrike strobes; a flam's grace note is a ghost before the hit.
+    rollStrobe: false,
+    flamFlash: false,
+    // Words: the drum's name or the velocity thrown up off the pad; the header's last hit slides in.
+    nameThrown: false,
+    velocityThrown: false,
+    headerTicker: false,
+    // A groove struck by itself in Preview: off | rock | breakbeat | four. Drawn only, never sent,
+    // never in an exported plug-in; a hand takes it over.
+    demo: 'off',
   },
 
   /** Panic — silence everything: the notes this panel is holding, the echoed

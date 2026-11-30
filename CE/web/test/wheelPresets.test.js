@@ -34,9 +34,9 @@ test('the catalogue: six groups in order, 22 presets under Pitch and mod wheels,
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Pitch and mod wheels');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Step Sequencer', 'after the Step Sequencer');
-  assert.equal(COMPONENT_PRESETS.at(-1).groups.reduce((n, g) => n + g.entries.length, 0), 22);
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Pitch and mod wheels');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Step Sequencer', 'after the Step Sequencer');
+  assert.equal(COMPONENT_PRESETS[at].groups.reduce((n, g) => n + g.entries.length, 0), 22);
 });
 
 test('all but Attention are settings of the Ribbon section alone, each turning something of the motion on', () => {

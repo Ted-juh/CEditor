@@ -20,6 +20,7 @@ import { ENVELOPE_PRESETS } from '../src/CE_Application/utils/envelopePresets.js
 import { JOYSTICK_PRESETS } from '../src/CE_Application/utils/joystickPresets.js';
 import { STEP_SEQUENCER_PRESETS } from '../src/CE_Application/utils/stepSequencerPresets.js';
 import { WHEEL_PRESETS } from '../src/CE_Application/utils/wheelPresets.js';
+import { DRUM_PAD_PRESETS } from '../src/CE_Application/utils/drumPadPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -1961,3 +1962,97 @@ after(1500, lookHere);
 ];
 
 export const WHEEL_PANELS = WHEEL_PANELS_LIST;
+
+// --- The Drum Pads (docs/design/component-presets.md, The Drum Pads) --------------------------------
+// Six panels, each a group of utils/drumPadPresets.js, a tile a four by four grid of the General MIDI
+// kit wearing one preset. Most strike a groove of their own by the Demo (drawn, never sent, never in a
+// plug-in), and a hand takes it over: strike a pad, and the groove starts again two seconds after.
+// Attention's stand still.
+//
+// Every set has a showcase panel already, so these reuse sets, each once among the drum pads: six whose
+// pads are square, as a drum machine's are, each with a face of its own (raised, inset, glass).
+const DRUM_LOOKS = {
+  attention: { set: 'tolex', bg: 'FF2B2623', ink: 'FFF6EEDF', how: 'FFE8A08F', what: 'FFD2C9BC' },
+  strike: { set: 'console', bg: 'FF1E2024', ink: 'FFF1F2F4', how: 'FFFF8A80', what: 'FFC5C8CE' },
+  light: { set: 'backlit', bg: 'FF16181C', ink: 'FFEEF3F6', how: 'FF7FE3FF', what: 'FFBEC6CC' },
+  roll: { set: 'machined', bg: 'FF262A2F', ink: 'FFF1F4F6', how: 'FFA6EEFF', what: 'FFC6CCD2' },
+  words: { set: 'carbon', bg: 'FF1A1C1F', ink: 'FFF2F0EC', how: 'FFFFB27A', what: 'FFC4C6C9' },
+  demo: { set: 'neon', bg: 'FF111722', ink: 'FFEAF7F8', how: 'FFB6FFFA', what: 'FFB9C6CE' },
+};
+const DRUM_TILE_W = 262;
+const DRUM_SIZE = [226, 240];
+const drumEntries = (group) => DRUM_PAD_PRESETS.filter((entry) => entry.group === group);
+
+/**
+ * A panel of Drum Pads tiles: a title, a note, and per tile a grid wearing one preset, set up by
+ * `tile(pads, entry, i)` before it is worn (a Demo, a pad that rolls, a corner that flams), with the
+ * tile's captions.
+ */
+function drumPanel(group, label, note, tile = () => {}, { script = null } = {}) {
+  const look = DRUM_LOOKS[group];
+  const entries = drumEntries(group);
+  const [w, h] = DRUM_SIZE;
+  const columns = Math.min(4, entries.length);
+  const tileH = h + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = 4 * DRUM_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`drumpads-${group}`, `Drum Pads ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Drum Pads · ${label}`, 30, 22, 760, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  const offset = ((4 - columns) * DRUM_TILE_W) / 2;
+  entries.forEach((entry, i) => {
+    const x = 30 + offset + (i % columns) * DRUM_TILE_W;
+    const y = TOP + Math.floor(i / columns) * tileH;
+    const name = pascal(entry.slug);
+    const pads = f.add('DrumPads', name, x + (DRUM_TILE_W - w) / 2, y, w, h);
+    pads._children.Core.description = `${entry.name}: ${entry.what}.`;
+    tile(pads, entry, i);
+    wear(pads, entry, carried, look.set);
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, DRUM_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, DRUM_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 12, y + h + 52, DRUM_TILE_W - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** In Preview a grid strikes a groove by itself (never in a plug-in): `kind` rock, breakbeat or four. */
+const grooves = (pads, kind) => { pads._children.DrumPads.demo = kind; };
+
+const DRUM_PANELS_LIST = [
+  ['drumpads-attention', () => drumPanel('attention', 'Attention', 'the whole grid. Look here plays from a script; Beat pulse waits for the transport: press Play.', () => {}, {
+    script: { name: 'Look here', source: `// Plays the Look here grid's own animation every four seconds, as a panel would to draw the eye
+// to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['drumpads-strike', () => drumPanel('strike', 'Strike', 'a pad as it is struck. Each strikes a groove by itself in Preview; strike a pad and it waits for you.', (pads, entry, i) => {
+    grooves(pads, ['rock', 'breakbeat', 'four', 'rock'][i]);
+  })],
+  ['drumpads-light', () => drumPanel('light', 'Light', 'how hard, how lately, how often. Each strikes a groove by itself; strike higher on a pad for harder.', (pads, entry) => {
+    grooves(pads, { 'velocity-light': 'breakbeat', afterglow: 'rock', heat: 'four', 'choke-snuff': 'four' }[entry.slug]);
+    // Struck by hand, as hard as the strike is high on the pad, so the light has something to say.
+    pads._children.DrumPads.velocityFrom = 'position';
+  })],
+  ['drumpads-roll', () => drumPanel('roll', 'Roll', 'rolls and flams. Each plays them in a groove by itself; hold the hat to roll it, strike a lower-left corner to flam.', (pads, entry) => {
+    grooves(pads, entry.slug === 'roll-strobe' ? 'breakbeat' : 'rock');
+    const d = pads._children.DrumPads;
+    // The closed hat (pad 7, note 42) rolls while held; the lower-left corner of every pad flams.
+    if (entry.slug === 'roll-strobe') d.pads = [...Array(6).fill(null).map(() => ({})), { roll: true }];
+    if (entry.slug === 'flam') Object.assign(d, { zones: true, cornerBottomLeft: 'flam' });
+  })],
+  ['drumpads-words', () => drumPanel('words', 'Words', 'what was struck, to read. Each strikes a groove by itself in Preview; strike a pad and it waits for you.', (pads, entry, i) => {
+    grooves(pads, ['rock', 'breakbeat', 'four'][i]);
+  })],
+  ['drumpads-demo', () => drumPanel('demo', 'Demo', 'a groove struck by itself in Preview, drawn and never sent, never in a plug-in. Strike a pad to take over.')],
+];
+
+export const DRUM_PAD_PANELS = DRUM_PANELS_LIST;

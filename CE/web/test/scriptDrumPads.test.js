@@ -65,15 +65,20 @@ test('every field of the section has a verb, bar the styling the module delibera
   // earns its place by being worth driving mid-song — and no family of the twenty-three exposes
   // styling. They stay reachable by set(), which addresses any model path.
   const styling = ['fieldColour', 'padColour', 'accentColour', 'hitColour', 'labelColour', 'echoColour', 'padAppearance', 'padRadius', 'padForm', 'padLayout'];
+  // The motion (utils/drumPadMotion.js; the Components showcase's Drum Pads): how a strike is drawn,
+  // set with the look and never a note, and the Demo, a stand-in for a hand in Preview only. The
+  // same reasons componentCoverage.test.js gives them.
+  const motion = ['flash', 'ripple', 'press', 'splash', 'velocityLight', 'afterglow', 'heat', 'chokeSnuff', 'rollStrobe',
+    'flamFlash', 'nameThrown', 'velocityThrown', 'headerTicker', 'demo'];
   const fields = Object.keys(SECTION_DEFAULTS.DrumPads).filter((k) => !k.startsWith('_'));
 
   assert.deepEqual(
-    fields.filter((f) => !written.has(f) && !styling.includes(f)), [],
+    fields.filter((f) => !written.has(f) && !styling.includes(f) && !motion.includes(f)), [],
     'a DrumPads field with no verb and no reason to have none',
   );
-  // …and the exclusion list has to stay honest too: a name left here after the field went away
+  // …and the exclusion lists have to stay honest too: a name left here after the field went away
   // would quietly excuse the next real gap.
-  assert.deepEqual(styling.filter((f) => !fields.includes(f)), []);
+  assert.deepEqual([...styling, ...motion].filter((f) => !fields.includes(f)), []);
 });
 
 test('the two new enums offer exactly what the layout code accepts', () => {

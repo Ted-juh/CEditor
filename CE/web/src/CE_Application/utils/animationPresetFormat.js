@@ -161,6 +161,15 @@ const WHEEL_FIELD_SWITCHES = Object.freeze([
   'Ribbon.centreLamp', 'Ribbon.ledLadder', 'Ribbon.throwValues', 'Ribbon.bendArc', 'Ribbon.echo', 'Ribbon.ticks',
   'Ribbon.showValue',
 ]);
+// The Drum Pads' strike, light, roll, words and demo (utils/drumPadMotion.js).
+const DRUM_PAD_FIELD_WORDS = Object.freeze({
+  'DrumPads.demo': ['off', 'rock', 'breakbeat', 'four'],
+});
+const DRUM_PAD_FIELD_SWITCHES = Object.freeze([
+  'DrumPads.flash', 'DrumPads.ripple', 'DrumPads.press', 'DrumPads.splash', 'DrumPads.velocityLight',
+  'DrumPads.afterglow', 'DrumPads.heat', 'DrumPads.chokeSnuff', 'DrumPads.rollStrobe', 'DrumPads.flamFlash',
+  'DrumPads.nameThrown', 'DrumPads.velocityThrown', 'DrumPads.headerTicker',
+]);
 const JOYSTICK_FIELD_SWITCHES = Object.freeze([
   'Joystick.showTrail', 'Joystick.growHand', 'Joystick.touchRipple', 'Joystick.heldGlow', 'Joystick.stretch',
   'Joystick.settle', 'Joystick.litGrid', 'Joystick.gridRipple', 'Joystick.quadrantTint', 'Joystick.drawOn',
@@ -252,6 +261,9 @@ export function cleanPreset(raw) {
     // A wheel's (or a touch strip's) wheel, light, readout, trace and demo.
     else if (WHEEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (WHEEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // Drum Pads' strike, light, roll, words and demo.
+    else if (DRUM_PAD_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (DRUM_PAD_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

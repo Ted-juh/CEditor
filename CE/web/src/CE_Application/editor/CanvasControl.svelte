@@ -3668,11 +3668,12 @@
   // those instead (utils/shadowCast.js; null keeps the filter: a translucent pad, an icon, a blur).
   let castShape = $derived(ownRenderer === 'VectorJoystick' && !hasAnatomy && !hasIcon
     ? shadowCastShape({ background, own: joystickSilhouette(renderControl, displayW, displayH), width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
-    // A step sequencer redraws itself as it plays, and a pitch or mod wheel (or a touch strip) as it
-    // moves, the same way. Their own drawing is no one shape (cells and names; a wheel, and its rail,
-    // lamp and LEDs beside it), so only an opaque background gives them a silhouette: the wheel panels
-    // drew 6 frames a second in WebKitGTK with their sets' shadows filtered live, 52 without.
-    : (ownRenderer === 'StepSequencer' || ownRenderer === 'Ribbon') && !hasAnatomy && !hasIcon
+    // A step sequencer redraws itself as it plays, a pitch or mod wheel (or a touch strip) as it
+    // moves, and drum pads as they are struck, the same way. Their own drawing is no one shape (cells
+    // and names; a wheel, and its rail, lamp and LEDs beside it; pads), so only an opaque background
+    // gives them a silhouette: the wheel panels drew 6 frames a second in WebKitGTK with their sets'
+    // shadows filtered live, 52 without.
+    : (ownRenderer === 'StepSequencer' || ownRenderer === 'Ribbon' || ownRenderer === 'DrumPads') && !hasAnatomy && !hasIcon
       ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
       : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
@@ -3870,7 +3871,7 @@
     {:else if ownRenderer === 'NoteRibbon'}
       <NoteRibbonRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
     {:else if ownRenderer === 'DrumPads'}
-      <DrumPadsRenderer control={renderControl} width={displayW} height={displayH} />
+      <DrumPadsRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Panic'}
       <PanicRenderer control={renderControl} width={displayW} height={displayH} />
     {:else if ownRenderer === 'SplitZone'}

@@ -21,6 +21,8 @@
   import SquareDashed from 'lucide-svelte/icons/square-dashed';
   import Table from 'lucide-svelte/icons/table';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import { DRUM_DEMOS, DRUM_DEMO_LABELS } from '../utils/drumPadMotion.js';
 
   import { PERFORMANCE_FORMS } from '../utils/performanceShapes.js';
   let { control = null } = $props();
@@ -32,6 +34,7 @@
     if (!core?.id) return;
     updateControlProperty(core.id, `DrumPads.${prop}`, value);
   }
+  function toggle(prop) { set(prop, !(d?.[prop] === true)); }
   function num(v, f = 0) { const n = Number(v); return Number.isFinite(n) ? n : f; }
   function clampInt(v, lo, hi, f) { const n = Math.round(num(v, f)); return n < lo ? lo : n > hi ? hi : n; }
 
@@ -248,6 +251,54 @@
         <button class="btn" type="button" onclick={() => set('pads', [])}>Reset all {overridden} customised pad{overridden === 1 ? '' : 's'}</button>
       </PropertyCell>
     {/if}
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never sent (utils/drumPadMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <PropertyCell label="Flash" span={1} hint="A struck pad lights white and fades.">
+      <PropertyToggle value={d.flash === true} onchange={() => toggle('flash')} />
+    </PropertyCell>
+    <PropertyCell label="Ripple" span={1} hint="A ring spreads from where the pad was struck.">
+      <PropertyToggle value={d.ripple === true} onchange={() => toggle('ripple')} />
+    </PropertyCell>
+    <PropertyCell label="Press" span={1} hint="A struck pad sinks under the hit and springs back.">
+      <PropertyToggle value={d.press === true} onchange={() => toggle('press')} />
+    </PropertyCell>
+    <PropertyCell label="Splash" span={1} hint="A struck pad's light spills onto the pads around it.">
+      <PropertyToggle value={d.splash === true} onchange={() => toggle('splash')} />
+    </PropertyCell>
+    <PropertyCell label="Velocity light" span={1} hint="A held pad is lit as brightly as it was struck.">
+      <PropertyToggle value={d.velocityLight === true} onchange={() => toggle('velocityLight')} />
+    </PropertyCell>
+    <PropertyCell label="Afterglow" span={1} hint="A pad stays warm a moment after it is let go.">
+      <PropertyToggle value={d.afterglow === true} onchange={() => toggle('afterglow')} />
+    </PropertyCell>
+    <PropertyCell label="Heat" span={1} hint="Pads warm by how often they are struck, and cool again; a bar at the foot says how warm.">
+      <PropertyToggle value={d.heat === true} onchange={() => toggle('heat')} />
+    </PropertyCell>
+    <PropertyCell label="Choke snuff" span={1} hint="A pad cut by its choke group is pinched out.">
+      <PropertyToggle value={d.chokeSnuff === true} onchange={() => toggle('chokeSnuff')} />
+    </PropertyCell>
+    <PropertyCell label="Roll strobe" span={1} hint="Each restrike of a roll strobes the pad.">
+      <PropertyToggle value={d.rollStrobe === true} onchange={() => toggle('rollStrobe')} />
+    </PropertyCell>
+    <PropertyCell label="Flam" span={1} hint="A flam's grace note is drawn as a ghost of the pad, just before the hit.">
+      <PropertyToggle value={d.flamFlash === true} onchange={() => toggle('flamFlash')} />
+    </PropertyCell>
+    <PropertyCell label="Name thrown" span={1} hint="The drum's name is thrown up off the pad as it is struck.">
+      <PropertyToggle value={d.nameThrown === true} onchange={() => toggle('nameThrown')} />
+    </PropertyCell>
+    <PropertyCell label="Velocity thrown" span={1} hint="How hard, thrown up from where the pad was struck.">
+      <PropertyToggle value={d.velocityThrown === true} onchange={() => toggle('velocityThrown')} />
+    </PropertyCell>
+    <PropertyCell label="Header ticker" span={1} hint="The last hit slides into the header.">
+      <PropertyToggle value={d.headerTicker === true} onchange={() => toggle('headerTicker')} />
+    </PropertyCell>
+    <PropertyCell label="Demo" span={1} hint="A groove struck by itself in Preview: drawn, never sent, never in an exported plug-in. A hand takes it over.">
+      <select class="val" value={DRUM_DEMOS.includes(d.demo) ? d.demo : 'off'} onchange={(e) => set('demo', e.currentTarget.value)}>
+        {#each DRUM_DEMOS as demo (demo)}<option value={demo}>{DRUM_DEMO_LABELS[demo]}</option>{/each}
+      </select>
+    </PropertyCell>
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

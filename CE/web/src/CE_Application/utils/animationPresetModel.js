@@ -32,6 +32,7 @@
  * control's overrides into the preset and every animation that follows it.
  */
 import { wheelRest } from './wheelMotion.js';
+import { resolveDrumPads, chokedBy, PAD_CORNERS, cornerAction, ROLL_MODES } from './drumPadLayout.js';
 import { uniqueAnimationName, animationsPatch, triggersTie } from './animationModel.js';
 import { controlDrawsValue } from './valueDrawn.js';
 import {
@@ -218,6 +219,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Joystick.')) sections.add('Joystick');
     if (path.startsWith('StepSequencer.')) sections.add('StepSequencer');
     if (path.startsWith('Ribbon.')) sections.add('Ribbon');
+    if (path.startsWith('DrumPads.')) sections.add('DrumPads');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -508,6 +510,40 @@ export function wheelRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Drum Pads preset would play on nothing on this grid as it is set up, or '' (the Components
+ * showcase's Drum Pads: utils/drumPadMotion.js). What a strike shows wants something to strike the pads:
+ * a hand that may play them, or a Demo. A roll's strobe wants something that rolls, a flam's ghost a
+ * corner that flams, the snuff two pads that choke each other, the light a velocity that varies, the
+ * ticker a header to slide into. A Demo plays rolls, flams, chokes and accents of its own, so with one
+ * on, only the header is asked for.
+ */
+export function drumPadRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'DrumPads') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.DrumPads ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('DrumPads.')) cfg[path.slice('DrumPads.'.length)] = value;
+  const sets = (key) => fields[`DrumPads.${key}`] === true;
+  const anyStrike = ['flash', 'ripple', 'press', 'splash', 'velocityLight', 'afterglow', 'heat', 'chokeSnuff', 'rollStrobe',
+    'flamFlash', 'nameThrown', 'velocityThrown', 'headerTicker'].some(sets);
+  if (!anyStrike) return '';
+  if (sets('headerTicker') && cfg.showHeader === false) return 'It slides into the header, and this grid hides it: show the Header (Appearance).';
+  const demo = ['rock', 'breakbeat', 'four'].includes(cfg.demo);
+  if (demo) return '';
+  if (cfg.editable === false) return 'Nothing strikes these pads: no hand may play them and no Demo plays. Make them Editable, or give them a Demo.';
+  const corners = cfg.zones === true ? PAD_CORNERS.map((corner) => cornerAction(cfg, corner)) : [];
+  const pads = resolveDrumPads(cfg);
+  if (sets('rollStrobe') && !(ROLL_MODES.includes(String(cfg.mode ?? 'momentary')) && (pads.some((pad) => pad.roll) || corners.includes('roll')))) {
+    return 'Nothing on this grid rolls: give a pad Roll, or a corner the Roll action (and not a one-shot grid).';
+  }
+  if (sets('flamFlash') && !corners.includes('flam')) return 'Nothing on this grid flams: give a corner the Flam action (Corner zones).';
+  if (sets('chokeSnuff') && !pads.some((pad) => chokedBy(pads, pad).length)) return 'No two pads here choke each other: put two in one Choke group.';
+  if (sets('velocityLight') && String(cfg.velocityFrom ?? 'fixed') === 'fixed' && !corners.some((action) => ['accent', 'ghost', 'flam', 'roll'].includes(action))) {
+    return 'Every strike here is as hard as the next: take the velocity from where the pad is struck (Velocity from).';
+  }
+  return '';
+}
+
+/**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
  * preset that turns the readout on is not refused for its being off.
@@ -569,7 +605,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

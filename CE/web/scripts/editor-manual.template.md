@@ -846,6 +846,23 @@ over, and a moment after you let go the demo takes it back. All of it plays in P
 plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
 nothing moves, and what shows the value still does.
 
+### Drum Pads motion
+
+Under **Motion** a **Drum Pads** grid can show more of what you play on it. As a pad is struck, it can
+light white and fade (**Flash**), send a ring out from where it was struck (**Ripple**), sink under the
+hit and spring back (**Press**) and spill its light onto the pads around it (**Splash**). A held pad can
+be lit as brightly as it was struck (**Velocity light**), stay warm a moment after you let go
+(**Afterglow**), warm up the more often it is struck and cool again, with a bar at its foot
+(**Heat**), and be pinched out when its choke group cuts it (**Choke snuff**). Each restrike of a roll
+can strobe the pad (**Roll strobe**), and a flam's grace note can show as a ghost of the pad just before
+the hit (**Flam**). The drum's name (**Name thrown**) or how hard it was struck (**Velocity thrown**) can
+be thrown up off the pad, and the last hit can slide into the header (**Header ticker**). **Demo** strikes
+a groove on the pads by itself in Preview (**Rock**, **Breakbeat** or **Four on the floor**, with rolls,
+flams and open hats a closed one cuts): it draws the strikes and sends no note, your first strike takes
+it over, and two seconds after your last it plays again. All of it plays in Preview and the exported
+plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+nothing moves, and a held pad still shows how hard it was struck.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1552,6 +1569,12 @@ value, Values thrown), **Trace** (Bend arc, Echo, Ticks) and **Demo** (Vibrato, 
 settings, which fit the touch strip too. Settle, Centre lamp and Detent tick are refused on a wheel that
 does not spring back, Semitones on one that does not bend both ways, Rolling ridges and Lift on a flat
 strip (and Rolling ridges on the realistic wheel, which rolls already).
+**Drum Pads** has **Attention**, the whole grid; **Strike** (Flash, Ripple, Press, Splash), **Light**
+(Velocity light, Afterglow, Heat, Choke snuff), **Roll** (Roll strobe, Flam), **Words** (Name thrown,
+Velocity thrown, Header ticker) and **Demo** (Rock, Breakbeat, Four on the floor), all settings. What a
+strike shows is refused on a grid no hand may play and no Demo strikes; without a Demo, Roll strobe wants
+a pad or a corner that rolls, Flam a corner that flams, Choke snuff two pads in one choke group and
+Velocity light a velocity that varies; Header ticker is refused where the header is hidden.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1775,6 +1798,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   its own: **Step Sequencer Attention**, **Playhead**, **Trigger**, **Grid**, **Words**, **Edit** and
   **Demo**. **Pitch and mod wheels** is the twelfth, each tile a pitch wheel and a mod wheel side by
   side: **Pitch and mod wheels Attention**, **Wheel**, **Light**, **Readout**, **Trace** and **Demo**.
+  **Drum Pads** is the thirteenth, each tile a General MIDI kit: **Drum Pads Attention**, **Strike**,
+  **Light**, **Roll**, **Words** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1810,6 +1835,9 @@ Most of them play by themselves. A few wait for you:
   Attention**'s Look here runs a small script, so trust it. Most of the **Pitch and mod wheels** move
   by themselves in Preview and send nothing; **Settle**, **Lift**, **Values thrown** and the **Centre
   lamp** wait for your hand (bend a wheel and let go), and **Attention**'s Look here runs a small script.
+  The **Drum Pads** grids strike grooves by themselves in Preview and send no note; strike a pad and the
+  groove waits for you (in **Drum Pads Roll** hold the closed hat to roll it, or strike a pad's lower-left
+  corner to flam), and **Drum Pads Attention**'s Look here runs a small script, so trust it.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

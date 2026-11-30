@@ -1856,3 +1856,77 @@ plays under the hand (Settle, Lift, Values thrown) and the lamp wait for it.
   `browser-checks/wheelShowcase.mjs` in Chromium (in runAll), the Demo silent to a bound parameter and
   the hand writing it; and `webkitgtk/wheelMotion.js` in WebKitGTK (6 checks and the frame rates, run by
   hand through `meterButtonParts.py`).
+
+## The Drum Pads (2026-11-30)
+
+The owner's thirteenth component, after the pitch and mod wheels, chosen from the drum pads, the
+crossfader and the chord pad and arp.
+
+### What it is
+
+- **What it draws** (`editor/DrumPadsRenderer.svelte`, geometry in `utils/drumPadLayout.js`). A grid
+  of fixed-note pads, the General MIDI kit by default (sixteen from the kick), pad 1 at the bottom left
+  as on hardware: each pad's drum name, its note, an accent stripe, the choke group's digit and the roll
+  marker; a pad sounding is lit in the hit colour; a header with the map and the last hit.
+- **What moves already.** A pad lit while it sounds (held, a one-shot's gate, a toggle latched), its
+  choke group cutting it, a roll restriking it, a flam's grace note, the corners' accents and ghosts,
+  and the outline of a note echoed from the MIDI input. The animation engine reaches the whole box.
+
+### Decided (2026-11-30, the owner)
+
+- **Both phases**, the catalogue as proposed.
+- **The rules carried over:** drawing only, the Demo in Preview only and never in a plug-in, a hand
+  taking it over; under reduced motion nothing moves, and what is information still shows; a preset on
+  what the grid cannot show is refused with the reason; no two of its panels share a set.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole grid |
+| Strike | 2 | Flash (lights white and fades), Ripple (a ring from where it was struck), Press (sinks under the hit, springs back), Splash (light spills onto its neighbours) |
+| Light | 2 | Velocity light (a held pad as bright as it was struck), Afterglow (warm a moment after), Heat (warms by how often, and cools), Choke snuff (a pad its choke group cuts pinched out) |
+| Roll | 2 | Roll strobe (each restrike strobes), Flam (the grace note a ghost before the hit) |
+| Words | 2 | Name thrown, Velocity thrown, Header ticker (the last hit slides in) |
+| Demo | 2 | Rock, Breakbeat, Four on the floor |
+
+**Panels**, six, each tile a four by four GM kit: Attention (Tolex), Strike (Console), Light (Backlit),
+Roll (Machined), Words (Carbon), Demo (Neon), sets whose pads are square, as a drum machine's are, each
+with a face of its own. All but Attention strike a groove of their own; the Light grids take their
+velocity from where a pad is struck, the Roll Strobe grid's closed hat rolls while held, and the Flam
+grid's lower-left corners flam, so a hand can play what the Demo shows.
+
+### As built (2026-11-30)
+
+- **The motion** (`utils/drumPadMotion.js`, pure): a strike's flash, ring, press and splash by time; the
+  light by velocity, the afterglow, the heat that builds and cools, the snuff; a roll's strobe and a
+  flam's ghost; the words thrown and the ticker; and the Demo: three grooves of two bars of sixteenths,
+  each with accents, ghost notes, a roll, a flam and an open hat a closed one cuts, their drums found on
+  the grid by General MIDI note or, where none is there, by place.
+- **Where the strikes come from.** The preview surface numbers each strike it plays (a hit, a roll's
+  restrike, a flam's grace note, a pad its choke group cut), with how hard and where on the pad
+  (`DrumPads.__strikes`), for grids with motion only; the renderer draws each once, by its number. The
+  Demo's strikes are made in the renderer from the groove and drawn the same way, its open hats cut by
+  its closed ones through the grid's own choke groups; none of them reaches the surface, so none is
+  sent (`drumPadShowcase.mjs` wires the MIDI out and counts no note through the Demo, then the kick's
+  note when a hand strikes it). A hand's strike stops the groove; two seconds after the last, it plays
+  again from its start. The preview surface tells the renderer whether a Demo may play
+  (`__testSignals`).
+- **The drawing.** Each light is laid over its pad in the pad's own shape (a rectangle, a chamfer, or
+  the set's form), a press scales the pad and its words about its middle, a ring and a thrown word go
+  over every pad, and the ticker slides inside a clip with an id of its own (`$props.id()`): the editor's
+  canvas draws the same control, and a shared id resolved to the canvas's hidden copy, so nothing was
+  clipped. With Velocity light a held pad is drawn unlit with the hit colour over it at its strength,
+  so a ghost note is dim; the Demo holds a struck pad lit for 90 ms, and a drum that rings (an open
+  hat, a cymbal) for 420 ms unless something cuts it.
+- **Refused, with the reason:** what a strike shows on a grid no hand may play and no Demo strikes;
+  without a Demo, Roll strobe where nothing rolls (a pad or a corner, and not a one-shot grid), Flam
+  where no corner flams, Choke snuff where no two pads share a choke group, and Velocity light where
+  every strike is as hard as the next; Header ticker where the header is hidden. The Demo rolls,
+  flams, chokes and accents of its own, so with one, only the header is asked for.
+- **Its shadows are cast, not filtered,** as the wheels' are, where its background paints its box
+  opaque. In WebKitGTK every panel draws 62 frames a second in Preview, its grooves playing.
+- **Checked by** `test/drumPadMotion.test.js` and `test/drumPadPresets.test.js`;
+  `browser-checks/drumPadShowcase.mjs` in Chromium (in runAll), the Demo silent on the MIDI out and a
+  hand's strike sent, a roll held by hand sending its restrikes; and `webkitgtk/drumPadMotion.js` in
+  WebKitGTK (9 checks and the frame rates, run by hand through `meterButtonParts.py`).

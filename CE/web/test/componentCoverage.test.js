@@ -192,6 +192,21 @@ const EXEMPT = {
   'ribbon.echo': 'ditto',
   'ribbon.ticks': 'ditto',
   'ribbon.demo': 'a stand-in for a hand in Preview only, drawn and never sent; a script moves the wheel with its value verb',
+  // The Drum Pads' motion (utils/drumPadMotion.js): how a strike is drawn, never a note.
+  'drumpads.flash': 'how a struck pad is drawn, set with its look',
+  'drumpads.ripple': 'ditto',
+  'drumpads.press': 'ditto',
+  'drumpads.splash': 'ditto',
+  'drumpads.velocityLight': 'how a pad is lit by how hard, how lately and how often it was struck, set with its look',
+  'drumpads.afterglow': 'ditto',
+  'drumpads.heat': 'ditto',
+  'drumpads.chokeSnuff': 'ditto',
+  'drumpads.rollStrobe': 'how a roll\'s restrikes and a flam\'s grace note are drawn, set with its look',
+  'drumpads.flamFlash': 'ditto',
+  'drumpads.nameThrown': 'the words thrown up as a pad is struck, set with its look',
+  'drumpads.velocityThrown': 'ditto',
+  'drumpads.headerTicker': 'ditto',
+  'drumpads.demo': 'a stand-in for a hand in Preview only, drawn and never sent; nothing a script plays',
 };
 
 /** Every field of a family's section that no verb writes. */
