@@ -227,6 +227,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('NoteRibbon.')) sections.add('NoteRibbon');
     if (path.startsWith('Transport.')) sections.add('Transport');
     if (path.startsWith('Matrix.')) sections.add('Matrix');
+    if (path.startsWith('Looper.')) sections.add('Looper');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -658,6 +659,24 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Looper preset would play on nothing on this looper as it is set up, or '' (the Components
+ * showcase's Looper: utils/looperMotion.js). What plays as the loop goes round wants a loop that runs; the
+ * trail wants the playhead it follows; what plays under the hand wants a hand that may record. What a take
+ * shows as it plays (the bead, the readout, the peaks, the level) plays on whatever takes it has.
+ */
+export function looperRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Looper') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Looper ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Looper.')) cfg[path.slice('Looper.'.length)] = value;
+  const sets = (key) => fields[`Looper.${key}`] === true;
+  if (['lapFlash', 'playheadTrail', 'playedLit', 'lapLamps'].some(sets) && cfg.running === false) return 'It plays as the loop goes round, and this looper\'s loop is stopped: set it Running.';
+  if (sets('playheadTrail') && cfg.showPlayhead === false) return 'It follows the playhead, and this looper hides it: show the Playhead.';
+  if (['recGlow', 'penTrail', 'takeSwap'].some(sets) && cfg.editable === false) return 'It plays as a take is recorded, and no hand can record on this looper: make it Editable.';
+  return '';
+}
+
+/**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
  * preset that turns the readout on is not refused for its being off.
@@ -719,7 +738,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

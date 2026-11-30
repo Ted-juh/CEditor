@@ -23,7 +23,7 @@ const matrix = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: four groups in order, 14 presets under Matrix, each surviving its own file, last after the Transport', () => {
+test('the catalogue: four groups in order, 14 presets under Matrix, each surviving its own file, after the Transport', () => {
   assert.deepEqual(MATRIX_PRESET_GROUPS.map((g) => g.id), ['attention', 'routes', 'hand', 'demo']);
   assert.equal(MATRIX_PRESETS.length, 14);
   for (const entry of MATRIX_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: four groups in order, 14 presets under Matrix, each survivi
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Matrix');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Transport', 'after the Transport');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Matrix');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Transport', 'after the Transport');
 });
 
 test('all but Attention are one setting of the Matrix section, none of it an amount', () => {

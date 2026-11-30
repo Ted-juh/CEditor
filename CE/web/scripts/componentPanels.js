@@ -26,6 +26,8 @@ import { CHORD_ARP_PRESETS } from '../src/CE_Application/utils/chordArpPresets.j
 import { NOTE_RIBBON_PRESETS } from '../src/CE_Application/utils/noteRibbonPresets.js';
 import { TRANSPORT_PRESETS } from '../src/CE_Application/utils/transportPresets.js';
 import { MATRIX_PRESETS } from '../src/CE_Application/utils/matrixPresets.js';
+import { LOOPER_PRESETS } from '../src/CE_Application/utils/looperPresets.js';
+import { shapePoints } from '../src/CE_Application/utils/looperMotion.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2533,3 +2535,96 @@ after(1000, patch);
 ];
 
 export const MATRIX_PANELS = MATRIX_PANELS_LIST;
+
+// --- The Looper (docs/design/component-presets.md, The Looper) -----------------------------------------
+// Five panels, each a group of utils/looperPresets.js, a tile a looper wearing one preset, its loop
+// running (its lanes are bound to nothing, so nothing is sent) with two takes already in it. Record's
+// and Demo's draw takes by a hand of their own in Preview (drawn, never stored, never sent, never in a
+// plug-in), which a hand that records takes over.
+//
+// Sets reused, each once among these panels.
+const LOOPER_LOOKS = {
+  attention: { set: 'graphite-studio', bg: 'FF1C1E21', ink: 'FFF0F2F4', how: 'FF8FC3FF', what: 'FFC3C7CC' },
+  loop: { set: 'reel', bg: 'FF1D2320', ink: 'FFF1EEE4', how: 'FFE6C77A', what: 'FFC5C8BE' },
+  curve: { set: 'phosphor', bg: 'FF101410', ink: 'FFE9F5EC', how: 'FF6CFF9A', what: 'FFBCC9BF' },
+  record: { set: 'cassette-deck', bg: 'FF34383E', ink: 'FFF4F2EE', how: 'FFE0A88C', what: 'FFCDD0D4' },
+  demo: { set: 'laboratory', bg: 'FF1E211C', ink: 'FFF2EFE6', how: 'FFE9A08A', what: 'FFC8C9C0' },
+};
+const LOOPER_TILE_W = 262;
+const LOOPER_SIZE = [236, 132];
+const looperEntries = (group) => LOOPER_PRESETS.filter((entry) => entry.group === group);
+
+/**
+ * A panel of Looper tiles: a title, a note, and per tile a looper wearing one preset, set up by
+ * `tile(looper, entry, i)` before it is worn (its takes, its loop, a Demo), with its captions.
+ */
+function looperPanel(group, label, note, tile = () => {}, { script = null } = {}) {
+  const look = LOOPER_LOOKS[group];
+  const entries = looperEntries(group);
+  const [w, h] = LOOPER_SIZE;
+  const columns = Math.min(4, entries.length);
+  const tileH = h + 16 + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = 4 * LOOPER_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`looper-${group}`, `Looper ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Looper · ${label}`, 30, 22, 760, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  const offset = ((4 - columns) * LOOPER_TILE_W) / 2;
+  entries.forEach((entry, i) => {
+    const x = 30 + offset + (i % columns) * LOOPER_TILE_W;
+    const y = TOP + Math.floor(i / columns) * tileH + 16;
+    const name = pascal(entry.slug);
+    const looper = f.add('Looper', name, x + (LOOPER_TILE_W - w) / 2, y, w, h);
+    looper._children.Core.description = `${entry.name}: ${entry.what}.`;
+    tile(looper, entry, i);
+    wear(looper, entry, carried, look.set);
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, LOOPER_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, LOOPER_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 12, y + h + 52, LOOPER_TILE_W - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** Two takes already in a looper, its loop running at `seconds` a lap, and a Demo of its own in Preview. */
+const takes = (looper, [a, b], { seconds = 3, demo = 'off' } = {}) => {
+  const [first, second] = looper._children.Looper.lanes;
+  Object.assign(looper._children.Looper, {
+    running: true, loopSeconds: seconds, demo,
+    lanes: [{ ...first, label: 'Cutoff', points: shapePoints(a) }, { ...second, label: 'Resonance', points: shapePoints(b) }],
+  });
+};
+const TAKES = [['sine', 'steps'], ['hump', 'wander'], ['ramp', 'sine'], ['wander', 'hump']];
+
+const LOOPER_PANELS_LIST = [
+  ['looper-attention', () => looperPanel('attention', 'Attention', 'the whole looper. Look here plays from a script; Beat pulse waits for the transport: press Play.', (looper, entry, i) => {
+    takes(looper, TAKES[i % TAKES.length]);
+  }, {
+    script: { name: 'Look here', source: `// Plays the Look here looper's own animation every four seconds, as a panel would to draw the eye
+// to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['looper-loop', () => looperPanel('loop', 'Loop', 'the loop going round. Each runs its loop in Preview, a lap every two and a half seconds.', (looper, entry, i) => {
+    takes(looper, TAKES[i], { seconds: 2.5 });
+  })],
+  ['looper-curve', () => looperPanel('curve', 'Curve', 'each take as it plays, and what it sends. Each runs its loop in Preview.', (looper, entry, i) => {
+    takes(looper, TAKES[(i + 1) % TAKES.length]);
+  })],
+  ['looper-record', () => looperPanel('record', 'Record', 'a take as it is drawn. A hand drawn by itself in Preview records each; press and move in a lane to take over.', (looper, entry, i) => {
+    takes(looper, TAKES[i], { demo: 'draw' });
+  })],
+  ['looper-demo', () => looperPanel('demo', 'Demo', 'takes drawn by themselves in Preview, never stored, never sent, never in a plug-in. Record one to take over.', (looper, entry, i) => {
+    takes(looper, TAKES[i + 2]);
+  })],
+];
+
+export const LOOPER_PANELS = LOOPER_PANELS_LIST;

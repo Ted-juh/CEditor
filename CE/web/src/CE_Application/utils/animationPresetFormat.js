@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Looper's loop, curve, record and demo (utils/looperMotion.js).
+const LOOPER_FIELD_WORDS = Object.freeze({
+  'Looper.demo': ['off', 'draw', 'shapes'],
+});
+const LOOPER_FIELD_SWITCHES = Object.freeze([
+  'Looper.lapFlash', 'Looper.playheadTrail', 'Looper.playedLit', 'Looper.lapLamps', 'Looper.beadGlow', 'Looper.readout',
+  'Looper.peakSpark', 'Looper.level', 'Looper.recGlow', 'Looper.penTrail', 'Looper.takeSwap',
+]);
 // The Matrix's routes, hand and demo (utils/matrixMotion.js).
 const MATRIX_FIELD_WORDS = Object.freeze({
   'Matrix.demo': ['off', 'sweep', 'patch'],
@@ -322,6 +330,9 @@ export function cleanPreset(raw) {
     // A Matrix's routes, hand and demo.
     else if (MATRIX_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (MATRIX_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Looper's loop, curve, record and demo.
+    else if (LOOPER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (LOOPER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

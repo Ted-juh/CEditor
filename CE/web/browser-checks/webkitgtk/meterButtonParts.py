@@ -28,7 +28,8 @@
 # envelopeMotion.js the Envelope's motion, joystickMotion.js the XY pad's, stepSequencerMotion.js the
 # Step Sequencer's, wheelMotion.js the pitch and mod wheels', drumPadMotion.js the Drum Pads',
 # crossfaderMotion.js the Crossfader's, chordArpMotion.js the Chord Pad's and the Arp's, noteRibbonMotion.js
-# the Note Ribbon's, transportMotion.js the Transport's, matrixMotion.js the Matrix's. It needs a wider screen, as the editor's side panels
+# the Note Ribbon's, transportMotion.js the Transport's, matrixMotion.js the Matrix's, looperMotion.js the
+# Looper's. It needs a wider screen, as the editor's side panels
 # would cover the panel's right side:
 #
 #   Xvfb :97 -screen 0 2400x1300x24 &
@@ -40,7 +41,7 @@ from gi.repository import GLib, Gtk, WebKit2
 
 URL, OUT = sys.argv[1], sys.argv[2]
 SCENARIO_FILE = sys.argv[3] if len(sys.argv) > 3 else 'meterButtonParts.js'
-WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE in ('lcdScreen.js', 'keyboardKeys.js', 'pixelScreen.js', 'envelopeMotion.js', 'joystickMotion.js', 'stepSequencerMotion.js', 'wheelMotion.js', 'drumPadMotion.js', 'crossfaderMotion.js', 'chordArpMotion.js', 'noteRibbonMotion.js', 'transportMotion.js', 'matrixMotion.js') else (1700, 1100)
+WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE in ('lcdScreen.js', 'keyboardKeys.js', 'pixelScreen.js', 'envelopeMotion.js', 'joystickMotion.js', 'stepSequencerMotion.js', 'wheelMotion.js', 'drumPadMotion.js', 'crossfaderMotion.js', 'chordArpMotion.js', 'noteRibbonMotion.js', 'transportMotion.js', 'matrixMotion.js', 'looperMotion.js') else (1700, 1100)
 os.makedirs(OUT, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 PANELS_DIR = os.path.join(HERE, '../../../panels/Components')
@@ -105,6 +106,10 @@ PANELS = {key: open(os.path.join(PANELS_DIR, path), encoding='utf-8').read() for
     'mx-routes': 'Matrix/Matrix Routes.cepanel',
     'mx-hand': 'Matrix/Matrix Hand.cepanel',
     'mx-demo': 'Matrix/Matrix Demo.cepanel',
+    'lp-loop': 'Looper/Looper Loop.cepanel',
+    'lp-curve': 'Looper/Looper Curve.cepanel',
+    'lp-record': 'Looper/Looper Record.cepanel',
+    'lp-demo': 'Looper/Looper Demo.cepanel',
 }.items()}
 SCENARIO = open(os.path.join(HERE, SCENARIO_FILE), encoding='utf-8').read()
 DISPLAY = os.environ.get('DISPLAY', ':97')

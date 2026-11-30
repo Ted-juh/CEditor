@@ -1,0 +1,275 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "dc835834-c0b5-4e1a-9f3d-dc835834dc83",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Looper Record",
+  "scriptId": "component_looper-record",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 358,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF34383E",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "cassette-deck"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1709595316000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Looper · Record","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1709595316001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a take as it is drawn. A hand drawn by itself in Preview records each; press and move in a lane to take over.","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RecGlow","id":"ctrl_1709595316002","description":"Rec glow: the lane being recorded rimmed in red.","controlType":"Looper"},
+        "Transform": {"x":174,"y":112,"width":236,"height":132},
+        "Looper": {"loopSeconds":3,"lanes":[{"id":"g0","label":"Cutoff","points":[{"t":0,"v":0.5},{"t":0.041666666666666664,"v":0.5983512371389581},{"t":0.08333333333333333,"v":0.6899999999999998},{"t":0.125,"v":0.7687005768508881},{"t":0.16666666666666666,"v":0.8290896534380867},{"t":0.20833333333333334,"v":0.867051813989846},{"t":0.25,"v":0.88},{"t":0.2916666666666667,"v":0.867051813989846},{"t":0.3333333333333333,"v":0.8290896534380868},{"t":0.375,"v":0.7687005768508881},{"t":0.4166666666666667,"v":0.6899999999999998},{"t":0.4583333333333333,"v":0.5983512371389581},{"t":0.5,"v":0.5},{"t":0.5416666666666666,"v":0.40164876286104245},{"t":0.5833333333333334,"v":0.3099999999999998},{"t":0.625,"v":0.23129942314911195},{"t":0.6666666666666666,"v":0.17091034656191356},{"t":0.7083333333333334,"v":0.13294818601015396},{"t":0.75,"v":0.12},{"t":0.7916666666666666,"v":0.1329481860101539},{"t":0.8333333333333334,"v":0.1709103465619135},{"t":0.875,"v":0.2312994231491119},{"t":0.9166666666666666,"v":0.3099999999999995},{"t":0.9583333333333334,"v":0.40164876286104245},{"t":0.999,"v":0.49761240529308765}],"rest":0,"enabled":true,"colour":"FF39D98A"},{"id":"g1","label":"Resonance","points":[{"t":0,"v":0.2},{"t":0.041666666666666664,"v":0.2},{"t":0.08333333333333333,"v":0.2},{"t":0.125,"v":0.2},{"t":0.16666666666666666,"v":0.2},{"t":0.20833333333333334,"v":0.2},{"t":0.25,"v":0.75},{"t":0.2916666666666667,"v":0.75},{"t":0.3333333333333333,"v":0.75},{"t":0.375,"v":0.75},{"t":0.4166666666666667,"v":0.75},{"t":0.4583333333333333,"v":0.75},{"t":0.5,"v":0.45},{"t":0.5416666666666666,"v":0.45},{"t":0.5833333333333334,"v":0.45},{"t":0.625,"v":0.45},{"t":0.6666666666666666,"v":0.45},{"t":0.7083333333333334,"v":0.45},{"t":0.75,"v":0.9},{"t":0.7916666666666666,"v":0.9},{"t":0.8333333333333334,"v":0.9},{"t":0.875,"v":0.9},{"t":0.9166666666666666,"v":0.9},{"t":0.9583333333333334,"v":0.9},{"t":0.999,"v":0.9}],"rest":0,"enabled":true,"colour":"FF5B9BD5"}],"recGlow":true,"demo":"draw"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RecGlowCaption","id":"ctrl_1709595316003","controlType":"Label"},
+        "Transform": {"x":171,"y":256,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Rec glow","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RecGlowHow","id":"ctrl_1709595316004","controlType":"Label"},
+        "Transform": {"x":171,"y":278,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WHILE RECORDING","_children":{"Fill":{"colour":"FFE0A88C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RecGlowWhat","id":"ctrl_1709595316005","controlType":"Label"},
+        "Transform": {"x":173,"y":296,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the lane being recorded rimmed in red","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Pen","id":"ctrl_1709595316006","description":"Pen: the pen's tip and its last stroke, glowing.","controlType":"Looper"},
+        "Transform": {"x":436,"y":112,"width":236,"height":132},
+        "Looper": {"loopSeconds":3,"lanes":[{"id":"g0","label":"Cutoff","points":[{"t":0,"v":0.15},{"t":0.041666666666666664,"v":0.16192596079882612},{"t":0.08333333333333333,"v":0.19689110867544637},{"t":0.125,"v":0.25251262658470836},{"t":0.16666666666666666,"v":0.32500000000000007},{"t":0.20833333333333334,"v":0.4094133342141175},{"t":0.25,"v":0.4999999999999999},{"t":0.2916666666666667,"v":0.5905866657858824},{"t":0.3333333333333333,"v":0.6749999999999997},{"t":0.375,"v":0.7474873734152916},{"t":0.4166666666666667,"v":0.8031088913245535},{"t":0.4583333333333333,"v":0.8380740392011738},{"t":0.5,"v":0.85},{"t":0.5416666666666666,"v":0.838074039201174},{"t":0.5833333333333334,"v":0.8031088913245534},{"t":0.625,"v":0.7474873734152916},{"t":0.6666666666666666,"v":0.6750000000000005},{"t":0.7083333333333334,"v":0.5905866657858818},{"t":0.75,"v":0.5},{"t":0.7916666666666666,"v":0.4094133342141182},{"t":0.8333333333333334,"v":0.3249999999999997},{"t":0.875,"v":0.2525126265847084},{"t":0.9166666666666666,"v":0.1968911086754467},{"t":0.9583333333333334,"v":0.161925960798826},{"t":0.999,"v":0.150006908700352}],"rest":0,"enabled":true,"colour":"FF39D98A"},{"id":"g1","label":"Resonance","points":[{"t":0,"v":0.8306112049498463},{"t":0.041666666666666664,"v":0.8248819895295241},{"t":0.08333333333333333,"v":0.5813572733564736},{"t":0.125,"v":0.44987462320442567},{"t":0.16666666666666666,"v":0.5918819043481102},{"t":0.20833333333333334,"v":0.6798053699450535},{"t":0.25,"v":0.5548414964572566},{"t":0.2916666666666667,"v":0.4351378175330254},{"t":0.3333333333333333,"v":0.348845887960294},{"t":0.375,"v":0.1608597946598848},{"t":0.4166666666666667,"v":0.0729474327293369},{"t":0.4583333333333333,"v":0.30934307765117136},{"t":0.5,"v":0.587201072419083},{"t":0.5416666666666666,"v":0.5927033509792491},{"t":0.5833333333333334,"v":0.5146708268896132},{"t":0.625,"v":0.5615546812389719},{"t":0.6666666666666666,"v":0.5880249654385596},{"t":0.7083333333333334,"v":0.5755619021812955},{"t":0.75,"v":0.7287362982430368},{"t":0.7916666666666666,"v":0.9085967072414406},{"t":0.8333333333333334,"v":0.7706129084479916},{"t":0.875,"v":0.4448600950580198},{"t":0.9166666666666666,"v":0.3067798433740251},{"t":0.9583333333333334,"v":0.31682255528722725},{"t":0.999,"v":0.28478675373451673}],"rest":0,"enabled":true,"colour":"FF5B9BD5"}],"penTrail":true,"demo":"draw"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PenCaption","id":"ctrl_1709595316007","controlType":"Label"},
+        "Transform": {"x":433,"y":256,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pen","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PenHow","id":"ctrl_1709595316008","controlType":"Label"},
+        "Transform": {"x":433,"y":278,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WHILE RECORDING","_children":{"Fill":{"colour":"FFE0A88C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PenWhat","id":"ctrl_1709595316009","controlType":"Label"},
+        "Transform": {"x":435,"y":296,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the pen's tip and its last stroke, glowing","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TakeSwap","id":"ctrl_1709595316010","description":"Take swap: the old take fades as the new one settles.","controlType":"Looper"},
+        "Transform": {"x":698,"y":112,"width":236,"height":132},
+        "Looper": {"loopSeconds":3,"lanes":[{"id":"g0","label":"Cutoff","points":[{"t":0,"v":0.12},{"t":0.041666666666666664,"v":0.15166666666666673},{"t":0.08333333333333333,"v":0.1833333333333333},{"t":0.125,"v":0.215},{"t":0.16666666666666666,"v":0.24666666666666673},{"t":0.20833333333333334,"v":0.27833333333333327},{"t":0.25,"v":0.31},{"t":0.2916666666666667,"v":0.34166666666666673},{"t":0.3333333333333333,"v":0.3733333333333333},{"t":0.375,"v":0.405},{"t":0.4166666666666667,"v":0.4366666666666667},{"t":0.4583333333333333,"v":0.46833333333333327},{"t":0.5,"v":0.5},{"t":0.5416666666666666,"v":0.5316666666666665},{"t":0.5833333333333334,"v":0.5633333333333335},{"t":0.625,"v":0.595},{"t":0.6666666666666666,"v":0.6266666666666666},{"t":0.7083333333333334,"v":0.6583333333333334},{"t":0.75,"v":0.6900000000000001},{"t":0.7916666666666666,"v":0.7216666666666666},{"t":0.8333333333333334,"v":0.7533333333333334},{"t":0.875,"v":0.785},{"t":0.9166666666666666,"v":0.8166666666666665},{"t":0.9583333333333334,"v":0.8483333333333335},{"t":0.999,"v":0.8792400000000001}],"rest":0,"enabled":true,"colour":"FF39D98A"},{"id":"g1","label":"Resonance","points":[{"t":0,"v":0.5},{"t":0.041666666666666664,"v":0.5983512371389581},{"t":0.08333333333333333,"v":0.6899999999999998},{"t":0.125,"v":0.7687005768508881},{"t":0.16666666666666666,"v":0.8290896534380867},{"t":0.20833333333333334,"v":0.867051813989846},{"t":0.25,"v":0.88},{"t":0.2916666666666667,"v":0.867051813989846},{"t":0.3333333333333333,"v":0.8290896534380868},{"t":0.375,"v":0.7687005768508881},{"t":0.4166666666666667,"v":0.6899999999999998},{"t":0.4583333333333333,"v":0.5983512371389581},{"t":0.5,"v":0.5},{"t":0.5416666666666666,"v":0.40164876286104245},{"t":0.5833333333333334,"v":0.3099999999999998},{"t":0.625,"v":0.23129942314911195},{"t":0.6666666666666666,"v":0.17091034656191356},{"t":0.7083333333333334,"v":0.13294818601015396},{"t":0.75,"v":0.12},{"t":0.7916666666666666,"v":0.1329481860101539},{"t":0.8333333333333334,"v":0.1709103465619135},{"t":0.875,"v":0.2312994231491119},{"t":0.9166666666666666,"v":0.3099999999999995},{"t":0.9583333333333334,"v":0.40164876286104245},{"t":0.999,"v":0.49761240529308765}],"rest":0,"enabled":true,"colour":"FF5B9BD5"}],"takeSwap":true,"demo":"draw"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TakeSwapCaption","id":"ctrl_1709595316011","controlType":"Label"},
+        "Transform": {"x":695,"y":256,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Take swap","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TakeSwapHow","id":"ctrl_1709595316012","controlType":"Label"},
+        "Transform": {"x":695,"y":278,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LET GO","_children":{"Fill":{"colour":"FFE0A88C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TakeSwapWhat","id":"ctrl_1709595316013","controlType":"Label"},
+        "Transform": {"x":697,"y":296,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the old take fades as the new one settles","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

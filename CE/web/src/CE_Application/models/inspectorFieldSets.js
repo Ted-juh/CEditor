@@ -16,6 +16,27 @@ import { CHORD_DEMOS, CHORD_DEMO_LABELS, ARP_DEMOS, ARP_DEMO_LABELS } from '../u
 import { RIBBON_DEMOS, RIBBON_DEMO_LABELS } from '../utils/noteRibbonMotion.js';
 import { TRANSPORT_DEMOS, TRANSPORT_DEMO_LABELS } from '../utils/transportMotion.js';
 import { MATRIX_DEMOS, MATRIX_DEMO_LABELS } from '../utils/matrixMotion.js';
+import { LOOPER_DEMOS, LOOPER_DEMO_LABELS } from '../utils/looperMotion.js';
+
+// The Looper's motion (utils/looperMotion.js), drawn in Preview and the player, never sent.
+export const LOOPER_MOTION_FIELDS = [
+  { key: 'lapFlash', kind: 'toggle', label: 'Lap flash', span: 1, defaultOn: false, hint: 'The lanes flash as the loop comes round.' },
+  { key: 'playheadTrail', kind: 'toggle', label: 'Trail', span: 1, defaultOn: false, hint: 'A wash fading behind the playhead.' },
+  { key: 'playedLit', kind: 'toggle', label: 'Played lit', span: 1, defaultOn: false, hint: 'The part of each take played this lap, lit.' },
+  { key: 'lapLamps', kind: 'toggle', label: 'Lap lamps', span: 1, defaultOn: false, hint: 'Four lamps along the foot, one lit for each lap in turn.' },
+  { key: 'beadGlow', kind: 'toggle', label: 'Bead glow', span: 1, defaultOn: false, hint: 'The dot on each take glows as high as the take is.' },
+  { key: 'readout', kind: 'toggle', label: 'Readout', span: 1, defaultOn: false, hint: 'Each lane\'s value at the playhead, as a number at its top right.' },
+  { key: 'peakSpark', kind: 'toggle', label: 'Peaks', span: 1, defaultOn: false, hint: 'A spark where a take turns, as the playhead passes it.' },
+  { key: 'level', kind: 'toggle', label: 'Level', span: 1, defaultOn: false, hint: 'A level at each lane\'s end: the value it sends.' },
+  { key: 'recGlow', kind: 'toggle', label: 'Rec glow', span: 1, defaultOn: false, hint: 'The lane being recorded, rimmed in red.' },
+  { key: 'penTrail', kind: 'toggle', label: 'Pen', span: 1, defaultOn: false, hint: 'The pen\'s tip and its last stroke glowing as you record.' },
+  { key: 'takeSwap', kind: 'toggle', label: 'Take swap', span: 1, defaultOn: false, hint: 'As you let go, the take you replaced fades out behind the new one.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: LOOPER_DEMOS,
+    hint: 'In Preview only: takes drawn by themselves, never stored or sent, until a hand records; back a while after. Never in an exported plug-in.',
+    options: LOOPER_DEMOS.map((demo) => [demo, LOOPER_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Matrix's motion (utils/matrixMotion.js), drawn in Preview and the player, never sent.
 export const MATRIX_MOTION_FIELDS = [
@@ -488,6 +509,7 @@ export const FIELD_SETS = {
   ChordPad: [...CHORDPAD_FIELDS, ...CHORDPAD_PERFORMANCE_FIELDS, ...CHORDPAD_MOTION_FIELDS],
   Arp: ARP_MOTION_FIELDS,
   Transport: TRANSPORT_MOTION_FIELDS,
+  Looper: LOOPER_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

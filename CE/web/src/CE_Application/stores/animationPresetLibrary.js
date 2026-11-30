@@ -50,6 +50,7 @@ import { CHORD_ARP_PRESET_GROUPS, CHORD_ARP_PRESETS } from '../utils/chordArpPre
 import { NOTE_RIBBON_PRESET_GROUPS, NOTE_RIBBON_PRESETS } from '../utils/noteRibbonPresets.js';
 import { TRANSPORT_PRESET_GROUPS, TRANSPORT_PRESETS } from '../utils/transportPresets.js';
 import { MATRIX_PRESET_GROUPS, MATRIX_PRESETS } from '../utils/matrixPresets.js';
+import { LOOPER_PRESET_GROUPS, LOOPER_PRESETS } from '../utils/looperPresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -98,6 +99,7 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Note Ribbon', groups: byGroups(NOTE_RIBBON_PRESET_GROUPS, NOTE_RIBBON_PRESETS) },
   { component: 'Transport', groups: byGroups(TRANSPORT_PRESET_GROUPS, TRANSPORT_PRESETS) },
   { component: 'Matrix', groups: byGroups(MATRIX_PRESET_GROUPS, MATRIX_PRESETS) },
+  { component: 'Looper', groups: byGroups(LOOPER_PRESET_GROUPS, LOOPER_PRESETS) },
 ]);
 
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));

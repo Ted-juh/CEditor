@@ -173,6 +173,7 @@
   import { chordMotionOf, chordMoves, arpMotionOf, arpMoves } from '../utils/chordArpMotion.js';
   import { ribbonMotionOf, ribbonMoves } from '../utils/noteRibbonMotion.js';
   import { transportMotionOf, transportMoves } from '../utils/transportMotion.js';
+  import { looperMotionOf, looperMoves } from '../utils/looperMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -3046,6 +3047,10 @@
     if (looper.running !== false) { ensureLooperTicker(); void orbitClock; } else void sourceSought;
     const next = { ...looper, __phase: looperPhaseFor(control) };
     if (looperSynced(control)) next.__beatsPerBar = $transport.beatsPerBar;
+    // A looper with motion (utils/looperMotion.js; the Components showcase's Looper) is told whether its
+    // Demo may draw here (`testSignals`: never in an exported plug-in). Drawn only: the lanes it sends are
+    // the real ones.
+    if (looperMoves(looperMotionOf(looper))) next.__testSignals = testSignals;
     const sess = sessionFor(control);
     if (typeof sess?.looperRecLane === 'number') { next.__recLane = sess.looperRecLane; next.__recPoints = sess.looperRecPoints ?? []; }
     return { ...resolved, control: { ...base, _children: { ...base._children, Looper: next } } };

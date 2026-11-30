@@ -1298,6 +1298,26 @@ export const SECTION_DEFAULTS = {
     gridColour: '22FFFFFF',
     playheadColour: 'FFFFFFFF',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/looperMotion.js; the Components showcase's Looper). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Loop: the lanes flashing as it comes round, a wash behind
+    // the playhead, the part played this lap lit, lamps counting the laps.
+    lapFlash: false,
+    playheadTrail: false,
+    playedLit: false,
+    lapLamps: false,
+    // Curve: the bead glowing by its value, each lane's value as a number, a spark where a curve turns,
+    // a level at each lane's end.
+    beadGlow: false,
+    readout: false,
+    peakSpark: false,
+    level: false,
+    // Record: the lane being recorded rimmed in red, the pen and its last stroke, the old take fading.
+    recGlow: false,
+    penTrail: false,
+    takeSwap: false,
+    // Takes drawn by themselves in Preview: off | draw | shapes. Drawn only, never stored or sent, never
+    // in an exported plug-in; a hand that records takes it over.
+    demo: 'off',
   },
 
   /** ChordPad — PLAYS the synth: key/scale-aware pads that emit MIDI notes.

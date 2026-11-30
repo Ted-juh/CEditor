@@ -2213,3 +2213,62 @@ third, as a synth would), Demo (Satellite).
   `browser-checks/matrixShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a cell
   taken and let go by a real pointer; and `webkitgtk/matrixMotion.js` in WebKitGTK (11 checks and the
   frame rates, a cell dragged by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Looper (2026-11-30)
+
+The nineteenth component, the owner's choice after the Matrix, from the Looper, the Macro, the Recorder
+and the Turing machine, with the catalogue below as I proposed it and the rules carried over.
+
+### What it is
+
+- **What it draws** (`editor/LooperRenderer.svelte`, `utils/looperLayout.js`). A stack of lanes, each a
+  take: a value over the loop, recorded by pressing in the lane and moving across it, drawn as a filled
+  curve, with a dot where the shared playhead crosses it. Not an audio looper: what a lane sends is a
+  value, to whatever its port is bound to, on the loop's clock.
+- **What moves already.** The playhead, from the loop's own clock in Preview and the player (or the
+  transport's, synced); the dots on the takes with it; a take as it is recorded. Beat pulse, an
+  Attention preset every component has, plays on the transport's beat.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole looper |
+| Loop | 2 | Lap flash, Trail (a wash behind the playhead), Played lit (the part played this lap), Lap lamps |
+| Curve | 2 | Bead glow, Readout (each lane's value), Peaks (a spark where a take turns), Level (what it sends) |
+| Record | 2 | Rec glow (the lane rimmed in red), Pen (its tip and last stroke), Take swap (the old take fading) |
+| Demo | 2 | Draw (a hand drawn as one records a lane at a time), Shapes (each take turning into the next) |
+
+**Panels**, five: Attention (Graphite Studio), Loop (Reel; a lap every two and a half seconds), Curve
+(Phosphor), Record (Cassette Deck; the Draw demo's hand records), Demo (Laboratory). Every looper runs
+its loop with two takes in it, bound to nothing, so nothing is sent.
+
+### As built (2026-11-30)
+
+- **The Demo draws takes, never stores or sends them.** The renderer works them out from the time since
+  it began: Draw's hand draws a shape across one lane in 1.6 s, lets it go, and the take plays 1.4 s
+  before the hand moves to the next lane, a new shape each time round; Shapes holds each lane's shape
+  3.2 s, the last second of it turning into the next, the lanes out of step. The lanes sent are the real
+  ones. It runs only while no hand records and for two seconds after one lets go. `looperShowcase.mjs`
+  holds that nothing is sent while it does.
+- **Draw's hand is drawn as a hand.** While it draws, the lane is the one being recorded, so the rim, the
+  pen and its stroke show as they would for a person, and the take it replaces fades as it lets go: the
+  Record presets show without a person. A take swap is told from the takes themselves, a lane's take
+  differing from the one drawn a moment before, not while it is being recorded, and not as the Demo
+  hands over to the real takes or back.
+- **The motion** (`utils/looperMotion.js`, pure): the Demo's shapes and its two timelines, a lap as the
+  phase wraps, the flash, the lamps, the trail as slices behind the playhead (round the seam to the
+  loop's end), where a take turns and whether the playhead passed it, the spark, the readout, the rim's
+  pulse, the pen's last stroke, and the swap's ghost and flash by time.
+- **The checks read the first lane-coloured path and the first line 1.5 wide.** So every layer is drawn
+  after the takes and the shared playhead, and none of them is a line 1.5 wide.
+- **Refused, with the reason:** what plays as the loop goes round (Lap flash, Trail, Played lit, Lap
+  lamps) on a looper whose loop is stopped; Trail on one that hides its playhead; what plays as a take is
+  recorded (Rec glow, Pen, Take swap) on one no hand may record on.
+- **Under reduced motion** the playhead still moves (it is the loop's clock, not this), and the part
+  played, the numbers, the levels and the lamps still say where it is; nothing else moves.
+- **Its shadows are cast, not filtered.** In WebKitGTK the panels draw 57 to 62 frames a second.
+- **Checked by** `test/looperMotion.test.js` and `test/looperPresets.test.js`;
+  `browser-checks/looperShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a take
+  recorded by a real pointer; and `webkitgtk/looperMotion.js` in WebKitGTK (14 checks and the frame
+  rates, a take recorded by xdotool, run by hand through `meterButtonParts.py`).

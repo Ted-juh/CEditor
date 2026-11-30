@@ -265,6 +265,19 @@ const EXEMPT = {
   'matrix.activeHalo': 'ditto',
   'matrix.changeFlash': 'ditto',
   'matrix.demo': 'amounts drawn in Preview only, never sent; a script sets the real ones with ce.components.matrix',
+  // The Looper's motion (utils/looperMotion.js): how the loop and its takes are drawn, never a take.
+  'looper.lapFlash': 'how the loop is drawn, set with its look',
+  'looper.playheadTrail': 'ditto',
+  'looper.playedLit': 'ditto',
+  'looper.lapLamps': 'ditto',
+  'looper.beadGlow': 'how a take is drawn as it plays, set with its look',
+  'looper.readout': 'ditto',
+  'looper.peakSpark': 'ditto',
+  'looper.level': 'ditto',
+  'looper.recGlow': 'how a take is drawn as it is recorded, set with its look',
+  'looper.penTrail': 'ditto',
+  'looper.takeSwap': 'ditto',
+  'looper.demo': 'takes drawn in Preview only, never stored or sent; a script records real ones with ce.components.looper',
 };
 
 /** Every field of a family's section that no verb writes. */
