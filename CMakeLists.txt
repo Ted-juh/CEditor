@@ -14,6 +14,7 @@ set(CE_ROOT "${CMAKE_SOURCE_DIR}/CE")
 if(APPLE)
     set_source_files_properties(
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerMain.cpp"
+        "${CE_ROOT}/src/InstrumentHost/HostRuntimeShell.cpp"
         "${CE_ROOT}/src/InstrumentHost/IsolatedPluginProxy.cpp"
         PROPERTIES LANGUAGE OBJCXX)
 endif()

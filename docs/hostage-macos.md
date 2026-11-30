@@ -316,6 +316,28 @@ Accessory workers. The Dock showed only the main app entry. Surge's native menu
 opened after scrolling/panning, and all three workers remained Accessory after
 interaction. The package passed deep/strict ad-hoc signature verification.
 
+## Full-width controls and reachable editor headers (2026-11-30)
+
+The standalone Mac shell keeps the web page full-width and reserves dock space
+only below the global controls and keyboard. The page reports that boundary as
+a viewport fraction, so resizing and keyboard layout changes follow the actual
+DOM layout. An AppKit wrapper masks the native WebView over the dock and passes
+pointer events through to JUCE; the rack and its lower inspector reserve the
+same width. Other shells retain their existing split layout.
+
+Native editor card headers stay pinned while their card scrolls upward. The
+`>>` button returns an expanded editor to the sidebar; `×` closes its editor.
+The vendor view remains clipped below the pinned controls.
+
+Built and installed `mac-layout-4`. Verified full-width header/keyboard with
+Dexed, Surge XT and Nova open, lower inspector sizing, vertical scrolling,
+Surge's leftward fly-out and return button, editor close/reopen, and resizing
+the app to a shorter window. The scrolled Surge header remained accessible
+above its clipped native content. The dock bridge unit test and five native
+worker/Mach-O tests passed; deep/strict signature verification passed. A new
+Documents permission prompt initially interrupted Surge loading after bundle
+replacement; allowing access and restarting restored the existing rack.
+
 ## Reference points
 
 - [Apple: universal macOS binaries](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary)

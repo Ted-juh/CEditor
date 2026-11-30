@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { hostNativeDock } from '../src/CE_Application/sections/hostNativeDock.js';
+
+test('native dock measures below global controls, reserves width and disconnects', () => {
+  const original = Object.fromEntries(['window', 'ResizeObserver', 'MutationObserver',
+    'requestAnimationFrame', 'cancelAnimationFrame'].map(key => [key, globalThis[key]]));
+  let callback, frame, top = 180, bodyPresent = true, removed;
+  let disconnected = 0;
+  const events = [], styles = [];
+  globalThis.window = { innerHeight: 900, __JUCE__: {
+    initialisationData: { hostDockLayout: [true] }, backend: {
+      addEventListener(name, fn) { assert.equal(name, 'hostDockLayout'); callback = fn; return 7; },
+      removeEventListener(id) { removed = id; },
+      emitEvent(name, data) { events.push([name, data]); },
+    },
+  } };
+  const observers = [];
+  globalThis.ResizeObserver = globalThis.MutationObserver = class {
+    constructor(fn) { observers.push(fn); }
+    observe() {}
+    disconnect() { disconnected++; }
+  };
+  globalThis.requestAnimationFrame = fn => { frame = fn; return 1; };
+  globalThis.cancelAnimationFrame = () => {};
+  try {
+    const action = hostNativeDock({
+      querySelector: () => bodyPresent ? { getBoundingClientRect: () => ({ top }) } : null,
+      querySelectorAll: () => [],
+      style: { setProperty: (...args) => styles.push(args) },
+    });
+    frame();
+    assert.deepEqual(events, [['hostDockMetrics', { topFraction: 0.2 }]]);
+    callback({ widthFraction: 0.4 });
+    assert.deepEqual(styles, [['--native-dock-width', '40%']]);
+    observers[0](); frame();
+    assert.equal(events.length, 1, 'unchanged measurements must not cause layout loops');
+    top = 270; observers[0](); frame();
+    assert.equal(events.at(-1)[1].topFraction, 0.3);
+    bodyPresent = false; observers[1](); frame();
+    assert.equal(events.at(-1)[1].topFraction, 1, 'no rack body hides the native pane');
+    action.destroy();
+    assert.equal(removed, 7);
+    assert.equal(disconnected, 2);
+    window.__JUCE__.initialisationData = {};
+    assert.deepEqual(hostNativeDock({}), {}, 'older shells retain their layout');
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
+    }
+  }
+});

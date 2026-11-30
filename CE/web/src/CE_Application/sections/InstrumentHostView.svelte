@@ -1,4 +1,5 @@
 <script>
+  import { hostNativeDock } from './hostNativeDock.js';
   import HostConfirmButton from './HostConfirmButton.svelte';
   import HostPickupIndicator from './HostPickupIndicator.svelte';
   import HostPartIssueIcons from './HostPartIssueIcons.svelte';
@@ -665,7 +666,7 @@
 }} onblur={cancelTransientInput} />
 <svelte:document onvisibilitychange={cancelBuildHoldWhenHidden} />
 
-<div class="host-workspace" data-testid="instrument-host-workspace" use:selectAllOnFocus>
+<div class="host-workspace" data-testid="instrument-host-workspace" use:selectAllOnFocus use:hostNativeDock>
   <header class="host-header">
     <div class="host-brand">
       <span class="host-logo-frame">
@@ -2271,6 +2272,7 @@
 </div>
 
 <style>
+  .rack-workspace, .primary-workspace, .host-dock { margin-right: var(--native-dock-width, 0%); }
   .host-workspace {
     display: flex;
     flex-direction: column;

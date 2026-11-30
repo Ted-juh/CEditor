@@ -1,4 +1,5 @@
 #include "HostRuntimeShell.h"
+#include "MacWebViewDock.h"
 #include "ControlSurface/Ctrl49SurfaceBroker.h"
 #include "ControlSurface/Ctrl49Endpoints.h"
 #include "ControlSurface/Ctrl49EmbeddedAssets.h"
@@ -340,6 +341,16 @@ HostRuntimeShell::HostRuntimeShell()
             keyboardViewFile.replaceWithText (juce::JSON::toString (view));
         });
 
+   #if JUCE_MAC
+    webViewOptions = webViewOptions
+        .withInitialisationData ("hostDockLayout", true)
+        .withEventListener ("hostDockMetrics", [this] (const juce::var& metrics)
+        {
+            editorDockTop = juce::jlimit (0.0, 1.0, (double) metrics["topFraction"]);
+            resized();
+        });
+   #endif
+
     if (juce::WebBrowserComponent::areOptionsSupported (webViewOptions))
     {
         webView = std::make_unique<ceditor::TrustedWebBrowser> (webViewOptions);
@@ -388,6 +399,7 @@ void HostRuntimeShell::emitToWebView (const juce::String& eventName, const juce:
 void HostRuntimeShell::resized()
 {
     auto area = getLocalBounds();
+    juce::Rectangle<int> dock;
 
     if (editorPane.isVisible())
     {
@@ -395,11 +407,26 @@ void HostRuntimeShell::resized()
         // half the window — anything wider scrolls inside the pane's viewport.
         const auto paneWidth = juce::jlimit (280, juce::jmax (280, area.getWidth() / 2),
                                              editorPane.preferredWidth());
-        editorPane.setBounds (area.removeFromRight (paneWidth));
+        dock = area.removeFromRight (paneWidth);
+       #if JUCE_MAC
+        dock.removeFromTop (juce::roundToInt (getHeight() * editorDockTop));
+       #endif
+        editorPane.setBounds (dock);
     }
 
     if (webView != nullptr)
+    {
+       #if JUCE_MAC
+        webView->setBounds (getLocalBounds());
+        clipWebViewForDock (*webView, dock);
+        editorPane.toFront (false);
+        auto* layout = new juce::DynamicObject();
+        layout->setProperty ("widthFraction", getWidth() > 0 ? (double) dock.getWidth() / getWidth() : 0.0);
+        emitToWebView ("hostDockLayout", juce::var (layout));
+       #else
         webView->setBounds (area);
+       #endif
+    }
 
     statusLabel.setBounds (getLocalBounds());
 }
