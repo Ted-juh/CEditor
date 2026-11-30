@@ -1009,6 +1009,22 @@ two seconds after you stop it plays again. All of it plays in Preview and the ex
 the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves, and the
 stalks and the contour still show what was played.
 
+### Orbit motion
+
+Under **Motion** an **Orbit** can show its satellites going round: each ring lit for a stretch behind its
+satellite (**Path arc**), a ring flashing as its satellite comes round (**Lap flash**), the hub pulsing as
+each cycle begins (**Hub pulse**) and ticks round the edge lit as satellites pass (**Edge ticks**). It can
+show what each sends: a meter for each along the left edge (**Meters**), a spark at the top of each swing
+(**Peak spark**), each satellite's shadow on the axis its output is read from (**Shadow**) and each output
+traced over the last second and a half (**Scope**). And how they stand to one another: lines between
+them, brighter the closer (**Links**), and a flash from the hub where two line up (**Line-up**). **Demo**
+moves the orbit by itself in Preview: a hand drawn as one carries a satellite to a new orbit at a time
+(**Drag**), or the whole orbit speeds up and slows down (**Speed**). The Demo is drawn only and nothing is
+sent; press on the orbit and it waits for you, two seconds after you let go it moves it again. All of it
+plays in Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a
+plug-in; under reduced motion nothing moves but the orbit itself, and the meters, the shadows and the
+links still show what it sends.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1764,6 +1780,10 @@ light), **Record** (Rec pulse, Ink, Layers, Count-in), **Take** (Velocity, Conto
 **Demo** (Play, Record), all settings. What plays back is refused on a recorder that does not play
 (unless its Demo does), what plays as it records on one no hand may arm (unless its Demo records), Row
 light where the gutter is hidden, and Count-in on one that counts none in (unless its Demo does).
+**Orbit** has **Attention**, the whole orbit; **Paths** (Path arc, Lap flash, Hub pulse, Edge ticks),
+**Output** (Meters, Peak spark, Shadow, Scope), **Links** (Links, Line-up) and **Demo** (Drag, Speed), all
+settings. What plays as the satellites go round is refused on a stopped orbit (unless its Demo speeds
+it), what lights a ring where the rings are hidden, and what joins satellites where fewer than two are on.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1997,7 +2017,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   **Looper Attention**, **Loop**, **Curve**, **Record** and **Demo**. **Macro** is the twentieth: **Macro
   Attention**, **Knob**, **Lanes**, **Links** and **Demo**. **Turing machine** is the twenty-first:
   **Turing machine Attention**, **Step**, **Chance**, **Gate** and **Demo**. **Recorder** is the
-  twenty-second: **Recorder Attention**, **Playback**, **Record**, **Take** and **Demo**.
+  twenty-second: **Recorder Attention**, **Playback**, **Record**, **Take** and **Demo**. **Orbit** is the
+  twenty-third: **Orbit Attention**, **Paths**, **Output**, **Links** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2057,7 +2078,9 @@ Most of them play by themselves. A few wait for you:
   themselves, and painting the bars makes them wait for you. **Turing machine Attention**'s Look here
   runs a small script. The **Recorder** panels' own takes are empty, so they play nothing out; their
   Demos play and record takes of their own, and clicking one to arm it makes it wait for you.
-  **Recorder Attention**'s Look here runs a small script.
+  **Recorder Attention**'s Look here runs a small script. The **Orbit** panels run their clocks in
+  Preview, bound to nothing, so nothing is sent; **Orbit Demo**'s move by themselves, and pressing on one
+  makes it wait for you. **Orbit Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

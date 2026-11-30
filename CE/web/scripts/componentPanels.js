@@ -31,6 +31,7 @@ import { shapePoints } from '../src/CE_Application/utils/looperMotion.js';
 import { MACRO_PRESETS } from '../src/CE_Application/utils/macroPresets.js';
 import { TURING_PRESETS } from '../src/CE_Application/utils/turingPresets.js';
 import { RECORDER_PRESETS } from '../src/CE_Application/utils/recorderPresets.js';
+import { ORBIT_PRESETS } from '../src/CE_Application/utils/orbitPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2883,4 +2884,30 @@ export const RECORDER_PANELS = [
   ['recorder-record', () => recorderPanel('record', 'Record', 'a take as it is laid down. Each counts in, records and overdubs by itself in Preview; click one to arm it yourself.', (r) => rolls(r, 'record'))],
   ['recorder-take', () => recorderPanel('take', 'Take', 'what was played, at a glance. Each plays a take of its own by itself in Preview.', (r) => rolls(r, 'play'))],
   ['recorder-demo', () => recorderPanel('demo', 'Demo', 'a take played or recorded by itself in Preview, never a note sent, never in a plug-in. Click to arm it yourself.', (r, entry) => rolls(r, entry.slug))],
+];
+
+// --- The Orbit (docs/design/component-presets.md, The Orbit) ---------------------------------------------
+// Five panels, four tiles to a row: every orbit runs its clock in Preview, a cycle every three seconds and
+// a bit, its satellites bound to nothing, so nothing is sent; Demo's are moved by themselves (drawn, never
+// what is sent, never in a plug-in), which a hand dragging a satellite takes over.
+const ORBIT_LOOKS = {
+  attention: { set: 'satellite', bg: 'FF162B35', ink: 'FFF7F4EC', how: 'FF70CFC0', what: 'FFB9C6CC' },
+  paths: { set: 'gimbal-ring', bg: 'FF1F282D', ink: 'FFF0F4F4', how: 'FFFFB07A', what: 'FFC4CDCF' },
+  output: { set: 'dual-scale', bg: 'FF121416', ink: 'FFEDEDE8', how: 'FFFFC857', what: 'FFA2A7AD' },
+  links: { set: 'floating-halo', bg: 'FF151D25', ink: 'FFF7F4EC', how: 'FF83DDE5', what: 'FFAEB8C2' },
+  demo: { set: 'leatherbound', bg: 'FF171D24', ink: 'FFEEF2F6', how: 'FF8FD3FF', what: 'FFB0BAC4' },
+};
+const orbitPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'orbit', title: 'Orbit', type: 'Orbit', presets: ORBIT_PRESETS, looks: ORBIT_LOOKS,
+  group, label, note, size: [236, 150], tileW: 262, columns: 4, above: 16, tile, script,
+});
+/** Running at `rate` cycles a second in Preview, with a Demo of its own. */
+const circles = (orbit, demo = 'off', rate = 0.3) => Object.assign(orbit._children.Orbit, { running: true, rate, demo });
+
+export const ORBIT_PANELS = [
+  ['orbit-attention', () => orbitPanel('attention', 'Attention', 'the whole orbit. Look here plays from a script; Beat pulse waits for the transport: press Play.', (o) => circles(o), lookHereScript('orbit'))],
+  ['orbit-paths', () => orbitPanel('paths', 'Paths', 'the satellites going round. Each runs its clock in Preview, a cycle every three seconds and a bit.', (o) => circles(o))],
+  ['orbit-output', () => orbitPanel('output', 'Output', 'what each satellite sends, and where it comes from. Each runs its clock in Preview.', (o) => circles(o))],
+  ['orbit-links', () => orbitPanel('links', 'Links', 'how the satellites stand to one another. Each runs its clock in Preview.', (o) => circles(o))],
+  ['orbit-demo', () => orbitPanel('demo', 'Demo', 'the orbit moved by itself in Preview, never sent, never in a plug-in. Drag a satellite to take over.', (o, entry) => circles(o, entry.slug))],
 ];

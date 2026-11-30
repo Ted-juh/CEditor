@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Orbit's paths, output, links and demo (utils/orbitMotion.js).
+const ORBIT_FIELD_WORDS = Object.freeze({
+  'Orbit.demo': ['off', 'drag', 'speed'],
+});
+const ORBIT_FIELD_SWITCHES = Object.freeze([
+  'Orbit.pathArc', 'Orbit.lapFlash', 'Orbit.hubPulse', 'Orbit.edgeTicks', 'Orbit.meters', 'Orbit.peakSpark', 'Orbit.shadow',
+  'Orbit.scope', 'Orbit.links', 'Orbit.lineUp',
+]);
 // The Recorder's playback, record, take and demo (utils/recorderMotion.js).
 const RECORDER_FIELD_WORDS = Object.freeze({
   'Recorder.demo': ['off', 'play', 'record'],
@@ -366,6 +374,9 @@ export function cleanPreset(raw) {
     // A Recorder's playback, record, take and demo.
     else if (RECORDER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (RECORDER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // An Orbit's paths, output, links and demo.
+    else if (ORBIT_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (ORBIT_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

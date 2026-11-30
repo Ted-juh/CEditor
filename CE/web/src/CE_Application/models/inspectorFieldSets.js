@@ -20,6 +20,26 @@ import { LOOPER_DEMOS, LOOPER_DEMO_LABELS } from '../utils/looperMotion.js';
 import { MACRO_DEMOS, MACRO_DEMO_LABELS } from '../utils/macroMotion.js';
 import { TURING_DEMOS, TURING_DEMO_LABELS } from '../utils/turingMotion.js';
 import { RECORDER_DEMOS, RECORDER_DEMO_LABELS } from '../utils/recorderMotion.js';
+import { ORBIT_DEMOS, ORBIT_DEMO_LABELS } from '../utils/orbitMotion.js';
+
+// The Orbit's motion (utils/orbitMotion.js), drawn in Preview and the player, never sent.
+export const ORBIT_MOTION_FIELDS = [
+  { key: 'pathArc', kind: 'toggle', label: 'Path arc', span: 1, defaultOn: false, hint: 'Each satellite\'s ring lit for a stretch behind it.' },
+  { key: 'lapFlash', kind: 'toggle', label: 'Lap flash', span: 1, defaultOn: false, hint: 'A satellite\'s ring flashes as it comes round to where it started.' },
+  { key: 'hubPulse', kind: 'toggle', label: 'Hub pulse', span: 1, defaultOn: false, hint: 'The hub pulses as each whole cycle begins.' },
+  { key: 'edgeTicks', kind: 'toggle', label: 'Edge ticks', span: 1, defaultOn: false, hint: 'Ticks round the edge, lit as satellites pass them.' },
+  { key: 'meters', kind: 'toggle', label: 'Meters', span: 1, defaultOn: false, hint: 'A meter for each satellite along the left edge: the value it sends.' },
+  { key: 'peakSpark', kind: 'toggle', label: 'Peak spark', span: 1, defaultOn: false, hint: 'A spark where a satellite\'s output reaches the top of its swing.' },
+  { key: 'shadow', kind: 'toggle', label: 'Shadow', span: 1, defaultOn: false, hint: 'Each satellite\'s shadow on the axis its output is read from: the side for y and sine, the foot for x.' },
+  { key: 'scope', kind: 'toggle', label: 'Scope', span: 1, defaultOn: false, hint: 'Each output traced over the last second and a half, along the foot.' },
+  { key: 'links', kind: 'toggle', label: 'Links', span: 1, defaultOn: false, hint: 'Lines between the satellites, brighter the closer they are.' },
+  { key: 'lineUp', kind: 'toggle', label: 'Line-up', span: 1, defaultOn: false, hint: 'A flash from the hub where two satellites line up.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: ORBIT_DEMOS,
+    hint: 'In Preview only: the orbit moved by itself, never sent, until a hand drags a satellite; back a while after. Never in an exported plug-in.',
+    options: ORBIT_DEMOS.map((demo) => [demo, ORBIT_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Recorder's motion (utils/recorderMotion.js), drawn in Preview and the player, never a note sent.
 export const RECORDER_MOTION_FIELDS = [
@@ -576,6 +596,7 @@ export const FIELD_SETS = {
   Macro: MACRO_MOTION_FIELDS,
   Turing: TURING_MOTION_FIELDS,
   Recorder: RECORDER_MOTION_FIELDS,
+  Orbit: ORBIT_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

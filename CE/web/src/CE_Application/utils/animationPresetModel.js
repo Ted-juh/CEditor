@@ -231,6 +231,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Macro.')) sections.add('Macro');
     if (path.startsWith('Turing.')) sections.add('Turing');
     if (path.startsWith('Recorder.')) sections.add('Recorder');
+    if (path.startsWith('Orbit.')) sections.add('Orbit');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -662,6 +663,27 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why an Orbit preset would play on nothing on this orbit as it is set up, or '' (the Components
+ * showcase's Orbit: utils/orbitMotion.js). What plays as the satellites go round wants them going round,
+ * or the Speed demo, which turns its own; what lights a ring wants the rings shown; what joins
+ * satellites wants two of them, enabled. What each sends shows whatever they do.
+ */
+export function orbitRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Orbit') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Orbit ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Orbit.')) cfg[path.slice('Orbit.'.length)] = value;
+  const sets = (key) => fields[`Orbit.${key}`] === true;
+  if (['pathArc', 'lapFlash', 'hubPulse', 'edgeTicks', 'peakSpark', 'scope', 'lineUp'].some(sets) && cfg.running === false && cfg.demo !== 'speed') {
+    return 'It plays as the satellites go round, and this orbit is stopped: set it Running.';
+  }
+  if (['pathArc', 'lapFlash'].some(sets) && cfg.showRings === false) return 'It lights the rings, and this orbit hides them: show the Rings.';
+  const enabled = (Array.isArray(cfg.nodes) ? cfg.nodes : []).filter((node) => node?.enabled !== false).length;
+  if (['links', 'lineUp'].some(sets) && enabled < 2) return 'It plays between satellites, and this orbit has fewer than two: add one.';
+  return '';
+}
+
+/**
  * Why a Recorder preset would play on nothing on this recorder as it is set up, or '' (the Components
  * showcase's Recorder: utils/recorderMotion.js). What plays back wants the recorder playing, or a Demo,
  * which plays its own; what plays as it records wants a hand that may arm it, or the Record demo; the
@@ -809,7 +831,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

@@ -2422,3 +2422,53 @@ Playback (Receiver), Record (Console), Take (Blueprint), Demo (Spool).
   `browser-checks/recorderShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a
   recorder armed and disarmed by a real pointer; and `webkitgtk/recorderMotion.js` in WebKitGTK (11
   checks and the frame rates, a recorder armed by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Orbit (2026-11-30)
+
+The twenty-third component, after the Recorder, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/OrbitRenderer.svelte`, `utils/orbitLayout.js`). Satellites going round a
+  hub on dotted rings, each with a spoke, a comet trail and a glow that grows with what it sends.
+- **What moves already.** All of that, on the orbit's own clock in Preview and the player (or the
+  transport's, synced); a satellite under a hand that drags it. It is the most moving component before
+  any of this, so its catalogue draws what the motion means rather than more of it.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole orbit |
+| Paths | 2 | Path arc, Lap flash, Hub pulse, Edge ticks |
+| Output | 2 | Meters (what each sends), Peak spark, Shadow (on the axis it is read from), Scope |
+| Links | 2 | Links (brighter the closer), Line-up (a flash from the hub where two line up) |
+| Demo | 2 | Drag (a hand carrying a satellite to a new orbit at a time), Speed (swelling and slowing) |
+
+**Panels**, five, four tiles to a row: Attention (Satellite), Paths (Gimbal Ring), Output (Dual Scale),
+Links (Floating Halo), Demo (Leatherbound). Every orbit runs, bound to nothing, so nothing is sent.
+
+### As built (2026-11-30)
+
+- **The Demo moves the orbit drawn, never what it sends.** Drag's hand carries one satellite at a time
+  to a new orbit in 0.8 s, the shorter way round, and leaves it there 2 s; Speed's phase is the integral
+  of a rate swelling from a fifth to nearly twice the orbit's own and back every 8 s, so it never jumps.
+- **A press anywhere on an orbit its Demo moves takes the Demo over.** The satellites it draws are not
+  where the real ones are, so one could not be caught by the hit test; the surface now holds the press
+  (`orbitTouch`, `__held`) until it lets go, and the real satellites are then there to be dragged. A press
+  that misses on an orbit with no Demo passes through as before.
+- **Its events are stamped by the time now, not the drawing's clock**, which runs only while something
+  asks it to; stamped by it, a scope got one sample and never drew, and a lap could age past its flash
+  before it was drawn. Writing the clock from the effect instead looped: in a Demo the phase and the
+  satellites are worked out from it.
+- **The line-up check holds a flash coming bright and fading**, not one gone: the default three line up so
+  often that a flash is nearly always fading somewhere.
+- **Refused, with the reason:** what plays as the satellites go round on a stopped orbit, unless its Demo
+  speeds it; what lights a ring where the rings are hidden; what joins satellites where fewer than two
+  are on.
+- **Its shadows are cast, not filtered.** In WebKitGTK the Paths and Output panels, four orbits turning
+  with their trails and these, draw 33 to 36 frames a second; the Demo panel, two, 60.
+- **Checked by** `test/orbitMotion.test.js` and `test/orbitPresets.test.js`;
+  `browser-checks/orbitShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, an orbit
+  taken by a real pointer; and `webkitgtk/orbitMotion.js` in WebKitGTK (9 checks and the frame rates, an
+  orbit taken by xdotool, run by hand through `meterButtonParts.py`).

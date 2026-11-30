@@ -2005,6 +2005,24 @@ export const SECTION_DEFAULTS = {
     ringColour: '332A6BA8',
     centreColour: 'FF3A3A44',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/orbitMotion.js; the Components showcase's Orbit). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Paths: each ring lit behind its satellite, a ring flashing
+    // as its satellite comes round, the hub pulsing each cycle, ticks round the edge as satellites pass.
+    pathArc: false,
+    lapFlash: false,
+    hubPulse: false,
+    edgeTicks: false,
+    // Output: a meter for each satellite, a spark at the top of its swing, its shadow, a scope.
+    meters: false,
+    peakSpark: false,
+    shadow: false,
+    scope: false,
+    // Links: lines between satellites by how close they are, a flash where two line up.
+    links: false,
+    lineUp: false,
+    // The orbit moved by itself in Preview: off | drag | speed. Drawn only, never sent, never in an
+    // exported plug-in; a hand dragging a satellite takes it over.
+    demo: 'off',
   },
 
   /** Ribbon — a 1-D absolute-touch strip / pitch-mod wheel with return-to-rest. */

@@ -177,6 +177,7 @@
   import { macroMotionOf, macroMoves } from '../utils/macroMotion.js';
   import { turingMotionOf, turingMoves } from '../utils/turingMotion.js';
   import { recorderMotionOf, recorderMoves } from '../utils/recorderMotion.js';
+  import { orbitMotionOf, orbitMoves } from '../utils/orbitMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -2938,6 +2939,13 @@
     const sess = sessionFor(control);
     if (Array.isArray(sess?.orbitNodes)) nextOrbit.nodes = sess.orbitNodes;
     if (typeof sess?.orbitDragIndex === 'number') nextOrbit.__drag = sess.orbitDragIndex;
+    // An orbit with motion (utils/orbitMotion.js; the Components showcase's Orbit) is told whether its
+    // Demo may move it here (`testSignals`: never in an exported plug-in). Drawn only: what it sends is
+    // the real orbit's.
+    if (orbitMoves(orbitMotionOf(orbit))) {
+      nextOrbit.__testSignals = testSignals;
+      if (sess?.orbitTouch === true) nextOrbit.__held = true;
+    }
     return { ...resolved, control: { ...base, _children: { ...base._children, Orbit: nextOrbit } } };
   }
   // Pointer-down on a satellite starts dragging it to a new radius/angle.
@@ -2946,7 +2954,15 @@
     const geom = orbitGeomFor(control);
     const phase = orbitPhaseFor(control);
     const hit = orbitHitNode(control, phase, geom, localPoint.x, localPoint.y, 14);
-    if (hit < 0) return false;
+    if (hit < 0) {
+      // On an orbit its Demo is moving (utils/orbitMotion.js), a press anywhere takes the Demo over: the
+      // satellites it draws are not where the real ones are, so one could not be caught. Held until let
+      // go; the real satellites are then there to be dragged.
+      if (orbitMotionOf(orbitConfig(control)).demo === 'off') return false;
+      orbitDrag = { id: getControlId(control), index: -1 };
+      patchControlSession(getControlId(control), { orbitTouch: true });
+      return true;
+    }
     orbitDrag = { id: getControlId(control), index: hit };
     patchControlSession(getControlId(control), { orbitDragIndex: hit });
     return true;
@@ -2976,7 +2992,7 @@
       updateControlProperty(getControlId(control), 'Orbit.nodes', sess);
       emitControlPortFanout(orbitControlWith(control, orbitPhaseFor(control), sess), 'commit');
     }
-    patchControlSession(getControlId(control), { orbitNodes: undefined, orbitDragIndex: undefined });
+    patchControlSession(getControlId(control), { orbitNodes: undefined, orbitDragIndex: undefined, orbitTouch: undefined });
   }
 
   // --- Gesture Looper: record a control motion, loop it on the clock ---------

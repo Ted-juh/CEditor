@@ -23,7 +23,7 @@ const recorder = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 18 presets under Recorder, each surviving its own file, last after the Turing machine', () => {
+test('the catalogue: five groups in order, 18 presets under Recorder, each surviving its own file, after the Turing machine', () => {
   assert.deepEqual(RECORDER_PRESET_GROUPS.map((g) => g.id), ['attention', 'playback', 'record', 'take', 'demo']);
   assert.equal(RECORDER_PRESETS.length, 18);
   for (const entry of RECORDER_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: five groups in order, 18 presets under Recorder, each survi
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Recorder');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Turing machine', 'after the Turing machine');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Recorder');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Turing machine', 'after the Turing machine');
 });
 
 test('all but Attention are one setting of the Recorder section, none of it the take or what it plays', () => {

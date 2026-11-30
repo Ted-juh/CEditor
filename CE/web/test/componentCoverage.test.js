@@ -304,6 +304,18 @@ const EXEMPT = {
   'turing.thresholdLine': 'ditto',
   'turing.gateRing': 'ditto',
   'turing.demo': 'a register drawn in Preview only, never sent; a script sets the real one with ce.components.turing',
+  // The Orbit's motion (utils/orbitMotion.js): how it is drawn going round, never what it sends.
+  'orbit.pathArc': 'how the paths are drawn, set with its look',
+  'orbit.lapFlash': 'ditto',
+  'orbit.hubPulse': 'ditto',
+  'orbit.edgeTicks': 'ditto',
+  'orbit.meters': 'how the outputs are drawn, set with its look',
+  'orbit.peakSpark': 'ditto',
+  'orbit.shadow': 'ditto',
+  'orbit.scope': 'ditto',
+  'orbit.links': 'how the satellites are drawn together, set with its look',
+  'orbit.lineUp': 'ditto',
+  'orbit.demo': 'an orbit drawn in Preview only, never sent; a script moves the real one with ce.components.orbit',
 };
 
 /** Every field of a family's section that no verb writes. */

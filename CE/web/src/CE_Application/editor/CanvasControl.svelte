@@ -3677,11 +3677,11 @@
     // moves, drum pads as they are struck, a crossfader as its handle moves, a chord pad, an
     // arpeggiator and a note ribbon as they play, a transport as its clock runs, a matrix as its
     // routes pulse, a looper as its loop goes round, a macro as its knob turns, and a Turing machine as
-    // its head steps, and a recorder as its playhead plays, the same way. Their own drawing is no one shape (cells and names; a
+    // its head steps, a recorder as its playhead plays, and an orbit as it turns, the same way. Their own drawing is no one shape (cells and names; a
     // wheel, and its rail, lamp and LEDs beside it; pads; a groove, a handle and its words), so only an
     // opaque background gives them a silhouette: the wheel panels drew 6 frames a second in WebKitGTK
     // with their sets' shadows filtered live, 52 without.
-    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing', 'Recorder'].includes(ownRenderer) && !hasAnatomy && !hasIcon
+    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing', 'Recorder', 'Orbit'].includes(ownRenderer) && !hasAnatomy && !hasIcon
       ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
       : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
@@ -3857,7 +3857,7 @@
       {/if}
       <MacroRenderer control={renderControl} width={displayW} height={displayH} dragging={previewSession?.dragging === true} idPrefix={svgIdSeed} series={seriesPalette} tone={instrumentTone} ownKnob={!macroKnob} {drawnValue} live={previewSessionOverride != null} bind:demoValue={macroDemoValue} />
     {:else if ownRenderer === 'Orbit'}
-      <OrbitRenderer control={renderControl} width={displayW} height={displayH} series={seriesPalette} />
+      <OrbitRenderer control={renderControl} width={displayW} height={displayH} series={seriesPalette} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Looper'}
       <LooperRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Router'}
