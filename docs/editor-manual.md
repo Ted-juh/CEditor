@@ -878,6 +878,22 @@ your hand takes it over, and a moment after you let go the demo takes it back. A
 Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in;
 under reduced motion nothing moves, and the readout still says the blend.
 
+### Chord Pad and Arp motion
+
+Under **Motion** a **Chord Pad** can show more of the chord you take: its pad blooming out (**Bloom**),
+its keys on the piano strip lighting one by one, low to high, at the pad's strum (**Strum light**), a
+needle in the wheel's hub turning to it (**Needle**, the wheel only) and lines from its pad to each of
+its keys (**Voice lines**); its name (**Chord thrown**) or its numeral in the key (**Roman thrown**) can
+be thrown up off the pad. **Demo** plays a **Progression** on the pads by itself in Preview, four chords
+a bar each (I–V–vi–IV in a major key, i–♭VI–♭III–♭VII in a minor one): it draws the chords and sends no
+note, your hand takes it over, and two seconds after you let go it plays again. An **Arpeggiator** can
+show more of its walk: the head sliding to the next step (**Glide**), the steps just played fading
+behind it (**Comet**), each step's cell popping (**Step pop**), the note lit for as long as its gate
+holds (**Gate light**) and each note's name thrown up (**Note thrown**). Its **Demo**, **Walk**, walks its
+notes by itself in Preview while it is not running, drawn and never sent; **Running** plays for real.
+All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the Demos
+never in a plug-in; under reduced motion nothing plays by itself.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1594,6 +1610,13 @@ Velocity light a velocity that varies; Header ticker is refused where the header
 **Blend** (Side glow, Gain meters, Blend wash, Cut flash), **Words** (Percent, Decibels, Side thrown) and
 **Demo** (Sweep, Cuts, Drift), all settings. Detent snap is refused on a fader with no detent, Settle on
 one with no spring, and Lift and Settle on one no hand may move.
+**Chord Pad and Arp** has **Attention**, the whole control, either one; **Chord** (Bloom, Strum light,
+Needle, Voice lines) for the Chord Pad; **Walk** (Glide, Comet, Step pop, Gate light) for the Arp;
+**Words** (Chord thrown and Roman thrown for the Chord Pad, Note thrown for the Arp) and **Demo**
+(Progression, Walk), all settings. Needle is refused on a grid, Strum light and Voice lines on a pad
+that hides its piano strip, Roman thrown on a pad that plays single notes, what a chord shows on a pad
+no hand may play and no Demo plays, and what a step shows on an Arp that neither runs nor walks by its
+Demo.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1819,7 +1842,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   side: **Pitch and mod wheels Attention**, **Wheel**, **Light**, **Readout**, **Trace** and **Demo**.
   **Drum Pads** is the thirteenth, each tile a General MIDI kit: **Drum Pads Attention**, **Strike**,
   **Light**, **Roll**, **Words** and **Demo**. **Crossfader** is the fourteenth: **Crossfader
-  Attention**, **Handle**, **Blend**, **Words** and **Demo**.
+  Attention**, **Handle**, **Blend**, **Words** and **Demo**. **Chord Pad and Arp** is the fifteenth:
+  **Chord Pad and Arp Attention**, **Chord**, **Walk**, **Words** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1860,6 +1884,10 @@ Most of them play by themselves. A few wait for you:
   corner to flam), and **Drum Pads Attention**'s Look here runs a small script, so trust it. Most of
   the **Crossfader** handles move by themselves in Preview and send nothing; **Lift** and **Settle** wait
   for your hand (drag the handle and let go), and **Crossfader Attention**'s Look here runs a small script.
+  The **Chord Pad and Arp** panels play by themselves in Preview and send nothing: take a chord on a
+  Chord Pad and its progression waits for you (your chord does play); the Arps are stopped and walk
+  their chord by their Demo, so press **Run** in the inspector to hear one. **Chord Pad and Arp
+  Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

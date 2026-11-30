@@ -1,0 +1,568 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "fc1d6a32-c0b5-4e1a-9f3d-fc1d6a32fc1d",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Chord Pad and Arp Walk",
+  "scriptId": "component_chordarp-walk",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 460,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1D2320",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Glide.rate",
+      "label": "Glide Rate",
+      "controlName": "Glide",
+      "path": "Glide.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 6,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Glide.gate",
+      "label": "Glide Gate",
+      "controlName": "Glide",
+      "path": "Glide.gate",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.6,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "gate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Glide.swing",
+      "label": "Glide Swing",
+      "controlName": "Glide",
+      "path": "Glide.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Glide.octaves",
+      "label": "Glide Octaves",
+      "controlName": "Glide",
+      "path": "Glide.octaves",
+      "min": 1,
+      "max": 4,
+      "defaultValue": 2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "octaves",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Comet.rate",
+      "label": "Comet Rate",
+      "controlName": "Comet",
+      "path": "Comet.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 6,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Comet.gate",
+      "label": "Comet Gate",
+      "controlName": "Comet",
+      "path": "Comet.gate",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.6,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "gate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Comet.swing",
+      "label": "Comet Swing",
+      "controlName": "Comet",
+      "path": "Comet.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Comet.octaves",
+      "label": "Comet Octaves",
+      "controlName": "Comet",
+      "path": "Comet.octaves",
+      "min": 1,
+      "max": 4,
+      "defaultValue": 2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "octaves",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "StepPop.rate",
+      "label": "StepPop Rate",
+      "controlName": "StepPop",
+      "path": "StepPop.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 6,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "StepPop.gate",
+      "label": "StepPop Gate",
+      "controlName": "StepPop",
+      "path": "StepPop.gate",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.6,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "gate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "StepPop.swing",
+      "label": "StepPop Swing",
+      "controlName": "StepPop",
+      "path": "StepPop.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "StepPop.octaves",
+      "label": "StepPop Octaves",
+      "controlName": "StepPop",
+      "path": "StepPop.octaves",
+      "min": 1,
+      "max": 4,
+      "defaultValue": 2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "octaves",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateLight.rate",
+      "label": "GateLight Rate",
+      "controlName": "GateLight",
+      "path": "GateLight.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 6,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateLight.gate",
+      "label": "GateLight Gate",
+      "controlName": "GateLight",
+      "path": "GateLight.gate",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.6,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "gate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateLight.swing",
+      "label": "GateLight Swing",
+      "controlName": "GateLight",
+      "path": "GateLight.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateLight.octaves",
+      "label": "GateLight Octaves",
+      "controlName": "GateLight",
+      "path": "GateLight.octaves",
+      "min": 1,
+      "max": 4,
+      "defaultValue": 2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "octaves",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "reel"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1789786162000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Chord Pad and Arp · Walk","_children":{"Fill":{"colour":"FFF1EEE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1789786162001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the Arp step by step. Each walks its chord by itself in Preview, drawn and never sent; Running plays for real.","_children":{"Fill":{"colour":"FFC5C8BE"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Glide","id":"ctrl_1789786162002","description":"Glide: the head slides to the next step.","controlType":"Arp"},
+        "Transform": {"x":43,"y":178,"width":236,"height":86},
+        "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"glide":true,"demo":"walk"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlideCaption","id":"ctrl_1789786162003","controlType":"Label"},
+        "Transform": {"x":40,"y":358,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Glide","_children":{"Fill":{"colour":"FFF1EEE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlideHow","id":"ctrl_1789786162004","controlType":"Label"},
+        "Transform": {"x":40,"y":380,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT WALKS","_children":{"Fill":{"colour":"FFE6C77A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlideWhat","id":"ctrl_1789786162005","controlType":"Label"},
+        "Transform": {"x":42,"y":398,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the head slides to the next step","_children":{"Fill":{"colour":"FFC5C8BE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Comet","id":"ctrl_1789786162006","description":"Comet: the steps just played fade out behind it.","controlType":"Arp"},
+        "Transform": {"x":305,"y":178,"width":236,"height":86},
+        "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"comet":true,"demo":"walk"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CometCaption","id":"ctrl_1789786162007","controlType":"Label"},
+        "Transform": {"x":302,"y":358,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Comet","_children":{"Fill":{"colour":"FFF1EEE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CometHow","id":"ctrl_1789786162008","controlType":"Label"},
+        "Transform": {"x":302,"y":380,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT WALKS","_children":{"Fill":{"colour":"FFE6C77A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CometWhat","id":"ctrl_1789786162009","controlType":"Label"},
+        "Transform": {"x":304,"y":398,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the steps just played fade out behind it","_children":{"Fill":{"colour":"FFC5C8BE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepPop","id":"ctrl_1789786162010","description":"Step pop: each step's cell pops as it plays.","controlType":"Arp"},
+        "Transform": {"x":567,"y":178,"width":236,"height":86},
+        "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"stepPop":true,"demo":"walk"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepPopCaption","id":"ctrl_1789786162011","controlType":"Label"},
+        "Transform": {"x":564,"y":358,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Step pop","_children":{"Fill":{"colour":"FFF1EEE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepPopHow","id":"ctrl_1789786162012","controlType":"Label"},
+        "Transform": {"x":564,"y":380,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT WALKS","_children":{"Fill":{"colour":"FFE6C77A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepPopWhat","id":"ctrl_1789786162013","controlType":"Label"},
+        "Transform": {"x":566,"y":398,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each step's cell pops as it plays","_children":{"Fill":{"colour":"FFC5C8BE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateLight","id":"ctrl_1789786162014","description":"Gate light: a note lit for as long as its gate holds.","controlType":"Arp"},
+        "Transform": {"x":829,"y":178,"width":236,"height":86},
+        "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"gateLight":true,"demo":"walk"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateLightCaption","id":"ctrl_1789786162015","controlType":"Label"},
+        "Transform": {"x":826,"y":358,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Gate light","_children":{"Fill":{"colour":"FFF1EEE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateLightHow","id":"ctrl_1789786162016","controlType":"Label"},
+        "Transform": {"x":826,"y":380,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT WALKS","_children":{"Fill":{"colour":"FFE6C77A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateLightWhat","id":"ctrl_1789786162017","controlType":"Label"},
+        "Transform": {"x":828,"y":398,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a note lit for as long as its gate holds","_children":{"Fill":{"colour":"FFC5C8BE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

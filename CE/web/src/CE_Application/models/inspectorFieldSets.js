@@ -12,6 +12,34 @@
 
 import { CROSSFADER_LAWS } from '../utils/crossfaderLayout.js';
 import { XFADE_DEMOS, XFADE_DEMO_LABELS, XFADE_READOUTS, XFADE_READOUT_LABELS } from '../utils/crossfaderMotion.js';
+import { CHORD_DEMOS, CHORD_DEMO_LABELS, ARP_DEMOS, ARP_DEMO_LABELS } from '../utils/chordArpMotion.js';
+
+// The Chord Pad's and the Arp's motion (utils/chordArpMotion.js), drawn in Preview and the player, never sent.
+export const CHORDPAD_MOTION_FIELDS = [
+  { key: 'bloom', kind: 'toggle', label: 'Bloom', span: 1, defaultOn: false, hint: 'A chord\'s pad blooms out as it is held.' },
+  { key: 'strumLight', kind: 'toggle', label: 'Strum light', span: 1, defaultOn: false, hint: 'Its keys on the piano strip light one by one, low to high, at the pad\'s strum.' },
+  { key: 'needle', kind: 'toggle', label: 'Needle', span: 1, defaultOn: false, hint: 'A needle in the wheel\'s hub turns to the chord held. The wheel only.' },
+  { key: 'voiceLines', kind: 'toggle', label: 'Voice lines', span: 1, defaultOn: false, hint: 'Lines from the chord\'s pad to each of its keys on the piano strip.' },
+  { key: 'chordThrown', kind: 'toggle', label: 'Chord thrown', span: 1, defaultOn: false, hint: 'The chord\'s name thrown up off its pad.' },
+  { key: 'romanThrown', kind: 'toggle', label: 'Roman thrown', span: 1, defaultOn: false, hint: 'The chord\'s numeral in the key thrown up off its pad.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: CHORD_DEMOS,
+    hint: 'In Preview only: four chords played on the pads, a bar each, drawn and never sent, until a hand takes it; back a while after. Never in an exported plug-in.',
+    options: CHORD_DEMOS.map((demo) => [demo, CHORD_DEMO_LABELS[demo]]),
+  },
+];
+export const ARP_MOTION_FIELDS = [
+  { key: 'glide', kind: 'toggle', label: 'Glide', span: 1, defaultOn: false, hint: 'The head slides to the next step instead of jumping.' },
+  { key: 'comet', kind: 'toggle', label: 'Comet', span: 1, defaultOn: false, hint: 'The steps just played fade out behind the head.' },
+  { key: 'stepPop', kind: 'toggle', label: 'Step pop', span: 1, defaultOn: false, hint: 'Each step\'s cell pops as it plays.' },
+  { key: 'gateLight', kind: 'toggle', label: 'Gate light', span: 1, defaultOn: false, hint: 'The note is lit for as long as its gate holds, then let go.' },
+  { key: 'noteThrown', kind: 'toggle', label: 'Note thrown', span: 1, defaultOn: false, hint: 'Each note\'s name thrown up from its step.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: ARP_DEMOS,
+    hint: 'In Preview only, while it is not running: it walks its notes by itself, drawn and never sent. Never in an exported plug-in; Running plays for real.',
+    options: ARP_DEMOS.map((demo) => [demo, ARP_DEMO_LABELS[demo]]),
+  },
+];
 import { RETURN_CURVES, RETURN_MODES } from '../utils/returnToRest.js';
 import {
   CHORDPAD_LAYOUTS, CROSSFADER_ORIENTATIONS, MATRIX_CELL_STYLES, METER_ORIENTATIONS, NOTERIBBON_MOD_AXES, NOTERIBBON_ORIENTATIONS, NOTERIBBON_VELOCITY_SOURCES,
@@ -400,7 +428,8 @@ export const FIELD_SETS = {
   Crossfader: [...CROSSFADER_HANDLE_FIELDS, ...CROSSFADER_FIELDS, ...CROSSFADER_RETURN_FIELDS, ...CROSSFADER_MOTION_FIELDS],
   Ribbon: [...RIBBON_FIELDS, ...RIBBON_RETURN_FIELDS, ...RIBBON_DISPLAY_FIELDS, ...RIBBON_MOTION_FIELDS],
   NoteRibbon: [...NOTERIBBON_KEYBOARD_FIELDS, ...NOTERIBBON_PERFORMANCE_FIELDS, ...NOTERIBBON_APPEARANCE_FIELDS],
-  ChordPad: [...CHORDPAD_FIELDS, ...CHORDPAD_PERFORMANCE_FIELDS],
+  ChordPad: [...CHORDPAD_FIELDS, ...CHORDPAD_PERFORMANCE_FIELDS, ...CHORDPAD_MOTION_FIELDS],
+  Arp: ARP_MOTION_FIELDS,
   Matrix: MATRIX_FIELDS,
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

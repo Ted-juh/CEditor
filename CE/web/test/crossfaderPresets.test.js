@@ -23,7 +23,7 @@ const fader = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 19 presets under Crossfader, each surviving its own file, last after the Drum Pads', () => {
+test('the catalogue: five groups in order, 19 presets under Crossfader, each surviving its own file, after the Drum Pads', () => {
   assert.deepEqual(CROSSFADER_PRESET_GROUPS.map((g) => g.id), ['attention', 'handle', 'blend', 'words', 'demo']);
   assert.equal(CROSSFADER_PRESETS.length, 19);
   for (const entry of CROSSFADER_PRESETS) {
@@ -33,9 +33,9 @@ test('the catalogue: five groups in order, 19 presets under Crossfader, each sur
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Crossfader');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Drum Pads', 'after the Drum Pads');
-  assert.equal(COMPONENT_PRESETS.at(-1).groups.reduce((n, g) => n + g.entries.length, 0), 19);
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Crossfader');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Drum Pads', 'after the Drum Pads');
+  assert.equal(COMPONENT_PRESETS[at].groups.reduce((n, g) => n + g.entries.length, 0), 19);
 });
 
 test('all but Attention are one setting of the Crossfader section, each showing something more', () => {

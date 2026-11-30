@@ -22,6 +22,7 @@ import { STEP_SEQUENCER_PRESETS } from '../src/CE_Application/utils/stepSequence
 import { WHEEL_PRESETS } from '../src/CE_Application/utils/wheelPresets.js';
 import { DRUM_PAD_PRESETS } from '../src/CE_Application/utils/drumPadPresets.js';
 import { CROSSFADER_PRESETS } from '../src/CE_Application/utils/crossfaderPresets.js';
+import { CHORD_ARP_PRESETS } from '../src/CE_Application/utils/chordArpPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2143,3 +2144,117 @@ after(1500, lookHere);
 ];
 
 export const CROSSFADER_PANELS = XFADE_PANELS_LIST;
+
+// --- The Chord Pad and Arp (docs/design/component-presets.md, The Chord Pad and Arp) -----------------
+// Five panels, each a group of utils/chordArpPresets.js, a tile the control the preset is for: a Chord
+// Pad, or an Arp; Attention's a Chord Pad with an Arp under it, both wearing it. The Chord Pads play a
+// progression by themselves (drawn, never sent, never in a plug-in), a hand taking it over; the Arps
+// are stopped, so nothing plays for real, and walk their own chord by their Demo. Attention's stand still.
+//
+// Sets reused, each once among these panels.
+const CHORD_ARP_LOOKS = {
+  attention: { set: 'ember', bg: 'FF221D1A', ink: 'FFF5EEE6', how: 'FFFFB46E', what: 'FFCFC6BC' },
+  chord: { set: 'receiver', bg: 'FF151A24', ink: 'FFEEF2F7', how: 'FF9CC8FF', what: 'FFC0C7D1' },
+  walk: { set: 'reel', bg: 'FF1D2320', ink: 'FFF1EEE4', how: 'FFE6C77A', what: 'FFC5C8BE' },
+  words: { set: 'valve', bg: 'FF1E1814', ink: 'FFF6EBD8', how: 'FFF0C060', what: 'FFCFC3B0' },
+  demo: { set: 'laboratory', bg: 'FF1E211C', ink: 'FFF2EFE6', how: 'FFE9A08A', what: 'FFC8C9C0' },
+};
+const CHORD_ARP_TILE_W = 262;
+const CHORD_PAD_SIZE = [236, 250];
+const ARP_SIZE = [236, 86];
+const chordArpEntries = (group) => CHORD_ARP_PRESETS.filter((entry) => entry.group === group);
+
+/** An Arp that plays nothing for real: stopped, walking its own chord by its Demo where it has one. */
+function quietArp(arp) {
+  Object.assign(arp._children.Arp, { running: false, source: 'chord', key: 9, scale: 'minor', octaves: 2, rate: 6, pattern: 'updown' });
+}
+
+/**
+ * A panel of Chord Pad and Arp tiles: a title, a note, and per tile the control the preset is for (both,
+ * for Attention), set up by `tile(control, entry, type)` before it is worn, with the tile's captions.
+ * `tiles` lays out other tiles than one a preset (the Demo's wheel and grid).
+ */
+function chordArpPanel(group, label, note, tile = () => {}, { script = null, tiles = null } = {}) {
+  const look = CHORD_ARP_LOOKS[group];
+  const entries = chordArpEntries(group);
+  const shown = tiles ?? entries.map((entry) => ({ entry, name: pascal(entry.slug), caption: entry.name, what: entry.what }));
+  const both = group === 'attention';
+  const rowH = both ? CHORD_PAD_SIZE[1] - 60 + 10 + ARP_SIZE[1] : CHORD_PAD_SIZE[1];
+  const columns = Math.min(4, shown.length);
+  const tileH = rowH + 104;
+  const rows = Math.ceil(shown.length / columns);
+  const width = 4 * CHORD_ARP_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`chordarp-${group}`, `Chord Pad and Arp ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Chord Pad and Arp · ${label}`, 30, 22, 760, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  const offset = ((4 - columns) * CHORD_ARP_TILE_W) / 2;
+  shown.forEach(({ entry, name, caption, what }, i) => {
+    const x = 30 + offset + (i % columns) * CHORD_ARP_TILE_W;
+    const y = TOP + Math.floor(i / columns) * tileH;
+    const types = both ? ['ChordPad', 'Arp'] : [entry.type];
+    let at = y;
+    for (const type of types) {
+      const [w, h0] = type === 'ChordPad' ? CHORD_PAD_SIZE : ARP_SIZE;
+      const h = both && type === 'ChordPad' ? h0 - 60 : h0;
+      // A lone Arp sits in the middle of its row, as tall as a Chord Pad.
+      const top = !both && type === 'Arp' ? y + (rowH - h) / 2 : at;
+      const control = f.add(type, both ? `${name}${type === 'ChordPad' ? 'Pad' : 'Arp'}` : name, x + (CHORD_ARP_TILE_W - w) / 2, top, w, h);
+      control._children.Core.description = `${caption}: ${what}.`;
+      if (type === 'Arp') quietArp(control);
+      if (both && type === 'ChordPad') Object.assign(control._children.ChordPad, { showPiano: false });
+      tile(control, entry, type);
+      wear(control, entry, carried, look.set);
+      at += h + 10;
+    }
+    f.label(`${name}Caption`, caption, x + 10, y + rowH + 12, CHORD_ARP_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + rowH + 34, CHORD_ARP_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, what, x + 12, y + rowH + 52, CHORD_ARP_TILE_W - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** In Preview a Chord Pad plays a progression and an Arp walks, by themselves (never in a plug-in). */
+const plays = (control, type) => {
+  if (type === 'ChordPad') control._children.ChordPad.demo = 'progression';
+  else control._children.Arp.demo = 'walk';
+};
+const DEMO_PRESET = (slug) => CHORD_ARP_PRESETS.find((entry) => entry.slug === slug);
+
+const CHORD_ARP_PANELS_LIST = [
+  ['chordarp-attention', () => chordArpPanel('attention', 'Attention', 'the whole control. Look here plays from a script; Beat pulse waits for the transport: press Play.', () => {}, {
+    script: { name: 'Look here', source: `// Plays the Look here pair's own animation every four seconds, as a panel would to draw the eye to
+// them: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHerePad', 'lookHere');
+  ce.anim.play('LookHereArp', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['chordarp-chord', () => chordArpPanel('chord', 'Chord', 'a chord as it is taken. Each plays a progression by itself in Preview; take a chord and it waits for you.', (pad, entry, type) => {
+    plays(pad, type);
+  })],
+  ['chordarp-walk', () => chordArpPanel('walk', 'Walk', 'the Arp step by step. Each walks its chord by itself in Preview, drawn and never sent; Running plays for real.', (arp, entry, type) => {
+    plays(arp, type);
+  })],
+  ['chordarp-words', () => chordArpPanel('words', 'Words', 'what is played, to read. Each plays by itself in Preview; take a chord and it waits for you.', (control, entry, type) => {
+    plays(control, type);
+  })],
+  ['chordarp-demo', () => chordArpPanel('demo', 'Demo', 'each plays by itself in Preview, drawn and never sent, never in a plug-in. Take a chord to play it yourself.', (control, entry, type) => {
+    if (type === 'ChordPad' && control._children.Core.name === 'ProgressionGrid') control._children.ChordPad.layout = 'grid';
+  }, {
+    tiles: [
+      { entry: DEMO_PRESET('progression'), name: 'Progression', caption: 'Progression', what: DEMO_PRESET('progression').what },
+      { entry: DEMO_PRESET('progression'), name: 'ProgressionGrid', caption: 'Progression, grid', what: 'the same four chords on a pad laid out as a grid' },
+      { entry: DEMO_PRESET('walk'), name: 'Walk', caption: 'Walk', what: DEMO_PRESET('walk').what },
+    ],
+  })],
+];
+
+export const CHORD_ARP_PANELS = CHORD_ARP_PANELS_LIST;

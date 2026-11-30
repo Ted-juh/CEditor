@@ -218,6 +218,20 @@ const EXEMPT = {
   'crossfader.readout': 'the words its readout uses, set with its look',
   'crossfader.sideThrown': 'ditto',
   'crossfader.demo': 'a stand-in for a hand in Preview only, drawn and never sent; a script moves the handle with its mix verb',
+  // The Chord Pad's and the Arp's motion (utils/chordArpMotion.js): how a chord and a step draw, never a note.
+  'chordpad.bloom': 'how a chord taken is drawn, set with its look',
+  'chordpad.strumLight': 'ditto',
+  'chordpad.needle': 'ditto',
+  'chordpad.voiceLines': 'ditto',
+  'chordpad.chordThrown': 'the words thrown up as a chord is taken, set with its look',
+  'chordpad.romanThrown': 'ditto',
+  'chordpad.demo': 'a stand-in for a hand in Preview only, drawn and never sent; nothing a script plays',
+  'arp.glide': 'how a step walked is drawn, set with its look',
+  'arp.comet': 'ditto',
+  'arp.stepPop': 'ditto',
+  'arp.gateLight': 'ditto',
+  'arp.noteThrown': 'the words thrown up as a step is walked, set with its look',
+  'arp.demo': 'a stand-in for a Run in Preview only, drawn and never sent; a script runs it with its run verb',
 };
 
 /** Every field of a family's section that no verb writes. */

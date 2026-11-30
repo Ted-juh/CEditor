@@ -2,7 +2,7 @@
   import { getSection, updateControlProperty } from '../stores/controls.js';
   import { NOTE_SHARP, NOTE_FLAT, useFlats, chordPadPads } from '../utils/chordPadLayout.js';
   import FieldList from '../properties/FieldList.svelte';
-  import { CHORDPAD_FIELDS, CHORDPAD_PERFORMANCE_FIELDS } from '../models/inspectorFieldSets.js';
+  import { CHORDPAD_FIELDS, CHORDPAD_PERFORMANCE_FIELDS, CHORDPAD_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
   import PropertyCell from '../properties/PropertyCell.svelte';
   import PanelKeyCell from '../properties/PanelKeyCell.svelte';
   import PropertySection from '../properties/PropertySection.svelte';
@@ -66,6 +66,11 @@
 
   <PropertySection title="Performance" icon={Activity}>
     <FieldList fields={CHORDPAD_PERFORMANCE_FIELDS} values={cp} {set} slots={{ echoColour, note }} />
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never sent (utils/chordArpMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={CHORDPAD_MOTION_FIELDS} values={cp} {set} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

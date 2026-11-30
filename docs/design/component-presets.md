@@ -1990,3 +1990,67 @@ own; Lift and Settle wait for a hand (Settle's fader springs to the centre).
   `browser-checks/crossfaderShowcase.mjs` in Chromium (in runAll), the Demo silent to a bound parameter
   and the hand writing it; and `webkitgtk/crossfaderMotion.js` in WebKitGTK (7 checks and the frame
   rates, run by hand through `meterButtonParts.py`).
+
+## The Chord Pad and Arp (2026-11-30)
+
+The fifteenth component, a pair as the pitch and mod wheels are: the Chord Pad, which plays chords from
+a circle of fifths or a grid, and the Arpeggiator, which walks notes. The last of the three left at the
+owner's choice of the wheels, taken on their "next components", with the catalogue below as I proposed
+it and the rules carried over.
+
+### What they are
+
+- **The Chord Pad** (`editor/ChordPadRenderer.svelte`, `utils/chordPadLayout.js`): a circle of fifths
+  (majors outside, their relative minors inside, the in-key chords lit) or a grid of the key's chords,
+  each pad with its name and numeral, a header with the key and the chord held, and a piano strip of
+  two octaves lighting the pitch classes sounding.
+- **The Arp** (`editor/ArpRenderer.svelte`, `utils/arpLayout.js`): a lane of steps, one per note of its
+  walk, each a block as tall as its note is high; the head ringed; rests dark; a header with its
+  pattern, its source and its rate. It runs by default, and running, it plays.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole control, either |
+| Chord | 2 | Bloom, Strum light (its keys low to high), Needle (in the wheel's hub), Voice lines (pad to keys): the Chord Pad |
+| Walk | 2 | Glide, Comet, Step pop, Gate light (lit for its gate): the Arp |
+| Words | 2 | Chord thrown, Roman thrown (the Chord Pad), Note thrown (the Arp) |
+| Demo | 2 | Progression (the Chord Pad), Walk (the Arp) |
+
+Three changed from the first proposal, each for a reason found in the code. **Wheel turn** (the circle
+turning the chord held to the top) became **Needle**: the preview surface finds the pad under a hand by
+the wheel's fixed geometry, so a turned wheel would have played the wrong chord. **Key glow** became
+**Voice lines**: on the grid every pad is in the key, so there was nothing for it to pick out. The Arp's
+**Octave lift** became **Gate light**: its blocks are drawn as tall as their notes already.
+
+**Panels**, five: Attention (Ember; a Chord Pad with an Arp under it), Chord (Receiver), Walk (Reel),
+Words (Valve), Demo (Laboratory; the progression on the wheel and on a grid, and the walk). Every Arp on
+them is stopped, so nothing plays for real; the Chord Pads play by their Demo and a hand's chord plays.
+
+### As built (2026-11-30)
+
+- **The motion** (`utils/chordArpMotion.js`, pure): a bloom, a strummed chord's keys by time (each at the
+  pad's own strum, or 70 ms apart for a block chord, so the order shows), the needle the short way
+  round, the lines drawn out; the progression's chords found on the pad by numeral (or the in-key chords
+  in turn where one is missing), a bar each at 96 bpm, let go just before the next as a hand would, and
+  how a hand takes it over; the Arp's walk at its rate, the glide, the comet, the pop and the gate.
+- **Where it runs.** Both renderers keep their own clocks only while something plays or fades, only in
+  Preview and the player. The Chord Pad's Demo chord is drawn as held in the hand's place (`__held`),
+  its notes lighting the strip as a hand's would; a hand's chord wins, and the Demo plays again two
+  seconds after it lets go. The Arp's Demo walks only while it is not running; a Run's head is the real
+  one. The preview surface tells each whether its Demo may play (`__testSignals`).
+- **Behaviour checks count the Arp's rects by colour** (`behaviourColours.mjs`: four rests, the head's
+  ring), so with no motion on it draws exactly what it drew; the glide's sliding ring replaces the head's
+  only when Glide is on.
+- **Refused, with the reason:** the Needle on a grid; Strum light and Voice lines where the piano strip
+  is hidden; Roman thrown on a pad of single notes; what a chord shows on a pad no hand may play and no
+  Demo plays; what a step shows on an Arp that neither runs nor walks by its Demo.
+- **Their shadows are cast, not filtered.** In WebKitGTK every panel draws 62 frames a second in Preview.
+- **Checked by** `test/chordArpMotion.test.js` and `test/chordArpPresets.test.js`;
+  `browser-checks/chordArpShowcase.mjs` in Chromium (in runAll), the MIDI out wired and silent through
+  both Demos, then a hand's F major sent; and `webkitgtk/chordArpMotion.js` in WebKitGTK (10 checks and
+  the frame rates, a chord taken by xdotool, run by hand through `meterButtonParts.py`). Two of the
+  Chromium check's first failures were the check's own: it clicked the header's "F" (the header names the
+  chord held, and the Demo was holding F), and it took a key flashing in both octaves of the strip for
+  two keys at once.

@@ -170,6 +170,7 @@
   import { wheelMotionOf, wheelMoves } from '../utils/wheelMotion.js';
   import { drumMotionOf, drumMotionMoves } from '../utils/drumPadMotion.js';
   import { crossfaderMotionOf, crossfaderMoves } from '../utils/crossfaderMotion.js';
+  import { chordMotionOf, chordMoves, arpMotionOf, arpMoves } from '../utils/chordArpMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
   import {
@@ -3927,9 +3928,14 @@
     if (!c) return resolved;
     const sess = sessionFor(control);
     const echo = echoNotesFor(c);
-    if (!sess?.chordHeldIds && !sess?.chordNotes && !echo.length) return resolved;
+    // A pad with motion (utils/chordArpMotion.js; the Components showcase's Chord Pad and Arp) is told
+    // whether its Demo may play here (`testSignals`: never in an exported plug-in). Drawn only: the
+    // Demo's chords are never sent.
+    const moves = chordMoves(chordMotionOf(c));
+    if (!sess?.chordHeldIds && !sess?.chordNotes && !echo.length && !moves) return resolved;
     const next = { ...c, __held: sess?.chordHeldIds ?? [], __notes: sess?.chordNotes ?? [] };
     if (echo.length) { next.__echo = echo; next.__echoLevels = echoLevelsFor(c); }
+    if (moves) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, ChordPad: next } } };
   }
   // Which pad (if any) is under the pointer — shared by both layouts.
@@ -4253,6 +4259,8 @@
     const notes = arpSourceNotes(control);
     const next = { ...arp, __phase: arpPhaseFor(control) };
     if (notes) next.__sourceNotes = notes;
+    // Its Demo walks only drawn, and never in an exported plug-in (`testSignals`).
+    if (arpMoves(arpMotionOf(arp))) next.__testSignals = testSignals;
     const played = arpPlayedCell[getControlId(control)];
     if (played !== undefined) next.__head = played;
     return { ...resolved, control: { ...base, _children: { ...base._children, Arp: next } } };

@@ -180,6 +180,15 @@ const CROSSFADER_FIELD_SWITCHES = Object.freeze([
   'Crossfader.lift', 'Crossfader.detentSnap', 'Crossfader.settle', 'Crossfader.scratchTrail', 'Crossfader.sideGlow',
   'Crossfader.blendWash', 'Crossfader.cutFlash', 'Crossfader.sideThrown', 'Crossfader.showGains',
 ]);
+// The Chord Pad's chord and words, and the Arp's walk and words, and their demos (utils/chordArpMotion.js).
+const CHORD_ARP_FIELD_WORDS = Object.freeze({
+  'ChordPad.demo': ['off', 'progression'],
+  'Arp.demo': ['off', 'walk'],
+});
+const CHORD_ARP_FIELD_SWITCHES = Object.freeze([
+  'ChordPad.bloom', 'ChordPad.strumLight', 'ChordPad.needle', 'ChordPad.voiceLines', 'ChordPad.chordThrown',
+  'ChordPad.romanThrown', 'Arp.glide', 'Arp.comet', 'Arp.stepPop', 'Arp.gateLight', 'Arp.noteThrown',
+]);
 const JOYSTICK_FIELD_SWITCHES = Object.freeze([
   'Joystick.showTrail', 'Joystick.growHand', 'Joystick.touchRipple', 'Joystick.heldGlow', 'Joystick.stretch',
   'Joystick.settle', 'Joystick.litGrid', 'Joystick.gridRipple', 'Joystick.quadrantTint', 'Joystick.drawOn',
@@ -277,6 +286,9 @@ export function cleanPreset(raw) {
     // A Crossfader's handle, blend, words and demo.
     else if (CROSSFADER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (CROSSFADER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Chord Pad's chord and words, an Arp's walk and words, and their demos.
+    else if (CHORD_ARP_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (CHORD_ARP_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

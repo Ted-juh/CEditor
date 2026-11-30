@@ -3669,12 +3669,12 @@
   let castShape = $derived(ownRenderer === 'VectorJoystick' && !hasAnatomy && !hasIcon
     ? shadowCastShape({ background, own: joystickSilhouette(renderControl, displayW, displayH), width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
     // A step sequencer redraws itself as it plays, a pitch or mod wheel (or a touch strip) as it
-    // moves, drum pads as they are struck and a crossfader as its handle moves, the same way. Their
-    // own drawing is no one shape (cells and names; a wheel, and its rail, lamp and LEDs beside it;
-    // pads; a groove, a handle and its words), so only an opaque background gives them a silhouette:
-    // the wheel panels drew 6 frames a second in WebKitGTK with their sets' shadows filtered live, 52
-    // without.
-    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader'].includes(ownRenderer) && !hasAnatomy && !hasIcon
+    // moves, drum pads as they are struck, a crossfader as its handle moves, and a chord pad and an
+    // arpeggiator as they play, the same way. Their own drawing is no one shape (cells and names; a
+    // wheel, and its rail, lamp and LEDs beside it; pads; a groove, a handle and its words), so only an
+    // opaque background gives them a silhouette: the wheel panels drew 6 frames a second in WebKitGTK
+    // with their sets' shadows filtered live, 52 without.
+    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp'].includes(ownRenderer) && !hasAnatomy && !hasIcon
       ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
       : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
@@ -3866,9 +3866,9 @@
     {:else if ownRenderer === 'Constraint'}
       <ConstraintRenderer control={renderControl} width={displayW} height={displayH} series={seriesPalette} tone={instrumentTone} />
     {:else if ownRenderer === 'ChordPad'}
-      <ChordPadRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <ChordPadRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Arp'}
-      <ArpRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <ArpRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'NoteRibbon'}
       <NoteRibbonRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
     {:else if ownRenderer === 'DrumPads'}

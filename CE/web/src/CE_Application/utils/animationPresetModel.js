@@ -222,6 +222,8 @@ export function presetNeeds(preset) {
     if (path.startsWith('Ribbon.')) sections.add('Ribbon');
     if (path.startsWith('DrumPads.')) sections.add('DrumPads');
     if (path.startsWith('Crossfader.')) sections.add('Crossfader');
+    if (path.startsWith('ChordPad.')) sections.add('ChordPad');
+    if (path.startsWith('Arp.')) sections.add('Arp');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -563,6 +565,36 @@ export function crossfaderRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Chord Pad or Arp preset would play on nothing on this control as it is set up, or '' (the
+ * Components showcase's Chord Pad and Arp: utils/chordArpMotion.js). The needle wants the wheel, the
+ * strum and the lines the piano strip, a numeral a pad of chords; what plays as a chord is taken wants a
+ * hand that may play the pad or a Demo that does; what plays as a step is walked, a Run or a Demo.
+ */
+export function chordArpRefuses(preset, drawn) {
+  const type = String(drawn?._children?.Core?.controlType ?? '');
+  const fields = preset?.fields ?? {};
+  if (type === 'ChordPad') {
+    const cfg = { ...(drawn._children.ChordPad ?? {}) };
+    for (const [path, value] of Object.entries(fields)) if (path.startsWith('ChordPad.')) cfg[path.slice('ChordPad.'.length)] = value;
+    const sets = (key) => fields[`ChordPad.${key}`] === true;
+    if (sets('needle') && String(cfg.layout ?? 'wheel') !== 'wheel') return 'It turns a needle in the circle of fifths, and this pad is a grid: choose the Wheel layout.';
+    if (['strumLight', 'voiceLines'].some(sets) && cfg.showPiano === false) return 'It plays on the piano strip, and this pad hides it: show the Piano.';
+    if (sets('romanThrown') && String(cfg.mode ?? 'chords') === 'notes') return 'It throws a chord\'s numeral, and this pad plays single notes: choose Chords.';
+    const byHand = ['bloom', 'strumLight', 'needle', 'voiceLines', 'chordThrown', 'romanThrown'].some(sets);
+    if (byHand && cfg.editable === false && cfg.demo !== 'progression') return 'Nothing plays this pad: no hand may play it and no Demo does. Make it Editable, or give it a Demo.';
+    return '';
+  }
+  if (type === 'Arp') {
+    const cfg = { ...(drawn._children.Arp ?? {}) };
+    for (const [path, value] of Object.entries(fields)) if (path.startsWith('Arp.')) cfg[path.slice('Arp.'.length)] = value;
+    const walks = ['glide', 'comet', 'stepPop', 'gateLight', 'noteThrown'].some((key) => fields[`Arp.${key}`] === true);
+    if (walks && cfg.running === false && cfg.demo !== 'walk') return 'Nothing walks this Arp: run it, or give it a Demo.';
+    return '';
+  }
+  return '';
+}
+
+/**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
  * preset that turns the readout on is not refused for its being off.
@@ -624,7 +656,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

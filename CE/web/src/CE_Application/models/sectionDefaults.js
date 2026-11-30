@@ -1340,6 +1340,19 @@ export const SECTION_DEFAULTS = {
     tonicColour: 'FFF2C94C',
     minorColour: 'FF9B8AFF',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/chordArpMotion.js; the Components showcase's Chord Pad and Arp). Drawn in Preview
+    // and the player only, never on the canvas and never sent: a held chord's pad blooming, its keys
+    // lit one by one, a needle in the wheel's hub turning to it, lines from its pad to its keys, its
+    // name or numeral thrown up.
+    bloom: false,
+    strumLight: false,
+    needle: false,
+    voiceLines: false,
+    chordThrown: false,
+    romanThrown: false,
+    // A progression played on the pads by itself in Preview: off | progression. Drawn only, never
+    // sent, never in an exported plug-in; a hand takes it over.
+    demo: 'off',
   },
 
   /** Arp — PLAYS the synth: walks a set of held notes on the clock. Notes come
@@ -1393,6 +1406,17 @@ export const SECTION_DEFAULTS = {
     headColour: 'FFF2C94C',
     restColour: 'FF2A2A34',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/chordArpMotion.js; the Components showcase's Chord Pad and Arp). Drawn in Preview
+    // and the player only, never on the canvas and never sent: the head gliding, the steps just played
+    // fading behind it, its cell popping, its note lit for its gate, its name thrown up.
+    glide: false,
+    comet: false,
+    stepPop: false,
+    gateLight: false,
+    noteThrown: false,
+    // The notes walked by itself in Preview while it is not running: off | walk. Drawn only, never
+    // sent, never in an exported plug-in; Running plays for real.
+    demo: 'off',
   },
 
   /** NoteRibbon — PLAYS the synth: a strip you slide along for pitch. Scale-snap,
