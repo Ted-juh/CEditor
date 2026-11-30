@@ -2207,6 +2207,28 @@ export const SECTION_DEFAULTS = {
     playheadColour: '885B9BD5',
     gridColour: 'FF2E2E36',
     labelColour: 'FFB9B9B9',
+    // Steps switched by hand in Preview and the player: a click toggles one, a drag paints a run
+    // (as the Phrase's do). Off leaves the pattern to the editor.
+    editable: true,
+    // Motion (utils/stepSequencerMotion.js; docs/design/component-presets.md, The Step Sequencer):
+    // how it draws what it plays, in Preview and the player only, never a note or a message. All off,
+    // so a sequencer draws as it always has. The Demo walks the pattern by itself, drawn and never
+    // sent, in Preview only and never in an exported plug-in.
+    playheadStyle: 'column',      // column | line | ring
+    glide: false,
+    comet: false,
+    trigger: 'none',              // none | flash | pop | ripple | decay
+    rowLight: false,
+    beatFlash: false,
+    downbeat: false,
+    cycleSweep: false,
+    velocityHeight: false,
+    stepCount: false,
+    notesThrown: false,
+    barBeat: false,
+    stepPop: false,
+    paintTrail: false,
+    demo: false,
   },
 
   /**

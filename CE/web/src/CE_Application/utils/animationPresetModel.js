@@ -215,6 +215,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Pixel.')) sections.add('Pixel');
     if (path.startsWith('Envelope.')) sections.add('Envelope');
     if (path.startsWith('Joystick.')) sections.add('Joystick');
+    if (path.startsWith('StepSequencer.')) sections.add('StepSequencer');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -449,6 +450,32 @@ export function joystickRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Step Sequencer preset would play on nothing on this sequencer as it is drawn, or '' (the
+ * Components showcase's Step Sequencer: utils/stepSequencerMotion.js). What plays under the hand wants
+ * steps a hand may switch; velocity as height, square cells; a beat flash, beat lines. Nothing is
+ * refused for the sequencer's being stopped: Running is as often switched on by its port as saved.
+ */
+export function stepSequencerRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'StepSequencer') return '';
+  const fields = preset?.fields ?? {};
+  const seq = drawn._children.StepSequencer ?? {};
+  const asApplied = (key) => (`StepSequencer.${key}` in fields ? fields[`StepSequencer.${key}`] : seq[key]);
+  const sets = (key) => fields[`StepSequencer.${key}`] === true;
+  if (['stepPop', 'paintTrail'].some(sets) && asApplied('editable') === false) {
+    return 'It plays as steps are switched by hand, and this sequencer\'s cannot be: make it Editable (Step Sequencer).';
+  }
+  if (sets('velocityHeight') && (asApplied('cellForm') ?? 'rect') !== 'rect') {
+    return 'It draws cells taller and shorter, and this sequencer\'s are shaped: choose the Original rectangle (Cell shape).';
+  }
+  const steps = Math.max(1, Math.min(64, Math.round(Number(asApplied('steps') ?? 16) || 16)));
+  const every = Math.max(1, Math.min(16, Math.round(Number(asApplied('beatEvery') ?? 4) || 4)));
+  if (sets('beatFlash') && every >= steps) {
+    return 'It flashes the beat lines, and this sequencer draws none: set Beat line every below its steps.';
+  }
+  return '';
+}
+
+/**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
  * preset that turns the readout on is not refused for its being off.
@@ -510,7 +537,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

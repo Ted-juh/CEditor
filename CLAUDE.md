@@ -145,7 +145,7 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 63 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 64 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
@@ -388,7 +388,9 @@ Screen effects instead (power, the backlight, a change, a page), on a wider scre
 `envelopeMotion.js`, the Envelope's motion (drawn on, points in, words thrown, the sweep, a ring under the
 pointer); given `joystickMotion.js`, the XY pad's (drawn on, a ripple through a mask, a glow, the puck
 stretched and settling, trails, the corners, the readouts, the demos), pressing and releasing with
-xdotool, and the frame rate of each panel. Two things it learned: an `import()` in a WebKit user script
+xdotool, and the frame rate of each panel; given `stepSequencerMotion.js`, the Step Sequencer's (rings,
+a line, cells popped on the sets' shaped cells, rings spreading, notes thrown, a step clicked and a run
+painted by a real hand), and its panels' frame rates. Two things it learned: an `import()` in a WebKit user script
 resolves against the user script, not the page, so the loader goes in through a `<script>` element;
 and a title is cut at about a thousand characters, so a report is read back with
 `evaluate_javascript`, not sent in the title. A third: restart the dev server after editing a

@@ -52,7 +52,7 @@ test('every lucide icon is imported by its own path, never from the barrel', () 
 });
 
 // --- Rule 2: if a build is lying around, no chunk may exceed the configured ceiling ------------
-// vite.config.js sets chunkSizeWarningLimit deliberately high (4000 kB) and says why: this bundle
+// vite.config.js sets chunkSizeWarningLimit deliberately high (4500 kB) and says why: this bundle
 // is read off local disk by WebViewHost, not downloaded, so the usual network budget does not
 // apply. It also says the limit "is set to catch runaway growth, not to be met". A warning at
 // that size means something is wrong, not that the app grew.

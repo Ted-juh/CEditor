@@ -257,22 +257,23 @@ test('field labels are collected for when the panel rows come out', () => {
 
 // --- The two claims the tab rests on ----------------------------------------
 
-test('the Step Sequencer pattern still has no editor anywhere but this tab', () => {
-  // 1. The properties panel section edits steps, tempo, tracks and colours, and never the pattern.
-  //    (The word "pattern" does appear once, inside a hint about ping-pong direction.)
+test('the Step Sequencer\'s velocities still have no editor anywhere but this tab', () => {
+  // 1. The properties panel section edits steps, tempo, tracks, colours and motion, and never the
+  //    pattern. (The word "pattern" appears in hints, not in a write.)
   const panel = src('sections/StepSequencerEditor.svelte');
   assert.ok(!/set\('pattern'|StepSequencer\.pattern|toggleCell|setCellVelocity/.test(panel),
     'the panel section has grown a pattern editor — rewrite the claim');
 
-  // 2. The preview surface imports the sequencer's CLOCK half and none of its editing half.
+  // 2. The preview surface switches steps on and off by hand (the owner's decision, 2026-11-29:
+  //    docs/design/component-presets.md, The Step Sequencer), as the Phrase's cells are. It never
+  //    sets a velocity: a step it switches on comes at the default, and the rest is this tab's.
   const preview = src('editor/PanelPreviewSurface.svelte');
   const imported = preview.slice(
     preview.indexOf('} from \'../utils/stepSequencerLayout.js\';') - 600,
     preview.indexOf('} from \'../utils/stepSequencerLayout.js\';')
   );
-  for (const name of ['toggleCell', 'setCellVelocity', 'cellAtPoint', 'isCellOn']) {
-    assert.ok(!imported.includes(name), `preview now imports ${name} — the sequencer is editable there`);
-  }
+  assert.ok(!imported.includes('setCellVelocity'), 'preview now imports setCellVelocity — velocity is editable there');
+  assert.ok(imported.includes('toggleCell'), 'preview switches steps by hand');
 
   // 3. And the renderer draws a velocity that nothing but this tab can set.
   const renderer = src('editor/StepSequencerRenderer.svelte');

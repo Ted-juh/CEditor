@@ -1,0 +1,304 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "a7c9aefb-c0b5-4e1a-9f3d-a7c9aefba7c9",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Step Sequencer Edit",
+  "scriptId": "component_stepseq-edit",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1000,
+  "height": 340,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF292D30",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "StepPop.bpm",
+      "label": "StepPop Tempo",
+      "controlName": "StepPop",
+      "path": "StepPop.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "StepPop.run",
+      "label": "StepPop Run",
+      "controlName": "StepPop",
+      "path": "StepPop.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "PaintTrail.bpm",
+      "label": "PaintTrail Tempo",
+      "controlName": "PaintTrail",
+      "path": "PaintTrail.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "PaintTrail.run",
+      "label": "PaintTrail Run",
+      "controlName": "PaintTrail",
+      "path": "PaintTrail.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "coin-edge"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1725012603000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":700,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Step Sequencer · Edit","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1725012603001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":940,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"steps switched by hand: click a step, or drag across a row to paint a run. It walks as you do.","_children":{"Fill":{"colour":"FFC8CBCD"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepPop","id":"ctrl_1725012603002","description":"Step pop: a step pops as you switch it on, and shrinks away as you switch it off.","controlType":"StepSequencer"},
+        "Transform": {"x":45,"y":96,"width":440},
+        "StepSequencer": {"bpm":92,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"stepPop":true,"demo":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepPopCaption","id":"ctrl_1725012603003","controlType":"Label"},
+        "Transform": {"x":40,"y":238,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Step pop","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepPopHow","id":"ctrl_1725012603004","controlType":"Label"},
+        "Transform": {"x":40,"y":260,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A STEP SWITCHED","_children":{"Fill":{"colour":"FFD7C08A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepPopWhat","id":"ctrl_1725012603005","controlType":"Label"},
+        "Transform": {"x":44,"y":278,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a step pops as you switch it on, and shrinks away as you switch it off","_children":{"Fill":{"colour":"FFC8CBCD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PaintTrail","id":"ctrl_1725012603006","description":"Paint trail: the steps you paint across stay outlined a moment.","controlType":"StepSequencer"},
+        "Transform": {"x":515,"y":96,"width":440},
+        "StepSequencer": {"bpm":92,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"paintTrail":true,"demo":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PaintTrailCaption","id":"ctrl_1725012603007","controlType":"Label"},
+        "Transform": {"x":510,"y":238,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Paint trail","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PaintTrailHow","id":"ctrl_1725012603008","controlType":"Label"},
+        "Transform": {"x":510,"y":260,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A DRAG ACROSS STEPS","_children":{"Fill":{"colour":"FFD7C08A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PaintTrailWhat","id":"ctrl_1725012603009","controlType":"Label"},
+        "Transform": {"x":514,"y":278,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the steps you paint across stay outlined a moment","_children":{"Fill":{"colour":"FFC8CBCD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

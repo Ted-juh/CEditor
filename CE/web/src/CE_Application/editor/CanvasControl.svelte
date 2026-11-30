@@ -3668,7 +3668,11 @@
   // those instead (utils/shadowCast.js; null keeps the filter: a translucent pad, an icon, a blur).
   let castShape = $derived(ownRenderer === 'VectorJoystick' && !hasAnatomy && !hasIcon
     ? shadowCastShape({ background, own: joystickSilhouette(renderControl, displayW, displayH), width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
-    : null);
+    // A step sequencer redraws itself as it plays, the same way. Its own drawing is cells and
+    // names, no one shape, so only an opaque background gives it a silhouette.
+    : ownRenderer === 'StepSequencer' && !hasAnatomy && !hasIcon
+      ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
+      : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
   // Where the icon sits and how it is drawn: editor/iconLook.js, which a component's icon layer
   // draws with too.
@@ -3801,7 +3805,7 @@
         partColours={keyframeColours}
       />
     {:else if ownRenderer === 'StepSequencer'}
-      <StepSequencerRenderer control={renderControl} width={displayW} height={displayH} />
+      <StepSequencerRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'TabContainer'}
       <TabContainerRenderer control={renderControl} width={displayW} height={displayH} />
     {:else if ownRenderer === 'ScrollArea'}

@@ -1695,3 +1695,93 @@ a demo of their own; the ones under the hand wait for it.
   casts, and from what); `browser-checks/joystickShowcase.mjs` in Chromium (in runAll), and
   `webkitgtk/joystickMotion.js` in WebKitGTK (16 checks and the frame rates, run by hand through
   `meterButtonParts.py`).
+
+## The Step Sequencer (2026-11-29)
+
+The owner's eleventh component, after the XY pad, chosen from the step sequencer, the pitch and mod
+wheels, the drum pads and the crossfader.
+
+### What it is
+
+- **What it draws** (`editor/StepSequencerRenderer.svelte`, geometry and the walk in
+  `utils/stepSequencerLayout.js`). Tracks down, steps across: a lit cell in its track's colour, its
+  velocity as its opacity; a heavier line every so many steps; a muted track dimmed; and, while it
+  runs, a translucent column behind the step playing. A set may shape the cells (porthole, petal, its
+  own "physical" pads); the seven sets the showcase uses all do.
+- **What moves already.** Only the playhead, and only while **Running**: the preview surface walks it,
+  at its own tempo or the transport's, forward, reverse, ping-pong or random, sends each step's notes
+  and raises `onStep` and `onCycle`.
+- **What the hand could do.** Nothing in Preview: the pattern was edited in the inspector and the
+  Designer only. No script verbs either.
+
+### Decided (2026-11-29, the owner)
+
+- **Both phases.**
+- **A drawn-only Demo**: the playhead walks the pattern by itself in Preview, sends no note, fires no
+  step and raises no `onStep`, never in an exported plug-in. Running still plays for real, and its
+  playhead takes over. The showcase walks by the Demo, so opening it sends nothing.
+- **Hand editing in Preview and the player**, as the Phrase's: a click switches a step, a drag paints
+  a run (begun on a lit step, it rubs them out). **Editable**, on by default, turns it off.
+- **The rules carried over:** drawing only (`noSendWhileAnimating`); under reduced motion nothing
+  walks by itself and nothing flashes, while what is information (the step, bar and beat, velocity as
+  height) still shows; a preset on what the sequencer cannot show is refused with the reason.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole sequencer |
+| Playhead | 2 | Line (in place of the column), Glide (slides to the next step), Comet (the steps just played fading), Ring (an outline round each cell of the step) |
+| Trigger | 2 | Flash, Pop, Ripple (a ring from each lit cell), Decay (over the note's length), Row light (the name of each row that plays) |
+| Grid | 2 | Beat flash (the beat lines as they are reached), Downbeat (step one marked, glowing as it comes round), Cycle sweep (a wash across as it starts again), Velocity as height |
+| Words | 2 | Step count, Notes thrown (by name, from their cells), Bar and beat (bar.beat.step, as a DAW counts) |
+| Edit | 2 | Step pop (a step switched pops, or shrinks away), Paint trail (the run painted stays outlined) |
+| Demo | 2 | Run |
+
+24 presets: the proposal said 28, a sum of the same table got wrong. Grid's beat preset is **Beat
+flash**, as Attention already has a Beat pulse and the two would share an id.
+
+**Panels**, seven: Attention (Concave Studio), Playhead (Deep Flute), Trigger (Castellated), Grid
+(Turret Stack), Words (Pinstripe), Edit (Coin Edge), Demo (Flightdeck, its panel lightened, as its
+brushed metal finishes darker than a caption reads on). The seven sets no other component's panel
+used and a caption could be read on; Obsidian was the eighth. Each sequencer plays a groove of its own;
+Words plays a bass line on a root, a fifth and an octave, so its names read as notes. The Demo panel
+walks Run three ways (forward, ping-pong, random), with rings: its set's shaped cells hide the column
+playhead but for their gaps. Velocity as height keeps square cells against Turret Stack's shaped ones
+(`Core.setOverrides`).
+
+### As built (2026-11-29)
+
+- **The motion** (`utils/stepSequencerMotion.js`, pure): the Demo's walk from its own tempo and
+  direction, as the real run walks (ping-pong turning without repeating its ends; random from a walk
+  drawn once per number of steps, a step 1 to n-1 places on, never the same twice); when it comes
+  round; the glide between neighbours (a wrap or a random step jumps); the comet over four steps;
+  each effect by time; the readouts' words; and which cells a pattern change switched.
+- **Where it runs.** The renderer keeps its own clock while it walks or something fades, only with
+  `live` (Preview and the player). It reads the real run's `__position` or walks the Demo itself, and
+  remembers, by step, when each played: what flashes, pops, rings and lights is what the step played
+  had lit, on tracks not muted. The preview surface tells it whether a Demo may walk (`__testSignals`)
+  and nothing more; the hand's toggles are the pattern written whole, read from the control as it is
+  now, so a run painted in one drag never undoes its own first step.
+- **The drawing.** Flashes, ghosts and outlines over a cell are drawn in the cell's own shape; a pop
+  scales the cell's group about its centre; a ripple is a ring from its centre. Step count and bar and
+  beat sit in the lane of track names, at its top and foot (over the grid's corner when there is no
+  lane). `data-seq-step`, `data-seq-demo` and `data-seq-pop` say what it draws, for the checks.
+- **Refused, with the reason:** Step pop and Paint trail on a sequencer that is not Editable;
+  Velocity as height on shaped cells; Beat flash where there are no beat lines. Nothing is refused for
+  a sequencer's being stopped: Running is as often switched on by its port as saved.
+- **Its shadows** are cast from a still silhouette as the XY pad's are (`CanvasControl`), where its
+  background paints its box opaque. The showcase's panels measured filter none of it live.
+- **WebKitGTK, measured:** Demo, Words and Edit 62 frames a second, Grid 59 to 61, Playhead 41 to
+  50, Trigger 23 to 29. The cost is the sets' shaped cells: each draws its own shadow through an SVG filter
+  (`PhysicalCell.svelte`), 240 on the Trigger panel, and WebKit re-runs every one a flash or a pop
+  overlaps; without them, 51 and 62. Drawing each shape's shadow once, as the panel finish and the XY
+  pad's shadows are, is the answer, raised separately: it is the cells' own, and the drum pads and
+  chord pads share it.
+- **Found, not changed:** the real run treats its first step from stopped as coming after the last,
+  so reverse and ping-pong begin their first pass on the second-to-last step.
+- **Checked by** `test/stepSequencerMotion.test.js` (the walk, the effects, the words, the edits as
+  numbers) and `test/stepSequencerPresets.test.js` (the catalogue, files, refusals, panels never
+  Running, captions at 4.5:1); `browser-checks/stepSequencerShowcase.mjs` in Chromium (in runAll),
+  the Demo sending nothing to a wired synth and Running sending; and `webkitgtk/stepSequencerMotion.js`
+  in WebKitGTK (6 checks and the frame rates, run by hand through `meterButtonParts.py`).

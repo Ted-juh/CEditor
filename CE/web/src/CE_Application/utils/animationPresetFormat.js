@@ -138,6 +138,18 @@ const JOYSTICK_FIELD_WORDS = Object.freeze({
   'Joystick.trailStyle': ['line', 'comet', 'ribbon', 'dots', 'echo', 'ink'],
   'Joystick.demo': ['off', 'circle', 'figure8', 'scribble'],
 });
+// A Step Sequencer's playhead, its steps as they play, its grid, its words, its edit aids and its demo
+// (utils/stepSequencerMotion.js).
+const STEP_SEQUENCER_FIELD_WORDS = Object.freeze({
+  'StepSequencer.playheadStyle': ['column', 'line', 'ring'],
+  'StepSequencer.trigger': ['none', 'flash', 'pop', 'ripple', 'decay'],
+});
+const STEP_SEQUENCER_FIELD_SWITCHES = Object.freeze([
+  'StepSequencer.glide', 'StepSequencer.comet', 'StepSequencer.rowLight', 'StepSequencer.beatFlash',
+  'StepSequencer.downbeat', 'StepSequencer.cycleSweep', 'StepSequencer.velocityHeight', 'StepSequencer.stepCount',
+  'StepSequencer.notesThrown', 'StepSequencer.barBeat', 'StepSequencer.stepPop', 'StepSequencer.paintTrail',
+  'StepSequencer.demo',
+]);
 const JOYSTICK_FIELD_SWITCHES = Object.freeze([
   'Joystick.showTrail', 'Joystick.growHand', 'Joystick.touchRipple', 'Joystick.heldGlow', 'Joystick.stretch',
   'Joystick.settle', 'Joystick.litGrid', 'Joystick.gridRipple', 'Joystick.quadrantTint', 'Joystick.drawOn',
@@ -223,6 +235,9 @@ export function cleanPreset(raw) {
     // An XY pad's puck, trail, field, corners and readouts, and its demo.
     else if (JOYSTICK_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (JOYSTICK_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Step Sequencer's playhead, steps, grid, words, edit aids and demo.
+    else if (STEP_SEQUENCER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (STEP_SEQUENCER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

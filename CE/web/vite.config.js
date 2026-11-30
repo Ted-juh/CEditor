@@ -239,7 +239,16 @@ export default defineConfig(({ command }) => ({
     // strip, and parsed at every start. The runtimes load when an address is first asked of one
     // now, and `main` is 3.2 MB. That test only sees a build, and CI's web-tests job does not
     // build, so it is a local gate: `npm run build` before `npm test`.
-    chunkSizeWarningLimit: 4000,
+    //
+    // Raised to 4500 on 2026-11-30, the owner's call, after it was investigated rather than met.
+    // The chunk over the line was not `main` (3.95 MB) but the one the editor and the player share,
+    // `sharedWriteDiagnostics`, at 4.06 MB: the panel runtime (655 kB), the script API (571 kB),
+    // the preview surface (489 kB), the control renderer (305 kB) and the component verbs (246 kB),
+    // grown a component at a time by the Components showcase (the XY pad took it over the line at
+    // 4.04 MB, the Step Sequencer added 17 kB). No one module ran away. The trim worth having is the
+    // script API's documentation text, most of panelApi.js, which the runtime never reads: raised
+    // as its own task, to bring this chunk back down rather than to meet this number.
+    chunkSizeWarningLimit: 4500,
     rollupOptions: {
       // Tree-shaking off: profiling showed Rollup's `include` pass (includeCallArguments alone
       // was ~49% of build time) accounted for 93% of a 4m22s build. Disabling it takes the build

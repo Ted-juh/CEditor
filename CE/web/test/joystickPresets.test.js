@@ -11,6 +11,7 @@ import { cleanPreset } from '../src/CE_Application/utils/animationPresetFormat.j
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import {
   BUTTON_PANELS, CHOICE_PANELS, ENVELOPE_PANELS, JOYSTICK_PANELS, KEYBOARD_PANELS, KNOB_PANELS, LCD_PANELS, METER_PANELS, PIXEL_PANELS, SLIDER_PANELS,
+  STEP_SEQUENCER_PANELS,
 } from '../scripts/componentPanels.js';
 import { getControlSet, resolveColourLiteral } from '../src/CE_Application/models/controlSets.js';
 import { resolveControlForSet } from '../src/CE_Application/models/controlSetFamilies.js';
@@ -36,10 +37,9 @@ test('the catalogue: seven groups in order, 29 presets under XY pad, each surviv
     // A caption fits two lines under its tile.
     assert.ok(entry.what.length <= 80, `${entry.slug}: ${entry.what.length} characters`);
   }
-  const last = COMPONENT_PRESETS.at(-1);
-  assert.equal(last.component, 'XY pad');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Envelope', 'after the Envelope');
-  assert.equal(last.groups.reduce((n, g) => n + g.entries.length, 0), 29);
+  const at = COMPONENT_PRESETS.findIndex((entry) => entry.component === 'XY pad');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Envelope', 'after the Envelope');
+  assert.equal(COMPONENT_PRESETS[at].groups.reduce((n, g) => n + g.entries.length, 0), 29);
 });
 
 test('all but Attention are settings of the Joystick section alone, each turning on what its caption says', () => {
@@ -83,7 +83,7 @@ test('a preset that would play on nothing is refused, with the reason', () => {
   assert.match(applyPresetPatch(bare, byId('nearest-corner').preset, { drawn: bare }).reason ?? '', /hides them/, 'and the library says so');
 });
 
-const taken = () => new Set([...KNOB_PANELS, ...SLIDER_PANELS, ...BUTTON_PANELS, ...CHOICE_PANELS, ...METER_PANELS, ...LCD_PANELS, ...KEYBOARD_PANELS, ...PIXEL_PANELS, ...ENVELOPE_PANELS]
+const taken = () => new Set([...KNOB_PANELS, ...SLIDER_PANELS, ...BUTTON_PANELS, ...CHOICE_PANELS, ...METER_PANELS, ...LCD_PANELS, ...KEYBOARD_PANELS, ...PIXEL_PANELS, ...ENVELOPE_PANELS, ...STEP_SEQUENCER_PANELS]
   .map(([, make]) => make().controlSet.id));
 
 test('the showcase: seven panels, each in a set no other component uses, every pad wearing its preset', () => {

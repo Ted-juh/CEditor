@@ -809,6 +809,25 @@ puck over, and a moment after you let go the demo takes it back. All of it plays
 exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced
 motion nothing moves but what your hand moves, and the readouts still show.
 
+### The step sequencer
+
+A **Step Sequencer** plays a pattern of steps, tracks down and steps across, while **Running**, at its
+own tempo or the transport's. In Preview and the exported plug-in a click switches a step on or off
+and a drag paints a run of them (a drag begun on a lit step rubs them out); turn off **Editable** to
+leave the pattern to the editor. Under **Motion** it can show more of what it plays: the playhead as a
+**Line** or **Rings** round the cells instead of the column, sliding to the next step (**Glide**) and
+leaving a **Comet** of the steps just played; a step as it plays, its lit cells flashing, popping,
+sending a ring out or lighting and fading over the note (**As a step plays**), and the names of its
+rows lit (**Row light**); the beat lines flashing as they are reached (**Beat flash**), step one marked
+and glowing as the pattern comes round (**Downbeat**), a wash across as it starts again (**Sweep**), and
+each lit cell as tall as it is hard (**Tall**, square cells only); the step it is on (**Step**), the
+notes it plays thrown up by name (**Notes**), and bar, beat and step as a DAW counts them (**Bar &
+beat**); and under your hand, a step that pops as you switch it (**Step pop**) and a run that stays
+outlined as you paint it (**Trail**). **Demo** walks the pattern by itself in Preview while it is not
+Running: it draws the walk and plays no note, and never in an exported plug-in. All of it plays in
+Preview and the plug-in, never on the canvas while you edit; under reduced motion nothing walks by
+itself, and the step, bar and beat still show.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1504,6 +1523,11 @@ Quadrant tint, Draw on), **Corners** (Corner weights, Nearest corner, Blend read
 (Coordinates, Rulers, Values thrown, Axis names) and **Demo** (Circle, Figure eight, Scribble), all
 settings. A corner preset is refused on a pad that hides its corners, Lit grid and Grid ripple on one
 with no grid, what a hand starts on one that cannot be moved, and Stretch on one that nothing moves.
+**Step Sequencer** has **Attention**, the whole sequencer; **Playhead** (Line, Glide, Comet, Ring),
+**Trigger** (Flash, Pop, Ripple, Decay, Row light), **Grid** (Beat flash, Downbeat, Cycle sweep, Velocity
+as height), **Words** (Step count, Notes thrown, Bar and beat), **Edit** (Step pop, Paint trail) and
+**Demo** (Run), all settings. Step pop and Paint trail are refused on a sequencer that is not Editable,
+Velocity as height on shaped cells, and Beat flash on one with no beat lines.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1723,7 +1747,9 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   in a set of its own: **Envelope Attention**, **Play** (a keyboard under it to play), **Trace**,
   **Stages** (two of them a DAHDSR, for its stage names), **Shape** and **Edit**. **XY pad** is the
   tenth, each panel in a set of its own: **XY pad Attention**, **Puck**, **Trail**, **Field**,
-  **Corners**, **Readout** and **Demo**.
+  **Corners**, **Readout** and **Demo**. **Step Sequencer** is the eleventh, each panel in a set of
+  its own: **Step Sequencer Attention**, **Playhead**, **Trigger**, **Grid**, **Words**, **Edit** and
+  **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1754,6 +1780,9 @@ Most of them play by themselves. A few wait for you:
   Puck** waits for it but for **Stretch** (point at a puck, press it, hold it, let it go), as do
   **Grid ripple** (touch it) and **Values thrown** (drag it and let go). **XY pad Attention**'s Look here runs a small script, so
   trust it; **Draw on** draws itself as Preview starts, so stop and start Preview to see it again.
+  The **Step Sequencer** panels walk their patterns by themselves in Preview and play no note; in
+  **Step Sequencer Edit** click a step or drag across a row to paint, and **Step Sequencer
+  Attention**'s Look here runs a small script, so trust it.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

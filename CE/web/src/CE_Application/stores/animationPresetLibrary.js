@@ -42,6 +42,7 @@ import { KEYBOARD_PRESET_GROUPS, KEYBOARD_PRESETS } from '../utils/keyboardPrese
 import { PIXEL_PRESET_GROUPS, PIXEL_PRESETS } from '../utils/pixelPresets.js';
 import { ENVELOPE_PRESET_GROUPS, ENVELOPE_PRESETS } from '../utils/envelopePresets.js';
 import { JOYSTICK_PRESET_GROUPS, JOYSTICK_PRESETS } from '../utils/joystickPresets.js';
+import { STEP_SEQUENCER_PRESET_GROUPS, STEP_SEQUENCER_PRESETS } from '../utils/stepSequencerPresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -82,6 +83,7 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Pixel Display', groups: byGroups(PIXEL_PRESET_GROUPS, PIXEL_PRESETS) },
   { component: 'Envelope', groups: byGroups(ENVELOPE_PRESET_GROUPS, ENVELOPE_PRESETS) },
   { component: 'XY pad', groups: byGroups(JOYSTICK_PRESET_GROUPS, JOYSTICK_PRESETS) },
+  { component: 'Step Sequencer', groups: byGroups(STEP_SEQUENCER_PRESET_GROUPS, STEP_SEQUENCER_PRESETS) },
 ]);
 
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));

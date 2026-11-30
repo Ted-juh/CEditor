@@ -18,6 +18,7 @@ import { KEYBOARD_PRESETS } from '../src/CE_Application/utils/keyboardPresets.js
 import { PIXEL_PRESETS } from '../src/CE_Application/utils/pixelPresets.js';
 import { ENVELOPE_PRESETS } from '../src/CE_Application/utils/envelopePresets.js';
 import { JOYSTICK_PRESETS } from '../src/CE_Application/utils/joystickPresets.js';
+import { STEP_SEQUENCER_PRESETS } from '../src/CE_Application/utils/stepSequencerPresets.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
 import { setNestedValue } from '../src/CE_Application/stores/controlTreeUtils.js';
@@ -1721,3 +1722,140 @@ after(1500, lookHere);
 ];
 
 export const JOYSTICK_PANELS = JOYSTICK_PANELS_LIST;
+
+// --- The Step Sequencer (docs/design/component-presets.md, The Step Sequencer) ------------------------
+// Seven panels, each a group of utils/stepSequencerPresets.js, a sequencer a preset, two to a row, each
+// playing a groove of its own. They walk by the Demo (drawn, never sent, never in a plug-in), so a
+// showcase opened in Preview sends no note; Running still plays for real. Attention's stand still, so
+// the whole sequencer's motion is what is seen; Edit's walk too, and wait for a hand to paint.
+//
+// The seven sets no other component's panel uses that a caption can be read on (Obsidian's glass is
+// the eighth: no caption reached 4.5:1 there, The XY pad). Each its own panel colour, Flightdeck's
+// lightened, as its metal finishes darker than a caption can be read on in its own colour.
+const STEP_SEQ_LOOKS = {
+  attention: { set: 'concave-studio', bg: 'FF363D40', ink: 'FFF4F6F5', how: 'FFA7C9C0', what: 'FFC4CCCA' },
+  playhead: { set: 'deep-flute', bg: 'FF202629', ink: 'FFF7F4EC', how: 'FFE0B96F', what: 'FFC9CDCC' },
+  trigger: { set: 'castellated', bg: 'FF24292B', ink: 'FFF7F4EC', how: 'FFD7A868', what: 'FFC6CBCC' },
+  grid: { set: 'turret-stack', bg: 'FF303437', ink: 'FFF7F4EC', how: 'FFD5B67A', what: 'FFC8CCCD' },
+  words: { set: 'pinstripe', bg: 'FF25272A', ink: 'FFF7F4EC', how: 'FFD2B888', what: 'FFC9C9C6' },
+  edit: { set: 'coin-edge', bg: 'FF292D30', ink: 'FFF7F4EC', how: 'FFD7C08A', what: 'FFC8CBCD' },
+  demo: { set: 'flightdeck', bg: 'FFD3D6D2', ink: 'FF14181B', how: 'FF4A1E12', what: 'FF2A2F33' },
+};
+const STEP_SEQ_TILE_W = 470;
+const STEP_SEQ_SIZE = [440, 130];
+const stepSeqEntries = (group) => STEP_SEQUENCER_PRESETS.filter((entry) => entry.group === group);
+
+/** A pattern as the sequencer stores it: a cell per `[track, step, velocity]`. */
+const seqPattern = (cells) => Object.fromEntries(cells.map(([track, step, velocity = 100]) => [`${track}:${step}`, { on: true, velocity }]));
+/** Four on the floor, a backbeat, and hats that lean on the beat: the groove most tiles play. */
+const GROOVE = seqPattern([
+  ...[0, 4, 8, 12].map((step) => ['t0', step, 120]),
+  ...[4, 12].map((step) => ['t1', step, 104]),
+  [ 't1', 14, 60 ],
+  ...Array.from({ length: 8 }, (_, i) => ['t2', i * 2, i % 2 ? 52 : 92]),
+  [ 't2', 15, 40 ],
+]);
+/** A rising and falling line for Velocity as height: the hats loud to soft and back. */
+const SWELL = seqPattern([
+  ...[0, 6, 8, 14].map((step) => ['t0', step, 120]),
+  ...[4, 12].map((step) => ['t1', step, 96]),
+  ...Array.from({ length: 16 }, (_, i) => ['t2', i, Math.round(24 + 100 * Math.abs(Math.sin((i / 16) * Math.PI)))]),
+]);
+/** Notes to read: a bass line on a root, a fifth and an octave. */
+const LINE_TRACKS = [
+  { id: 't0', label: 'Root', note: 36, channel: 1, colour: 'FF5B9BD5', muted: false },
+  { id: 't1', label: 'Fifth', note: 43, channel: 1, colour: 'FFF2C94C', muted: false },
+  { id: 't2', label: 'Octave', note: 48, channel: 1, colour: 'FF39D98A', muted: false },
+];
+const LINE = seqPattern([[ 't0', 0, 110 ], [ 't0', 3, 90 ], [ 't1', 6, 100 ], [ 't0', 8, 110 ], [ 't2', 10, 95 ], [ 't1', 12, 100 ], [ 't2', 14, 90 ], [ 't1', 15, 70 ]]);
+
+/** Each sequencer walks by itself in Preview (never in a plug-in), at a tempo of its own. */
+const walks = (seq, { direction = 'forward', bpm = 112 } = {}) => Object.assign(seq._children.StepSequencer, { demo: true, direction, bpm });
+
+/**
+ * A panel of Step Sequencer tiles: a title, a note, and per tile a sequencer wearing one preset with
+ * a pattern to play, set up by `tile`, with its captions. `tiles` lays out other tiles than one a
+ * preset (the Demo's three walks).
+ */
+function stepSeqPanel(group, label, note, tile = () => {}, { script = null, tiles = null } = {}) {
+  const look = STEP_SEQ_LOOKS[group];
+  const entries = stepSeqEntries(group);
+  const shown = tiles ?? entries.map((entry) => ({ entry, name: pascal(entry.slug), caption: entry.name, what: entry.what }));
+  const [w, h] = STEP_SEQ_SIZE;
+  const columns = Math.min(2, shown.length);
+  const tileH = h + 104;
+  const rows = Math.ceil(shown.length / columns);
+  const width = 2 * STEP_SEQ_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`stepseq-${group}`, `Step Sequencer ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Step Sequencer · ${label}`, 30, 22, 700, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  shown.forEach(({ entry, name, caption, what }, i) => {
+    const x = 30 + (i % columns) * STEP_SEQ_TILE_W + (shown.length === 1 ? STEP_SEQ_TILE_W / 2 : 0);
+    const y = TOP + Math.floor(i / columns) * tileH;
+    const seq = f.add('StepSequencer', name, x + (STEP_SEQ_TILE_W - w) / 2, y, w, h);
+    seq._children.Core.description = `${caption}: ${what}.`;
+    Object.assign(seq._children.StepSequencer, { pattern: { ...GROOVE }, steps: 16 });
+    tile(seq, entry, i);
+    wear(seq, entry, carried, look.set);
+    f.label(`${name}Caption`, caption, x + 10, y + h + 12, STEP_SEQ_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, STEP_SEQ_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, what, x + 14, y + h + 52, STEP_SEQ_TILE_W - 28, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+const RUN = () => STEP_SEQUENCER_PRESETS.find((entry) => entry.slug === 'run');
+const STEP_SEQ_PANELS_LIST = [
+  ['stepseq-attention', () => stepSeqPanel('attention', 'Attention', 'the whole sequencer. Look here plays from a script; Beat pulse waits for the transport: press Play.', () => {}, {
+    script: { name: 'Look here', source: `// Plays the Look here sequencer's own animation every four seconds, as a panel would to draw the
+// eye to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['stepseq-playhead', () => stepSeqPanel('playhead', 'Playhead', 'how the step it is on is shown. Each walks its pattern by itself in Preview, drawn and never sent.', (seq, entry, i) => {
+    walks(seq, { bpm: [104, 112, 120, 96][i] });
+  })],
+  ['stepseq-trigger', () => stepSeqPanel('trigger', 'Trigger', 'a step as it plays. Each walks its pattern by itself in Preview, drawn and never sent.', (seq, entry, i) => {
+    walks(seq, { bpm: [100, 108, 96, 112, 104][i] });
+    if (entry.slug === 'decay') seq._children.StepSequencer.gate = 85;
+  })],
+  ['stepseq-grid', () => stepSeqPanel('grid', 'Grid', 'the beats, the cycle and how hard each step is. Each walks its pattern in Preview.', (seq, entry) => {
+    walks(seq, { bpm: entry.slug === 'cycle-sweep' ? 132 : 108 });
+    // Its set shapes the cells; velocity as height draws square ones taller and shorter, so this one
+    // keeps the original rectangle against the set (Core.setOverrides pins it).
+    if (entry.slug === 'velocity-height') {
+      Object.assign(seq._children.StepSequencer, { pattern: { ...SWELL }, cellForm: 'rect' });
+      seq._children.Core.setOverrides = ['StepSequencer.cellForm'];
+    }
+  })],
+  ['stepseq-words', () => stepSeqPanel('words', 'Words', 'what it plays, to read. Each walks a bass line by itself in Preview, drawn and never sent.', (seq, entry) => {
+    walks(seq, { bpm: entry.slug === 'notes-thrown' ? 96 : 108 });
+    Object.assign(seq._children.StepSequencer, { tracks: LINE_TRACKS.map((track) => ({ ...track })), pattern: { ...LINE }, channel: 1 });
+  })],
+  ['stepseq-edit', () => stepSeqPanel('edit', 'Edit', 'steps switched by hand: click a step, or drag across a row to paint a run. It walks as you do.', (seq) => {
+    walks(seq, { bpm: 92 });
+  })],
+  ['stepseq-demo', () => stepSeqPanel('demo', 'Demo', 'it walks its pattern by itself in Preview, drawn and never sent, never in a plug-in. Running plays for real.', (seq, entry, i) => {
+    walks(seq, { direction: ['forward', 'pingpong', 'random'][i], bpm: 112 });
+    // The column playhead sits behind the cells, and this set's shaped cells hide it but for their
+    // gaps: rings show the walk plainly.
+    seq._children.StepSequencer.playheadStyle = 'ring';
+  }, {
+    tiles: [
+      { entry: RUN(), name: 'Run', caption: 'Run', what: RUN().what },
+      { entry: RUN(), name: 'RunPingPong', caption: 'Run, ping-pong', what: 'the same Demo on a sequencer that walks out and back' },
+      { entry: RUN(), name: 'RunRandom', caption: 'Run, random', what: 'and on one that walks at random, never the same step twice' },
+    ],
+  })],
+];
+
+export const STEP_SEQUENCER_PANELS = STEP_SEQ_PANELS_LIST;

@@ -21,6 +21,8 @@
   import Grid3x3 from 'lucide-svelte/icons/grid-3x3';
   import Rows3 from 'lucide-svelte/icons/rows-3';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import { STEP_PLAYHEAD_STYLES, STEP_PLAYHEAD_LABELS, STEP_TRIGGERS, STEP_TRIGGER_LABELS } from '../utils/stepSequencerMotion.js';
 
   import { PERFORMANCE_FORMS } from '../utils/performanceShapes.js';
   let { control = null } = $props();
@@ -33,6 +35,7 @@
     if (!core?.id) return;
     updateControlProperty(core.id, `StepSequencer.${prop}`, value);
   }
+  function toggle(prop) { set(prop, !(q?.[prop] === true)); }
   function setTracks(next) { set('tracks', next); }
   function addTrack() { setTracks(componentListWithElement('StepSequencer', 'tracks', tracks, q)); }
   function updateTrack(index, key, value) {
@@ -81,6 +84,9 @@
     <NumberCell label="Beat line every" min={1} max={16} step={1} value={q.beatEvery ?? 4} onchange={(v) => set('beatEvery', v)} />
     <PropertyCell label="Running" span={2} hint="Starts the playhead in preview and in the exported plugin.">
       <PropertyToggle value={q.running === true} onchange={(next) => set('running', next)} />
+    </PropertyCell>
+    <PropertyCell label="Editable" span={2} hint="In Preview and the player, a click switches a step and a drag paints a run of them. Off: the pattern is changed only here and in the Designer.">
+      <PropertyToggle value={q.editable !== false} onchange={(next) => set('editable', next)} />
     </PropertyCell>
     {#if q.syncToTransport !== true}
       <PropertyCell label="" span={4} compact>
@@ -133,6 +139,59 @@
         { key: 'gridColour', label: 'Beat lines', value: q.gridColour ?? 'FF2E2E36', target: { type: 'control', controlId: core?.id, path: 'StepSequencer.gridColour' } },
         { key: 'labelColour', label: 'Labels', value: q.labelColour ?? 'FFB9B9B9', target: { type: 'control', controlId: core?.id, path: 'StepSequencer.labelColour' } },
       ]} />
+    </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never sent (utils/stepSequencerMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <PropertyCell label="Playhead" span={2} hint="How the step it is on is shown.">
+      <select class="val" value={q.playheadStyle ?? 'column'} onchange={(e) => set('playheadStyle', e.currentTarget.value)}>
+        {#each STEP_PLAYHEAD_STYLES as style (style)}<option value={style}>{STEP_PLAYHEAD_LABELS[style]}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Glide" span={1} hint="The playhead slides to the next step instead of jumping.">
+      <PropertyToggle value={q.glide === true} onchange={() => toggle('glide')} />
+    </PropertyCell>
+    <PropertyCell label="Comet" span={1} hint="The steps just played fade out behind the playhead.">
+      <PropertyToggle value={q.comet === true} onchange={() => toggle('comet')} />
+    </PropertyCell>
+    <PropertyCell label="As a step plays" span={2} hint="What its lit cells do as the step plays.">
+      <select class="val" value={q.trigger ?? 'none'} onchange={(e) => set('trigger', e.currentTarget.value)}>
+        {#each STEP_TRIGGERS as trigger (trigger)}<option value={trigger}>{STEP_TRIGGER_LABELS[trigger]}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Row light" span={2} hint="The name of each row that plays lights in its colour.">
+      <PropertyToggle value={q.rowLight === true} onchange={() => toggle('rowLight')} />
+    </PropertyCell>
+    <PropertyCell label="Beat flash" span={1} hint="The beat lines flash as the playhead reaches them.">
+      <PropertyToggle value={q.beatFlash === true} onchange={() => toggle('beatFlash')} />
+    </PropertyCell>
+    <PropertyCell label="Downbeat" span={1} hint="Step one is marked, and glows as the pattern comes round.">
+      <PropertyToggle value={q.downbeat === true} onchange={() => toggle('downbeat')} />
+    </PropertyCell>
+    <PropertyCell label="Sweep" span={1} hint="A wash sweeps across the grid as the pattern starts again.">
+      <PropertyToggle value={q.cycleSweep === true} onchange={() => toggle('cycleSweep')} />
+    </PropertyCell>
+    <PropertyCell label="Tall" span={1} hint="Each lit cell is as tall as it is hard, rather than fainter. Square cells only.">
+      <PropertyToggle value={q.velocityHeight === true} onchange={() => toggle('velocityHeight')} />
+    </PropertyCell>
+    <PropertyCell label="Step" span={1} hint="The step it is on, of how many, above the track names.">
+      <PropertyToggle value={q.stepCount === true} onchange={() => toggle('stepCount')} />
+    </PropertyCell>
+    <PropertyCell label="Notes" span={1} hint="The notes it plays thrown up from their cells.">
+      <PropertyToggle value={q.notesThrown === true} onchange={() => toggle('notesThrown')} />
+    </PropertyCell>
+    <PropertyCell label="Bar & beat" span={1} hint="Bar, beat and step, as a DAW counts them, below the track names.">
+      <PropertyToggle value={q.barBeat === true} onchange={() => toggle('barBeat')} />
+    </PropertyCell>
+    <PropertyCell label="Step pop" span={1} hint="A step pops as you switch it on, and shrinks away as you switch it off.">
+      <PropertyToggle value={q.stepPop === true} onchange={() => toggle('stepPop')} />
+    </PropertyCell>
+    <PropertyCell label="Trail" span={1} hint="The steps you paint across stay outlined a moment.">
+      <PropertyToggle value={q.paintTrail === true} onchange={() => toggle('paintTrail')} />
+    </PropertyCell>
+    <PropertyCell label="Demo" span={1} hint="In Preview only: it walks its own pattern by itself, drawn and never sent, while it is not Running. Never in an exported plug-in.">
+      <PropertyToggle value={q.demo === true} onchange={() => toggle('demo')} />
     </PropertyCell>
   </PropertySection>
 {/if}

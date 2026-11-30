@@ -163,8 +163,10 @@
   } from '../utils/arpLayout.js';
   import {
     advanceStep, gateMs, sequencerConfig, sequencerDirection, sequencerSteps, sequencerSynced,
-    stepMs, stepNotes, syncedStepsBetween,
+    stepMs, stepNotes, syncedStepsBetween, sequencerGeometry, sequencerTracks, sequencerPattern,
+    isCellOn as isSeqCellOn, cellAtPoint as seqCellAt, toggleCell as toggleSeqCell,
   } from '../utils/stepSequencerLayout.js';
+  import { stepMotionOf, stepMotionMoves } from '../utils/stepSequencerMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
   import {
@@ -4400,7 +4402,45 @@
     if (section.running === true && seqPosition[id] !== undefined && seqPosition[id] >= 0) {
       next.__position = seqPosition[id];
     }
+    // A sequencer with motion (utils/stepSequencerMotion.js; the Components showcase's Step
+    // Sequencer) is told whether its Demo may walk here (`testSignals`: never in an exported
+    // plug-in). The Demo is drawn only: it fires no step, sends no note and raises no onStep.
+    if (stepMotionMoves(stepMotionOf(section))) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, StepSequencer: next } } };
+  }
+
+  // --- Step Sequencer: steps switched by hand ------------------------------------------------------
+  // A click toggles a step, a drag paints a run, as the Phrase's cells do (and for the same reason a
+  // drag that began by turning steps on only turns them on). `editable: false` leaves the pattern to
+  // the editor. Each toggle is the pattern written whole, read from the control as it is now, so a
+  // run painted in one drag never undoes its own first step.
+  let seqPaint = null;            // { id, on, seen } while painting steps
+  function seqGeomFor(control) {
+    const t = control?._children?.Transform ?? {};
+    return sequencerGeometry(numberOr(t.width, 0), numberOr(t.height, 0), control);
+  }
+  function handleStepSequencerPointerDown(control, localPoint) {
+    if (!isStepSequencerControl(control) || sequencerConfig(control).editable === false) return false;
+    const hit = seqCellAt(seqGeomFor(control), localPoint.x, localPoint.y);
+    const track = hit ? sequencerTracks(control)[hit.trackIndex] : null;
+    if (!track) return false;
+    seqPaint = { id: getControlId(control), on: !isSeqCellOn(control, track.id, hit.step), seen: new Set() };
+    paintSeqStep(control, hit);
+    return true;
+  }
+  function paintSeqStep(control, hit) {
+    const current = controlById(getControlId(control)) ?? control;
+    const track = sequencerTracks(current)[hit.trackIndex];
+    if (!track) return;
+    const key = `${track.id}:${hit.step}`;
+    if (seqPaint.seen.has(key)) return;           // one toggle per step per drag
+    seqPaint.seen.add(key);
+    if (isSeqCellOn(current, track.id, hit.step) === seqPaint.on) return;
+    updateControlProperty(getControlId(current), 'StepSequencer.pattern', toggleSeqCell(sequencerPattern(current), track.id, hit.step));
+  }
+  function moveSeqPaint(control, localPoint) {
+    const hit = seqCellAt(seqGeomFor(control), localPoint.x, localPoint.y);
+    if (hit) paintSeqStep(control, hit);
   }
 
   // --- Ribbon Keyboard: slide along the strip to play pitch --------------------
@@ -8513,6 +8553,11 @@
       movePhrasePaint(control, controlLocalPoint(event));
       return;
     }
+    // Step Sequencer: paint steps as the pointer crosses them.
+    if (seqPaint && seqPaint.id === getControlId(control)) {
+      moveSeqPaint(control, controlLocalPoint(event));
+      return;
+    }
     // Zone Splitter: drag a split point along the keyboard.
     if (splitEdgeDrag && splitEdgeDrag.id === getControlId(control)) {
       moveSplitDrag(control, controlLocalPoint(event));
@@ -8893,6 +8938,8 @@
     handleSplitZonePointerDown(control, pointerDownLocal);
     // Phrase Sequencer: toggle a cell, or paint a run of them.
     handlePhrasePointerDown(control, pointerDownLocal);
+    // Step Sequencer: toggle a step, or paint a run of them.
+    handleStepSequencerPointerDown(control, pointerDownLocal);
     // Phrase Recorder: arm it (or change your mind).
     handleRecorderPointerDown(control, pointerDownLocal);
     // Harmoniser: audition a key.
@@ -9190,6 +9237,7 @@
     const activeBehavior = getBehavior(activeControl);
 
     phrasePaint = null;
+    seqPaint = null;
     // Commit a split-point drag; release an auditioned key.
     if (splitEdgeDrag && activeControl) releaseSplitDrag(activeControl);
     if (splitKeyPress && activeControl) {
