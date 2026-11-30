@@ -188,6 +188,7 @@
   import { splitMotionOf, splitMoves } from '../utils/splitZoneMotion.js';
   import { constraintMotionOf, constraintMoves } from '../utils/constraintMotion.js';
   import { numpadMotionOf, numpadMoves } from '../utils/numpadMotion.js';
+  import { panicMotionOf, panicMoves } from '../utils/panicMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -6443,8 +6444,17 @@
     if (!isPanicControl(control)) return resolved;
     const base = resolved?.control ?? control;
     const pn = base?._children?.Panic;
-    if (!pn || sessionFor(control)?.panicFlash !== true) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Panic: { ...pn, __flash: true } } } };
+    if (!pn) return resolved;
+    // A panic button with motion (utils/panicMotion.js; the Components showcase's Panic) is told whether its
+    // Drill may press it here (`testSignals`: never in an exported plug-in). Drawn only: a real press takes
+    // it over, and what is sent is the button's own.
+    const moves = panicMoves(panicMotionOf(pn));
+    const flash = sessionFor(control)?.panicFlash === true;
+    if (!moves && !flash) return resolved;
+    const next = { ...pn };
+    if (flash) next.__flash = true;
+    if (moves) next.__testSignals = testSignals;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Panic: next } } };
   }
   // The emergency path: Esc, and leaving the panel. Always the MAXIMAL silence
   // set, never a placed Panic button's config — someone may have set one up as

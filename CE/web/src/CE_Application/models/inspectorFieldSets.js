@@ -31,6 +31,22 @@ import { HARMONISER_DEMOS, HARMONISER_DEMO_LABELS } from '../utils/harmoniserMot
 import { SPLIT_DEMOS, SPLIT_DEMO_LABELS } from '../utils/splitZoneMotion.js';
 import { CONSTRAINT_DEMOS, CONSTRAINT_DEMO_LABELS } from '../utils/constraintMotion.js';
 import { NUMPAD_DEMOS, NUMPAD_DEMO_LABELS } from '../utils/numpadMotion.js';
+import { PANIC_DEMOS, PANIC_DEMO_LABELS } from '../utils/panicMotion.js';
+
+// The Panic's motion (utils/panicMotion.js), drawn in Preview and the player, never sent.
+export const PANIC_MOTION_FIELDS = [
+  { key: 'hazard', kind: 'toggle', label: 'Hazard', span: 1, defaultOn: false, hint: 'Hazard stripes running round the border.' },
+  { key: 'beacon', kind: 'toggle', label: 'Beacon', span: 1, defaultOn: false, hint: 'A beacon glowing slowly round it, armed.' },
+  { key: 'scopeTicks', kind: 'toggle', label: 'Scope ticks', span: 1, defaultOn: false, hint: 'A tick for each of the sixteen channels, lit for those it will silence.' },
+  { key: 'shockwave', kind: 'toggle', label: 'Shockwave', span: 1, defaultOn: false, hint: 'A shockwave spreading from the button as it fires.' },
+  { key: 'channelSweep', kind: 'toggle', label: 'Sweep', span: 1, defaultOn: false, hint: 'The channels lit one after another as it sends to each.' },
+  { key: 'sentTick', kind: 'toggle', label: 'Sent tick', span: 1, defaultOn: false, hint: 'A tick and "sent" after it fires, fading.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: PANIC_DEMOS,
+    hint: 'In Preview only: a fire drill, the button pressed now and then by a hand drawn as one, never sent, until it is pressed for real; back a while after. Never in an exported plug-in.',
+    options: PANIC_DEMOS.map((demo) => [demo, PANIC_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Numpad's motion (utils/numpadMotion.js), drawn in Preview and the player, never sent.
 export const NUMPAD_MOTION_FIELDS = [
@@ -786,6 +802,7 @@ export const FIELD_SETS = {
   SplitZone: SPLIT_ZONE_MOTION_FIELDS,
   Constraint: CONSTRAINT_MOTION_FIELDS,
   Numpad: NUMPAD_MOTION_FIELDS,
+  Panic: PANIC_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

@@ -2920,3 +2920,47 @@ its 200 and its 999 are refused; nothing is sent.
   `browser-checks/numpadShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a key
   pressed by a real pointer; and `webkitgtk/numpadMotion.js` in WebKitGTK (10 checks and the frame rates,
   a key pressed by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Panic (2026-11-30)
+
+The thirty-fourth component, after the Numpad, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/PanicRenderer.svelte`, `utils/panicLayout.js`). An emergency button: a
+  red-bordered face, its label, a summary of what it sends (all channels or one, reset controllers,
+  centre the bend); it flashes when fired, since the silence it causes cannot be seen.
+- **What moves already.** The flash, on a press, on Esc, and on leaving the panel.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole button |
+| Alarm | 2 | Hazard (stripes running round), Beacon, Scope ticks (the sixteen channels, lit for those it reaches) |
+| Fire | 2 | Shockwave, Sweep (the channels lit in turn as it sends), Sent tick |
+| Demo | 2 | Drill (a hand presses it now and then) |
+
+**Panels**, four, four tiles to a row: Attention (Graphite Studio), Alarm (Stompbox), Fire (Flightdeck),
+Demo (Switchboard). The Fire buttons and the Demo's are pressed by a Drill; the Scope ticks button
+silences the drums only (channel 10, labelled DRUMS OFF), so its ticks show the difference.
+
+### As built (2026-11-30)
+
+- **The Drill presses the button drawn, never sends.** Every 3.2 s a hand drawn as a ring comes down over
+  the button (0.5 s) and presses it; the button flashes as it would. The shockwave, the sweep and the tick
+  play on a real press or Esc as on the Drill's.
+- **A real press takes the Drill over** (and is sent: it is the real button); two seconds after its flash
+  ends the Drill resumes. The surface's value source for the button, which returned early unless it was
+  flashing, now tells it whether its Drill may play.
+- **Nothing is refused.** Every Panic button fires on Esc, editable or not, so what plays as it fires
+  always has something to play on.
+- **Its shadows are cast.** In WebKitGTK the panels draw 55 to 61 frames a second.
+- **Checked by** `test/panicMotion.test.js` and `test/panicPresets.test.js`;
+  `browser-checks/panicShowcase.mjs` in Chromium (in runAll), nothing sent through the Drill, a real press
+  taking over; and `webkitgtk/panicMotion.js` in WebKitGTK (9 checks and the frame rates, a press by
+  xdotool, run by hand through `meterButtonParts.py`). `componentCoverage.test.js` knows the motion
+  settings for look settings.
+- **A stale count, fixed along the way.** The caption checks since the Constellation's had each asked for
+  at least 48 captions, the Constellation's sixteen presets times three, whatever their own count; each
+  asks for its own now, and the Panic's twelve were the first to fall under it.

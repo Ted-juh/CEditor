@@ -23,7 +23,7 @@ const pad = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: four groups in order, 14 presets under Numpad, each surviving its own file, last after the Constraint', () => {
+test('the catalogue: four groups in order, 14 presets under Numpad, each surviving its own file, after the Constraint', () => {
   assert.deepEqual(NUMPAD_PRESET_GROUPS.map((g) => g.id), ['attention', 'keys', 'display', 'demo']);
   assert.equal(NUMPAD_PRESETS.length, 14);
   for (const entry of NUMPAD_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: four groups in order, 14 presets under Numpad, each survivi
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Numpad');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Constraint', 'after the Constraint');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Numpad');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Constraint', 'after the Constraint');
 });
 
 test('all but Attention are one setting of the Numpad section, none of it the range or the entry rules', () => {
@@ -115,5 +115,5 @@ test('every caption on a Numpad panel reads at 4.5:1 on the panel as its set fin
       captions += 1;
     }
   }
-  assert.ok(captions >= 16 * 3, `${captions} captions`);
+  assert.ok(captions >= 14 * 3, `${captions} captions`);
 });

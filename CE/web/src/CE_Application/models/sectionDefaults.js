@@ -1984,6 +1984,18 @@ export const SECTION_DEFAULTS = {
     borderColour: 'FFE05C5C',
     labelColour: 'FFF2C94C',
     flashColour: 'FFE05C5C',
+    // MOTION (utils/panicMotion.js; the Components showcase's Panic). Drawn in Preview and the player only,
+    // never on the canvas and never sent. Alarm: hazard stripes, a beacon, the channels it reaches.
+    hazard: false,
+    beacon: false,
+    scopeTicks: false,
+    // Fire: a shockwave, the channels lit in turn, a tick and "sent".
+    shockwave: false,
+    channelSweep: false,
+    sentTick: false,
+    // A fire drill in Preview: off | drill. Drawn only, never sent, never in an exported plug-in; a real
+    // press takes it over.
+    demo: 'off',
   },
 
   /** Transport — the master clock. Everything time-based used to run on its own

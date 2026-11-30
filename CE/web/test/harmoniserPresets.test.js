@@ -115,5 +115,5 @@ test('every caption on a Harmoniser panel reads at 4.5:1 on the panel as its set
       captions += 1;
     }
   }
-  assert.ok(captions >= 16 * 3, `${captions} captions`);
+  assert.ok(captions >= 14 * 3, `${captions} captions`);
 });

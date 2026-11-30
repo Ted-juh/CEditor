@@ -1172,6 +1172,18 @@ sent. Press a key and it waits for you, two seconds after you let go it types ag
 Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in;
 under reduced motion nothing moves, and the range still shows where the value sits.
 
+### Panic motion
+
+Under **Motion** a **Panic** button can show itself armed: hazard stripes running round its border
+(**Hazard**), a beacon glowing slowly round it (**Beacon**), and a tick for each of the sixteen channels,
+lit for those it will silence (**Scope ticks**). It can show itself firing, since the silence it makes is
+invisible: a shockwave spreading from it (**Shockwave**), the channels lit one after another as it sends
+to each (**Sweep**), and a tick and "sent" after, fading (**Sent tick**). **Demo** runs a fire drill in
+Preview: the button pressed now and then by a hand drawn as one (**Drill**), drawn only, nothing sent.
+Press it for real (that is sent) and it waits for you, two seconds after it drills again. All of it plays
+in Preview and the exported plug-in, never on the canvas while you edit, and the Drill never in a plug-in;
+under reduced motion nothing moves, and the scope ticks still show what it reaches.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1972,6 +1984,9 @@ others is refused on a Free cell or one of a single member, and Stack on any rul
 (Cursor, Commit flash, Roll, Range) and **Demo** (Type, Mistype), all settings. What plays as keys are
 pressed is refused on a pad that takes no presses (not editable, no Demo), what is drawn in the readout
 where the Display is hidden, and Roll where the readout goes blank after Enter.
+**Panic** has **Attention**, the whole button; **Alarm** (Hazard, Beacon, Scope ticks), **Fire**
+(Shockwave, Sweep, Sent tick) and **Demo** (Drill), all settings. None is refused: every Panic button fires
+on Esc, editable or not.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2216,7 +2231,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   thirtieth: **Harmoniser Attention**, **Chord**, **Keys** and **Demo**. **Split Zone** is the
   thirty-first: **Split Zone Attention**, **Route**, **Zones** and **Demo**. **Constraint** is the
   thirty-second: **Constraint Attention**, **Rule**, **Bars** and **Demo**. **Numpad** is the
-  thirty-third: **Numpad Attention**, **Keys**, **Display** and **Demo**.
+  thirty-third: **Numpad Attention**, **Keys**, **Display** and **Demo**. **Panic** is the thirty-fourth:
+  **Panic Attention**, **Alarm**, **Fire** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2309,6 +2325,10 @@ Most of them play by themselves. A few wait for you:
   runs a small script. A **Numpad** types only under a hand, so on the **Keys** and **Display** panels each
   pad types by a Demo, each over a range of its own, and nothing is sent; **Numpad Demo**'s show both
   Demos, and pressing a key makes them wait for you. **Numpad Attention**'s Look here runs a small script.
+  On the **Panic** panels the **Fire** buttons and **Panic Demo**'s are pressed by a Drill, and nothing is
+  sent; pressing one for real is (it silences what it silences), and makes the Drill wait. **Panic Alarm**'s
+  Scope ticks button silences the drums only, channel 10. **Panic Attention**'s Look here runs a small
+  script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

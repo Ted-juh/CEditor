@@ -42,6 +42,7 @@ import { HARMONISER_PRESETS } from '../src/CE_Application/utils/harmoniserPreset
 import { SPLIT_ZONE_PRESETS } from '../src/CE_Application/utils/splitZonePresets.js';
 import { CONSTRAINT_PRESETS } from '../src/CE_Application/utils/constraintPresets.js';
 import { NUMPAD_PRESETS } from '../src/CE_Application/utils/numpadPresets.js';
+import { PANIC_PRESETS } from '../src/CE_Application/utils/panicPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3198,4 +3199,30 @@ export const NUMPAD_PANELS = [
   ['numpad-keys', () => numpadPanel('keys', 'Keys', 'each key as it is pressed. Each pad types by a Demo in Preview; nothing is sent.', (p, e, i) => types(p, 'type', i))],
   ['numpad-display', () => numpadPanel('display', 'Display', 'the readout as values are typed. Each pad types by a Demo in Preview, over a range of its own.', (p, e, i) => types(p, 'type', i))],
   ['numpad-demo', () => numpadPanel('demo', 'Demo', 'typing by itself in Preview, never sent, never in a plug-in. Press a key to take over.', (p, entry, i) => types(p, entry.slug, i))],
+];
+
+// --- The Panic (docs/design/component-presets.md, The Panic) ---------------------------------------------
+// Four panels, four tiles to a row. A panic button fires only when pressed (or on Esc): so the Fire tiles
+// and the Demo's are pressed by a Drill (drawn, never sent, never in a plug-in); the Scope ticks tile
+// silences one channel, the drums', so its ticks show the difference.
+const PANIC_LOOKS = {
+  attention: { set: 'graphite-studio', bg: 'FF1E1F22', ink: 'FFEDEDED', how: 'FFFFB347', what: 'FFA7A9AD' },
+  alarm: { set: 'stompbox', bg: 'FF1C1A17', ink: 'FFF1E6CC', how: 'FFF08A5D', what: 'FFCDBF9E' },
+  fire: { set: 'flightdeck', bg: 'FFD3D6D2', ink: 'FF14181B', how: 'FF4A1E12', what: 'FF2A2F33' },
+  demo: { set: 'switchboard', bg: 'FF1A1B1E', ink: 'FFEDEDED', how: 'FFFFB347', what: 'FFA7A9AD' },
+};
+const panicPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'panic', title: 'Panic', type: 'Panic', presets: PANIC_PRESETS, looks: PANIC_LOOKS,
+  group, label, note, size: [200, 76], tileW: 236, columns: 4, above: 16, tile, script,
+});
+/** Pressed by a Drill where it fires; the Scope ticks tile silencing the drums only. */
+const alarms = (p, entry, demo = 'off') => Object.assign(p._children.Panic, entry?.slug === 'scope-ticks'
+  ? { scope: 'channel', channel: 10, label: 'DRUMS OFF', demo }
+  : { demo });
+
+export const PANIC_PANELS = [
+  ['panic-attention', () => panicPanel('attention', 'Attention', 'the whole button. Look here plays from a script; Beat pulse waits for the transport: press Play.', (p, e) => alarms(p, e, 'off'), lookHereScript('button'))],
+  ['panic-alarm', () => panicPanel('alarm', 'Alarm', 'the button waiting, armed. Scope ticks silences the drums only, channel 10.', (p, e) => alarms(p, e, 'off'))],
+  ['panic-fire', () => panicPanel('fire', 'Fire', 'the button firing. Each is pressed by a Drill in Preview; nothing is sent.', (p, e) => alarms(p, e, 'drill'))],
+  ['panic-demo', () => panicPanel('demo', 'Demo', 'a fire drill in Preview, never sent, never in a plug-in. Press it to take over (that one is sent).', (p, entry) => alarms(p, entry, entry.slug))],
 ];

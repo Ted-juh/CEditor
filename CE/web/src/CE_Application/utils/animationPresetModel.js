@@ -242,6 +242,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('SplitZone.')) sections.add('SplitZone');
     if (path.startsWith('Constraint.')) sections.add('Constraint');
     if (path.startsWith('Numpad.')) sections.add('Numpad');
+    if (path.startsWith('Panic.')) sections.add('Panic');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});

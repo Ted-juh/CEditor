@@ -205,6 +205,13 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Panic's alarm, fire and demo (utils/panicMotion.js).
+const PANIC_FIELD_WORDS = Object.freeze({
+  'Panic.demo': ['off', 'drill'],
+});
+const PANIC_FIELD_SWITCHES = Object.freeze([
+  'Panic.hazard', 'Panic.beacon', 'Panic.scopeTicks', 'Panic.shockwave', 'Panic.channelSweep', 'Panic.sentTick',
+]);
 // The Numpad's keys, display and demo (utils/numpadMotion.js).
 const NUMPAD_FIELD_WORDS = Object.freeze({
   'Numpad.demo': ['off', 'type', 'mistype'],
@@ -485,6 +492,9 @@ export function cleanPreset(raw) {
     // A Numpad's keys, display and demo.
     else if (NUMPAD_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (NUMPAD_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Panic's alarm, fire and demo.
+    else if (PANIC_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (PANIC_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

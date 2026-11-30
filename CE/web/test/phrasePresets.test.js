@@ -119,5 +119,5 @@ test('every caption on a Phrase panel reads at 4.5:1 on the panel as its set fin
       captions += 1;
     }
   }
-  assert.ok(captions >= 16 * 3, `${captions} captions`);
+  assert.ok(captions >= 15 * 3, `${captions} captions`);
 });

@@ -370,6 +370,14 @@ const EXEMPT = {
   'constraint.driverGlow': 'ditto',
   'constraint.deltas': 'ditto',
   'constraint.demo': 'bars drawn in Preview only, never sent; a script moves the real ones with ce.components.constraint',
+  // The Panic's motion (utils/panicMotion.js): how the button is drawn, never what it sends.
+  'panic.hazard': 'how the button is drawn waiting, set with its look',
+  'panic.beacon': 'ditto',
+  'panic.scopeTicks': 'ditto',
+  'panic.shockwave': 'how the button is drawn firing, set with its look',
+  'panic.channelSweep': 'ditto',
+  'panic.sentTick': 'ditto',
+  'panic.demo': 'a press drawn in Preview only, never sent; a script fires the real one with ce.components.panic',
 };
 
 /** Every field of a family's section that no verb writes. */
