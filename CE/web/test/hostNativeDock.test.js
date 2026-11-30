@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hostNativeDock } from '../src/CE_Application/sections/hostNativeDock.js';
+import { hostNativeDock, setNativeDockVisible } from '../src/CE_Application/sections/hostNativeDock.js';
 
 test('native dock measures below global controls, reserves width and disconnects', () => {
   const original = Object.fromEntries(['window', 'ResizeObserver', 'MutationObserver',
     'requestAnimationFrame', 'cancelAnimationFrame'].map(key => [key, globalThis[key]]));
   let callback, frame, top = 180, bodyPresent = true, removed;
   let disconnected = 0;
-  const events = [], styles = [];
+  const events = [], styles = [], layouts = [];
   globalThis.window = { innerHeight: 900, __JUCE__: {
     initialisationData: { hostDockLayout: [true] }, backend: {
       addEventListener(name, fn) { assert.equal(name, 'hostDockLayout'); callback = fn; return 7; },
@@ -28,7 +28,7 @@ test('native dock measures below global controls, reserves width and disconnects
       querySelector: () => bodyPresent ? { getBoundingClientRect: () => ({ top }) } : null,
       querySelectorAll: () => [],
       style: { setProperty: (...args) => styles.push(args) },
-    });
+    }, layout => layouts.push(layout));
     frame();
     assert.deepEqual(events, [['hostDockMetrics', { topFraction: 0.2 }]]);
     callback({ widthFraction: 0.4 });
@@ -39,6 +39,12 @@ test('native dock measures below global controls, reserves width and disconnects
     assert.equal(events.at(-1)[1].topFraction, 0.3);
     bodyPresent = false; observers[1](); frame();
     assert.equal(events.at(-1)[1].topFraction, 1, 'no rack body hides the native pane');
+    setNativeDockVisible(false);
+    assert.deepEqual(events.at(-1), ['hostDockVisibility', false]);
+    callback({ widthFraction: 0, visible: false });
+    assert.deepEqual(layouts.at(-1), { widthFraction: 0, visible: false });
+    setNativeDockVisible(true);
+    assert.deepEqual(events.at(-1), ['hostDockVisibility', true]);
     action.destroy();
     assert.equal(removed, 7);
     assert.equal(disconnected, 2);

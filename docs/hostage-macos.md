@@ -338,6 +338,21 @@ worker/Mach-O tests passed; deep/strict signature verification passed. A new
 Documents permission prompt initially interrupted Surge loading after bundle
 replacement; allowing access and restarting restored the existing rack.
 
+## Independent Rack toolbar pane toggles (2026-11-30)
+
+The existing Plug-ins button is now available regardless of the lower dock's
+selected tab and independently hides/shows the instrument/effect browser.
+The Mac standalone adds VST3 pane beside it to hide/show the entire native
+editor stack without destroying editors or unloading processors. Opening an
+editor explicitly reveals the pane again. Visibility is a session UI choice.
+All prior header, clipping, scrollbar, fly-out and pinned-control fixes remain.
+
+Built and installed `mac-toggles-1`. Tested the browser toggle on Sounds and
+Inserts, and native hide/show with Dexed, Surge XT and Nova open. Both hidden
+panes return their space to the rack. The native stack restored its vertical
+scroll and Surge's horizontal fly-out position; all three worker PIDs remained
+unchanged. The dock bridge unit test and bundle signature verification passed.
+
 ## Reference points
 
 - [Apple: universal macOS binaries](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary)

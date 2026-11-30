@@ -1,5 +1,7 @@
 <script>
-  import { hostNativeDock } from './hostNativeDock.js';
+  import { hostNativeDock, setNativeDockVisible } from './hostNativeDock.js';
+  const nativeDockSupported = !!globalThis.window?.__JUCE__?.initialisationData?.hostDockLayout?.[0];
+  let nativeDockVisible = $state(true);
   import HostConfirmButton from './HostConfirmButton.svelte';
   import HostPickupIndicator from './HostPickupIndicator.svelte';
   import HostPartIssueIcons from './HostPartIssueIcons.svelte';
@@ -666,7 +668,7 @@
 }} onblur={cancelTransientInput} />
 <svelte:document onvisibilitychange={cancelBuildHoldWhenHidden} />
 
-<div class="host-workspace" data-testid="instrument-host-workspace" use:selectAllOnFocus use:hostNativeDock>
+<div class="host-workspace" data-testid="instrument-host-workspace" use:selectAllOnFocus use:hostNativeDock={(layout) => nativeDockVisible = layout.visible}>
   <header class="host-header">
     <div class="host-brand">
       <span class="host-logo-frame">
@@ -1114,9 +1116,12 @@
     <section class="rack-column" aria-label="Instrument rack">
       <div class="column-head">
         <strong>Rack</strong>
-        {#if soundsDockActive}
           <button type="button" class="toggle" class:on={soundCatalogueOpen} aria-expanded={soundCatalogueOpen}
                   data-testid="sounds-show-plugins" onclick={() => (soundCatalogueOpen = !soundCatalogueOpen)}>Plug-ins</button>
+        {#if nativeDockSupported}
+          <button type="button" class="toggle" class:on={nativeDockVisible} aria-expanded={nativeDockVisible}
+                  title="Show or hide all native plug-in editors without closing them"
+                  data-testid="host-native-pane-toggle" onclick={() => setNativeDockVisible(!nativeDockVisible)}>VST3 pane</button>
         {/if}
         <span class="view-switch">
           {#each [['list', 'List'], ['canvas', 'Canvas']] as [value, label] (value)}
@@ -2715,7 +2720,7 @@
   .dock-tabs { flex-wrap: wrap; }
   .sounds-dock .dock-body { padding: 0; overflow: hidden; display: flex; }
   .sounds-dock .dock-body-content { flex: 1; min-height: 0; gap: 0; }
-  .sounds-rack:not(.catalogue-open) .browser-column { display: none; }
+  .host-columns:not(.catalogue-open) .browser-column { display: none; }
   .dock-body {
     flex: 1;
     min-height: 0;

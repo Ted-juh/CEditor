@@ -1,5 +1,9 @@
 // Reserve native space below global controls only in shells supporting this layout.
-export function hostNativeDock(node) {
+export function setNativeDockVisible(visible) {
+  globalThis.window?.__JUCE__?.backend?.emitEvent('hostDockVisibility', visible);
+}
+
+export function hostNativeDock(node, onLayout = () => {}) {
   const juce = globalThis.window?.__JUCE__;
   if (!juce?.initialisationData?.hostDockLayout?.[0] || !juce.backend) return {};
   let frame = 0;
@@ -16,6 +20,7 @@ export function hostNativeDock(node) {
   };
   const listener = juce.backend.addEventListener('hostDockLayout', (layout) => {
     node.style.setProperty('--native-dock-width', `${layout.widthFraction * 100}%`);
+    onLayout(layout);
   });
   const resize = new ResizeObserver(measure);
   resize.observe(node);

@@ -153,7 +153,9 @@ HostRuntimeShell::HostRuntimeShell()
     options.editorPane.show = [this] (const juce::String& targetId, juce::AudioProcessor& processor,
                                       const juce::String& title)
     {
+        editorDockHidden = false;
         editorPane.show (targetId, processor, title);
+        resized();
     };
     options.editorPane.close = [this] (const juce::String& targetId)
     {
@@ -344,6 +346,11 @@ HostRuntimeShell::HostRuntimeShell()
    #if JUCE_MAC
     webViewOptions = webViewOptions
         .withInitialisationData ("hostDockLayout", true)
+        .withEventListener ("hostDockVisibility", [this] (const juce::var& visible)
+        {
+            editorDockHidden = ! (bool) visible;
+            resized();
+        })
         .withEventListener ("hostDockMetrics", [this] (const juce::var& metrics)
         {
             editorDockTop = juce::jlimit (0.0, 1.0, (double) metrics["topFraction"]);
@@ -400,6 +407,7 @@ void HostRuntimeShell::resized()
 {
     auto area = getLocalBounds();
     juce::Rectangle<int> dock;
+    editorPane.setVisible (editorPane.isShowingEditor() && ! editorDockHidden);
 
     if (editorPane.isVisible())
     {
@@ -422,6 +430,7 @@ void HostRuntimeShell::resized()
         editorPane.toFront (false);
         auto* layout = new juce::DynamicObject();
         layout->setProperty ("widthFraction", getWidth() > 0 ? (double) dock.getWidth() / getWidth() : 0.0);
+        layout->setProperty ("visible", ! editorDockHidden);
         emitToWebView ("hostDockLayout", juce::var (layout));
        #else
         webView->setBounds (area);

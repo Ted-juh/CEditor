@@ -43,6 +43,7 @@ private:
 
     bool closePromptOpen = false;
     double editorDockTop = 0.25;
+    bool editorDockHidden = false;
     std::unique_ptr<juce::FileChooser> fileChooser;
     std::unique_ptr<InstrumentHostService> service;
     // Floating vendor-editor windows — declared after the service so they are destroyed
