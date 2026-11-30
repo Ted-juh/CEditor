@@ -828,6 +828,24 @@ Running: it draws the walk and plays no note, and never in an exported plug-in. 
 Preview and the plug-in, never on the canvas while you edit; under reduced motion nothing walks by
 itself, and the step, bar and beat still show.
 
+### The pitch and mod wheels
+
+A **Pitch Wheel** bends both ways and springs back to the centre when you let go; a **Mod Wheel** stays
+where you leave it. Both are the touch strip (**Ribbon**) drawn as a wheel, flat or realistic, and the
+strip takes most of what follows too. Under **Motion** a wheel can show more of what it is doing: its
+surface turning as it moves (**Ridges**, on a flat wheel; the realistic one turns already), a shudder as
+it springs back to rest (**Settle**), rising under your hand (**Lift**), and a tick of light as it passes
+its rest (**Detent**); a light that grows the further it is moved (**Bend light**), a rail beside it
+filled to the value (**Rail**), a lamp lit while it rests (**Rest lamp**) and a ladder of LEDs (**LEDs**);
+the value thrown up as you let go (**Throw**); an arc beside it from rest to where it is (**Arc**), ghosts
+of where it just was (**Echo**) and ticks along the slot with the nearest lit (**Ticks**). Under
+**Display**, **Readout in** says the readout's value **as set**, in **Semitones** of the **Bend range**,
+or as a **MIDI value** (0–127, or a bend of ±8192). **Demo** moves the wheel by itself in Preview (a
+**Vibrato**, a **Swell** or a **Sweep**): it moves what is drawn and sends nothing, your hand takes it
+over, and a moment after you let go the demo takes it back. All of it plays in Preview and the exported
+plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+nothing moves, and what shows the value still does.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1528,6 +1546,12 @@ with no grid, what a hand starts on one that cannot be moved, and Stretch on one
 as height), **Words** (Step count, Notes thrown, Bar and beat), **Edit** (Step pop, Paint trail) and
 **Demo** (Run), all settings. Step pop and Paint trail are refused on a sequencer that is not Editable,
 Velocity as height on shaped cells, and Beat flash on one with no beat lines.
+**Pitch and mod wheels** has **Attention**, the whole wheel; **Wheel** (Rolling ridges, Settle, Lift,
+Detent tick), **Light** (Bend light, Fill rail, Centre lamp, LED ladder), **Readout** (Semitones, MIDI
+value, Values thrown), **Trace** (Bend arc, Echo, Ticks) and **Demo** (Vibrato, Swell, Sweep), all
+settings, which fit the touch strip too. Settle, Centre lamp and Detent tick are refused on a wheel that
+does not spring back, Semitones on one that does not bend both ways, Rolling ridges and Lift on a flat
+strip (and Rolling ridges on the realistic wheel, which rolls already).
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1749,7 +1773,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   tenth, each panel in a set of its own: **XY pad Attention**, **Puck**, **Trail**, **Field**,
   **Corners**, **Readout** and **Demo**. **Step Sequencer** is the eleventh, each panel in a set of
   its own: **Step Sequencer Attention**, **Playhead**, **Trigger**, **Grid**, **Words**, **Edit** and
-  **Demo**.
+  **Demo**. **Pitch and mod wheels** is the twelfth, each tile a pitch wheel and a mod wheel side by
+  side: **Pitch and mod wheels Attention**, **Wheel**, **Light**, **Readout**, **Trace** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1782,7 +1807,9 @@ Most of them play by themselves. A few wait for you:
   trust it; **Draw on** draws itself as Preview starts, so stop and start Preview to see it again.
   The **Step Sequencer** panels walk their patterns by themselves in Preview and play no note; in
   **Step Sequencer Edit** click a step or drag across a row to paint, and **Step Sequencer
-  Attention**'s Look here runs a small script, so trust it.
+  Attention**'s Look here runs a small script, so trust it. Most of the **Pitch and mod wheels** move
+  by themselves in Preview and send nothing; **Settle**, **Lift**, **Values thrown** and the **Centre
+  lamp** wait for your hand (bend a wheel and let go), and **Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

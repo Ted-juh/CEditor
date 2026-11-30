@@ -1,0 +1,426 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "2f65db92-c0b5-4e1a-9f3d-2f65db922f65",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Pitch and mod wheels Wheel",
+  "scriptId": "component_wheel-wheel",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 980,
+  "height": 410,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1B1B1D",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "RollingRidgesPitch.value",
+      "label": "RollingRidgesPitch",
+      "controlName": "RollingRidgesPitch",
+      "path": "RollingRidgesPitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "RollingRidgesMod.value",
+      "label": "RollingRidgesMod",
+      "controlName": "RollingRidgesMod",
+      "path": "RollingRidgesMod.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "SettlePitch.value",
+      "label": "SettlePitch",
+      "controlName": "SettlePitch",
+      "path": "SettlePitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LiftPitch.value",
+      "label": "LiftPitch",
+      "controlName": "LiftPitch",
+      "path": "LiftPitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LiftMod.value",
+      "label": "LiftMod",
+      "controlName": "LiftMod",
+      "path": "LiftMod.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "DetentTickPitch.value",
+      "label": "DetentTickPitch",
+      "controlName": "DetentTickPitch",
+      "path": "DetentTickPitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "ladder"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1775204498000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pitch and mod wheels · Wheel","_children":{"Fill":{"colour":"FFF1E6CF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1775204498001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":920,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the wheel itself. Bend Settle and Lift and let go; the others move by themselves in Preview.","_children":{"Fill":{"colour":"FFC9C3B8"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollingRidgesPitch","id":"ctrl_1775204498002","description":"Rolling ridges: its surface turns as it moves, as a real wheel's does.","controlType":"PitchWheel"},
+        "Transform": {"x":79,"y":96,"width":56,"height":200},
+        "Ribbon": {"rollRidges":true,"demo":"sweep"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollingRidgesMod","id":"ctrl_1775204498003","description":"Rolling ridges: its surface turns as it moves, as a real wheel's does.","controlType":"ModWheel"},
+        "Transform": {"x":155,"y":96,"width":56,"height":200},
+        "Ribbon": {"rollRidges":true,"demo":"sweep"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollingRidgesCaption","id":"ctrl_1775204498004","controlType":"Label"},
+        "Transform": {"x":40,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Rolling ridges","_children":{"Fill":{"colour":"FFF1E6CF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollingRidgesHow","id":"ctrl_1775204498005","controlType":"Label"},
+        "Transform": {"x":40,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFE2C38E"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollingRidgesWhat","id":"ctrl_1775204498006","controlType":"Label"},
+        "Transform": {"x":42,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"its surface turns as it moves, as a real wheel's does","_children":{"Fill":{"colour":"FFC9C3B8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SettlePitch","id":"ctrl_1775204498007","description":"Settle: the wheel shudders as it snaps back to rest.","controlType":"PitchWheel"},
+        "Transform": {"x":347,"y":96,"width":56,"height":200},
+        "Ribbon": {"settle":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SettleCaption","id":"ctrl_1775204498008","controlType":"Label"},
+        "Transform": {"x":270,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Settle","_children":{"Fill":{"colour":"FFF1E6CF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SettleHow","id":"ctrl_1775204498009","controlType":"Label"},
+        "Transform": {"x":270,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LET GO","_children":{"Fill":{"colour":"FFE2C38E"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SettleWhat","id":"ctrl_1775204498010","controlType":"Label"},
+        "Transform": {"x":272,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the wheel shudders as it snaps back to rest","_children":{"Fill":{"colour":"FFC9C3B8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LiftPitch","id":"ctrl_1775204498011","description":"Lift: the wheel rises a little while it is held.","controlType":"PitchWheel"},
+        "Transform": {"x":539,"y":96,"width":56,"height":200},
+        "Ribbon": {"lift":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LiftMod","id":"ctrl_1775204498012","description":"Lift: the wheel rises a little while it is held.","controlType":"ModWheel"},
+        "Transform": {"x":615,"y":96,"width":56,"height":200},
+        "Ribbon": {"lift":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LiftCaption","id":"ctrl_1775204498013","controlType":"Label"},
+        "Transform": {"x":500,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Lift","_children":{"Fill":{"colour":"FFF1E6CF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LiftHow","id":"ctrl_1775204498014","controlType":"Label"},
+        "Transform": {"x":500,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"UNDER THE HAND","_children":{"Fill":{"colour":"FFE2C38E"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LiftWhat","id":"ctrl_1775204498015","controlType":"Label"},
+        "Transform": {"x":502,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the wheel rises a little while it is held","_children":{"Fill":{"colour":"FFC9C3B8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DetentTickPitch","id":"ctrl_1775204498016","description":"Detent tick: a tick of light as it passes the centre.","controlType":"PitchWheel"},
+        "Transform": {"x":807,"y":96,"width":56,"height":200},
+        "Ribbon": {"detentTick":true,"demo":"vibrato"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DetentTickCaption","id":"ctrl_1775204498017","controlType":"Label"},
+        "Transform": {"x":730,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Detent tick","_children":{"Fill":{"colour":"FFF1E6CF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DetentTickHow","id":"ctrl_1775204498018","controlType":"Label"},
+        "Transform": {"x":730,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PASSING REST","_children":{"Fill":{"colour":"FFE2C38E"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DetentTickWhat","id":"ctrl_1775204498019","controlType":"Label"},
+        "Transform": {"x":732,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a tick of light as it passes the centre","_children":{"Fill":{"colour":"FFC9C3B8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

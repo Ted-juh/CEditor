@@ -167,6 +167,7 @@
     isCellOn as isSeqCellOn, cellAtPoint as seqCellAt, toggleCell as toggleSeqCell,
   } from '../utils/stepSequencerLayout.js';
   import { stepMotionOf, stepMotionMoves } from '../utils/stepSequencerMotion.js';
+  import { wheelMotionOf, wheelMoves } from '../utils/wheelMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
   import {
@@ -2650,11 +2651,18 @@
     if (!isRibbonControl(control)) return resolved;
     const session = sessionFor(control);
     const v = session?.ribbonValue;
-    if (typeof v !== 'number') return resolved;
     const base = resolved?.control ?? control;
     const r = base?._children?.Ribbon;
     if (!r) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Ribbon: { ...r, __value: v, __touch: session?.ribbonTouch === true } } } };
+    // A wheel or strip with motion (utils/wheelMotion.js; the Components showcase's pitch and mod
+    // wheels) is told whether its Demo may move it here (`testSignals`: never in an exported plug-in).
+    // Drawn only: the value its ports send is the hand's, and the Demo's is never it.
+    const moves = wheelMoves(wheelMotionOf(r));
+    if (typeof v !== 'number' && !moves) return resolved;
+    const next = { ...r };
+    if (typeof v === 'number') { next.__value = v; next.__touch = session?.ribbonTouch === true; }
+    if (moves) next.__testSignals = testSignals;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Ribbon: next } } };
   }
   function handleRibbonPointerDown(control, localPoint) {
     if (!isRibbonControl(control) || ribbonConfig(control).editable === false) return false;

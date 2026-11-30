@@ -1,0 +1,374 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "0af7d47d-c0b5-4e1a-9f3d-0af7d47d0af7",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Pitch and mod wheels Readout",
+  "scriptId": "component_wheel-readout",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 980,
+  "height": 410,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF34383E",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "SemitonesPitch.value",
+      "label": "SemitonesPitch",
+      "controlName": "SemitonesPitch",
+      "path": "SemitonesPitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "MidiValuePitch.value",
+      "label": "MidiValuePitch",
+      "controlName": "MidiValuePitch",
+      "path": "MidiValuePitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "MidiValueMod.value",
+      "label": "MidiValueMod",
+      "controlName": "MidiValueMod",
+      "path": "MidiValueMod.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ValuesThrownPitch.value",
+      "label": "ValuesThrownPitch",
+      "controlName": "ValuesThrownPitch",
+      "path": "ValuesThrownPitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ValuesThrownMod.value",
+      "label": "ValuesThrownMod",
+      "controlName": "ValuesThrownMod",
+      "path": "ValuesThrownMod.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "cassette-deck"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1704013949000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pitch and mod wheels · Readout","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1704013949001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":920,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"its value in a player's words. Each moves by itself in Preview but Values thrown: move it and let go.","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SemitonesPitch","id":"ctrl_1704013949002","description":"Semitones: the bend in semitones, over a range of two either way.","controlType":"PitchWheel"},
+        "Transform": {"x":117,"y":96,"width":56,"height":200},
+        "Ribbon": {"showValue":true,"readoutUnit":"semitones","demo":"vibrato"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SemitonesCaption","id":"ctrl_1704013949003","controlType":"Label"},
+        "Transform": {"x":40,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Semitones","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SemitonesHow","id":"ctrl_1704013949004","controlType":"Label"},
+        "Transform": {"x":40,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFE0A88C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SemitonesWhat","id":"ctrl_1704013949005","controlType":"Label"},
+        "Transform": {"x":42,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the bend in semitones, over a range of two either way","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MidiValuePitch","id":"ctrl_1704013949006","description":"MIDI value: the value as MIDI says it: 0 to 127, or a bend of ±8192.","controlType":"PitchWheel"},
+        "Transform": {"x":309,"y":96,"width":56,"height":200},
+        "Ribbon": {"showValue":true,"readoutUnit":"midi","demo":"vibrato"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MidiValueMod","id":"ctrl_1704013949007","description":"MIDI value: the value as MIDI says it: 0 to 127, or a bend of ±8192.","controlType":"ModWheel"},
+        "Transform": {"x":385,"y":96,"width":56,"height":200},
+        "Ribbon": {"showValue":true,"readoutUnit":"midi","demo":"swell"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MidiValueCaption","id":"ctrl_1704013949008","controlType":"Label"},
+        "Transform": {"x":270,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"MIDI value","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MidiValueHow","id":"ctrl_1704013949009","controlType":"Label"},
+        "Transform": {"x":270,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFE0A88C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MidiValueWhat","id":"ctrl_1704013949010","controlType":"Label"},
+        "Transform": {"x":272,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the value as MIDI says it: 0 to 127, or a bend of ±8192","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValuesThrownPitch","id":"ctrl_1704013949011","description":"Values thrown: the value thrown up as the hand lets go.","controlType":"PitchWheel"},
+        "Transform": {"x":539,"y":96,"width":56,"height":200},
+        "Ribbon": {"throwValues":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValuesThrownMod","id":"ctrl_1704013949012","description":"Values thrown: the value thrown up as the hand lets go.","controlType":"ModWheel"},
+        "Transform": {"x":615,"y":96,"width":56,"height":200},
+        "Ribbon": {"throwValues":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValuesThrownCaption","id":"ctrl_1704013949013","controlType":"Label"},
+        "Transform": {"x":500,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Values thrown","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValuesThrownHow","id":"ctrl_1704013949014","controlType":"Label"},
+        "Transform": {"x":500,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LET GO","_children":{"Fill":{"colour":"FFE0A88C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValuesThrownWhat","id":"ctrl_1704013949015","controlType":"Label"},
+        "Transform": {"x":502,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the value thrown up as the hand lets go","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

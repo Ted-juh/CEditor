@@ -31,6 +31,7 @@
  * Revert, Clear overrides and Detach work as they do for a control set; Apply to preset writes a
  * control's overrides into the preset and every animation that follows it.
  */
+import { wheelRest } from './wheelMotion.js';
 import { uniqueAnimationName, animationsPatch, triggersTie } from './animationModel.js';
 import { controlDrawsValue } from './valueDrawn.js';
 import {
@@ -216,6 +217,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Envelope.')) sections.add('Envelope');
     if (path.startsWith('Joystick.')) sections.add('Joystick');
     if (path.startsWith('StepSequencer.')) sections.add('StepSequencer');
+    if (path.startsWith('Ribbon.')) sections.add('Ribbon');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -476,6 +478,36 @@ export function stepSequencerRefuses(preset, drawn) {
 }
 
 /**
+ * Why a pitch or mod wheel preset would play on nothing on this wheel (or touch strip) as it is drawn,
+ * or '' (the Components showcase's pitch and mod wheels: utils/wheelMotion.js). What turns a wheel
+ * wants a wheel, and a flat one for its ridges; what plays at rest wants a spring to bring it there;
+ * semitones want a wheel that bends both ways; what plays under the hand, a hand that may move it.
+ */
+export function wheelRefuses(preset, drawn) {
+  const type = String(drawn?._children?.Core?.controlType ?? '');
+  if (!['PitchWheel', 'ModWheel', 'Ribbon'].includes(type)) return '';
+  const fields = preset?.fields ?? {};
+  const ribbon = drawn._children.Ribbon ?? {};
+  const asApplied = (key) => (`Ribbon.${key}` in fields ? fields[`Ribbon.${key}`] : ribbon[key]);
+  const sets = (key) => fields[`Ribbon.${key}`] === true;
+  const style = String(asApplied('style') ?? 'ribbon');
+  if (['rollRidges', 'lift'].some(sets) && style !== 'wheel' && style !== 'wheel3d') {
+    return 'It turns a wheel, and this is a flat strip: choose the Wheel style (Ribbon, Style).';
+  }
+  if (sets('rollRidges') && style === 'wheel3d') return 'The Realistic wheel rolls already.';
+  if (['settle', 'centreLamp', 'detentTick'].some(sets) && wheelRest({ ...ribbon, ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k.slice('Ribbon.'.length), v])) }) === null) {
+    return 'It plays at the wheel\'s rest, and this one stays where it is left: give it a spring (On release).';
+  }
+  if (fields['Ribbon.readoutUnit'] === 'semitones' && asApplied('bipolar') !== true) {
+    return 'It reads a bend in semitones, and this one does not bend both ways: make it Bipolar.';
+  }
+  if (['lift', 'throwValues'].some(sets) && asApplied('editable') === false) {
+    return 'It plays under the hand, and no hand can move this one: make it Editable.';
+  }
+  return '';
+}
+
+/**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
  * preset that turns the readout on is not refused for its being off.
@@ -537,7 +569,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

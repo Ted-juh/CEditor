@@ -150,6 +150,17 @@ const STEP_SEQUENCER_FIELD_SWITCHES = Object.freeze([
   'StepSequencer.notesThrown', 'StepSequencer.barBeat', 'StepSequencer.stepPop', 'StepSequencer.paintTrail',
   'StepSequencer.demo',
 ]);
+// The pitch and mod wheels' (and the touch strip's) wheel, light, readout, trace and demo
+// (utils/wheelMotion.js). `showValue` is the readout the readout presets turn on.
+const WHEEL_FIELD_WORDS = Object.freeze({
+  'Ribbon.readoutUnit': ['plain', 'semitones', 'midi'],
+  'Ribbon.demo': ['off', 'vibrato', 'swell', 'sweep'],
+});
+const WHEEL_FIELD_SWITCHES = Object.freeze([
+  'Ribbon.rollRidges', 'Ribbon.settle', 'Ribbon.lift', 'Ribbon.detentTick', 'Ribbon.bendLight', 'Ribbon.fillRail',
+  'Ribbon.centreLamp', 'Ribbon.ledLadder', 'Ribbon.throwValues', 'Ribbon.bendArc', 'Ribbon.echo', 'Ribbon.ticks',
+  'Ribbon.showValue',
+]);
 const JOYSTICK_FIELD_SWITCHES = Object.freeze([
   'Joystick.showTrail', 'Joystick.growHand', 'Joystick.touchRipple', 'Joystick.heldGlow', 'Joystick.stretch',
   'Joystick.settle', 'Joystick.litGrid', 'Joystick.gridRipple', 'Joystick.quadrantTint', 'Joystick.drawOn',
@@ -238,6 +249,9 @@ export function cleanPreset(raw) {
     // A Step Sequencer's playhead, steps, grid, words, edit aids and demo.
     else if (STEP_SEQUENCER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (STEP_SEQUENCER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A wheel's (or a touch strip's) wheel, light, readout, trace and demo.
+    else if (WHEEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (WHEEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

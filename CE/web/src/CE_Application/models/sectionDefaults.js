@@ -1874,6 +1874,26 @@ export const SECTION_DEFAULTS = {
     glowColour: '885B9BD5',
     wheelColour: 'FF2A2A2A',
     labelColour: 'FFB9B9B9',
+    // Motion (utils/wheelMotion.js; docs/design/component-presets.md, The pitch and mod wheels): how
+    // the wheel or strip draws what it is doing, in Preview and the player only (the readout's unit
+    // and bend range everywhere, as the readout itself is), never a value sent. All off, so a wheel
+    // draws as it always has. The Demo moves the drawn wheel by itself in Preview only, never in an
+    // exported plug-in, until a hand takes it.
+    rollRidges: false,
+    settle: false,
+    lift: false,
+    detentTick: false,
+    bendLight: false,
+    fillRail: false,
+    centreLamp: false,
+    ledLadder: false,
+    readoutUnit: 'plain',         // plain | semitones | midi
+    bendRange: 2,                 // semitones either way, for the semitone readout and ticks
+    throwValues: false,
+    bendArc: false,
+    echo: false,
+    ticks: false,
+    demo: 'off',                  // off | vibrato | swell | sweep
   },
 
   /**

@@ -176,6 +176,22 @@ const EXEMPT = {
   'joystick.xName': 'the names those readouts use, set with its look',
   'joystick.yName': 'ditto',
   'joystick.demo': 'a stand-in for a hand in Preview only, drawn and never sent; a script moves the puck with joystick.move',
+  // The pitch and mod wheels' motion (utils/wheelMotion.js): how the wheel draws, never a value.
+  'ribbon.rollRidges': 'how the wheel is drawn as it moves, set with its look',
+  'ribbon.settle': 'ditto',
+  'ribbon.lift': 'ditto',
+  'ribbon.detentTick': 'ditto',
+  'ribbon.bendLight': 'how its value is lit beside it, set with its look',
+  'ribbon.fillRail': 'ditto',
+  'ribbon.centreLamp': 'ditto',
+  'ribbon.ledLadder': 'ditto',
+  'ribbon.readoutUnit': 'the words its readout uses, set with its look',
+  'ribbon.bendRange': 'ditto: the semitones the readout and the ticks count, not what the synth bends',
+  'ribbon.throwValues': 'ditto',
+  'ribbon.bendArc': 'how where it is is traced beside it, set with its look',
+  'ribbon.echo': 'ditto',
+  'ribbon.ticks': 'ditto',
+  'ribbon.demo': 'a stand-in for a hand in Preview only, drawn and never sent; a script moves the wheel with its value verb',
 };
 
 /** Every field of a family's section that no verb writes. */

@@ -3668,9 +3668,11 @@
   // those instead (utils/shadowCast.js; null keeps the filter: a translucent pad, an icon, a blur).
   let castShape = $derived(ownRenderer === 'VectorJoystick' && !hasAnatomy && !hasIcon
     ? shadowCastShape({ background, own: joystickSilhouette(renderControl, displayW, displayH), width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
-    // A step sequencer redraws itself as it plays, the same way. Its own drawing is cells and
-    // names, no one shape, so only an opaque background gives it a silhouette.
-    : ownRenderer === 'StepSequencer' && !hasAnatomy && !hasIcon
+    // A step sequencer redraws itself as it plays, and a pitch or mod wheel (or a touch strip) as it
+    // moves, the same way. Their own drawing is no one shape (cells and names; a wheel, and its rail,
+    // lamp and LEDs beside it), so only an opaque background gives them a silhouette: the wheel panels
+    // drew 6 frames a second in WebKitGTK with their sets' shadows filtered live, 52 without.
+    : (ownRenderer === 'StepSequencer' || ownRenderer === 'Ribbon') && !hasAnatomy && !hasIcon
       ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
       : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
@@ -3826,7 +3828,7 @@
     {:else if ownRenderer === 'Crossfader'}
       <CrossfaderRenderer control={renderControl} width={displayW} height={displayH} />
     {:else if ownRenderer === 'Ribbon'}
-      <RibbonRenderer control={renderControl} width={displayW} height={displayH} />
+      <RibbonRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Macro'}
       {#if macroKnobRing}
         <div class="macro-knob-ring" style={macroKnobRing} aria-hidden="true"></div>

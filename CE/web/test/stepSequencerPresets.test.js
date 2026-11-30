@@ -28,7 +28,7 @@ const sequencer = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: seven groups in order, 24 presets under Step Sequencer, each surviving its own file, last after the XY pad', () => {
+test('the catalogue: seven groups in order, 24 presets under Step Sequencer, each surviving its own file, after the XY pad', () => {
   assert.deepEqual(STEP_SEQUENCER_PRESET_GROUPS.map((g) => g.id), ['attention', 'playhead', 'trigger', 'grid', 'words', 'edit', 'demo']);
   assert.equal(STEP_SEQUENCER_PRESETS.length, 24);
   assert.equal(new Set(STEP_SEQUENCER_PRESETS.map((e) => e.id)).size, 24, 'no two share an id');
@@ -39,10 +39,9 @@ test('the catalogue: seven groups in order, 24 presets under Step Sequencer, eac
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 80, `${entry.slug}: ${entry.what.length} characters`);
   }
-  const last = COMPONENT_PRESETS.at(-1);
-  assert.equal(last.component, 'Step Sequencer');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'XY pad', 'after the XY pad');
-  assert.equal(last.groups.reduce((n, g) => n + g.entries.length, 0), 24);
+  const at = COMPONENT_PRESETS.findIndex((entry) => entry.component === 'Step Sequencer');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'XY pad', 'after the XY pad');
+  assert.equal(COMPONENT_PRESETS[at].groups.reduce((n, g) => n + g.entries.length, 0), 24);
 });
 
 test('all but Attention are settings of the StepSequencer section alone, each turning something of the motion on', () => {

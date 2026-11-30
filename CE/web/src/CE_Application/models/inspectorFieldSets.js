@@ -19,6 +19,7 @@ import {
 import { METER_SCALES } from '../utils/meterLayout.js';
 import { METER_TEST_SIGNALS, METER_TEST_SIGNAL_LABELS } from '../utils/meterMotion.js';
 import { RIBBON_MODES, RIBBON_MODE_LABELS } from '../utils/noteRibbonLayout.js';
+import { WHEEL_DEMOS, WHEEL_DEMO_LABELS, WHEEL_READOUTS, WHEEL_READOUT_LABELS } from '../utils/wheelMotion.js';
 import {
   CHORDPAD_MODES, CHORDPAD_VOICINGS, CHORD_TYPES, SCALES, SCALE_LABELS,
 } from '../utils/chordPadLayout.js';
@@ -143,6 +144,34 @@ export const RIBBON_RETURN_FIELDS = [
 export const RIBBON_DISPLAY_FIELDS = [
   { key: 'showGlow', kind: 'toggle', label: 'Touch glow', span: 1, defaultOn: true, hint: 'Glow while held.' },
   { key: 'showValue', kind: 'toggle', label: 'Readout', span: 1, defaultOn: false, hint: 'Show the numeric value.' },
+  {
+    key: 'readoutUnit', kind: 'select', label: 'Readout in', span: 2, default: 'plain', table: WHEEL_READOUTS,
+    hint: 'As set: the value, −1..1 when bipolar. Semitones: the bend over the bend range. MIDI value: 0–127, or a bend of ±8192.',
+    options: WHEEL_READOUTS.map((unit) => [unit, WHEEL_READOUT_LABELS[unit]]),
+  },
+  { key: 'bendRange', kind: 'number', label: 'Bend range', numberLabel: 'Range', span: 1, compact: true, min: 1, max: 48, step: 1, default: 2, clamp: true, hint: 'Semitones either way, for the semitone readout and the ticks.' },
+];
+
+// Motion (utils/wheelMotion.js; the Components showcase's pitch and mod wheels): drawn in Preview and
+// the player only, never sent. The rail, lamp, LEDs, arc and ticks sit in the pads beside the wheel.
+export const RIBBON_MOTION_FIELDS = [
+  { key: 'rollRidges', kind: 'toggle', label: 'Ridges', span: 1, defaultOn: false, hint: 'The wheel\'s surface turns as it moves (a flat wheel; the realistic one already does).' },
+  { key: 'settle', kind: 'toggle', label: 'Settle', span: 1, defaultOn: false, hint: 'A sprung wheel shudders as it snaps back to rest.' },
+  { key: 'lift', kind: 'toggle', label: 'Lift', span: 1, defaultOn: false, hint: 'The wheel rises a little while it is held.' },
+  { key: 'detentTick', kind: 'toggle', label: 'Detent', span: 1, defaultOn: false, hint: 'A tick of light as it passes its rest.' },
+  { key: 'bendLight', kind: 'toggle', label: 'Bend light', span: 1, defaultOn: false, hint: 'It lights the further it is moved from rest.' },
+  { key: 'fillRail', kind: 'toggle', label: 'Rail', span: 1, defaultOn: false, hint: 'A light in the slot beside it, filled to the value.' },
+  { key: 'centreLamp', kind: 'toggle', label: 'Rest lamp', span: 1, defaultOn: false, hint: 'A lamp at its rest, lit while it rests there.' },
+  { key: 'ledLadder', kind: 'toggle', label: 'LEDs', span: 1, defaultOn: false, hint: 'A column of LEDs lit to the value.' },
+  { key: 'throwValues', kind: 'toggle', label: 'Throw', span: 1, defaultOn: false, hint: 'The value thrown up from the wheel as the hand lets go.' },
+  { key: 'bendArc', kind: 'toggle', label: 'Arc', span: 1, defaultOn: false, hint: 'An arc beside it from rest to where it is.' },
+  { key: 'echo', kind: 'toggle', label: 'Echo', span: 1, defaultOn: false, hint: 'Ghosts of the notch where it just was.' },
+  { key: 'ticks', kind: 'toggle', label: 'Ticks', span: 1, defaultOn: false, hint: 'Marks along the slot, a semitone apart (eighths when not bipolar), the nearest lit.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: WHEEL_DEMOS,
+    hint: 'In Preview only: it moves by itself, drawn and never sent, until a hand takes it; back after a pause when the hand lets go. Never in an exported plug-in.',
+    options: WHEEL_DEMOS.map((demo) => [demo, WHEEL_DEMO_LABELS[demo]]),
+  },
 ];
 
 // Note Ribbon. The key picker (its note names follow the scale's sharps or flats, and it stores a
@@ -346,7 +375,7 @@ export const MATRIX_FIELDS = [
 export const FIELD_SETS = {
   Kinetic: KINETIC_FIELDS,
   Crossfader: [...CROSSFADER_HANDLE_FIELDS, ...CROSSFADER_FIELDS, ...CROSSFADER_RETURN_FIELDS],
-  Ribbon: [...RIBBON_FIELDS, ...RIBBON_RETURN_FIELDS, ...RIBBON_DISPLAY_FIELDS],
+  Ribbon: [...RIBBON_FIELDS, ...RIBBON_RETURN_FIELDS, ...RIBBON_DISPLAY_FIELDS, ...RIBBON_MOTION_FIELDS],
   NoteRibbon: [...NOTERIBBON_KEYBOARD_FIELDS, ...NOTERIBBON_PERFORMANCE_FIELDS, ...NOTERIBBON_APPEARANCE_FIELDS],
   ChordPad: [...CHORDPAD_FIELDS, ...CHORDPAD_PERFORMANCE_FIELDS],
   Matrix: MATRIX_FIELDS,

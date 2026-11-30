@@ -19,6 +19,8 @@ import { PIXEL_PRESETS } from '../src/CE_Application/utils/pixelPresets.js';
 import { ENVELOPE_PRESETS } from '../src/CE_Application/utils/envelopePresets.js';
 import { JOYSTICK_PRESETS } from '../src/CE_Application/utils/joystickPresets.js';
 import { STEP_SEQUENCER_PRESETS } from '../src/CE_Application/utils/stepSequencerPresets.js';
+import { WHEEL_PRESETS } from '../src/CE_Application/utils/wheelPresets.js';
+import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
 import { setNestedValue } from '../src/CE_Application/stores/controlTreeUtils.js';
@@ -1859,3 +1861,103 @@ after(1500, lookHere);
 ];
 
 export const STEP_SEQUENCER_PANELS = STEP_SEQ_PANELS_LIST;
+
+// --- The pitch and mod wheels (docs/design/component-presets.md, The pitch and mod wheels) ----------
+// Six panels, each a group of utils/wheelPresets.js. A tile is a pair, as on a keyboard: a pitch wheel
+// and a mod wheel wearing the same preset, or the pitch wheel alone where the mod wheel cannot show it
+// (what plays at rest wants a spring; semitones want a bend both ways). Most move by a Demo of their
+// own, drawn and never sent; what plays under the hand waits for it.
+//
+// Every set has a showcase panel already, so these reuse sets, each once among the wheels: six that
+// dress a synth, Ladder for the Wheel group as its wheels are flat (Rolling ridges turns a flat one).
+const WHEEL_LOOKS = {
+  attention: { set: 'bakelite', bg: 'FF24262A', ink: 'FFF3F1EC', how: 'FFD99963', what: 'FFC9CACC' },
+  wheel: { set: 'ladder', bg: 'FF1B1B1D', ink: 'FFF1E6CF', how: 'FFE2C38E', what: 'FFC9C3B8' },
+  light: { set: 'stompbox', bg: 'FF242A2B', ink: 'FFF2F0EA', how: 'FFC7A764', what: 'FFC5CACB' },
+  readout: { set: 'cassette-deck', bg: 'FF34383E', ink: 'FFF4F2EE', how: 'FFE0A88C', what: 'FFCDD0D4' },
+  trace: { set: 'diesel', bg: 'FF1C242A', ink: 'FFF0F4F4', how: 'FF9DCAC4', what: 'FFC3CBCE' },
+  demo: { set: 'chronograph', bg: 'FF292D31', ink: 'FFF3F1EC', how: 'FFD4BA8E', what: 'FFC8CBCD' },
+};
+const WHEEL_TILE_W = 230;
+const WHEEL_SIZE = [56, 200];
+const WHEEL_GAP = 20;
+const wheelEntries = (group) => WHEEL_PRESETS.filter((entry) => entry.group === group);
+
+/** Whether a preset fits a wheel of `type` in `setId` as the set draws it. */
+function wheelFits(type, entry, setId) {
+  const probe = resolveControlForSet(createControl(type), getControlSet(setId));
+  return applyPresetPatch(probe, entry.preset, { drawn: probe }).patch !== null;
+}
+
+/**
+ * A panel of wheel tiles: a title, a note, and per tile a pitch wheel and a mod wheel wearing one
+ * preset (the pitch wheel alone where the mod wheel refuses it), set up by `tile(wheel, entry, type)`,
+ * with the tile's captions.
+ */
+function wheelPanel(group, label, note, tile = () => {}, { script = null } = {}) {
+  const look = WHEEL_LOOKS[group];
+  const entries = wheelEntries(group);
+  const [w, h] = WHEEL_SIZE;
+  const columns = Math.min(4, entries.length);
+  const tileH = h + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = 4 * WHEEL_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`wheel-${group}`, `Pitch and mod wheels ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Pitch and mod wheels · ${label}`, 30, 22, 760, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  entries.forEach((entry, i) => {
+    const x = 30 + (i % columns) * WHEEL_TILE_W;
+    const y = TOP + Math.floor(i / columns) * tileH;
+    const name = pascal(entry.slug);
+    const types = wheelFits('ModWheel', entry, look.set) ? ['PitchWheel', 'ModWheel'] : ['PitchWheel'];
+    const pairW = types.length * w + (types.length - 1) * WHEEL_GAP;
+    types.forEach((type, k) => {
+      const wheel = f.add(type, `${name}${type === 'PitchWheel' ? 'Pitch' : 'Mod'}`, x + (WHEEL_TILE_W - pairW) / 2 + k * (w + WHEEL_GAP), y, w, h);
+      wheel._children.Core.description = `${entry.name}: ${entry.what}.`;
+      tile(wheel, entry, type);
+      wear(wheel, entry, carried, look.set);
+    });
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, WHEEL_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, WHEEL_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 12, y + h + 52, WHEEL_TILE_W - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** In Preview a wheel moves by itself (never in a plug-in): the pitch wheel a vibrato, the mod a swell, unless told. */
+const wheelDemo = (wheel, type, kinds = {}) => { wheel._children.Ribbon.demo = kinds[type] ?? (type === 'PitchWheel' ? 'vibrato' : 'swell'); };
+
+const WHEEL_PANELS_LIST = [
+  ['wheel-attention', () => wheelPanel('attention', 'Attention', 'the whole wheel. Look here plays from a script; Beat pulse waits for the transport: press Play.', () => {}, {
+    script: { name: 'Look here', source: `// Plays the Look here wheels' own animation every four seconds, as a panel would to draw the eye
+// to them: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHerePitch', 'lookHere');
+  ce.anim.play('LookHereMod', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['wheel-wheel', () => wheelPanel('wheel', 'Wheel', 'the wheel itself. Bend Settle and Lift and let go; the others move by themselves in Preview.', (wheel, entry, type) => {
+    if (entry.slug === 'rolling-ridges') wheelDemo(wheel, type, { PitchWheel: 'sweep', ModWheel: 'sweep' });
+    if (entry.slug === 'detent-tick') wheelDemo(wheel, type);
+  })],
+  ['wheel-light', () => wheelPanel('light', 'Light', 'light that shows how far it is moved. Each moves by itself in Preview but the lamp: bend it.', (wheel, entry, type) => {
+    if (entry.slug !== 'centre-lamp') wheelDemo(wheel, type, entry.slug === 'fill-rail' ? { ModWheel: 'sweep' } : {});
+  })],
+  ['wheel-readout', () => wheelPanel('readout', 'Readout', 'its value in a player\'s words. Each moves by itself in Preview but Values thrown: move it and let go.', (wheel, entry, type) => {
+    if (entry.slug !== 'values-thrown') wheelDemo(wheel, type);
+  })],
+  ['wheel-trace', () => wheelPanel('trace', 'Trace', 'where it is against its rest, and where it was. Each moves by itself in Preview.', (wheel, entry, type) => {
+    wheelDemo(wheel, type, entry.slug === 'echo' ? { PitchWheel: 'sweep', ModWheel: 'sweep' } : {});
+  })],
+  ['wheel-demo', () => wheelPanel('demo', 'Demo', 'it moves by itself in Preview, drawn and never sent, never in a plug-in. Take a wheel; let go and it comes back.')],
+];
+
+export const WHEEL_PANELS = WHEEL_PANELS_LIST;

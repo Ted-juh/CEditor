@@ -1785,3 +1785,74 @@ playhead but for their gaps. Velocity as height keeps square cells against Turre
   Running, captions at 4.5:1); `browser-checks/stepSequencerShowcase.mjs` in Chromium (in runAll),
   the Demo sending nothing to a wired synth and Running sending; and `webkitgtk/stepSequencerMotion.js`
   in WebKitGTK (6 checks and the frame rates, run by hand through `meterButtonParts.py`).
+
+## The pitch and mod wheels (2026-11-30)
+
+The owner's twelfth component, after the Step Sequencer, chosen from the pitch and mod wheels, the
+drum pads, the crossfader and the chord pad and arp.
+
+### What it is
+
+- **What it draws** (`editor/RibbonRenderer.svelte`, geometry in `utils/ribbonLayout.js`). The two
+  wheels are the Ribbon control in its wheel style, flat or realistic (`wheel3d`, its ridges rolling with
+  the value): the pitch wheel bipolar and sprung to the centre, the mod wheel latching where it is left.
+  The plain touch strip is the same control. A notch at the value, a centre line on a bipolar wheel, a
+  glow while held, an optional readout and label.
+- **What moves already.** The wheel under the hand and its spring back to rest (the shared spring,
+  `utils/returnToRest.js`). The animation engine reaches the whole box.
+
+### Decided (2026-11-30, the owner)
+
+- **Both phases**, as proposed.
+- **On the touch strip where they fit.** What turns a wheel (Rolling ridges, Lift) is refused on it;
+  the rest play on it.
+- **Sets reused**, each once among the wheel panels: every set had a showcase panel already (the two
+  left were Obsidian, whose glass defeated caption contrast, and the retired Bellows). The rule for the
+  wheels is that no two of their panels share a set.
+- **The rules carried over:** drawing only, the Demo in Preview only and never in a plug-in, a hand
+  taking it over; under reduced motion nothing moves, and what shows the value still does; a preset on
+  what the wheel cannot show is refused with the reason.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole wheel |
+| Wheel | 2 | Rolling ridges (a flat wheel's surface turns), Settle (a sprung wheel shudders arriving at rest), Lift (it rises while held), Detent tick (light passing the centre) |
+| Light | 2 | Bend light (by how far from rest), Fill rail (beside it, to the value), Centre lamp (lit at rest), LED ladder |
+| Readout | 2 | Semitones (of a bend range, ±2 by default), MIDI value (0–127, or a bend of ±8192), Values thrown (as the hand lets go) |
+| Trace | 2 | Bend arc (beside it, from rest), Echo (the notch where it was), Ticks (a semitone apart, the nearest lit) |
+| Demo | 2 | Vibrato, Swell, Sweep |
+
+**Panels**, six: Attention (Classic Poly), Wheel (Ladder: its wheels are flat, which Rolling ridges
+turns), Light (Performance), Readout (Workstation), Trace (Modern Flat), Demo (Precision). A tile is a
+pair, a pitch wheel and a mod wheel wearing the same preset, or the pitch wheel alone where the mod
+wheel refuses it (Settle, Centre lamp, Detent tick, Semitones). Most move by a Demo of their own; what
+plays under the hand (Settle, Lift, Values thrown) and the lamp wait for it.
+
+### As built (2026-11-30)
+
+- **The motion** (`utils/wheelMotion.js`, pure): where a wheel rests (its spring's rest, null for a
+  latching one); the Demo's paths (a vibrato that swells in and out about the centre, a swell, a sweep)
+  and how a hand takes one over and gives it back after a pause, eased in from where the wheel is; the
+  readout's words; the settle, the detent and the lift by time; the ticks, the LEDs and the echoes.
+- **Where it runs.** The renderer keeps its own clock while the Demo runs or something fades, only in
+  Preview and the player. What it draws is the Demo's value or the hand's, and what the ports send is
+  the hand's alone (`wheelShowcase.mjs` binds a wheel's value and counts the writes). The preview
+  surface tells it whether a Demo may run (`__testSignals`).
+- **The drawing.** The rail, the lamp, the LEDs, the arc and the ticks sit in the 8 px either side of
+  the wheel; the lift scales the wheel's body about its centre; the settle shakes the notch; the readout
+  says its unit wherever it shows, the canvas included, as the readout always has, and the bend range
+  is the readout's, not the synth's.
+- **Refused, with the reason:** Settle, Centre lamp and Detent tick on a wheel with no spring;
+  Semitones on one that does not bend both ways; Rolling ridges and Lift on a flat strip, and Rolling
+  ridges on the realistic wheel, which rolls already; Lift and Values thrown where no hand can move it.
+- **Its shadows are cast, not filtered,** as the XY pad's and the Step Sequencer's are, where its
+  background paints its box opaque. Before, WebKitGTK re-ran the sets' shadow filters over the wheels as
+  they moved: the Light panel drew 6 frames a second, 52 without them. With the casts, Readout 62,
+  Wheel 44 to 51 (Ladder's wheels have no opaque background, so its filter stays), Trace 47, Light 46,
+  Demo 44.
+- **Checked by** `test/wheelMotion.test.js` and `test/wheelPresets.test.js`;
+  `browser-checks/wheelShowcase.mjs` in Chromium (in runAll), the Demo silent to a bound parameter and
+  the hand writing it; and `webkitgtk/wheelMotion.js` in WebKitGTK (6 checks and the frame rates, run by
+  hand through `meterButtonParts.py`).

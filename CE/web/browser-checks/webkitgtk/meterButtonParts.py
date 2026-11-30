@@ -26,7 +26,7 @@
 # A third argument names another scenario in this folder: lcdScreen.js holds the LCD's Screen
 # effects, keyboardKeys.js the Keyboard's keys, pixelScreen.js the Pixel Display's Screen effects,
 # envelopeMotion.js the Envelope's motion, joystickMotion.js the XY pad's, stepSequencerMotion.js the
-# Step Sequencer's. It needs a wider screen, as the editor's side panels would
+# Step Sequencer's, wheelMotion.js the pitch and mod wheels'. It needs a wider screen, as the editor's side panels would
 # cover the panel's right side:
 #
 #   Xvfb :97 -screen 0 2400x1300x24 &
@@ -38,7 +38,7 @@ from gi.repository import GLib, Gtk, WebKit2
 
 URL, OUT = sys.argv[1], sys.argv[2]
 SCENARIO_FILE = sys.argv[3] if len(sys.argv) > 3 else 'meterButtonParts.js'
-WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE in ('lcdScreen.js', 'keyboardKeys.js', 'pixelScreen.js', 'envelopeMotion.js', 'joystickMotion.js', 'stepSequencerMotion.js') else (1700, 1100)
+WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE in ('lcdScreen.js', 'keyboardKeys.js', 'pixelScreen.js', 'envelopeMotion.js', 'joystickMotion.js', 'stepSequencerMotion.js', 'wheelMotion.js') else (1700, 1100)
 os.makedirs(OUT, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 PANELS_DIR = os.path.join(HERE, '../../../panels/Components')
@@ -74,6 +74,11 @@ PANELS = {key: open(os.path.join(PANELS_DIR, path), encoding='utf-8').read() for
     'seq-words': 'Step Sequencer/Step Sequencer Words.cepanel',
     'seq-edit': 'Step Sequencer/Step Sequencer Edit.cepanel',
     'seq-demo': 'Step Sequencer/Step Sequencer Demo.cepanel',
+    'wheel-wheel': 'Pitch and mod wheels/Pitch and mod wheels Wheel.cepanel',
+    'wheel-light': 'Pitch and mod wheels/Pitch and mod wheels Light.cepanel',
+    'wheel-readout': 'Pitch and mod wheels/Pitch and mod wheels Readout.cepanel',
+    'wheel-trace': 'Pitch and mod wheels/Pitch and mod wheels Trace.cepanel',
+    'wheel-demo': 'Pitch and mod wheels/Pitch and mod wheels Demo.cepanel',
 }.items()}
 SCENARIO = open(os.path.join(HERE, SCENARIO_FILE), encoding='utf-8').read()
 DISPLAY = os.environ.get('DISPLAY', ':97')
