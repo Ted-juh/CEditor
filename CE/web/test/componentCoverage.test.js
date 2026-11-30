@@ -339,6 +339,17 @@ const EXEMPT = {
   'constellation.targetBars': 'how the outputs are drawn, set with its look',
   'constellation.linkPulse': 'ditto',
   'constellation.demo': 'a probe drawn in Preview only, never sent; a script moves the real one with ce.components.constellation',
+  // The Timbre's motion (utils/timbreMotion.js): how the pad is drawn, never what it sends.
+  'timbre.puckTrail': 'how the puck is drawn, set with its look',
+  'timbre.puckRipple': 'ditto',
+  'timbre.puckTint': 'ditto',
+  'timbre.crosshair': 'ditto',
+  'timbre.weightLines': 'how the anchors are drawn, set with their look',
+  'timbre.anchorSwell': 'ditto',
+  'timbre.nameThrown': 'ditto',
+  'timbre.targetBars': 'how the outputs are drawn, set with its look',
+  'timbre.blendRing': 'ditto',
+  'timbre.demo': 'a puck drawn in Preview only, never sent; a script moves the real one with ce.components.timbre',
 };
 
 /** Every field of a family's section that no verb writes. */

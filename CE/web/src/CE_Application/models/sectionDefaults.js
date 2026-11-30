@@ -1237,6 +1237,23 @@ export const SECTION_DEFAULTS = {
     fieldColour: 'FF0C0C12',
     puckColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/timbreMotion.js; the Components showcase's Timbre). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Puck: its path, ripples, its glow in the blend's colours,
+    // lines to the axes.
+    puckTrail: false,
+    puckRipple: false,
+    puckTint: false,
+    crosshair: false,
+    // Anchors: lines as heavy as each weighs, each swelling with its share, the leader's name thrown.
+    weightLines: false,
+    anchorSwell: false,
+    nameThrown: false,
+    // Output: a bar per target, a ring round the puck shared by the blend.
+    targetBars: false,
+    blendRing: false,
+    // The puck moved by itself in Preview: off | wander | visit. Drawn only, never sent, never in an
+    // exported plug-in; a hand on the puck or an anchor takes it over.
+    demo: 'off',
   },
 
   /** Router — shape an incoming signal (mod wheel / aftertouch / breath / a linked

@@ -1,0 +1,372 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "4a30c9bd-c0b5-4e1a-9f3d-4a30c9bd4a30",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Timbre Anchors",
+  "scriptId": "component_timbre-anchors",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1364,
+  "height": 396,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF17181A",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Weights.x",
+      "label": "Weights X",
+      "controlName": "Weights",
+      "path": "Weights.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.28,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Timbre",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Weights.y",
+      "label": "Weights Y",
+      "controlName": "Weights",
+      "path": "Weights.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.32,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Timbre",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Swell.x",
+      "label": "Swell X",
+      "controlName": "Swell",
+      "path": "Swell.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.39,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Timbre",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Swell.y",
+      "label": "Swell Y",
+      "controlName": "Swell",
+      "path": "Swell.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5900000000000001,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Timbre",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NameThrown.x",
+      "label": "NameThrown X",
+      "controlName": "NameThrown",
+      "path": "NameThrown.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Timbre",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NameThrown.y",
+      "label": "NameThrown Y",
+      "controlName": "NameThrown",
+      "path": "NameThrown.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.41000000000000003,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Timbre",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "carbon"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1774711357000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Timbre · Anchors","_children":{"Fill":{"colour":"FFEDEDED"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1774711357001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1304,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the patches the puck blends. Each pad's puck wanders by a Demo in Preview.","_children":{"Fill":{"colour":"FFA3A3A3"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Weights","id":"ctrl_1774711357002","description":"Weights: a line to each anchor, as heavy as it weighs.","controlType":"Timbre"},
+        "Transform": {"x":206,"y":112,"width":300,"height":170},
+        "Timbre": {"x":0.28,"y":0.32,"weightLines":true,"demo":"wander"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WeightsCaption","id":"ctrl_1774711357003","controlType":"Label"},
+        "Transform": {"x":203,"y":294,"width":306,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Weights","_children":{"Fill":{"colour":"FFEDEDED"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WeightsHow","id":"ctrl_1774711357004","controlType":"Label"},
+        "Transform": {"x":203,"y":316,"width":306,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFC9B6FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WeightsWhat","id":"ctrl_1774711357005","controlType":"Label"},
+        "Transform": {"x":205,"y":334,"width":302,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a line to each anchor, as heavy as it weighs","_children":{"Fill":{"colour":"FFA3A3A3"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Swell","id":"ctrl_1774711357006","description":"Swell: each anchor swelling with its share.","controlType":"Timbre"},
+        "Transform": {"x":532,"y":112,"width":300,"height":170},
+        "Timbre": {"x":0.39,"y":0.5900000000000001,"anchorSwell":true,"demo":"wander"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SwellCaption","id":"ctrl_1774711357007","controlType":"Label"},
+        "Transform": {"x":529,"y":294,"width":306,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Swell","_children":{"Fill":{"colour":"FFEDEDED"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SwellHow","id":"ctrl_1774711357008","controlType":"Label"},
+        "Transform": {"x":529,"y":316,"width":306,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFC9B6FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SwellWhat","id":"ctrl_1774711357009","controlType":"Label"},
+        "Transform": {"x":531,"y":334,"width":302,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each anchor swelling with its share","_children":{"Fill":{"colour":"FFA3A3A3"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NameThrown","id":"ctrl_1774711357010","description":"Name thrown: the leading anchor's name thrown up.","controlType":"Timbre"},
+        "Transform": {"x":858,"y":112,"width":300,"height":170},
+        "Timbre": {"y":0.41000000000000003,"nameThrown":true,"demo":"wander"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NameThrownCaption","id":"ctrl_1774711357011","controlType":"Label"},
+        "Transform": {"x":855,"y":294,"width":306,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Name thrown","_children":{"Fill":{"colour":"FFEDEDED"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NameThrownHow","id":"ctrl_1774711357012","controlType":"Label"},
+        "Transform": {"x":855,"y":316,"width":306,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NEW LEAD","_children":{"Fill":{"colour":"FFC9B6FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NameThrownWhat","id":"ctrl_1774711357013","controlType":"Label"},
+        "Transform": {"x":857,"y":334,"width":302,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the leading anchor's name thrown up","_children":{"Fill":{"colour":"FFA3A3A3"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

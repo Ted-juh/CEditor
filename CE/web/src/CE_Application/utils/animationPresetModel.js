@@ -234,6 +234,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Orbit.')) sections.add('Orbit');
     if (path.startsWith('Kinetic.')) sections.add('Kinetic');
     if (path.startsWith('Constellation.')) sections.add('Constellation');
+    if (path.startsWith('Timbre.')) sections.add('Timbre');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -665,6 +666,26 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Timbre preset would play on nothing on this pad as it is set up, or '' (the Components showcase's
+ * Timbre: utils/timbreMotion.js). What plays as the puck moves wants something to move it: a hand (the pad
+ * Editable) or a Demo; what draws on the anchors wants them shown; the bars want a target to show; the
+ * ring wants two anchors to divide it between.
+ */
+export function timbreRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Timbre') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Timbre ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Timbre.')) cfg[path.slice('Timbre.'.length)] = value;
+  const sets = (key) => fields[`Timbre.${key}`] === true;
+  const moved = cfg.editable !== false || ['wander', 'visit'].includes(cfg.demo);
+  if (['weightLines', 'anchorSwell', 'nameThrown'].some(sets) && cfg.showAnchors === false) return 'It draws on the anchors, and this pad hides them: show the Anchors.';
+  if (['puckTrail', 'puckRipple', 'nameThrown'].some(sets) && !moved) return 'It plays as the puck moves, and nothing moves this one: make it Editable, or give it a Demo.';
+  if (sets('targetBars') && !(Array.isArray(cfg.targets) && cfg.targets.length)) return 'It shows what the pad sends, and this one sends to no target: add a Target.';
+  if (sets('blendRing') && !(Array.isArray(cfg.anchors) && cfg.anchors.length >= 2)) return 'It divides the ring between the anchors, and this pad has fewer than two: add an Anchor.';
+  return '';
+}
+
+/**
  * Why a Constellation preset would play on nothing on this map as it is set up, or '' (the Components
  * showcase's Constellation: utils/constellationMotion.js). What plays as the probe moves wants something to
  * move it: its wander, a hand, or a Demo; the weights and the halos draw a blend, and want it morphing; the
@@ -873,7 +894,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

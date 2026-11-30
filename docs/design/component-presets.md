@@ -2564,3 +2564,51 @@ targets bound to nothing, so nothing is sent; the Demo's maps stand still under 
   rates, a map taken by xdotool, run by hand through `meterButtonParts.py`). `behaviourMotion.mjs`'s
   field checks (one field per star, the map changing with it, a reopened map drawing it again) hold for
   the bitmaps.
+
+## The Timbre (2026-11-30)
+
+The twenty-sixth component, after the Constellation, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/TimbreRenderer.svelte`, `utils/timbreLayout.js`). A 2D sound map: named
+  anchors on a pad, each a patch (a value per target) with a soft colour region; a puck that blends them
+  by inverse-distance weights and sends each target's blend; axis names for the two perceptual
+  directions; a corner readout of how many targets are MIDI-addressable.
+- **What moves already.** The puck and the anchors, under a hand. Nothing moves by itself: a pad has no
+  clock.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole pad |
+| Puck | 2 | Trail, Ripple, Tint (its glow in the blend's colours), Crosshair (with where it reads) |
+| Anchors | 2 | Weights (a line to each, as heavy as it weighs), Swell, Name thrown (the leader's) |
+| Output | 2 | Target bars (what it sends), Blend ring (round the puck, shared by the weights) |
+| Demo | 2 | Wander (from where the puck sits), Visit (a hand carrying it anchor to anchor) |
+
+**Panels**, five, four tiles to a row, each 300 wide (the default anchors' names meet across a narrower
+pad): Attention (Atelier), Puck (Neon), Anchors (Carbon), Output (Laboratory), Demo (Frost). With no clock,
+every tile but Attention's moves its puck by a Wander demo, each from a place of its own; the targets are
+bound to nothing, so nothing is sent.
+
+### As built (2026-11-30)
+
+- **The Demo moves the puck drawn, not the one sent.** Wander is a slow figure (7 s across, 5.2 s up)
+  whose phases are worked back from where the puck sits, so it starts there and never jumps it; Visit's
+  hand lifts the puck in a short arc to each anchor in turn (0.9 s) and rests it there (1.2 s). The
+  weights, the tint, the ring and the bars follow the puck as drawn; the targets do not.
+- **A hand on the puck or an anchor takes the Demo over**, two seconds after it lets go the Demo moves
+  the puck again.
+- **The ring is whole when one anchor holds it all.** An SVG arc that ends where it starts draws
+  nothing, and the first Chromium run caught the ring vanishing whenever the puck sat on an anchor; a
+  whole ring is drawn as two halves.
+- **Refused, with the reason:** Trail, Ripple and Name thrown on a pad nothing moves (not editable, no
+  Demo); Weights, Swell and Name thrown where the anchors are hidden; Target bars on a pad with no target;
+  Blend ring on one with fewer than two anchors.
+- **Its shadows are cast.** In WebKitGTK the panels draw 60 to 62 frames a second.
+- **Checked by** `test/timbreMotion.test.js` and `test/timbrePresets.test.js`;
+  `browser-checks/timbreShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a pad taken
+  by a real pointer; and `webkitgtk/timbreMotion.js` in WebKitGTK (12 checks and the frame rates, a pad
+  taken by xdotool, run by hand through `meterButtonParts.py`).

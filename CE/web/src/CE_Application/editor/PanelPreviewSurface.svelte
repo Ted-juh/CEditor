@@ -180,6 +180,7 @@
   import { orbitMotionOf, orbitMoves } from '../utils/orbitMotion.js';
   import { kineticMotionOf, kineticMoves } from '../utils/kineticMotion.js';
   import { constellationMotionOf, constellationMoves } from '../utils/constellationMotion.js';
+  import { timbreMotionOf, timbreMoves } from '../utils/timbreMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -3262,6 +3263,10 @@
     const next = { ...timbre, __x: puck.x, __y: puck.y };
     if (Array.isArray(sess?.timbreAnchors)) next.anchors = sess.timbreAnchors;
     if (sess?.timbreDrag) next.__drag = sess.timbreDrag;
+    // A timbre pad with motion (utils/timbreMotion.js; the Components showcase's Timbre) is told whether
+    // its Demo may move the puck drawn here (`testSignals`: never in an exported plug-in). Drawn only:
+    // the blend it sends is the real puck's.
+    if (timbreMoves(timbreMotionOf(timbre))) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, Timbre: next } } };
   }
   // Pointer-down: grab an anchor if one is under the cursor, else jump + drag puck.

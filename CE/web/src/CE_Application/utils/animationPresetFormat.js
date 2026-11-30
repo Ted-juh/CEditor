@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Timbre's puck, anchors, output and demo (utils/timbreMotion.js).
+const TIMBRE_FIELD_WORDS = Object.freeze({
+  'Timbre.demo': ['off', 'wander', 'visit'],
+});
+const TIMBRE_FIELD_SWITCHES = Object.freeze([
+  'Timbre.puckTrail', 'Timbre.puckRipple', 'Timbre.puckTint', 'Timbre.crosshair', 'Timbre.weightLines',
+  'Timbre.anchorSwell', 'Timbre.nameThrown', 'Timbre.targetBars', 'Timbre.blendRing',
+]);
 // The Constellation's probe, stars, output and demo (utils/constellationMotion.js).
 const CONSTELLATION_FIELD_WORDS = Object.freeze({
   'Constellation.demo': ['off', 'drift', 'tour'],
@@ -399,6 +407,9 @@ export function cleanPreset(raw) {
     // A Constellation's probe, stars, output and demo.
     else if (CONSTELLATION_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (CONSTELLATION_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Timbre's puck, anchors, output and demo.
+    else if (TIMBRE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (TIMBRE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

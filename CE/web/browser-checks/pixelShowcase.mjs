@@ -141,7 +141,10 @@ try {
       assert.ok(on.some((s) => s.fx.includes('power:fade')), 'rows come on');
       assert.ok(on[0].powerDim > 0.5 && on.at(-1).powerDim < 0.02, `dark ${on[0].powerDim} to ${on.at(-1).powerDim}`);
       const warm = power[2];
-      const mid = warm.find((s) => s.t > 500 && s.t < 800);
+      // Timed from its own first frame, not from when sampling began: the first sample waits for
+      // Preview to come up, which under load can take most of a second, and left the 500-800 ms window
+      // empty (it failed one run in two alone, 2026-11-30).
+      const mid = warm.find((s) => s.t - warm[0].t > 300 && s.t - warm[0].t < 700);
       assert.ok(warm[0].powerDim > 0.6 && mid && mid.powerDim > 0.05 && mid.powerDim < warm[0].powerDim && warm.at(-1).powerDim < 0.02, warm.filter((_, i) => i % 10 === 0).map((s) => s.powerDim.toFixed(2)).join(' '));
     });
     // SAVE pressed: the SAVED page comes up, and the backlight flashes.

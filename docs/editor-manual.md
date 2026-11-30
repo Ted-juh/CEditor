@@ -1055,6 +1055,22 @@ go it moves again. All of it plays in Preview and the exported plug-in, never on
 edit, and the Demo never in a plug-in; under reduced motion nothing moves but the probe, and the weights,
 the halos and the bars still show the blend and what it sends.
 
+### Timbre motion
+
+Under **Motion** a **Timbre** pad can show its puck as it moves: its path left behind it, fading
+(**Trail**), ripples from it as it goes (**Ripple**), its glow in the anchors' colours as it blends them
+(**Tint**), and lines from it to the left edge and the foot with where it reads on each axis
+(**Crosshair**). It can show its anchors: a line from the puck to each, as heavy as that anchor weighs in
+the blend (**Weights**), each anchor swelling with its share (**Swell**), and the leading anchor's name
+thrown up as it takes the lead (**Name thrown**). And what it sends: a bar for each target along the top
+(**Target bars**), and a ring round the puck divided between the anchors by their weights (**Blend
+ring**). **Demo** moves the puck by itself in Preview: wandering over the pad from where it sits
+(**Wander**), or carried from anchor to anchor by a hand drawn as one (**Visit**). The Demo's puck is drawn
+only and nothing is sent; drag the puck or an anchor and it waits for you, two seconds after you let go
+it moves again. All of it plays in Preview and the exported plug-in, never on the canvas while you edit,
+and the Demo never in a plug-in; under reduced motion nothing moves but the puck, and the tint, the
+weights, the swells, the bars and the ring still show the blend and what it sends.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1823,6 +1839,11 @@ ball of its own), and Wall flash where the walls are hidden.
 all settings. What plays as the probe moves is refused on a map nothing moves (not wandering, not
 editable, no Demo), Weights and Halo on a map that recalls the nearest star rather than morphing, and Link
 pulse where the links are hidden.
+**Timbre** has **Attention**, the whole pad; **Puck** (Trail, Ripple, Tint, Crosshair), **Anchors**
+(Weights, Swell, Name thrown), **Output** (Target bars, Blend ring) and **Demo** (Wander, Visit), all
+settings. What plays as the puck moves is refused on a pad nothing moves (not editable, no Demo), what
+draws on the anchors where they are hidden, Target bars on a pad with no target, and Blend ring on one
+with fewer than two anchors.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2059,7 +2080,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   twenty-second: **Recorder Attention**, **Playback**, **Record**, **Take** and **Demo**. **Orbit** is the
   twenty-third: **Orbit Attention**, **Paths**, **Output**, **Links** and **Demo**. **Kinetic** is the
   twenty-fourth: **Kinetic Attention**, **Ball**, **Walls**, **Output** and **Demo**. **Constellation** is
-  the twenty-fifth: **Constellation Attention**, **Probe**, **Stars**, **Output** and **Demo**.
+  the twenty-fifth: **Constellation Attention**, **Probe**, **Stars**, **Output** and **Demo**. **Timbre**
+  is the twenty-sixth: **Timbre Attention**, **Puck**, **Anchors**, **Output** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2127,7 +2149,10 @@ Most of them play by themselves. A few wait for you:
   Attention**'s Look here runs a small script. The **Constellation** panels let their probes wander in
   Preview, each at its own pace, bound to nothing, so nothing is sent; **Constellation Demo**'s move the
   probe by themselves, and dragging the probe or a star makes them wait for you. **Constellation
-  Attention**'s Look here runs a small script.
+  Attention**'s Look here runs a small script. A **Timbre** pad has no clock of its own, so on the
+  **Puck**, **Anchors** and **Output** panels each puck is moved by a Wander demo, each from a place of its
+  own, bound to nothing, so nothing is sent; **Timbre Demo**'s show both Demos, and dragging a puck makes
+  it wait for you. **Timbre Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

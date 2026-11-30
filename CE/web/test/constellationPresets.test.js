@@ -23,7 +23,7 @@ const map = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 16 presets under Constellation, each surviving its own file, last after the Kinetic', () => {
+test('the catalogue: five groups in order, 16 presets under Constellation, each surviving its own file, after the Kinetic', () => {
   assert.deepEqual(CONSTELLATION_PRESET_GROUPS.map((g) => g.id), ['attention', 'probe', 'stars', 'output', 'demo']);
   assert.equal(CONSTELLATION_PRESETS.length, 16);
   for (const entry of CONSTELLATION_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: five groups in order, 16 presets under Constellation, each 
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Constellation');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Kinetic', 'after the Kinetic');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Constellation');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Kinetic', 'after the Kinetic');
 });
 
 test('all but Attention are one setting of the Constellation section, none of it the map or its blend', () => {

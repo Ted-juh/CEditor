@@ -23,6 +23,25 @@ import { RECORDER_DEMOS, RECORDER_DEMO_LABELS } from '../utils/recorderMotion.js
 import { ORBIT_DEMOS, ORBIT_DEMO_LABELS } from '../utils/orbitMotion.js';
 import { KINETIC_DEMOS, KINETIC_DEMO_LABELS } from '../utils/kineticMotion.js';
 import { CONSTELLATION_DEMOS, CONSTELLATION_DEMO_LABELS } from '../utils/constellationMotion.js';
+import { TIMBRE_DEMOS, TIMBRE_DEMO_LABELS } from '../utils/timbreMotion.js';
+
+// The Timbre's motion (utils/timbreMotion.js), drawn in Preview and the player, never sent.
+export const TIMBRE_MOTION_FIELDS = [
+  { key: 'puckTrail', kind: 'toggle', label: 'Trail', span: 1, defaultOn: false, hint: 'The puck\'s path left behind it, fading.' },
+  { key: 'puckRipple', kind: 'toggle', label: 'Ripple', span: 1, defaultOn: false, hint: 'Ripples from the puck as it travels.' },
+  { key: 'puckTint', kind: 'toggle', label: 'Tint', span: 1, defaultOn: false, hint: 'The puck\'s glow in the anchors\' colours, mixed as it blends them.' },
+  { key: 'crosshair', kind: 'toggle', label: 'Crosshair', span: 1, defaultOn: false, hint: 'Lines from the puck to the axes, with where it reads on each.' },
+  { key: 'weightLines', kind: 'toggle', label: 'Weights', span: 1, defaultOn: false, hint: 'A line from the puck to each anchor, as heavy as that anchor weighs in the blend.' },
+  { key: 'anchorSwell', kind: 'toggle', label: 'Swell', span: 1, defaultOn: false, hint: 'Each anchor swelling with its share of the blend.' },
+  { key: 'nameThrown', kind: 'toggle', label: 'Name thrown', span: 1, defaultOn: false, hint: 'The leading anchor\'s name thrown up as it takes the lead.' },
+  { key: 'targetBars', kind: 'toggle', label: 'Target bars', span: 1, defaultOn: false, hint: 'A bar for each target along the top: what the pad sends.' },
+  { key: 'blendRing', kind: 'toggle', label: 'Blend ring', span: 1, defaultOn: false, hint: 'A ring round the puck, divided between the anchors by their weights.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: TIMBRE_DEMOS,
+    hint: 'In Preview only: the puck moved by itself, never sent, until a hand takes the puck or an anchor; back a while after. Never in an exported plug-in.',
+    options: TIMBRE_DEMOS.map((demo) => [demo, TIMBRE_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Constellation's motion (utils/constellationMotion.js), drawn in Preview and the player, never sent.
 export const CONSTELLATION_MOTION_FIELDS = [
@@ -637,6 +656,7 @@ export const FIELD_SETS = {
   Recorder: RECORDER_MOTION_FIELDS,
   Orbit: ORBIT_MOTION_FIELDS,
   Constellation: CONSTELLATION_MOTION_FIELDS,
+  Timbre: TIMBRE_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

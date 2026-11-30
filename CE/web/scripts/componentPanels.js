@@ -34,6 +34,7 @@ import { RECORDER_PRESETS } from '../src/CE_Application/utils/recorderPresets.js
 import { ORBIT_PRESETS } from '../src/CE_Application/utils/orbitPresets.js';
 import { KINETIC_PRESETS } from '../src/CE_Application/utils/kineticPresets.js';
 import { CONSTELLATION_PRESETS } from '../src/CE_Application/utils/constellationPresets.js';
+import { TIMBRE_PRESETS } from '../src/CE_Application/utils/timbrePresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2970,4 +2971,34 @@ export const CONSTELLATION_PANELS = [
   ['constellation-stars', () => constellationPanel('stars', 'Stars', 'the presets on the map. Each map lets its probe wander in Preview.', (m, e, i) => wanders(m, 'off', i))],
   ['constellation-output', () => constellationPanel('output', 'Output', 'what the map sends, and how its stars are joined. Each map lets its probe wander in Preview.', (m, e, i) => wanders(m, 'off', i))],
   ['constellation-demo', () => constellationPanel('demo', 'Demo', 'the probe moved by itself in Preview, never sent, never in a plug-in. Drag the probe or a star to take over.', (m, entry, i) => wanders(m, entry.slug, i))],
+];
+
+// --- The Timbre (docs/design/component-presets.md, The Timbre) -------------------------------------------
+// Five panels, four tiles to a row. A timbre pad has no clock: its puck moves under a hand. So every
+// tile but Attention's moves its puck by a Wander demo (drawn, never sent, never in a plug-in), each from
+// a place of its own, and the Demo panel's by their own Demos; its targets are bound to nothing.
+const TIMBRE_LOOKS = {
+  attention: { set: 'atelier', bg: 'FFE9E4DA', ink: 'FF1F1C18', how: 'FF8A3A12', what: 'FF4A443C' },
+  puck: { set: 'neon', bg: 'FF10161F', ink: 'FFEAF7F8', how: 'FFB6FFFA', what: 'FFB9C6CE' },
+  anchors: { set: 'carbon', bg: 'FF17181A', ink: 'FFEDEDED', how: 'FFC9B6FF', what: 'FFA3A3A3' },
+  output: { set: 'laboratory', bg: 'FF5F6B5E', ink: 'FFFFFFFF', how: 'FFFFF0C8', what: 'FFF0F2EE' },
+  demo: { set: 'frost', bg: 'FFDDE5EC', ink: 'FF14202B', how: 'FF0E4C7A', what: 'FF2E3C48' },
+};
+const timbrePanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'timbre', title: 'Timbre', type: 'Timbre', presets: TIMBRE_PRESETS, looks: TIMBRE_LOOKS,
+  // Wider than most: an anchor's name sits beside it, and the default's ("Screaming Lead") meets its
+  // neighbour's across a narrower pad.
+  group, label, note, size: [300, 170], tileW: 326, columns: 4, above: 16, tile, script,
+});
+/** Its puck set somewhere of its own and, but on Attention's, moved by a Demo. */
+const shapes = (pad, demo = 'wander', i = 0) => Object.assign(pad._children.Timbre, {
+  x: 0.28 + 0.11 * (i % 5), y: 0.32 + 0.09 * ((i * 3) % 5), demo,
+});
+
+export const TIMBRE_PANELS = [
+  ['timbre-attention', () => timbrePanel('attention', 'Attention', 'the whole pad. Look here plays from a script; Beat pulse waits for the transport: press Play.', (t, e, i) => shapes(t, 'off', i), lookHereScript('pad'))],
+  ['timbre-puck', () => timbrePanel('puck', 'Puck', 'the puck as it moves. Each pad\'s puck wanders by a Demo in Preview; drag it to take over.', (t, e, i) => shapes(t, 'wander', i))],
+  ['timbre-anchors', () => timbrePanel('anchors', 'Anchors', 'the patches the puck blends. Each pad\'s puck wanders by a Demo in Preview.', (t, e, i) => shapes(t, 'wander', i))],
+  ['timbre-output', () => timbrePanel('output', 'Output', 'what the pad sends, and how the blend divides. Each puck wanders by a Demo in Preview.', (t, e, i) => shapes(t, 'wander', i))],
+  ['timbre-demo', () => timbrePanel('demo', 'Demo', 'the puck moved by itself in Preview, never sent, never in a plug-in. Drag the puck or an anchor to take over.', (t, entry, i) => shapes(t, entry.slug, i))],
 ];
