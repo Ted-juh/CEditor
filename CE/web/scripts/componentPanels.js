@@ -40,6 +40,7 @@ import { PHRASE_PRESETS } from '../src/CE_Application/utils/phrasePresets.js';
 import { SETLIST_PRESETS } from '../src/CE_Application/utils/setlistPresets.js';
 import { HARMONISER_PRESETS } from '../src/CE_Application/utils/harmoniserPresets.js';
 import { SPLIT_ZONE_PRESETS } from '../src/CE_Application/utils/splitZonePresets.js';
+import { CONSTRAINT_PRESETS } from '../src/CE_Application/utils/constraintPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3144,4 +3145,31 @@ export const SPLIT_ZONE_PANELS = [
   ['splitzone-route', () => splitPanel('route', 'Route', 'where each note goes. Each is played across its zones by a Demo in Preview; nothing is sent.', (z, e, i) => splits(z, 'play', i))],
   ['splitzone-zones', () => splitPanel('zones', 'Zones', 'the zones and their splits. Each is played by a Demo in Preview, split at a note of its own.', (z, e, i) => splits(z, 'play', i))],
   ['splitzone-demo', () => splitPanel('demo', 'Demo', 'notes or splits moved by themselves in Preview, never sent, never in a plug-in. Press a key to take over.', (z, entry, i) => splits(z, entry.slug, i))],
+];
+
+// --- The Constraint (docs/design/component-presets.md, The Constraint) -----------------------------------
+// Four panels, four tiles to a row. A constraint moves only under a hand: so every tile but Attention's
+// has its bars taken in turn by a Cycle demo (drawn, never sent, never in a plug-in), each under a rule of
+// its own (a sum for the stack, which only a sum has).
+const CONSTRAINT_LOOKS = {
+  attention: { set: 'tolex', bg: 'FF1C1C1E', ink: 'FFEDEDED', how: 'FFFFB347', what: 'FFA7A9AD' },
+  rule: { set: 'gemstone', bg: 'FF1E272C', ink: 'FFF2F6F8', how: 'FFB5D9E1', what: 'FFC9D3D8' },
+  bars: { set: 'laboratory', bg: 'FF1E211C', ink: 'FFF2EFE6', how: 'FFE9A08A', what: 'FFC8C9C0' },
+  demo: { set: 'gimbal-ring', bg: 'FF263238', ink: 'FFE6F2F1', how: 'FF9ED5D4', what: 'FFB1C5C8' },
+};
+const constraintPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'constraint', title: 'Constraint', type: 'Constraint', presets: CONSTRAINT_PRESETS, looks: CONSTRAINT_LOOKS,
+  group, label, note, size: [220, 150], tileW: 246, columns: 4, above: 16, tile, script,
+});
+const CONSTRAINT_RULES = ['sum', 'order', 'ratio', 'mirror'];
+/** Under a rule of its own (a sum for the stack) and, but on Attention's, its bars taken by a Demo. */
+const holds = (c, entry, demo = 'cycle', i = 0) => Object.assign(c._children.Constraint, {
+  mode: entry?.slug === 'stack' ? 'sum' : CONSTRAINT_RULES[i % CONSTRAINT_RULES.length], demo,
+});
+
+export const CONSTRAINT_PANELS = [
+  ['constraint-attention', () => constraintPanel('attention', 'Attention', 'the whole cell. Look here plays from a script; Beat pulse waits for the transport: press Play.', (c, e, i) => holds(c, e, 'off', i), lookHereScript('cell'))],
+  ['constraint-rule', () => constraintPanel('rule', 'Rule', 'the rule answering a move. Each cell\'s bars are taken in turn by a Demo in Preview; nothing is sent.', (c, e, i) => holds(c, e, 'cycle', i))],
+  ['constraint-bars', () => constraintPanel('bars', 'Bars', 'each bar, and how far it moved. Each cell\'s bars are taken in turn by a Demo in Preview.', (c, e, i) => holds(c, e, 'cycle', i))],
+  ['constraint-demo', () => constraintPanel('demo', 'Demo', 'the bars dragged by themselves in Preview, never sent, never in a plug-in. Drag a bar to take over.', (c, entry, i) => holds(c, entry, entry.slug, i))],
 ];

@@ -151,7 +151,7 @@ test('every readout a showcase fader shows reads against its panel\'s ground', (
 
 test('the library lists them under Slider, after the Knob, by group', () => {
   const slider = COMPONENT_PRESETS.find((entry) => entry.component === 'Slider');
-  assert.deepEqual(COMPONENT_PRESETS.map((entry) => entry.component), ['Knob', 'Slider', 'Button', 'Choice group', 'Meter', 'LCD', 'Keyboard', 'Pixel Display', 'Envelope', 'XY pad', 'Step Sequencer', 'Pitch and mod wheels', 'Drum Pads', 'Crossfader', 'Chord Pad and Arp', 'Note Ribbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing machine', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist', 'Harmoniser', 'SplitZone']);
+  assert.deepEqual(COMPONENT_PRESETS.map((entry) => entry.component), ['Knob', 'Slider', 'Button', 'Choice group', 'Meter', 'LCD', 'Keyboard', 'Pixel Display', 'Envelope', 'XY pad', 'Step Sequencer', 'Pitch and mod wheels', 'Drum Pads', 'Crossfader', 'Chord Pad and Arp', 'Note Ribbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing machine', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist', 'Harmoniser', 'SplitZone', 'Constraint']);
   assert.deepEqual(slider.groups.map((group) => group.label), SLIDER_PRESET_GROUPS.map((group) => group.label));
   assert.equal(slider.groups.reduce((n, group) => n + group.entries.length, 0), SLIDER_PRESETS.length);
 });

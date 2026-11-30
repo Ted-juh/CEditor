@@ -29,6 +29,23 @@ import { PHRASE_DEMOS, PHRASE_DEMO_LABELS } from '../utils/phraseMotion.js';
 import { SETLIST_DEMOS, SETLIST_DEMO_LABELS } from '../utils/setlistMotion.js';
 import { HARMONISER_DEMOS, HARMONISER_DEMO_LABELS } from '../utils/harmoniserMotion.js';
 import { SPLIT_DEMOS, SPLIT_DEMO_LABELS } from '../utils/splitZoneMotion.js';
+import { CONSTRAINT_DEMOS, CONSTRAINT_DEMO_LABELS } from '../utils/constraintMotion.js';
+
+// The Constraint's motion (utils/constraintMotion.js), drawn in Preview and the player, never sent.
+export const CONSTRAINT_MOTION_FIELDS = [
+  { key: 'pushArrows', kind: 'toggle', label: 'Push', span: 1, defaultOn: false, hint: 'An arrow on each bar the rule pushed, the way it went.' },
+  { key: 'sumStack', kind: 'toggle', label: 'Stack', span: 1, defaultOn: false, hint: 'A sum\'s members stacked to their total along the foot.' },
+  { key: 'chainPulse', kind: 'toggle', label: 'Chain pulse', span: 1, defaultOn: false, hint: 'Light along the chain from the bar that moved to the others.' },
+  { key: 'badgeFlash', kind: 'toggle', label: 'Badge flash', span: 1, defaultOn: false, hint: 'The rule\'s badge flashing as it moves the others.' },
+  { key: 'ghosts', kind: 'toggle', label: 'Ghosts', span: 1, defaultOn: false, hint: 'Each bar\'s height before a move, left as a line, fading.' },
+  { key: 'driverGlow', kind: 'toggle', label: 'Glow', span: 1, defaultOn: false, hint: 'The bar a hand drives, glowing.' },
+  { key: 'deltas', kind: 'toggle', label: 'Deltas', span: 1, defaultOn: false, hint: 'Each bar\'s change written over it, in hundredths.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: CONSTRAINT_DEMOS,
+    hint: 'In Preview only: the bars dragged by themselves, never sent, until a hand takes a bar; back a while after. Never in an exported plug-in.',
+    options: CONSTRAINT_DEMOS.map((demo) => [demo, CONSTRAINT_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Split Zone's motion (utils/splitZoneMotion.js), drawn in Preview and the player, never sent.
 export const SPLIT_ZONE_MOTION_FIELDS = [
@@ -750,6 +767,7 @@ export const FIELD_SETS = {
   Setlist: SETLIST_MOTION_FIELDS,
   Harmoniser: HARMONISER_MOTION_FIELDS,
   SplitZone: SPLIT_ZONE_MOTION_FIELDS,
+  Constraint: CONSTRAINT_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

@@ -240,6 +240,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Setlist.')) sections.add('Setlist');
     if (path.startsWith('Harmoniser.')) sections.add('Harmoniser');
     if (path.startsWith('SplitZone.')) sections.add('SplitZone');
+    if (path.startsWith('Constraint.')) sections.add('Constraint');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -671,6 +672,25 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Constraint preset would play on nothing on this cell as it is set up, or '' (the Components
+ * showcase's Constraint: utils/constraintMotion.js). What shows the rule at work (the others pushed, the
+ * chain lit, the badge) wants a rule, not Free, and two members for it to link; the stack wants a sum.
+ */
+export function constraintRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Constraint') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Constraint ?? {}) };
+  const sets = (key) => fields[`Constraint.${key}`] === true;
+  const members = Array.isArray(cfg.members) ? cfg.members : [];
+  const mode = String(cfg.mode ?? 'sum');
+  if (['pushArrows', 'chainPulse', 'badgeFlash'].some(sets) && (mode === 'free' || members.length < 2)) {
+    return members.length < 2 ? 'It shows the rule moving the others, and this cell has one member: add a Member.' : 'It shows the rule moving the others, and this rule links nothing: set a Mode other than Free.';
+  }
+  if (sets('sumStack') && mode !== 'sum') return 'It stacks the members to their total, and this rule is not a sum: set the Mode to Sum.';
+  return '';
+}
+
+/**
  * Why a Split Zone preset would play on nothing on this splitter as it is set up, or '' (the Components
  * showcase's Split Zone: utils/splitZoneMotion.js). What shows where a note goes, or what each zone holds,
  * wants a zone on; where a transposed note lands wants a zone that transposes; what marks or drags a split
@@ -1005,7 +1025,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

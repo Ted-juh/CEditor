@@ -186,6 +186,7 @@
   import { setlistMotionOf, setlistMoves } from '../utils/setlistMotion.js';
   import { harmoniserMotionOf, harmoniserMoves } from '../utils/harmoniserMotion.js';
   import { splitMotionOf, splitMoves } from '../utils/splitZoneMotion.js';
+  import { constraintMotionOf, constraintMoves } from '../utils/constraintMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -3818,8 +3819,13 @@
     const c = base?._children?.Constraint;
     if (!c) return resolved;
     const sess = sessionFor(control);
-    if (!Array.isArray(sess?.constraintValues) && sess?.constraintDrag === undefined) return resolved;
+    // A constraint with motion (utils/constraintMotion.js; the Components showcase's Constraint) is told
+    // whether its Demo may move its bars here (`testSignals`: never in an exported plug-in). Drawn only: a
+    // hand dragging a bar takes it over, and what is sent is the real values.
+    const moves = constraintMoves(constraintMotionOf(c));
+    if (!moves && !Array.isArray(sess?.constraintValues) && sess?.constraintDrag === undefined) return resolved;
     const next = { ...c };
+    if (moves) next.__testSignals = testSignals;
     if (Array.isArray(sess?.constraintValues)) next.__values = sess.constraintValues;
     if (typeof sess?.constraintDrag === 'number') next.__drag = sess.constraintDrag;
     return { ...resolved, control: { ...base, _children: { ...base._children, Constraint: next } } };

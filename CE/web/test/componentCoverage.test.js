@@ -361,6 +361,15 @@ const EXEMPT = {
   'router.peakHold': 'ditto',
   'router.laneGlow': 'ditto',
   'router.demo': 'an input drawn in Preview only, never sent; a real controller or a linked control moves the real one',
+  // The Constraint's motion (utils/constraintMotion.js): how the cell is drawn, never what it sends.
+  'constraint.pushArrows': 'how the rule is drawn, set with its look',
+  'constraint.sumStack': 'ditto',
+  'constraint.chainPulse': 'ditto',
+  'constraint.badgeFlash': 'ditto',
+  'constraint.ghosts': 'how the bars are drawn, set with their look',
+  'constraint.driverGlow': 'ditto',
+  'constraint.deltas': 'ditto',
+  'constraint.demo': 'bars drawn in Preview only, never sent; a script moves the real ones with ce.components.constraint',
 };
 
 /** Every field of a family's section that no verb writes. */

@@ -2058,6 +2058,20 @@ export const SECTION_DEFAULTS = {
     trackColour: '18FFFFFF',
     linkColour: '55F2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/constraintMotion.js; the Components showcase's Constraint). Drawn in Preview and the
+    // player only, never on the canvas and never sent. Rule: arrows on the bars pushed, a sum stacked,
+    // light along the chain, the badge flashing.
+    pushArrows: false,
+    sumStack: false,
+    chainPulse: false,
+    badgeFlash: false,
+    // Bars: ghosts of the heights before a move, the driven bar glowing, the deltas.
+    ghosts: false,
+    driverGlow: false,
+    deltas: false,
+    // The bars dragged by themselves in Preview: off | drag | cycle. Drawn only, never sent, never in an
+    // exported plug-in; a hand on a bar takes it over.
+    demo: 'off',
   },
 
   /** Kinetic — a physics "bouncing ball": gravity + wall-bounce + drag drive a

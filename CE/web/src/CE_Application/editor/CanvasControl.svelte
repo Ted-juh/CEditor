@@ -3680,11 +3680,11 @@
     // its head steps, a recorder as its playhead plays, an orbit as it turns, a kinetic as its ball
     // flies, a constellation as its probe moves, a timbre pad as its puck moves, a router as its input
     // moves, a phrase as its head plays, a setlist as its scene changes, a harmoniser as its chords
-    // sound, and a splitter as its notes route, the same way. Their own drawing is no one shape (cells and names; a
+    // sound, a splitter as its notes route, and a constraint as its bars move, the same way. Their own drawing is no one shape (cells and names; a
     // wheel, and its rail, lamp and LEDs beside it; pads; a groove, a handle and its words), so only an
     // opaque background gives them a silhouette: the wheel panels drew 6 frames a second in WebKitGTK
     // with their sets' shadows filtered live, 52 without.
-    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist', 'Harmoniser', 'SplitZone'].includes(ownRenderer) && !hasAnatomy && !hasIcon
+    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist', 'Harmoniser', 'SplitZone', 'Constraint'].includes(ownRenderer) && !hasAnatomy && !hasIcon
       ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
       : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
@@ -3874,7 +3874,7 @@
     {:else if ownRenderer === 'Constellation'}
       <ConstellationRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Constraint'}
-      <ConstraintRenderer control={renderControl} width={displayW} height={displayH} series={seriesPalette} tone={instrumentTone} />
+      <ConstraintRenderer control={renderControl} width={displayW} height={displayH} series={seriesPalette} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'ChordPad'}
       <ChordPadRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Arp'}

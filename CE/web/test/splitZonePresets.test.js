@@ -24,7 +24,7 @@ const splitter = (fields = {}) => {
 };
 const zone = (lowNote, highNote, extra = {}) => ({ id: `z${lowNote}`, label: 'Z', lowNote, highNote, channel: 1, transpose: 0, enabled: true, ...extra });
 
-test('the catalogue: four groups in order, 14 presets under SplitZone, each surviving its own file, last after the Harmoniser', () => {
+test('the catalogue: four groups in order, 14 presets under SplitZone, each surviving its own file, after the Harmoniser', () => {
   assert.deepEqual(SPLIT_ZONE_PRESET_GROUPS.map((g) => g.id), ['attention', 'route', 'zones', 'demo']);
   assert.equal(SPLIT_ZONE_PRESETS.length, 14);
   for (const entry of SPLIT_ZONE_PRESETS) {
@@ -34,8 +34,8 @@ test('the catalogue: four groups in order, 14 presets under SplitZone, each surv
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'SplitZone');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Harmoniser', 'after the Harmoniser');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'SplitZone');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Harmoniser', 'after the Harmoniser');
 });
 
 test('all but Attention are one setting of the SplitZone section, none of it the zones or the routing', () => {

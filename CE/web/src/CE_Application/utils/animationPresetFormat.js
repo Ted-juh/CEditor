@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Constraint's rule, bars and demo (utils/constraintMotion.js).
+const CONSTRAINT_FIELD_WORDS = Object.freeze({
+  'Constraint.demo': ['off', 'drag', 'cycle'],
+});
+const CONSTRAINT_FIELD_SWITCHES = Object.freeze([
+  'Constraint.pushArrows', 'Constraint.sumStack', 'Constraint.chainPulse', 'Constraint.badgeFlash', 'Constraint.ghosts', 'Constraint.driverGlow',
+  'Constraint.deltas',
+]);
 // The Split Zone's route, zones and demo (utils/splitZoneMotion.js).
 const SPLIT_ZONE_FIELD_WORDS = Object.freeze({
   'SplitZone.demo': ['off', 'play', 'split'],
@@ -464,6 +472,9 @@ export function cleanPreset(raw) {
     // A Split Zone's route, zones and demo.
     else if (SPLIT_ZONE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (SPLIT_ZONE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Constraint's rule, bars and demo.
+    else if (CONSTRAINT_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (CONSTRAINT_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

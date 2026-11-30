@@ -1144,6 +1144,20 @@ point, and it waits for you, two seconds after you let go it moves again. All of
 the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced
 motion nothing moves, and the edges, the tint and the lines still show the split.
 
+### Constraint motion
+
+Under **Motion** a **Constraint** can show its rule at work: an arrow on each bar the rule pushed, the way
+it went (**Push**), a sum's members stacked to their total along the foot (**Stack**), light along the
+chain from the bar that moved to the others (**Chain pulse**), and the rule's badge flashing as it acts
+(**Badge flash**). It can show the bars: each bar's height before a move left as a line, fading
+(**Ghosts**), the bar a hand drives glowing (**Glow**), and each bar's change written over it, in
+hundredths (**Deltas**). **Demo** drags the bars by itself in Preview: the first bar swung up and down by a
+hand drawn as one, the others answering by the rule (**Drag**), or each bar taken in turn (**Cycle**). The
+Demo's bars are drawn only and nothing is sent; drag a bar and it waits for you, two seconds after you let
+go it moves them again. All of it plays in Preview and the exported plug-in, never on the canvas while
+you edit, and the Demo never in a plug-in; under reduced motion nothing moves, and the stack still shows
+the shares.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1937,6 +1951,9 @@ notes is refused on a memory shape of one note, which adds none.
 Landing), **Zones** (Edges, Tint, Counts) and **Demo** (Play, Split), all settings. What shows the zones at
 work is refused where no zone is on, Landing where no zone transposes, and Edges and Split where no two
 zones meet.
+**Constraint** has **Attention**, the whole cell; **Rule** (Push, Stack, Chain pulse, Badge flash),
+**Bars** (Ghosts, Glow, Deltas) and **Demo** (Drag, Cycle), all settings. What shows the rule moving the
+others is refused on a Free cell or one of a single member, and Stack on any rule but a sum.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2179,7 +2196,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   the twenty-eighth: **Phrase Attention**, **Play**, **Shape** and **Demo**. **Setlist** is the
   twenty-ninth: **Setlist Attention**, **Change**, **Ahead** and **Demo**. **Harmoniser** is the
   thirtieth: **Harmoniser Attention**, **Chord**, **Keys** and **Demo**. **Split Zone** is the
-  thirty-first: **Split Zone Attention**, **Route**, **Zones** and **Demo**.
+  thirty-first: **Split Zone Attention**, **Route**, **Zones** and **Demo**. **Constraint** is the
+  thirty-second: **Constraint Attention**, **Rule**, **Bars** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2266,6 +2284,9 @@ Most of them play by themselves. A few wait for you:
   script. A **Split Zone** routes only what a keyboard plays, so on the **Route** and **Zones** panels each
   is played across its zones by a Demo, each split at a note of its own, and nothing is sent; **Split Zone
   Demo**'s show both Demos, and pressing a key makes them wait for you. **Split Zone Attention**'s Look here
+  runs a small script. A **Constraint** moves only under a hand, so on the **Rule** and **Bars** panels each
+  cell's bars are taken in turn by a Demo, each under a rule of its own, and nothing is sent; **Constraint
+  Demo**'s show both Demos, and dragging a bar makes them wait for you. **Constraint Attention**'s Look here
   runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do

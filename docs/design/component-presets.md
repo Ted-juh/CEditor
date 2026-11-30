@@ -2832,3 +2832,47 @@ each split at a note of its own (57 to 61); nothing is sent.
   `browser-checks/splitZoneShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a key
   pressed by a real pointer; and `webkitgtk/splitZoneMotion.js` in WebKitGTK (10 checks and the frame
   rates, a key pressed by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Constraint (2026-11-30)
+
+The thirty-second component, after the Split Zone, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/ConstraintRenderer.svelte`, `utils/constraintLayout.js`). A row of linked
+  value bars and a rule badge (a sum to 100%, an order, a ratio, a mirror, or free), a dashed chain across
+  their tops; drag one and the solver moves the others so the rule holds. Each bar is a port.
+- **What moves already.** The bars, under a hand (or a script). In Preview nothing moves by itself.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole cell |
+| Rule | 2 | Push (arrows on the bars pushed), Stack (a sum's shares), Chain pulse, Badge flash |
+| Bars | 2 | Ghosts (the heights before a move), Glow (the driven bar), Deltas |
+| Demo | 2 | Drag (the first bar swung), Cycle (each bar taken in turn) |
+
+**Panels**, four, four tiles to a row: Attention (Tolex), Rule (Gemstone), Bars (Laboratory), Demo (Gimbal
+Ring). Every tile but Attention's has its bars taken in turn by a Cycle demo, each under a rule of its own
+(a sum for the Stack, which only a sum has); nothing is sent.
+
+### As built (2026-11-30)
+
+- **The Demo drags the bars drawn, through the cell's own solver.** Drag swings the first bar 0.35 either
+  side of where it is (3.6 s a lap); Cycle reaches for a bar (0.3 s), drags it to a height of its own over
+  1.5 s, lets go (0.5 s), and takes the next from where the last left them. Every frame is
+  `applyConstraint` under the cell's rule, so the rule holds as drawn; the values sent are the real ones.
+- **A hand on a bar takes the Demo over**; two seconds after it lets go the Demo moves them again. The
+  surface's value source for the cell, which returned early unless a hand had dragged, now tells it
+  whether its Demo may play.
+- **What a move did is read against the heights before it.** A move begins when the bars change after a
+  stillness of 0.3 s; the ghosts and the deltas are measured from there, and fade once the bars rest.
+- **Refused, with the reason:** what shows the rule moving the others on a Free cell or one of a single
+  member; Stack on any rule but a sum.
+- **Its shadows are cast.** In WebKitGTK the panels draw 59 to 61 frames a second.
+- **Checked by** `test/constraintMotion.test.js` and `test/constraintPresets.test.js`;
+  `browser-checks/constraintShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a bar
+  dragged by a real pointer; and `webkitgtk/constraintMotion.js` in WebKitGTK (10 checks and the frame
+  rates, a bar dragged by xdotool, run by hand through `meterButtonParts.py`). `componentCoverage.test.js`
+  knows the motion settings for look settings.
