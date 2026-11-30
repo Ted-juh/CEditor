@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Harmoniser's chord, keys and demo (utils/harmoniserMotion.js).
+const HARMONISER_FIELD_WORDS = Object.freeze({
+  'Harmoniser.demo': ['off', 'melody', 'scale'],
+});
+const HARMONISER_FIELD_SWITCHES = Object.freeze([
+  'Harmoniser.bloom', 'Harmoniser.arcs', 'Harmoniser.nameThrown', 'Harmoniser.intervals', 'Harmoniser.keyGlow', 'Harmoniser.releaseFade',
+  'Harmoniser.noteNames',
+]);
 // The Setlist's change, ahead and demo (utils/setlistMotion.js).
 const SETLIST_FIELD_WORDS = Object.freeze({
   'Setlist.demo': ['off', 'step', 'jump'],
@@ -442,6 +450,9 @@ export function cleanPreset(raw) {
     // A Setlist's change, ahead and demo.
     else if (SETLIST_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (SETLIST_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Harmoniser's chord, keys and demo.
+    else if (HARMONISER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (HARMONISER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

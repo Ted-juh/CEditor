@@ -27,6 +27,23 @@ import { TIMBRE_DEMOS, TIMBRE_DEMO_LABELS } from '../utils/timbreMotion.js';
 import { ROUTER_DEMOS, ROUTER_DEMO_LABELS } from '../utils/routerMotion.js';
 import { PHRASE_DEMOS, PHRASE_DEMO_LABELS } from '../utils/phraseMotion.js';
 import { SETLIST_DEMOS, SETLIST_DEMO_LABELS } from '../utils/setlistMotion.js';
+import { HARMONISER_DEMOS, HARMONISER_DEMO_LABELS } from '../utils/harmoniserMotion.js';
+
+// The Harmoniser's motion (utils/harmoniserMotion.js), drawn in Preview and the player, never sent.
+export const HARMONISER_MOTION_FIELDS = [
+  { key: 'bloom', kind: 'toggle', label: 'Bloom', span: 1, defaultOn: false, hint: 'The added notes blooming out from the one played, nearest first.' },
+  { key: 'arcs', kind: 'toggle', label: 'Arcs', span: 1, defaultOn: false, hint: 'Arcs from the played key to each key the harmony adds.' },
+  { key: 'nameThrown', kind: 'toggle', label: 'Name thrown', span: 1, defaultOn: false, hint: 'The chord\'s name thrown up as it changes.' },
+  { key: 'intervals', kind: 'toggle', label: 'Intervals', span: 1, defaultOn: false, hint: 'Each added key marked with its interval from the played note.' },
+  { key: 'keyGlow', kind: 'toggle', label: 'Glow', span: 1, defaultOn: false, hint: 'The sounding keys glowing.' },
+  { key: 'releaseFade', kind: 'toggle', label: 'Release', span: 1, defaultOn: false, hint: 'A chord let go fading out rather than snapping off.' },
+  { key: 'noteNames', kind: 'toggle', label: 'Note names', span: 1, defaultOn: false, hint: 'Each sounding key\'s note name at its foot.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: HARMONISER_DEMOS,
+    hint: 'In Preview only: notes played by themselves and harmonised, never sent, until a key goes down; back a while after. Never in an exported plug-in.',
+    options: HARMONISER_DEMOS.map((demo) => [demo, HARMONISER_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Setlist's motion (utils/setlistMotion.js), drawn in Preview and the player, never sent.
 export const SETLIST_MOTION_FIELDS = [
@@ -714,6 +731,7 @@ export const FIELD_SETS = {
   Router: ROUTER_MOTION_FIELDS,
   Phrase: PHRASE_MOTION_FIELDS,
   Setlist: SETLIST_MOTION_FIELDS,
+  Harmoniser: HARMONISER_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

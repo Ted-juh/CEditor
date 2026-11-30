@@ -210,7 +210,10 @@ try {
   const turnByHand = async (knob, lcd) => {
     const [cx, cy] = await page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, inPreview(ids[knob]));
     const at = (deg) => [cx + 14 * Math.sin(deg * Math.PI / 180), cy - 14 * Math.cos(deg * Math.PI / 180)];
-    const watching = sample([ids[lcd]], 2400, 16);
+    // Long enough to see it settle after the hand lets go however long the turn took: a fixed 2.4 s from
+    // before the turn ended with the effect still playing whenever a loaded machine slowed the turn
+    // (three runs in four alone, 2026-11-30, beside the harness).
+    const watching = sample([ids[lcd]], 3800, 16);
     await page.mouse.move(...at(-60));
     await page.mouse.down();
     const downAt = await page.evaluate(() => performance.now());

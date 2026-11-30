@@ -38,6 +38,7 @@ import { TIMBRE_PRESETS } from '../src/CE_Application/utils/timbrePresets.js';
 import { ROUTER_PRESETS } from '../src/CE_Application/utils/routerPresets.js';
 import { PHRASE_PRESETS } from '../src/CE_Application/utils/phrasePresets.js';
 import { SETLIST_PRESETS } from '../src/CE_Application/utils/setlistPresets.js';
+import { HARMONISER_PRESETS } from '../src/CE_Application/utils/harmoniserPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3090,4 +3091,28 @@ export const SETLIST_PANELS = [
   ['setlist-change', () => setlistPanel('change', 'Change', 'one scene giving way to the next. Each set is stepped by a Demo in Preview; nothing is recalled.', (l, e, i) => gigs(l, 'step', i))],
   ['setlist-ahead', () => setlistPanel('ahead', 'Ahead', 'where the set is, and what comes next. Each set is stepped by a Demo in Preview.', (l, e, i) => gigs(l, 'step', i))],
   ['setlist-demo', () => setlistPanel('demo', 'Demo', 'the setlist moved by itself in Preview, never a scene recalled, never in a plug-in. Click a row to take over.', (l, entry, i) => gigs(l, entry.slug, i))],
+];
+
+// --- The Harmoniser (docs/design/component-presets.md, The Harmoniser) -----------------------------------
+// Four panels, four tiles to a row. A harmoniser sounds only as a key is played, and Preview has no
+// keyboard: so every tile but Attention's plays a Melody demo (drawn, never sent, never in a plug-in), each
+// in a key of its own, and the Demo panel's their own Demos.
+const HARMONISER_LOOKS = {
+  attention: { set: 'ivory', bg: 'FFE9E4DA', ink: 'FF1F1C18', how: 'FF8A3A12', what: 'FF4A443C' },
+  chord: { set: 'neon', bg: 'FF10161F', ink: 'FFEAF7F8', how: 'FFB6FFFA', what: 'FFB9C6CE' },
+  keys: { set: 'console', bg: 'FF5E6166', ink: 'FFF4F4F4', how: 'FFFFE08A', what: 'FFE6E7EA' },
+  demo: { set: 'heritage', bg: 'FF2A2420', ink: 'FFF3ECE0', how: 'FFE9B872', what: 'FFC9BFB0' },
+};
+const harmoniserPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'harmoniser', title: 'Harmoniser', type: 'Harmoniser', presets: HARMONISER_PRESETS, looks: HARMONISER_LOOKS,
+  group, label, note, size: [260, 140], tileW: 286, columns: 4, above: 16, tile, script,
+});
+/** In a key of its own and, but on Attention's, played by a Demo. */
+const harmonises = (h, demo = 'melody', i = 0) => Object.assign(h._children.Harmoniser, { key: [0, 7, 2, 9, 5][i % 5], demo });
+
+export const HARMONISER_PANELS = [
+  ['harmoniser-attention', () => harmoniserPanel('attention', 'Attention', 'the whole keyboard. Look here plays from a script; Beat pulse waits for the transport: press Play.', (h, e, i) => harmonises(h, 'off', i), lookHereScript('harmoniser'))],
+  ['harmoniser-chord', () => harmoniserPanel('chord', 'Chord', 'the harmony built on the note played. Each plays a tune by a Demo in Preview, in a key of its own.', (h, e, i) => harmonises(h, 'melody', i))],
+  ['harmoniser-keys', () => harmoniserPanel('keys', 'Keys', 'the keys as they sound and let go. Each plays a tune by a Demo in Preview.', (h, e, i) => harmonises(h, 'melody', i))],
+  ['harmoniser-demo', () => harmoniserPanel('demo', 'Demo', 'notes played by themselves in Preview, never sent, never in a plug-in. Press a key to take over.', (h, entry, i) => harmonises(h, entry.slug, i))],
 ];

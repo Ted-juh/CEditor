@@ -2747,3 +2747,45 @@ but Attention's is stepped by a Demo, so nothing is recalled.
   `browser-checks/setlistShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a row
   clicked by a real pointer; and `webkitgtk/setlistMotion.js` in WebKitGTK (10 checks and the frame
   rates, a row clicked by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Harmoniser (2026-11-30)
+
+The thirtieth component, after the Setlist, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/HarmoniserRenderer.svelte`, `utils/harmoniserLayout.js`). A keyboard that
+  fits the sounding range, the played key in one colour and the notes the harmony added in another; the
+  chord's name, the key and scale (or the memory shape) and the voicing in a header.
+- **What moves already.** The keys, as notes are played from a keyboard or a key is clicked. In Preview,
+  with no keyboard, only a click.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole keyboard |
+| Chord | 2 | Bloom, Arcs, Name thrown, Intervals |
+| Keys | 2 | Glow, Release (a chord let go fading), Note names |
+| Demo | 2 | Melody (a hand playing a tune, harmonised), Scale (walked up and down) |
+
+**Panels**, four, four tiles to a row: Attention (Ivory), Chord (Neon), Keys (Console), Demo (Heritage).
+Every tile but Attention's plays a Melody by a Demo, each in a key of its own; nothing is sent.
+
+### As built (2026-11-30)
+
+- **The Demo plays notes drawn, never sent.** Melody plays fourteen scale degrees from the key's tonic
+  (each held 0.62 s, a breath of 0.14 s between) with a hand drawn on the key; Scale walks an octave up
+  and back a degree every 0.7 s. Each note's chord is the harmoniser's own (`chordForNote`), so what is
+  drawn is what it would play, in its key, scale, voicing and size.
+- **A key down takes the Demo over**: the harmoniser already knew which keys were held, a click's or a
+  keyboard's; two seconds after the last is let go the Demo plays again.
+- **Refused, with the reason:** Bloom, Arcs and Intervals on a memory shape of one note, which adds
+  nothing. Nothing is refused for want of a player: a keyboard plays any harmoniser in Preview.
+- **Note names and intervals sit inside the keys**, the names at the foot and the intervals above them:
+  below the keyboard they would fall outside the control.
+- **Its shadows are cast.** In WebKitGTK the panels draw 62 frames a second.
+- **Checked by** `test/harmoniserMotion.test.js` and `test/harmoniserPresets.test.js`;
+  `browser-checks/harmoniserShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a key
+  pressed by a real pointer; and `webkitgtk/harmoniserMotion.js` in WebKitGTK (10 checks and the frame
+  rates, a key pressed by xdotool, run by hand through `meterButtonParts.py`).

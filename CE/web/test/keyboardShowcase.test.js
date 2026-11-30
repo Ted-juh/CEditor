@@ -162,7 +162,7 @@ test('the catalogue: seven groups in order, 27 presets under Keyboard, each surv
     assert.equal(entry.preset.category, 'Keyboard');
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
   }
-  assert.deepEqual(COMPONENT_PRESETS.map((e) => e.component).slice(-24), ['LCD', 'Keyboard', 'Pixel Display', 'Envelope', 'XY pad', 'Step Sequencer', 'Pitch and mod wheels', 'Drum Pads', 'Crossfader', 'Chord Pad and Arp', 'Note Ribbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing machine', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist']);
+  assert.deepEqual(COMPONENT_PRESETS.map((e) => e.component).slice(-25), ['LCD', 'Keyboard', 'Pixel Display', 'Envelope', 'XY pad', 'Step Sequencer', 'Pitch and mod wheels', 'Drum Pads', 'Crossfader', 'Chord Pad and Arp', 'Note Ribbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing machine', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist', 'Harmoniser']);
   const listed = COMPONENT_PRESETS.find((e) => e.component === 'Keyboard');
   assert.equal(listed.groups.reduce((n, g) => n + g.entries.length, 0), KEYBOARD_PRESETS.length);
 });

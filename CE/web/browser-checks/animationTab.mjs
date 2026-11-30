@@ -893,6 +893,8 @@ assert.deepEqual(await ev(() => window.__anim.builtinRows()), [{
   component: 'Phrase', groups: ['Attention', 'Play', 'Shape', 'Demo'], count: 15, first: 'Pulse always',
 }, {
   component: 'Setlist', groups: ['Attention', 'Change', 'Ahead', 'Demo'], count: 14, first: 'Pulse always',
+}, {
+  component: 'Harmoniser', groups: ['Attention', 'Chord', 'Keys', 'Demo'], count: 14, first: 'Pulse always',
 }]);
 await ev(() => window.__anim.libraryButton('ce:knob:lift', 'Apply'));
 await settle();

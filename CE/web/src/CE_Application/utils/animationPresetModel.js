@@ -238,6 +238,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Router.')) sections.add('Router');
     if (path.startsWith('Phrase.')) sections.add('Phrase');
     if (path.startsWith('Setlist.')) sections.add('Setlist');
+    if (path.startsWith('Harmoniser.')) sections.add('Harmoniser');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -669,6 +670,23 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Harmoniser preset would play on nothing on this harmoniser as it is set up, or '' (the Components
+ * showcase's Harmoniser: utils/harmoniserMotion.js). What draws the added notes wants a harmony that adds
+ * some: a memory shape of one note adds none. Nothing is refused for want of a player: a keyboard plays
+ * any harmoniser in Preview.
+ */
+export function harmoniserRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Harmoniser') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Harmoniser ?? {}) };
+  const sets = (key) => fields[`Harmoniser.${key}`] === true;
+  const shape = Array.isArray(cfg.shape) ? new Set(cfg.shape.map(Number).filter(Number.isFinite)) : new Set([0, 4, 7]);
+  const addsNone = cfg.mode === 'memory' && [...shape].filter((s) => s !== 0).length === 0;
+  if (['bloom', 'arcs', 'intervals'].some(sets) && addsNone) return 'It draws the notes the harmony adds, and this shape adds none: give the Memory shape more notes.';
+  return '';
+}
+
+/**
  * Why a Setlist preset would play on nothing on this setlist as it is set up, or '' (the Components
  * showcase's Setlist: utils/setlistMotion.js). What plays as the scene changes wants two scenes and
  * something to change them: a hand (Editable), the pedal, or a Demo; the lamp and the progress want the
@@ -965,7 +983,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

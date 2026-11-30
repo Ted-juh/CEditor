@@ -1836,6 +1836,20 @@ export const SECTION_DEFAULTS = {
     playedColour: 'FFF2C94C',    // the key you pressed
     addedColour: 'FFBB6BD9',     // the notes the harmoniser added
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/harmoniserMotion.js; the Components showcase's Harmoniser). Drawn in Preview and the
+    // player only, never on the canvas and never sent. Chord: the added notes blooming, arcs, the name
+    // thrown, the intervals.
+    bloom: false,
+    arcs: false,
+    nameThrown: false,
+    intervals: false,
+    // Keys: the sounding keys glowing, a released chord fading, the note names.
+    keyGlow: false,
+    releaseFade: false,
+    noteNames: false,
+    // Notes played by themselves in Preview: off | melody | scale. Drawn only, never sent, never in an
+    // exported plug-in; a key down takes it over.
+    demo: 'off',
   },
 
   Recorder: {

@@ -1116,6 +1116,20 @@ moves again. All of it plays in Preview and the exported plug-in, never on the c
 the Demo never in a plug-in; under reduced motion nothing moves, and up next and the progress still show
 where the set is.
 
+### Harmoniser motion
+
+Under **Motion** a **Harmoniser** can show how its harmony is built: the added notes blooming out from
+the one you played, nearest first (**Bloom**), arcs from the played key to each added one (**Arcs**), the
+chord's name thrown up as it changes (**Name thrown**), and each added key marked with its interval from
+the played note (**Intervals**). It can show its keys: the sounding keys glowing (**Glow**), a chord let
+go fading out rather than snapping off (**Release**), and each sounding key's note name at its foot
+(**Note names**). **Demo** plays by itself in Preview: a tune played by a hand drawn as one, harmonised
+(**Melody**), or the scale walked up and down a degree at a time, each degree's chord shown (**Scale**).
+The Demo's notes are drawn only and nothing is sent; press a key, with the mouse or a keyboard, and it
+waits for you, two seconds after you let go it plays again. All of it plays in Preview and the exported
+plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+nothing moves, and the arcs, the intervals and the names still show the chord.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1902,6 +1916,9 @@ than two notes.
 next, Progress, Tempo pulse) and **Demo** (Step, Jump), all settings. What plays as the scene changes is
 refused on a list of one scene, or one nothing changes (not editable, no footswitch, no Demo); Lamp and
 Progress where the header is hidden; and Tempo pulse where no scene has a tempo.
+**Harmoniser** has **Attention**, the whole keyboard; **Chord** (Bloom, Arcs, Name thrown, Intervals),
+**Keys** (Glow, Release, Note names) and **Demo** (Melody, Scale), all settings. What draws the added
+notes is refused on a memory shape of one note, which adds none.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2142,7 +2159,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   is the twenty-sixth: **Timbre Attention**, **Puck**, **Anchors**, **Output** and **Demo**. **Router** is
   the twenty-seventh: **Router Attention**, **Input**, **Curve**, **Lanes** and **Demo**. **Phrase** is
   the twenty-eighth: **Phrase Attention**, **Play**, **Shape** and **Demo**. **Setlist** is the
-  twenty-ninth: **Setlist Attention**, **Change**, **Ahead** and **Demo**.
+  twenty-ninth: **Setlist Attention**, **Change**, **Ahead** and **Demo**. **Harmoniser** is the
+  thirtieth: **Harmoniser Attention**, **Chord**, **Keys** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2223,7 +2241,10 @@ Most of them play by themselves. A few wait for you:
   **Setlist** changes only under a hand or a pedal, so on the **Change** and **Ahead** panels each set of
   seven songs is stepped by a Demo, each from a song of its own, and nothing is recalled; **Setlist Demo**'s
   show both Demos, and clicking a row makes them wait for you. **Setlist Attention**'s Look here runs a
-  small script.
+  small script. A **Harmoniser** sounds only as a key is played, so on the **Chord** and **Keys** panels
+  each plays a tune by a Demo, each in a key of its own, and nothing is sent; **Harmoniser Demo**'s show
+  both Demos, and pressing a key makes them wait for you. **Harmoniser Attention**'s Look here runs a small
+  script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

@@ -24,7 +24,7 @@ const setlist = (fields = {}) => {
 };
 const withTempo = (bpm) => [{ id: 'a', name: 'A', bpm }, { id: 'b', name: 'B', bpm: null }];
 
-test('the catalogue: four groups in order, 14 presets under Setlist, each surviving its own file, last after the Phrase', () => {
+test('the catalogue: four groups in order, 14 presets under Setlist, each surviving its own file, after the Phrase', () => {
   assert.deepEqual(SETLIST_PRESET_GROUPS.map((g) => g.id), ['attention', 'change', 'ahead', 'demo']);
   assert.equal(SETLIST_PRESETS.length, 14);
   for (const entry of SETLIST_PRESETS) {
@@ -34,8 +34,8 @@ test('the catalogue: four groups in order, 14 presets under Setlist, each surviv
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Setlist');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Phrase', 'after the Phrase');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Setlist');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Phrase', 'after the Phrase');
 });
 
 test('all but Attention are one setting of the Setlist section, none of it the scenes, the pedal or what is sent', () => {

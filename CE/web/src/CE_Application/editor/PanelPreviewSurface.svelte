@@ -184,6 +184,7 @@
   import { routerMotionOf, routerMoves } from '../utils/routerMotion.js';
   import { phraseMotionOf, phraseMoves } from '../utils/phraseMotion.js';
   import { setlistMotionOf, setlistMoves } from '../utils/setlistMotion.js';
+  import { harmoniserMotionOf, harmoniserMoves } from '../utils/harmoniserMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -5407,6 +5408,10 @@
       __sounding: soundingPitches(held),
       __played: heldInputNotes(held),
     };
+    // A harmoniser with motion (utils/harmoniserMotion.js; the Components showcase's Harmoniser) is told
+    // whether its Demo may play here (`testSignals`: never in an exported plug-in). Drawn only: a key down
+    // takes it over, and what sounds is the harmoniser's own.
+    if (harmoniserMoves(harmoniserMotionOf(cfg))) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, Harmoniser: next } } };
   }
   // Click a key to audition the harmony — most of the editor's life is spent
