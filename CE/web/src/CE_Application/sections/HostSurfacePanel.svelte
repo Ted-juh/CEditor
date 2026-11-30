@@ -711,7 +711,10 @@
               {#if control.kind === 'encoder' || control.kind === 'dial'}
                 <i class="arc"></i><i class="skirt"></i><i class="cap"></i>
               {:else if control.kind === 'fader'}
-                <i class="scale"></i><i class="slot"></i><i class="cap"></i>
+                <i class="scale"></i><i class="slot"></i>
+                <i class="cap" style:top={slot?.assigned && slot?.resolved
+                  ? `${75 - 70 * Math.max(0, Math.min(1, Number(slot.value) || 0))}%`
+                  : '52%'}></i>
               {:else if control.kind === 'wheel'}
                 <i class="well"></i><i class="roller"></i>
               {:else if control.kind === 'keys'}
