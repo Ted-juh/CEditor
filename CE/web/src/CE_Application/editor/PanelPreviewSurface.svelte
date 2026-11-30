@@ -171,6 +171,7 @@
   import { drumMotionOf, drumMotionMoves } from '../utils/drumPadMotion.js';
   import { crossfaderMotionOf, crossfaderMoves } from '../utils/crossfaderMotion.js';
   import { chordMotionOf, chordMoves, arpMotionOf, arpMoves } from '../utils/chordArpMotion.js';
+  import { ribbonMotionOf, ribbonMoves } from '../utils/noteRibbonMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
   import {
@@ -4584,9 +4585,14 @@
     if (!r) return resolved;
     const touch = sessionFor(control)?.noteRibbonTouch;
     const echo = echoNotesFor(r);
-    if (!touch && !echo.length) return resolved;
+    // A strip with motion (utils/noteRibbonMotion.js; the Components showcase's Note Ribbon) is told
+    // whether its Demo may play here (`testSignals`: never in an exported plug-in). Drawn only: the
+    // Demo's finger is never sent.
+    const moves = ribbonMoves(ribbonMotionOf(r));
+    if (!touch && !echo.length && !moves) return resolved;
     const next = { ...r };
     if (touch) next.__touch = touch;
+    if (moves) next.__testSignals = testSignals;
     if (echo.length) { next.__echo = echo; next.__echoLevels = echoLevelsFor(r); }
     return { ...resolved, control: { ...base, _children: { ...base._children, NoteRibbon: next } } };
   }

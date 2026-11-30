@@ -894,6 +894,21 @@ notes by itself in Preview while it is not running, drawn and never sent; **Runn
 All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the Demos
 never in a plug-in; under reduced motion nothing plays by itself.
 
+### Note Ribbon motion
+
+Under **Motion** a **Ribbon Keyboard** can show more of the finger on it: the zone under the finger lit
+(**Zone glow**), a trail of where it slid (**Trail**), a ring where it lands (**Ripple**) and the touch
+growing while the finger is down (**Lift**). Each note's name can be thrown up off its zone (**Note
+thrown**), the scale's degrees written on its zones, the one played lit (**Degrees**), the step from the
+note before named as a musician writes it, "M3 ↑" (**Interval**), and the zones just played left glowing
+as they fade (**Afterglow**). **Pitch bubble** puts the note on the touch, with how many cents off it the
+finger is while gliding; **Snap pull** draws the touch pulling to the centre of its zone (not on a
+gliding strip). **Demo** puts a finger on the strip by itself in Preview (a **Melody** or an
+**Arpeggio** in its key, or a **Glide** up the strip, a vibrato and back): it draws the touch and sends
+no note, your finger takes it over, and two seconds after you let go it plays again. All of it plays in
+Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in;
+under reduced motion nothing plays by itself, and the degrees still show.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1617,6 +1632,10 @@ Needle, Voice lines) for the Chord Pad; **Walk** (Glide, Comet, Step pop, Gate l
 that hides its piano strip, Roman thrown on a pad that plays single notes, what a chord shows on a pad
 no hand may play and no Demo plays, and what a step shows on an Arp that neither runs nor walks by its
 Demo.
+**Note Ribbon** has **Attention**, the whole strip; **Touch** (Zone glow, Trail, Ripple, Lift), **Notes**
+(Note thrown, Scale degrees, Interval, Afterglow), **Glide** (Pitch bubble, Snap pull) and **Demo**
+(Melody, Glide, Arpeggio), all settings. Snap pull is refused on a strip that glides, and what the touch
+shows on a strip no hand may play and no Demo plays.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1843,7 +1862,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   **Drum Pads** is the thirteenth, each tile a General MIDI kit: **Drum Pads Attention**, **Strike**,
   **Light**, **Roll**, **Words** and **Demo**. **Crossfader** is the fourteenth: **Crossfader
   Attention**, **Handle**, **Blend**, **Words** and **Demo**. **Chord Pad and Arp** is the fifteenth:
-  **Chord Pad and Arp Attention**, **Chord**, **Walk**, **Words** and **Demo**.
+  **Chord Pad and Arp Attention**, **Chord**, **Walk**, **Words** and **Demo**. **Note Ribbon** is the
+  sixteenth: **Note Ribbon Attention**, **Touch**, **Notes**, **Glide** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1887,7 +1907,9 @@ Most of them play by themselves. A few wait for you:
   The **Chord Pad and Arp** panels play by themselves in Preview and send nothing: take a chord on a
   Chord Pad and its progression waits for you (your chord does play); the Arps are stopped and walk
   their chord by their Demo, so press **Run** in the inspector to hear one. **Chord Pad and Arp
-  Attention**'s Look here runs a small script.
+  Attention**'s Look here runs a small script. The **Note Ribbon** strips play by a finger of their own in
+  Preview and send nothing; put your finger on one and it waits for you (your notes do play), and **Note
+  Ribbon Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

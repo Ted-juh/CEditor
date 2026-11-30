@@ -13,6 +13,26 @@
 import { CROSSFADER_LAWS } from '../utils/crossfaderLayout.js';
 import { XFADE_DEMOS, XFADE_DEMO_LABELS, XFADE_READOUTS, XFADE_READOUT_LABELS } from '../utils/crossfaderMotion.js';
 import { CHORD_DEMOS, CHORD_DEMO_LABELS, ARP_DEMOS, ARP_DEMO_LABELS } from '../utils/chordArpMotion.js';
+import { RIBBON_DEMOS, RIBBON_DEMO_LABELS } from '../utils/noteRibbonMotion.js';
+
+// The Note Ribbon's motion (utils/noteRibbonMotion.js), drawn in Preview and the player, never sent.
+export const NOTERIBBON_MOTION_FIELDS = [
+  { key: 'zoneGlow', kind: 'toggle', label: 'Zone glow', span: 1, defaultOn: false, hint: 'The zone under the finger lights up.' },
+  { key: 'trail', kind: 'toggle', label: 'Trail', span: 1, defaultOn: false, hint: 'A trail of where the finger slid, fading.' },
+  { key: 'ripple', kind: 'toggle', label: 'Ripple', span: 1, defaultOn: false, hint: 'A ring spreads where the finger lands.' },
+  { key: 'lift', kind: 'toggle', label: 'Lift', span: 1, defaultOn: false, hint: 'The touch grows while the finger is down.' },
+  { key: 'noteThrown', kind: 'toggle', label: 'Note thrown', span: 1, defaultOn: false, hint: 'Each note\'s name thrown up off its zone.' },
+  { key: 'scaleDegrees', kind: 'toggle', label: 'Degrees', span: 1, defaultOn: false, hint: 'The scale\'s degrees on its zones, the one played lit.' },
+  { key: 'interval', kind: 'toggle', label: 'Interval', span: 1, defaultOn: false, hint: 'The step from the note before, as a musician writes it.' },
+  { key: 'afterglow', kind: 'toggle', label: 'Afterglow', span: 1, defaultOn: false, hint: 'The zones just played glow as they fade.' },
+  { key: 'pitchBubble', kind: 'toggle', label: 'Pitch bubble', span: 1, defaultOn: false, hint: 'The note on the touch, and how many cents off it while gliding.' },
+  { key: 'snapPull', kind: 'toggle', label: 'Snap pull', span: 1, defaultOn: false, hint: 'The touch drawn pulling to its zone\'s centre. Not on a gliding strip.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: RIBBON_DEMOS,
+    hint: 'In Preview only: a finger on the strip by itself, drawn and never sent, until a hand takes it; back a while after. Never in an exported plug-in.',
+    options: RIBBON_DEMOS.map((demo) => [demo, RIBBON_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Chord Pad's and the Arp's motion (utils/chordArpMotion.js), drawn in Preview and the player, never sent.
 export const CHORDPAD_MOTION_FIELDS = [
@@ -427,7 +447,7 @@ export const FIELD_SETS = {
   Kinetic: KINETIC_FIELDS,
   Crossfader: [...CROSSFADER_HANDLE_FIELDS, ...CROSSFADER_FIELDS, ...CROSSFADER_RETURN_FIELDS, ...CROSSFADER_MOTION_FIELDS],
   Ribbon: [...RIBBON_FIELDS, ...RIBBON_RETURN_FIELDS, ...RIBBON_DISPLAY_FIELDS, ...RIBBON_MOTION_FIELDS],
-  NoteRibbon: [...NOTERIBBON_KEYBOARD_FIELDS, ...NOTERIBBON_PERFORMANCE_FIELDS, ...NOTERIBBON_APPEARANCE_FIELDS],
+  NoteRibbon: [...NOTERIBBON_KEYBOARD_FIELDS, ...NOTERIBBON_PERFORMANCE_FIELDS, ...NOTERIBBON_APPEARANCE_FIELDS, ...NOTERIBBON_MOTION_FIELDS],
   ChordPad: [...CHORDPAD_FIELDS, ...CHORDPAD_PERFORMANCE_FIELDS, ...CHORDPAD_MOTION_FIELDS],
   Arp: ARP_MOTION_FIELDS,
   Matrix: MATRIX_FIELDS,

@@ -1457,6 +1457,26 @@ export const SECTION_DEFAULTS = {
     rootColour: 'FFF2C94C',
     touchColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/noteRibbonMotion.js; the Components showcase's Note Ribbon). Drawn in Preview and
+    // the player only, never on the canvas and never sent. The touch: the zone under it lit, a trail of
+    // where it slid, a ring where it landed, the bubble rising while held.
+    zoneGlow: false,
+    trail: false,
+    ripple: false,
+    lift: false,
+    // The notes: each one's name thrown up, the scale's degrees under its zones, the interval from the
+    // note before, the zones just played glowing as they fade.
+    noteThrown: false,
+    scaleDegrees: false,
+    interval: false,
+    afterglow: false,
+    // A bubble with the note (and its cents, gliding) on the touch; in snap mode the touch drawn pulling
+    // to its zone's centre.
+    pitchBubble: false,
+    snapPull: false,
+    // A finger on the strip by itself in Preview: off | melody | glide | arpeggio. Drawn only, never
+    // sent, never in an exported plug-in; a hand takes it over.
+    demo: 'off',
   },
 
   /** DrumPads — PLAYS the synth: a grid of fixed-note trigger pads (the MPC/Push

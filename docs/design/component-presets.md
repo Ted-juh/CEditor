@@ -2054,3 +2054,55 @@ them is stopped, so nothing plays for real; the Chord Pads play by their Demo an
   Chromium check's first failures were the check's own: it clicked the header's "F" (the header names the
   chord held, and the Demo was holding F), and it took a key flashing in both octaves of the strip for
   two keys at once.
+
+## The Note Ribbon (2026-11-30)
+
+The sixteenth component, the owner's choice after the Chord Pad and Arp, from the Note Ribbon, the
+Transport, the Matrix and the Looper, with the catalogue below as I proposed it and the rules carried
+over.
+
+### What it is
+
+- **What it draws** (`editor/NoteRibbonRenderer.svelte`, `utils/noteRibbonLayout.js`). A strip of pitch
+  (the inspector's Ribbon Keyboard): in scale-snap mode a zone per in-key note, in chromatic mode every
+  semitone with the out-of-key ones sunk like black keys, in glide mode the same landmarks played
+  continuously by pitch bend. Each zone its name, the root's ringed; a header with the key, the mode and
+  the note under the finger (and its cents, gliding); a rail and a bubble where the finger is.
+- **What moves already.** The rail and the bubble under the finger, a bead on the cross axis when that
+  sends a CC, and zones outlined from the MIDI input. The animation engine reaches the whole box.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole strip |
+| Touch | 2 | Zone glow, Trail, Ripple, Lift |
+| Notes | 2 | Note thrown, Scale degrees (the one played lit), Interval ("M3 ↑"), Afterglow |
+| Glide | 2 | Pitch bubble (the note, and its cents gliding, on the touch), Snap pull (to the zone's centre) |
+| Demo | 2 | Melody, Glide, Arpeggio |
+
+**Panels**, five: Attention (Chrome), Touch (Backlit), Notes (Carbon), Glide (Neon; the bubble's strip
+glides, the pull's snaps), Demo (Rackmount; the Glide demo's strip glides). All but Attention's play by a
+Demo finger of their own.
+
+### As built (2026-11-30)
+
+- **The motion** (`utils/noteRibbonMotion.js`, pure): the Demo's finger on the strip's own zones, its
+  melody and arpeggio by scale degree from its lowest in-key zone (so in any key, mode or range), lifted
+  between notes so each lands anew, and its glide continuous, by the strip's own pitch where it glides;
+  how a hand takes it over; the glow, the trail, the ring, the lift and the pull by time; the interval as
+  a musician writes it, the scale's degrees.
+- **Where it runs.** The renderer keeps its own clock while the Demo plays or something fades, only in
+  Preview and the player. The touch it draws is the hand's (`__touch`, from the preview surface) or the
+  Demo's in its place, so the header names the Demo's note too; its notes are never sent. The preview
+  surface tells it whether its Demo may play (`__testSignals`).
+- **The checks read this drawing.** `behaviourNotes.mjs` finds the zones as the strip's `rect[rx="3"]`, by
+  index, so the glow and the afterglow are drawn with rx 2; `behaviourColours.mjs` counts the
+  touch-coloured lines before a finger lands, so the pull's thread is drawn only under a touch.
+- **Refused, with the reason:** Snap pull on a strip that glides; what the touch shows on a strip no hand
+  may play and no Demo plays. The degrees are drawn whatever plays.
+- **Its shadows are cast, not filtered.** In WebKitGTK every panel draws 62 frames a second in Preview.
+- **Checked by** `test/noteRibbonMotion.test.js` and `test/noteRibbonPresets.test.js`;
+  `browser-checks/noteRibbonShowcase.mjs` in Chromium (in runAll), the MIDI out silent through the Demo
+  and a hand's C3 sent; and `webkitgtk/noteRibbonMotion.js` in WebKitGTK (8 checks and the frame rates, a
+  zone played by xdotool, run by hand through `meterButtonParts.py`).

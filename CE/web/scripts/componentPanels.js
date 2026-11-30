@@ -23,6 +23,7 @@ import { WHEEL_PRESETS } from '../src/CE_Application/utils/wheelPresets.js';
 import { DRUM_PAD_PRESETS } from '../src/CE_Application/utils/drumPadPresets.js';
 import { CROSSFADER_PRESETS } from '../src/CE_Application/utils/crossfaderPresets.js';
 import { CHORD_ARP_PRESETS } from '../src/CE_Application/utils/chordArpPresets.js';
+import { NOTE_RIBBON_PRESETS } from '../src/CE_Application/utils/noteRibbonPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2258,3 +2259,88 @@ after(1500, lookHere);
 ];
 
 export const CHORD_ARP_PANELS = CHORD_ARP_PANELS_LIST;
+
+// --- The Note Ribbon (docs/design/component-presets.md, The Note Ribbon) ------------------------------
+// Five panels, each a group of utils/noteRibbonPresets.js, a tile a strip of two octaves in C major
+// wearing one preset. All but Attention's play by a Demo finger of their own (drawn, never sent, never in
+// a plug-in), a hand taking it over: put a finger on a strip and it waits for you.
+//
+// Sets reused, each once among these panels.
+const RIBBON_LOOKS = {
+  attention: { set: 'chrome', bg: 'FF141A22', ink: 'FFEEF3F8', how: 'FF8FD0FF', what: 'FFC0C9D2' },
+  touch: { set: 'backlit', bg: 'FF15171B', ink: 'FFEEF2F5', how: 'FF7FE3FF', what: 'FFBEC5CB' },
+  notes: { set: 'carbon', bg: 'FF1A1C1F', ink: 'FFF2F0EC', how: 'FFFFB27A', what: 'FFC4C6C9' },
+  glide: { set: 'neon', bg: 'FF10161F', ink: 'FFEAF7F8', how: 'FFB6FFFA', what: 'FFB9C6CE' },
+  demo: { set: 'rackmount', bg: 'FF1B1D21', ink: 'FFF0F1F3', how: 'FF9CFF8F', what: 'FFC2C6CC' },
+};
+const RIBBON_TILE_W = 262;
+const RIBBON_SIZE = [236, 110];
+const ribbonEntries = (group) => NOTE_RIBBON_PRESETS.filter((entry) => entry.group === group);
+
+/**
+ * A panel of Note Ribbon tiles: a title, a note, and per tile a strip wearing one preset, set up by
+ * `tile(strip, entry, i)` before it is worn (a Demo, a mode), with the tile's captions.
+ */
+function ribbonPanel(group, label, note, tile = () => {}, { script = null } = {}) {
+  const look = RIBBON_LOOKS[group];
+  const entries = ribbonEntries(group);
+  const [w, h] = RIBBON_SIZE;
+  const columns = Math.min(4, entries.length);
+  const tileH = h + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = 4 * RIBBON_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`noteribbon-${group}`, `Note Ribbon ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Note Ribbon · ${label}`, 30, 22, 760, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  const offset = ((4 - columns) * RIBBON_TILE_W) / 2;
+  entries.forEach((entry, i) => {
+    const x = 30 + offset + (i % columns) * RIBBON_TILE_W;
+    const y = TOP + Math.floor(i / columns) * tileH;
+    const name = pascal(entry.slug);
+    const strip = f.add('NoteRibbon', name, x + (RIBBON_TILE_W - w) / 2, y, w, h);
+    strip._children.Core.description = `${entry.name}: ${entry.what}.`;
+    tile(strip, entry, i);
+    wear(strip, entry, carried, look.set);
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, RIBBON_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, RIBBON_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 12, y + h + 52, RIBBON_TILE_W - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** In Preview a strip plays by a Demo finger (never in a plug-in): `kind` melody, glide or arpeggio. */
+const fingers = (strip, kind) => { strip._children.NoteRibbon.demo = kind; };
+
+const RIBBON_PANELS_LIST = [
+  ['noteribbon-attention', () => ribbonPanel('attention', 'Attention', 'the whole strip. Look here plays from a script; Beat pulse waits for the transport: press Play.', () => {}, {
+    script: { name: 'Look here', source: `// Plays the Look here strip's own animation every four seconds, as a panel would to draw the eye
+// to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['noteribbon-touch', () => ribbonPanel('touch', 'Touch', 'the finger on the strip. Each plays by itself in Preview; put a finger on one and it waits for you.', (strip, entry) => {
+    fingers(strip, { 'zone-glow': 'melody', trail: 'glide', ripple: 'arpeggio', lift: 'melody' }[entry.slug]);
+  })],
+  ['noteribbon-notes', () => ribbonPanel('notes', 'Notes', 'the notes it plays and where they sit in the scale. Each plays by itself in Preview.', (strip, entry) => {
+    fingers(strip, { 'note-thrown': 'melody', 'scale-degrees': 'arpeggio', interval: 'melody', afterglow: 'arpeggio' }[entry.slug]);
+  })],
+  ['noteribbon-glide', () => ribbonPanel('glide', 'Glide', 'the pitch under the finger. Each slides by itself in Preview; the bubble\'s strip glides, the pull\'s snaps.', (strip, entry) => {
+    fingers(strip, 'glide');
+    // The bubble shows its cents on a strip that glides; the pull wants zones, so its strip snaps.
+    strip._children.NoteRibbon.mode = entry.slug === 'pitch-bubble' ? 'glide' : 'snap';
+  })],
+  ['noteribbon-demo', () => ribbonPanel('demo', 'Demo', 'a finger on the strip by itself in Preview, drawn and never sent, never in a plug-in. Play it to take over.', (strip, entry) => {
+    if (entry.slug === 'glide') strip._children.NoteRibbon.mode = 'glide';
+  })],
+];
+
+export const NOTE_RIBBON_PANELS = RIBBON_PANELS_LIST;

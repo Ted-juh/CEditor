@@ -24,7 +24,7 @@ const make = (type, fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 18 presets under Chord Pad and Arp, each for its control, last after the Crossfader', () => {
+test('the catalogue: five groups in order, 18 presets under Chord Pad and Arp, each for its control, after the Crossfader', () => {
   assert.deepEqual(CHORD_ARP_PRESET_GROUPS.map((g) => g.id), ['attention', 'chord', 'walk', 'words', 'demo']);
   assert.equal(CHORD_ARP_PRESETS.length, 18);
   for (const entry of CHORD_ARP_PRESETS) {
@@ -37,8 +37,8 @@ test('the catalogue: five groups in order, 18 presets under Chord Pad and Arp, e
   }
   assert.deepEqual(CHORD_ARP_PRESETS.filter((e) => e.group === 'walk').map((e) => e.type), ['Arp', 'Arp', 'Arp', 'Arp']);
   assert.deepEqual(CHORD_ARP_PRESETS.filter((e) => e.group === 'chord').map((e) => e.type), ['ChordPad', 'ChordPad', 'ChordPad', 'ChordPad']);
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Chord Pad and Arp');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Crossfader', 'after the Crossfader');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Chord Pad and Arp');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Crossfader', 'after the Crossfader');
 });
 
 test('all but Attention are one setting each, showing something more of what is played', () => {

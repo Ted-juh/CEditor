@@ -232,6 +232,18 @@ const EXEMPT = {
   'arp.gateLight': 'ditto',
   'arp.noteThrown': 'the words thrown up as a step is walked, set with its look',
   'arp.demo': 'a stand-in for a Run in Preview only, drawn and never sent; a script runs it with its run verb',
+  // The Note Ribbon's motion (utils/noteRibbonMotion.js): how the touch and its notes draw, never a note.
+  'noteribbon.zoneGlow': 'how the touch is drawn, set with its look',
+  'noteribbon.trail': 'ditto',
+  'noteribbon.ripple': 'ditto',
+  'noteribbon.lift': 'ditto',
+  'noteribbon.noteThrown': 'how the notes played are shown, set with its look',
+  'noteribbon.scaleDegrees': 'ditto',
+  'noteribbon.interval': 'ditto',
+  'noteribbon.afterglow': 'ditto',
+  'noteribbon.pitchBubble': 'ditto',
+  'noteribbon.snapPull': 'ditto',
+  'noteribbon.demo': 'a stand-in for a hand in Preview only, drawn and never sent; nothing a script plays',
 };
 
 /** Every field of a family's section that no verb writes. */

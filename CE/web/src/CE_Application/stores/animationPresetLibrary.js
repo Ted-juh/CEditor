@@ -47,6 +47,7 @@ import { WHEEL_PRESET_GROUPS, WHEEL_PRESETS } from '../utils/wheelPresets.js';
 import { DRUM_PAD_PRESET_GROUPS, DRUM_PAD_PRESETS } from '../utils/drumPadPresets.js';
 import { CROSSFADER_PRESET_GROUPS, CROSSFADER_PRESETS } from '../utils/crossfaderPresets.js';
 import { CHORD_ARP_PRESET_GROUPS, CHORD_ARP_PRESETS } from '../utils/chordArpPresets.js';
+import { NOTE_RIBBON_PRESET_GROUPS, NOTE_RIBBON_PRESETS } from '../utils/noteRibbonPresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -92,6 +93,7 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Drum Pads', groups: byGroups(DRUM_PAD_PRESET_GROUPS, DRUM_PAD_PRESETS) },
   { component: 'Crossfader', groups: byGroups(CROSSFADER_PRESET_GROUPS, CROSSFADER_PRESETS) },
   { component: 'Chord Pad and Arp', groups: byGroups(CHORD_ARP_PRESET_GROUPS, CHORD_ARP_PRESETS) },
+  { component: 'Note Ribbon', groups: byGroups(NOTE_RIBBON_PRESET_GROUPS, NOTE_RIBBON_PRESETS) },
 ]);
 
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));

@@ -189,6 +189,14 @@ const CHORD_ARP_FIELD_SWITCHES = Object.freeze([
   'ChordPad.bloom', 'ChordPad.strumLight', 'ChordPad.needle', 'ChordPad.voiceLines', 'ChordPad.chordThrown',
   'ChordPad.romanThrown', 'Arp.glide', 'Arp.comet', 'Arp.stepPop', 'Arp.gateLight', 'Arp.noteThrown',
 ]);
+// The Note Ribbon's touch, notes, glide and demo (utils/noteRibbonMotion.js).
+const NOTE_RIBBON_FIELD_WORDS = Object.freeze({
+  'NoteRibbon.demo': ['off', 'melody', 'glide', 'arpeggio'],
+});
+const NOTE_RIBBON_FIELD_SWITCHES = Object.freeze([
+  'NoteRibbon.zoneGlow', 'NoteRibbon.trail', 'NoteRibbon.ripple', 'NoteRibbon.lift', 'NoteRibbon.noteThrown',
+  'NoteRibbon.scaleDegrees', 'NoteRibbon.interval', 'NoteRibbon.afterglow', 'NoteRibbon.pitchBubble', 'NoteRibbon.snapPull',
+]);
 const JOYSTICK_FIELD_SWITCHES = Object.freeze([
   'Joystick.showTrail', 'Joystick.growHand', 'Joystick.touchRipple', 'Joystick.heldGlow', 'Joystick.stretch',
   'Joystick.settle', 'Joystick.litGrid', 'Joystick.gridRipple', 'Joystick.quadrantTint', 'Joystick.drawOn',
@@ -289,6 +297,9 @@ export function cleanPreset(raw) {
     // A Chord Pad's chord and words, an Arp's walk and words, and their demos.
     else if (CHORD_ARP_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (CHORD_ARP_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Note Ribbon's touch, notes, glide and demo.
+    else if (NOTE_RIBBON_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (NOTE_RIBBON_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

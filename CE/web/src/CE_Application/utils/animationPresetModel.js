@@ -224,6 +224,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Crossfader.')) sections.add('Crossfader');
     if (path.startsWith('ChordPad.')) sections.add('ChordPad');
     if (path.startsWith('Arp.')) sections.add('Arp');
+    if (path.startsWith('NoteRibbon.')) sections.add('NoteRibbon');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -595,6 +596,26 @@ export function chordArpRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Note Ribbon preset would play on nothing on this strip as it is set up, or '' (the Components
+ * showcase's Note Ribbon: utils/noteRibbonMotion.js). The pull wants zones to pull to, which a gliding
+ * strip has none of; what the touch shows wants a hand that may play the strip or a Demo that does. The
+ * scale's degrees are drawn whether anything plays or not.
+ */
+export function noteRibbonRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'NoteRibbon') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.NoteRibbon ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('NoteRibbon.')) cfg[path.slice('NoteRibbon.'.length)] = value;
+  const sets = (key) => fields[`NoteRibbon.${key}`] === true;
+  if (sets('snapPull') && String(cfg.mode ?? 'snap') === 'glide') return 'It pulls the touch to a zone\'s centre, and this strip glides between them: choose Scale snap or Chromatic.';
+  const byTouch = ['zoneGlow', 'trail', 'ripple', 'lift', 'noteThrown', 'interval', 'afterglow', 'pitchBubble', 'snapPull'].some(sets);
+  if (byTouch && cfg.editable === false && !['melody', 'glide', 'arpeggio'].includes(cfg.demo)) {
+    return 'Nothing plays this strip: no hand may play it and no Demo does. Make it Editable, or give it a Demo.';
+  }
+  return '';
+}
+
+/**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
  * preset that turns the readout on is not refused for its being off.
@@ -656,7 +677,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};
