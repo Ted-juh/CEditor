@@ -3677,11 +3677,12 @@
     // moves, drum pads as they are struck, a crossfader as its handle moves, a chord pad, an
     // arpeggiator and a note ribbon as they play, a transport as its clock runs, a matrix as its
     // routes pulse, a looper as its loop goes round, a macro as its knob turns, and a Turing machine as
-    // its head steps, a recorder as its playhead plays, and an orbit as it turns, the same way. Their own drawing is no one shape (cells and names; a
+    // its head steps, a recorder as its playhead plays, an orbit as it turns, and a kinetic as its ball
+    // flies, the same way. Their own drawing is no one shape (cells and names; a
     // wheel, and its rail, lamp and LEDs beside it; pads; a groove, a handle and its words), so only an
     // opaque background gives them a silhouette: the wheel panels drew 6 frames a second in WebKitGTK
     // with their sets' shadows filtered live, 52 without.
-    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing', 'Recorder', 'Orbit'].includes(ownRenderer) && !hasAnatomy && !hasIcon
+    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing', 'Recorder', 'Orbit', 'Kinetic'].includes(ownRenderer) && !hasAnatomy && !hasIcon
       ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
       : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
@@ -3867,7 +3868,7 @@
     {:else if ownRenderer === 'Turing'}
       <TuringRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Kinetic'}
-      <KineticRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <KineticRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Constellation'}
       <ConstellationRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
     {:else if ownRenderer === 'Constraint'}

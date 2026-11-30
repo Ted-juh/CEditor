@@ -21,6 +21,26 @@ import { MACRO_DEMOS, MACRO_DEMO_LABELS } from '../utils/macroMotion.js';
 import { TURING_DEMOS, TURING_DEMO_LABELS } from '../utils/turingMotion.js';
 import { RECORDER_DEMOS, RECORDER_DEMO_LABELS } from '../utils/recorderMotion.js';
 import { ORBIT_DEMOS, ORBIT_DEMO_LABELS } from '../utils/orbitMotion.js';
+import { KINETIC_DEMOS, KINETIC_DEMO_LABELS } from '../utils/kineticMotion.js';
+
+// The Kinetic's motion (utils/kineticMotion.js), drawn in Preview and the player, never sent.
+export const KINETIC_MOTION_FIELDS = [
+  { key: 'squash', kind: 'toggle', label: 'Squash', span: 1, defaultOn: false, hint: 'The ball stretched along its flight and squashed against the wall it hits.' },
+  { key: 'speedGlow', kind: 'toggle', label: 'Heat', span: 1, defaultOn: false, hint: 'The ball glows hotter, its core whiter, the faster it goes.' },
+  { key: 'ghosts', kind: 'toggle', label: 'Ghosts', span: 1, defaultOn: false, hint: 'Ghosts of the ball left behind it at intervals.' },
+  { key: 'velocityArrow', kind: 'toggle', label: 'Arrow', span: 1, defaultOn: false, hint: 'An arrow the way the ball flies, as long as it is fast.' },
+  { key: 'wallFlash', kind: 'toggle', label: 'Wall flash', span: 1, defaultOn: false, hint: 'The wall the ball hits flashes where it hit.' },
+  { key: 'impactRing', kind: 'toggle', label: 'Impact ring', span: 1, defaultOn: false, hint: 'A ring spreads from where the ball hit.' },
+  { key: 'bounceCount', kind: 'toggle', label: 'Bounces', span: 1, defaultOn: false, hint: 'The bounces counted in the corner.' },
+  { key: 'crosshair', kind: 'toggle', label: 'Crosshair', span: 1, defaultOn: false, hint: 'Lines from the ball to the left edge and the foot: where its y and x are read.' },
+  { key: 'speedMeter', kind: 'toggle', label: 'Speed meter', span: 1, defaultOn: false, hint: 'A meter at the right of how fast the ball goes: its speed port.' },
+  { key: 'gateLamp', kind: 'toggle', label: 'Gate lamp', span: 1, defaultOn: false, hint: 'A lamp lit as the bounce gate fires.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: KINETIC_DEMOS,
+    hint: 'In Preview only: a ball of its own, flung by a drawn hand or falling as the box tips, never sent, until a hand flings the real one; back a while after. Never in an exported plug-in.',
+    options: KINETIC_DEMOS.map((demo) => [demo, KINETIC_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Orbit's motion (utils/orbitMotion.js), drawn in Preview and the player, never sent.
 export const ORBIT_MOTION_FIELDS = [
@@ -585,7 +605,7 @@ export const MATRIX_FIELDS = [
 
 /** Every field set, by the model section it edits. */
 export const FIELD_SETS = {
-  Kinetic: KINETIC_FIELDS,
+  Kinetic: [...KINETIC_FIELDS, ...KINETIC_MOTION_FIELDS],
   Crossfader: [...CROSSFADER_HANDLE_FIELDS, ...CROSSFADER_FIELDS, ...CROSSFADER_RETURN_FIELDS, ...CROSSFADER_MOTION_FIELDS],
   Ribbon: [...RIBBON_FIELDS, ...RIBBON_RETURN_FIELDS, ...RIBBON_DISPLAY_FIELDS, ...RIBBON_MOTION_FIELDS],
   NoteRibbon: [...NOTERIBBON_KEYBOARD_FIELDS, ...NOTERIBBON_PERFORMANCE_FIELDS, ...NOTERIBBON_APPEARANCE_FIELDS, ...NOTERIBBON_MOTION_FIELDS],

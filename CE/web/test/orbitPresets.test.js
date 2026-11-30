@@ -23,7 +23,7 @@ const orbit = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 17 presets under Orbit, each surviving its own file, last after the Recorder', () => {
+test('the catalogue: five groups in order, 17 presets under Orbit, each surviving its own file, after the Recorder', () => {
   assert.deepEqual(ORBIT_PRESET_GROUPS.map((g) => g.id), ['attention', 'paths', 'output', 'links', 'demo']);
   assert.equal(ORBIT_PRESETS.length, 17);
   for (const entry of ORBIT_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: five groups in order, 17 presets under Orbit, each survivin
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Orbit');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Recorder', 'after the Recorder');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Orbit');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Recorder', 'after the Recorder');
 });
 
 test('all but Attention are one setting of the Orbit section, none of it a satellite or the clock', () => {

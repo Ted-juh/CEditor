@@ -178,6 +178,7 @@
   import { turingMotionOf, turingMoves } from '../utils/turingMotion.js';
   import { recorderMotionOf, recorderMoves } from '../utils/recorderMotion.js';
   import { orbitMotionOf, orbitMoves } from '../utils/orbitMotion.js';
+  import { kineticMotionOf, kineticMoves } from '../utils/kineticMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -3600,6 +3601,9 @@
     if (k.running !== false || (kineticDrag && kineticDrag.id === id)) { ensureKineticTicker(); void orbitClock; }
     const next = { ...k, __state: kineticStateMap[id] ?? kineticInitial(control), __trail: kineticTrailMap[id] ?? [] };
     if (kineticDrag && kineticDrag.id === id) next.__drag = true;
+    // A kinetic with motion (utils/kineticMotion.js; the Components showcase's Kinetic) is told whether its
+    // Demo may move a ball of its own here (`testSignals`: never in an exported plug-in). Drawn only.
+    if (kineticMoves(kineticMotionOf(k))) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, Kinetic: next } } };
   }
   function kineticGeomFor(control) {

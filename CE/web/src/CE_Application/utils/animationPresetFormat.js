@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Kinetic's ball, walls, output and demo (utils/kineticMotion.js).
+const KINETIC_FIELD_WORDS = Object.freeze({
+  'Kinetic.demo': ['off', 'fling', 'tilt'],
+});
+const KINETIC_FIELD_SWITCHES = Object.freeze([
+  'Kinetic.squash', 'Kinetic.speedGlow', 'Kinetic.ghosts', 'Kinetic.velocityArrow', 'Kinetic.wallFlash', 'Kinetic.impactRing',
+  'Kinetic.bounceCount', 'Kinetic.crosshair', 'Kinetic.speedMeter', 'Kinetic.gateLamp',
+]);
 // The Orbit's paths, output, links and demo (utils/orbitMotion.js).
 const ORBIT_FIELD_WORDS = Object.freeze({
   'Orbit.demo': ['off', 'drag', 'speed'],
@@ -377,6 +385,9 @@ export function cleanPreset(raw) {
     // An Orbit's paths, output, links and demo.
     else if (ORBIT_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (ORBIT_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Kinetic's ball, walls, output and demo.
+    else if (KINETIC_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (KINETIC_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

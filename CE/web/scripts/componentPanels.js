@@ -32,6 +32,7 @@ import { MACRO_PRESETS } from '../src/CE_Application/utils/macroPresets.js';
 import { TURING_PRESETS } from '../src/CE_Application/utils/turingPresets.js';
 import { RECORDER_PRESETS } from '../src/CE_Application/utils/recorderPresets.js';
 import { ORBIT_PRESETS } from '../src/CE_Application/utils/orbitPresets.js';
+import { KINETIC_PRESETS } from '../src/CE_Application/utils/kineticPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2910,4 +2911,34 @@ export const ORBIT_PANELS = [
   ['orbit-output', () => orbitPanel('output', 'Output', 'what each satellite sends, and where it comes from. Each runs its clock in Preview.', (o) => circles(o))],
   ['orbit-links', () => orbitPanel('links', 'Links', 'how the satellites stand to one another. Each runs its clock in Preview.', (o) => circles(o))],
   ['orbit-demo', () => orbitPanel('demo', 'Demo', 'the orbit moved by itself in Preview, never sent, never in a plug-in. Drag a satellite to take over.', (o, entry) => circles(o, entry.slug))],
+];
+
+// --- The Kinetic (docs/design/component-presets.md, The Kinetic) -----------------------------------------
+// Five panels, four tiles to a row: every box runs its ball in Preview, its ports bound to nothing, so
+// nothing is sent; Demo's move balls of their own (drawn, never sent, never in a plug-in), which a hand
+// flinging the real ball takes over.
+const KINETIC_LOOKS = {
+  attention: { set: 'compact-rack', bg: 'FFBEC1BA', ink: 'FF1A1C1E', how: 'FF7A300A', what: 'FF3A3D40' },
+  ball: { set: 'neon', bg: 'FF10161F', ink: 'FFEAF7F8', how: 'FFB6FFFA', what: 'FFB9C6CE' },
+  walls: { set: 'castellated', bg: 'FF24292B', ink: 'FFF7F4EC', how: 'FFD7A868', what: 'FFC6CBCC' },
+  output: { set: 'broadcast', bg: 'FF1B1D20', ink: 'FFEDEFF2', how: 'FF7FD1C7', what: 'FFA0A8B0' },
+  demo: { set: 'fan', bg: 'FFF1E6D8', ink: 'FF2A2420', how: 'FF9A3A1A', what: 'FF4A433C' },
+};
+const kineticPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'kinetic', title: 'Kinetic', type: 'Kinetic', presets: KINETIC_PRESETS, looks: KINETIC_LOOKS,
+  group, label, note, size: [236, 150], tileW: 262, columns: 4, above: 16, tile, script,
+});
+/** Its ball running in Preview, bouncing all but forever, with a Demo of its own. */
+const bounces = (kinetic, demo = 'off', i = 0) => Object.assign(kinetic._children.Kinetic, {
+  running: true, gravity: 0, restitution: 0.96, friction: 0.02, demo,
+  // Each tile launched its own way, so no two boxes play the same path side by side.
+  initial: { x: 0.25 + 0.15 * (i % 4), y: 0.3 + 0.12 * (i % 3), vx: 0.75 * Math.cos(0.9 + i * 1.3), vy: 0.75 * Math.sin(0.9 + i * 1.3) },
+});
+
+export const KINETIC_PANELS = [
+  ['kinetic-attention', () => kineticPanel('attention', 'Attention', 'the whole box. Look here plays from a script; Beat pulse waits for the transport: press Play.', (k, e, i) => bounces(k, 'off', i), lookHereScript('box'))],
+  ['kinetic-ball', () => kineticPanel('ball', 'Ball', 'the ball in flight. Each box runs its ball in Preview.', (k, e, i) => bounces(k, 'off', i))],
+  ['kinetic-walls', () => kineticPanel('walls', 'Walls', 'the ball meeting a wall. Each box runs its ball in Preview.', (k, e, i) => bounces(k, 'off', i))],
+  ['kinetic-output', () => kineticPanel('output', 'Output', 'what the ball sends, and where it is read. Each box runs its ball in Preview.', (k, e, i) => bounces(k, 'off', i))],
+  ['kinetic-demo', () => kineticPanel('demo', 'Demo', 'a ball of its own moved by itself in Preview, never sent, never in a plug-in. Fling the ball to take over.', (k, entry, i) => bounces(k, entry.slug, i))],
 ];

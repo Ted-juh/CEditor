@@ -9,7 +9,7 @@ import { SONGS } from './songBookPanels.js';
 import { MECHANISMS } from './mechanismsPanels.js';
 import { GALLERY } from './galleryPanels.js';
 import { SYNTHS } from './synthPanels.js';
-import { KNOB_PANELS, SLIDER_PANELS, BUTTON_PANELS, CHOICE_PANELS, METER_PANELS, LCD_PANELS, KEYBOARD_PANELS, PIXEL_PANELS, ENVELOPE_PANELS, JOYSTICK_PANELS, STEP_SEQUENCER_PANELS, WHEEL_PANELS, DRUM_PAD_PANELS, CROSSFADER_PANELS, CHORD_ARP_PANELS, NOTE_RIBBON_PANELS, TRANSPORT_PANELS, MATRIX_PANELS, LOOPER_PANELS, MACRO_PANELS, TURING_PANELS, RECORDER_PANELS, ORBIT_PANELS } from './componentPanels.js';
+import { KNOB_PANELS, SLIDER_PANELS, BUTTON_PANELS, CHOICE_PANELS, METER_PANELS, LCD_PANELS, KEYBOARD_PANELS, PIXEL_PANELS, ENVELOPE_PANELS, JOYSTICK_PANELS, STEP_SEQUENCER_PANELS, WHEEL_PANELS, DRUM_PAD_PANELS, CROSSFADER_PANELS, CHORD_ARP_PANELS, NOTE_RIBBON_PANELS, TRANSPORT_PANELS, MATRIX_PANELS, LOOPER_PANELS, MACRO_PANELS, TURING_PANELS, RECORDER_PANELS, ORBIT_PANELS, KINETIC_PANELS } from './componentPanels.js';
 import { serializePanel } from '../src/CE_Application/stores/panelModel.js';
 
 const PANELS = join(import.meta.dirname, '../../panels');
@@ -44,6 +44,7 @@ export const COLLECTIONS = Object.freeze({
   turing: { folder: 'Components/Turing machine', list: TURING_PANELS },
   recorder: { folder: 'Components/Recorder', list: RECORDER_PANELS },
   orbit: { folder: 'Components/Orbit', list: ORBIT_PANELS },
+  kinetic: { folder: 'Components/Kinetic', list: KINETIC_PANELS },
 });
 
 /** The folder a collection is written to. */

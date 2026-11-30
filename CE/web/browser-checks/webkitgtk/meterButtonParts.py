@@ -30,7 +30,7 @@
 # crossfaderMotion.js the Crossfader's, chordArpMotion.js the Chord Pad's and the Arp's, noteRibbonMotion.js
 # the Note Ribbon's, transportMotion.js the Transport's, matrixMotion.js the Matrix's, looperMotion.js the
 # Looper's, macroMotion.js the Macro's, turingMotion.js the Turing machine's,
-# recorderMotion.js the Recorder's, orbitMotion.js the Orbit's. It needs a wider screen, as the editor's side panels
+# recorderMotion.js the Recorder's, orbitMotion.js the Orbit's, kineticMotion.js the Kinetic's. It needs a wider screen, as the editor's side panels
 # would cover the panel's right side:
 #
 #   Xvfb :97 -screen 0 2400x1300x24 &
@@ -42,7 +42,7 @@ from gi.repository import GLib, Gtk, WebKit2
 
 URL, OUT = sys.argv[1], sys.argv[2]
 SCENARIO_FILE = sys.argv[3] if len(sys.argv) > 3 else 'meterButtonParts.js'
-WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE in ('lcdScreen.js', 'keyboardKeys.js', 'pixelScreen.js', 'envelopeMotion.js', 'joystickMotion.js', 'stepSequencerMotion.js', 'wheelMotion.js', 'drumPadMotion.js', 'crossfaderMotion.js', 'chordArpMotion.js', 'noteRibbonMotion.js', 'transportMotion.js', 'matrixMotion.js', 'looperMotion.js', 'macroMotion.js', 'turingMotion.js', 'recorderMotion.js', 'orbitMotion.js') else (1700, 1100)
+WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE in ('lcdScreen.js', 'keyboardKeys.js', 'pixelScreen.js', 'envelopeMotion.js', 'joystickMotion.js', 'stepSequencerMotion.js', 'wheelMotion.js', 'drumPadMotion.js', 'crossfaderMotion.js', 'chordArpMotion.js', 'noteRibbonMotion.js', 'transportMotion.js', 'matrixMotion.js', 'looperMotion.js', 'macroMotion.js', 'turingMotion.js', 'recorderMotion.js', 'orbitMotion.js', 'kineticMotion.js') else (1700, 1100)
 os.makedirs(OUT, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 PANELS_DIR = os.path.join(HERE, '../../../panels/Components')
@@ -125,6 +125,10 @@ PANELS = {key: open(os.path.join(PANELS_DIR, path), encoding='utf-8').read() for
     'ob-paths': 'Orbit/Orbit Paths.cepanel',
     'ob-output': 'Orbit/Orbit Output.cepanel',
     'ob-demo': 'Orbit/Orbit Demo.cepanel',
+    'kn-ball': 'Kinetic/Kinetic Ball.cepanel',
+    'kn-walls': 'Kinetic/Kinetic Walls.cepanel',
+    'kn-output': 'Kinetic/Kinetic Output.cepanel',
+    'kn-demo': 'Kinetic/Kinetic Demo.cepanel',
 }.items()}
 SCENARIO = open(os.path.join(HERE, SCENARIO_FILE), encoding='utf-8').read()
 DISPLAY = os.environ.get('DISPLAY', ':97')

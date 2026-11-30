@@ -2472,3 +2472,45 @@ Links (Floating Halo), Demo (Leatherbound). Every orbit runs, bound to nothing, 
   `browser-checks/orbitShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, an orbit
   taken by a real pointer; and `webkitgtk/orbitMotion.js` in WebKitGTK (9 checks and the frame rates, an
   orbit taken by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Kinetic (2026-11-30)
+
+The twenty-fourth component, after the Orbit, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/KineticRenderer.svelte`, `utils/kineticLayout.js`). A ball in a box, its
+  physics stepped by the surface in Preview and the player (gravity, bounce, drag, a kick when it
+  stalls), with a comet trail and a glow; it sends its x, its y, its speed and a gate on each bounce.
+- **What moves already.** The ball, on its own clock; the ball under a hand that flings it.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole box |
+| Ball | 2 | Squash, Heat, Ghosts, Arrow |
+| Walls | 2 | Wall flash, Impact ring, Bounce count |
+| Output | 2 | Crosshair (where x and y are read), Speed meter, Gate lamp |
+| Demo | 2 | Fling (a hand throwing a ball of its own), Tilt (the box tipping side to side) |
+
+**Panels**, five, four tiles to a row: Attention (Compact Rack), Ball (Neon), Walls (Castellated), Output
+(Broadcast), Demo (Fan). Every box runs its ball, each launched its own way so no two play the same path
+side by side, bound to nothing, so nothing is sent.
+
+### As built (2026-11-30)
+
+- **The Demo's ball is its own.** The renderer steps it a frame at a time with the box's own physics:
+  Fling's hand reaches for it (0.3 s), carries it along a short arc (0.42 s), throws it the way the arc
+  went and lets it fly (2.6 s); Tilt pulls it sideways as well as down as the box tips up to 63° either
+  way every 6 s. The real ball goes on underneath, bound to nothing; the Demo's is never sent.
+- **A hand on the box takes the Demo over**, as a press anywhere flings the real ball.
+- **The squash is drawn about the ball's own centre**, the halo and the specular with it, and the
+  WebKit scenario holds that it never leaves it; a wall it just hit flattens it for a moment.
+- **Refused, with the reason:** what plays as the ball flies on a stopped box, unless its Demo flies its
+  own; Wall flash where the walls are hidden.
+- **Its shadows are cast, not filtered.** In WebKitGTK the panels draw 57 to 61 frames a second.
+- **Checked by** `test/kineticMotion.test.js` and `test/kineticPresets.test.js`;
+  `browser-checks/kineticShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a box
+  taken by a real pointer; and `webkitgtk/kineticMotion.js` in WebKitGTK (8 checks and the frame rates, a
+  box taken by xdotool, run by hand through `meterButtonParts.py`).

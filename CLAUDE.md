@@ -145,7 +145,7 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 76 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 77 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
@@ -376,7 +376,7 @@ is not enough (15); drawing its result once into a bitmap is (62). `utils/materi
 that for a finish and a material's light, `components/ShadowCast.svelte` for the shadows of a
 control that redraws itself (the XY pad, the Step Sequencer, the wheels, the drum pads, the
 crossfader, the chord pad, the arp, the note ribbon, the transport, the matrix, the looper, the macro,
-the Turing machine, the recorder and the orbit: `editor/CanvasControl.svelte`, `castShape`). `meterButtonParts.py` with `joystickMotion.js` notes the frame rates.
+the Turing machine, the recorder, the orbit and the kinetic: `editor/CanvasControl.svelte`, `castShape`). `meterButtonParts.py` with `joystickMotion.js` notes the frame rates.
 
 To see WebKit draw a fixture page: serve `dist-scenery/`, load it in a WebKit2 4.1 `WebView` from
 `/usr/bin/python3.12` with `gi` under `Xvfb` (the three environment variables in "Running it",
@@ -419,7 +419,9 @@ their frame rates; given `recorderMotion.js`, the Recorder's (notes outlined as 
 playhead's glow, names thrown, a row lit, the rim, the ink tip, veils, the count-in, stalks, the
 contour, a recorder armed by a real hand), and their frame rates; given `orbitMotion.js`, the Orbit's
 (arcs on the rings, laps, edge ticks, meters, shadows, the scope, sparks, an orbit taken by a real
-hand), and their frame rates. Two things it learned: an `import()` in a WebKit user script
+hand), and their frame rates; given `kineticMotion.js`, the Kinetic's (a ball squashed about its own
+centre, ghosts, a wall flashing, rings, the crosshair, the meter, a box taken by a real hand), and their
+frame rates. Two things it learned: an `import()` in a WebKit user script
 resolves against the user script, not the page, so the loader goes in through a `<script>` element;
 and a title is cut at about a thousand characters, so a report is read back with
 `evaluate_javascript`, not sent in the title. A third: restart the dev server after editing a

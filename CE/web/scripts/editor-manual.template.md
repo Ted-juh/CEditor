@@ -1025,6 +1025,21 @@ plays in Preview and the exported plug-in, never on the canvas while you edit, a
 plug-in; under reduced motion nothing moves but the orbit itself, and the meters, the shadows and the
 links still show what it sends.
 
+### Kinetic motion
+
+Under **Motion** a **Kinetic** can show its ball in flight: stretched along its flight and squashed
+against the wall it hits (**Squash**), glowing hotter the faster it goes (**Heat**), with ghosts of it
+left behind (**Ghosts**) and an arrow the way it flies (**Arrow**). It can show the walls it meets: the
+wall flashing where it was hit (**Wall flash**), a ring spreading from the impact (**Impact ring**) and
+the bounces counted in the corner (**Bounces**). And what it sends: lines from the ball to the left edge
+and the foot, where its y and x are read (**Crosshair**), a meter of its speed (**Speed meter**) and a lamp
+lit as the bounce gate fires (**Gate lamp**). **Demo** moves a ball of its own by itself in Preview: flung
+by a hand drawn as one (**Fling**), or falling as the box tips from side to side (**Tilt**). The Demo's
+ball is drawn only and nothing is sent; fling the ball and it waits for you, two seconds after you let go
+it moves its own again. All of it plays in Preview and the exported plug-in, never on the canvas while
+you edit, and the Demo never in a plug-in; under reduced motion nothing moves but the ball, and the
+crosshair and the meter still show what it sends.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1784,6 +1799,10 @@ light where the gutter is hidden, and Count-in on one that counts none in (unles
 **Output** (Meters, Peak spark, Shadow, Scope), **Links** (Links, Line-up) and **Demo** (Drag, Speed), all
 settings. What plays as the satellites go round is refused on a stopped orbit (unless its Demo speeds
 it), what lights a ring where the rings are hidden, and what joins satellites where fewer than two are on.
+**Kinetic** has **Attention**, the whole box; **Ball** (Squash, Heat, Ghosts, Arrow), **Walls** (Wall
+flash, Impact ring, Bounce count), **Output** (Crosshair, Speed meter, Gate lamp) and **Demo** (Fling,
+Tilt), all settings. What plays as the ball flies is refused on a stopped box (unless its Demo flies a
+ball of its own), and Wall flash where the walls are hidden.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2018,7 +2037,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   Attention**, **Knob**, **Lanes**, **Links** and **Demo**. **Turing machine** is the twenty-first:
   **Turing machine Attention**, **Step**, **Chance**, **Gate** and **Demo**. **Recorder** is the
   twenty-second: **Recorder Attention**, **Playback**, **Record**, **Take** and **Demo**. **Orbit** is the
-  twenty-third: **Orbit Attention**, **Paths**, **Output**, **Links** and **Demo**.
+  twenty-third: **Orbit Attention**, **Paths**, **Output**, **Links** and **Demo**. **Kinetic** is the
+  twenty-fourth: **Kinetic Attention**, **Ball**, **Walls**, **Output** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2080,7 +2100,10 @@ Most of them play by themselves. A few wait for you:
   Demos play and record takes of their own, and clicking one to arm it makes it wait for you.
   **Recorder Attention**'s Look here runs a small script. The **Orbit** panels run their clocks in
   Preview, bound to nothing, so nothing is sent; **Orbit Demo**'s move by themselves, and pressing on one
-  makes it wait for you. **Orbit Attention**'s Look here runs a small script.
+  makes it wait for you. **Orbit Attention**'s Look here runs a small script. The **Kinetic** panels run
+  their balls in Preview, each launched its own way, bound to nothing, so nothing is sent; **Kinetic
+  Demo**'s move balls of their own, and flinging the ball makes them wait for you. **Kinetic
+  Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

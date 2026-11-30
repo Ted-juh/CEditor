@@ -1975,6 +1975,24 @@ export const SECTION_DEFAULTS = {
     trailColour: '6639D98A',
     wallColour: '332A6BA8',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/kineticMotion.js; the Components showcase's Kinetic). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Ball: squashed and stretched, hotter the faster, ghosts,
+    // an arrow for its velocity.
+    squash: false,
+    speedGlow: false,
+    ghosts: false,
+    velocityArrow: false,
+    // Walls: the wall it hits flashing, a ring from the impact, the bounces counted.
+    wallFlash: false,
+    impactRing: false,
+    bounceCount: false,
+    // Output: lines to the edges where x and y are read, a speed meter, a lamp for the bounce gate.
+    crosshair: false,
+    speedMeter: false,
+    gateLamp: false,
+    // A ball of its own moved in Preview: off | fling | tilt. Drawn only, never sent, never in an
+    // exported plug-in; a hand flinging the real ball takes it over.
+    demo: 'off',
   },
 
   /** Orbit — a spatial poly-LFO: satellites orbit a centre, each emitting a live

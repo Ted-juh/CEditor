@@ -8,7 +8,8 @@
   import Orbit from 'lucide-svelte/icons/orbit';
   import Palette from 'lucide-svelte/icons/palette';
   import LogOut from 'lucide-svelte/icons/log-out';
-  import { KINETIC_FIELDS } from '../models/inspectorFieldSets.js';
+  import { KINETIC_FIELDS, KINETIC_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
+  import Activity from 'lucide-svelte/icons/activity';
 
   let { control = null } = $props();
 
@@ -43,6 +44,11 @@
       </PropertyCell>
     {/snippet}
     <FieldList fields={KINETIC_FIELDS} values={k} {set} slots={{ sync, reset: resetBall }} />
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a value sent (utils/kineticMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={KINETIC_MOTION_FIELDS} values={k} {set} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

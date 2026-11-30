@@ -232,6 +232,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Turing.')) sections.add('Turing');
     if (path.startsWith('Recorder.')) sections.add('Recorder');
     if (path.startsWith('Orbit.')) sections.add('Orbit');
+    if (path.startsWith('Kinetic.')) sections.add('Kinetic');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -663,6 +664,25 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Kinetic preset would play on nothing on this box as it is set up, or '' (the Components showcase's
+ * Kinetic: utils/kineticMotion.js). What plays as the ball flies wants it flying, or a Demo, which flies a
+ * ball of its own; the wall's flash wants the walls shown. What it sends shows wherever the ball is.
+ */
+export function kineticRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Kinetic') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Kinetic ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Kinetic.')) cfg[path.slice('Kinetic.'.length)] = value;
+  const sets = (key) => fields[`Kinetic.${key}`] === true;
+  const demo = ['fling', 'tilt'].includes(cfg.demo);
+  if (['squash', 'speedGlow', 'ghosts', 'velocityArrow', 'wallFlash', 'impactRing', 'bounceCount', 'gateLamp'].some(sets) && cfg.running === false && !demo) {
+    return 'It plays as the ball flies, and this box is stopped: set it Running.';
+  }
+  if (sets('wallFlash') && cfg.showWalls === false) return 'It flashes the walls, and this box hides them: show the Walls.';
+  return '';
+}
+
+/**
  * Why an Orbit preset would play on nothing on this orbit as it is set up, or '' (the Components
  * showcase's Orbit: utils/orbitMotion.js). What plays as the satellites go round wants them going round,
  * or the Speed demo, which turns its own; what lights a ring wants the rings shown; what joins
@@ -831,7 +851,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

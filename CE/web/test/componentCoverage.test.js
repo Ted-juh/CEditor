@@ -316,6 +316,18 @@ const EXEMPT = {
   'orbit.links': 'how the satellites are drawn together, set with its look',
   'orbit.lineUp': 'ditto',
   'orbit.demo': 'an orbit drawn in Preview only, never sent; a script moves the real one with ce.components.orbit',
+  // The Kinetic's motion (utils/kineticMotion.js): how the ball is drawn, never what it sends.
+  'kinetic.squash': 'how the ball is drawn, set with its look',
+  'kinetic.speedGlow': 'ditto',
+  'kinetic.ghosts': 'ditto',
+  'kinetic.velocityArrow': 'ditto',
+  'kinetic.wallFlash': 'how the walls are drawn, set with their look',
+  'kinetic.impactRing': 'ditto',
+  'kinetic.bounceCount': 'ditto',
+  'kinetic.crosshair': 'how the outputs are drawn, set with its look',
+  'kinetic.speedMeter': 'ditto',
+  'kinetic.gateLamp': 'ditto',
+  'kinetic.demo': 'a ball drawn in Preview only, never sent; a script flings the real one with ce.components.kinetic',
 };
 
 /** Every field of a family's section that no verb writes. */

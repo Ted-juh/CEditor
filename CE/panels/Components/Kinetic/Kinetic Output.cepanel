@@ -1,0 +1,420 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "04a95d3a-c0b5-4e1a-9f3d-04a95d3a04a9",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Kinetic Output",
+  "scriptId": "component_kinetic-output",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 376,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1B1D20",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Crosshair.gravity",
+      "label": "Crosshair Gravity",
+      "controlName": "Crosshair",
+      "path": "Crosshair.gravity",
+      "min": -1,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "gravity",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Crosshair.restitution",
+      "label": "Crosshair Restitution",
+      "controlName": "Crosshair",
+      "path": "Crosshair.restitution",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.96,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "restitution",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Crosshair.friction",
+      "label": "Crosshair Friction",
+      "controlName": "Crosshair",
+      "path": "Crosshair.friction",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.02,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "friction",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "SpeedMeter.gravity",
+      "label": "SpeedMeter Gravity",
+      "controlName": "SpeedMeter",
+      "path": "SpeedMeter.gravity",
+      "min": -1,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "gravity",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "SpeedMeter.restitution",
+      "label": "SpeedMeter Restitution",
+      "controlName": "SpeedMeter",
+      "path": "SpeedMeter.restitution",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.96,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "restitution",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "SpeedMeter.friction",
+      "label": "SpeedMeter Friction",
+      "controlName": "SpeedMeter",
+      "path": "SpeedMeter.friction",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.02,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "friction",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateLamp.gravity",
+      "label": "GateLamp Gravity",
+      "controlName": "GateLamp",
+      "path": "GateLamp.gravity",
+      "min": -1,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "gravity",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateLamp.restitution",
+      "label": "GateLamp Restitution",
+      "controlName": "GateLamp",
+      "path": "GateLamp.restitution",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.96,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "restitution",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateLamp.friction",
+      "label": "GateLamp Friction",
+      "controlName": "GateLamp",
+      "path": "GateLamp.friction",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.02,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "friction",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "broadcast"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1778208314000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Kinetic · Output","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1778208314001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what the ball sends, and where it is read. Each box runs its ball in Preview.","_children":{"Fill":{"colour":"FFA0A8B0"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Crosshair","id":"ctrl_1778208314002","description":"Crosshair: lines to the edges, where x and y are read.","controlType":"Kinetic"},
+        "Transform": {"x":174,"y":112,"width":236,"height":150},
+        "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.25,"y":0.3,"vx":0.4662074762029983,"vy":0.5874951822206126},"crosshair":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CrosshairCaption","id":"ctrl_1778208314003","controlType":"Label"},
+        "Transform": {"x":171,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Crosshair","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CrosshairHow","id":"ctrl_1778208314004","controlType":"Label"},
+        "Transform": {"x":171,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT FLIES","_children":{"Fill":{"colour":"FF7FD1C7"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CrosshairWhat","id":"ctrl_1778208314005","controlType":"Label"},
+        "Transform": {"x":173,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"lines to the edges, where x and y are read","_children":{"Fill":{"colour":"FFA0A8B0"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpeedMeter","id":"ctrl_1778208314006","description":"Speed meter: a meter of how fast it goes, what it sends.","controlType":"Kinetic"},
+        "Transform": {"x":436,"y":112,"width":236,"height":150},
+        "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.4,"y":0.42,"vx":-0.44137583794150936,"vy":0.6063723028646926},"speedMeter":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpeedMeterCaption","id":"ctrl_1778208314007","controlType":"Label"},
+        "Transform": {"x":433,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Speed meter","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpeedMeterHow","id":"ctrl_1778208314008","controlType":"Label"},
+        "Transform": {"x":433,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT FLIES","_children":{"Fill":{"colour":"FF7FD1C7"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpeedMeterWhat","id":"ctrl_1778208314009","controlType":"Label"},
+        "Transform": {"x":435,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a meter of how fast it goes, what it sends","_children":{"Fill":{"colour":"FFA0A8B0"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateLamp","id":"ctrl_1778208314010","description":"Gate lamp: a lamp lit as the bounce gate fires.","controlType":"Kinetic"},
+        "Transform": {"x":698,"y":112,"width":236,"height":150},
+        "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.55,"y":0.54,"vx":-0.7023425154680972,"vy":-0.26308742076721486},"gateLamp":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateLampCaption","id":"ctrl_1778208314011","controlType":"Label"},
+        "Transform": {"x":695,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Gate lamp","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateLampHow","id":"ctrl_1778208314012","controlType":"Label"},
+        "Transform": {"x":695,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"EACH BOUNCE","_children":{"Fill":{"colour":"FF7FD1C7"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateLampWhat","id":"ctrl_1778208314013","controlType":"Label"},
+        "Transform": {"x":697,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a lamp lit as the bounce gate fires","_children":{"Fill":{"colour":"FFA0A8B0"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}
