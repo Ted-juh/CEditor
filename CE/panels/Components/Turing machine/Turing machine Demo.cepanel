@@ -1,0 +1,368 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "97eaaaa2-c0b5-4e1a-9f3d-97eaaaa297ea",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Turing machine Demo",
+  "scriptId": "component_turing-demo",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 346,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FFE8E3D7",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Seed.rate",
+      "label": "Seed Rate",
+      "controlName": "Seed",
+      "path": "Seed.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 3,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Seed.randomness",
+      "label": "Seed Randomness",
+      "controlName": "Seed",
+      "path": "Seed.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Seed.gateThreshold",
+      "label": "Seed Gate threshold",
+      "controlName": "Seed",
+      "path": "Seed.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Seed.length",
+      "label": "Seed Length",
+      "controlName": "Seed",
+      "path": "Seed.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Drift.rate",
+      "label": "Drift Rate",
+      "controlName": "Drift",
+      "path": "Drift.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 3,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Drift.randomness",
+      "label": "Drift Randomness",
+      "controlName": "Drift",
+      "path": "Drift.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Drift.gateThreshold",
+      "label": "Drift Gate threshold",
+      "controlName": "Drift",
+      "path": "Drift.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Drift.length",
+      "label": "Drift Length",
+      "controlName": "Drift",
+      "path": "Drift.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "tessera"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1728738722000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Turing machine · Demo","_children":{"Fill":{"colour":"FF2A2520"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1728738722001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the register drawn by itself in Preview, never sent, never in a plug-in. Paint the bars to take over.","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Seed","id":"ctrl_1728738722002","description":"Seed: a hand draws a new shape across the steps.","controlType":"Turing"},
+        "Transform": {"x":305,"y":120,"width":236,"height":112},
+        "Turing": {"rate":3,"randomness":0,"demo":"seed"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SeedCaption","id":"ctrl_1728738722003","controlType":"Label"},
+        "Transform": {"x":302,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Seed","_children":{"Fill":{"colour":"FF2A2520"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SeedHow","id":"ctrl_1728738722004","controlType":"Label"},
+        "Transform": {"x":302,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FF8E3E1C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SeedWhat","id":"ctrl_1728738722005","controlType":"Label"},
+        "Transform": {"x":304,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a hand draws a new shape across the steps","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Drift","id":"ctrl_1728738722006","description":"Drift: it evolves, locked to wild and back; never sent.","controlType":"Turing"},
+        "Transform": {"x":567,"y":120,"width":236,"height":112},
+        "Turing": {"rate":3,"randomness":0,"demo":"drift"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DriftCaption","id":"ctrl_1728738722007","controlType":"Label"},
+        "Transform": {"x":564,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Drift","_children":{"Fill":{"colour":"FF2A2520"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DriftHow","id":"ctrl_1728738722008","controlType":"Label"},
+        "Transform": {"x":564,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FF8E3E1C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DriftWhat","id":"ctrl_1728738722009","controlType":"Label"},
+        "Transform": {"x":566,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"it evolves, locked to wild and back; never sent","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

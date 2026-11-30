@@ -175,6 +175,7 @@
   import { transportMotionOf, transportMoves } from '../utils/transportMotion.js';
   import { looperMotionOf, looperMoves } from '../utils/looperMotion.js';
   import { macroMotionOf, macroMoves } from '../utils/macroMotion.js';
+  import { turingMotionOf, turingMoves } from '../utils/turingMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -3427,6 +3428,13 @@
     const next = { ...turing, __phase: turingPhaseFor(control) };
     const sess = sessionFor(control)?.turingSteps;
     if (Array.isArray(sess)) next.__steps = sess;
+    // A Turing machine with motion (utils/turingMotion.js; the Components showcase's Turing machine) is
+    // told whether its Demo may draw here (`testSignals`: never in an exported plug-in) and whether a hand
+    // is on its bars, which takes the Demo over. Drawn only: the register it sends is the real one.
+    if (turingMoves(turingMotionOf(turing))) {
+      next.__testSignals = testSignals;
+      if (sessionFor(control)?.turingHeld === true) next.__held = true;
+    }
     return { ...resolved, control: { ...base, _children: { ...base._children, Turing: next } } };
   }
   function turingGeomFor(control) {
@@ -3450,10 +3458,12 @@
     const geom = turingGeomFor(control);
     if (stepAtPoint(geom, localPoint.x, turingLength(control)) < 0) return false;
     turingDrag = { id: getControlId(control) };
+    patchControlSession(getControlId(control), { turingHeld: true });
     paintTuringStep(control, localPoint);
     return true;
   }
   function releaseTuringDrag(control) {
+    patchControlSession(getControlId(control), { turingHeld: undefined });
     const sess = sessionFor(control)?.turingSteps;
     if (Array.isArray(sess)) updateControlProperty(getControlId(control), 'Turing.steps', sess);
     // Keep the session register so evolution continues from the edited seed.

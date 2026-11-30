@@ -2327,3 +2327,53 @@ since a macro's lanes want the room: Attention (Atlas), Knob (Chronograph), Lane
   `browser-checks/macroShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, the set's
   knob turning with them, a knob turned by a real pointer; and `webkitgtk/macroMotion.js` in WebKitGTK
   (14 checks and the frame rates, a knob turned by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Turing machine (2026-11-30)
+
+The twenty-first component, after the Macro, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/TuringRenderer.svelte`, `utils/turingLayout.js`). A register of steps as
+  bars, the step playing in the head's colour, a gate's light under each, and a word for how much it
+  evolves ("evolve 25%", "locked").
+- **What moves already.** The head, on the machine's own clock in Preview and the player (or the
+  transport's, synced); the register itself, each step changing by chance as the head passes it, as
+  much as its randomness says; the bars under a hand that paints them. Beat pulse, an Attention preset
+  every component has, plays on the transport's beat.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole machine |
+| Step | 2 | Head glow, Step flash, Trail (the steps just played), Value thrown |
+| Chance | 2 | Change flash, Ghost (a changed step's old height), Lock (padlock and meter), Loop seam |
+| Gate | 2 | Gate flash, Threshold, Gate ring |
+| Demo | 2 | Seed (a hand drawing a new shape across), Drift (evolving, locked to wild and back) |
+
+**Panels**, five: Attention (Arcade), Step (Broadcast), Chance (Prism Cap; Lock's machine drifts so its
+lock moves), Gate (Iris), Demo (Tessera). Every machine runs its clock, bound to nothing, so nothing is
+sent.
+
+### As built (2026-11-30)
+
+- **The Demo draws the register, never the one sent.** Seed's hand draws a shape across the steps from
+  the left in 1.4 s, lets it play 1.8 s, then the next; Drift evolves the drawn register by its own
+  clock, at the machine's rate, its chance going from locked to wild and back every 12 s. Drift is worked
+  out from the time alone, each step's value that of its last change looked for back from now, so the
+  same moment always draws the same register. It runs only while no hand paints the bars and for two
+  seconds after one lets go: painting now marks the session (`turingHeld`), which the surface passes as
+  `__held`. `turingShowcase.mjs` holds that nothing is sent while it draws.
+- **A change is told from the register itself**: a step differing from a moment before while no hand
+  paints and no Seed draws. The real evolution and Drift's both count.
+- **Its rects are rounded by 3**, never the 2 by which the behaviour checks pick the bars and wells, and
+  all of it is in one group, `tgm`.
+- **Refused, with the reason:** what plays as the head steps on a machine whose clock is stopped; Change
+  flash and Ghost on a locked loop, unless its Demo drifts; the gate's light and ring where the gate is
+  hidden.
+- **Its shadows are cast, not filtered.** In WebKitGTK every panel draws 60 to 61 frames a second.
+- **Checked by** `test/turingMotion.test.js` and `test/turingPresets.test.js`;
+  `browser-checks/turingShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, the bars
+  painted by a real pointer; and `webkitgtk/turingMotion.js` in WebKitGTK (12 checks and the frame
+  rates, the bars painted by xdotool, run by hand through `meterButtonParts.py`).

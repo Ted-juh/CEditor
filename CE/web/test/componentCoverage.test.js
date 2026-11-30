@@ -291,6 +291,19 @@ const EXEMPT = {
   'macro.endFlash': 'ditto',
   'macro.reverseMarks': 'ditto',
   'macro.demo': 'a turn drawn in Preview only, never sent; a script turns the real knob with ce.components.macro',
+  // The Turing machine's motion (utils/turingMotion.js): how its steps are drawn, never the register.
+  'turing.headGlow': 'how the head is drawn, set with its look',
+  'turing.stepFlash': 'ditto',
+  'turing.headTrail': 'ditto',
+  'turing.valueThrown': 'ditto',
+  'turing.changeFlash': 'how chance is drawn, set with its look',
+  'turing.changeGhost': 'ditto',
+  'turing.lockMeter': 'ditto',
+  'turing.loopSeam': 'ditto',
+  'turing.gateFlash': 'how the gate is drawn, set with its look',
+  'turing.thresholdLine': 'ditto',
+  'turing.gateRing': 'ditto',
+  'turing.demo': 'a register drawn in Preview only, never sent; a script sets the real one with ce.components.turing',
 };
 
 /** Every field of a family's section that no verb writes. */

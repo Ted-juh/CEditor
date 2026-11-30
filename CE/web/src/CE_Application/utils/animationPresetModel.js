@@ -229,6 +229,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Matrix.')) sections.add('Matrix');
     if (path.startsWith('Looper.')) sections.add('Looper');
     if (path.startsWith('Macro.')) sections.add('Macro');
+    if (path.startsWith('Turing.')) sections.add('Turing');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -660,6 +661,28 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Turing machine preset would play on nothing on this machine as it is set up, or '' (the
+ * Components showcase's Turing machine: utils/turingMotion.js). What plays as the head steps wants a clock
+ * that runs; what plays as a step changes wants a loop that may change, or the Drift demo, which changes
+ * its own; the gate's light and ring want the gate shown.
+ */
+export function turingRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Turing') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Turing ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Turing.')) cfg[path.slice('Turing.'.length)] = value;
+  const sets = (key) => fields[`Turing.${key}`] === true;
+  if (['headGlow', 'stepFlash', 'headTrail', 'valueThrown', 'loopSeam', 'gateFlash', 'gateRing'].some(sets) && cfg.running === false) {
+    return 'It plays as the head steps, and this machine\'s clock is stopped: set it Running.';
+  }
+  if (['changeFlash', 'changeGhost'].some(sets) && !(Number(cfg.randomness) > 0) && cfg.demo !== 'drift') {
+    return 'It plays as a step changes, and this loop is locked: let it evolve (Randomness above 0).';
+  }
+  if (['gateFlash', 'gateRing'].some(sets) && cfg.showGate === false) return 'It plays on the gate, and this machine hides it: show the Gate.';
+  return '';
+}
+
+/**
  * Why a Macro preset would play on nothing on this macro as it is set up, or '' (the Components
  * showcase's Macro: utils/macroMotion.js). What plays as a hand lets go wants a hand that may turn it;
  * what plays on the lanes wants them shown; the chevrons want a lane that goes the other way. What the
@@ -760,7 +783,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

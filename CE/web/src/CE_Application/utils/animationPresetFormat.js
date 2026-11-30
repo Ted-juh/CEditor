@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Turing machine's step, chance, gate and demo (utils/turingMotion.js).
+const TURING_FIELD_WORDS = Object.freeze({
+  'Turing.demo': ['off', 'seed', 'drift'],
+});
+const TURING_FIELD_SWITCHES = Object.freeze([
+  'Turing.headGlow', 'Turing.stepFlash', 'Turing.headTrail', 'Turing.valueThrown', 'Turing.changeFlash', 'Turing.changeGhost',
+  'Turing.lockMeter', 'Turing.loopSeam', 'Turing.gateFlash', 'Turing.thresholdLine', 'Turing.gateRing',
+]);
 // The Macro's knob, lanes, links and demo (utils/macroMotion.js).
 const MACRO_FIELD_WORDS = Object.freeze({
   'Macro.demo': ['off', 'sweep', 'recall', 'wander'],
@@ -344,6 +352,9 @@ export function cleanPreset(raw) {
     // A Macro's knob, lanes, links and demo.
     else if (MACRO_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (MACRO_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Turing machine's step, chance, gate and demo.
+    else if (TURING_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (TURING_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

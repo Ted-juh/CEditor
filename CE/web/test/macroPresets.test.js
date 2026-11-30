@@ -23,7 +23,7 @@ const macro = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 19 presets under Macro, each surviving its own file, last after the Looper', () => {
+test('the catalogue: five groups in order, 19 presets under Macro, each surviving its own file, after the Looper', () => {
   assert.deepEqual(MACRO_PRESET_GROUPS.map((g) => g.id), ['attention', 'knob', 'lanes', 'links', 'demo']);
   assert.equal(MACRO_PRESETS.length, 19);
   for (const entry of MACRO_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: five groups in order, 19 presets under Macro, each survivin
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Macro');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Looper', 'after the Looper');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Macro');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Looper', 'after the Looper');
 });
 
 test('all but Attention are one setting of the Macro section, none of it the value or its slots', () => {

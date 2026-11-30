@@ -976,6 +976,23 @@ for you, two seconds after you let go it turns it again. All of it plays in Prev
 plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
 nothing moves, and the ring, the reach, the curves and the wires still show what goes where.
 
+### Turing machine motion
+
+Under **Motion** a **Turing machine** can show its head walking the register: a glow round the step
+playing (**Head glow**), each step flashing as the head reaches it (**Step flash**), the steps just
+played lit behind it (**Trail**) and each value thrown up as it plays (**Value thrown**). It can show
+what chance does: a step that changes as it plays flashing (**Change flash**), its old height left
+outlined and fading (**Ghost**), a padlock, shut when the loop is locked, and a meter of how locked it is
+(**Lock**), and the field flashing as the head comes round (**Loop seam**). And the gate: its light
+flashing as a step opens it (**Gate flash**), the threshold drawn across the bars (**Threshold**) and a
+ring spreading from the gate as it opens (**Gate ring**). **Demo** draws the register by itself in
+Preview: a hand drawn as one draws a new shape across the steps, one after another (**Seed**), or the
+register evolves as chance goes from locked to wild and back (**Drift**). The Demo is drawn only and
+nothing is sent; paint the bars and it waits for you, two seconds after you let go it draws again. All
+of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the Demo never
+in a plug-in; under reduced motion nothing moves but the head, and the lock and the threshold still
+show how it plays.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1721,6 +1738,11 @@ Trail on one that hides its playhead, and what plays as a take is recorded on on
 **Lanes** (Flow, Cascade, Reach, Curve), **Links** (Wires, End flash, Reverse marks) and **Demo** (Sweep,
 Recall, Wander), all settings. Value thrown is refused on a macro no hand may turn, what plays on the
 lanes on one that shows none, and Reverse marks on one whose lanes all go with the knob.
+**Turing machine** has **Attention**, the whole machine; **Step** (Head glow, Step flash, Trail, Value
+thrown), **Chance** (Change flash, Ghost, Lock, Loop seam), **Gate** (Gate flash, Threshold, Gate ring)
+and **Demo** (Seed, Drift), all settings. What plays as the head steps is refused on a machine whose
+clock is stopped, what plays as a step changes on a locked loop (unless its Demo drifts), and the gate's
+light and ring where the gate is hidden.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1952,7 +1974,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   seventeenth: **Transport Attention**, **Beat**, **Position**, **Tempo** and **Demo**. **Matrix** is the
   eighteenth: **Matrix Attention**, **Routes**, **Hand** and **Demo**. **Looper** is the nineteenth:
   **Looper Attention**, **Loop**, **Curve**, **Record** and **Demo**. **Macro** is the twentieth: **Macro
-  Attention**, **Knob**, **Lanes**, **Links** and **Demo**.
+  Attention**, **Knob**, **Lanes**, **Links** and **Demo**. **Turing machine** is the twenty-first:
+  **Turing machine Attention**, **Step**, **Chance**, **Gate** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2007,7 +2030,10 @@ Most of them play by themselves. A few wait for you:
   so nothing is sent; **Looper Record** and **Demo** draw takes by themselves, and pressing in a lane to
   record makes them wait for you. **Looper Attention**'s Look here runs a small script. The **Macro**
   panels' knobs are turned by themselves in Preview, and nothing is sent; turn one and it waits for you.
-  **Macro Attention**'s Look here runs a small script.
+  **Macro Attention**'s Look here runs a small script. The **Turing machine** panels run their clocks in
+  Preview, bound to nothing, so nothing is sent; **Turing machine Demo**'s draw their registers by
+  themselves, and painting the bars makes them wait for you. **Turing machine Attention**'s Look here
+  runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

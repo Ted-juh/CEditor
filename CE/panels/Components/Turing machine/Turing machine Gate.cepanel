@@ -1,0 +1,468 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "97ea50b6-c0b5-4e1a-9f3d-97ea50b697ea",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Turing machine Gate",
+  "scriptId": "component_turing-gate",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 346,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF171C26",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "GateFlash.rate",
+      "label": "GateFlash Rate",
+      "controlName": "GateFlash",
+      "path": "GateFlash.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 3,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateFlash.randomness",
+      "label": "GateFlash Randomness",
+      "controlName": "GateFlash",
+      "path": "GateFlash.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.3,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateFlash.gateThreshold",
+      "label": "GateFlash Gate threshold",
+      "controlName": "GateFlash",
+      "path": "GateFlash.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateFlash.length",
+      "label": "GateFlash Length",
+      "controlName": "GateFlash",
+      "path": "GateFlash.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Threshold.rate",
+      "label": "Threshold Rate",
+      "controlName": "Threshold",
+      "path": "Threshold.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 3,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Threshold.randomness",
+      "label": "Threshold Randomness",
+      "controlName": "Threshold",
+      "path": "Threshold.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.3,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Threshold.gateThreshold",
+      "label": "Threshold Gate threshold",
+      "controlName": "Threshold",
+      "path": "Threshold.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Threshold.length",
+      "label": "Threshold Length",
+      "controlName": "Threshold",
+      "path": "Threshold.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateRing.rate",
+      "label": "GateRing Rate",
+      "controlName": "GateRing",
+      "path": "GateRing.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 3,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateRing.randomness",
+      "label": "GateRing Randomness",
+      "controlName": "GateRing",
+      "path": "GateRing.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.3,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateRing.gateThreshold",
+      "label": "GateRing Gate threshold",
+      "controlName": "GateRing",
+      "path": "GateRing.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GateRing.length",
+      "label": "GateRing Length",
+      "controlName": "GateRing",
+      "path": "GateRing.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "iris"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1728715702000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Turing machine · Gate","_children":{"Fill":{"colour":"FFF4F6FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1728715702001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the gate as a step opens it. Each runs its clock in Preview, three steps a second.","_children":{"Fill":{"colour":"FFAEB6C4"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateFlash","id":"ctrl_1728715702002","description":"Gate flash: the gate's light flashes as a step opens it.","controlType":"Turing"},
+        "Transform": {"x":174,"y":120,"width":236,"height":112},
+        "Turing": {"rate":3,"randomness":0.3,"gateFlash":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateFlashCaption","id":"ctrl_1728715702003","controlType":"Label"},
+        "Transform": {"x":171,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Gate flash","_children":{"Fill":{"colour":"FFF4F6FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateFlashHow","id":"ctrl_1728715702004","controlType":"Label"},
+        "Transform": {"x":171,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"GATE OPENS","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateFlashWhat","id":"ctrl_1728715702005","controlType":"Label"},
+        "Transform": {"x":173,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the gate's light flashes as a step opens it","_children":{"Fill":{"colour":"FFAEB6C4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Threshold","id":"ctrl_1728715702006","description":"Threshold: the gate's threshold drawn across the bars.","controlType":"Turing"},
+        "Transform": {"x":436,"y":120,"width":236,"height":112},
+        "Turing": {"rate":3,"randomness":0.3,"thresholdLine":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ThresholdCaption","id":"ctrl_1728715702007","controlType":"Label"},
+        "Transform": {"x":433,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Threshold","_children":{"Fill":{"colour":"FFF4F6FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ThresholdHow","id":"ctrl_1728715702008","controlType":"Label"},
+        "Transform": {"x":433,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ThresholdWhat","id":"ctrl_1728715702009","controlType":"Label"},
+        "Transform": {"x":435,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the gate's threshold drawn across the bars","_children":{"Fill":{"colour":"FFAEB6C4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateRing","id":"ctrl_1728715702010","description":"Gate ring: a ring from the gate as it opens.","controlType":"Turing"},
+        "Transform": {"x":698,"y":120,"width":236,"height":112},
+        "Turing": {"rate":3,"randomness":0.3,"gateRing":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateRingCaption","id":"ctrl_1728715702011","controlType":"Label"},
+        "Transform": {"x":695,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Gate ring","_children":{"Fill":{"colour":"FFF4F6FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateRingHow","id":"ctrl_1728715702012","controlType":"Label"},
+        "Transform": {"x":695,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"GATE OPENS","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GateRingWhat","id":"ctrl_1728715702013","controlType":"Label"},
+        "Transform": {"x":697,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a ring from the gate as it opens","_children":{"Fill":{"colour":"FFAEB6C4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

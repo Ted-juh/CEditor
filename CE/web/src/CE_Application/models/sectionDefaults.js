@@ -1287,6 +1287,25 @@ export const SECTION_DEFAULTS = {
     headColour: 'FFF2C94C',
     fieldColour: 'FF0E0E13',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/turingMotion.js; the Components showcase's Turing machine). Drawn in Preview and the
+    // player only, never on the canvas and never sent. Step: the step playing glowing, flashing, the steps
+    // just played lit behind it, each value thrown up as it plays.
+    headGlow: false,
+    stepFlash: false,
+    headTrail: false,
+    valueThrown: false,
+    // Chance: a step that changes flashing, its old height a ghost; how locked the loop is; the seam.
+    changeFlash: false,
+    changeGhost: false,
+    lockMeter: false,
+    loopSeam: false,
+    // Gate: its light flashing as a step opens it, the threshold across the bars, a ring as it opens.
+    gateFlash: false,
+    thresholdLine: false,
+    gateRing: false,
+    // The register drawn by itself in Preview: off | seed | drift. Drawn only, never sent, never in an
+    // exported plug-in; a hand on the bars takes it over.
+    demo: 'off',
   },
 
   /** Looper — record your own control motion as a loopable clip that replays into

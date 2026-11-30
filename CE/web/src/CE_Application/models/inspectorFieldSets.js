@@ -18,6 +18,27 @@ import { TRANSPORT_DEMOS, TRANSPORT_DEMO_LABELS } from '../utils/transportMotion
 import { MATRIX_DEMOS, MATRIX_DEMO_LABELS } from '../utils/matrixMotion.js';
 import { LOOPER_DEMOS, LOOPER_DEMO_LABELS } from '../utils/looperMotion.js';
 import { MACRO_DEMOS, MACRO_DEMO_LABELS } from '../utils/macroMotion.js';
+import { TURING_DEMOS, TURING_DEMO_LABELS } from '../utils/turingMotion.js';
+
+// The Turing machine's motion (utils/turingMotion.js), drawn in Preview and the player, never sent.
+export const TURING_MOTION_FIELDS = [
+  { key: 'headGlow', kind: 'toggle', label: 'Head glow', span: 1, defaultOn: false, hint: 'A glow round the step playing.' },
+  { key: 'stepFlash', kind: 'toggle', label: 'Step flash', span: 1, defaultOn: false, hint: 'Each step flashes as the head reaches it.' },
+  { key: 'headTrail', kind: 'toggle', label: 'Trail', span: 1, defaultOn: false, hint: 'The steps just played lit behind the head, fading.' },
+  { key: 'valueThrown', kind: 'toggle', label: 'Value thrown', span: 1, defaultOn: false, hint: 'Each step\'s value thrown up over it as it plays.' },
+  { key: 'changeFlash', kind: 'toggle', label: 'Change flash', span: 1, defaultOn: false, hint: 'A step that changes by chance as it plays flashes.' },
+  { key: 'changeGhost', kind: 'toggle', label: 'Ghost', span: 1, defaultOn: false, hint: 'A changed step\'s old height left outlined, fading.' },
+  { key: 'lockMeter', kind: 'toggle', label: 'Lock', span: 1, defaultOn: false, hint: 'A padlock, shut when the loop is locked, and a meter of how locked it is.' },
+  { key: 'loopSeam', kind: 'toggle', label: 'Loop seam', span: 1, defaultOn: false, hint: 'The field flashes as the head comes round to the first step.' },
+  { key: 'gateFlash', kind: 'toggle', label: 'Gate flash', span: 1, defaultOn: false, hint: 'The gate\'s light flashes as a step opens it.' },
+  { key: 'thresholdLine', kind: 'toggle', label: 'Threshold', span: 1, defaultOn: false, hint: 'The gate\'s threshold drawn across the bars, the parts above it outlined.' },
+  { key: 'gateRing', kind: 'toggle', label: 'Gate ring', span: 1, defaultOn: false, hint: 'A ring spreading from the gate\'s light as it opens.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: TURING_DEMOS,
+    hint: 'In Preview only: the register drawn by itself, never sent, until a hand paints the bars; back a while after. Never in an exported plug-in.',
+    options: TURING_DEMOS.map((demo) => [demo, TURING_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Macro's motion (utils/macroMotion.js), drawn in Preview and the player, never sent.
 export const MACRO_MOTION_FIELDS = [
@@ -532,6 +553,7 @@ export const FIELD_SETS = {
   Transport: TRANSPORT_MOTION_FIELDS,
   Looper: LOOPER_MOTION_FIELDS,
   Macro: MACRO_MOTION_FIELDS,
+  Turing: TURING_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

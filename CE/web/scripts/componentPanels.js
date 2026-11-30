@@ -29,6 +29,7 @@ import { MATRIX_PRESETS } from '../src/CE_Application/utils/matrixPresets.js';
 import { LOOPER_PRESETS } from '../src/CE_Application/utils/looperPresets.js';
 import { shapePoints } from '../src/CE_Application/utils/looperMotion.js';
 import { MACRO_PRESETS } from '../src/CE_Application/utils/macroPresets.js';
+import { TURING_PRESETS } from '../src/CE_Application/utils/turingPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2718,3 +2719,92 @@ after(1500, lookHere);
 ];
 
 export const MACRO_PANELS = MACRO_PANELS_LIST;
+
+// --- The Turing machine (docs/design/component-presets.md, The Turing machine) ---------------------------
+// Five panels, each a group of utils/turingPresets.js, a tile a machine wearing one preset, its clock
+// running in Preview (its ports bound to nothing, so nothing is sent), most of them evolving a little.
+// Demo's draw their registers by themselves (drawn, never the register sent, never in a plug-in), which a
+// hand on the bars takes over.
+//
+// Sets reused, each once among these panels.
+const TURING_LOOKS = {
+  attention: { set: 'arcade', bg: 'FF202039', ink: 'FFF7F4EC', how: 'FFFF8FA0', what: 'FFC9C5D9' },
+  step: { set: 'broadcast', bg: 'FF1B1D20', ink: 'FFEDEFF2', how: 'FF7FD1C7', what: 'FFA0A8B0' },
+  chance: { set: 'prism-cap', bg: 'FF202A33', ink: 'FFF7F4EC', how: 'FFFFE27A', what: 'FFB9C4CC' },
+  gate: { set: 'iris', bg: 'FF171C26', ink: 'FFF4F6FA', how: 'FF8FD3FF', what: 'FFAEB6C4' },
+  demo: { set: 'tessera', bg: 'FFE8E3D7', ink: 'FF2A2520', how: 'FF8E3E1C', what: 'FF4A443C' },
+};
+const TURING_TILE_W = 262;
+const TURING_SIZE = [236, 112];
+const turingEntries = (group) => TURING_PRESETS.filter((entry) => entry.group === group);
+
+/**
+ * A panel of Turing machine tiles: a title, a note, and per tile a machine wearing one preset, set up by
+ * `tile(turing, entry, i)` before it is worn (its clock, its chance, a Demo), with its captions.
+ */
+function turingPanel(group, label, note, tile = () => {}, { script = null } = {}) {
+  const look = TURING_LOOKS[group];
+  const entries = turingEntries(group);
+  const [w, h] = TURING_SIZE;
+  const columns = Math.min(4, entries.length);
+  const tileH = h + 24 + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = 4 * TURING_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`turing-${group}`, `Turing machine ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Turing machine · ${label}`, 30, 22, 760, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  const offset = ((4 - columns) * TURING_TILE_W) / 2;
+  entries.forEach((entry, i) => {
+    const x = 30 + offset + (i % columns) * TURING_TILE_W;
+    // Room above each for a value thrown up out of its bars.
+    const y = TOP + Math.floor(i / columns) * tileH + 24;
+    const name = pascal(entry.slug);
+    const turing = f.add('Turing', name, x + (TURING_TILE_W - w) / 2, y, w, h);
+    turing._children.Core.description = `${entry.name}: ${entry.what}.`;
+    tile(turing, entry, i);
+    wear(turing, entry, carried, look.set);
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, TURING_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, TURING_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 12, y + h + 52, TURING_TILE_W - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** A machine's clock running in Preview, at `rate` steps a second, evolving by `randomness`, with a Demo. */
+const steps = (turing, { rate = 3, randomness = 0.2, demo = 'off' } = {}) => Object.assign(turing._children.Turing, { running: true, rate, randomness, demo });
+
+const TURING_PANELS_LIST = [
+  ['turing-attention', () => turingPanel('attention', 'Attention', 'the whole machine. Look here plays from a script; Beat pulse waits for the transport: press Play.', (turing) => {
+    steps(turing, { rate: 2 });
+  }, {
+    script: { name: 'Look here', source: `// Plays the Look here machine's own animation every four seconds, as a panel would to draw the eye
+// to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['turing-step', () => turingPanel('step', 'Step', 'the head walking the register. Each runs its clock in Preview, three steps a second.', (turing) => {
+    steps(turing, { rate: 3, randomness: 0.15 });
+  })],
+  ['turing-chance', () => turingPanel('chance', 'Chance', 'what changes, and how locked the loop is. Each runs its clock in Preview; Lock drifts from locked to wild.', (turing, entry) => {
+    if (entry.slug === 'lock') steps(turing, { rate: 3, randomness: 0.2, demo: 'drift' });
+    else if (entry.slug === 'loop-seam') steps(turing, { rate: 5, randomness: 0.1 });
+    else steps(turing, { rate: 3, randomness: 0.6 });
+  })],
+  ['turing-gate', () => turingPanel('gate', 'Gate', 'the gate as a step opens it. Each runs its clock in Preview, three steps a second.', (turing) => {
+    steps(turing, { rate: 3, randomness: 0.3 });
+  })],
+  ['turing-demo', () => turingPanel('demo', 'Demo', 'the register drawn by itself in Preview, never sent, never in a plug-in. Paint the bars to take over.', (turing) => {
+    steps(turing, { rate: 3, randomness: 0 });
+  })],
+];
+
+export const TURING_PANELS = TURING_PANELS_LIST;
