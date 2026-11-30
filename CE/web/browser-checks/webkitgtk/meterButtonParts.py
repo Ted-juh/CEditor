@@ -26,8 +26,9 @@
 # A third argument names another scenario in this folder: lcdScreen.js holds the LCD's Screen
 # effects, keyboardKeys.js the Keyboard's keys, pixelScreen.js the Pixel Display's Screen effects,
 # envelopeMotion.js the Envelope's motion, joystickMotion.js the XY pad's, stepSequencerMotion.js the
-# Step Sequencer's, wheelMotion.js the pitch and mod wheels', drumPadMotion.js the Drum Pads'. It needs
-# a wider screen, as the editor's side panels would cover the panel's right side:
+# Step Sequencer's, wheelMotion.js the pitch and mod wheels', drumPadMotion.js the Drum Pads',
+# crossfaderMotion.js the Crossfader's. It needs a wider screen, as the editor's side panels would cover
+# the panel's right side:
 #
 #   Xvfb :97 -screen 0 2400x1300x24 &
 #   DISPLAY=:97 ... python3.12 CE/web/browser-checks/webkitgtk/meterButtonParts.py http://127.0.0.1:5180/ /tmp/webkit-shots lcdScreen.js
@@ -38,7 +39,7 @@ from gi.repository import GLib, Gtk, WebKit2
 
 URL, OUT = sys.argv[1], sys.argv[2]
 SCENARIO_FILE = sys.argv[3] if len(sys.argv) > 3 else 'meterButtonParts.js'
-WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE in ('lcdScreen.js', 'keyboardKeys.js', 'pixelScreen.js', 'envelopeMotion.js', 'joystickMotion.js', 'stepSequencerMotion.js', 'wheelMotion.js', 'drumPadMotion.js') else (1700, 1100)
+WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE in ('lcdScreen.js', 'keyboardKeys.js', 'pixelScreen.js', 'envelopeMotion.js', 'joystickMotion.js', 'stepSequencerMotion.js', 'wheelMotion.js', 'drumPadMotion.js', 'crossfaderMotion.js') else (1700, 1100)
 os.makedirs(OUT, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 PANELS_DIR = os.path.join(HERE, '../../../panels/Components')
@@ -84,6 +85,10 @@ PANELS = {key: open(os.path.join(PANELS_DIR, path), encoding='utf-8').read() for
     'drum-roll': 'Drum Pads/Drum Pads Roll.cepanel',
     'drum-words': 'Drum Pads/Drum Pads Words.cepanel',
     'drum-demo': 'Drum Pads/Drum Pads Demo.cepanel',
+    'xfade-handle': 'Crossfader/Crossfader Handle.cepanel',
+    'xfade-blend': 'Crossfader/Crossfader Blend.cepanel',
+    'xfade-words': 'Crossfader/Crossfader Words.cepanel',
+    'xfade-demo': 'Crossfader/Crossfader Demo.cepanel',
 }.items()}
 SCENARIO = open(os.path.join(HERE, SCENARIO_FILE), encoding='utf-8').read()
 DISPLAY = os.environ.get('DISPLAY', ':97')

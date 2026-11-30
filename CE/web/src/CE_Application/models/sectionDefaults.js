@@ -1999,6 +1999,25 @@ export const SECTION_DEFAULTS = {
     handleColour: 'FFF2F2F2',
     detentColour: '55FFFFFF',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/crossfaderMotion.js; the Components showcase's Crossfader). Drawn in Preview and the
+    // player only, never on the canvas and never sent. The handle: rising under the hand, a tick of
+    // light snapping into the centre detent, a shudder arriving at its spring's rest, ghosts of where it
+    // just was.
+    lift: false,
+    detentSnap: false,
+    settle: false,
+    scratchTrail: false,
+    // The blend: each end lit by its gain, a wash in the two sides' colours, a flash at an end as the
+    // handle reaches it.
+    sideGlow: false,
+    blendWash: false,
+    cutFlash: false,
+    // Words: the blend said off | percent | decibels, and a side's name thrown up at its end.
+    readout: 'off',
+    sideThrown: false,
+    // The handle moved by itself in Preview: off | sweep | cuts | drift. Drawn only, never sent, never
+    // in an exported plug-in; a hand takes it over.
+    demo: 'off',
   },
 
   /** Joystick — an XY vector pad: a puck blending four corners + X/Y axes. */

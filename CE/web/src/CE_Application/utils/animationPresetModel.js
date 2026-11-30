@@ -32,6 +32,7 @@
  * control's overrides into the preset and every animation that follows it.
  */
 import { wheelRest } from './wheelMotion.js';
+import { crossfaderRest } from './crossfaderMotion.js';
 import { resolveDrumPads, chokedBy, PAD_CORNERS, cornerAction, ROLL_MODES } from './drumPadLayout.js';
 import { uniqueAnimationName, animationsPatch, triggersTie } from './animationModel.js';
 import { controlDrawsValue } from './valueDrawn.js';
@@ -220,6 +221,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('StepSequencer.')) sections.add('StepSequencer');
     if (path.startsWith('Ribbon.')) sections.add('Ribbon');
     if (path.startsWith('DrumPads.')) sections.add('DrumPads');
+    if (path.startsWith('Crossfader.')) sections.add('Crossfader');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -544,6 +546,23 @@ export function drumPadRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Crossfader preset would play on nothing on this fader as it is set up, or '' (the Components
+ * showcase's Crossfader: utils/crossfaderMotion.js). A snap wants a centre detent to snap into, a
+ * settle a spring to bring it to rest, and what plays under the hand a hand that may move it.
+ */
+export function crossfaderRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Crossfader') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Crossfader ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Crossfader.')) cfg[path.slice('Crossfader.'.length)] = value;
+  const sets = (key) => fields[`Crossfader.${key}`] === true;
+  if (sets('detentSnap') && !(Number(cfg.detent) > 0)) return 'It plays at the centre detent, and this fader has none: give it a Detent.';
+  if (sets('settle') && crossfaderRest(cfg) === null) return 'It plays as the spring brings it to rest, and this fader stays where it is left: give it a spring (On release).';
+  if (['lift', 'settle'].some(sets) && cfg.editable === false) return 'It plays under the hand, and no hand can move this one: make it Editable.';
+  return '';
+}
+
+/**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
  * preset that turns the readout on is not refused for its being off.
@@ -605,7 +624,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

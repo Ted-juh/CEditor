@@ -33,9 +33,9 @@ test('the catalogue: six groups in order, 21 presets under Drum Pads, each survi
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Drum Pads');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Pitch and mod wheels', 'after the wheels');
-  assert.equal(COMPONENT_PRESETS.at(-1).groups.reduce((n, g) => n + g.entries.length, 0), 21);
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Drum Pads');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Pitch and mod wheels', 'after the wheels');
+  assert.equal(COMPONENT_PRESETS[at].groups.reduce((n, g) => n + g.entries.length, 0), 21);
 });
 
 test('all but Attention are settings of the DrumPads section alone, each turning one thing of the motion on', () => {

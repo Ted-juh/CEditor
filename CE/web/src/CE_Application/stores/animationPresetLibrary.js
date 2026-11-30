@@ -45,6 +45,7 @@ import { JOYSTICK_PRESET_GROUPS, JOYSTICK_PRESETS } from '../utils/joystickPrese
 import { STEP_SEQUENCER_PRESET_GROUPS, STEP_SEQUENCER_PRESETS } from '../utils/stepSequencerPresets.js';
 import { WHEEL_PRESET_GROUPS, WHEEL_PRESETS } from '../utils/wheelPresets.js';
 import { DRUM_PAD_PRESET_GROUPS, DRUM_PAD_PRESETS } from '../utils/drumPadPresets.js';
+import { CROSSFADER_PRESET_GROUPS, CROSSFADER_PRESETS } from '../utils/crossfaderPresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -88,6 +89,7 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Step Sequencer', groups: byGroups(STEP_SEQUENCER_PRESET_GROUPS, STEP_SEQUENCER_PRESETS) },
   { component: 'Pitch and mod wheels', groups: byGroups(WHEEL_PRESET_GROUPS, WHEEL_PRESETS) },
   { component: 'Drum Pads', groups: byGroups(DRUM_PAD_PRESET_GROUPS, DRUM_PAD_PRESETS) },
+  { component: 'Crossfader', groups: byGroups(CROSSFADER_PRESET_GROUPS, CROSSFADER_PRESETS) },
 ]);
 
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));

@@ -1930,3 +1930,63 @@ grid's lower-left corners flam, so a hand can play what the Demo shows.
   `browser-checks/drumPadShowcase.mjs` in Chromium (in runAll), the Demo silent on the MIDI out and a
   hand's strike sent, a roll held by hand sending its restrikes; and `webkitgtk/drumPadMotion.js` in
   WebKitGTK (9 checks and the frame rates, run by hand through `meterButtonParts.py`).
+
+## The Crossfader (2026-11-30)
+
+The fourteenth component. The owner said "next components" after the Drum Pads; the Crossfader was the
+simplest of the three left from the last choice (with the chord pad and arp), so it came first, with the
+catalogue below as I proposed it and the rules carried over.
+
+### What it is
+
+- **What it draws** (`editor/CrossfaderRenderer.svelte`, geometry and gains in `utils/crossfaderLayout.js`).
+  A groove, filled with the A side's colour up to the handle and the B side's after it, a centre detent
+  line, the handle in one of five shapes, the two sides' names and, if asked, a bar for each side's gain
+  under the fader's curve (equal power, linear or sharp).
+- **What moves already.** The handle under the hand, snapping into the centre detent, and its spring
+  back to rest (the shared spring, `utils/returnToRest.js`). The animation engine reaches the whole box.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole fader |
+| Handle | 2 | Lift (grows while held), Detent snap (a tick of light through the centre), Settle (shudders arriving at its spring's rest), Scratch trail (ghosts where it was) |
+| Blend | 2 | Side glow (each end lit by its gain), Gain meters (the fader's own bars), Blend wash (the two colours across it), Cut flash (a flash as it reaches an end) |
+| Words | 2 | Percent, Decibels (each side's gain under the curve), Side thrown (a side's name as it is cut to) |
+| Demo | 2 | Sweep, Cuts, Drift |
+
+**Panels**, five: Attention (Graphite), Handle (Chrome), Blend (Aerospace), Words (Phosphor), Demo
+(Gimbal Ring), sets whose A and B sides are two colours, so the blend shows. Most move by a Demo of their
+own; Lift and Settle wait for a hand (Settle's fader springs to the centre).
+
+### As built (2026-11-30)
+
+- **The motion** (`utils/crossfaderMotion.js`, pure): where it rests, by its spring (none for a fader
+  that latches, the default); the Demo's paths (a sweep resting at each end, cuts slammed between the
+  ends in time, 18 ms each as a hand's are, a drift that never reaches an end) and how a hand takes one
+  over and gives it back after a pause, eased in from where the handle is; the lift, the snap, the settle
+  and a cut by time; the trail; the readout's words, decibels under the fader's own law.
+- **Where it runs.** The renderer keeps its own clock while the Demo runs or something fades, only in
+  Preview and the player. What it draws is the Demo's mix or the hand's; what its ports send is the
+  hand's alone (`crossfaderShowcase.mjs` binds a fader's mix and counts the writes). The preview surface
+  tells it whether a hand holds it (`__held`) and whether a Demo may move it (`__testSignals`).
+- **The trail.** A cut crosses the whole track between two frames, so ghosts at the frames alone were
+  two handles, not a streak: the trail keeps the sample a jump starts from (it thinned it away at first)
+  and fills the path between with ghosts a fixed step apart. WebKitGTK's check caught it, where
+  Chromium's happened to sample a slower move.
+- **Detent snap** fires as the handle passes the centre, not only as it lands in it, as the wheels'
+  detent tick does: a Demo sweeping through the centre shows it too.
+- **The handle's parts stay the svg's own children.** The lift first scaled a group round them, and the
+  component behaviour harness, which finds the handle as the svg's last rect, read the gain bars instead
+  (two Crossfader cases failed); the transform now goes on each part, as the XY pad's grid had to stay
+  `<line>`s for the same harness.
+- **Refused, with the reason:** Detent snap on a fader with no detent; Settle on one with no spring; Lift
+  and Settle on one no hand may move. The rest show where the handle is, which a script or the synth
+  moves as well.
+- **Its shadows are cast, not filtered,** as the wheels' are. In WebKitGTK every panel draws 62 frames a
+  second in Preview, its handles moving.
+- **Checked by** `test/crossfaderMotion.test.js` and `test/crossfaderPresets.test.js`;
+  `browser-checks/crossfaderShowcase.mjs` in Chromium (in runAll), the Demo silent to a bound parameter
+  and the hand writing it; and `webkitgtk/crossfaderMotion.js` in WebKitGTK (7 checks and the frame
+  rates, run by hand through `meterButtonParts.py`).

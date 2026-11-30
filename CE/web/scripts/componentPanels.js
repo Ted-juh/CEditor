@@ -21,6 +21,7 @@ import { JOYSTICK_PRESETS } from '../src/CE_Application/utils/joystickPresets.js
 import { STEP_SEQUENCER_PRESETS } from '../src/CE_Application/utils/stepSequencerPresets.js';
 import { WHEEL_PRESETS } from '../src/CE_Application/utils/wheelPresets.js';
 import { DRUM_PAD_PRESETS } from '../src/CE_Application/utils/drumPadPresets.js';
+import { CROSSFADER_PRESETS } from '../src/CE_Application/utils/crossfaderPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2056,3 +2057,89 @@ after(1500, lookHere);
 ];
 
 export const DRUM_PAD_PANELS = DRUM_PANELS_LIST;
+
+// --- The Crossfader (docs/design/component-presets.md, The Crossfader) ------------------------------
+// Five panels, each a group of utils/crossfaderPresets.js, a tile a fader wearing one preset. Most move
+// by a Demo of their own (drawn, never sent, never in a plug-in), a hand taking it over; what plays
+// under the hand (Lift, Settle) waits for it. Attention's stand still.
+//
+// Sets reused, each once among the crossfaders, chosen for A and B sides of two colours, so the blend
+// can be seen.
+const XFADE_LOOKS = {
+  attention: { set: 'graphite-studio', bg: 'FF1C1E21', ink: 'FFF0F2F4', how: 'FF8FC3FF', what: 'FFC3C7CC' },
+  handle: { set: 'chrome', bg: 'FF141B24', ink: 'FFEEF4FA', how: 'FF7FD6FF', what: 'FFBFC9D3' },
+  blend: { set: 'aerospace', bg: 'FF12161B', ink: 'FFF1F3F5', how: 'FFFFA466', what: 'FFC2C8CE' },
+  words: { set: 'phosphor', bg: 'FF101410', ink: 'FFE9F5EC', how: 'FF6CFF9A', what: 'FFBCC9BF' },
+  demo: { set: 'gimbal-ring', bg: 'FF1F282D', ink: 'FFF0F4F4', how: 'FFFFB07A', what: 'FFC4CDCF' },
+};
+const XFADE_TILE_W = 262;
+const XFADE_SIZE = [226, 54];
+const xfadeEntries = (group) => CROSSFADER_PRESETS.filter((entry) => entry.group === group);
+
+/**
+ * A panel of Crossfader tiles: a title, a note, and per tile a fader wearing one preset, set up by
+ * `tile(fader, entry, i)` before it is worn (a Demo, a spring), with the tile's captions.
+ */
+function xfadePanel(group, label, note, tile = () => {}, { script = null } = {}) {
+  const look = XFADE_LOOKS[group];
+  const entries = xfadeEntries(group);
+  const [w, h] = XFADE_SIZE;
+  const columns = Math.min(4, entries.length);
+  const tileH = h + 34 + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = 4 * XFADE_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`crossfader-${group}`, `Crossfader ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Crossfader · ${label}`, 30, 22, 760, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  const offset = ((4 - columns) * XFADE_TILE_W) / 2;
+  entries.forEach((entry, i) => {
+    const x = 30 + offset + (i % columns) * XFADE_TILE_W;
+    // Room above each fader for its names, the readout and a side's name thrown up.
+    const y = TOP + Math.floor(i / columns) * tileH + 34;
+    const name = pascal(entry.slug);
+    const fader = f.add('Crossfader', name, x + (XFADE_TILE_W - w) / 2, y, w, h);
+    fader._children.Core.description = `${entry.name}: ${entry.what}.`;
+    tile(fader, entry, i);
+    wear(fader, entry, carried, look.set);
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, XFADE_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, XFADE_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 12, y + h + 52, XFADE_TILE_W - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** In Preview a fader moves by itself (never in a plug-in): `kind` sweep, cuts or drift. */
+const xfades = (fader, kind) => { fader._children.Crossfader.demo = kind; };
+
+const XFADE_PANELS_LIST = [
+  ['crossfader-attention', () => xfadePanel('attention', 'Attention', 'the whole fader. Look here plays from a script; Beat pulse waits for the transport: press Play.', () => {}, {
+    script: { name: 'Look here', source: `// Plays the Look here fader's own animation every four seconds, as a panel would to draw the eye
+// to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['crossfader-handle', () => xfadePanel('handle', 'Handle', 'the handle itself. Drag Lift and Settle and let go; the others move by themselves in Preview.', (fader, entry) => {
+    if (entry.slug === 'detent-snap') xfades(fader, 'sweep');
+    if (entry.slug === 'scratch-trail') xfades(fader, 'cuts');
+    // A spring to the centre, for the handle to shudder as it arrives.
+    if (entry.slug === 'settle') Object.assign(fader._children.Crossfader, { returnMode: 'center', returnTime: 220, returnCurve: 'ease' });
+  })],
+  ['crossfader-blend', () => xfadePanel('blend', 'Blend', 'how much of each side is heard. Each moves by itself in Preview; take a handle and it waits for you.', (fader, entry) => {
+    xfades(fader, { 'side-glow': 'sweep', 'gain-meters': 'drift', 'blend-wash': 'sweep', 'cut-flash': 'cuts' }[entry.slug]);
+  })],
+  ['crossfader-words', () => xfadePanel('words', 'Words', 'the blend in a mixer\'s words. Each moves by itself in Preview; take a handle and it waits for you.', (fader, entry) => {
+    xfades(fader, { percent: 'drift', decibels: 'sweep', 'side-thrown': 'cuts' }[entry.slug]);
+  })],
+  ['crossfader-demo', () => xfadePanel('demo', 'Demo', 'the handle moves by itself in Preview, drawn and never sent, never in a plug-in. Take it; let go and it comes back.')],
+];
+
+export const CROSSFADER_PANELS = XFADE_PANELS_LIST;

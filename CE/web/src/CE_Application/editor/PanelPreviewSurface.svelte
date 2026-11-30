@@ -169,6 +169,7 @@
   import { stepMotionOf, stepMotionMoves } from '../utils/stepSequencerMotion.js';
   import { wheelMotionOf, wheelMoves } from '../utils/wheelMotion.js';
   import { drumMotionOf, drumMotionMoves } from '../utils/drumPadMotion.js';
+  import { crossfaderMotionOf, crossfaderMoves } from '../utils/crossfaderMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
   import {
@@ -2534,19 +2535,27 @@
   }
   function applyCrossfaderValueSource(control, resolved) {
     if (!isCrossfaderControl(control)) return resolved;
-    const sess = sessionFor(control)?.xfadeMix;
-    if (typeof sess !== 'number') return resolved;
+    const session = sessionFor(control);
+    const sess = session?.xfadeMix;
     const base = resolved?.control ?? control;
     const x = base?._children?.Crossfader;
     if (!x) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Crossfader: { ...x, __mix: sess } } } };
+    // A fader with motion (utils/crossfaderMotion.js; the Components showcase's Crossfader) is told
+    // whether a hand holds it and whether its Demo may move it here (`testSignals`: never in an
+    // exported plug-in). Drawn only: the mix its ports send is the hand's, and the Demo's is never it.
+    const moves = crossfaderMoves(crossfaderMotionOf(x));
+    if (typeof sess !== 'number' && !moves) return resolved;
+    const next = { ...x };
+    if (typeof sess === 'number') next.__mix = sess;
+    if (moves) { next.__held = session?.xfadeHeld === true; next.__testSignals = testSignals; }
+    return { ...resolved, control: { ...base, _children: { ...base._children, Crossfader: next } } };
   }
   function handleCrossfaderPointerDown(control, localPoint) {
     if (!isCrossfaderControl(control) || crossfaderConfig(control).editable === false) return false;
     const raw = crossfaderMixFromPx(localPoint.x, localPoint.y, xfadeGeomFor(control));
     const mix = crossfaderDetent(raw, crossfaderConfig(control).detent);
     xfadeDrag = { id: getControlId(control) };
-    patchControlSession(getControlId(control), { xfadeMix: mix });
+    patchControlSession(getControlId(control), { xfadeMix: mix, xfadeHeld: true });
     emitControlPortFanout(xfadeControlWith(control, mix), 'continuous');
     return true;
   }
@@ -9323,6 +9332,7 @@
     if (xfadeDrag && activeControl) {
       const mix = xfadeWorkingMix(activeControl);
       xfadeDrag = null;
+      patchControlSession(activeId, { xfadeHeld: false });
       if (!startCrossfaderReturn(activeControl)) {
         commitXfadeMix(activeControl, mix);
         patchControlSession(activeId, { xfadeMix: undefined });

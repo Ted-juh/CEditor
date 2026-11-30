@@ -861,6 +861,8 @@ assert.deepEqual(await ev(() => window.__anim.builtinRows()), [{
   component: 'Pitch and mod wheels', groups: ['Attention', 'Wheel', 'Light', 'Readout', 'Trace', 'Demo'], count: 22, first: 'Pulse always',
 }, {
   component: 'Drum Pads', groups: ['Attention', 'Strike', 'Light', 'Roll', 'Words', 'Demo'], count: 21, first: 'Pulse always',
+}, {
+  component: 'Crossfader', groups: ['Attention', 'Handle', 'Blend', 'Words', 'Demo'], count: 19, first: 'Pulse always',
 }]);
 await ev(() => window.__anim.libraryButton('ce:knob:lift', 'Apply'));
 await settle();

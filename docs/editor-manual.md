@@ -863,6 +863,21 @@ it over, and two seconds after your last it plays again. All of it plays in Prev
 plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
 nothing moves, and a held pad still shows how hard it was struck.
 
+### Crossfader motion
+
+Under **Motion** a **Crossfader** can show more of what its handle is doing: growing a little while you
+hold it (**Lift**), a tick of light as it passes the centre detent (**Snap**), a shudder as its spring
+brings it back to rest (**Settle**), and ghosts where it just was, a fast move left as a streak
+(**Trail**). Each end can be lit by how much of its side is heard (**Side glow**), the two sides' colours
+washed across it as they mix (**Wash**), and a flash can mark the moment the handle reaches an end
+(**Cut flash**), with that side's name thrown up (**Throw**). **Readout** says the blend between the two
+names, as **Percent** (how much of each, out of a hundred) or **Decibels** (each side's gain under the
+fader's curve). **Demo** moves the handle by itself in Preview (a **Sweep** from end to end, **Cuts** in
+time between the ends, or a slow **Drift** about the centre): it moves what is drawn and sends nothing,
+your hand takes it over, and a moment after you let go the demo takes it back. All of it plays in
+Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in;
+under reduced motion nothing moves, and the readout still says the blend.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1575,6 +1590,10 @@ Velocity thrown, Header ticker) and **Demo** (Rock, Breakbeat, Four on the floor
 strike shows is refused on a grid no hand may play and no Demo strikes; without a Demo, Roll strobe wants
 a pad or a corner that rolls, Flam a corner that flams, Choke snuff two pads in one choke group and
 Velocity light a velocity that varies; Header ticker is refused where the header is hidden.
+**Crossfader** has **Attention**, the whole fader; **Handle** (Lift, Detent snap, Settle, Scratch trail),
+**Blend** (Side glow, Gain meters, Blend wash, Cut flash), **Words** (Percent, Decibels, Side thrown) and
+**Demo** (Sweep, Cuts, Drift), all settings. Detent snap is refused on a fader with no detent, Settle on
+one with no spring, and Lift and Settle on one no hand may move.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1799,7 +1818,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   **Demo**. **Pitch and mod wheels** is the twelfth, each tile a pitch wheel and a mod wheel side by
   side: **Pitch and mod wheels Attention**, **Wheel**, **Light**, **Readout**, **Trace** and **Demo**.
   **Drum Pads** is the thirteenth, each tile a General MIDI kit: **Drum Pads Attention**, **Strike**,
-  **Light**, **Roll**, **Words** and **Demo**.
+  **Light**, **Roll**, **Words** and **Demo**. **Crossfader** is the fourteenth: **Crossfader
+  Attention**, **Handle**, **Blend**, **Words** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1837,7 +1857,9 @@ Most of them play by themselves. A few wait for you:
   lamp** wait for your hand (bend a wheel and let go), and **Attention**'s Look here runs a small script.
   The **Drum Pads** grids strike grooves by themselves in Preview and send no note; strike a pad and the
   groove waits for you (in **Drum Pads Roll** hold the closed hat to roll it, or strike a pad's lower-left
-  corner to flam), and **Drum Pads Attention**'s Look here runs a small script, so trust it.
+  corner to flam), and **Drum Pads Attention**'s Look here runs a small script, so trust it. Most of
+  the **Crossfader** handles move by themselves in Preview and send nothing; **Lift** and **Settle** wait
+  for your hand (drag the handle and let go), and **Crossfader Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

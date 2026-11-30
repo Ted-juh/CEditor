@@ -170,6 +170,16 @@ const DRUM_PAD_FIELD_SWITCHES = Object.freeze([
   'DrumPads.afterglow', 'DrumPads.heat', 'DrumPads.chokeSnuff', 'DrumPads.rollStrobe', 'DrumPads.flamFlash',
   'DrumPads.nameThrown', 'DrumPads.velocityThrown', 'DrumPads.headerTicker',
 ]);
+// The Crossfader's handle, blend, words and demo (utils/crossfaderMotion.js). `showGains` is the gain
+// meters the Gain meters preset turns on.
+const CROSSFADER_FIELD_WORDS = Object.freeze({
+  'Crossfader.readout': ['off', 'percent', 'decibels'],
+  'Crossfader.demo': ['off', 'sweep', 'cuts', 'drift'],
+});
+const CROSSFADER_FIELD_SWITCHES = Object.freeze([
+  'Crossfader.lift', 'Crossfader.detentSnap', 'Crossfader.settle', 'Crossfader.scratchTrail', 'Crossfader.sideGlow',
+  'Crossfader.blendWash', 'Crossfader.cutFlash', 'Crossfader.sideThrown', 'Crossfader.showGains',
+]);
 const JOYSTICK_FIELD_SWITCHES = Object.freeze([
   'Joystick.showTrail', 'Joystick.growHand', 'Joystick.touchRipple', 'Joystick.heldGlow', 'Joystick.stretch',
   'Joystick.settle', 'Joystick.litGrid', 'Joystick.gridRipple', 'Joystick.quadrantTint', 'Joystick.drawOn',
@@ -264,6 +274,9 @@ export function cleanPreset(raw) {
     // Drum Pads' strike, light, roll, words and demo.
     else if (DRUM_PAD_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (DRUM_PAD_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Crossfader's handle, blend, words and demo.
+    else if (CROSSFADER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (CROSSFADER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

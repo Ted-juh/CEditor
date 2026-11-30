@@ -9,7 +9,7 @@ import { SONGS } from './songBookPanels.js';
 import { MECHANISMS } from './mechanismsPanels.js';
 import { GALLERY } from './galleryPanels.js';
 import { SYNTHS } from './synthPanels.js';
-import { KNOB_PANELS, SLIDER_PANELS, BUTTON_PANELS, CHOICE_PANELS, METER_PANELS, LCD_PANELS, KEYBOARD_PANELS, PIXEL_PANELS, ENVELOPE_PANELS, JOYSTICK_PANELS, STEP_SEQUENCER_PANELS, WHEEL_PANELS, DRUM_PAD_PANELS } from './componentPanels.js';
+import { KNOB_PANELS, SLIDER_PANELS, BUTTON_PANELS, CHOICE_PANELS, METER_PANELS, LCD_PANELS, KEYBOARD_PANELS, PIXEL_PANELS, ENVELOPE_PANELS, JOYSTICK_PANELS, STEP_SEQUENCER_PANELS, WHEEL_PANELS, DRUM_PAD_PANELS, CROSSFADER_PANELS } from './componentPanels.js';
 import { serializePanel } from '../src/CE_Application/stores/panelModel.js';
 
 const PANELS = join(import.meta.dirname, '../../panels');
@@ -34,6 +34,7 @@ export const COLLECTIONS = Object.freeze({
   stepseq: { folder: 'Components/Step Sequencer', list: STEP_SEQUENCER_PANELS },
   wheel: { folder: 'Components/Pitch and mod wheels', list: WHEEL_PANELS },
   drumpads: { folder: 'Components/Drum Pads', list: DRUM_PAD_PANELS },
+  crossfader: { folder: 'Components/Crossfader', list: CROSSFADER_PANELS },
 });
 
 /** The folder a collection is written to. */

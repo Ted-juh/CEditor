@@ -11,6 +11,7 @@
 // and holds every select that names a `table` to exactly the values the component reads.
 
 import { CROSSFADER_LAWS } from '../utils/crossfaderLayout.js';
+import { XFADE_DEMOS, XFADE_DEMO_LABELS, XFADE_READOUTS, XFADE_READOUT_LABELS } from '../utils/crossfaderMotion.js';
 import { RETURN_CURVES, RETURN_MODES } from '../utils/returnToRest.js';
 import {
   CHORDPAD_LAYOUTS, CROSSFADER_ORIENTATIONS, MATRIX_CELL_STYLES, METER_ORIENTATIONS, NOTERIBBON_MOD_AXES, NOTERIBBON_ORIENTATIONS, NOTERIBBON_VELOCITY_SOURCES,
@@ -85,6 +86,28 @@ export const CROSSFADER_FIELDS = [
 ];
 
 const springing = (values) => String(values.returnMode ?? 'none') !== 'none';
+
+// Its motion (utils/crossfaderMotion.js), drawn in Preview and the player, never sent.
+export const CROSSFADER_MOTION_FIELDS = [
+  { key: 'lift', kind: 'toggle', label: 'Lift', span: 1, defaultOn: false, hint: 'The handle grows a little while it is held.' },
+  { key: 'detentSnap', kind: 'toggle', label: 'Snap', span: 1, defaultOn: false, hint: 'A tick of light as it passes the centre detent.' },
+  { key: 'settle', kind: 'toggle', label: 'Settle', span: 1, defaultOn: false, hint: 'The handle shudders as it springs back to rest.' },
+  { key: 'scratchTrail', kind: 'toggle', label: 'Trail', span: 1, defaultOn: false, hint: 'Ghosts of the handle where it just was.' },
+  { key: 'sideGlow', kind: 'toggle', label: 'Side glow', span: 1, defaultOn: false, hint: 'Each end lit by how much of its side is heard.' },
+  { key: 'blendWash', kind: 'toggle', label: 'Wash', span: 1, defaultOn: false, hint: 'The two sides\' colours across the fader, as they mix.' },
+  { key: 'cutFlash', kind: 'toggle', label: 'Cut flash', span: 1, defaultOn: false, hint: 'A flash at an end as the handle reaches it.' },
+  { key: 'sideThrown', kind: 'toggle', label: 'Throw', span: 1, defaultOn: false, hint: 'A side\'s name thrown up as the handle reaches its end.' },
+  {
+    key: 'readout', kind: 'select', label: 'Readout', span: 2, default: 'off', table: XFADE_READOUTS,
+    hint: 'The blend between the two names: how much of each out of a hundred, or each side\'s gain under the curve.',
+    options: XFADE_READOUTS.map((unit) => [unit, XFADE_READOUT_LABELS[unit]]),
+  },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: XFADE_DEMOS,
+    hint: 'In Preview only: the handle moves by itself, drawn and never sent, until a hand takes it; back after a pause when the hand lets go. Never in an exported plug-in.',
+    options: XFADE_DEMOS.map((demo) => [demo, XFADE_DEMO_LABELS[demo]]),
+  },
+];
 
 export const CROSSFADER_RETURN_FIELDS = [
   {
@@ -374,7 +397,7 @@ export const MATRIX_FIELDS = [
 /** Every field set, by the model section it edits. */
 export const FIELD_SETS = {
   Kinetic: KINETIC_FIELDS,
-  Crossfader: [...CROSSFADER_HANDLE_FIELDS, ...CROSSFADER_FIELDS, ...CROSSFADER_RETURN_FIELDS],
+  Crossfader: [...CROSSFADER_HANDLE_FIELDS, ...CROSSFADER_FIELDS, ...CROSSFADER_RETURN_FIELDS, ...CROSSFADER_MOTION_FIELDS],
   Ribbon: [...RIBBON_FIELDS, ...RIBBON_RETURN_FIELDS, ...RIBBON_DISPLAY_FIELDS, ...RIBBON_MOTION_FIELDS],
   NoteRibbon: [...NOTERIBBON_KEYBOARD_FIELDS, ...NOTERIBBON_PERFORMANCE_FIELDS, ...NOTERIBBON_APPEARANCE_FIELDS],
   ChordPad: [...CHORDPAD_FIELDS, ...CHORDPAD_PERFORMANCE_FIELDS],

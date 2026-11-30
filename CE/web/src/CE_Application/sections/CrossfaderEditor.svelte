@@ -5,11 +5,12 @@
   import PropertyToggle from '../properties/PropertyToggle.svelte';
   import SwatchCluster from '../properties/SwatchCluster.svelte';
   import FieldList from '../properties/FieldList.svelte';
-  import { CROSSFADER_FIELDS, CROSSFADER_HANDLE_FIELDS, CROSSFADER_RETURN_FIELDS } from '../models/inspectorFieldSets.js';
+  import { CROSSFADER_FIELDS, CROSSFADER_HANDLE_FIELDS, CROSSFADER_RETURN_FIELDS, CROSSFADER_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
   import HeaderPill from '../properties/HeaderPill.svelte';
   import ArrowLeftRight from 'lucide-svelte/icons/arrow-left-right';
   import IterationCcw from 'lucide-svelte/icons/iteration-ccw';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
 
   let { control = null } = $props();
 
@@ -33,6 +34,11 @@
 
   <PropertySection title="Return to rest" icon={IterationCcw}>
     <FieldList fields={CROSSFADER_RETURN_FIELDS} values={x} {set} />
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never sent (utils/crossfaderMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={CROSSFADER_MOTION_FIELDS} values={x} {set} />
   </PropertySection>
 
   <PropertySection title="Labels & colours" icon={Palette}>

@@ -207,6 +207,17 @@ const EXEMPT = {
   'drumpads.velocityThrown': 'ditto',
   'drumpads.headerTicker': 'ditto',
   'drumpads.demo': 'a stand-in for a hand in Preview only, drawn and never sent; nothing a script plays',
+  // The Crossfader's motion (utils/crossfaderMotion.js): how the handle and the blend draw, never a value.
+  'crossfader.lift': 'how the handle is drawn under the hand and at rest, set with its look',
+  'crossfader.detentSnap': 'ditto',
+  'crossfader.settle': 'ditto',
+  'crossfader.scratchTrail': 'ditto',
+  'crossfader.sideGlow': 'how the blend is lit, set with its look',
+  'crossfader.blendWash': 'ditto',
+  'crossfader.cutFlash': 'ditto',
+  'crossfader.readout': 'the words its readout uses, set with its look',
+  'crossfader.sideThrown': 'ditto',
+  'crossfader.demo': 'a stand-in for a hand in Preview only, drawn and never sent; a script moves the handle with its mix verb',
 };
 
 /** Every field of a family's section that no verb writes. */
