@@ -11,6 +11,8 @@
 #include <thread>
 #if JUCE_MAC
  #include <unistd.h>
+ #define HOSTAGE_MAC_REMOTE_HOST 1
+ #include "MacRemoteEditor.h"
 #endif
 
 #if JUCE_WINDOWS
@@ -165,6 +167,20 @@ public:
         : juce::AudioProcessorEditor (&ownerToUse), owner (ownerToUse)
     {
         setOpaque (true);
+       #if JUCE_MAC
+        nativeView = [[HostageRemoteEditorView alloc] initWithFrame:NSMakeRect (0, 0, 420, 240)];
+        nativeView.wantsLayer = YES;
+        nativeView->forward = [this] (const juce::var& event)
+        {
+            juce::MemoryBlock reply;
+            juce::String error;
+            owner.request (MessageType::editorInput, jsonPayload (event), MessageType::editorInput,
+                           reply, 100, error, false);
+        };
+        macView.setView (nativeView);
+        [nativeView release]; // NSViewComponent owns the view from now on.
+        addAndMakeVisible (macView);
+       #endif
        #if JUCE_LINUX
         addAndMakeVisible (socket);
        #endif
@@ -174,6 +190,11 @@ public:
 
     ~RemoteEditor() override
     {
+       #if JUCE_MAC
+        nativeView->forward = {};
+        macView.setView (nullptr);
+        nativeView = nil;
+       #endif
         stopTimer();
         watcher.reset();
         // Close also cancels/parks an editor that is still opening and has not published its
@@ -195,15 +216,6 @@ public:
     void paint (juce::Graphics& graphics) override
     {
         graphics.fillAll (juce::Colour (0xff171a1d));
-       #if JUCE_MAC
-        if (child != 0)
-        {
-            graphics.setColour (juce::Colour (0xff9aa5b1));
-            graphics.drawFittedText (owner.getName() + " is open in a separate window. Double-click here to bring it forward.",
-                getLocalBounds().reduced (18), juce::Justification::centred, 3);
-            return;
-        }
-       #endif
         if (child != 0)
             return;         // the plug-in's own window is over this
         graphics.setColour (juce::Colour (0xff9aa5b1));
@@ -272,6 +284,9 @@ private:
             stopTimer();
             closeWorkerEditor();
             child = 0;
+           #if JUCE_MAC
+            nativeView.layer.sublayers = @[];
+           #endif
             childPixelSize = {};
         }
         hostWindow = handle;
@@ -339,6 +354,16 @@ private:
                 placedArea = {};
                 placedClipArea = {};
                 placedShowing = false;
+               #if JUCE_MAC
+                if (macEditor::supported())
+                {
+                    CALayer* remote = [NSClassFromString (@"CALayerHost") layer];
+                    [(id) remote setContextId:(unsigned) child];
+                    remote.frame = nativeView.bounds;
+                    remote.autoresizingMask = kCALayerWidthSizable | kCALayerHeightSizable;
+                    nativeView.layer.sublayers = @[remote];
+                }
+               #endif
                 startTimer (250);
                 repaint();
             }
@@ -347,9 +372,7 @@ private:
             // in a DPI-aware JUCE peer, which makes the OUTER HWND 125% larger on a 125% display.
             // The protocol's reported size is still the plug-in content size and is therefore
             // the size the borrowed HWND must keep. Hostage converts it to logical units once.
-           #if ! JUCE_MAC
             updateSizeFromChild (width, height);
-           #endif
             if (! readyReported)
             {
                 readyReported = true;
@@ -376,12 +399,15 @@ private:
             if (child != 0)
             {
                 child = 0;
+               #if JUCE_MAC
+                nativeView.layer.sublayers = @[];
+               #endif
                 childPixelSize = {};
                 startTimer (20);
                 repaint();
             }
            #if JUCE_MAC
-            failure = state == "idle" ? "Plug-in window closed. Double-click here to reopen." : juce::String();
+            failure = state == "idle" ? "Plug-in editor closed. Double-click here to reopen." : juce::String();
             startTimer (state == "idle" ? 250 : 20);
             repaint();
            #endif
@@ -390,12 +416,18 @@ private:
         {
             stopTimer();
             child = 0;
+           #if JUCE_MAC
+            nativeView.layer.sublayers = @[];
+           #endif
             failure = owner.getName() + " did not open its interface.";
             repaint();
         }
     }
 
    #if JUCE_MAC
+    void resized() override { macView.setBounds (getLocalBounds()); }
+    juce::NSViewComponent macView;
+    HostageRemoteEditorView* nativeView = nil;
     void mouseDoubleClick (const juce::MouseEvent&) override
     {
         if (hostWindow != 0) owner.sendEditorOpen (hostWindow);

@@ -55,7 +55,7 @@ it is not included in the HoSTage package.
 | Build | Intel and universal presets, native juceaide bootstrap, patched vendored JUCE modules retained | Apple compiler/SDK compatibility, full link, embedded UI |
 | Worker audio transport | POSIX shared memory plus nonblocking FIFO wake endpoints; existing audio layout and sequence protocol retained | Cross-process tests, timing at small buffers, FIFO behavior on Darwin |
 | Worker lifetime | `kqueue` process-exit monitoring plus parent identity check and independent watchdog | Host crash while constructor/editor/audio hangs; worker exits and endpoints disappear |
-| Plug-in editors | Worker-owned native top-level window; host placeholder can reopen/raise it by double-click | Focus, resizing, close/reopen, plug-in-specific behavior, hiding when rack closes |
+| Plug-in editors | Remote layer in sidebar or explicit floating host window; vendor code stays in worker | Wider vendor/OS coverage, GPU-only views, Retina/multiple displays and IME |
 | Scanning | System and per-user Mac VST3 paths; thin and universal Mach-O architecture detection | Scanner loading real Intel/ARM plug-ins, wrong-architecture diagnostics |
 | CTRL49 | CoreMIDI device/entity discovery, JUCE MIDI input, paced CoreMIDI display output, lights, disconnect detection | Actual endpoint order, USB passthrough, SysEx pacing, display/encoder feedback, reconnect |
 | Bundle | Scanner and worker beside the executable in `Contents/MacOS`, editor manifest, microphone description | Launch from Finder and outside the checkout; permission prompts |
@@ -79,8 +79,8 @@ are release-hardening differences, not claims of equivalent containment.
 
 - Standalone HoSTage with native Mac VST3s. No Audio Units, Windows VST bridging, Intel-to-ARM
   plug-in bridge, or Mac export-toolchain port was added.
-- Plug-in editors are separate windows. Cross-process `NSView` pointers are never dereferenced
-  by the host, and no Mac editor screenshot capture is claimed.
+- Plug-in editors use a remote raster/layer bridge with non-public Mac APIs. The host
+  never dereferences worker NSView pointers. Library editor thumbnails are not validated.
 - CTRL49's provisional four-cable map comes from the established Linux USB mapping:
   display output 1, private controls input 3, blue lights output 4. CoreMIDI ordering is **not
   yet observed on hardware**. Discovery refuses ambiguous devices or an unexpected cable count.
@@ -211,6 +211,10 @@ are stored in scripts. A development/ad-hoc ZIP is not a notarized release.
 
 ## Three-plugin Intel VM validation (2026-11-30)
 
+The first preview used separate worker-owned windows. Its original lifecycle
+checks below did not validate native-sidebar embedding. The remote-sidebar
+implementation and its separate validation are recorded in the following section.
+
 The installed ad-hoc preview was tested with Dexed 1.1.1 and Surge XT 1.3.4 as
 instruments, and TDR Nova 2.2.3 as an insert on Surge XT. A valid Pro licence
 was installed through the normal licence panel before this test.
@@ -218,7 +222,7 @@ was installed through the normal licence panel before this test.
 - All three ran simultaneously. Each native editor opened, closed through its
   macOS close button, and reopened through the host's double-click action.
 - Fixed worker foreground activation on Mac when opening/reopening an editor:
-  ordering its NSWindow alone left it behind the host. The worker now calls
+  ordering its NSWindow alone left it behind the host. That preview called
   `juce::Process::makeForegroundProcess()` before bringing the frame forward.
 - Saved a rack to the Library, removed both instrument parts (including Nova),
   and restored the saved rack. All three plugin state hashes matched exactly.
@@ -229,6 +233,60 @@ was installed through the normal licence panel before this test.
 
 Apple-silicon execution, physical hardware, older macOS, Nova sidechain routing,
 long-duration stability and notarized distribution still need validation.
+
+## Isolated native sidebar (2026-11-30)
+
+The native-pane action now embeds the vendor editor in HoSTage's sidebar.
+Vendor code still executes in a separate worker. The explicit floating-editor
+button still opens a host-owned floating window containing the same remote view.
+
+Implementation:
+- An invisible AppKit worker view is rasterized at up to 30 Hz and published
+  through CAContext/CALayerHost; no screen-recording permission is required.
+- The host forwards mouse, drag, wheel and key events over the existing control
+  channel. Worker-local hit-test routing lets vendor frameworks handle those
+  events; vendor popup menus remain native and use the pane's screen position.
+- Closing detaches the remote layer and parks the local editor. Reopening reuses
+  it. Mac close is queued rather than synchronously blocking the host on AppKit.
+- Workers disable App Nap for their lifetime using JUCE's scoped activity guard.
+  Hidden workers otherwise exhibited multi-second message-loop delays. Those
+  delays were absent in the follow-up run; a 263 ms Surge startup dispatch was
+  still recorded, so this is not a latency benchmark.
+
+Validation in the Intel VM (macOS 26.7.3), ad-hoc build `mac-embed-18`:
+- Dexed 1.1.1, Surge XT 1.3.4 and TDR Nova 2.2.3 render in the sidebar, close and
+  reopen. Repeated reopen keeps each worker generation unchanged.
+- Exercised Dexed Mono and its native preset menu, Surge's scene/pitch controls,
+  Nova's EQ graph and numeric text entry. Reopened editors retain the edits.
+- Dexed also switches to the explicit floating view and back to the sidebar.
+- Saved a Library rack, removed both parts (including Nova), restored it, then
+  saved and restarted HoSTage. All three serialized states match the saved
+  manifest byte-for-byte. Nova's 713 Hz / 5 dB band remains visible after restore.
+- Deliberately sent SIGKILL to Nova's verified worker while its sidebar was open.
+  HoSTage kept the same PID, recovered Nova, and reopened its sidebar with the
+  saved settings. Worker-exit/close-error messages at this test point are expected.
+- Five native tests passed: protocol, shared data plane, block bridge, Mac
+  transport and Mach-O architecture parsing. Build and ad-hoc packaging passed.
+
+Restored state hashes:
+- Dexed: `4c4791a8641bbcf0-22716`
+- Surge XT: `eb94aea78dd31afc-92656`
+- TDR Nova: `998b54740baa9a6-6952`
+
+This remains a preview. CAContext/CALayerHost are non-public macOS interfaces,
+checked at runtime; an unavailable bridge reports editor failure, not an
+in-process fallback. OS updates and other vendor frameworks require validation.
+GPU-only/Metal/OpenGL editors, IME composition, drag/drop, accessibility, Retina
+and multiple displays are not covered by these three plugin tests. Large native
+editors use the existing pane scrolling (Surge exceeds the pane width here).
+Apple silicon, physical audio/MIDI, older macOS, long-duration use and notarized
+distribution remain unverified. No licence bypass was introduced.
+
+The layer transport follows the approach documented in Chromium's
+[remote-layer API](https://chromium.googlesource.com/chromium/src/+/refs/tags/128.0.6613.182/ui/base/cocoa/remote_layer_api.h).
+JUCE's activity guard uses Apple's
+[user-initiated activity](https://developer.apple.com/documentation/foundation/processinfo/activityoptions/userinitiatedallowingidlesystemsleep)
+to keep the hidden worker active while allowing system idle sleep.
 
 ## Reference points
 
