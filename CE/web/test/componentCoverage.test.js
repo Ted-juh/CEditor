@@ -350,6 +350,17 @@ const EXEMPT = {
   'timbre.targetBars': 'how the outputs are drawn, set with its look',
   'timbre.blendRing': 'ditto',
   'timbre.demo': 'a puck drawn in Preview only, never sent; a script moves the real one with ce.components.timbre',
+  // The Router's motion (utils/routerMotion.js): how the router is drawn, never what it sends.
+  'router.inputHistory': 'how the input is drawn, set with its look',
+  'router.sourceLamp': 'ditto',
+  'router.inputValue': 'ditto',
+  'router.curveTrace': 'how the curve is drawn, set with its look',
+  'router.curveGlow': 'ditto',
+  'router.nodeFlash': 'ditto',
+  'router.laneWires': 'how the lanes are drawn, set with their look',
+  'router.peakHold': 'ditto',
+  'router.laneGlow': 'ditto',
+  'router.demo': 'an input drawn in Preview only, never sent; a real controller or a linked control moves the real one',
 };
 
 /** Every field of a family's section that no verb writes. */

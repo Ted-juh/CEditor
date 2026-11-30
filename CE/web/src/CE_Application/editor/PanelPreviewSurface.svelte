@@ -181,6 +181,7 @@
   import { kineticMotionOf, kineticMoves } from '../utils/kineticMotion.js';
   import { constellationMotionOf, constellationMoves } from '../utils/constellationMotion.js';
   import { timbreMotionOf, timbreMoves } from '../utils/timbreMotion.js';
+  import { routerMotionOf, routerMoves } from '../utils/routerMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -3187,6 +3188,10 @@
     const sess = sessionFor(control);
     if (Array.isArray(sess?.routerCurve)) next.curve = sess.routerCurve;
     if (typeof sess?.routerDragIndex === 'number') next.__drag = sess.routerDragIndex;
+    // A router with motion (utils/routerMotion.js; the Components showcase's Router) is told whether its
+    // Demo may move the input drawn here (`testSignals`: never in an exported plug-in). Drawn only: what
+    // it fans out below is the real input's.
+    if (routerMoves(routerMotionOf(router))) next.__testSignals = testSignals;
     // Fan out the shaped destinations whenever the input moved (preview link).
     const id = getControlId(control);
     if (lastRouterInput[id] === undefined || Math.abs(lastRouterInput[id] - input) > 0.0015) {

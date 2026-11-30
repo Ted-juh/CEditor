@@ -2612,3 +2612,49 @@ bound to nothing, so nothing is sent.
   `browser-checks/timbreShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a pad taken
   by a real pointer; and `webkitgtk/timbreMotion.js` in WebKitGTK (12 checks and the frame rates, a pad
   taken by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Router (2026-11-30)
+
+The twenty-seventh component, after the Timbre, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/RouterRenderer.svelte`, `utils/routerLayout.js`). An expression router: a
+  source chip (mod wheel, aftertouch, breath, a CC, a linked control) and its input bar, marked LIVE or
+  TEST; a transfer curve the input is shaped by, with a dead-zone and a crosshair from input to output;
+  destination lanes it fans the shaped value to, each with a depth and a range.
+- **What moves already.** The input, as the controller sends it (or a linked control moves); the curve's
+  nodes under a hand. In Preview, with no controller, nothing.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole router |
+| Input | 2 | History (its last two seconds), Lamp, Value (0 to 127) |
+| Curve | 2 | Trace, Light (the curve lit up to the input), Node flash |
+| Lanes | 2 | Wires (lit by the flow), Peak hold, Glow |
+| Demo | 2 | Sweep (a hand rolling the wheel), Breath (swelling and letting go) |
+
+**Panels**, five, four tiles to a row, each 300 wide: Attention (Console), Input (Chrome), Curve
+(Gemstone), Lanes (Chronograph), Demo (Atelier). With no controller in Preview, every tile but
+Attention's has its input swept by a Demo, each from a test value of its own; the lanes are bound to
+nothing, so nothing is sent.
+
+### As built (2026-11-30)
+
+- **The Demo moves the input drawn, not the one sent.** Sweep rolls it from where the test value sits to
+  the top and back (4.2 s), with a hand drawn at the bar's edge; Breath draws in to a depth of its own
+  (1.1 s), holds, lets go (0.9 s) and rests. The curve, the crosshair and the lanes follow the input as
+  drawn; what the router fans out is the real input's.
+- **A hand on a curve node, or a real controller driving it, takes the Demo over**; two seconds after
+  the hand lets go the Demo moves the input again. A controller once seen keeps it: the input is then the
+  controller's.
+- **Refused, with the reason:** Light on a router with no curve; Node flash on a curve with no node
+  between its ends; what draws on the lanes where no destination is enabled. Nothing is refused for want
+  of movement: a real controller moves any router in Preview.
+- **Its shadows are cast.** In WebKitGTK the panels draw 57 to 61 frames a second.
+- **Checked by** `test/routerMotion.test.js` and `test/routerPresets.test.js`;
+  `browser-checks/routerShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a node
+  taken by a real pointer; and `webkitgtk/routerMotion.js` in WebKitGTK (12 checks and the frame rates, a
+  node taken by xdotool, run by hand through `meterButtonParts.py`).

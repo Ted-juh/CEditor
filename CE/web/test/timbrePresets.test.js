@@ -23,7 +23,7 @@ const pad = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 16 presets under Timbre, each surviving its own file, last after the Constellation', () => {
+test('the catalogue: five groups in order, 16 presets under Timbre, each surviving its own file, after the Constellation', () => {
   assert.deepEqual(TIMBRE_PRESET_GROUPS.map((g) => g.id), ['attention', 'puck', 'anchors', 'output', 'demo']);
   assert.equal(TIMBRE_PRESETS.length, 16);
   for (const entry of TIMBRE_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: five groups in order, 16 presets under Timbre, each survivi
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Timbre');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Constellation', 'after the Constellation');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Timbre');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Constellation', 'after the Constellation');
 });
 
 test('all but Attention are one setting of the Timbre section, none of it the pad or its blend', () => {

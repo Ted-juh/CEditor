@@ -24,6 +24,25 @@ import { ORBIT_DEMOS, ORBIT_DEMO_LABELS } from '../utils/orbitMotion.js';
 import { KINETIC_DEMOS, KINETIC_DEMO_LABELS } from '../utils/kineticMotion.js';
 import { CONSTELLATION_DEMOS, CONSTELLATION_DEMO_LABELS } from '../utils/constellationMotion.js';
 import { TIMBRE_DEMOS, TIMBRE_DEMO_LABELS } from '../utils/timbreMotion.js';
+import { ROUTER_DEMOS, ROUTER_DEMO_LABELS } from '../utils/routerMotion.js';
+
+// The Router's motion (utils/routerMotion.js), drawn in Preview and the player, never sent.
+export const ROUTER_MOTION_FIELDS = [
+  { key: 'inputHistory', kind: 'toggle', label: 'History', span: 1, defaultOn: false, hint: 'The input\'s last two seconds drawn across its bar.' },
+  { key: 'sourceLamp', kind: 'toggle', label: 'Lamp', span: 1, defaultOn: false, hint: 'The source\'s lamp flaring as the input moves.' },
+  { key: 'inputValue', kind: 'toggle', label: 'Value', span: 1, defaultOn: false, hint: 'The input as the controller sends it, 0 to 127, in its bar.' },
+  { key: 'curveTrace', kind: 'toggle', label: 'Trace', span: 1, defaultOn: false, hint: 'The output\'s path along the curve, fading.' },
+  { key: 'curveGlow', kind: 'toggle', label: 'Curve light', span: 1, defaultOn: false, hint: 'The curve lit up to where the input is.' },
+  { key: 'nodeFlash', kind: 'toggle', label: 'Node flash', span: 1, defaultOn: false, hint: 'A curve node flashing as the input passes it.' },
+  { key: 'laneWires', kind: 'toggle', label: 'Wires', span: 1, defaultOn: false, hint: 'Wires from the curve\'s output to each lane, lit as the value flows.' },
+  { key: 'peakHold', kind: 'toggle', label: 'Peak hold', span: 1, defaultOn: false, hint: 'Each lane\'s peak held a moment, then falling.' },
+  { key: 'laneGlow', kind: 'toggle', label: 'Lane glow', span: 1, defaultOn: false, hint: 'Each lane glowing with what it sends.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: ROUTER_DEMOS,
+    hint: 'In Preview only: the input moved by itself, never sent, until a hand takes a curve node or a real controller drives it; back a while after. Never in an exported plug-in.',
+    options: ROUTER_DEMOS.map((demo) => [demo, ROUTER_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Timbre's motion (utils/timbreMotion.js), drawn in Preview and the player, never sent.
 export const TIMBRE_MOTION_FIELDS = [
@@ -657,6 +676,7 @@ export const FIELD_SETS = {
   Orbit: ORBIT_MOTION_FIELDS,
   Constellation: CONSTELLATION_MOTION_FIELDS,
   Timbre: TIMBRE_MOTION_FIELDS,
+  Router: ROUTER_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

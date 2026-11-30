@@ -1071,6 +1071,22 @@ it moves again. All of it plays in Preview and the exported plug-in, never on th
 and the Demo never in a plug-in; under reduced motion nothing moves but the puck, and the tint, the
 weights, the swells, the bars and the ring still show the blend and what it sends.
 
+### Router motion
+
+Under **Motion** a **Router** can show what comes in: the input's last two seconds drawn across its bar
+(**History**), the source's lamp flaring as the input moves (**Lamp**), and the input as the controller
+sends it, 0 to 127, in its bar (**Value**). It can show the curve at work: the output's path along the
+curve, fading (**Trace**), the curve lit up to where the input is (**Curve light**), and a node flashing
+as the input passes it (**Node flash**). And what each destination is sent: wires from the curve's output
+to each lane, lit as the value flows (**Wires**), each lane's peak held a moment and then falling (**Peak
+hold**), and each lane glowing with what it sends (**Lane glow**). **Demo** moves the input by itself in
+Preview: a hand rolling the wheel up and down (**Sweep**), or a breath swelling and letting go
+(**Breath**). The Demo's input is drawn only and nothing is sent; drag a curve node, or play the real
+controller, and it waits for you, two seconds after you let go it moves again. All of it plays in
+Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in;
+under reduced motion nothing moves but the input, and the value and the lanes' glow still show what it
+sends.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1844,6 +1860,10 @@ pulse where the links are hidden.
 settings. What plays as the puck moves is refused on a pad nothing moves (not editable, no Demo), what
 draws on the anchors where they are hidden, Target bars on a pad with no target, and Blend ring on one
 with fewer than two anchors.
+**Router** has **Attention**, the whole router; **Input** (History, Lamp, Value), **Curve** (Trace,
+Light, Node flash), **Lanes** (Wires, Peak hold, Glow) and **Demo** (Sweep, Breath), all settings. Light
+is refused on a router with no curve, Node flash on a curve with no node between its ends, and what draws
+on the lanes where no destination is enabled.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2081,7 +2101,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   twenty-third: **Orbit Attention**, **Paths**, **Output**, **Links** and **Demo**. **Kinetic** is the
   twenty-fourth: **Kinetic Attention**, **Ball**, **Walls**, **Output** and **Demo**. **Constellation** is
   the twenty-fifth: **Constellation Attention**, **Probe**, **Stars**, **Output** and **Demo**. **Timbre**
-  is the twenty-sixth: **Timbre Attention**, **Puck**, **Anchors**, **Output** and **Demo**.
+  is the twenty-sixth: **Timbre Attention**, **Puck**, **Anchors**, **Output** and **Demo**. **Router** is
+  the twenty-seventh: **Router Attention**, **Input**, **Curve**, **Lanes** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2152,7 +2173,10 @@ Most of them play by themselves. A few wait for you:
   Attention**'s Look here runs a small script. A **Timbre** pad has no clock of its own, so on the
   **Puck**, **Anchors** and **Output** panels each puck is moved by a Wander demo, each from a place of its
   own, bound to nothing, so nothing is sent; **Timbre Demo**'s show both Demos, and dragging a puck makes
-  it wait for you. **Timbre Attention**'s Look here runs a small script.
+  it wait for you. **Timbre Attention**'s Look here runs a small script. A **Router** moves only as its
+  controller does, so on the **Input**, **Curve** and **Lanes** panels each input is swept by a Demo, each
+  from a value of its own, bound to nothing, so nothing is sent; **Router Demo**'s show both Demos, and
+  dragging a curve node makes them wait for you. **Router Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

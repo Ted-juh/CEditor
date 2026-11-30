@@ -1293,6 +1293,22 @@ export const SECTION_DEFAULTS = {
     fieldColour: 'FF0A0A0F',
     gridColour: '18FFFFFF',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/routerMotion.js; the Components showcase's Router). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Input: its last two seconds, the source's lamp, its value.
+    inputHistory: false,
+    sourceLamp: false,
+    inputValue: false,
+    // Curve: the output's path, the curve lit to the input, a node flashing as the input passes it.
+    curveTrace: false,
+    curveGlow: false,
+    nodeFlash: false,
+    // Lanes: wires lit by the flow, each lane's peak held, each lane glowing.
+    laneWires: false,
+    peakHold: false,
+    laneGlow: false,
+    // The input moved by itself in Preview: off | sweep | breath. Drawn only, never sent, never in an
+    // exported plug-in; a hand on a node, or a real controller, takes it over.
+    demo: 'off',
   },
 
   /** Turing — a looping shift-register of stepped values you can lock or let

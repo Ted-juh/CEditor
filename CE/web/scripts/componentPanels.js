@@ -35,6 +35,7 @@ import { ORBIT_PRESETS } from '../src/CE_Application/utils/orbitPresets.js';
 import { KINETIC_PRESETS } from '../src/CE_Application/utils/kineticPresets.js';
 import { CONSTELLATION_PRESETS } from '../src/CE_Application/utils/constellationPresets.js';
 import { TIMBRE_PRESETS } from '../src/CE_Application/utils/timbrePresets.js';
+import { ROUTER_PRESETS } from '../src/CE_Application/utils/routerPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3001,4 +3002,32 @@ export const TIMBRE_PANELS = [
   ['timbre-anchors', () => timbrePanel('anchors', 'Anchors', 'the patches the puck blends. Each pad\'s puck wanders by a Demo in Preview.', (t, e, i) => shapes(t, 'wander', i))],
   ['timbre-output', () => timbrePanel('output', 'Output', 'what the pad sends, and how the blend divides. Each puck wanders by a Demo in Preview.', (t, e, i) => shapes(t, 'wander', i))],
   ['timbre-demo', () => timbrePanel('demo', 'Demo', 'the puck moved by itself in Preview, never sent, never in a plug-in. Drag the puck or an anchor to take over.', (t, entry, i) => shapes(t, entry.slug, i))],
+];
+
+// --- The Router (docs/design/component-presets.md, The Router) -------------------------------------------
+// Five panels, four tiles to a row. A router moves only as its controller does, and Preview has none: so
+// every tile but Attention's moves its input by a Sweep demo (drawn, never sent, never in a plug-in), each
+// from a value of its own, and the Demo panel's by their own Demos; its lanes are bound to nothing.
+const ROUTER_LOOKS = {
+  attention: { set: 'console', bg: 'FF5E6166', ink: 'FFF4F4F4', how: 'FFFFE08A', what: 'FFE6E7EA' },
+  input: { set: 'chrome', bg: 'FF10151F', ink: 'FFEEF3F8', how: 'FF2FC4FF', what: 'FF9AA6B4' },
+  curve: { set: 'gemstone', bg: 'FF1E272C', ink: 'FFF2F6F8', how: 'FFB5D9E1', what: 'FFC9D3D8' },
+  lanes: { set: 'chronograph', bg: 'FF121416', ink: 'FFEDEDE8', how: 'FFFFC857', what: 'FFA2A7AD' },
+  demo: { set: 'atelier', bg: 'FFE9E4DA', ink: 'FF1F1C18', how: 'FF8A3A12', what: 'FF4A443C' },
+};
+const routerPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'router', title: 'Router', type: 'Router', presets: ROUTER_PRESETS, looks: ROUTER_LOOKS,
+  group, label, note, size: [300, 150], tileW: 326, columns: 4, above: 16, tile, script,
+});
+/** Its test input set to a value of its own and, but on Attention's, moved by a Demo. */
+const expresses = (router, demo = 'sweep', i = 0) => Object.assign(router._children.Router, {
+  testInput: 0.12 + 0.17 * (i % 5), demo,
+});
+
+export const ROUTER_PANELS = [
+  ['router-attention', () => routerPanel('attention', 'Attention', 'the whole router. Look here plays from a script; Beat pulse waits for the transport: press Play.', (r, e, i) => expresses(r, 'off', i), lookHereScript('router'))],
+  ['router-input', () => routerPanel('input', 'Input', 'what comes in. Each router\'s input is swept by a Demo in Preview; a real controller takes over.', (r, e, i) => expresses(r, 'sweep', i))],
+  ['router-curve', () => routerPanel('curve', 'Curve', 'the input shaped by the curve. Each input is swept by a Demo in Preview.', (r, e, i) => expresses(r, 'sweep', i))],
+  ['router-lanes', () => routerPanel('lanes', 'Lanes', 'what each destination is sent. Each input is swept by a Demo in Preview.', (r, e, i) => expresses(r, 'sweep', i))],
+  ['router-demo', () => routerPanel('demo', 'Demo', 'the input moved by itself in Preview, never sent, never in a plug-in. Drag a curve node to take over.', (r, entry, i) => expresses(r, entry.slug, i))],
 ];

@@ -235,6 +235,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Kinetic.')) sections.add('Kinetic');
     if (path.startsWith('Constellation.')) sections.add('Constellation');
     if (path.startsWith('Timbre.')) sections.add('Timbre');
+    if (path.startsWith('Router.')) sections.add('Router');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -666,6 +667,27 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Router preset would play on nothing on this router as it is set up, or '' (the Components
+ * showcase's Router: utils/routerMotion.js). The curve's light wants a curve; a node's flash wants a node
+ * between the curve's ends; what draws on the lanes wants a destination it sends to. Nothing is refused
+ * for want of movement: a real controller moves any router in Preview.
+ */
+export function routerRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Router') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Router ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Router.')) cfg[path.slice('Router.'.length)] = value;
+  const sets = (key) => fields[`Router.${key}`] === true;
+  const curve = Array.isArray(cfg.curve) ? cfg.curve : [];
+  if (sets('curveGlow') && curve.length < 2) return 'It lights the curve, and this router has none: add a point.';
+  if (sets('nodeFlash') && !curve.some((p) => Number(p?.x) > 0 && Number(p?.x) < 1)) return 'It flashes a node as the input passes it, and this curve has none between its ends: add a point.';
+  if (['laneWires', 'peakHold', 'laneGlow'].some(sets) && !(Array.isArray(cfg.destinations) && cfg.destinations.some((d) => d?.enabled !== false))) {
+    return 'It draws on the lanes, and this router sends to none: add a Destination, or enable one.';
+  }
+  return '';
+}
+
+/**
  * Why a Timbre preset would play on nothing on this pad as it is set up, or '' (the Components showcase's
  * Timbre: utils/timbreMotion.js). What plays as the puck moves wants something to move it: a hand (the pad
  * Editable) or a Demo; what draws on the anchors wants them shown; the bars want a target to show; the
@@ -894,7 +916,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};
