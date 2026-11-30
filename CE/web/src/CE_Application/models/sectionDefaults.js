@@ -2261,6 +2261,20 @@ export const SECTION_DEFAULTS = {
     displayColour: 'FF0B0B0B',
     displayTextColour: 'FF7FD8B4',
     borderColour: 'FF000000',
+    // MOTION (utils/numpadMotion.js; the Components showcase's Numpad). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Keys: a flash, a ring, the digit flying to the readout.
+    pressFlash: false,
+    keyRipple: false,
+    digitFlight: false,
+    // Display: a cursor while typing, a flash on Enter (a shake when refused), the value rolling in, a
+    // bar of where it sits in its range.
+    cursor: false,
+    commitFlash: false,
+    valueRoll: false,
+    rangeBar: false,
+    // Typing by itself in Preview: off | type | mistype. Drawn only, never sent, never in an exported
+    // plug-in; a key pressed takes it over.
+    demo: 'off',
   },
 
   /** Crossfader — a 1-D A/B blend with a curve law + centre detent. */

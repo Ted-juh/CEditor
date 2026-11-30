@@ -1158,6 +1158,20 @@ go it moves them again. All of it plays in Preview and the exported plug-in, nev
 you edit, and the Demo never in a plug-in; under reduced motion nothing moves, and the stack still shows
 the shares.
 
+### Numpad motion
+
+Under **Motion** a **Numpad** can show its keys being pressed: a key flashing (**Press flash**), a ring
+spreading from it (**Ripple**), and the digit typed flying up to the readout (**Digit flight**). It can show
+its readout at work: a cursor blinking after the entry while you type (**Cursor**), the readout flashing as
+Enter commits, and shaking when a value is refused (**Commit flash**), the committed value rolling in a
+digit at a time (**Roll**), and a bar under the readout of where the value sits between Min and Max
+(**Range**). **Demo** types by itself in Preview: values and Enter, typed by a hand drawn as one
+(**Type**), or a value out of range, refused, cleared and typed again (**Mistype**). Every press goes
+through the pad's own rules, so the Demo shows what the pad would do; but it is drawn only and nothing is
+sent. Press a key and it waits for you, two seconds after you let go it types again. All of it plays in
+Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in;
+under reduced motion nothing moves, and the range still shows where the value sits.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1954,6 +1968,10 @@ zones meet.
 **Constraint** has **Attention**, the whole cell; **Rule** (Push, Stack, Chain pulse, Badge flash),
 **Bars** (Ghosts, Glow, Deltas) and **Demo** (Drag, Cycle), all settings. What shows the rule moving the
 others is refused on a Free cell or one of a single member, and Stack on any rule but a sum.
+**Numpad** has **Attention**, the whole pad; **Keys** (Press flash, Ripple, Digit flight), **Display**
+(Cursor, Commit flash, Roll, Range) and **Demo** (Type, Mistype), all settings. What plays as keys are
+pressed is refused on a pad that takes no presses (not editable, no Demo), what is drawn in the readout
+where the Display is hidden, and Roll where the readout goes blank after Enter.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2197,7 +2215,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   twenty-ninth: **Setlist Attention**, **Change**, **Ahead** and **Demo**. **Harmoniser** is the
   thirtieth: **Harmoniser Attention**, **Chord**, **Keys** and **Demo**. **Split Zone** is the
   thirty-first: **Split Zone Attention**, **Route**, **Zones** and **Demo**. **Constraint** is the
-  thirty-second: **Constraint Attention**, **Rule**, **Bars** and **Demo**.
+  thirty-second: **Constraint Attention**, **Rule**, **Bars** and **Demo**. **Numpad** is the
+  thirty-third: **Numpad Attention**, **Keys**, **Display** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2287,7 +2306,9 @@ Most of them play by themselves. A few wait for you:
   runs a small script. A **Constraint** moves only under a hand, so on the **Rule** and **Bars** panels each
   cell's bars are taken in turn by a Demo, each under a rule of its own, and nothing is sent; **Constraint
   Demo**'s show both Demos, and dragging a bar makes them wait for you. **Constraint Attention**'s Look here
-  runs a small script.
+  runs a small script. A **Numpad** types only under a hand, so on the **Keys** and **Display** panels each
+  pad types by a Demo, each over a range of its own, and nothing is sent; **Numpad Demo**'s show both
+  Demos, and pressing a key makes them wait for you. **Numpad Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

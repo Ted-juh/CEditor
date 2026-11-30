@@ -64,6 +64,7 @@ import { SETLIST_PRESET_GROUPS, SETLIST_PRESETS } from '../utils/setlistPresets.
 import { HARMONISER_PRESET_GROUPS, HARMONISER_PRESETS } from '../utils/harmoniserPresets.js';
 import { SPLIT_ZONE_PRESET_GROUPS, SPLIT_ZONE_PRESETS } from '../utils/splitZonePresets.js';
 import { CONSTRAINT_PRESET_GROUPS, CONSTRAINT_PRESETS } from '../utils/constraintPresets.js';
+import { NUMPAD_PRESET_GROUPS, NUMPAD_PRESETS } from '../utils/numpadPresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -126,6 +127,7 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Harmoniser', groups: byGroups(HARMONISER_PRESET_GROUPS, HARMONISER_PRESETS) },
   { component: 'SplitZone', groups: byGroups(SPLIT_ZONE_PRESET_GROUPS, SPLIT_ZONE_PRESETS) },
   { component: 'Constraint', groups: byGroups(CONSTRAINT_PRESET_GROUPS, CONSTRAINT_PRESETS) },
+  { component: 'Numpad', groups: byGroups(NUMPAD_PRESET_GROUPS, NUMPAD_PRESETS) },
 ]);
 
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));

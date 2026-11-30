@@ -2876,3 +2876,47 @@ Ring). Every tile but Attention's has its bars taken in turn by a Cycle demo, ea
   dragged by a real pointer; and `webkitgtk/constraintMotion.js` in WebKitGTK (10 checks and the frame
   rates, a bar dragged by xdotool, run by hand through `meterButtonParts.py`). `componentCoverage.test.js`
   knows the motion settings for look settings.
+
+## The Numpad (2026-11-30)
+
+The thirty-third component, after the Constraint, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/NumpadRenderer.svelte`, `utils/numpadLayout.js`). A readout over a 3×4
+  keypad, 1 to 9 then Clear, 0, Enter; the entry while typing, the committed value after; a value out of
+  range refused in red, not clamped.
+- **What moves already.** A key's colour as it is held, the readout's text. Nothing by itself.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole pad |
+| Keys | 2 | Press flash, Ripple, Digit flight (the digit flying up to the readout) |
+| Display | 2 | Cursor, Commit flash (and a shake when refused), Roll, Range |
+| Demo | 2 | Type (values and Enter), Mistype (one out of range, refused, cleared, retyped) |
+
+**Panels**, four, five tiles to a row, 212 wide so the captions keep to two lines: Attention (Console),
+Keys (Neon), Display (Phosphor), Demo (Carbon; Receiver's readout was dark on dark). Every tile but
+Attention's types by a Demo, each over a range of its own; the Demo panel's Mistype tile is 0 to 127, so
+its 200 and its 999 are refused; nothing is sent.
+
+### As built (2026-11-30)
+
+- **The Demo presses keys through the pad's own rules** (`numpadPress`): a key every 0.34 s, down for
+  0.15 s, a value left showing 1.3 s after Enter. What the readout shows, the refusals included, is what
+  the pad would do; nothing is committed or sent. The hand is drawn on the key it last pressed.
+- **A key pressed takes the Demo over**; two seconds after it is let go the Demo types again. The surface's
+  value source for the pad, which returned early unless a key had been pressed, now tells it whether its
+  Demo may play.
+- **The roll is clipped by a nested `<svg>`**, which WebKit measures by its content: its check reads the
+  viewport's attributes instead. The ripple spreads past the pad's edge, so the pad's svg lets it.
+- **Refused, with the reason:** what plays as keys are pressed on a pad that takes no presses (not
+  editable, no Demo); what is drawn in the readout where it is hidden; Roll where the readout goes blank
+  after Enter.
+- **Its shadows are cast.** In WebKitGTK the panels draw 60 to 62 frames a second.
+- **Checked by** `test/numpadMotion.test.js` and `test/numpadPresets.test.js`;
+  `browser-checks/numpadShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a key
+  pressed by a real pointer; and `webkitgtk/numpadMotion.js` in WebKitGTK (10 checks and the frame rates,
+  a key pressed by xdotool, run by hand through `meterButtonParts.py`).

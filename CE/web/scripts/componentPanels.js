@@ -41,6 +41,7 @@ import { SETLIST_PRESETS } from '../src/CE_Application/utils/setlistPresets.js';
 import { HARMONISER_PRESETS } from '../src/CE_Application/utils/harmoniserPresets.js';
 import { SPLIT_ZONE_PRESETS } from '../src/CE_Application/utils/splitZonePresets.js';
 import { CONSTRAINT_PRESETS } from '../src/CE_Application/utils/constraintPresets.js';
+import { NUMPAD_PRESETS } from '../src/CE_Application/utils/numpadPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3172,4 +3173,29 @@ export const CONSTRAINT_PANELS = [
   ['constraint-rule', () => constraintPanel('rule', 'Rule', 'the rule answering a move. Each cell\'s bars are taken in turn by a Demo in Preview; nothing is sent.', (c, e, i) => holds(c, e, 'cycle', i))],
   ['constraint-bars', () => constraintPanel('bars', 'Bars', 'each bar, and how far it moved. Each cell\'s bars are taken in turn by a Demo in Preview.', (c, e, i) => holds(c, e, 'cycle', i))],
   ['constraint-demo', () => constraintPanel('demo', 'Demo', 'the bars dragged by themselves in Preview, never sent, never in a plug-in. Drag a bar to take over.', (c, entry, i) => holds(c, entry, entry.slug, i))],
+];
+
+// --- The Numpad (docs/design/component-presets.md, The Numpad) -------------------------------------------
+// Four panels, five narrow tiles to a row (a keypad is tall). A pad types only under a hand: so every tile
+// but Attention's types by a Demo (drawn, never sent, never in a plug-in), each over a range of its own.
+const NUMPAD_LOOKS = {
+  attention: { set: 'console', bg: 'FF5E6166', ink: 'FFF4F4F4', how: 'FFFFE08A', what: 'FFE6E7EA' },
+  keys: { set: 'neon', bg: 'FF10161F', ink: 'FFEAF7F8', how: 'FFB6FFFA', what: 'FFB9C6CE' },
+  display: { set: 'phosphor', bg: 'FF0B0D0B', ink: 'FFD6FFE3', how: 'FF39FF7A', what: 'FF9CC7AA' },
+  demo: { set: 'carbon', bg: 'FF17181A', ink: 'FFEDEDED', how: 'FFFFD166', what: 'FFA3A3A3' },
+};
+const numpadPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'numpad', title: 'Numpad', type: 'Numpad', presets: NUMPAD_PRESETS, looks: NUMPAD_LOOKS,
+  group, label, note, size: [150, 190], tileW: 212, columns: 5, above: 16, tile, script,
+});
+// The Demo panel's second tile (Mistype) wants 0..127: its 200 and its 999 are meant to be refused.
+const NUMPAD_RANGES = [255, 127, 199, 511, 999];
+/** A range of its own and, but on Attention's, typing by a Demo. */
+const types = (pad, demo = 'type', i = 0) => Object.assign(pad._children.Numpad, { max: NUMPAD_RANGES[i % NUMPAD_RANGES.length], demo });
+
+export const NUMPAD_PANELS = [
+  ['numpad-attention', () => numpadPanel('attention', 'Attention', 'the whole pad. Look here plays from a script; Beat pulse waits for the transport: press Play.', (p, e, i) => types(p, 'off', i), lookHereScript('pad'))],
+  ['numpad-keys', () => numpadPanel('keys', 'Keys', 'each key as it is pressed. Each pad types by a Demo in Preview; nothing is sent.', (p, e, i) => types(p, 'type', i))],
+  ['numpad-display', () => numpadPanel('display', 'Display', 'the readout as values are typed. Each pad types by a Demo in Preview, over a range of its own.', (p, e, i) => types(p, 'type', i))],
+  ['numpad-demo', () => numpadPanel('demo', 'Demo', 'typing by itself in Preview, never sent, never in a plug-in. Press a key to take over.', (p, entry, i) => types(p, entry.slug, i))],
 ];

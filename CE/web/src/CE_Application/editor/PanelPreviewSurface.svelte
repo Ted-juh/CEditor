@@ -187,6 +187,7 @@
   import { harmoniserMotionOf, harmoniserMoves } from '../utils/harmoniserMotion.js';
   import { splitMotionOf, splitMoves } from '../utils/splitZoneMotion.js';
   import { constraintMotionOf, constraintMoves } from '../utils/constraintMotion.js';
+  import { numpadMotionOf, numpadMoves } from '../utils/numpadMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -2615,16 +2616,21 @@
   function applyNumpadValueSource(control, resolved) {
     if (!isNumpadControl(control)) return resolved;
     const sess = sessionFor(control);
-    if (!sess || (sess.numpadPending === undefined && sess.numpadDown === undefined
-      && sess.numpadRejected === undefined)) return resolved;
     const base = resolved?.control ?? control;
     const numpad = base?._children?.Numpad;
     if (!numpad) return resolved;
+    // A pad with motion (utils/numpadMotion.js; the Components showcase's Numpad) is told whether its Demo
+    // may type here (`testSignals`: never in an exported plug-in). Drawn only: a key pressed takes it
+    // over, and what is sent is the pad's own.
+    const moves = numpadMoves(numpadMotionOf(numpad));
+    if (!moves && (!sess || (sess.numpadPending === undefined && sess.numpadDown === undefined
+      && sess.numpadRejected === undefined))) return resolved;
     return { ...resolved, control: { ...base, _children: { ...base._children, Numpad: {
       ...numpad,
-      __pending: sess.numpadPending ?? '',
-      __down: sess.numpadDown ?? '',
-      __rejected: sess.numpadRejected ?? '',
+      ...(moves ? { __testSignals: testSignals } : {}),
+      __pending: sess?.numpadPending ?? '',
+      __down: sess?.numpadDown ?? '',
+      __rejected: sess?.numpadRejected ?? '',
     } } } };
   }
   function handleNumpadPointerDown(control, localPoint) {

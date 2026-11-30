@@ -30,6 +30,23 @@ import { SETLIST_DEMOS, SETLIST_DEMO_LABELS } from '../utils/setlistMotion.js';
 import { HARMONISER_DEMOS, HARMONISER_DEMO_LABELS } from '../utils/harmoniserMotion.js';
 import { SPLIT_DEMOS, SPLIT_DEMO_LABELS } from '../utils/splitZoneMotion.js';
 import { CONSTRAINT_DEMOS, CONSTRAINT_DEMO_LABELS } from '../utils/constraintMotion.js';
+import { NUMPAD_DEMOS, NUMPAD_DEMO_LABELS } from '../utils/numpadMotion.js';
+
+// The Numpad's motion (utils/numpadMotion.js), drawn in Preview and the player, never sent.
+export const NUMPAD_MOTION_FIELDS = [
+  { key: 'pressFlash', kind: 'toggle', label: 'Press flash', span: 1, defaultOn: false, hint: 'A key flashing as it is pressed.' },
+  { key: 'keyRipple', kind: 'toggle', label: 'Ripple', span: 1, defaultOn: false, hint: 'A ring spreading from the key pressed.' },
+  { key: 'digitFlight', kind: 'toggle', label: 'Digit flight', span: 1, defaultOn: false, hint: 'The digit typed flying up to the readout.' },
+  { key: 'cursor', kind: 'toggle', label: 'Cursor', span: 1, defaultOn: false, hint: 'A cursor blinking after the entry while typing.' },
+  { key: 'commitFlash', kind: 'toggle', label: 'Commit flash', span: 1, defaultOn: false, hint: 'The readout flashing as Enter commits, and shaking when a value is refused.' },
+  { key: 'valueRoll', kind: 'toggle', label: 'Roll', span: 1, defaultOn: false, hint: 'The value committed rolling in, a digit at a time from the right.' },
+  { key: 'rangeBar', kind: 'toggle', label: 'Range', span: 1, defaultOn: false, hint: 'A bar under the readout of where the value sits between Min and Max.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: NUMPAD_DEMOS,
+    hint: 'In Preview only: typing by itself, never sent, until a key is pressed; back a while after. Never in an exported plug-in.',
+    options: NUMPAD_DEMOS.map((demo) => [demo, NUMPAD_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Constraint's motion (utils/constraintMotion.js), drawn in Preview and the player, never sent.
 export const CONSTRAINT_MOTION_FIELDS = [
@@ -768,6 +785,7 @@ export const FIELD_SETS = {
   Harmoniser: HARMONISER_MOTION_FIELDS,
   SplitZone: SPLIT_ZONE_MOTION_FIELDS,
   Constraint: CONSTRAINT_MOTION_FIELDS,
+  Numpad: NUMPAD_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

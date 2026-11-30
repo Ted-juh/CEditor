@@ -241,6 +241,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Harmoniser.')) sections.add('Harmoniser');
     if (path.startsWith('SplitZone.')) sections.add('SplitZone');
     if (path.startsWith('Constraint.')) sections.add('Constraint');
+    if (path.startsWith('Numpad.')) sections.add('Numpad');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -672,6 +673,27 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Numpad preset would play on nothing on this pad as it is set up, or '' (the Components showcase's
+ * Numpad: utils/numpadMotion.js). What plays as keys are pressed wants presses: the pad Editable, or a Demo
+ * typing; what is drawn in the readout wants it shown; the roll wants the committed value shown after Enter
+ * (a blank placeholder clears it).
+ */
+export function numpadRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Numpad') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Numpad ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Numpad.')) cfg[path.slice('Numpad.'.length)] = value;
+  const sets = (key) => fields[`Numpad.${key}`] === true;
+  const pressed = cfg.editable !== false || ['type', 'mistype'].includes(cfg.demo);
+  if (['pressFlash', 'keyRipple', 'digitFlight', 'cursor', 'commitFlash', 'valueRoll'].some(sets) && !pressed) {
+    return 'It plays as keys are pressed, and this pad takes no presses: make it Editable, or give it a Demo.';
+  }
+  if (['digitFlight', 'cursor', 'commitFlash', 'valueRoll', 'rangeBar'].some(sets) && cfg.showDisplay === false) return 'It is drawn in the readout, and this pad hides it: show the Display.';
+  if (sets('valueRoll') && cfg.placeholder === 'blank') return 'It rolls the committed value in, and this readout goes blank after Enter: set the Placeholder to Value.';
+  return '';
+}
+
+/**
  * Why a Constraint preset would play on nothing on this cell as it is set up, or '' (the Components
  * showcase's Constraint: utils/constraintMotion.js). What shows the rule at work (the others pushed, the
  * chain lit, the badge) wants a rule, not Free, and two members for it to link; the stack wants a sum.
@@ -1025,7 +1047,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

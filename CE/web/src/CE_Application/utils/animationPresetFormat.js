@@ -205,6 +205,13 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Numpad's keys, display and demo (utils/numpadMotion.js).
+const NUMPAD_FIELD_WORDS = Object.freeze({
+  'Numpad.demo': ['off', 'type', 'mistype'],
+});
+const NUMPAD_FIELD_SWITCHES = Object.freeze([
+  'Numpad.pressFlash', 'Numpad.keyRipple', 'Numpad.digitFlight', 'Numpad.cursor', 'Numpad.commitFlash', 'Numpad.valueRoll', 'Numpad.rangeBar',
+]);
 // The Constraint's rule, bars and demo (utils/constraintMotion.js).
 const CONSTRAINT_FIELD_WORDS = Object.freeze({
   'Constraint.demo': ['off', 'drag', 'cycle'],
@@ -475,6 +482,9 @@ export function cleanPreset(raw) {
     // A Constraint's rule, bars and demo.
     else if (CONSTRAINT_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (CONSTRAINT_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Numpad's keys, display and demo.
+    else if (NUMPAD_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (NUMPAD_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

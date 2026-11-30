@@ -145,7 +145,7 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 85 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 86 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
@@ -376,7 +376,7 @@ is not enough (15); drawing its result once into a bitmap is (62). `utils/materi
 that for a finish and a material's light, `components/ShadowCast.svelte` for the shadows of a
 control that redraws itself (the XY pad, the Step Sequencer, the wheels, the drum pads, the
 crossfader, the chord pad, the arp, the note ribbon, the transport, the matrix, the looper, the macro,
-the Turing machine, the recorder, the orbit, the kinetic, the constellation, the timbre pad, the router, the phrase, the setlist, the harmoniser, the splitter and the constraint: `editor/CanvasControl.svelte`, `castShape`). `meterButtonParts.py` with `joystickMotion.js` notes the frame rates.
+the Turing machine, the recorder, the orbit, the kinetic, the constellation, the timbre pad, the router, the phrase, the setlist, the harmoniser, the splitter, the constraint and the numpad: `editor/CanvasControl.svelte`, `castShape`). `meterButtonParts.py` with `joystickMotion.js` notes the frame rates.
 
 To see WebKit draw a fixture page: serve `dist-scenery/`, load it in a WebKit2 4.1 `WebView` from
 `/usr/bin/python3.12` with `gi` under `Xvfb` (the three environment variables in "Running it",
@@ -442,7 +442,11 @@ landing rings, the split at a band's edge, tints over the keys, counts in the ba
 and on the split, a key pressed by a real hand), and their frame rates; given `constraintMotion.js`, the
 Constraint's (arrows over bars, the stack along the foot, light between bar tops, the badge, ghosts a
 bar wide, a glow round a bar, deltas over bars, the hand on a bar, a bar dragged by a real hand), and
-their frame rates. Two things it learned: an `import()` in a WebKit user script
+their frame rates; given `numpadMotion.js`, the Numpad's (flashes over keys, rings round them, digits in
+flight, the cursor, the commit flash, the roll's nested clip, the range, the hand on a key, a key pressed
+by a real hand), and their frame rates. A fourth thing it learned: WebKit measures a nested `<svg>` with
+`getBoundingClientRect` by what it holds, not by the viewport that clips it, so a check of a clip reads
+the nested svg's own `x`, `y`, `width` and `height`. Two things it learned: an `import()` in a WebKit user script
 resolves against the user script, not the page, so the loader goes in through a `<script>` element;
 and a title is cut at about a thousand characters, so a report is read back with
 `evaluate_javascript`, not sent in the title. A third: restart the dev server after editing a

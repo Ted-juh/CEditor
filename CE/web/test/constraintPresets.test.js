@@ -23,7 +23,7 @@ const cell = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: four groups in order, 14 presets under Constraint, each surviving its own file, last after the Split Zone', () => {
+test('the catalogue: four groups in order, 14 presets under Constraint, each surviving its own file, after the Split Zone', () => {
   assert.deepEqual(CONSTRAINT_PRESET_GROUPS.map((g) => g.id), ['attention', 'rule', 'bars', 'demo']);
   assert.equal(CONSTRAINT_PRESETS.length, 14);
   for (const entry of CONSTRAINT_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: four groups in order, 14 presets under Constraint, each sur
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Constraint');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'SplitZone', 'after the Split Zone');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Constraint');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'SplitZone', 'after the Split Zone');
 });
 
 test('all but Attention are one setting of the Constraint section, none of it the rule or the members', () => {
