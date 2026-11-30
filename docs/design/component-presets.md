@@ -2377,3 +2377,48 @@ sent.
   `browser-checks/turingShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, the bars
   painted by a real pointer; and `webkitgtk/turingMotion.js` in WebKitGTK (12 checks and the frame
   rates, the bars painted by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Recorder (2026-11-30)
+
+The twenty-second component, after the Turing machine, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/RecorderRenderer.svelte`, `utils/noteRecorderLayout.js`). A piano roll of
+  a take, its notes in the pass's colour (the newest pass in the record colour), a gutter of note names,
+  a header with its state and how many notes, and a playhead.
+- **What moves already.** The playhead, on its own clock or the transport's; the take as it is recorded
+  from the input or the panel; the state as a click arms it. Playing back, it sends its notes: this is
+  the one component so far whose every showcase tile has to keep its own take empty.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole recorder |
+| Playback | 2 | Note flash, Head glow, Note thrown, Row light |
+| Record | 2 | Rec pulse (a red rim, blinking while armed), Ink, Layers (older passes fading), Count-in |
+| Take | 2 | Velocity (a stalk under each note), Contour, Loop seam |
+| Demo | 2 | Play (a take played by itself), Record (counted in, recorded, played, overdubbed, played) |
+
+**Panels**, five, three wide tiles to a row (two where there are four): Attention (Cassette Deck),
+Playback (Receiver), Record (Console), Take (Blueprint), Demo (Spool).
+
+### As built (2026-11-30)
+
+- **The Demo plays a take of its own, never one played out.** Its take is a phrase in C minor and a
+  second pass an octave up; Play loops it, Record counts a lap in (four beats), records the first pass as
+  the playhead reaches each note (the one held drawn growing to the playhead), plays it, overdubs the
+  second, plays both, and starts again from nothing. Every showcase recorder's own take is empty, so its
+  playback sends nothing; `recorderShowcase.mjs` holds that nothing is sent while the Demos play.
+- **A hand on the real recorder is its state:** armed, recording or overdubbing takes the Demo over; two
+  seconds after it is idle again the Demo plays again.
+- **Refused, with the reason:** what plays back where the recorder does not play, unless its Demo does;
+  what plays as it records where no hand may arm it, unless its Demo records; Row light where the gutter
+  is hidden; Count-in where it counts none in, unless its Demo does.
+- **Its shadows are cast, not filtered.** In WebKitGTK the panels draw 45 to 56 frames a second, measured
+  beside a verification run.
+- **Checked by** `test/recorderMotion.test.js` and `test/recorderPresets.test.js`;
+  `browser-checks/recorderShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a
+  recorder armed and disarmed by a real pointer; and `webkitgtk/recorderMotion.js` in WebKitGTK (11
+  checks and the frame rates, a recorder armed by xdotool, run by hand through `meterButtonParts.py`).

@@ -877,6 +877,8 @@ assert.deepEqual(await ev(() => window.__anim.builtinRows()), [{
   component: 'Macro', groups: ['Attention', 'Knob', 'Lanes', 'Links', 'Demo'], count: 19, first: 'Pulse always',
 }, {
   component: 'Turing machine', groups: ['Attention', 'Step', 'Chance', 'Gate', 'Demo'], count: 18, first: 'Pulse always',
+}, {
+  component: 'Recorder', groups: ['Attention', 'Playback', 'Record', 'Take', 'Demo'], count: 18, first: 'Pulse always',
 }]);
 await ev(() => window.__anim.libraryButton('ce:knob:lift', 'Apply'));
 await settle();

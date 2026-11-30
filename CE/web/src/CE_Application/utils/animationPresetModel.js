@@ -230,6 +230,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Looper.')) sections.add('Looper');
     if (path.startsWith('Macro.')) sections.add('Macro');
     if (path.startsWith('Turing.')) sections.add('Turing');
+    if (path.startsWith('Recorder.')) sections.add('Recorder');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -661,6 +662,31 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Recorder preset would play on nothing on this recorder as it is set up, or '' (the Components
+ * showcase's Recorder: utils/recorderMotion.js). What plays back wants the recorder playing, or a Demo,
+ * which plays its own; what plays as it records wants a hand that may arm it, or the Record demo; the
+ * row's light wants the gutter it lights; the count-in wants one to count, or the Record demo, which
+ * counts one in. What the take shows at a glance plays on whatever take it has.
+ */
+export function recorderRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Recorder') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Recorder ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Recorder.')) cfg[path.slice('Recorder.'.length)] = value;
+  const sets = (key) => fields[`Recorder.${key}`] === true;
+  const demo = ['play', 'record'].includes(cfg.demo) ? cfg.demo : 'off';
+  if (['noteFlash', 'headGlow', 'noteThrown', 'rowLight', 'seamFlash'].some(sets) && cfg.playing === false && demo === 'off') {
+    return 'It plays as the take plays back, and this recorder does not play: set it Playing.';
+  }
+  if (['recPulse', 'inkTip', 'passFade'].some(sets) && cfg.editable === false && demo !== 'record') {
+    return 'It plays as a take is recorded, and no hand can arm this recorder: make it Editable.';
+  }
+  if (sets('rowLight') && cfg.showGutter === false) return 'It lights the gutter\'s names, and this recorder hides them: show the Gutter.';
+  if (sets('countInBig') && !(Number(cfg.countIn) > 0) && demo !== 'record') return 'It shows the count-in, and this recorder counts none in: give it a Count-in.';
+  return '';
+}
+
+/**
  * Why a Turing machine preset would play on nothing on this machine as it is set up, or '' (the
  * Components showcase's Turing machine: utils/turingMotion.js). What plays as the head steps wants a clock
  * that runs; what plays as a step changes wants a loop that may change, or the Drift demo, which changes
@@ -783,7 +809,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

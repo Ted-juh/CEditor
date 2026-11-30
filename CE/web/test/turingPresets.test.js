@@ -23,7 +23,7 @@ const turing = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 18 presets under Turing machine, each surviving its own file, last after the Macro', () => {
+test('the catalogue: five groups in order, 18 presets under Turing machine, each surviving its own file, after the Macro', () => {
   assert.deepEqual(TURING_PRESET_GROUPS.map((g) => g.id), ['attention', 'step', 'chance', 'gate', 'demo']);
   assert.equal(TURING_PRESETS.length, 18);
   for (const entry of TURING_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: five groups in order, 18 presets under Turing machine, each
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Turing machine');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Macro', 'after the Macro');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Turing machine');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Macro', 'after the Macro');
 });
 
 test('all but Attention are one setting of the Turing section, none of it the register or its clock', () => {

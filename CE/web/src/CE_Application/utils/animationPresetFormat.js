@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Recorder's playback, record, take and demo (utils/recorderMotion.js).
+const RECORDER_FIELD_WORDS = Object.freeze({
+  'Recorder.demo': ['off', 'play', 'record'],
+});
+const RECORDER_FIELD_SWITCHES = Object.freeze([
+  'Recorder.noteFlash', 'Recorder.headGlow', 'Recorder.noteThrown', 'Recorder.rowLight', 'Recorder.recPulse', 'Recorder.inkTip',
+  'Recorder.passFade', 'Recorder.countInBig', 'Recorder.velocityStalks', 'Recorder.contour', 'Recorder.seamFlash',
+]);
 // The Turing machine's step, chance, gate and demo (utils/turingMotion.js).
 const TURING_FIELD_WORDS = Object.freeze({
   'Turing.demo': ['off', 'seed', 'drift'],
@@ -355,6 +363,9 @@ export function cleanPreset(raw) {
     // A Turing machine's step, chance, gate and demo.
     else if (TURING_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (TURING_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Recorder's playback, record, take and demo.
+    else if (RECORDER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (RECORDER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

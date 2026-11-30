@@ -993,6 +993,22 @@ of it plays in Preview and the exported plug-in, never on the canvas while you e
 in a plug-in; under reduced motion nothing moves but the head, and the lock and the threshold still
 show how it plays.
 
+### Recorder motion
+
+Under **Motion** a **Recorder** can show its take as it plays: each note lit as the playhead plays it
+(**Note flash**), a glow along the playhead (**Head glow**), each note's name thrown up as it starts
+(**Note thrown**) and the row of what sounds lit, its name in the gutter too (**Row light**). As you
+record, the face can be rimmed in red, blinking while armed (**Rec pulse**), a note being played in get
+a bright tip (**Ink**), older passes fade back under the newest as you overdub (**Layers**), and the
+count-in's beats show large across the roll (**Count-in**). And the take at a glance: a stalk under each
+note as hard as it was played (**Velocity**), the melody's line through its notes (**Contour**) and the
+roll flashing as the playhead comes round (**Loop seam**). **Demo** plays a take of its own by itself in
+Preview (**Play**), or counts in, records a pass, plays it, overdubs another and plays both
+(**Record**). The Demo's take is drawn only and no note is sent; arm the recorder and it waits for you,
+two seconds after you stop it plays again. All of it plays in Preview and the exported plug-in, never on
+the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves, and the
+stalks and the contour still show what was played.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1743,6 +1759,11 @@ thrown), **Chance** (Change flash, Ghost, Lock, Loop seam), **Gate** (Gate flash
 and **Demo** (Seed, Drift), all settings. What plays as the head steps is refused on a machine whose
 clock is stopped, what plays as a step changes on a locked loop (unless its Demo drifts), and the gate's
 light and ring where the gate is hidden.
+**Recorder** has **Attention**, the whole recorder; **Playback** (Note flash, Head glow, Note thrown, Row
+light), **Record** (Rec pulse, Ink, Layers, Count-in), **Take** (Velocity, Contour, Loop seam) and
+**Demo** (Play, Record), all settings. What plays back is refused on a recorder that does not play
+(unless its Demo does), what plays as it records on one no hand may arm (unless its Demo records), Row
+light where the gutter is hidden, and Count-in on one that counts none in (unless its Demo does).
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1975,7 +1996,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   eighteenth: **Matrix Attention**, **Routes**, **Hand** and **Demo**. **Looper** is the nineteenth:
   **Looper Attention**, **Loop**, **Curve**, **Record** and **Demo**. **Macro** is the twentieth: **Macro
   Attention**, **Knob**, **Lanes**, **Links** and **Demo**. **Turing machine** is the twenty-first:
-  **Turing machine Attention**, **Step**, **Chance**, **Gate** and **Demo**.
+  **Turing machine Attention**, **Step**, **Chance**, **Gate** and **Demo**. **Recorder** is the
+  twenty-second: **Recorder Attention**, **Playback**, **Record**, **Take** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2033,7 +2055,9 @@ Most of them play by themselves. A few wait for you:
   **Macro Attention**'s Look here runs a small script. The **Turing machine** panels run their clocks in
   Preview, bound to nothing, so nothing is sent; **Turing machine Demo**'s draw their registers by
   themselves, and painting the bars makes them wait for you. **Turing machine Attention**'s Look here
-  runs a small script.
+  runs a small script. The **Recorder** panels' own takes are empty, so they play nothing out; their
+  Demos play and record takes of their own, and clicking one to arm it makes it wait for you.
+  **Recorder Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

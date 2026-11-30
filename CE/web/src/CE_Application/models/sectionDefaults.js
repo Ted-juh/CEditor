@@ -1804,6 +1804,25 @@ export const SECTION_DEFAULTS = {
     recordColour: 'FFEB5757',
     playheadColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/recorderMotion.js; the Components showcase's Recorder). Drawn in Preview and the
+    // player only, never on the canvas and never a note sent. Playback: each note lit as it plays, a glow
+    // along the playhead, each note's name thrown as it starts, its row lit in the gutter.
+    noteFlash: false,
+    headGlow: false,
+    noteThrown: false,
+    rowLight: false,
+    // Record: the face rimmed in red while recording, a note's bright tip, older passes fading, the count-in.
+    recPulse: false,
+    inkTip: false,
+    passFade: false,
+    countInBig: false,
+    // Take: a velocity stalk under each note, the melody's contour, the roll flashing at the seam.
+    velocityStalks: false,
+    contour: false,
+    seamFlash: false,
+    // A take played or recorded by itself in Preview: off | play | record. Drawn only, never a note sent,
+    // never in an exported plug-in; a hand that arms the recorder takes it over.
+    demo: 'off',
   },
 
   SplitZone: {

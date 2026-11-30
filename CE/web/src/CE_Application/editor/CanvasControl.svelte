@@ -3677,11 +3677,11 @@
     // moves, drum pads as they are struck, a crossfader as its handle moves, a chord pad, an
     // arpeggiator and a note ribbon as they play, a transport as its clock runs, a matrix as its
     // routes pulse, a looper as its loop goes round, a macro as its knob turns, and a Turing machine as
-    // its head steps, the same way. Their own drawing is no one shape (cells and names; a
+    // its head steps, and a recorder as its playhead plays, the same way. Their own drawing is no one shape (cells and names; a
     // wheel, and its rail, lamp and LEDs beside it; pads; a groove, a handle and its words), so only an
     // opaque background gives them a silhouette: the wheel panels drew 6 frames a second in WebKitGTK
     // with their sets' shadows filtered live, 52 without.
-    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing'].includes(ownRenderer) && !hasAnatomy && !hasIcon
+    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing', 'Recorder'].includes(ownRenderer) && !hasAnatomy && !hasIcon
       ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
       : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
@@ -3887,7 +3887,7 @@
     {:else if ownRenderer === 'Phrase'}
       <PhraseRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
     {:else if ownRenderer === 'Recorder'}
-      <RecorderRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <RecorderRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Harmoniser'}
       <HarmoniserRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
     {:else if ownRenderer === 'Setlist'}

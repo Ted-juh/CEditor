@@ -19,6 +19,27 @@ import { MATRIX_DEMOS, MATRIX_DEMO_LABELS } from '../utils/matrixMotion.js';
 import { LOOPER_DEMOS, LOOPER_DEMO_LABELS } from '../utils/looperMotion.js';
 import { MACRO_DEMOS, MACRO_DEMO_LABELS } from '../utils/macroMotion.js';
 import { TURING_DEMOS, TURING_DEMO_LABELS } from '../utils/turingMotion.js';
+import { RECORDER_DEMOS, RECORDER_DEMO_LABELS } from '../utils/recorderMotion.js';
+
+// The Recorder's motion (utils/recorderMotion.js), drawn in Preview and the player, never a note sent.
+export const RECORDER_MOTION_FIELDS = [
+  { key: 'noteFlash', kind: 'toggle', label: 'Note flash', span: 1, defaultOn: false, hint: 'Each note lit as the playhead plays it.' },
+  { key: 'headGlow', kind: 'toggle', label: 'Head glow', span: 1, defaultOn: false, hint: 'A glow along the playhead.' },
+  { key: 'noteThrown', kind: 'toggle', label: 'Note thrown', span: 1, defaultOn: false, hint: 'Each note\'s name thrown up over it as it starts.' },
+  { key: 'rowLight', kind: 'toggle', label: 'Row light', span: 1, defaultOn: false, hint: 'The row of each note sounding lit, and its name in the gutter.' },
+  { key: 'recPulse', kind: 'toggle', label: 'Rec pulse', span: 1, defaultOn: false, hint: 'The face rimmed in red while it records, blinking while armed.' },
+  { key: 'inkTip', kind: 'toggle', label: 'Ink', span: 1, defaultOn: false, hint: 'A bright tip on a note as it is played in.' },
+  { key: 'passFade', kind: 'toggle', label: 'Layers', span: 1, defaultOn: false, hint: 'Older passes fading back under the newest as you overdub.' },
+  { key: 'countInBig', kind: 'toggle', label: 'Count-in', span: 1, defaultOn: false, hint: 'The count-in\'s beats, large across the roll, while armed.' },
+  { key: 'velocityStalks', kind: 'toggle', label: 'Velocity', span: 1, defaultOn: false, hint: 'A stalk under each note along the roll\'s foot, as tall as it was played.' },
+  { key: 'contour', kind: 'toggle', label: 'Contour', span: 1, defaultOn: false, hint: 'The melody\'s line, through the notes in time.' },
+  { key: 'seamFlash', kind: 'toggle', label: 'Loop seam', span: 1, defaultOn: false, hint: 'The roll flashes as the playhead comes round.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: RECORDER_DEMOS,
+    hint: 'In Preview only: a take played, or counted in and recorded, by itself, no note sent, until a hand arms the recorder; back a while after. Never in an exported plug-in.',
+    options: RECORDER_DEMOS.map((demo) => [demo, RECORDER_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Turing machine's motion (utils/turingMotion.js), drawn in Preview and the player, never sent.
 export const TURING_MOTION_FIELDS = [
@@ -554,6 +575,7 @@ export const FIELD_SETS = {
   Looper: LOOPER_MOTION_FIELDS,
   Macro: MACRO_MOTION_FIELDS,
   Turing: TURING_MOTION_FIELDS,
+  Recorder: RECORDER_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

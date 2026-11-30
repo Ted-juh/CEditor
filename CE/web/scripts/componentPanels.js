@@ -30,6 +30,7 @@ import { LOOPER_PRESETS } from '../src/CE_Application/utils/looperPresets.js';
 import { shapePoints } from '../src/CE_Application/utils/looperMotion.js';
 import { MACRO_PRESETS } from '../src/CE_Application/utils/macroPresets.js';
 import { TURING_PRESETS } from '../src/CE_Application/utils/turingPresets.js';
+import { RECORDER_PRESETS } from '../src/CE_Application/utils/recorderPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2808,3 +2809,78 @@ after(1500, lookHere);
 ];
 
 export const TURING_PANELS = TURING_PANELS_LIST;
+
+// --- The rest, from the Recorder on: one builder for them all ----------------------------------------------
+// Every showcase panel from the Recorder on is the same shape as the ones above: a title, a note, and per
+// tile a control wearing one preset with its three captions under it. `tiledPanel` is that shape once,
+// for a component's `type`, its presets and its looks, its tiles `size` wide and tall in a `tileW` grid,
+// `columns` to a row (two where there are four, when `pairs` says so), and room `above` each for what is
+// thrown up out of it.
+function tiledPanel({ prefix, title, type, presets, looks, group, label, note, size, tileW, columns: most = 4, pairs = false, above = 16, tile = () => {}, script = null }) {
+  const look = looks[group];
+  const entries = presets.filter((entry) => entry.group === group);
+  const [w, h] = size;
+  const columns = pairs && entries.length === 4 ? 2 : Math.min(most, entries.length);
+  const tileH = h + above + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = most * tileW + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`${prefix}-${group}`, `${title} ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `${title} · ${label}`, 30, 22, 760, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  const offset = ((most - columns) * tileW) / 2;
+  entries.forEach((entry, i) => {
+    const x = 30 + offset + (i % columns) * tileW;
+    const y = TOP + Math.floor(i / columns) * tileH + above;
+    const name = pascal(entry.slug);
+    const control = f.add(type, name, x + (tileW - w) / 2, y, w, h);
+    control._children.Core.description = `${entry.name}: ${entry.what}.`;
+    tile(control, entry, i);
+    wear(control, entry, carried, look.set);
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, tileW - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, tileW - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 12, y + h + 52, tileW - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** The Look here script every Attention panel runs: its own animation every four seconds. */
+const lookHereScript = (what) => ({ name: 'Look here', source: `// Plays the Look here ${what}'s own animation every four seconds, as a panel would to draw the eye
+// to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` });
+
+// --- The Recorder (docs/design/component-presets.md, The Recorder) ---------------------------------------
+// Five panels, three wide tiles to a row (two where there are four): a piano roll wants the width. Every
+// recorder's own take is empty, so its playback sends nothing; all but Attention's play or record a take
+// of their Demo's by themselves in Preview (drawn, never a note sent, never in a plug-in), which a hand
+// arming the recorder takes over.
+const RECORDER_LOOKS = {
+  attention: { set: 'cassette-deck', bg: 'FF34383E', ink: 'FFF4F2EE', how: 'FFE0A88C', what: 'FFCDD0D4' },
+  playback: { set: 'receiver', bg: 'FF151A24', ink: 'FFEEF2F7', how: 'FF9CC8FF', what: 'FFC0C7D1' },
+  record: { set: 'console', bg: 'FF1E2024', ink: 'FFF1F2F4', how: 'FFFF8A80', what: 'FFC5C8CE' },
+  take: { set: 'blueprint', bg: 'FF0F1B2D', ink: 'FFEAF1FA', how: 'FFFFD166', what: 'FFBCCADB' },
+  demo: { set: 'spool', bg: 'FF282620', ink: 'FFF4EEE4', how: 'FFDF744A', what: 'FFC9C1B2' },
+};
+const recorderPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'recorder', title: 'Recorder', type: 'Recorder', presets: RECORDER_PRESETS, looks: RECORDER_LOOKS,
+  group, label, note, size: [320, 128], tileW: 350, columns: 3, pairs: true, above: 20, tile, script,
+});
+/** An empty take, a three-second loop, and in Preview a Demo of its own. */
+const rolls = (recorder, demo) => Object.assign(recorder._children.Recorder, { take: { events: [], pending: {} }, playing: true, seconds: 3, demo });
+
+export const RECORDER_PANELS = [
+  ['recorder-attention', () => recorderPanel('attention', 'Attention', 'the whole recorder. Look here plays from a script; Beat pulse waits for the transport: press Play.', (r) => rolls(r, 'off'), lookHereScript('recorder'))],
+  ['recorder-playback', () => recorderPanel('playback', 'Playback', 'the take as it plays. Each plays a take of its own by itself in Preview; no note is sent.', (r) => rolls(r, 'play'))],
+  ['recorder-record', () => recorderPanel('record', 'Record', 'a take as it is laid down. Each counts in, records and overdubs by itself in Preview; click one to arm it yourself.', (r) => rolls(r, 'record'))],
+  ['recorder-take', () => recorderPanel('take', 'Take', 'what was played, at a glance. Each plays a take of its own by itself in Preview.', (r) => rolls(r, 'play'))],
+  ['recorder-demo', () => recorderPanel('demo', 'Demo', 'a take played or recorded by itself in Preview, never a note sent, never in a plug-in. Click to arm it yourself.', (r, entry) => rolls(r, entry.slug))],
+];

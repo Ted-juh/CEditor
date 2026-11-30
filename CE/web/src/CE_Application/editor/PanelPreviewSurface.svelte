@@ -176,6 +176,7 @@
   import { looperMotionOf, looperMoves } from '../utils/looperMotion.js';
   import { macroMotionOf, macroMoves } from '../utils/macroMotion.js';
   import { turingMotionOf, turingMoves } from '../utils/turingMotion.js';
+  import { recorderMotionOf, recorderMoves } from '../utils/recorderMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -5680,6 +5681,9 @@
     const next = { ...cfg, __phase: recorderPhaseState[id] ?? 0 };
     const sess = sessionFor(control);
     if (sess?.recorderTake) next.take = sess.recorderTake;
+    // A recorder with motion (utils/recorderMotion.js; the Components showcase's Recorder) is told whether
+    // its Demo may play here (`testSignals`: never in an exported plug-in). Drawn only: no note is sent.
+    if (recorderMoves(recorderMotionOf(cfg))) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, Recorder: next } } };
   }
   // Click the roll to arm; click again to change your mind. Everything else is

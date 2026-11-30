@@ -53,6 +53,7 @@ import { MATRIX_PRESET_GROUPS, MATRIX_PRESETS } from '../utils/matrixPresets.js'
 import { LOOPER_PRESET_GROUPS, LOOPER_PRESETS } from '../utils/looperPresets.js';
 import { MACRO_PRESET_GROUPS, MACRO_PRESETS } from '../utils/macroPresets.js';
 import { TURING_PRESET_GROUPS, TURING_PRESETS } from '../utils/turingPresets.js';
+import { RECORDER_PRESET_GROUPS, RECORDER_PRESETS } from '../utils/recorderPresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -104,6 +105,7 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Looper', groups: byGroups(LOOPER_PRESET_GROUPS, LOOPER_PRESETS) },
   { component: 'Macro', groups: byGroups(MACRO_PRESET_GROUPS, MACRO_PRESETS) },
   { component: 'Turing machine', groups: byGroups(TURING_PRESET_GROUPS, TURING_PRESETS) },
+  { component: 'Recorder', groups: byGroups(RECORDER_PRESET_GROUPS, RECORDER_PRESETS) },
 ]);
 
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));
