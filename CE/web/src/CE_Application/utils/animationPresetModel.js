@@ -237,6 +237,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Timbre.')) sections.add('Timbre');
     if (path.startsWith('Router.')) sections.add('Router');
     if (path.startsWith('Phrase.')) sections.add('Phrase');
+    if (path.startsWith('Setlist.')) sections.add('Setlist');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -668,6 +669,29 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Setlist preset would play on nothing on this setlist as it is set up, or '' (the Components
+ * showcase's Setlist: utils/setlistMotion.js). What plays as the scene changes wants two scenes and
+ * something to change them: a hand (Editable), the pedal, or a Demo; the lamp and the progress want the
+ * header; up next wants a scene after this one (or the list to loop); the beat wants a scene with a tempo.
+ */
+export function setlistRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Setlist') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Setlist ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Setlist.')) cfg[path.slice('Setlist.'.length)] = value;
+  const sets = (key) => fields[`Setlist.${key}`] === true;
+  const scenes = Array.isArray(cfg.scenes) ? cfg.scenes : [];
+  const changes = ['slide', 'changeFlash', 'nameThrown', 'changeLamp'];
+  if ([...changes, 'upNext'].some(sets) && scenes.length < 2) return 'It plays from one scene to the next, and this list has one: add a scene.';
+  if (changes.some(sets) && cfg.editable === false && cfg.footEnabled === false && !['step', 'jump'].includes(cfg.demo)) {
+    return 'It plays as the scene changes, and nothing changes this one: make it Editable, turn on the footswitch, or give it a Demo.';
+  }
+  if (['changeLamp', 'progress'].some(sets) && cfg.showHeader === false) return 'It is drawn in the header, and this list hides it: show the Header.';
+  if (sets('tempoPulse') && !scenes.some((s) => Number(s?.bpm) > 0)) return 'It beats at the scene\'s tempo, and no scene here has one: give a scene a BPM.';
+  return '';
+}
+
+/**
  * Why a Phrase preset would play on nothing on this phrase as it is set up, or '' (the Components
  * showcase's Phrase: utils/phraseMotion.js). What plays as the head steps wants the phrase running, or a
  * Demo, which walks a head of its own; the contour wants two notes to join (or a Compose demo painting
@@ -941,7 +965,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

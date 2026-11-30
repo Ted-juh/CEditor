@@ -3679,11 +3679,11 @@
     // routes pulse, a looper as its loop goes round, a macro as its knob turns, and a Turing machine as
     // its head steps, a recorder as its playhead plays, an orbit as it turns, a kinetic as its ball
     // flies, a constellation as its probe moves, a timbre pad as its puck moves, a router as its input
-    // moves, and a phrase as its head plays, the same way. Their own drawing is no one shape (cells and names; a
+    // moves, a phrase as its head plays, and a setlist as its scene changes, the same way. Their own drawing is no one shape (cells and names; a
     // wheel, and its rail, lamp and LEDs beside it; pads; a groove, a handle and its words), so only an
     // opaque background gives them a silhouette: the wheel panels drew 6 frames a second in WebKitGTK
     // with their sets' shadows filtered live, 52 without.
-    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase'].includes(ownRenderer) && !hasAnatomy && !hasIcon
+    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist'].includes(ownRenderer) && !hasAnatomy && !hasIcon
       ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
       : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
@@ -3893,7 +3893,7 @@
     {:else if ownRenderer === 'Harmoniser'}
       <HarmoniserRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
     {:else if ownRenderer === 'Setlist'}
-      <SetlistRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <SetlistRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Transport'}
       <TransportRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {/if}

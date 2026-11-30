@@ -21,6 +21,9 @@
   import Clapperboard from 'lucide-svelte/icons/clapperboard';
   import Monitor from 'lucide-svelte/icons/monitor';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { SETLIST_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -255,6 +258,11 @@
     <PropertyCell label="Row height" span={1} compact hint="">
       <NumberCell label="Height" value={num(p.rowHeight, 18)} step={1} min={12} max={40} onchange={(value) => set('rowHeight', clampInt(value, 12, 40, 18))} />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a scene recalled (utils/setlistMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={SETLIST_MOTION_FIELDS} values={p} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

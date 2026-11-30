@@ -23,7 +23,7 @@ const phrase = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: four groups in order, 15 presets under Phrase, each surviving its own file, last after the Router', () => {
+test('the catalogue: four groups in order, 15 presets under Phrase, each surviving its own file, after the Router', () => {
   assert.deepEqual(PHRASE_PRESET_GROUPS.map((g) => g.id), ['attention', 'play', 'shape', 'demo']);
   assert.equal(PHRASE_PRESETS.length, 15);
   for (const entry of PHRASE_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: four groups in order, 15 presets under Phrase, each survivi
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Phrase');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Router', 'after the Router');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Phrase');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Router', 'after the Router');
 });
 
 test('all but Attention are one setting of the Phrase section, none of it the pattern, the key or the clock', () => {

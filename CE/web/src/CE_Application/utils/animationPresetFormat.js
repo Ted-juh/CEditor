@@ -205,6 +205,13 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Setlist's change, ahead and demo (utils/setlistMotion.js).
+const SETLIST_FIELD_WORDS = Object.freeze({
+  'Setlist.demo': ['off', 'step', 'jump'],
+});
+const SETLIST_FIELD_SWITCHES = Object.freeze([
+  'Setlist.slide', 'Setlist.changeFlash', 'Setlist.nameThrown', 'Setlist.changeLamp', 'Setlist.upNext', 'Setlist.progress', 'Setlist.tempoPulse',
+]);
 // The Phrase's play, shape and demo (utils/phraseMotion.js).
 const PHRASE_FIELD_WORDS = Object.freeze({
   'Phrase.demo': ['off', 'compose', 'transpose'],
@@ -432,6 +439,9 @@ export function cleanPreset(raw) {
     // A Phrase's play, shape and demo.
     else if (PHRASE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (PHRASE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Setlist's change, ahead and demo.
+    else if (SETLIST_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (SETLIST_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

@@ -37,6 +37,7 @@ import { CONSTELLATION_PRESETS } from '../src/CE_Application/utils/constellation
 import { TIMBRE_PRESETS } from '../src/CE_Application/utils/timbrePresets.js';
 import { ROUTER_PRESETS } from '../src/CE_Application/utils/routerPresets.js';
 import { PHRASE_PRESETS } from '../src/CE_Application/utils/phrasePresets.js';
+import { SETLIST_PRESETS } from '../src/CE_Application/utils/setlistPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3057,4 +3058,36 @@ export const PHRASE_PANELS = [
   ['phrase-play', () => phrasePanel('play', 'Play', 'the head as it plays. Each phrase runs its own clock in Preview, each at its own pace.', (p, e, i) => phrasePlays(p, 'off', i))],
   ['phrase-shape', () => phrasePanel('shape', 'Shape', 'the pattern read as a melody. Each phrase runs its own clock in Preview.', (p, e, i) => phrasePlays(p, 'off', i))],
   ['phrase-demo', () => phrasePanel('demo', 'Demo', 'a pattern drawn by itself in Preview, never played, never in a plug-in. Paint a cell to take over.', (p, entry, i) => phrasePlays(p, entry.slug, i))],
+];
+
+// --- The Setlist (docs/design/component-presets.md, The Setlist) -----------------------------------------
+// Four panels, four tiles to a row. A setlist changes only under a hand or a pedal, and Preview has
+// neither: so every tile but Attention's is stepped by a Demo (drawn, never a scene recalled, never in a
+// plug-in), each from a scene of its own, over a set of seven songs with tempos and programs.
+const SETLIST_LOOKS = {
+  attention: { set: 'gimbal-ring', bg: 'FF263238', ink: 'FFE6F2F1', how: 'FF9ED5D4', what: 'FFB1C5C8' },
+  change: { set: 'frost', bg: 'FF15171A', ink: 'FFE9ECEF', how: 'FFFFD166', what: 'FF9EA6AE' },
+  ahead: { set: 'blueprint', bg: 'FF141A22', ink: 'FFE6EEF6', how: 'FF8EC5FF', what: 'FF9FB0C2' },
+  demo: { set: 'receiver', bg: 'FFC6C9CD', ink: 'FF1B1D20', how: 'FF0E3466', what: 'FF2F3338' },
+};
+const SETLIST_SONGS = [
+  ['Opener', 120, 1], ['Drive', 132, 4], ['Ballad', 72, 12], ['Hold On', 96, 7], ['Breakdown', 110, null], ['Anthem', 128, 20], ['Closer', 84, 2],
+];
+const setlistPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'setlist', title: 'Setlist', type: 'Setlist', presets: SETLIST_PRESETS, looks: SETLIST_LOOKS,
+  group, label, note, size: [240, 150], tileW: 266, columns: 4, above: 16, tile, script,
+});
+/** Seven songs, the setlist on a song of its own and, but on Attention's, stepped by a Demo. */
+const gigs = (setlist, demo = 'step', i = 0) => Object.assign(setlist._children.Setlist, {
+  scenes: SETLIST_SONGS.map(([name, bpm, program], k) => ({
+    id: `scene_${k + 1}`, name, note: '', values: {}, program, bankMsb: null, bankLsb: null, bpm, enabled: true, colour: '', ccs: [], sysex: [],
+  })),
+  index: (i * 2) % SETLIST_SONGS.length, demo,
+});
+
+export const SETLIST_PANELS = [
+  ['setlist-attention', () => setlistPanel('attention', 'Attention', 'the whole list. Look here plays from a script; Beat pulse waits for the transport: press Play.', (l, e, i) => gigs(l, 'off', i), lookHereScript('setlist'))],
+  ['setlist-change', () => setlistPanel('change', 'Change', 'one scene giving way to the next. Each set is stepped by a Demo in Preview; nothing is recalled.', (l, e, i) => gigs(l, 'step', i))],
+  ['setlist-ahead', () => setlistPanel('ahead', 'Ahead', 'where the set is, and what comes next. Each set is stepped by a Demo in Preview.', (l, e, i) => gigs(l, 'step', i))],
+  ['setlist-demo', () => setlistPanel('demo', 'Demo', 'the setlist moved by itself in Preview, never a scene recalled, never in a plug-in. Click a row to take over.', (l, entry, i) => gigs(l, entry.slug, i))],
 ];

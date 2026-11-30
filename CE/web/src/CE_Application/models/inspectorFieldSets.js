@@ -26,6 +26,23 @@ import { CONSTELLATION_DEMOS, CONSTELLATION_DEMO_LABELS } from '../utils/constel
 import { TIMBRE_DEMOS, TIMBRE_DEMO_LABELS } from '../utils/timbreMotion.js';
 import { ROUTER_DEMOS, ROUTER_DEMO_LABELS } from '../utils/routerMotion.js';
 import { PHRASE_DEMOS, PHRASE_DEMO_LABELS } from '../utils/phraseMotion.js';
+import { SETLIST_DEMOS, SETLIST_DEMO_LABELS } from '../utils/setlistMotion.js';
+
+// The Setlist's motion (utils/setlistMotion.js), drawn in Preview and the player, never sent.
+export const SETLIST_MOTION_FIELDS = [
+  { key: 'slide', kind: 'toggle', label: 'Slide', span: 1, defaultOn: false, hint: 'The highlight sliding from the old scene to the new one.' },
+  { key: 'changeFlash', kind: 'toggle', label: 'Flash', span: 1, defaultOn: false, hint: 'The new scene flashing as it is called.' },
+  { key: 'nameThrown', kind: 'toggle', label: 'Name thrown', span: 1, defaultOn: false, hint: 'The new scene\'s name thrown up across the list.' },
+  { key: 'changeLamp', kind: 'toggle', label: 'Lamp', span: 1, defaultOn: false, hint: 'The header\'s lamp flaring at each change.' },
+  { key: 'upNext', kind: 'toggle', label: 'Up next', span: 1, defaultOn: false, hint: 'The scene after this one outlined, pulsing.' },
+  { key: 'progress', kind: 'toggle', label: 'Progress', span: 1, defaultOn: false, hint: 'A bar under the header of how far through the set.' },
+  { key: 'tempoPulse', kind: 'toggle', label: 'Tempo pulse', span: 1, defaultOn: false, hint: 'A dot on the current scene beating at its tempo.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: SETLIST_DEMOS,
+    hint: 'In Preview only: the setlist moved by itself, never a scene recalled, until a hand clicks a row; back a while after. Never in an exported plug-in.',
+    options: SETLIST_DEMOS.map((demo) => [demo, SETLIST_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Phrase's motion (utils/phraseMotion.js), drawn in Preview and the player, never sent.
 export const PHRASE_MOTION_FIELDS = [
@@ -696,6 +713,7 @@ export const FIELD_SETS = {
   Timbre: TIMBRE_MOTION_FIELDS,
   Router: ROUTER_MOTION_FIELDS,
   Phrase: PHRASE_MOTION_FIELDS,
+  Setlist: SETLIST_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

@@ -183,6 +183,7 @@
   import { timbreMotionOf, timbreMoves } from '../utils/timbreMotion.js';
   import { routerMotionOf, routerMoves } from '../utils/routerMotion.js';
   import { phraseMotionOf, phraseMoves } from '../utils/phraseMotion.js';
+  import { setlistMotionOf, setlistMoves } from '../utils/setlistMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -5246,14 +5247,26 @@
   // Read-only: the setlist draws itself from the document, so there is nothing to inject. Kept in
   // the chain so the shape of `resolvedPreviewFor` does not change for one component.
   function applySetlistValueSource(control, resolved) {
-    return resolved;
+    // A setlist with motion (utils/setlistMotion.js; the Components showcase's Setlist) is told whether
+    // its Demo may move it here (`testSignals`: never in an exported plug-in), and whether a hand is on a
+    // row, which takes the Demo over. Drawn only: the scene recalled is the setlist's own.
+    if (!isSetlistControl(control)) return resolved;
+    const base = resolved?.control ?? control;
+    const cfg = base?._children?.Setlist;
+    if (!cfg || !setlistMoves(setlistMotionOf(cfg))) return resolved;
+    const next = { ...cfg, __testSignals: testSignals };
+    if (sessionFor(control)?.setlistHeld === true) next.__held = true;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Setlist: next } } };
   }
+  let setlistHeldId = '';         // a setlist a hand is on, from the press to the release
   // Click a row to jump to it. On stage you use the pedal; in the editor you
   // click, and both go through the same recall.
   function handleSetlistPointerDown(control, localPoint) {
     if (!isSetlistControl(control) || setlistConfig(control).editable === false) return false;
     const row = rowAtPoint(setlistGeomFor(control), Math.max(0, setlistIndex(control)), localPoint.x, localPoint.y);
     if (row === null) return false;
+    setlistHeldId = getControlId(control);
+    patchControlSession(setlistHeldId, { setlistHeld: true });
     setlistGo(control, row);
     return true;
   }
@@ -9378,6 +9391,7 @@
     const activeBehavior = getBehavior(activeControl);
 
     if (phrasePaint) patchControlSession(phrasePaint.id, { phraseHeld: undefined });
+    if (setlistHeldId) { patchControlSession(setlistHeldId, { setlistHeld: undefined }); setlistHeldId = ''; }
     phrasePaint = null;
     seqPaint = null;
     // Commit a split-point drag; release an auditioned key.

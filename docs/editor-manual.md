@@ -1102,6 +1102,20 @@ seconds after you let go it draws again. All of it plays in Preview and the expo
 the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves but the
 head, and the contour and the velocities still show the pattern.
 
+### Setlist motion
+
+Under **Motion** a **Setlist** can show the moment one scene gives way to the next: the highlight sliding
+from the old scene to the new one (**Slide**), the new scene flashing as it is called (**Flash**), its
+name thrown up across the list (**Name thrown**), and the header's lamp flaring (**Lamp**). It can show
+where the set is: the scene after this one outlined, pulsing (**Up next**), a bar under the header of how
+far through the set (**Progress**), and a dot on the current scene beating at its tempo (**Tempo
+pulse**). **Demo** moves the setlist by itself in Preview: stepped a song at a time by a foot on the pedal
+(**Step**), or scenes picked here and there by a hand drawn as one (**Jump**). The Demo's scene is drawn
+only and nothing is recalled or sent; click a row and it waits for you, two seconds after you let go it
+moves again. All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and
+the Demo never in a plug-in; under reduced motion nothing moves, and up next and the progress still show
+where the set is.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1884,6 +1898,10 @@ on the lanes where no destination is enabled.
 plays as the head steps is refused on a stopped phrase (unless its Demo walks a head of its own), Row
 light where the gutter is hidden, Bar flash on a phrase one bar long, and Contour on a pattern of fewer
 than two notes.
+**Setlist** has **Attention**, the whole list; **Change** (Slide, Flash, Name thrown, Lamp), **Ahead** (Up
+next, Progress, Tempo pulse) and **Demo** (Step, Jump), all settings. What plays as the scene changes is
+refused on a list of one scene, or one nothing changes (not editable, no footswitch, no Demo); Lamp and
+Progress where the header is hidden; and Tempo pulse where no scene has a tempo.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2123,7 +2141,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   the twenty-fifth: **Constellation Attention**, **Probe**, **Stars**, **Output** and **Demo**. **Timbre**
   is the twenty-sixth: **Timbre Attention**, **Puck**, **Anchors**, **Output** and **Demo**. **Router** is
   the twenty-seventh: **Router Attention**, **Input**, **Curve**, **Lanes** and **Demo**. **Phrase** is
-  the twenty-eighth: **Phrase Attention**, **Play**, **Shape** and **Demo**.
+  the twenty-eighth: **Phrase Attention**, **Play**, **Shape** and **Demo**. **Setlist** is the
+  twenty-ninth: **Setlist Attention**, **Change**, **Ahead** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2200,7 +2219,11 @@ Most of them play by themselves. A few wait for you:
   dragging a curve node makes them wait for you. **Router Attention**'s Look here runs a small script.
   The **Phrase** panels run their own clocks in Preview, each at its own pace, and play their patterns on
   their channel; **Phrase Demo**'s stand stopped, drawing patterns of their own and playing nothing, and
-  painting a cell makes them wait for you. **Phrase Attention**'s Look here runs a small script.
+  painting a cell makes them wait for you. **Phrase Attention**'s Look here runs a small script. A
+  **Setlist** changes only under a hand or a pedal, so on the **Change** and **Ahead** panels each set of
+  seven songs is stepped by a Demo, each from a song of its own, and nothing is recalled; **Setlist Demo**'s
+  show both Demos, and clicking a row makes them wait for you. **Setlist Attention**'s Look here runs a
+  small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

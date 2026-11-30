@@ -60,6 +60,7 @@ import { CONSTELLATION_PRESET_GROUPS, CONSTELLATION_PRESETS } from '../utils/con
 import { TIMBRE_PRESET_GROUPS, TIMBRE_PRESETS } from '../utils/timbrePresets.js';
 import { ROUTER_PRESET_GROUPS, ROUTER_PRESETS } from '../utils/routerPresets.js';
 import { PHRASE_PRESET_GROUPS, PHRASE_PRESETS } from '../utils/phrasePresets.js';
+import { SETLIST_PRESET_GROUPS, SETLIST_PRESETS } from '../utils/setlistPresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -118,6 +119,7 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Timbre', groups: byGroups(TIMBRE_PRESET_GROUPS, TIMBRE_PRESETS) },
   { component: 'Router', groups: byGroups(ROUTER_PRESET_GROUPS, ROUTER_PRESETS) },
   { component: 'Phrase', groups: byGroups(PHRASE_PRESET_GROUPS, PHRASE_PRESETS) },
+  { component: 'Setlist', groups: byGroups(SETLIST_PRESET_GROUPS, SETLIST_PRESETS) },
 ]);
 
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));

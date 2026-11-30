@@ -1,0 +1,376 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "7f3e6194-c0b5-4e1a-9f3d-7f3e61947f3e",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Setlist Change",
+  "scriptId": "component_setlist-change",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1124,
+  "height": 376,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF15171A",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Slide.index",
+      "label": "Slide Scene",
+      "controlName": "Slide",
+      "path": "Slide.index",
+      "min": 0,
+      "max": 127,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Setlist",
+      "field": "index",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Flash.index",
+      "label": "Flash Scene",
+      "controlName": "Flash",
+      "path": "Flash.index",
+      "min": 0,
+      "max": 127,
+      "defaultValue": 2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Setlist",
+      "field": "index",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NameThrown.index",
+      "label": "NameThrown Scene",
+      "controlName": "NameThrown",
+      "path": "NameThrown.index",
+      "min": 0,
+      "max": 127,
+      "defaultValue": 4,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Setlist",
+      "field": "index",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Lamp.index",
+      "label": "Lamp Scene",
+      "controlName": "Lamp",
+      "path": "Lamp.index",
+      "min": 0,
+      "max": 127,
+      "defaultValue": 6,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Setlist",
+      "field": "index",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "frost"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1764794644000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Setlist · Change","_children":{"Fill":{"colour":"FFE9ECEF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1764794644001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1064,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"one scene giving way to the next. Each set is stepped by a Demo in Preview; nothing is recalled.","_children":{"Fill":{"colour":"FF9EA6AE"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Slide","id":"ctrl_1764794644002","description":"Slide: the highlight sliding to the new scene.","controlType":"Setlist"},
+        "Transform": {"x":43,"y":112,"width":240},
+        "Setlist": {"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"slide":true,"demo":"step"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SlideCaption","id":"ctrl_1764794644003","controlType":"Label"},
+        "Transform": {"x":40,"y":274,"width":246,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Slide","_children":{"Fill":{"colour":"FFE9ECEF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SlideHow","id":"ctrl_1764794644004","controlType":"Label"},
+        "Transform": {"x":40,"y":296,"width":246,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NEW SCENE","_children":{"Fill":{"colour":"FFFFD166"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SlideWhat","id":"ctrl_1764794644005","controlType":"Label"},
+        "Transform": {"x":42,"y":314,"width":242,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the highlight sliding to the new scene","_children":{"Fill":{"colour":"FF9EA6AE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Flash","id":"ctrl_1764794644006","description":"Flash: the new scene flashing as it is called.","controlType":"Setlist"},
+        "Transform": {"x":309,"y":112,"width":240},
+        "Setlist": {"index":2,"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"changeFlash":true,"demo":"step"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlashCaption","id":"ctrl_1764794644007","controlType":"Label"},
+        "Transform": {"x":306,"y":274,"width":246,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Flash","_children":{"Fill":{"colour":"FFE9ECEF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlashHow","id":"ctrl_1764794644008","controlType":"Label"},
+        "Transform": {"x":306,"y":296,"width":246,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NEW SCENE","_children":{"Fill":{"colour":"FFFFD166"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlashWhat","id":"ctrl_1764794644009","controlType":"Label"},
+        "Transform": {"x":308,"y":314,"width":242,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the new scene flashing as it is called","_children":{"Fill":{"colour":"FF9EA6AE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NameThrown","id":"ctrl_1764794644010","description":"Name thrown: the new scene's name thrown up.","controlType":"Setlist"},
+        "Transform": {"x":575,"y":112,"width":240},
+        "Setlist": {"index":4,"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"nameThrown":true,"demo":"step"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NameThrownCaption","id":"ctrl_1764794644011","controlType":"Label"},
+        "Transform": {"x":572,"y":274,"width":246,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Name thrown","_children":{"Fill":{"colour":"FFE9ECEF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NameThrownHow","id":"ctrl_1764794644012","controlType":"Label"},
+        "Transform": {"x":572,"y":296,"width":246,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NEW SCENE","_children":{"Fill":{"colour":"FFFFD166"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NameThrownWhat","id":"ctrl_1764794644013","controlType":"Label"},
+        "Transform": {"x":574,"y":314,"width":242,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the new scene's name thrown up","_children":{"Fill":{"colour":"FF9EA6AE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Lamp","id":"ctrl_1764794644014","description":"Lamp: the header's lamp flaring at each change.","controlType":"Setlist"},
+        "Transform": {"x":841,"y":112,"width":240},
+        "Setlist": {"index":6,"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"changeLamp":true,"demo":"step"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LampCaption","id":"ctrl_1764794644015","controlType":"Label"},
+        "Transform": {"x":838,"y":274,"width":246,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Lamp","_children":{"Fill":{"colour":"FFE9ECEF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LampHow","id":"ctrl_1764794644016","controlType":"Label"},
+        "Transform": {"x":838,"y":296,"width":246,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NEW SCENE","_children":{"Fill":{"colour":"FFFFD166"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LampWhat","id":"ctrl_1764794644017","controlType":"Label"},
+        "Transform": {"x":840,"y":314,"width":242,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the header's lamp flaring at each change","_children":{"Fill":{"colour":"FF9EA6AE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

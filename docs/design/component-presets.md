@@ -2704,3 +2704,46 @@ they play nothing.
   painted by a real pointer; and `webkitgtk/phraseMotion.js` in WebKitGTK (11 checks and the frame rates,
   a cell painted by xdotool, run by hand through `meterButtonParts.py`). The Phrase has no script-verb
   family, so the coverage test has nothing of it to excuse.
+
+## The Setlist (2026-11-30)
+
+The twenty-ninth component, after the Phrase, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/SetlistRenderer.svelte`, `utils/setlistLayout.js`). A list of scenes, the
+  current one highlighted and kept in view with something after it; each row's number, name, tempo and
+  program; a header with the position, the scene and the footswitch's CC.
+- **What moves already.** The highlight, as a hand clicks a row, the footswitch steps it, or a script
+  goes to a scene. In Preview, with no pedal, only a click.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole list |
+| Change | 2 | Slide, Flash, Name thrown, Lamp |
+| Ahead | 2 | Up next, Progress, Tempo pulse (a dot beating at the scene's tempo) |
+| Demo | 2 | Step (a foot on the pedal), Jump (a hand picking scenes) |
+
+**Panels**, four, four tiles to a row: Attention (Gimbal Ring), Change (Frost), Ahead (Blueprint), Demo
+(Receiver). Each tile is a set of seven songs with tempos and programs, on a song of its own; every tile
+but Attention's is stepped by a Demo, so nothing is recalled.
+
+### As built (2026-11-30)
+
+- **The Demo moves the setlist drawn, never a scene recalled.** Step presses the pedal every 2.2 s (the
+  footswitch's label lit while it is down) and goes round to the top at the end; Jump's hand reaches for
+  a row 0.42 s before picking it, every 2 s, never the song it is on. The rows, the header and the
+  overlays follow the scene as drawn; nothing is sent.
+- **A hand on a row takes the Demo over**: Preview marks the setlist held from the press to the release
+  (`setlistHeld`), and two seconds after it lets go the Demo moves it again. The surface's value source
+  for the setlist, which passed it through untouched, now tells it whether its Demo may play.
+- **Refused, with the reason:** what plays as the scene changes on a list of one, or on one nothing
+  changes (not editable, no footswitch, no Demo); Lamp and Progress with the header hidden; Tempo pulse
+  where no scene has a tempo, which the default scenes do not.
+- **Its shadows are cast.** In WebKitGTK the panels draw 61 to 62 frames a second.
+- **Checked by** `test/setlistMotion.test.js` and `test/setlistPresets.test.js`;
+  `browser-checks/setlistShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a row
+  clicked by a real pointer; and `webkitgtk/setlistMotion.js` in WebKitGTK (10 checks and the frame
+  rates, a row clicked by xdotool, run by hand through `meterButtonParts.py`).

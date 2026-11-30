@@ -1781,6 +1781,20 @@ export const SECTION_DEFAULTS = {
     currentColour: 'FF56CCF2',
     textColour: 'FFE8E8EE',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/setlistMotion.js; the Components showcase's Setlist). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Change: the highlight sliding, a flash, the name thrown,
+    // the header's lamp.
+    slide: false,
+    changeFlash: false,
+    nameThrown: false,
+    changeLamp: false,
+    // Ahead: the scene up next lit, a bar of how far through the set, a beat at the scene's tempo.
+    upNext: false,
+    progress: false,
+    tempoPulse: false,
+    // The setlist moved by itself in Preview: off | step | jump. Drawn only, never a scene recalled, never
+    // in an exported plug-in; a hand on a row takes it over.
+    demo: 'off',
   },
 
   Harmoniser: {
