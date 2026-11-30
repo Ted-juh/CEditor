@@ -31,6 +31,8 @@ public:
 
         editor->addComponentListener (this);
         viewport.setScrollBarsShown (true, true);
+        /* Keep editor overflow controls easy to grab on dense displays. */
+        viewport.setScrollBarThickness (24);
         viewport.setViewedComponent (editor.get(), false);
         setContentNonOwned (&viewport, false);
         fitWindowToEditor();

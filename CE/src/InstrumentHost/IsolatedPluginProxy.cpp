@@ -170,6 +170,7 @@ public:
        #if JUCE_MAC
         nativeView = [[HostageRemoteEditorView alloc] initWithFrame:NSMakeRect (0, 0, 420, 240)];
         nativeView.wantsLayer = YES;
+        nativeView.layer.masksToBounds = YES;
         nativeView->forward = [this] (const juce::var& event)
         {
             juce::MemoryBlock reply;
@@ -360,7 +361,7 @@ private:
                     CALayer* remote = [NSClassFromString (@"CALayerHost") layer];
                     [(id) remote setContextId:(unsigned) child];
                     remote.frame = nativeView.bounds;
-                    remote.autoresizingMask = kCALayerWidthSizable | kCALayerHeightSizable;
+                    remote.autoresizingMask = 0;
                     nativeView.layer.sublayers = @[remote];
                 }
                #endif
@@ -425,7 +426,7 @@ private:
     }
 
    #if JUCE_MAC
-    void resized() override { macView.setBounds (getLocalBounds()); }
+    void resized() override { place(); }
     juce::NSViewComponent macView;
     HostageRemoteEditorView* nativeView = nil;
     void mouseDoubleClick (const juce::MouseEvent&) override
@@ -492,7 +493,31 @@ private:
     // the workspace, which is the useful pane behaviour rather than squeezing the plug-in.
     void place()
     {
-       #if JUCE_LINUX
+       #if JUCE_MAC
+        if (nativeView == nil) return;
+        // NSViewComponent bypasses JUCE ancestor clipping. Keep the top, bottom
+        // and right edges inside each viewport, protecting headers and both bars.
+        // The left edge intentionally flies out over the workspace when panning;
+        // only the host peer clips that edge, matching Windows and Linux.
+        auto* peer = getPeer();
+        auto clip = getLocalBounds();
+        for (auto* ancestor = getParentComponent(); ancestor != nullptr;
+             ancestor = ancestor->getParentComponent())
+        {
+            const auto bounds = getLocalArea (ancestor, ancestor->getLocalBounds());
+            const auto left = peer != nullptr && ancestor == &peer->getComponent()
+                                ? bounds.getX() : juce::jmin (0, bounds.getX());
+            clip = clip.getIntersection (bounds.withLeft (left));
+        }
+        macView.setBounds (clip);
+        nativeView->contentOffset = NSMakePoint (clip.getX(), clip.getY());
+        macView.setVisible (isShowing() && ! clip.isEmpty());
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        for (CALayer* remote in nativeView.layer.sublayers)
+            remote.frame = CGRectMake (-clip.getX(), -clip.getY(), getWidth(), getHeight());
+        [CATransaction commit];
+       #elif JUCE_LINUX
         auto* peer = getPeer();
         if (child == 0 || peer == nullptr)
             return;

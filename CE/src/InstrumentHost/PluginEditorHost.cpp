@@ -56,6 +56,8 @@ public:
 
         editor->addComponentListener (this);
         editorViewport.setScrollBarsShown (false, true);
+        /* Keep editor overflow controls easy to grab on dense displays. */
+        editorViewport.setScrollBarThickness (24);
         editorViewport.setViewedComponent (editor.get(), false);
         addAndMakeVisible (editorViewport);
 
@@ -157,6 +159,8 @@ PluginEditorHost::PluginEditorHost()
 {
     // Each card owns horizontal overflow; this outer viewport owns only the vertical stack.
     viewport.setScrollBarsShown (true, false);
+    /* Keep editor overflow controls easy to grab on dense displays. */
+    viewport.setScrollBarThickness (24);
     viewport.setScrollBarPosition (true, true);
     viewport.setViewedComponent (&stackContent, false);
     addAndMakeVisible (viewport);

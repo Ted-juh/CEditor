@@ -288,6 +288,21 @@ JUCE's activity guard uses Apple's
 [user-initiated activity](https://developer.apple.com/documentation/foundation/processinfo/activityoptions/userinitiatedallowingidlesystemsleep)
 to keep the hidden worker active while allowing system idle sleep.
 
+## Sidebar overflow follow-up (2026-11-30)
+
+Mac native views now clip their top, bottom and right edges to the JUCE ancestor
+viewports, keeping adjacent editor headers and both scrollbars unobstructed.
+The left edge deliberately remains free to slide out over the workspace, matching
+the existing Windows/Linux behaviour; the outer host window still clips it.
+Forwarded input accounts for the clipped view offset. Editor scrollbar thickness
+is now 24 logical pixels in the sidebar and floating editor windows.
+
+Built, packaged and installed as `mac-scroll-2`. In the Intel VM, stacked Dexed,
+Surge and Nova, dragged the vertical bar to Nova, then dragged Surge's horizontal
+bar fully right: its whole native editor slid left over the workspace while both
+bars stayed visible. Surge's native menu still opened at the correct coordinates.
+The installed bundle passed deep/strict ad-hoc signature verification.
+
 ## Reference points
 
 - [Apple: universal macOS binaries](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary)

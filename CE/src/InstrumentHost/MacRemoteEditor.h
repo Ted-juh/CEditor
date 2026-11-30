@@ -181,6 +181,7 @@ private:
 @public
     std::function<void(const juce::var&)> forward;
     id keyMonitor;
+    NSPoint contentOffset;
 }
 @end
 @implementation HostageRemoteEditorView
@@ -220,9 +221,9 @@ private:
     NSPoint origin = [self.window convertPointToScreen:[self convertPoint:NSMakePoint(0,0) toView:nil]];
     auto* o = new juce::DynamicObject();
     o->setProperty ("kind", kind);
-    o->setProperty ("x", p.x); o->setProperty ("y", p.y);
-    o->setProperty ("screenX", origin.x);
-    o->setProperty ("screenY", NSMaxY ([[NSScreen screens] firstObject].frame) - origin.y);
+    o->setProperty ("x", p.x + contentOffset.x); o->setProperty ("y", p.y + contentOffset.y);
+    o->setProperty ("screenX", origin.x - contentOffset.x);
+    o->setProperty ("screenY", NSMaxY ([[NSScreen screens] firstObject].frame) - origin.y - contentOffset.y);
     o->setProperty ("flags", (juce::int64) event.modifierFlags);
     const bool key = event.type == NSEventTypeKeyDown || event.type == NSEventTypeKeyUp;
     if (key) {
