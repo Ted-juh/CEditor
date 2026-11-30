@@ -1834,6 +1834,25 @@ export const SECTION_DEFAULTS = {
     accentColour: 'FF39D98A',
     beatColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/transportMotion.js; the Components showcase's Transport). Drawn in Preview and the
+    // player only, never on the canvas, and never anything the clock does. The beat: the face flashing,
+    // a lamp per beat of the bar, a metronome's needle, a ring from the play button as a bar begins.
+    beatFlash: false,
+    beatLamps: false,
+    pendulum: false,
+    downbeatRing: false,
+    // The position: the bar rolling over, a line through the bar, where it is in its loop, the count-in
+    // thrown up.
+    barOdometer: false,
+    barProgress: false,
+    loopSweep: false,
+    countInThrown: false,
+    // The tempo pulsing on the beat; the off-beats drawn as late as the swing plays them.
+    tempoPulse: false,
+    swingLean: false,
+    // A clock drawn running by itself in Preview: off | run | countin. Never the real clock, never in an
+    // exported plug-in; Play runs the real one in its place.
+    demo: 'off',
   },
 
   /** Constraint — linked parameters that always preserve a relationship the synth

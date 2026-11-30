@@ -23,7 +23,7 @@ const strip = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 18 presets under Note Ribbon, each surviving its own file, last after the Chord Pad and Arp', () => {
+test('the catalogue: five groups in order, 18 presets under Note Ribbon, each surviving its own file, after the Chord Pad and Arp', () => {
   assert.deepEqual(NOTE_RIBBON_PRESET_GROUPS.map((g) => g.id), ['attention', 'touch', 'notes', 'glide', 'demo']);
   assert.equal(NOTE_RIBBON_PRESETS.length, 18);
   for (const entry of NOTE_RIBBON_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: five groups in order, 18 presets under Note Ribbon, each su
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Note Ribbon');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Chord Pad and Arp', 'after the Chord Pad and Arp');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Note Ribbon');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Chord Pad and Arp', 'after the Chord Pad and Arp');
 });
 
 test('all but Attention are one setting of the NoteRibbon section, each showing something more', () => {

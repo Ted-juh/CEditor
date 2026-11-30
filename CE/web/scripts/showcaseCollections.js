@@ -9,7 +9,7 @@ import { SONGS } from './songBookPanels.js';
 import { MECHANISMS } from './mechanismsPanels.js';
 import { GALLERY } from './galleryPanels.js';
 import { SYNTHS } from './synthPanels.js';
-import { KNOB_PANELS, SLIDER_PANELS, BUTTON_PANELS, CHOICE_PANELS, METER_PANELS, LCD_PANELS, KEYBOARD_PANELS, PIXEL_PANELS, ENVELOPE_PANELS, JOYSTICK_PANELS, STEP_SEQUENCER_PANELS, WHEEL_PANELS, DRUM_PAD_PANELS, CROSSFADER_PANELS, CHORD_ARP_PANELS, NOTE_RIBBON_PANELS } from './componentPanels.js';
+import { KNOB_PANELS, SLIDER_PANELS, BUTTON_PANELS, CHOICE_PANELS, METER_PANELS, LCD_PANELS, KEYBOARD_PANELS, PIXEL_PANELS, ENVELOPE_PANELS, JOYSTICK_PANELS, STEP_SEQUENCER_PANELS, WHEEL_PANELS, DRUM_PAD_PANELS, CROSSFADER_PANELS, CHORD_ARP_PANELS, NOTE_RIBBON_PANELS, TRANSPORT_PANELS } from './componentPanels.js';
 import { serializePanel } from '../src/CE_Application/stores/panelModel.js';
 
 const PANELS = join(import.meta.dirname, '../../panels');
@@ -37,6 +37,7 @@ export const COLLECTIONS = Object.freeze({
   crossfader: { folder: 'Components/Crossfader', list: CROSSFADER_PANELS },
   chordarp: { folder: 'Components/Chord Pad and Arp', list: CHORD_ARP_PANELS },
   noteribbon: { folder: 'Components/Note Ribbon', list: NOTE_RIBBON_PANELS },
+  transport: { folder: 'Components/Transport', list: TRANSPORT_PANELS },
 });
 
 /** The folder a collection is written to. */

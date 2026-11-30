@@ -3669,12 +3669,12 @@
   let castShape = $derived(ownRenderer === 'VectorJoystick' && !hasAnatomy && !hasIcon
     ? shadowCastShape({ background, own: joystickSilhouette(renderControl, displayW, displayH), width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
     // A step sequencer redraws itself as it plays, a pitch or mod wheel (or a touch strip) as it
-    // moves, drum pads as they are struck, a crossfader as its handle moves, and a chord pad, an
-    // arpeggiator and a note ribbon as they play, the same way. Their own drawing is no one shape (cells and names; a
+    // moves, drum pads as they are struck, a crossfader as its handle moves, a chord pad, an
+    // arpeggiator and a note ribbon as they play, and a transport as its clock runs, the same way. Their own drawing is no one shape (cells and names; a
     // wheel, and its rail, lamp and LEDs beside it; pads; a groove, a handle and its words), so only an
     // opaque background gives them a silhouette: the wheel panels drew 6 frames a second in WebKitGTK
     // with their sets' shadows filtered live, 52 without.
-    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon'].includes(ownRenderer) && !hasAnatomy && !hasIcon
+    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport'].includes(ownRenderer) && !hasAnatomy && !hasIcon
       ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
       : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
@@ -3886,7 +3886,7 @@
     {:else if ownRenderer === 'Setlist'}
       <SetlistRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
     {:else if ownRenderer === 'Transport'}
-      <TransportRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <TransportRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {/if}
 
     <!-- ce.draw: whatever a script has drawn on THIS control, painted over its normal content.

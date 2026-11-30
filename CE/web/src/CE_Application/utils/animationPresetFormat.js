@@ -197,6 +197,14 @@ const NOTE_RIBBON_FIELD_SWITCHES = Object.freeze([
   'NoteRibbon.zoneGlow', 'NoteRibbon.trail', 'NoteRibbon.ripple', 'NoteRibbon.lift', 'NoteRibbon.noteThrown',
   'NoteRibbon.scaleDegrees', 'NoteRibbon.interval', 'NoteRibbon.afterglow', 'NoteRibbon.pitchBubble', 'NoteRibbon.snapPull',
 ]);
+// The Transport's beat, position, tempo and demo (utils/transportMotion.js).
+const TRANSPORT_FIELD_WORDS = Object.freeze({
+  'Transport.demo': ['off', 'run', 'countin'],
+});
+const TRANSPORT_FIELD_SWITCHES = Object.freeze([
+  'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
+  'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
+]);
 const JOYSTICK_FIELD_SWITCHES = Object.freeze([
   'Joystick.showTrail', 'Joystick.growHand', 'Joystick.touchRipple', 'Joystick.heldGlow', 'Joystick.stretch',
   'Joystick.settle', 'Joystick.litGrid', 'Joystick.gridRipple', 'Joystick.quadrantTint', 'Joystick.drawOn',
@@ -300,6 +308,9 @@ export function cleanPreset(raw) {
     // A Note Ribbon's touch, notes, glide and demo.
     else if (NOTE_RIBBON_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (NOTE_RIBBON_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Transport's beat, position, tempo and demo.
+    else if (TRANSPORT_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (TRANSPORT_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

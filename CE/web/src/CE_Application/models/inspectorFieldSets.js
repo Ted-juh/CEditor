@@ -14,6 +14,26 @@ import { CROSSFADER_LAWS } from '../utils/crossfaderLayout.js';
 import { XFADE_DEMOS, XFADE_DEMO_LABELS, XFADE_READOUTS, XFADE_READOUT_LABELS } from '../utils/crossfaderMotion.js';
 import { CHORD_DEMOS, CHORD_DEMO_LABELS, ARP_DEMOS, ARP_DEMO_LABELS } from '../utils/chordArpMotion.js';
 import { RIBBON_DEMOS, RIBBON_DEMO_LABELS } from '../utils/noteRibbonMotion.js';
+import { TRANSPORT_DEMOS, TRANSPORT_DEMO_LABELS } from '../utils/transportMotion.js';
+
+// The Transport's motion (utils/transportMotion.js), drawn in Preview and the player, never the clock.
+export const TRANSPORT_MOTION_FIELDS = [
+  { key: 'beatFlash', kind: 'toggle', label: 'Beat flash', span: 1, defaultOn: false, hint: 'The face flashes on each beat, harder on the first of the bar.' },
+  { key: 'beatLamps', kind: 'toggle', label: 'Beat lamps', span: 1, defaultOn: false, hint: 'A lamp for each beat of the bar, the one it is on lit.' },
+  { key: 'pendulum', kind: 'toggle', label: 'Pendulum', span: 1, defaultOn: false, hint: 'A metronome\'s needle beside the tempo, swinging beat to beat.' },
+  { key: 'downbeatRing', kind: 'toggle', label: 'Bar ring', span: 1, defaultOn: false, hint: 'A ring from the play button as each bar begins.' },
+  { key: 'barOdometer', kind: 'toggle', label: 'Odometer', span: 1, defaultOn: false, hint: 'The readout rolls over as each bar begins.' },
+  { key: 'barProgress', kind: 'toggle', label: 'Progress', span: 1, defaultOn: false, hint: 'A line along the bottom filling through each bar.' },
+  { key: 'loopSweep', kind: 'toggle', label: 'Loop sweep', span: 1, defaultOn: false, hint: 'Where it is in its loop, along the top. Its own loop only.' },
+  { key: 'countInThrown', kind: 'toggle', label: 'Count thrown', span: 1, defaultOn: false, hint: 'The count-in\'s numbers thrown up over the face.' },
+  { key: 'tempoPulse', kind: 'toggle', label: 'Tempo pulse', span: 1, defaultOn: false, hint: 'The tempo\'s numbers pulse on each beat.' },
+  { key: 'swingLean', kind: 'toggle', label: 'Swing lean', span: 1, defaultOn: false, hint: 'The bar\'s eighths along the top, the off-beats as late as the swing plays them.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: TRANSPORT_DEMOS,
+    hint: 'In Preview only: a clock drawn running at its tempo and through its loop, never the real one; Play runs the real one in its place. Never in an exported plug-in.',
+    options: TRANSPORT_DEMOS.map((demo) => [demo, TRANSPORT_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Note Ribbon's motion (utils/noteRibbonMotion.js), drawn in Preview and the player, never sent.
 export const NOTERIBBON_MOTION_FIELDS = [
@@ -450,6 +470,7 @@ export const FIELD_SETS = {
   NoteRibbon: [...NOTERIBBON_KEYBOARD_FIELDS, ...NOTERIBBON_PERFORMANCE_FIELDS, ...NOTERIBBON_APPEARANCE_FIELDS, ...NOTERIBBON_MOTION_FIELDS],
   ChordPad: [...CHORDPAD_FIELDS, ...CHORDPAD_PERFORMANCE_FIELDS, ...CHORDPAD_MOTION_FIELDS],
   Arp: ARP_MOTION_FIELDS,
+  Transport: TRANSPORT_MOTION_FIELDS,
   Matrix: MATRIX_FIELDS,
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

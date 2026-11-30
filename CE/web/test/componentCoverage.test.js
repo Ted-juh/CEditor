@@ -244,6 +244,18 @@ const EXEMPT = {
   'noteribbon.pitchBubble': 'ditto',
   'noteribbon.snapPull': 'ditto',
   'noteribbon.demo': 'a stand-in for a hand in Preview only, drawn and never sent; nothing a script plays',
+  // The Transport's motion (utils/transportMotion.js): how the clock is drawn, never the clock.
+  'transport.beatFlash': 'how the beat is drawn, set with its look',
+  'transport.beatLamps': 'ditto',
+  'transport.pendulum': 'ditto',
+  'transport.downbeatRing': 'ditto',
+  'transport.barOdometer': 'how the position is drawn, set with its look',
+  'transport.barProgress': 'ditto',
+  'transport.loopSweep': 'ditto',
+  'transport.countInThrown': 'ditto',
+  'transport.tempoPulse': 'how the tempo is drawn, set with its look',
+  'transport.swingLean': 'ditto',
+  'transport.demo': 'a clock drawn in Preview only, never the real one; a script runs the real clock with ce.transport',
 };
 
 /** Every field of a family's section that no verb writes. */

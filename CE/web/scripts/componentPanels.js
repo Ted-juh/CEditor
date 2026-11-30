@@ -24,6 +24,7 @@ import { DRUM_PAD_PRESETS } from '../src/CE_Application/utils/drumPadPresets.js'
 import { CROSSFADER_PRESETS } from '../src/CE_Application/utils/crossfaderPresets.js';
 import { CHORD_ARP_PRESETS } from '../src/CE_Application/utils/chordArpPresets.js';
 import { NOTE_RIBBON_PRESETS } from '../src/CE_Application/utils/noteRibbonPresets.js';
+import { TRANSPORT_PRESETS } from '../src/CE_Application/utils/transportPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2344,3 +2345,89 @@ after(1500, lookHere);
 ];
 
 export const NOTE_RIBBON_PANELS = RIBBON_PANELS_LIST;
+
+// --- The Transport (docs/design/component-presets.md, The Transport) ----------------------------------
+// Five panels, each a group of utils/transportPresets.js, a tile a transport wearing one preset. All but
+// Attention's run by a Demo clock of their own (drawn, never the panel's real clock, never in a plug-in);
+// pressing Play runs the real one in its place. Attention's stand still.
+//
+// Sets reused, each once among these panels.
+const TRANSPORT_LOOKS = {
+  attention: { set: 'graphite', bg: 'FF17191C', ink: 'FFEDEFF2', how: 'FFF2C94C', what: 'FFC2C6CC' },
+  beat: { set: 'console', bg: 'FF1E2024', ink: 'FFF1F2F4', how: 'FFFF8A80', what: 'FFC5C8CE' },
+  position: { set: 'blueprint', bg: 'FF0F1B2D', ink: 'FFEAF1FA', how: 'FFFFD166', what: 'FFBCCADB' },
+  tempo: { set: 'valve', bg: 'FF1E1814', ink: 'FFF6EBD8', how: 'FFF0C060', what: 'FFCFC3B0' },
+  demo: { set: 'aerospace', bg: 'FF12161B', ink: 'FFF1F3F5', how: 'FFFFA466', what: 'FFC2C8CE' },
+};
+const TRANSPORT_TILE_W = 262;
+const TRANSPORT_SIZE = [236, 72];
+const transportEntries = (group) => TRANSPORT_PRESETS.filter((entry) => entry.group === group);
+
+/**
+ * A panel of Transport tiles: a title, a note, and per tile a transport wearing one preset, set up by
+ * `tile(transport, entry, i)` before it is worn (a Demo, a loop, a count-in, a swing), with its captions.
+ */
+function transportPanel(group, label, note, tile = () => {}, { script = null } = {}) {
+  const look = TRANSPORT_LOOKS[group];
+  const entries = transportEntries(group);
+  const [w, h] = TRANSPORT_SIZE;
+  const columns = Math.min(4, entries.length);
+  const tileH = h + 30 + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = 4 * TRANSPORT_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`transport-${group}`, `Transport ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Transport · ${label}`, 30, 22, 760, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  const offset = ((4 - columns) * TRANSPORT_TILE_W) / 2;
+  entries.forEach((entry, i) => {
+    const x = 30 + offset + (i % columns) * TRANSPORT_TILE_W;
+    // Room above each for a count-in thrown up out of it.
+    const y = TOP + Math.floor(i / columns) * tileH + 30;
+    const name = pascal(entry.slug);
+    const transport = f.add('Transport', name, x + (TRANSPORT_TILE_W - w) / 2, y, w, h);
+    transport._children.Core.description = `${entry.name}: ${entry.what}.`;
+    tile(transport, entry, i);
+    wear(transport, entry, carried, look.set);
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, TRANSPORT_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, TRANSPORT_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 12, y + h + 52, TRANSPORT_TILE_W - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** In Preview a transport's clock is drawn running by itself (never the real one, never in a plug-in). */
+const clocks = (transport, kind, fields = {}) => Object.assign(transport._children.Transport, { demo: kind, ...fields });
+
+const TRANSPORT_PANELS_LIST = [
+  ['transport-attention', () => transportPanel('attention', 'Attention', 'the whole transport. Look here plays from a script; Beat pulse waits for the transport: press Play on one.', () => {}, {
+    script: { name: 'Look here', source: `// Plays the Look here transport's own animation every four seconds, as a panel would to draw the
+// eye to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['transport-beat', () => transportPanel('beat', 'Beat', 'the beat, to see without reading. Each runs a clock drawn by itself in Preview; Play runs the real one.', (transport, entry, i) => {
+    clocks(transport, 'run', { bpm: [100, 120, 90, 120][i] });
+  })],
+  ['transport-position', () => transportPanel('position', 'Position', 'where it is. Each runs a clock drawn by itself in Preview: the loop goes round two bars, the count-in counts one.', (transport, entry) => {
+    if (entry.slug === 'loop-sweep') clocks(transport, 'run', { bpm: 132, loopEnabled: true, loopStartBar: 1, loopLengthBars: 2 });
+    else if (entry.slug === 'count-in-thrown') clocks(transport, 'countin', { bpm: 100, countInBars: 1 });
+    else clocks(transport, 'run', { bpm: 150 });
+  })],
+  ['transport-tempo', () => transportPanel('tempo', 'Tempo', 'how fast and how it swings. Each runs a clock drawn by itself in Preview; the second swings.', (transport, entry) => {
+    clocks(transport, 'run', entry.slug === 'swing-lean' ? { bpm: 96, swing: 0.6 } : { bpm: 112 });
+  })],
+  ['transport-demo', () => transportPanel('demo', 'Demo', 'a clock drawn running by itself in Preview, never the panel\'s real clock, never in a plug-in. Play runs the real one.', (transport, entry) => {
+    if (entry.slug === 'count-in-and-run') transport._children.Transport.countInBars = 1;
+  })],
+];
+
+export const TRANSPORT_PANELS = TRANSPORT_PANELS_LIST;

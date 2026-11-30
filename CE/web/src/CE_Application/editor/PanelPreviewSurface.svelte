@@ -172,6 +172,7 @@
   import { crossfaderMotionOf, crossfaderMoves } from '../utils/crossfaderMotion.js';
   import { chordMotionOf, chordMoves, arpMotionOf, arpMoves } from '../utils/chordArpMotion.js';
   import { ribbonMotionOf, ribbonMoves } from '../utils/noteRibbonMotion.js';
+  import { transportMotionOf, transportMoves } from '../utils/transportMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
   import {
@@ -6210,6 +6211,10 @@
             __countingIn: $transport.countingIn,
             __countInLeft: $transport.countingIn ? countInBeatsLeft() : 0,
             __loop: $transport.loopEnabled,
+            // A transport with motion (utils/transportMotion.js; the Components showcase's Transport) is
+            // told whether its Demo clock may be drawn here (`testSignals`: never in an exported plug-in).
+            // Drawn only: the Demo never runs the panel's real clock.
+            ...(transportMoves(transportMotionOf(cfg)) ? { __testSignals: testSignals } : {}),
           },
         },
       },

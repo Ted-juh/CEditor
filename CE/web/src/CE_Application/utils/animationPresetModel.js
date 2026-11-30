@@ -225,6 +225,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('ChordPad.')) sections.add('ChordPad');
     if (path.startsWith('Arp.')) sections.add('Arp');
     if (path.startsWith('NoteRibbon.')) sections.add('NoteRibbon');
+    if (path.startsWith('Transport.')) sections.add('Transport');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -616,6 +617,29 @@ export function noteRibbonRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Transport preset would play on nothing on this transport as it is set up, or '' (the Components
+ * showcase's Transport: utils/transportMotion.js). The loop sweep wants a loop the transport keeps (not
+ * one an outside clock owns), the count-in a count-in (or the Demo that counts one in), the swing lean a
+ * swing, the bar's roll the readout it rolls. The beat shows whatever runs the clock: Play, a script, a
+ * host, the Demo.
+ */
+export function transportRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Transport') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Transport ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Transport.')) cfg[path.slice('Transport.'.length)] = value;
+  const sets = (key) => fields[`Transport.${key}`] === true;
+  const source = String(cfg.source ?? 'internal');
+  if (sets('loopSweep') && (cfg.loopEnabled !== true || source !== 'internal')) {
+    return source !== 'internal' ? 'It sweeps the loop, and this transport follows another clock, which owns the position.' : 'It sweeps the loop, and this transport has none: turn on its Loop.';
+  }
+  if (sets('countInThrown') && !(Number(cfg.countInBars) > 0) && cfg.demo !== 'countin') return 'It throws the count-in, and this transport counts none in: give it a Count-in.';
+  if (sets('swingLean') && !(Number(cfg.swing) > 0)) return 'It shows the swing, and this transport plays straight: give it Swing.';
+  if (sets('barOdometer') && cfg.showPosition === false) return 'It rolls the bar over in the readout, and this transport hides it: show the Position.';
+  return '';
+}
+
+/**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
  * preset that turns the readout on is not refused for its being off.
@@ -677,7 +701,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

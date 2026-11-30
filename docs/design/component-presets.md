@@ -2106,3 +2106,55 @@ Demo finger of their own.
   `browser-checks/noteRibbonShowcase.mjs` in Chromium (in runAll), the MIDI out silent through the Demo
   and a hand's C3 sent; and `webkitgtk/noteRibbonMotion.js` in WebKitGTK (8 checks and the frame rates, a
   zone played by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Transport (2026-11-30)
+
+The seventeenth component, the owner's choice after the Note Ribbon, from the Transport, the Matrix,
+the Looper and the Macro, with the catalogue below as I proposed it and the rules carried over.
+
+### What it is
+
+- **What it draws** (`editor/TransportRenderer.svelte`, `utils/transportLayout.js`). A play button, the
+  tempo, the signature (and the clock it follows, and its loop), the position as bar.beat.tick and a pip
+  that flashes on the beat; a count-in turns the readout into a countdown and rings the button.
+- **What moves already.** The readout and the pip, from the panel's one real clock (`stores/transport.js`,
+  published on a timer), which every transport on the panel shows. Beat pulse, an Attention preset every
+  component has, plays on that clock's beat.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole transport |
+| Beat | 2 | Beat flash (harder on the one), Beat lamps (one a beat of the bar), Pendulum (a metronome's needle), Downbeat ring |
+| Position | 2 | Bar odometer (the readout rolling over), Bar progress, Loop sweep, Count-in thrown |
+| Tempo | 2 | Tempo pulse, Swing lean (the off-beats as late as the swing plays them) |
+| Demo | 2 | Run, Count-in and run |
+
+**Panels**, five: Attention (Graphite Classic), Beat (Console), Position (Blueprint; the loop goes round
+two bars, the count-in counts one), Tempo (Valve; the second swings), Demo (Aerospace).
+
+### As built (2026-11-30)
+
+- **The Demo is a drawing of a clock, never the clock.** The renderer works its own beats out from the
+  time since it began, at the transport's tempo, folded into its loop as the real clock folds, with a
+  count-in first where asked (a bar where the transport counts none in), eight bars, then round again.
+  It runs only while the real clock is idle and for two seconds after it stops; pressing Play runs the
+  real one, which every transport on the panel then shows. `transportShowcase.mjs` holds that the real
+  clock's store never starts and nothing is sent while the Demos run.
+- **The motion** (`utils/transportMotion.js`, pure): the beat's phase, the flash (the downbeat's full,
+  the others a little over half), the pendulum (at one end on each beat), the ring and the roll by time,
+  the bar's and the loop's shares, the count-in's numbers (four to one in four), the tempo's pulse, and
+  the bar's eighths under the swing (up to a triplet's two thirds at full swing).
+- **The checks read this drawing.** `behaviourColours.mjs` counts the beat-coloured rings and words while
+  the clock is idle and expects none, so nothing here draws one then: the lamps are fills, the ring is in
+  the accent colour, and the count-in's numbers are thrown only while counting in.
+- **Refused, with the reason:** Loop sweep with no loop of its own (or following another clock, which
+  owns the position); Count-in thrown with no count-in (unless its Demo counts one in); Swing lean on a
+  transport that plays straight; Bar odometer where the readout is hidden.
+- **Its shadows are cast, not filtered.** In WebKitGTK every panel draws 61 to 62 frames a second.
+- **Checked by** `test/transportMotion.test.js` and `test/transportPresets.test.js`;
+  `browser-checks/transportShowcase.mjs` in Chromium (in runAll), the real clock idle and nothing sent
+  through the Demos, then Play and Stop by a real pointer; and `webkitgtk/transportMotion.js` in
+  WebKitGTK (8 checks and the frame rates, Play pressed by xdotool, run by hand through
+  `meterButtonParts.py`).

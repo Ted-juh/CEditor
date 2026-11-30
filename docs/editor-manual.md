@@ -909,6 +909,23 @@ no note, your finger takes it over, and two seconds after you let go it plays ag
 Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in;
 under reduced motion nothing plays by itself, and the degrees still show.
 
+### Transport motion
+
+Under **Motion** a **Transport** can show its beat without your reading it: the face flashing on each
+beat, harder on the first of the bar (**Beat flash**), a lamp for each beat of the bar with the one it is
+on lit (**Beat lamps**), a metronome's needle beside the tempo swinging beat to beat (**Pendulum**) and a
+ring from the play button as each bar begins (**Bar ring**). The readout can roll over as each bar begins
+(**Odometer**), a line along the bottom fill through each bar (**Progress**), a marker along the top show
+where it is in its loop (**Loop sweep**, its own loop only), and the count-in's numbers be thrown up over
+the face (**Count thrown**). The tempo's numbers can pulse on the beat (**Tempo pulse**), and the bar's
+eighths be drawn along the top with the off-beats as late as the swing plays them (**Swing lean**).
+**Demo** draws a clock running by itself in Preview, at the transport's tempo and through its loop
+(**Run**), or counting in first (**Count-in and run**): it is drawn only, never the panel's real clock,
+and pressing **Play** runs the real one in its place; two seconds after you stop it the demo runs
+again. All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the
+Demo never in a plug-in; under reduced motion nothing moves, and the lamps, the line and the loop still
+say where it is.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1636,6 +1653,12 @@ Demo.
 (Note thrown, Scale degrees, Interval, Afterglow), **Glide** (Pitch bubble, Snap pull) and **Demo**
 (Melody, Glide, Arpeggio), all settings. Snap pull is refused on a strip that glides, and what the touch
 shows on a strip no hand may play and no Demo plays.
+**Transport** has **Attention**, the whole transport; **Beat** (Beat flash, Beat lamps, Pendulum,
+Downbeat ring), **Position** (Bar odometer, Bar progress, Loop sweep, Count-in thrown), **Tempo** (Tempo
+pulse, Swing lean) and **Demo** (Run, Count-in and run), all settings. Loop sweep is refused on a
+transport with no loop of its own (or one following another clock), Count-in thrown on one that counts
+none in (unless its Demo does), Swing lean on one that plays straight, and Bar odometer where the
+readout is hidden.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1863,7 +1886,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   **Light**, **Roll**, **Words** and **Demo**. **Crossfader** is the fourteenth: **Crossfader
   Attention**, **Handle**, **Blend**, **Words** and **Demo**. **Chord Pad and Arp** is the fifteenth:
   **Chord Pad and Arp Attention**, **Chord**, **Walk**, **Words** and **Demo**. **Note Ribbon** is the
-  sixteenth: **Note Ribbon Attention**, **Touch**, **Notes**, **Glide** and **Demo**.
+  sixteenth: **Note Ribbon Attention**, **Touch**, **Notes**, **Glide** and **Demo**. **Transport** is the
+  seventeenth: **Transport Attention**, **Beat**, **Position**, **Tempo** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1909,7 +1933,9 @@ Most of them play by themselves. A few wait for you:
   their chord by their Demo, so press **Run** in the inspector to hear one. **Chord Pad and Arp
   Attention**'s Look here runs a small script. The **Note Ribbon** strips play by a finger of their own in
   Preview and send nothing; put your finger on one and it waits for you (your notes do play), and **Note
-  Ribbon Attention**'s Look here runs a small script.
+  Ribbon Attention**'s Look here runs a small script. The **Transport** panels run a clock drawn by
+  itself in Preview, never the panel's real one; press **Play** on any of them to run the real clock,
+  which they all show, and **Transport Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**
