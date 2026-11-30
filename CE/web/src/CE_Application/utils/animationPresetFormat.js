@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Constellation's probe, stars, output and demo (utils/constellationMotion.js).
+const CONSTELLATION_FIELD_WORDS = Object.freeze({
+  'Constellation.demo': ['off', 'drift', 'tour'],
+});
+const CONSTELLATION_FIELD_SWITCHES = Object.freeze([
+  'Constellation.probeTrail', 'Constellation.probeRipple', 'Constellation.blendLines', 'Constellation.recallFlash', 'Constellation.twinkle',
+  'Constellation.weightHalo', 'Constellation.nameThrown', 'Constellation.targetBars', 'Constellation.linkPulse',
+]);
 // The Kinetic's ball, walls, output and demo (utils/kineticMotion.js).
 const KINETIC_FIELD_WORDS = Object.freeze({
   'Kinetic.demo': ['off', 'fling', 'tilt'],
@@ -388,6 +396,9 @@ export function cleanPreset(raw) {
     // A Kinetic's ball, walls, output and demo.
     else if (KINETIC_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (KINETIC_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Constellation's probe, stars, output and demo.
+    else if (CONSTELLATION_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (CONSTELLATION_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

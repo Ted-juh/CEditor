@@ -233,6 +233,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Recorder.')) sections.add('Recorder');
     if (path.startsWith('Orbit.')) sections.add('Orbit');
     if (path.startsWith('Kinetic.')) sections.add('Kinetic');
+    if (path.startsWith('Constellation.')) sections.add('Constellation');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -664,6 +665,27 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Constellation preset would play on nothing on this map as it is set up, or '' (the Components
+ * showcase's Constellation: utils/constellationMotion.js). What plays as the probe moves wants something to
+ * move it: its wander, a hand, or a Demo; the weights and the halos draw a blend, and want it morphing; the
+ * light along the links wants the links shown.
+ */
+export function constellationRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Constellation') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Constellation ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Constellation.')) cfg[path.slice('Constellation.'.length)] = value;
+  const sets = (key) => fields[`Constellation.${key}`] === true;
+  const moved = cfg.running === true || cfg.editable !== false || ['drift', 'tour'].includes(cfg.demo);
+  if (['probeTrail', 'probeRipple', 'recallFlash', 'nameThrown'].some(sets) && !moved) {
+    return 'It plays as the probe moves, and nothing moves this one: let it wander, or make it Editable.';
+  }
+  if (['blendLines', 'weightHalo'].some(sets) && String(cfg.mode ?? 'blend') === 'snap') return 'It draws the blend, and this map recalls the nearest star: set it to Morph.';
+  if (sets('linkPulse') && cfg.showLinks === false) return 'It runs along the links, and this map hides them: show the Links.';
+  return '';
+}
+
+/**
  * Why a Kinetic preset would play on nothing on this box as it is set up, or '' (the Components showcase's
  * Kinetic: utils/kineticMotion.js). What plays as the ball flies wants it flying, or a Demo, which flies a
  * ball of its own; the wall's flash wants the walls shown. What it sends shows wherever the ball is.
@@ -851,7 +873,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

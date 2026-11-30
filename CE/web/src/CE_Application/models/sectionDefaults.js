@@ -1187,6 +1187,23 @@ export const SECTION_DEFAULTS = {
     probeColour: 'FFF2C94C',
     linkColour: '332A6BA8',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/constellationMotion.js; the Components showcase's Constellation). Drawn in Preview and
+    // the player only, never on the canvas and never sent. Probe: its path, ripples, lines to every star
+    // as heavy as each weighs, the recalled star flashing.
+    probeTrail: false,
+    probeRipple: false,
+    blendLines: false,
+    recallFlash: false,
+    // Stars: twinkling, a halo as big as each one's share, the recalled star's name thrown.
+    twinkle: false,
+    weightHalo: false,
+    nameThrown: false,
+    // Output: a bar per target along the foot, light along the links.
+    targetBars: false,
+    linkPulse: false,
+    // The probe moved by itself in Preview: off | drift | tour. Drawn only, never sent, never in an
+    // exported plug-in; a hand on the probe or a star takes it over.
+    demo: 'off',
   },
 
   /** Timbre — a 2D "sound map": axes are musical meanings, anchors are patches,

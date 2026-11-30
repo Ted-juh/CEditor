@@ -2514,3 +2514,53 @@ side by side, bound to nothing, so nothing is sent.
   `browser-checks/kineticShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a box
   taken by a real pointer; and `webkitgtk/kineticMotion.js` in WebKitGTK (8 checks and the frame rates, a
   box taken by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Constellation (2026-11-30)
+
+The twenty-fifth component, after the Kinetic, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/ConstellationRenderer.svelte`, `utils/constellationLayout.js`). A preset
+  library as a map of stars, each a patch; a probe that recalls the nearest star or morphs between them
+  by inverse-distance weights, sending a value per target; lines between neighbouring stars; a soft colour
+  field under each star. The probe can wander on its own clock.
+- **What moves already.** The probe, wandering or under a hand; a star dragged to a new place.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole map |
+| Probe | 2 | Trail, Ripple, Weights (a line to each star as heavy as it weighs), Recall flash |
+| Stars | 2 | Twinkle, Halo (as big as each star's share), Name thrown |
+| Output | 2 | Target bars (what it sends), Link pulse |
+| Demo | 2 | Drift (the probe drifting over the map), Tour (a hand carrying it star to star) |
+
+**Panels**, five, four tiles to a row: Attention (Chronograph), Probe (Phosphor), Stars (Blueprint),
+Output (Diesel), Demo (Receiver). Every map but the Demo's lets its probe wander, each at its own pace, its
+targets bound to nothing, so nothing is sent; the Demo's maps stand still under their Demos.
+
+### As built (2026-11-30)
+
+- **The Demo moves the probe drawn, not the one sent.** Drift follows the map's own wander path, slower
+  (a lap in 14 s); Tour's hand lifts the probe in a short arc to a star (0.9 s), rests there (1.3 s), and
+  goes on to another, round the map two stars at a time so it crosses it. The recall, the weights, the
+  halos and the bars follow the probe as drawn; the targets do not.
+- **A hand on the probe or a star takes the Demo over**, two seconds after it lets go the Demo moves the
+  probe again.
+- **Refused, with the reason:** what plays as the probe moves (Trail, Ripple, Recall flash, Name thrown)
+  on a map nothing moves: not wandering, not editable, no Demo; Weights and Halo on a map that recalls the
+  nearest star, which has no blend to draw; Link pulse where the links are hidden.
+- **The field is a bitmap now.** Each star's soft glow was a circle blurred by a CSS filter, which
+  WebKitGTK ran again for every repaint under the wandering probe: four maps wandering with no motion at
+  all drew 36 frames a second there, 61 standing still. It is painted once per colour and size into an
+  image (`fieldImage`), one per star as before; the same panel draws 47 with the field and 44 without it,
+  so what is left is the wander's own repaint. With the Probe group's motion on all four, 39; the Stars,
+  Output and Demo panels 52 to 60. Its shadows are cast.
+- **Checked by** `test/constellationMotion.test.js` and `test/constellationPresets.test.js`;
+  `browser-checks/constellationShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a
+  map taken by a real pointer; and `webkitgtk/constellationMotion.js` in WebKitGTK (11 checks and the frame
+  rates, a map taken by xdotool, run by hand through `meterButtonParts.py`). `behaviourMotion.mjs`'s
+  field checks (one field per star, the map changing with it, a reopened map drawing it again) hold for
+  the bitmaps.

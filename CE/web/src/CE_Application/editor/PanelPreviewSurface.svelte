@@ -179,6 +179,7 @@
   import { recorderMotionOf, recorderMoves } from '../utils/recorderMotion.js';
   import { orbitMotionOf, orbitMoves } from '../utils/orbitMotion.js';
   import { kineticMotionOf, kineticMoves } from '../utils/kineticMotion.js';
+  import { constellationMotionOf, constellationMoves } from '../utils/constellationMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -3716,6 +3717,10 @@
     const next = { ...con, __probeX: probe.x, __probeY: probe.y };
     if (Array.isArray(sess?.constPresets)) next.presets = sess.constPresets;
     if (sess?.constDrag) next.__drag = sess.constDrag;
+    // A constellation with motion (utils/constellationMotion.js; the Components showcase's
+    // Constellation) is told whether its Demo may move the probe drawn here (`testSignals`: never in an
+    // exported plug-in). Drawn only: the blend it sends is the real probe's.
+    if (constellationMoves(constellationMotionOf(con))) next.__testSignals = testSignals;
 
     // Snap mode recalls the nearest star exactly, so "which star" is a discrete moment. Blend mode
     // is a continuous morph and has none — nothing is recalled, so nothing is reported.

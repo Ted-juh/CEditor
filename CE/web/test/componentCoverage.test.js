@@ -328,6 +328,17 @@ const EXEMPT = {
   'kinetic.speedMeter': 'ditto',
   'kinetic.gateLamp': 'ditto',
   'kinetic.demo': 'a ball drawn in Preview only, never sent; a script flings the real one with ce.components.kinetic',
+  // The Constellation's motion (utils/constellationMotion.js): how the map is drawn, never what it sends.
+  'constellation.probeTrail': 'how the probe is drawn, set with its look',
+  'constellation.probeRipple': 'ditto',
+  'constellation.blendLines': 'ditto',
+  'constellation.recallFlash': 'ditto',
+  'constellation.twinkle': 'how the stars are drawn, set with their look',
+  'constellation.weightHalo': 'ditto',
+  'constellation.nameThrown': 'ditto',
+  'constellation.targetBars': 'how the outputs are drawn, set with its look',
+  'constellation.linkPulse': 'ditto',
+  'constellation.demo': 'a probe drawn in Preview only, never sent; a script moves the real one with ce.components.constellation',
 };
 
 /** Every field of a family's section that no verb writes. */

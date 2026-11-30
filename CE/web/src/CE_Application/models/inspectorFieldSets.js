@@ -22,6 +22,25 @@ import { TURING_DEMOS, TURING_DEMO_LABELS } from '../utils/turingMotion.js';
 import { RECORDER_DEMOS, RECORDER_DEMO_LABELS } from '../utils/recorderMotion.js';
 import { ORBIT_DEMOS, ORBIT_DEMO_LABELS } from '../utils/orbitMotion.js';
 import { KINETIC_DEMOS, KINETIC_DEMO_LABELS } from '../utils/kineticMotion.js';
+import { CONSTELLATION_DEMOS, CONSTELLATION_DEMO_LABELS } from '../utils/constellationMotion.js';
+
+// The Constellation's motion (utils/constellationMotion.js), drawn in Preview and the player, never sent.
+export const CONSTELLATION_MOTION_FIELDS = [
+  { key: 'probeTrail', kind: 'toggle', label: 'Trail', span: 1, defaultOn: false, hint: 'The probe\'s path left behind it, fading.' },
+  { key: 'probeRipple', kind: 'toggle', label: 'Ripple', span: 1, defaultOn: false, hint: 'Ripples from the probe as it travels.' },
+  { key: 'blendLines', kind: 'toggle', label: 'Weights', span: 1, defaultOn: false, hint: 'A line from the probe to each star, as heavy as that star weighs in the blend.' },
+  { key: 'recallFlash', kind: 'toggle', label: 'Recall flash', span: 1, defaultOn: false, hint: 'The star the probe recalls flashes as the recall changes.' },
+  { key: 'twinkle', kind: 'toggle', label: 'Twinkle', span: 1, defaultOn: false, hint: 'The stars twinkle, each at a pace of its own.' },
+  { key: 'weightHalo', kind: 'toggle', label: 'Halo', span: 1, defaultOn: false, hint: 'Each star\'s halo as big as its share of the blend.' },
+  { key: 'nameThrown', kind: 'toggle', label: 'Name thrown', span: 1, defaultOn: false, hint: 'The recalled star\'s name thrown up as it is picked.' },
+  { key: 'targetBars', kind: 'toggle', label: 'Target bars', span: 1, defaultOn: false, hint: 'A bar for each target along the foot: what the map sends.' },
+  { key: 'linkPulse', kind: 'toggle', label: 'Link pulse', span: 1, defaultOn: false, hint: 'Light travelling the links between stars.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: CONSTELLATION_DEMOS,
+    hint: 'In Preview only: the probe moved by itself, never sent, until a hand takes the probe or a star; back a while after. Never in an exported plug-in.',
+    options: CONSTELLATION_DEMOS.map((demo) => [demo, CONSTELLATION_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Kinetic's motion (utils/kineticMotion.js), drawn in Preview and the player, never sent.
 export const KINETIC_MOTION_FIELDS = [
@@ -617,6 +636,7 @@ export const FIELD_SETS = {
   Turing: TURING_MOTION_FIELDS,
   Recorder: RECORDER_MOTION_FIELDS,
   Orbit: ORBIT_MOTION_FIELDS,
+  Constellation: CONSTELLATION_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

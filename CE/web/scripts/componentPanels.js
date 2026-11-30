@@ -33,6 +33,7 @@ import { TURING_PRESETS } from '../src/CE_Application/utils/turingPresets.js';
 import { RECORDER_PRESETS } from '../src/CE_Application/utils/recorderPresets.js';
 import { ORBIT_PRESETS } from '../src/CE_Application/utils/orbitPresets.js';
 import { KINETIC_PRESETS } from '../src/CE_Application/utils/kineticPresets.js';
+import { CONSTELLATION_PRESETS } from '../src/CE_Application/utils/constellationPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2941,4 +2942,32 @@ export const KINETIC_PANELS = [
   ['kinetic-walls', () => kineticPanel('walls', 'Walls', 'the ball meeting a wall. Each box runs its ball in Preview.', (k, e, i) => bounces(k, 'off', i))],
   ['kinetic-output', () => kineticPanel('output', 'Output', 'what the ball sends, and where it is read. Each box runs its ball in Preview.', (k, e, i) => bounces(k, 'off', i))],
   ['kinetic-demo', () => kineticPanel('demo', 'Demo', 'a ball of its own moved by itself in Preview, never sent, never in a plug-in. Fling the ball to take over.', (k, entry, i) => bounces(k, entry.slug, i))],
+];
+
+// --- The Constellation (docs/design/component-presets.md, The Constellation) -----------------------------
+// Five panels, four tiles to a row: every map lets its probe wander in Preview, its target ports bound to
+// nothing, so nothing is sent; Demo's move a probe drawn of their own (never sent, never in a plug-in),
+// which a hand on the probe or a star takes over.
+const CONSTELLATION_LOOKS = {
+  attention: { set: 'chronograph', bg: 'FF121416', ink: 'FFEDEDE8', how: 'FFFFC857', what: 'FFA2A7AD' },
+  probe: { set: 'phosphor', bg: 'FF0B0D0B', ink: 'FFD6FFE3', how: 'FF39FF7A', what: 'FF9CC7AA' },
+  stars: { set: 'blueprint', bg: 'FF141A22', ink: 'FFE6EEF6', how: 'FF8EC5FF', what: 'FF9FB0C2' },
+  output: { set: 'diesel', bg: 'FF141518', ink: 'FFEDEEF0', how: 'FFB59CFF', what: 'FF9FA4AB' },
+  demo: { set: 'receiver', bg: 'FFC6C9CD', ink: 'FF1B1D20', how: 'FF0E3466', what: 'FF2F3338' },
+};
+const constellationPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'constellation', title: 'Constellation', type: 'Constellation', presets: CONSTELLATION_PRESETS, looks: CONSTELLATION_LOOKS,
+  group, label, note, size: [236, 160], tileW: 262, columns: 4, above: 16, tile, script,
+});
+/** Its probe wandering in Preview, each tile at a pace of its own, or still with a Demo of its own. */
+const wanders = (map, demo = 'off', i = 0) => Object.assign(map._children.Constellation, {
+  running: demo === 'off', wanderRate: 0.05 + 0.012 * (i % 5), demo,
+});
+
+export const CONSTELLATION_PANELS = [
+  ['constellation-attention', () => constellationPanel('attention', 'Attention', 'the whole map. Look here plays from a script; Beat pulse waits for the transport: press Play.', (m, e, i) => wanders(m, 'off', i), lookHereScript('map'))],
+  ['constellation-probe', () => constellationPanel('probe', 'Probe', 'the probe as it travels. Each map lets its probe wander in Preview.', (m, e, i) => wanders(m, 'off', i))],
+  ['constellation-stars', () => constellationPanel('stars', 'Stars', 'the presets on the map. Each map lets its probe wander in Preview.', (m, e, i) => wanders(m, 'off', i))],
+  ['constellation-output', () => constellationPanel('output', 'Output', 'what the map sends, and how its stars are joined. Each map lets its probe wander in Preview.', (m, e, i) => wanders(m, 'off', i))],
+  ['constellation-demo', () => constellationPanel('demo', 'Demo', 'the probe moved by itself in Preview, never sent, never in a plug-in. Drag the probe or a star to take over.', (m, entry, i) => wanders(m, entry.slug, i))],
 ];

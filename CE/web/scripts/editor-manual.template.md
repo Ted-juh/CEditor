@@ -1040,6 +1040,21 @@ it moves its own again. All of it plays in Preview and the exported plug-in, nev
 you edit, and the Demo never in a plug-in; under reduced motion nothing moves but the ball, and the
 crosshair and the meter still show what it sends.
 
+### Constellation motion
+
+Under **Motion** a **Constellation** can show its probe as it travels: its path left behind it, fading
+(**Trail**), ripples from it as it goes (**Ripple**), a line from it to every star as heavy as that star
+weighs in the blend (**Weights**), and the star it recalls flashing as the recall changes (**Recall
+flash**). It can show its stars: twinkling, each at a pace of its own (**Twinkle**), each with a halo as
+big as its share of the blend (**Halo**), and the recalled star's name thrown up as it is picked (**Name
+thrown**). And what it sends: a bar for each target along the foot (**Target bars**), and light travelling
+the links between stars (**Link pulse**). **Demo** moves the probe by itself in Preview: drifting over
+the map (**Drift**), or carried from star to star by a hand drawn as one (**Tour**). The Demo's probe is
+drawn only and nothing is sent; drag the probe or a star and it waits for you, two seconds after you let
+go it moves again. All of it plays in Preview and the exported plug-in, never on the canvas while you
+edit, and the Demo never in a plug-in; under reduced motion nothing moves but the probe, and the weights,
+the halos and the bars still show the blend and what it sends.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1803,6 +1818,11 @@ it), what lights a ring where the rings are hidden, and what joins satellites wh
 flash, Impact ring, Bounce count), **Output** (Crosshair, Speed meter, Gate lamp) and **Demo** (Fling,
 Tilt), all settings. What plays as the ball flies is refused on a stopped box (unless its Demo flies a
 ball of its own), and Wall flash where the walls are hidden.
+**Constellation** has **Attention**, the whole map; **Probe** (Trail, Ripple, Weights, Recall flash),
+**Stars** (Twinkle, Halo, Name thrown), **Output** (Target bars, Link pulse) and **Demo** (Drift, Tour),
+all settings. What plays as the probe moves is refused on a map nothing moves (not wandering, not
+editable, no Demo), Weights and Halo on a map that recalls the nearest star rather than morphing, and Link
+pulse where the links are hidden.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2038,7 +2058,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   **Turing machine Attention**, **Step**, **Chance**, **Gate** and **Demo**. **Recorder** is the
   twenty-second: **Recorder Attention**, **Playback**, **Record**, **Take** and **Demo**. **Orbit** is the
   twenty-third: **Orbit Attention**, **Paths**, **Output**, **Links** and **Demo**. **Kinetic** is the
-  twenty-fourth: **Kinetic Attention**, **Ball**, **Walls**, **Output** and **Demo**.
+  twenty-fourth: **Kinetic Attention**, **Ball**, **Walls**, **Output** and **Demo**. **Constellation** is
+  the twenty-fifth: **Constellation Attention**, **Probe**, **Stars**, **Output** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2103,6 +2124,9 @@ Most of them play by themselves. A few wait for you:
   makes it wait for you. **Orbit Attention**'s Look here runs a small script. The **Kinetic** panels run
   their balls in Preview, each launched its own way, bound to nothing, so nothing is sent; **Kinetic
   Demo**'s move balls of their own, and flinging the ball makes them wait for you. **Kinetic
+  Attention**'s Look here runs a small script. The **Constellation** panels let their probes wander in
+  Preview, each at its own pace, bound to nothing, so nothing is sent; **Constellation Demo**'s move the
+  probe by themselves, and dragging the probe or a star makes them wait for you. **Constellation
   Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do

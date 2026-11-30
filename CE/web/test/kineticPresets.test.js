@@ -1,6 +1,6 @@
-// The Looper's presets and showcase panels (utils/kineticPresets.js, scripts/componentPanels.js;
-// docs/design/component-presets.md, The Looper): the catalogue, what a file of one keeps, the refusals,
-// and the five panels, each tile a looper wearing its preset, every caption legible.
+// The Kinetic's presets and showcase panels (utils/kineticPresets.js, scripts/componentPanels.js;
+// docs/design/component-presets.md, The Kinetic): the catalogue, what a file of one keeps, the refusals,
+// and the five panels, each tile a box wearing its preset, every caption legible.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -23,7 +23,7 @@ const kinetic = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 17 presets under Kinetic, each surviving its own file, last after the Orbit', () => {
+test('the catalogue: five groups in order, 17 presets under Kinetic, each surviving its own file, after the Orbit', () => {
   assert.deepEqual(KINETIC_PRESET_GROUPS.map((g) => g.id), ['attention', 'ball', 'walls', 'output', 'demo']);
   assert.equal(KINETIC_PRESETS.length, 17);
   for (const entry of KINETIC_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: five groups in order, 17 presets under Kinetic, each surviv
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Kinetic');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Orbit', 'after the Orbit');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Kinetic');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Orbit', 'after the Orbit');
 });
 
 test('all but Attention are one setting of the Kinetic section, none of it the physics', () => {

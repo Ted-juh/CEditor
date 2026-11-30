@@ -101,7 +101,7 @@ test('refused with the reason where the display cannot show it', () => {
 });
 
 test('the library lists them under LCD, after the Meter, by group', () => {
-  assert.deepEqual(COMPONENT_PRESETS.map((entry) => entry.component), ['Knob', 'Slider', 'Button', 'Choice group', 'Meter', 'LCD', 'Keyboard', 'Pixel Display', 'Envelope', 'XY pad', 'Step Sequencer', 'Pitch and mod wheels', 'Drum Pads', 'Crossfader', 'Chord Pad and Arp', 'Note Ribbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing machine', 'Recorder', 'Orbit', 'Kinetic']);
+  assert.deepEqual(COMPONENT_PRESETS.map((entry) => entry.component), ['Knob', 'Slider', 'Button', 'Choice group', 'Meter', 'LCD', 'Keyboard', 'Pixel Display', 'Envelope', 'XY pad', 'Step Sequencer', 'Pitch and mod wheels', 'Drum Pads', 'Crossfader', 'Chord Pad and Arp', 'Note Ribbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing machine', 'Recorder', 'Orbit', 'Kinetic', 'Constellation']);
   const entry = COMPONENT_PRESETS.find((e) => e.component === 'LCD');
   assert.deepEqual(entry.groups.map((group) => group.label), ['Motion', 'Screens', 'Power', 'Change', 'Pages', 'Backlight']);
   assert.equal(entry.groups.reduce((n, group) => n + group.entries.length, 0), LCD_PRESETS.length);
