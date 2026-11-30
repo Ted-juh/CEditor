@@ -1184,6 +1184,19 @@ Press it for real (that is sent) and it waits for you, two seconds after it dril
 in Preview and the exported plug-in, never on the canvas while you edit, and the Drill never in a plug-in;
 under reduced motion nothing moves, and the scope ticks still show what it reaches.
 
+### Touch strip motion
+
+A **Ribbon** in its flat style is a touch strip, and a finger on a strip lands at a place rather than
+turning something. Under **Motion** it can show where: rings spreading from where a finger lands (**Touch
+rings**), the finger's trail as it slides, fading (**Trail**), and a glow under the finger while it touches
+(**Glow**). The wheels' lights and readouts that fit a strip fit it too: **Bend light**, **Rail**, **LEDs**
+in a row beside it, the value as a **MIDI value**, and the value thrown up as the finger lifts (**Throw**).
+**Demo** touches it by itself in Preview: a finger landing at one place after another (**Tap**), or
+sliding all the way up and back (**Sweep**). It moves what is drawn and sends nothing; touch the strip and
+it waits for you, two seconds after you let go it plays again. All of it plays in Preview and the exported
+plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing
+moves, and what shows the value still does.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1987,6 +2000,10 @@ where the Display is hidden, and Roll where the readout goes blank after Enter.
 **Panic** has **Attention**, the whole button; **Alarm** (Hazard, Beacon, Scope ticks), **Fire**
 (Shockwave, Sweep, Sent tick) and **Demo** (Drill), all settings. None is refused: every Panic button fires
 on Esc, editable or not.
+**Touch strip** has **Attention**, the whole strip; **Touch** (Touch rings, Trail, Glow), **Light** (Bend
+light, Fill rail, LED ladder), **Readout** (MIDI value, Values thrown) and **Demo** (Tap, Sweep), all
+settings of the Ribbon. What plays where a finger lands (Touch, and the Tap demo) is refused on a Ribbon
+drawn as a wheel, which is turned, not touched at a place.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2232,7 +2249,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   thirty-first: **Split Zone Attention**, **Route**, **Zones** and **Demo**. **Constraint** is the
   thirty-second: **Constraint Attention**, **Rule**, **Bars** and **Demo**. **Numpad** is the
   thirty-third: **Numpad Attention**, **Keys**, **Display** and **Demo**. **Panic** is the thirty-fourth:
-  **Panic Attention**, **Alarm**, **Fire** and **Demo**.
+  **Panic Attention**, **Alarm**, **Fire** and **Demo**. **Touch strip** is the thirty-fifth: **Touch strip
+  Attention**, **Touch**, **Light**, **Readout** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2328,7 +2346,9 @@ Most of them play by themselves. A few wait for you:
   On the **Panic** panels the **Fire** buttons and **Panic Demo**'s are pressed by a Drill, and nothing is
   sent; pressing one for real is (it silences what it silences), and makes the Drill wait. **Panic Alarm**'s
   Scope ticks button silences the drums only, channel 10. **Panic Attention**'s Look here runs a small
-  script.
+  script. A **Touch strip** moves only under a finger, so on its panels each strip is tapped, or slid
+  along, by a Demo, and nothing is sent; touch one and it waits for you. **Touch strip Attention**'s Look
+  here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

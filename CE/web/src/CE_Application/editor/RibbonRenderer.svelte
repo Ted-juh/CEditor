@@ -22,6 +22,7 @@
     wheelMotionOf, wheelMoves, wheelRest, demoShown, readoutText, settleOffset, crossedRest, detentAt, liftScale,
     bendLightAt, ticksFor, nearestTick, ledCount, ledLit, echoesOf, thrownAt, bendOf,
     SETTLE_MS, DETENT_MS, THROW_MS, ECHO_MS, LIFT_MS,
+    tapTouching, touchRingAt, pushTrail, TOUCH_RING_MS, TRAIL_MS,
   } from '../utils/wheelMotion.js';
 
   let { control = null, width = 0, height = 0, live = false } = $props();
@@ -81,6 +82,34 @@
   let value = $derived.by(() => {
     if (!demoOn) return realValue;
     return demoShown(motion.demo, now, demoSince, { held: touched, releasedAt, from: realValue }) ?? realValue;
+  });
+
+  // A finger on a strip (the Touch strip's): the real one, or the Tap demo's while it is down.
+  let tapping = $derived(demoOn && motion.demo === 'tap' && !touched && demoShown('tap', now, demoSince, { held: touched, releasedAt, from: realValue }) !== null && tapTouching(now - demoSince));
+  // On a strip the Sweep demo is a finger sliding (its trail follows it); on a wheel it is a hand turning.
+  let sliding = $derived(demoOn && motion.demo === 'sweep' && !wheel && !touched && demoShown('sweep', now, demoSince, { held: touched, releasedAt, from: realValue }) !== null);
+  let fingerDown = $derived(touched || tapping || sliding);
+  let landings = $state.raw([]);          // { v, at }: where a finger landed
+  let trail = $state.raw([]);             // { v, t }: where it slid
+  let wasDown = false;
+  let lastTapPlace = null;
+  $effect(() => {
+    const down = fingerDown;
+    const v = value;
+    untrack(() => {
+      if (!fxLive) { wasDown = down; return; }
+      const t = nowMs();
+      // A tap lands anew at each place, even when the finger never lifted between two frames.
+      const landed = down && (!wasDown || (tapping && lastTapPlace !== null && Math.abs(v - lastTapPlace) > 0.02));
+      if (landed && motion.touchRings) { landings = [...landings.filter((l) => t - l.at < TOUCH_RING_MS), { v, at: t }]; kick(TOUCH_RING_MS); }
+      if (down && motion.fingerTrail) { trail = pushTrail(trail, t, v); kick(TRAIL_MS); }
+      if (!down && trail.length && motion.fingerTrail) kick(TRAIL_MS);
+      if (landed) trail = [{ t, v }];
+      // A tap lifted is a finger let go: its value thrown up, as a real finger's is.
+      if (wasDown && !down && !touched && motion.throwValues) { thrown = { text: readoutText(motion.readoutUnit, v, { bipolar, bendRange: motion.bendRange, precision: cfg.valuePrecision }), v, at: t }; kick(THROW_MS); }
+      wasDown = down;
+      lastTapPlace = tapping ? v : null;
+    });
   });
 
   // What the hand and the wheel did, remembered by when.
@@ -206,7 +235,7 @@
   </defs>
 
   <!-- data-wheel-*: the value drawn and whether a hand holds it, for the checks to read. -->
-  <g class="wheel-body" transform={liftTransform} data-wheel-value={value.toFixed(3)} data-wheel-held={touched ? '1' : '0'}>
+  <g class="wheel-body" transform={liftTransform} data-wheel-value={value.toFixed(3)} data-wheel-held={touched ? '1' : '0'} data-wheel-finger={fingerDown ? '1' : '0'}>
   {#if realistic}
     <!-- Recessed slot bezel -->
     <rect x={geom.x0 - 2} y={geom.y0 - 2} width={geom.w + 4} height={geom.h + 4} rx={wheelRx + 2} fill="rgba(0,0,0,0.55)" />
@@ -359,6 +388,37 @@
   {/if}
   {#if readout}
     <text x={geom.x0 + geom.w / 2} y="2" font-size={labelSize} fill={labelCss} text-anchor="middle" dominant-baseline="text-before-edge" opacity="0.9">{readout}</text>
+  {/if}
+  <!-- A finger on a strip (the Touch strip's motion): its glow, its trail, rings where it lands, the Tap
+       demo's finger. Never on a wheel, which is turned, not touched at a place. -->
+  {#if shows && !wheel}
+    <g class="wheel-strip">
+      {#if fxLive && motion.touchGlow && fingerDown}
+        {@const p = ribbonIndicator(value, geom, vertical)}
+        <circle class="wheel-touch-glow" cx={p.px} cy={p.py} r={(Math.min(geom.w, geom.h) * 0.6 + 6).toFixed(2)} fill={glowCss} fill-opacity="0.6" />
+      {/if}
+      {#if fxLive && motion.fingerTrail && trail.length > 1}
+        {#each trail.slice(1) as h, k (h.t)}
+          {@const a = ribbonIndicator(trail[k].v, geom, vertical)}
+          {@const b = ribbonIndicator(h.v, geom, vertical)}
+          <line class="wheel-trail" x1={a.px} y1={a.py} x2={b.px} y2={b.py} stroke={indCss} stroke-width={Math.max(2, Math.min(geom.w, geom.h) * 0.35).toFixed(2)} stroke-linecap="round" stroke-opacity={(0.5 * Math.max(0, 1 - (now - h.t) / TRAIL_MS)).toFixed(3)} />
+        {/each}
+      {/if}
+      {#if fxLive && motion.touchRings}
+        {#each landings as l (l.at)}
+          {@const k = touchRingAt(now - l.at)}
+          {#if k}
+            {@const p = ribbonIndicator(l.v, geom, vertical)}
+            <circle class="wheel-touch-ring" cx={p.px} cy={p.py} r={(4 + Math.min(geom.w, geom.h) * 1.1 * k.r).toFixed(2)} fill="none" stroke={indCss} stroke-width="1.5" stroke-opacity={k.a.toFixed(3)} />
+          {/if}
+        {/each}
+      {/if}
+      {#if tapping}
+        <!-- The Tap demo's finger, down at its place. -->
+        {@const p = ribbonIndicator(value, geom, vertical)}
+        <circle class="wheel-finger" cx={p.px} cy={p.py} r={Math.max(7, Math.min(geom.w, geom.h) * 0.45).toFixed(2)} fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.5" />
+      {/if}
+    </g>
   {/if}
 </svg>
 

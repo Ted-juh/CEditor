@@ -575,6 +575,9 @@ export const RIBBON_MOTION_FIELDS = [
   { key: 'bendArc', kind: 'toggle', label: 'Arc', span: 1, defaultOn: false, hint: 'An arc beside it from rest to where it is.' },
   { key: 'echo', kind: 'toggle', label: 'Echo', span: 1, defaultOn: false, hint: 'Ghosts of the notch where it just was.' },
   { key: 'ticks', kind: 'toggle', label: 'Ticks', span: 1, defaultOn: false, hint: 'Marks along the slot, a semitone apart (eighths when not bipolar), the nearest lit.' },
+  { key: 'touchRings', kind: 'toggle', label: 'Touch rings', span: 1, defaultOn: false, hint: 'A strip\'s own: rings spreading from where a finger lands.' },
+  { key: 'fingerTrail', kind: 'toggle', label: 'Trail', span: 1, defaultOn: false, hint: 'A strip\'s own: the finger\'s trail as it slides, fading.' },
+  { key: 'touchGlow', kind: 'toggle', label: 'Glow', span: 1, defaultOn: false, hint: 'A strip\'s own: a glow under the finger while it touches.' },
   {
     key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: WHEEL_DEMOS,
     hint: 'In Preview only: it moves by itself, drawn and never sent, until a hand takes it; back after a pause when the hand lets go. Never in an exported plug-in.',

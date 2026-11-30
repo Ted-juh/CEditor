@@ -520,6 +520,9 @@ export function wheelRefuses(preset, drawn) {
     return 'It turns a wheel, and this is a flat strip: choose the Wheel style (Ribbon, Style).';
   }
   if (sets('rollRidges') && style === 'wheel3d') return 'The Realistic wheel rolls already.';
+  if ((['touchRings', 'fingerTrail', 'touchGlow'].some(sets) || fields['Ribbon.demo'] === 'tap') && (style === 'wheel' || style === 'wheel3d')) {
+    return 'It plays where a finger lands on a strip, and this is a wheel: choose the Ribbon style (Ribbon, Style).';
+  }
   if (['settle', 'centreLamp', 'detentTick'].some(sets) && wheelRest({ ...ribbon, ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k.slice('Ribbon.'.length), v])) }) === null) {
     return 'It plays at the wheel\'s rest, and this one stays where it is left: give it a spring (On release).';
   }

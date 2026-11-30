@@ -18,8 +18,20 @@
  */
 import { normalizeReturnBehavior, restValueFor } from './returnToRest.js';
 
-export const WHEEL_DEMOS = Object.freeze(['off', 'vibrato', 'swell', 'sweep']);
-export const WHEEL_DEMO_LABELS = Object.freeze({ off: 'Off', vibrato: 'Vibrato', swell: 'Swell', sweep: 'Sweep' });
+export const WHEEL_DEMOS = Object.freeze(['off', 'vibrato', 'swell', 'sweep', 'tap']);
+export const WHEEL_DEMO_LABELS = Object.freeze({ off: 'Off', vibrato: 'Vibrato', swell: 'Swell', sweep: 'Sweep', tap: 'Tap' });
+/**
+ * The touch strip's own (the Components showcase's Touch strip, docs/design/component-presets.md): a
+ * finger landing at a place, which a wheel cannot be. Touch rings spread from where it lands, a trail
+ * follows it as it slides, a glow sits under it; the Tap demo lands a finger at one place after another.
+ */
+export const STRIP_ONLY = Object.freeze(['touchRings', 'fingerTrail', 'touchGlow']);
+export const TOUCH_RING_MS = 560;
+export const TRAIL_MS = 600;
+/** The Tap demo: a finger down at each place TAP_DOWN_MS, a tap every TAP_MS. */
+export const TAP_MS = 760;
+export const TAP_DOWN_MS = 480;
+export const TAP_PLACES = Object.freeze([0.25, 0.75, 0.5, 0.9, 0.12, 0.62, 0.38, 0.82]);
 export const WHEEL_READOUTS = Object.freeze(['plain', 'semitones', 'midi']);
 export const WHEEL_READOUT_LABELS = Object.freeze({ plain: 'As set', semitones: 'Semitones', midi: 'MIDI value' });
 
@@ -56,6 +68,9 @@ export function wheelMotionOf(cfg = {}) {
     bendArc: on('bendArc'),
     echo: on('echo'),
     ticks: on('ticks'),
+    touchRings: on('touchRings'),
+    fingerTrail: on('fingerTrail'),
+    touchGlow: on('touchGlow'),
     demo: WHEEL_DEMOS.includes(cfg?.demo) ? cfg.demo : 'off',
   };
 }
@@ -64,7 +79,7 @@ export function wheelMotionOf(cfg = {}) {
 export function wheelMoves(motion) {
   return motion.demo !== 'off' || motion.readoutUnit !== 'plain'
     || ['rollRidges', 'settle', 'lift', 'detentTick', 'bendLight', 'fillRail', 'centreLamp', 'ledLadder',
-      'throwValues', 'bendArc', 'echo', 'ticks'].some((key) => motion[key]);
+      'throwValues', 'bendArc', 'echo', 'ticks', 'touchRings', 'fingerTrail', 'touchGlow'].some((key) => motion[key]);
 }
 
 /** Where the wheel rests (0..1), as its spring says; null for one that stays where it is left. */
@@ -93,8 +108,27 @@ export function demoValue(kind, t) {
       const p = (ms % 3000) / 3000;
       return clamp01(easeInOut(p < 0.5 ? p * 2 : 2 - p * 2));
     }
+    case 'tap': return TAP_PLACES[Math.floor(ms / TAP_MS) % TAP_PLACES.length];
     default: return null;
   }
+}
+/** Whether the Tap demo's finger is down `t` ms after it began. */
+export function tapTouching(t) {
+  return Math.max(0, num(t, 0)) % TAP_MS < TAP_DOWN_MS;
+}
+/** A ring from where a finger landed, `age` ms after: `{ r, a }` (r 0..1 of its reach), or null once gone. */
+export function touchRingAt(age) {
+  const a = num(age, -1);
+  if (a < 0 || a >= TOUCH_RING_MS) return null;
+  const p = a / TOUCH_RING_MS;
+  return { r: 1 - (1 - p) ** 3, a: (1 - p) ** 1.5 };
+}
+/** The finger's trail with `v` at `t` added, keeping TRAIL_MS of it. */
+export function pushTrail(trail = [], t, v) {
+  const out = trail.filter((h) => t - h.t <= TRAIL_MS);
+  const last = out[out.length - 1];
+  if (!last || Math.abs(last.v - v) > 0.004) out.push({ t, v: clamp01(num(v, 0)) });
+  return out;
 }
 
 /**

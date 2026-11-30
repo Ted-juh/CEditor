@@ -18,7 +18,7 @@ import { panicMotionOf, panicMoves } from '../src/CE_Application/utils/panicMoti
 const pascal = (slug) => slug.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
 const byId = (slug) => PANIC_PRESETS.find((e) => e.slug === slug);
 
-test('the catalogue: four groups in order, 12 presets under Panic, each surviving its own file, last after the Numpad', () => {
+test('the catalogue: four groups in order, 12 presets under Panic, each surviving its own file, after the Numpad', () => {
   assert.deepEqual(PANIC_PRESET_GROUPS.map((g) => g.id), ['attention', 'alarm', 'fire', 'demo']);
   assert.equal(PANIC_PRESETS.length, 12);
   for (const entry of PANIC_PRESETS) {
@@ -28,8 +28,8 @@ test('the catalogue: four groups in order, 12 presets under Panic, each survivin
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Panic');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Numpad', 'after the Numpad');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Panic');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Numpad', 'after the Numpad');
 });
 
 test('all but Attention are one setting of the Panic section, none of it what it sends', () => {

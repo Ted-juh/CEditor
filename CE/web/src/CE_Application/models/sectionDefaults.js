@@ -2224,7 +2224,12 @@ export const SECTION_DEFAULTS = {
     bendArc: false,
     echo: false,
     ticks: false,
-    demo: 'off',                  // off | vibrato | swell | sweep
+    // The touch strip's own (the Components showcase's Touch strip): rings where a finger lands, its trail
+    // as it slides, a glow under it. Only on the flat strip; a wheel is turned, not touched at a place.
+    touchRings: false,
+    fingerTrail: false,
+    touchGlow: false,
+    demo: 'off',                  // off | vibrato | swell | sweep | tap (the strip's)
   },
 
   /**

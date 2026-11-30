@@ -27,7 +27,7 @@ test('every setting is off by default, and a wheel with none of it on draws as i
     assert.equal(wheelMoves(wheelMotionOf(fresh)), false, type);
     for (const key of Object.keys(motion)) assert.ok(key in fresh, `${type}: ${key} is in the section`);
   }
-  assert.deepEqual(WHEEL_DEMOS, ['off', 'vibrato', 'swell', 'sweep']);
+  assert.deepEqual(WHEEL_DEMOS, ['off', 'vibrato', 'swell', 'sweep', 'tap'], 'tap the touch strip\'s (test/stripMotion.test.js)');
   assert.deepEqual(WHEEL_READOUTS, ['plain', 'semitones', 'midi']);
 });
 

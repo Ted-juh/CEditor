@@ -43,6 +43,7 @@ import { SPLIT_ZONE_PRESETS } from '../src/CE_Application/utils/splitZonePresets
 import { CONSTRAINT_PRESETS } from '../src/CE_Application/utils/constraintPresets.js';
 import { NUMPAD_PRESETS } from '../src/CE_Application/utils/numpadPresets.js';
 import { PANIC_PRESETS } from '../src/CE_Application/utils/panicPresets.js';
+import { STRIP_PRESETS } from '../src/CE_Application/utils/stripPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3225,4 +3226,35 @@ export const PANIC_PANELS = [
   ['panic-alarm', () => panicPanel('alarm', 'Alarm', 'the button waiting, armed. Scope ticks silences the drums only, channel 10.', (p, e) => alarms(p, e, 'off'))],
   ['panic-fire', () => panicPanel('fire', 'Fire', 'the button firing. Each is pressed by a Drill in Preview; nothing is sent.', (p, e) => alarms(p, e, 'drill'))],
   ['panic-demo', () => panicPanel('demo', 'Demo', 'a fire drill in Preview, never sent, never in a plug-in. Press it to take over (that one is sent).', (p, entry) => alarms(p, entry, entry.slug))],
+];
+
+// --- The Touch strip (docs/design/component-presets.md, The Touch strip) ---------------------------------
+// Five panels, four tiles to a row, each a flat strip laid across. A strip moves only under a finger:
+// every tile but Attention's is touched by a Demo (drawn, never sent, never in a plug-in): tapped where a
+// finger lands or lifts, swept where it slides.
+// Sets that keep the Ribbon a flat strip: several (Carbon, Diesel, Edge Light) restyle it as a wheel, which
+// the strip's own presets refuse.
+const STRIP_LOOKS = {
+  attention: { set: 'graphite-studio', bg: 'FF16181B', ink: 'FFE8EAED', how: 'FF5AB4FF', what: 'FF9AA3AD' },
+  touch: { set: 'neon', bg: 'FF10161F', ink: 'FFEAF7F8', how: 'FFB6FFFA', what: 'FFB9C6CE' },
+  light: { set: 'phosphor', bg: 'FF0B0D0B', ink: 'FFD6FFE3', how: 'FF39FF7A', what: 'FF9CC7AA' },
+  readout: { set: 'blueprint', bg: 'FF141A22', ink: 'FFE6EEF6', how: 'FF8EC5FF', what: 'FF9FB0C2' },
+  demo: { set: 'atelier', bg: 'FFE9E4DA', ink: 'FF1F1C18', how: 'FF8A3A12', what: 'FF4A443C' },
+};
+const stripPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'strip', title: 'Touch strip', type: 'Ribbon', presets: STRIP_PRESETS, looks: STRIP_LOOKS,
+  group, label, note, size: [236, 48], tileW: 262, columns: 4, above: 16, tile, script,
+});
+/** Laid across, a flat strip, touched by a Demo: tapped, or swept where it slides. */
+const SWEPT = new Set(['trail', 'bend-light', 'fill-rail', 'led-ladder', 'midi-value']);
+const touches = (r, entry, demo) => Object.assign(r._children.Ribbon, {
+  orientation: 'horizontal', demo: demo ?? (SWEPT.has(entry?.slug) ? 'sweep' : 'tap'),
+});
+
+export const STRIP_PANELS = [
+  ['strip-attention', () => stripPanel('attention', 'Attention', 'the whole strip. Look here plays from a script; Beat pulse waits for the transport: press Play.', (r, e) => touches(r, e, 'off'), lookHereScript('strip'))],
+  ['strip-touch', () => stripPanel('touch', 'Touch', 'a finger on the strip. Each is tapped, or slid along, by a Demo in Preview; nothing is sent.', (r, e) => touches(r, e))],
+  ['strip-light', () => stripPanel('light', 'Light', 'light that shows the value. Each is slid along by a Demo in Preview.', (r, e) => touches(r, e))],
+  ['strip-readout', () => stripPanel('readout', 'Readout', 'its value, in words. Each is touched by a Demo in Preview.', (r, e) => touches(r, e))],
+  ['strip-demo', () => stripPanel('demo', 'Demo', 'a finger drawn in Preview, never sent, never in a plug-in. Touch the strip to take over.', (r, entry) => touches(r, entry, entry.slug))],
 ];

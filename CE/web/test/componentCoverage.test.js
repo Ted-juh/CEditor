@@ -191,6 +191,9 @@ const EXEMPT = {
   'ribbon.bendArc': 'how where it is is traced beside it, set with its look',
   'ribbon.echo': 'ditto',
   'ribbon.ticks': 'ditto',
+  'ribbon.touchRings': 'how a finger on the strip is drawn, set with its look',
+  'ribbon.fingerTrail': 'ditto',
+  'ribbon.touchGlow': 'ditto',
   'ribbon.demo': 'a stand-in for a hand in Preview only, drawn and never sent; a script moves the wheel with its value verb',
   // The Drum Pads' motion (utils/drumPadMotion.js): how a strike is drawn, never a note.
   'drumpads.flash': 'how a struck pad is drawn, set with its look',

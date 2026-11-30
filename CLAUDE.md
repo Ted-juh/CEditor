@@ -145,7 +145,7 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 87 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 88 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
@@ -446,7 +446,9 @@ their frame rates; given `numpadMotion.js`, the Numpad's (flashes over keys, rin
 flight, the cursor, the commit flash, the roll's nested clip, the range, the hand on a key, a key pressed
 by a real hand), and their frame rates; given `panicMotion.js`, the Panic's (the hazard border's dashes
 running inside the face, the beacon round it, ticks along its top, the shockwave, "sent" in the corner,
-the Drill's hand, a real press), and their frame rates. A fourth thing it learned: WebKit measures a nested `<svg>` with
+the Drill's hand, a real press), and their frame rates; given `stripMotion.js`, the touch strip's (rings,
+a trail, a glow and the Tap's finger on the strip's middle line, the bend light, rail and LEDs, a value
+thrown, a strip touched by a real hand), and their frame rates. A fourth thing it learned: WebKit measures a nested `<svg>` with
 `getBoundingClientRect` by what it holds, not by the viewport that clips it, so a check of a clip reads
 the nested svg's own `x`, `y`, `width` and `height`. Two things it learned: an `import()` in a WebKit user script
 resolves against the user script, not the page, so the loader goes in through a `<script>` element;

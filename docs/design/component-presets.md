@@ -2964,3 +2964,55 @@ silences the drums only (channel 10, labelled DRUMS OFF), so its ticks show the 
 - **A stale count, fixed along the way.** The caption checks since the Constellation's had each asked for
   at least 48 captions, the Constellation's sixteen presets times three, whatever their own count; each
   asks for its own now, and the Panic's twelve were the first to fall under it.
+
+## The Touch strip (2026-11-30)
+
+The thirty-fifth component, after the Panic, and the last of the instruments in the run of the rest at
+full depth.
+
+### What it is
+
+- **What it draws** (`editor/RibbonRenderer.svelte`, `utils/ribbonLayout.js`). The Ribbon control in its
+  flat style: a strip with a notch at the value, a glow while held, an optional readout and label. The
+  pitch and mod wheels are the same control in their wheel styles, and their motion
+  (`utils/wheelMotion.js`, The pitch and mod wheels) was built to fit a strip where it could; what a
+  finger does on a strip was left for here.
+- **What moves already.** The value under the finger, its spring back if it has one, and the wheels'
+  motion that fits a strip.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole strip |
+| Touch | 2 | Touch rings (where a finger lands), Trail (as it slides), Glow (under the finger): the strip's own |
+| Light | 2 | Bend light, Fill rail, LED ladder: the wheels' settings that fit a strip |
+| Readout | 2 | MIDI value, Values thrown: the same |
+| Demo | 2 | Tap (a finger landing at one place after another: the strip's own), Sweep (the wheels') |
+
+**Panels**, five, four tiles to a row, each strip laid across: Attention (Graphite Studio), Touch (Neon),
+Light (Phosphor), Readout (Blueprint), Demo (Atelier). Every tile but Attention's is touched by a Demo:
+tapped where a finger lands or lifts, swept where it slides.
+
+### As built (2026-11-30)
+
+- **Three settings and a demo added to the wheels' motion**, not a motion of its own: `touchRings`,
+  `fingerTrail`, `touchGlow` and the `tap` demo, in `wheelMotionOf`, the inspector's Motion fields and the
+  section defaults. The Tap lands at eight places in turn, down 0.48 s at each, one every 0.76 s; the
+  finger drawn is a ring on the strip's middle line. A tap lifted throws the value, as a hand's would.
+- **Refused on a wheel.** Touch and the Tap demo play where a finger lands, and a wheel is turned, not
+  touched at a place: `wheelRefuses` says so and names the Ribbon style. The wheels' own refusals on a
+  flat strip (Rolling ridges, Lift) stand.
+- **Sets that keep it a strip.** Carbon, Diesel and Edge Light restyle the Ribbon as a wheel, so a strip
+  panel in one of them refused its own presets and would not export; the panels use sets that keep it
+  flat.
+- **Its shadows were cast already** (the wheels'). In WebKitGTK the panels draw 61 to 62 frames a second
+  with three strips touched.
+- **Checked by** `test/stripMotion.test.js` and `test/stripPresets.test.js` (and `wheelMotion.test.js`,
+  which knows the new demo); `browser-checks/stripShowcase.mjs` in Chromium (in runAll), nothing sent
+  through a Demo, a real finger taking over; and `webkitgtk/stripMotion.js` in WebKitGTK (10 checks and
+  the frame rates, a finger by xdotool, run by hand through `meterButtonParts.py`).
+  `componentCoverage.test.js` knows the three settings for motion, not look.
+- **The notch is not the wheels'.** The WebKit scenario first measured the finger against `.wheel-notch`,
+  which the flat strip does not draw under that class; it checks what sits on the strip against its
+  middle line, inside its length, instead.
