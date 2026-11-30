@@ -2789,3 +2789,46 @@ Every tile but Attention's plays a Melody by a Demo, each in a key of its own; n
   `browser-checks/harmoniserShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a key
   pressed by a real pointer; and `webkitgtk/harmoniserMotion.js` in WebKitGTK (10 checks and the frame
   rates, a key pressed by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Split Zone (2026-11-30)
+
+The thirty-first component, after the Harmoniser, in the run of the rest at full depth.
+
+### What it is
+
+- **What it draws** (`editor/SplitZoneRenderer.svelte`, `utils/splitZoneLayout.js`). A keyboard with
+  the zone bands above it, one lane each so a layer shows as a stack; a strip of the owning zone's colour
+  under each key; keys no zone claims marked; held keys lit; a header saying where each zone sends.
+- **What moves already.** The keys, as a keyboard plays or a key is auditioned; the split points under a
+  hand dragging them. In Preview, with no keyboard, only a click or a drag.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole splitter |
+| Route | 2 | Lines, Band flash, Channel thrown, Landing (where a transposed note lands) |
+| Zones | 2 | Edges (the split points), Tint, Counts |
+| Demo | 2 | Play (a hand across the zones), Split (the split dragged back and forth) |
+
+**Panels**, four, three wide tiles to a row (two where there are four): Attention (Studio White), Route
+(Phosphor), Zones (Diesel), Demo (Chrome). Every tile but Attention's is played across its zones by a Demo,
+each split at a note of its own (57 to 61); nothing is sent.
+
+### As built (2026-11-30)
+
+- **The Demo plays and drags drawn, never routes.** Play holds a note 0.4 s every 0.52 s, in each enabled
+  zone in turn, at a place in its span that moves round a shape of its own, with a hand drawn on the key;
+  Split swings every split point (one zone ending where the next begins) six semitones either side over
+  4.4 s, each zone kept at least a note wide, a hand drawn on the split. The keys' zone colours and the
+  bands follow the split as drawn; nothing is routed.
+- **A key down or a split point held takes the Demo over**: the splitter already knew its held keys and
+  its dragged edge; two seconds after the hand lets go the Demo moves again.
+- **Refused, with the reason:** what shows the zones at work where no zone is on; Landing where no zone
+  transposes (the default's bass zone goes down an octave, so it lands); Edges and Split where no two
+  zones meet, as layers do not.
+- **Its shadows are cast.** In WebKitGTK the panels draw 51 to 61 frames a second.
+- **Checked by** `test/splitZoneMotion.test.js` and `test/splitZonePresets.test.js`;
+  `browser-checks/splitZoneShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a key
+  pressed by a real pointer; and `webkitgtk/splitZoneMotion.js` in WebKitGTK (10 checks and the frame
+  rates, a key pressed by xdotool, run by hand through `meterButtonParts.py`).

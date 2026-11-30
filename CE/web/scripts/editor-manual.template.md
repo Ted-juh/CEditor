@@ -1130,6 +1130,20 @@ waits for you, two seconds after you let go it plays again. All of it plays in P
 plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
 nothing moves, and the arcs, the intervals and the names still show the chord.
 
+### Split Zone motion
+
+Under **Motion** a **Split Zone** can show where each note goes: a line from each key held up to the zone
+that takes it (**Lines**), the zone's band flashing as it takes a note (**Band flash**), its channel and
+transposition thrown up ("ch1 −12", **Channel thrown**), and the key a transposed note lands on, ringed
+in its zone's colour (**Landing**). It can show the zones themselves: the split points marked in the band
+strip, ready to drag (**Edges**), each zone's keys tinted its colour (**Tint**), and each band counting the
+notes it is playing (**Counts**). **Demo** moves it by itself in Preview: notes played across the zones by
+a hand drawn as one (**Play**), or the split point between two zones dragged back and forth
+(**Split**). The Demo's notes and splits are drawn only and nothing is sent; press a key, or grab a split
+point, and it waits for you, two seconds after you let go it moves again. All of it plays in Preview and
+the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced
+motion nothing moves, and the edges, the tint and the lines still show the split.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1919,6 +1933,10 @@ Progress where the header is hidden; and Tempo pulse where no scene has a tempo.
 **Harmoniser** has **Attention**, the whole keyboard; **Chord** (Bloom, Arcs, Name thrown, Intervals),
 **Keys** (Glow, Release, Note names) and **Demo** (Melody, Scale), all settings. What draws the added
 notes is refused on a memory shape of one note, which adds none.
+**Split Zone** has **Attention**, the whole splitter; **Route** (Lines, Band flash, Channel thrown,
+Landing), **Zones** (Edges, Tint, Counts) and **Demo** (Play, Split), all settings. What shows the zones at
+work is refused where no zone is on, Landing where no zone transposes, and Edges and Split where no two
+zones meet.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2160,7 +2178,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   the twenty-seventh: **Router Attention**, **Input**, **Curve**, **Lanes** and **Demo**. **Phrase** is
   the twenty-eighth: **Phrase Attention**, **Play**, **Shape** and **Demo**. **Setlist** is the
   twenty-ninth: **Setlist Attention**, **Change**, **Ahead** and **Demo**. **Harmoniser** is the
-  thirtieth: **Harmoniser Attention**, **Chord**, **Keys** and **Demo**.
+  thirtieth: **Harmoniser Attention**, **Chord**, **Keys** and **Demo**. **Split Zone** is the
+  thirty-first: **Split Zone Attention**, **Route**, **Zones** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2244,7 +2263,10 @@ Most of them play by themselves. A few wait for you:
   small script. A **Harmoniser** sounds only as a key is played, so on the **Chord** and **Keys** panels
   each plays a tune by a Demo, each in a key of its own, and nothing is sent; **Harmoniser Demo**'s show
   both Demos, and pressing a key makes them wait for you. **Harmoniser Attention**'s Look here runs a small
-  script.
+  script. A **Split Zone** routes only what a keyboard plays, so on the **Route** and **Zones** panels each
+  is played across its zones by a Demo, each split at a note of its own, and nothing is sent; **Split Zone
+  Demo**'s show both Demos, and pressing a key makes them wait for you. **Split Zone Attention**'s Look here
+  runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

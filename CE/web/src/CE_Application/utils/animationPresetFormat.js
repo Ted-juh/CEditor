@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Split Zone's route, zones and demo (utils/splitZoneMotion.js).
+const SPLIT_ZONE_FIELD_WORDS = Object.freeze({
+  'SplitZone.demo': ['off', 'play', 'split'],
+});
+const SPLIT_ZONE_FIELD_SWITCHES = Object.freeze([
+  'SplitZone.routeLines', 'SplitZone.bandFlash', 'SplitZone.channelThrown', 'SplitZone.landing', 'SplitZone.edgeMarks', 'SplitZone.zoneTint',
+  'SplitZone.bandCounts',
+]);
 // The Harmoniser's chord, keys and demo (utils/harmoniserMotion.js).
 const HARMONISER_FIELD_WORDS = Object.freeze({
   'Harmoniser.demo': ['off', 'melody', 'scale'],
@@ -453,6 +461,9 @@ export function cleanPreset(raw) {
     // A Harmoniser's chord, keys and demo.
     else if (HARMONISER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (HARMONISER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Split Zone's route, zones and demo.
+    else if (SPLIT_ZONE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (SPLIT_ZONE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

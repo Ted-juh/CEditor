@@ -1953,6 +1953,20 @@ export const SECTION_DEFAULTS = {
     litColour: 'FFF2C94C',
     gapColour: 'FF3A3A46',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/splitZoneMotion.js; the Components showcase's Split Zone). Drawn in Preview and the
+    // player only, never on the canvas and never sent. Route: lines to the zone, its band flashing, its
+    // channel thrown, where a transposed note lands.
+    routeLines: false,
+    bandFlash: false,
+    channelThrown: false,
+    landing: false,
+    // Zones: the split points marked, the keys tinted, each band's count.
+    edgeMarks: false,
+    zoneTint: false,
+    bandCounts: false,
+    // Moved by itself in Preview: off | play | split. Drawn only, never sent, never in an exported plug-in;
+    // a key down or a split point held takes it over.
+    demo: 'off',
   },
 
   Panic: {

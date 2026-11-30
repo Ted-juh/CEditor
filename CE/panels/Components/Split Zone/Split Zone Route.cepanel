@@ -1,0 +1,311 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "a5039007-c0b5-4e1a-9f3d-a5039007a503",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Split Zone Route",
+  "scriptId": "component_splitzone-route",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1158,
+  "height": 606,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF0B0D0B",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "phosphor"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1768474119000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Split Zone · Route","_children":{"Fill":{"colour":"FFD6FFE3"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1768474119001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1098,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"where each note goes. Each is played across its zones by a Demo in Preview; nothing is sent.","_children":{"Fill":{"colour":"FF9CC7AA"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Lines","id":"ctrl_1768474119002","description":"Lines: a line from each key up to the zone it is in.","controlType":"SplitZone"},
+        "Transform": {"x":226,"y":112,"width":340,"height":130},
+        "SplitZone": {"zones":[{"id":"z0","label":"Bass","lowNote":36,"highNote":57,"channel":1,"transpose":-12,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF5B9BD5"},{"id":"z1","label":"Lead","lowNote":58,"highNote":96,"channel":2,"transpose":0,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF39D98A"}],"routeLines":true,"demo":"play"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LinesCaption","id":"ctrl_1768474119003","controlType":"Label"},
+        "Transform": {"x":223,"y":254,"width":346,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Lines","_children":{"Fill":{"colour":"FFD6FFE3"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LinesHow","id":"ctrl_1768474119004","controlType":"Label"},
+        "Transform": {"x":223,"y":276,"width":346,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY HELD","_children":{"Fill":{"colour":"FF39FF7A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LinesWhat","id":"ctrl_1768474119005","controlType":"Label"},
+        "Transform": {"x":225,"y":294,"width":342,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a line from each key up to the zone it is in","_children":{"Fill":{"colour":"FF9CC7AA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BandFlash","id":"ctrl_1768474119006","description":"Band flash: the zone's band flashing as it takes a note.","controlType":"SplitZone"},
+        "Transform": {"x":592,"y":112,"width":340,"height":130},
+        "SplitZone": {"zones":[{"id":"z0","label":"Bass","lowNote":36,"highNote":58,"channel":1,"transpose":-12,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF5B9BD5"},{"id":"z1","label":"Lead","lowNote":59,"highNote":96,"channel":2,"transpose":0,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF39D98A"}],"bandFlash":true,"demo":"play"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BandFlashCaption","id":"ctrl_1768474119007","controlType":"Label"},
+        "Transform": {"x":589,"y":254,"width":346,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Band flash","_children":{"Fill":{"colour":"FFD6FFE3"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BandFlashHow","id":"ctrl_1768474119008","controlType":"Label"},
+        "Transform": {"x":589,"y":276,"width":346,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NOTE PLAYED","_children":{"Fill":{"colour":"FF39FF7A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BandFlashWhat","id":"ctrl_1768474119009","controlType":"Label"},
+        "Transform": {"x":591,"y":294,"width":342,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the zone's band flashing as it takes a note","_children":{"Fill":{"colour":"FF9CC7AA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChannelThrown","id":"ctrl_1768474119010","description":"Channel thrown: the zone's channel and shift thrown up.","controlType":"SplitZone"},
+        "Transform": {"x":226,"y":362,"width":340,"height":130},
+        "SplitZone": {"channelThrown":true,"demo":"play"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChannelThrownCaption","id":"ctrl_1768474119011","controlType":"Label"},
+        "Transform": {"x":223,"y":504,"width":346,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Channel thrown","_children":{"Fill":{"colour":"FFD6FFE3"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChannelThrownHow","id":"ctrl_1768474119012","controlType":"Label"},
+        "Transform": {"x":223,"y":526,"width":346,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NOTE PLAYED","_children":{"Fill":{"colour":"FF39FF7A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChannelThrownWhat","id":"ctrl_1768474119013","controlType":"Label"},
+        "Transform": {"x":225,"y":544,"width":342,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the zone's channel and shift thrown up","_children":{"Fill":{"colour":"FF9CC7AA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Landing","id":"ctrl_1768474119014","description":"Landing: the key a transposed note lands on, ringed.","controlType":"SplitZone"},
+        "Transform": {"x":592,"y":362,"width":340,"height":130},
+        "SplitZone": {"zones":[{"id":"z0","label":"Bass","lowNote":36,"highNote":60,"channel":1,"transpose":-12,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF5B9BD5"},{"id":"z1","label":"Lead","lowNote":61,"highNote":96,"channel":2,"transpose":0,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF39D98A"}],"landing":true,"demo":"play"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LandingCaption","id":"ctrl_1768474119015","controlType":"Label"},
+        "Transform": {"x":589,"y":504,"width":346,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Landing","_children":{"Fill":{"colour":"FFD6FFE3"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LandingHow","id":"ctrl_1768474119016","controlType":"Label"},
+        "Transform": {"x":589,"y":526,"width":346,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY HELD","_children":{"Fill":{"colour":"FF39FF7A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LandingWhat","id":"ctrl_1768474119017","controlType":"Label"},
+        "Transform": {"x":591,"y":544,"width":342,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the key a transposed note lands on, ringed","_children":{"Fill":{"colour":"FF9CC7AA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

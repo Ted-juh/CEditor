@@ -185,6 +185,7 @@
   import { phraseMotionOf, phraseMoves } from '../utils/phraseMotion.js';
   import { setlistMotionOf, setlistMoves } from '../utils/setlistMotion.js';
   import { harmoniserMotionOf, harmoniserMoves } from '../utils/harmoniserMotion.js';
+  import { splitMotionOf, splitMoves } from '../utils/splitZoneMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -6165,6 +6166,10 @@
     // before anything is committed to the model.
     if (Array.isArray(sess?.splitZones)) next.zones = sess.splitZones;
     if (splitEdgeDrag && splitEdgeDrag.id === id) next.__dragEdge = { note: splitEdgeDrag.note };
+    // A splitter with motion (utils/splitZoneMotion.js; the Components showcase's Split Zone) is told
+    // whether its Demo may play here (`testSignals`: never in an exported plug-in). Drawn only: a key down
+    // or a split point held takes it over, and what is routed is the splitter's own.
+    if (splitMoves(splitMotionOf(cfg))) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, SplitZone: next } } };
   }
   // Pointer-down: grab a split point on the band strip, or audition a key.

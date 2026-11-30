@@ -39,6 +39,7 @@ import { ROUTER_PRESETS } from '../src/CE_Application/utils/routerPresets.js';
 import { PHRASE_PRESETS } from '../src/CE_Application/utils/phrasePresets.js';
 import { SETLIST_PRESETS } from '../src/CE_Application/utils/setlistPresets.js';
 import { HARMONISER_PRESETS } from '../src/CE_Application/utils/harmoniserPresets.js';
+import { SPLIT_ZONE_PRESETS } from '../src/CE_Application/utils/splitZonePresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3115,4 +3116,32 @@ export const HARMONISER_PANELS = [
   ['harmoniser-chord', () => harmoniserPanel('chord', 'Chord', 'the harmony built on the note played. Each plays a tune by a Demo in Preview, in a key of its own.', (h, e, i) => harmonises(h, 'melody', i))],
   ['harmoniser-keys', () => harmoniserPanel('keys', 'Keys', 'the keys as they sound and let go. Each plays a tune by a Demo in Preview.', (h, e, i) => harmonises(h, 'melody', i))],
   ['harmoniser-demo', () => harmoniserPanel('demo', 'Demo', 'notes played by themselves in Preview, never sent, never in a plug-in. Press a key to take over.', (h, entry, i) => harmonises(h, entry.slug, i))],
+];
+
+// --- The Split Zone (docs/design/component-presets.md, The Split Zone) -----------------------------------
+// Four panels, three wide tiles to a row (a keyboard wants the width). A splitter routes only what a
+// keyboard plays, and Preview has none: so every tile but Attention's is played across its zones by a Demo
+// (drawn, never sent, never in a plug-in), each split at a note of its own.
+const SPLIT_LOOKS = {
+  attention: { set: 'studio-white', bg: 'FFE9E4DA', ink: 'FF1F1C18', how: 'FF8A3A12', what: 'FF4A443C' },
+  route: { set: 'phosphor', bg: 'FF0B0D0B', ink: 'FFD6FFE3', how: 'FF39FF7A', what: 'FF9CC7AA' },
+  zones: { set: 'diesel', bg: 'FF141518', ink: 'FFEDEEF0', how: 'FFB59CFF', what: 'FF9FA4AB' },
+  demo: { set: 'chrome', bg: 'FF10151F', ink: 'FFEEF3F8', how: 'FF2FC4FF', what: 'FF9AA6B4' },
+};
+const splitPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'splitzone', title: 'Split Zone', type: 'SplitZone', presets: SPLIT_ZONE_PRESETS, looks: SPLIT_LOOKS,
+  group, label, note, size: [340, 130], tileW: 366, columns: 3, pairs: true, above: 16, tile, script,
+});
+/** Split at a note of its own and, but on Attention's, played by a Demo. */
+const splits = (sz, demo = 'play', i = 0) => {
+  const at = 57 + (i % 5);
+  const zones = sz._children.SplitZone.zones.map((z, k) => ({ ...z, ...(k === 0 ? { highNote: at } : k === 1 ? { lowNote: at + 1 } : {}) }));
+  return Object.assign(sz._children.SplitZone, { zones, demo });
+};
+
+export const SPLIT_ZONE_PANELS = [
+  ['splitzone-attention', () => splitPanel('attention', 'Attention', 'the whole splitter. Look here plays from a script; Beat pulse waits for the transport: press Play.', (z, e, i) => splits(z, 'off', i), lookHereScript('splitter'))],
+  ['splitzone-route', () => splitPanel('route', 'Route', 'where each note goes. Each is played across its zones by a Demo in Preview; nothing is sent.', (z, e, i) => splits(z, 'play', i))],
+  ['splitzone-zones', () => splitPanel('zones', 'Zones', 'the zones and their splits. Each is played by a Demo in Preview, split at a note of its own.', (z, e, i) => splits(z, 'play', i))],
+  ['splitzone-demo', () => splitPanel('demo', 'Demo', 'notes or splits moved by themselves in Preview, never sent, never in a plug-in. Press a key to take over.', (z, entry, i) => splits(z, entry.slug, i))],
 ];

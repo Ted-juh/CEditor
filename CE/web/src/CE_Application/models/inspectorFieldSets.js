@@ -28,6 +28,23 @@ import { ROUTER_DEMOS, ROUTER_DEMO_LABELS } from '../utils/routerMotion.js';
 import { PHRASE_DEMOS, PHRASE_DEMO_LABELS } from '../utils/phraseMotion.js';
 import { SETLIST_DEMOS, SETLIST_DEMO_LABELS } from '../utils/setlistMotion.js';
 import { HARMONISER_DEMOS, HARMONISER_DEMO_LABELS } from '../utils/harmoniserMotion.js';
+import { SPLIT_DEMOS, SPLIT_DEMO_LABELS } from '../utils/splitZoneMotion.js';
+
+// The Split Zone's motion (utils/splitZoneMotion.js), drawn in Preview and the player, never sent.
+export const SPLIT_ZONE_MOTION_FIELDS = [
+  { key: 'routeLines', kind: 'toggle', label: 'Lines', span: 1, defaultOn: false, hint: 'A line from each key held up to the zone that takes it.' },
+  { key: 'bandFlash', kind: 'toggle', label: 'Band flash', span: 1, defaultOn: false, hint: 'The zone\'s band flashing as it takes a note.' },
+  { key: 'channelThrown', kind: 'toggle', label: 'Channel thrown', span: 1, defaultOn: false, hint: 'The zone\'s channel and transposition thrown up as a note goes to it.' },
+  { key: 'landing', kind: 'toggle', label: 'Landing', span: 1, defaultOn: false, hint: 'The key a transposed note lands on, ringed in its zone\'s colour.' },
+  { key: 'edgeMarks', kind: 'toggle', label: 'Edges', span: 1, defaultOn: false, hint: 'The split points marked in the band strip, ready to drag.' },
+  { key: 'zoneTint', kind: 'toggle', label: 'Tint', span: 1, defaultOn: false, hint: 'Each zone\'s keys tinted its colour.' },
+  { key: 'bandCounts', kind: 'toggle', label: 'Counts', span: 1, defaultOn: false, hint: 'Each band counting the notes it is playing.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: SPLIT_DEMOS,
+    hint: 'In Preview only: notes played across the zones, or the split dragged, never sent, until a key goes down or a split point is grabbed; back a while after. Never in an exported plug-in.',
+    options: SPLIT_DEMOS.map((demo) => [demo, SPLIT_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Harmoniser's motion (utils/harmoniserMotion.js), drawn in Preview and the player, never sent.
 export const HARMONISER_MOTION_FIELDS = [
@@ -732,6 +749,7 @@ export const FIELD_SETS = {
   Phrase: PHRASE_MOTION_FIELDS,
   Setlist: SETLIST_MOTION_FIELDS,
   Harmoniser: HARMONISER_MOTION_FIELDS,
+  SplitZone: SPLIT_ZONE_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

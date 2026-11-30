@@ -239,6 +239,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Phrase.')) sections.add('Phrase');
     if (path.startsWith('Setlist.')) sections.add('Setlist');
     if (path.startsWith('Harmoniser.')) sections.add('Harmoniser');
+    if (path.startsWith('SplitZone.')) sections.add('SplitZone');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -670,6 +671,27 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Split Zone preset would play on nothing on this splitter as it is set up, or '' (the Components
+ * showcase's Split Zone: utils/splitZoneMotion.js). What shows where a note goes, or what each zone holds,
+ * wants a zone on; where a transposed note lands wants a zone that transposes; what marks or drags a split
+ * point wants two zones that meet, one ending where the next begins.
+ */
+export function splitZoneRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'SplitZone') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.SplitZone ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('SplitZone.')) cfg[path.slice('SplitZone.'.length)] = value;
+  const sets = (key) => fields[`SplitZone.${key}`] === true;
+  const zones = Array.isArray(cfg.zones) ? cfg.zones : [];
+  const on = zones.filter((z) => z?.enabled !== false);
+  if (['routeLines', 'bandFlash', 'channelThrown', 'landing', 'zoneTint', 'bandCounts'].some(sets) && !on.length) return 'It shows the zones at work, and no zone here is on: add a Zone, or enable one.';
+  if (sets('landing') && !on.some((z) => Math.round(Number(z.transpose) || 0) !== 0)) return 'It marks where a transposed note lands, and no zone here transposes: set a zone\'s Transpose.';
+  const meet = zones.some((a) => zones.some((b) => a !== b && Math.round(Number(a?.highNote)) + 1 === Math.round(Number(b?.lowNote))));
+  if ((sets('edgeMarks') || fields['SplitZone.demo'] === 'split') && !meet) return 'It is about the split points, and no two zones here meet: make one zone end where the next begins.';
+  return '';
+}
+
+/**
  * Why a Harmoniser preset would play on nothing on this harmoniser as it is set up, or '' (the Components
  * showcase's Harmoniser: utils/harmoniserMotion.js). What draws the added notes wants a harmony that adds
  * some: a memory shape of one note adds none. Nothing is refused for want of a player: a keyboard plays
@@ -983,7 +1005,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

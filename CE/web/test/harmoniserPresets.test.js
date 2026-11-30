@@ -23,7 +23,7 @@ const harmoniser = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: four groups in order, 14 presets under Harmoniser, each surviving its own file, last after the Setlist', () => {
+test('the catalogue: four groups in order, 14 presets under Harmoniser, each surviving its own file, after the Setlist', () => {
   assert.deepEqual(HARMONISER_PRESET_GROUPS.map((g) => g.id), ['attention', 'chord', 'keys', 'demo']);
   assert.equal(HARMONISER_PRESETS.length, 14);
   for (const entry of HARMONISER_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: four groups in order, 14 presets under Harmoniser, each sur
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Harmoniser');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Setlist', 'after the Setlist');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Harmoniser');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Setlist', 'after the Setlist');
 });
 
 test('all but Attention are one setting of the Harmoniser section, none of it the harmony or what is sent', () => {
