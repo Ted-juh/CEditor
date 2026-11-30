@@ -2272,3 +2272,58 @@ its loop with two takes in it, bound to nothing, so nothing is sent.
   `browser-checks/looperShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a take
   recorded by a real pointer; and `webkitgtk/looperMotion.js` in WebKitGTK (14 checks and the frame
   rates, a take recorded by xdotool, run by hand through `meterButtonParts.py`).
+
+## The Macro (2026-11-30)
+
+The twentieth component. The owner asked for the rest at once, at full depth, without being asked which
+next; the Macro came first, with the catalogue below and the rules carried over.
+
+### What it is
+
+- **What it draws** (`editor/MacroRenderer.svelte`, `utils/macroLayout.js`, `utils/macroKnob.js`). A
+  knob, its caption and its value, and a lane for each slot it drives: the slot's name, a bar as far as
+  the slot is driven, its value. In every set but Graphite the knob is the set's own Knob, hosted by the
+  canvas under the Macro's drawing and turned by the Macro's value.
+- **What moves already.** The knob under a hand, and the lanes with it; a value effect may draw it
+  elsewhere for a moment. Beat pulse, an Attention preset every component has, plays on the transport's
+  beat.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole macro |
+| Knob | 2 | Ring glow, Ring ticks, Trail, Value thrown |
+| Lanes | 2 | Flow (light along a lane as it moves), Cascade (each following the one above), Reach, Curve |
+| Links | 2 | Wires (knob to lane, lit as it moves), End flash, Reverse marks (chevrons on a lane going back) |
+| Demo | 2 | Sweep (end to end), Recall (a hand turning it place to place), Wander |
+
+**Panels**, five, three tiles to a row (two where there are four), wider than the other showcases' tiles
+since a macro's lanes want the room: Attention (Atlas), Knob (Chronograph), Lanes (Diesel), Links
+(Concave Studio), Demo (Gemstone). Every macro's four slots are bound to nothing, so nothing is sent.
+
+### As built (2026-11-30)
+
+- **The Demo turns the knob drawn, never the Macro's value.** Sweep goes end to end from where the knob
+  is, a lap every 5.2 s; Recall's hand turns it to a place in half a second, lets go, and holds it 1.3 s
+  before the next; Wander drifts. Its numbers follow it, as they would under a hand, and nothing is
+  sent; it runs only while no hand holds the knob and for two seconds after one lets go.
+- **A set's knob turns with it.** The renderer hands the Demo's value up to the canvas (`demoValue`),
+  which turns the hosted knob with it, as a hand: transitions off. With them on, a new value every
+  frame restarted the knob's glide before it moved, and the knob stood still while the lanes swept:
+  `macroShowcase.mjs` now reads the hosted knob's drawn value as well as the Macro's.
+- **Cascade is drawn, not sent.** Each lane draws the turn as it was a moment before the one above did,
+  from a short history of what was drawn; the numbers say where each lane really is.
+- **A lane's move is stamped by the drawing's own clock.** Stamped a moment after it, every lane moving
+  every frame read as a move still to come and Flow never showed; the check caught it.
+- **The ring's ticks leave its top to the caption**, which sits over a set's knob.
+- **All of it in one group**, `mcm`: the harness selects the pointer and the tracks as direct children
+  of the Macro's svg, and none of these join them.
+- **Refused, with the reason:** Value thrown on a macro no hand may turn; what plays on the lanes on one
+  that shows none; Reverse marks on one whose lanes all go with the knob.
+- **Its shadows are cast, not filtered.** In WebKitGTK the panels draw 53 to 62 frames a second; the
+  Knob panel, four set knobs turning with their rings, about 41.
+- **Checked by** `test/macroMotion.test.js` and `test/macroPresets.test.js`;
+  `browser-checks/macroShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, the set's
+  knob turning with them, a knob turned by a real pointer; and `webkitgtk/macroMotion.js` in WebKitGTK
+  (14 checks and the frame rates, a knob turned by xdotool, run by hand through `meterButtonParts.py`).

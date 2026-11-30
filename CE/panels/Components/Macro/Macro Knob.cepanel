@@ -1,0 +1,376 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "81108648-c0b5-4e1a-9f3d-811086488110",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Macro Knob",
+  "scriptId": "component_macro-knob",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1110,
+  "height": 578,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF292D31",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "RingGlow.value",
+      "label": "RingGlow",
+      "controlName": "RingGlow",
+      "path": "RingGlow.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.28,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Macro",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "RingTicks.value",
+      "label": "RingTicks",
+      "controlName": "RingTicks",
+      "path": "RingTicks.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.28,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Macro",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Trail.value",
+      "label": "Trail",
+      "controlName": "Trail",
+      "path": "Trail.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.28,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Macro",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ValueThrown.value",
+      "label": "ValueThrown",
+      "controlName": "ValueThrown",
+      "path": "ValueThrown.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.28,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Macro",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "chronograph"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1705343816000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Macro · Knob","_children":{"Fill":{"colour":"FFF3F1EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1705343816001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1050,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the turn, round the ring. Each is turned by itself in Preview; turn one to take over.","_children":{"Fill":{"colour":"FFC8CBCD"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingGlow","id":"ctrl_1705343816002","description":"Ring glow: a glow along the ring, brighter the further round.","controlType":"Macro"},
+        "Transform": {"x":220,"y":112,"height":124},
+        "Macro": {"ringGlow":true,"demo":"sweep"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingGlowCaption","id":"ctrl_1705343816003","controlType":"Label"},
+        "Transform": {"x":215,"y":246,"width":330,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Ring glow","_children":{"Fill":{"colour":"FFF3F1EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingGlowHow","id":"ctrl_1705343816004","controlType":"Label"},
+        "Transform": {"x":215,"y":268,"width":330,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT TURNS","_children":{"Fill":{"colour":"FFD4BA8E"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingGlowWhat","id":"ctrl_1705343816005","controlType":"Label"},
+        "Transform": {"x":217,"y":286,"width":326,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a glow along the ring, brighter the further round","_children":{"Fill":{"colour":"FFC8CBCD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingTicks","id":"ctrl_1705343816006","description":"Ring ticks: ticks round the ring, lit as the turn passes.","controlType":"Macro"},
+        "Transform": {"x":570,"y":112,"height":124},
+        "Macro": {"ringTicks":true,"demo":"sweep"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingTicksCaption","id":"ctrl_1705343816007","controlType":"Label"},
+        "Transform": {"x":565,"y":246,"width":330,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Ring ticks","_children":{"Fill":{"colour":"FFF3F1EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingTicksHow","id":"ctrl_1705343816008","controlType":"Label"},
+        "Transform": {"x":565,"y":268,"width":330,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT TURNS","_children":{"Fill":{"colour":"FFD4BA8E"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingTicksWhat","id":"ctrl_1705343816009","controlType":"Label"},
+        "Transform": {"x":567,"y":286,"width":326,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ticks round the ring, lit as the turn passes","_children":{"Fill":{"colour":"FFC8CBCD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Trail","id":"ctrl_1705343816010","description":"Trail: a trail behind the pointer, fading.","controlType":"Macro"},
+        "Transform": {"x":220,"y":348,"height":124},
+        "Macro": {"turnTrail":true,"demo":"sweep"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TrailCaption","id":"ctrl_1705343816011","controlType":"Label"},
+        "Transform": {"x":215,"y":482,"width":330,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Trail","_children":{"Fill":{"colour":"FFF3F1EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TrailHow","id":"ctrl_1705343816012","controlType":"Label"},
+        "Transform": {"x":215,"y":504,"width":330,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT TURNS","_children":{"Fill":{"colour":"FFD4BA8E"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TrailWhat","id":"ctrl_1705343816013","controlType":"Label"},
+        "Transform": {"x":217,"y":522,"width":326,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a trail behind the pointer, fading","_children":{"Fill":{"colour":"FFC8CBCD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValueThrown","id":"ctrl_1705343816014","description":"Value thrown: the value thrown up as a hand lets go.","controlType":"Macro"},
+        "Transform": {"x":570,"y":348,"height":124},
+        "Macro": {"valueThrown":true,"demo":"recall"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValueThrownCaption","id":"ctrl_1705343816015","controlType":"Label"},
+        "Transform": {"x":565,"y":482,"width":330,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Value thrown","_children":{"Fill":{"colour":"FFF3F1EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValueThrownHow","id":"ctrl_1705343816016","controlType":"Label"},
+        "Transform": {"x":565,"y":504,"width":330,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LET GO","_children":{"Fill":{"colour":"FFD4BA8E"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValueThrownWhat","id":"ctrl_1705343816017","controlType":"Label"},
+        "Transform": {"x":567,"y":522,"width":326,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the value thrown up as a hand lets go","_children":{"Fill":{"colour":"FFC8CBCD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

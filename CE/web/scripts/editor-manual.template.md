@@ -958,6 +958,24 @@ you, two seconds after you let go it draws again. All of it plays in Preview and
 never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves
 but the playhead, and the part played, the numbers, the levels and the lamps still show where it is.
 
+### Macro motion
+
+Under **Motion** a **Macro** can show its turn round the ring: a glow along it, brighter the further it is
+turned (**Ring glow**), ticks round it lit as the turn passes them (**Ring ticks**), a trail fading behind
+the pointer (**Trail**) and the value thrown up over the knob as you let go (**Value thrown**). Its lanes
+can show how they follow: light running along each bar the way it moves (**Flow**), each lane following a
+moment after the one above (**Cascade**: drawn only, the numbers say where each really is), all each lane
+can reach outlined on its track (**Reach**) and the curve each follows drawn across its track with a dot
+riding it (**Curve**). And what joins them: a wire from the knob to each lane, lit while it moves
+(**Wires**), a lane flashing as it reaches either end of its reach (**End flash**) and chevrons running
+back along a lane that goes the other way (**Reverse marks**). **Demo** turns the knob by itself in
+Preview: end to end and back (**Sweep**), to one place after another by a hand drawn as one, which
+throws the value it lets go of as yours would (**Recall**), or drifting (**Wander**); a set's knob turns
+with it. The Demo is drawn only, its numbers included, and nothing is sent; turn the knob and it waits
+for you, two seconds after you let go it turns it again. All of it plays in Preview and the exported
+plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+nothing moves, and the ring, the reach, the curves and the wires still show what goes where.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1699,6 +1717,10 @@ Source pulse on one that hides its labels.
 **Curve** (Bead glow, Readout, Peaks, Level), **Record** (Rec glow, Pen, Take swap) and **Demo** (Draw,
 Shapes), all settings. What plays as the loop goes round is refused on a looper whose loop is stopped,
 Trail on one that hides its playhead, and what plays as a take is recorded on one no hand may record on.
+**Macro** has **Attention**, the whole macro; **Knob** (Ring glow, Ring ticks, Trail, Value thrown),
+**Lanes** (Flow, Cascade, Reach, Curve), **Links** (Wires, End flash, Reverse marks) and **Demo** (Sweep,
+Recall, Wander), all settings. Value thrown is refused on a macro no hand may turn, what plays on the
+lanes on one that shows none, and Reverse marks on one whose lanes all go with the knob.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1929,7 +1951,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   sixteenth: **Note Ribbon Attention**, **Touch**, **Notes**, **Glide** and **Demo**. **Transport** is the
   seventeenth: **Transport Attention**, **Beat**, **Position**, **Tempo** and **Demo**. **Matrix** is the
   eighteenth: **Matrix Attention**, **Routes**, **Hand** and **Demo**. **Looper** is the nineteenth:
-  **Looper Attention**, **Loop**, **Curve**, **Record** and **Demo**.
+  **Looper Attention**, **Loop**, **Curve**, **Record** and **Demo**. **Macro** is the twentieth: **Macro
+  Attention**, **Knob**, **Lanes**, **Links** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1982,7 +2005,9 @@ Most of them play by themselves. A few wait for you:
   **Matrix Hand**'s Change flash is set by a small script, as a synth would set it, and **Matrix
   Attention**'s Look here runs one. The **Looper** panels run their loops in Preview, bound to nothing,
   so nothing is sent; **Looper Record** and **Demo** draw takes by themselves, and pressing in a lane to
-  record makes them wait for you. **Looper Attention**'s Look here runs a small script.
+  record makes them wait for you. **Looper Attention**'s Look here runs a small script. The **Macro**
+  panels' knobs are turned by themselves in Preview, and nothing is sent; turn one and it waits for you.
+  **Macro Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

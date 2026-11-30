@@ -17,6 +17,27 @@ import { RIBBON_DEMOS, RIBBON_DEMO_LABELS } from '../utils/noteRibbonMotion.js';
 import { TRANSPORT_DEMOS, TRANSPORT_DEMO_LABELS } from '../utils/transportMotion.js';
 import { MATRIX_DEMOS, MATRIX_DEMO_LABELS } from '../utils/matrixMotion.js';
 import { LOOPER_DEMOS, LOOPER_DEMO_LABELS } from '../utils/looperMotion.js';
+import { MACRO_DEMOS, MACRO_DEMO_LABELS } from '../utils/macroMotion.js';
+
+// The Macro's motion (utils/macroMotion.js), drawn in Preview and the player, never sent.
+export const MACRO_MOTION_FIELDS = [
+  { key: 'ringGlow', kind: 'toggle', label: 'Ring glow', span: 1, defaultOn: false, hint: 'A glow along the ring, brighter the further it is turned.' },
+  { key: 'ringTicks', kind: 'toggle', label: 'Ring ticks', span: 1, defaultOn: false, hint: 'Ticks round the ring, lit as the turn passes them.' },
+  { key: 'turnTrail', kind: 'toggle', label: 'Trail', span: 1, defaultOn: false, hint: 'A trail behind the pointer as it turns, fading.' },
+  { key: 'valueThrown', kind: 'toggle', label: 'Value thrown', span: 1, defaultOn: false, hint: 'The value thrown up over the knob as a hand lets go.' },
+  { key: 'laneFlow', kind: 'toggle', label: 'Flow', span: 1, defaultOn: false, hint: 'Light running along each lane\'s bar the way it moves.' },
+  { key: 'cascade', kind: 'toggle', label: 'Cascade', span: 1, defaultOn: false, hint: 'Each lane drawn following the turn a moment after the one above it. The numbers say where each really is.' },
+  { key: 'reach', kind: 'toggle', label: 'Reach', span: 1, defaultOn: false, hint: 'All each lane can reach, as the knob goes end to end, outlined on its track.' },
+  { key: 'curveDot', kind: 'toggle', label: 'Curve', span: 1, defaultOn: false, hint: 'The curve each lane follows drawn across its track, the knob along it, with a dot where it is.' },
+  { key: 'wires', kind: 'toggle', label: 'Wires', span: 1, defaultOn: false, hint: 'A wire from the knob to each lane, lit while the lane moves.' },
+  { key: 'endFlash', kind: 'toggle', label: 'End flash', span: 1, defaultOn: false, hint: 'A lane flashes as it reaches either end of its reach.' },
+  { key: 'reverseMarks', kind: 'toggle', label: 'Reverse marks', span: 1, defaultOn: false, hint: 'Chevrons along a lane that goes the other way (a depth below 0), running back as the knob turns.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: MACRO_DEMOS,
+    hint: 'In Preview only: the knob turned by itself, never sent, until a hand takes it; back a while after. Never in an exported plug-in.',
+    options: MACRO_DEMOS.map((demo) => [demo, MACRO_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Looper's motion (utils/looperMotion.js), drawn in Preview and the player, never sent.
 export const LOOPER_MOTION_FIELDS = [
@@ -510,6 +531,7 @@ export const FIELD_SETS = {
   Arp: ARP_MOTION_FIELDS,
   Transport: TRANSPORT_MOTION_FIELDS,
   Looper: LOOPER_MOTION_FIELDS,
+  Macro: MACRO_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

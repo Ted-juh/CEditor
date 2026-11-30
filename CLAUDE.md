@@ -145,7 +145,7 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 72 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 73 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
@@ -375,8 +375,8 @@ redraws every frame costs the filter every frame: a hammered panel finish under 
 is not enough (15); drawing its result once into a bitmap is (62). `utils/materialRaster.js` does
 that for a finish and a material's light, `components/ShadowCast.svelte` for the shadows of a
 control that redraws itself (the XY pad, the Step Sequencer, the wheels, the drum pads, the
-crossfader, the chord pad, the arp, the note ribbon, the transport, the matrix and the looper:
-`editor/CanvasControl.svelte`, `castShape`). `meterButtonParts.py` with `joystickMotion.js` notes the frame rates.
+crossfader, the chord pad, the arp, the note ribbon, the transport, the matrix, the looper and the
+macro: `editor/CanvasControl.svelte`, `castShape`). `meterButtonParts.py` with `joystickMotion.js` notes the frame rates.
 
 To see WebKit draw a fixture page: serve `dist-scenery/`, load it in a WebKit2 4.1 `WebView` from
 `/usr/bin/python3.12` with `gi` under `Xvfb` (the three environment variables in "Running it",
@@ -410,7 +410,9 @@ their cells, the sources' lamps, the sums, a halo and a value thrown by the Patc
 by the panel's script, a cell taken by a real hand), and their frame rates; given `looperMotion.js`, the
 Looper's (laps flashing, a wash behind the playhead, the part played lit, glows about the beads, the
 numbers, sparks, levels, a rim, a pen and a take swapped by the Demo's hand, a take recorded by a real
-hand), and their frame rates. Two things it learned: an `import()` in a WebKit user script
+hand), and their frame rates; given `macroMotion.js`, the Macro's (the set's knob turned by the Demo, a
+glow and ticks round the ring, a trail, values thrown, light along the lanes, the reach, the curves,
+wires, a flash at an end, chevrons, a knob turned by a real hand), and their frame rates. Two things it learned: an `import()` in a WebKit user script
 resolves against the user script, not the page, so the loader goes in through a `<script>` element;
 and a title is cut at about a thousand characters, so a report is read back with
 `evaluate_javascript`, not sent in the title. A third: restart the dev server after editing a

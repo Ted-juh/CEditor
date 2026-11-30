@@ -437,8 +437,13 @@
     return `left:${t.x}px; top:${t.y}px; width:${t.width}px; height:${t.height}px; background:radial-gradient(circle closest-side, rgba(${r},${g},${b},0) 62%, rgba(${r},${g},${b},0.5) 74%, rgba(${r},${g},${b},0.16) 88%, rgba(${r},${g},${b},0) 100%);`;
   });
   let macroKnobBase = $derived(macroKnobBaseRuntime(macroKnob));
+  // Where the Macro's Demo has its knob (MacroRenderer, utils/macroMotion.js), handed up so the set's
+  // knob turns with it: drawn only, never the Macro's value. It moves every frame, as a hand does, so
+  // the knob takes it as a hand's: with its transitions off, which a new value each frame would
+  // otherwise restart before they moved it.
+  let macroDemoValue = $state(null);
   let macroKnobState = $derived(macroKnob
-    ? macroKnobRuntime(macroKnobBase, Number.isFinite(drawnValue) ? drawnValue : (renderControl?._children?.Macro?.__value ?? macroValue(renderControl)), previewSession?.dragging === true)
+    ? macroKnobRuntime(macroKnobBase, Number.isFinite(drawnValue) ? drawnValue : Number.isFinite(macroDemoValue) ? macroDemoValue : (renderControl?._children?.Macro?.__value ?? macroValue(renderControl)), previewSession?.dragging === true || Number.isFinite(macroDemoValue))
     : null);
   let svgIdSeed = $derived.by(() => {
     const baseId = safeSvgId(core?.id);
@@ -3671,11 +3676,11 @@
     // A step sequencer redraws itself as it plays, a pitch or mod wheel (or a touch strip) as it
     // moves, drum pads as they are struck, a crossfader as its handle moves, a chord pad, an
     // arpeggiator and a note ribbon as they play, a transport as its clock runs, a matrix as its
-    // routes pulse, and a looper as its loop goes round, the same way. Their own drawing is no one shape (cells and names; a
+    // routes pulse, a looper as its loop goes round, and a macro as its knob turns, the same way. Their own drawing is no one shape (cells and names; a
     // wheel, and its rail, lamp and LEDs beside it; pads; a groove, a handle and its words), so only an
     // opaque background gives them a silhouette: the wheel panels drew 6 frames a second in WebKitGTK
     // with their sets' shadows filtered live, 52 without.
-    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper'].includes(ownRenderer) && !hasAnatomy && !hasIcon
+    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper', 'Macro'].includes(ownRenderer) && !hasAnatomy && !hasIcon
       ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
       : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
@@ -3849,7 +3854,7 @@
           renderIdNamespace={`${svgIdSeed}-knob`}
         />
       {/if}
-      <MacroRenderer control={renderControl} width={displayW} height={displayH} dragging={previewSession?.dragging === true} idPrefix={svgIdSeed} series={seriesPalette} tone={instrumentTone} ownKnob={!macroKnob} {drawnValue} />
+      <MacroRenderer control={renderControl} width={displayW} height={displayH} dragging={previewSession?.dragging === true} idPrefix={svgIdSeed} series={seriesPalette} tone={instrumentTone} ownKnob={!macroKnob} {drawnValue} live={previewSessionOverride != null} bind:demoValue={macroDemoValue} />
     {:else if ownRenderer === 'Orbit'}
       <OrbitRenderer control={renderControl} width={displayW} height={displayH} series={seriesPalette} />
     {:else if ownRenderer === 'Looper'}

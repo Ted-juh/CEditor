@@ -1129,6 +1129,25 @@ export const SECTION_DEFAULTS = {
     arcColour: 'FF5B9BD5',
     trackColour: 'FF0E0E12',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/macroMotion.js; the Components showcase's Macro). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Knob: a glow along the ring, ticks lit round it, a trail
+    // behind the pointer, the value thrown as a hand lets go.
+    ringGlow: false,
+    ringTicks: false,
+    turnTrail: false,
+    valueThrown: false,
+    // Lanes: light running along each as it moves, each following the one above, its reach, its curve.
+    laneFlow: false,
+    cascade: false,
+    reach: false,
+    curveDot: false,
+    // Links: a wire from the knob to each lane, a flash at an end, chevrons on a lane going back.
+    wires: false,
+    endFlash: false,
+    reverseMarks: false,
+    // The knob turned by itself in Preview: off | sweep | recall | wander. Drawn only, never sent, never
+    // in an exported plug-in; a hand takes it over.
+    demo: 'off',
   },
 
   /** Constellation — your preset library as a 2D map of stars; a probe recalls

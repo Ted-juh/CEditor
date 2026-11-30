@@ -28,6 +28,7 @@ import { TRANSPORT_PRESETS } from '../src/CE_Application/utils/transportPresets.
 import { MATRIX_PRESETS } from '../src/CE_Application/utils/matrixPresets.js';
 import { LOOPER_PRESETS } from '../src/CE_Application/utils/looperPresets.js';
 import { shapePoints } from '../src/CE_Application/utils/looperMotion.js';
+import { MACRO_PRESETS } from '../src/CE_Application/utils/macroPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2628,3 +2629,92 @@ after(1500, lookHere);
 ];
 
 export const LOOPER_PANELS = LOOPER_PANELS_LIST;
+
+// --- The Macro (docs/design/component-presets.md, The Macro) -------------------------------------------
+// Five panels, each a group of utils/macroPresets.js, a tile a macro wearing one preset, its four slots
+// bound to nothing, so nothing is sent. All but Attention's are turned by a Demo of their own in Preview
+// (drawn, never the Macro's value, never in a plug-in), which a hand on the knob takes over. Three to a
+// row, wider than the other showcases' tiles: a macro's lanes want the room.
+//
+// Sets reused, each once among these panels.
+const MACRO_LOOKS = {
+  attention: { set: 'atlas', bg: 'FF172D3B', ink: 'FFF7F4EC', how: 'FF76CCD0', what: 'FFC9D3DC' },
+  knob: { set: 'chronograph', bg: 'FF292D31', ink: 'FFF3F1EC', how: 'FFD4BA8E', what: 'FFC8CBCD' },
+  lanes: { set: 'diesel', bg: 'FF1C242A', ink: 'FFF0F4F4', how: 'FF9DCAC4', what: 'FFC3CBCE' },
+  links: { set: 'concave-studio', bg: 'FF363D40', ink: 'FFF4F6F5', how: 'FFA7C9C0', what: 'FFC4CCCA' },
+  demo: { set: 'gemstone', bg: 'FF1E272C', ink: 'FFF2F6F8', how: 'FFB5D9E1', what: 'FFC9D3D8' },
+};
+const MACRO_TILE_W = 350;
+const MACRO_SIZE = [320, 124];
+const macroEntries = (group) => MACRO_PRESETS.filter((entry) => entry.group === group);
+
+/**
+ * A panel of Macro tiles: a title, a note, and per tile a macro wearing one preset, set up by
+ * `tile(macro, entry, i)` before it is worn (its slots, a Demo), with its captions. Three to a row, two
+ * where there are four.
+ */
+function macroPanel(group, label, note, tile = () => {}, { script = null } = {}) {
+  const look = MACRO_LOOKS[group];
+  const entries = macroEntries(group);
+  const [w, h] = MACRO_SIZE;
+  const columns = entries.length === 4 ? 2 : Math.min(3, entries.length);
+  const tileH = h + 16 + 96;
+  const rows = Math.ceil(entries.length / columns);
+  const width = 3 * MACRO_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`macro-${group}`, `Macro ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Macro · ${label}`, 30, 22, 760, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  const offset = ((3 - columns) * MACRO_TILE_W) / 2;
+  entries.forEach((entry, i) => {
+    const x = 30 + offset + (i % columns) * MACRO_TILE_W;
+    // Room above each for a value thrown up out of its knob.
+    const y = TOP + Math.floor(i / columns) * tileH + 16;
+    const name = pascal(entry.slug);
+    const macro = f.add('Macro', name, x + (MACRO_TILE_W - w) / 2, y, w, h);
+    macro._children.Core.description = `${entry.name}: ${entry.what}.`;
+    tile(macro, entry, i);
+    wear(macro, entry, carried, look.set);
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 10, MACRO_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 32, MACRO_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 12, y + h + 50, MACRO_TILE_W - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** In Preview a macro's knob is turned by a Demo of its own (drawn, never its value, never in a plug-in). */
+const turns = (macro, demo, slots = null) => {
+  Object.assign(macro._children.Macro, { demo, ...(slots ? { slots: macro._children.Macro.slots.map((slot, i) => ({ ...slot, ...slots[i] })) } : {}) });
+};
+
+const MACRO_PANELS_LIST = [
+  ['macro-attention', () => macroPanel('attention', 'Attention', 'the whole macro. Look here plays from a script; Beat pulse waits for the transport: press Play.', () => {}, {
+    script: { name: 'Look here', source: `// Plays the Look here macro's own animation every four seconds, as a panel would to draw the eye
+// to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['macro-knob', () => macroPanel('knob', 'Knob', 'the turn, round the ring. Each is turned by itself in Preview; turn one to take over.', (macro, entry) => {
+    turns(macro, entry.slug === 'value-thrown' ? 'recall' : 'sweep');
+  })],
+  ['macro-lanes', () => macroPanel('lanes', 'Lanes', 'each slot as it follows the turn. Each is turned end to end by itself in Preview.', (macro, entry) => {
+    if (entry.slug === 'curve') turns(macro, 'sweep', [{ curve: 'linear' }, { curve: 'exp' }, { curve: 'log' }, { curve: 'scurve', depth: 1 }]);
+    else if (entry.slug === 'reach') turns(macro, 'sweep', [{ min: 0.2, max: 0.8 }, { depth: 0.6 }, { depth: -0.4, min: 0.3 }, { depth: 1, max: 0.5 }]);
+    else turns(macro, 'sweep');
+  })],
+  ['macro-links', () => macroPanel('links', 'Links', 'what joins the knob to its slots. Each is turned end to end by itself in Preview.', (macro, entry) => {
+    if (entry.slug === 'reverse-marks') turns(macro, 'sweep', [{}, { depth: -0.8 }, {}, { depth: -1 }]);
+    else turns(macro, 'sweep');
+  })],
+  ['macro-demo', () => macroPanel('demo', 'Demo', 'the knob turned by itself in Preview, drawn and never sent, never in a plug-in. Turn it to take over.')],
+];
+
+export const MACRO_PANELS = MACRO_PANELS_LIST;

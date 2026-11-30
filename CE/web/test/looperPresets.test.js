@@ -23,7 +23,7 @@ const looper = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 18 presets under Looper, each surviving its own file, last after the Matrix', () => {
+test('the catalogue: five groups in order, 18 presets under Looper, each surviving its own file, after the Matrix', () => {
   assert.deepEqual(LOOPER_PRESET_GROUPS.map((g) => g.id), ['attention', 'loop', 'curve', 'record', 'demo']);
   assert.equal(LOOPER_PRESETS.length, 18);
   for (const entry of LOOPER_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: five groups in order, 18 presets under Looper, each survivi
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Looper');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Matrix', 'after the Matrix');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Looper');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Matrix', 'after the Matrix');
 });
 
 test('all but Attention are one setting of the Looper section, none of it a take or the loop', () => {

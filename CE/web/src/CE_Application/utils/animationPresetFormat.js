@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Macro's knob, lanes, links and demo (utils/macroMotion.js).
+const MACRO_FIELD_WORDS = Object.freeze({
+  'Macro.demo': ['off', 'sweep', 'recall', 'wander'],
+});
+const MACRO_FIELD_SWITCHES = Object.freeze([
+  'Macro.ringGlow', 'Macro.ringTicks', 'Macro.turnTrail', 'Macro.valueThrown', 'Macro.laneFlow', 'Macro.cascade', 'Macro.reach',
+  'Macro.curveDot', 'Macro.wires', 'Macro.endFlash', 'Macro.reverseMarks',
+]);
 // The Looper's loop, curve, record and demo (utils/looperMotion.js).
 const LOOPER_FIELD_WORDS = Object.freeze({
   'Looper.demo': ['off', 'draw', 'shapes'],
@@ -333,6 +341,9 @@ export function cleanPreset(raw) {
     // A Looper's loop, curve, record and demo.
     else if (LOOPER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (LOOPER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Macro's knob, lanes, links and demo.
+    else if (MACRO_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (MACRO_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

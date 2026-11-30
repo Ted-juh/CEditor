@@ -278,6 +278,19 @@ const EXEMPT = {
   'looper.penTrail': 'ditto',
   'looper.takeSwap': 'ditto',
   'looper.demo': 'takes drawn in Preview only, never stored or sent; a script records real ones with ce.components.looper',
+  // The Macro's motion (utils/macroMotion.js): how the knob and its lanes are drawn, never the value.
+  'macro.ringGlow': 'how the turn is drawn, set with its look',
+  'macro.ringTicks': 'ditto',
+  'macro.turnTrail': 'ditto',
+  'macro.valueThrown': 'ditto',
+  'macro.laneFlow': 'how the lanes are drawn, set with their look',
+  'macro.cascade': 'ditto',
+  'macro.reach': 'ditto',
+  'macro.curveDot': 'ditto',
+  'macro.wires': 'ditto',
+  'macro.endFlash': 'ditto',
+  'macro.reverseMarks': 'ditto',
+  'macro.demo': 'a turn drawn in Preview only, never sent; a script turns the real knob with ce.components.macro',
 };
 
 /** Every field of a family's section that no verb writes. */

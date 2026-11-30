@@ -174,6 +174,7 @@
   import { ribbonMotionOf, ribbonMoves } from '../utils/noteRibbonMotion.js';
   import { transportMotionOf, transportMoves } from '../utils/transportMotion.js';
   import { looperMotionOf, looperMoves } from '../utils/looperMotion.js';
+  import { macroMotionOf, macroMoves } from '../utils/macroMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -2745,11 +2746,18 @@
   function applyMacroValueSource(control, resolved) {
     if (!isMacroControl(control)) return resolved;
     const sess = sessionFor(control)?.macroValue;
-    if (typeof sess !== 'number') return resolved;
     const base = resolved?.control ?? control;
     const m = base?._children?.Macro;
     if (!m) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Macro: { ...m, __value: sess } } } };
+    // A macro with motion (utils/macroMotion.js; the Components showcase's Macro) is told whether its
+    // Demo may turn it here (`testSignals`: never in an exported plug-in). Drawn only: what its slots
+    // send is the real position.
+    const moves = macroMoves(macroMotionOf(m));
+    if (typeof sess !== 'number' && !moves) return resolved;
+    const next = { ...m };
+    if (typeof sess === 'number') next.__value = sess;
+    if (moves) next.__testSignals = testSignals;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Macro: next } } };
   }
   // Pointer-down on the knob starts a vertical drag (up = more).
   function handleMacroPointerDown(control, localPoint) {

@@ -10,6 +10,9 @@
   import SlidersHorizontal from 'lucide-svelte/icons/sliders-horizontal';
   import ListTree from 'lucide-svelte/icons/list-tree';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { MACRO_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
   import SwatchCluster from '../properties/SwatchCluster.svelte';
   let { control = null } = $props();
 
@@ -63,6 +66,11 @@
         <NumberCell label="Minor" value={m.minorTickCount ?? 0} min={0} max={8} step={1} defaultValue={0} onchange={(v) => set('minorTickCount', Math.max(0, Math.min(8, Math.round(num(v, 0)))))} />
       </PropertyCell>
     {/if}
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a value sent (utils/macroMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={MACRO_MOTION_FIELDS} values={m} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

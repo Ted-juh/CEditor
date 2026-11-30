@@ -228,6 +228,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Transport.')) sections.add('Transport');
     if (path.startsWith('Matrix.')) sections.add('Matrix');
     if (path.startsWith('Looper.')) sections.add('Looper');
+    if (path.startsWith('Macro.')) sections.add('Macro');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -659,6 +660,27 @@ export function matrixRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Macro preset would play on nothing on this macro as it is set up, or '' (the Components
+ * showcase's Macro: utils/macroMotion.js). What plays as a hand lets go wants a hand that may turn it;
+ * what plays on the lanes wants them shown; the chevrons want a lane that goes the other way. What the
+ * knob shows as it turns plays on whatever turns it: a hand, a script, the Demo.
+ */
+export function macroRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Macro') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Macro ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Macro.')) cfg[path.slice('Macro.'.length)] = value;
+  const sets = (key) => fields[`Macro.${key}`] === true;
+  if (sets('valueThrown') && cfg.editable === false) return 'It plays as a hand lets go, and no hand can turn this macro: make it Editable.';
+  const slots = Array.isArray(cfg.slots) ? cfg.slots : [];
+  if (['laneFlow', 'cascade', 'reach', 'curveDot', 'wires', 'endFlash', 'reverseMarks'].some(sets) && (cfg.showLanes === false || !slots.length)) {
+    return 'It plays on the lanes, and this macro shows none: show the Lanes.';
+  }
+  if (sets('reverseMarks') && !slots.some((slot) => Number(slot?.depth) < 0)) return 'It marks a lane that goes the other way, and every lane here goes with the knob.';
+  return '';
+}
+
+/**
  * Why a Looper preset would play on nothing on this looper as it is set up, or '' (the Components
  * showcase's Looper: utils/looperMotion.js). What plays as the loop goes round wants a loop that runs; the
  * trail wants the playhead it follows; what plays under the hand wants a hand that may record. What a take
@@ -738,7 +760,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};
