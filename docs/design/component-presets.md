@@ -2158,3 +2158,58 @@ two bars, the count-in counts one), Tempo (Valve; the second swings), Demo (Aero
   through the Demos, then Play and Stop by a real pointer; and `webkitgtk/transportMotion.js` in
   WebKitGTK (8 checks and the frame rates, Play pressed by xdotool, run by hand through
   `meterButtonParts.py`).
+
+## The Matrix (2026-11-30)
+
+The eighteenth component, the owner's choice after the Transport, from the Matrix, the Looper, the
+Macro and the Recorder, with the catalogue below as I proposed it and the rules carried over.
+
+### What it is
+
+- **What it draws** (`editor/MatrixRenderer.svelte`, `utils/matrixLayout.js`). A grid of sources (rows)
+  by destinations (columns), each cell an amount shown as a bar from the middle, a fill or a dot, the
+  names along the top and the left. All of it divs, never SVG: the behaviour checks count its cells,
+  bars, fills, dots, zero lines and values, and expect no `svg`.
+- **What moves already.** A cell under a hand, dragged up and down; the amounts a script or the synth
+  sets (`ce.components.matrix.cell`). Beat pulse, an Attention preset every component has, plays on the
+  transport's beat.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole matrix |
+| Routes | 2 | Route pulse (a light along each route, faster the deeper), Cell glow, Source pulse (a lamp beside each source), Destination sum |
+| Hand | 2 | Value thrown (as a hand lets go), Active halo (the cell held, its row and its column), Change flash (a cell set from outside) |
+| Demo | 2 | Sweep (each route breathing), Patch (routes patched in one at a time) |
+
+**Panels**, four: Attention (Broadcast), Routes (Iris; each sweeps its routes but Source pulse, which
+moves by itself), Hand (Diesel; the Patch demo's hand plays the first two, the panel's script sets the
+third, as a synth would), Demo (Satellite).
+
+### As built (2026-11-30)
+
+- **The Demo moves the amounts drawn, never the ones sent.** The renderer works them out from the time
+  since it began: the Sweep breathes each route already patched between a quarter and all of its depth,
+  never across zero; the Patch walks the grid's diagonals, one route at a time at ±0.75 by turns. It runs
+  only while no hand holds a cell and for two seconds after one lets go. `matrixShowcase.mjs` holds that
+  nothing is sent while it does.
+- **The Patch demo's hand is drawn as a hand.** It drags each route in (380 ms), lets go, the route holds
+  (1.1 s) and is pulled out, so the halo lights the cell it holds and the value it lets go of is thrown,
+  as a person's would: the Hand presets show without a person. Change flash is the one a hand must not
+  set off, a flash being for a cell set from outside, so it flashes only on jumps the real amounts make
+  (more than 0.15 in a step) while no hand holds a cell and no Demo plays; its tile is set by a script.
+- **A pulse carries on as its speed changes.** Its place along the route is advanced frame to frame by
+  the time over the route's period (0.9 s at full depth, nearly 3 at none), not worked out from the
+  clock, which under a Sweep made every pulse jump each frame; the showcase check counts the leaps, one a
+  lap at most.
+- **The motion** (`utils/matrixMotion.js`, pure): the two Demos and the Patch hand, the pulse's period
+  and its path (along the row, then up the column), the glow by depth, each source's lamp at a rate of
+  its own, the sums within ±1, a jump, a flash and a value thrown by time.
+- **Refused, with the reason:** Value thrown and Active halo on a matrix no hand may change (not
+  Editable); Destination sum and Source pulse on one that hides its labels, which they sit beside.
+- **Its shadows are cast, not filtered.** In WebKitGTK every panel draws 62 to 63 frames a second.
+- **Checked by** `test/matrixMotion.test.js` and `test/matrixPresets.test.js`;
+  `browser-checks/matrixShowcase.mjs` in Chromium (in runAll), nothing sent through the Demos, a cell
+  taken and let go by a real pointer; and `webkitgtk/matrixMotion.js` in WebKitGTK (11 checks and the
+  frame rates, a cell dragged by xdotool, run by hand through `meterButtonParts.py`).

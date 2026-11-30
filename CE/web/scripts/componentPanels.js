@@ -25,6 +25,7 @@ import { CROSSFADER_PRESETS } from '../src/CE_Application/utils/crossfaderPreset
 import { CHORD_ARP_PRESETS } from '../src/CE_Application/utils/chordArpPresets.js';
 import { NOTE_RIBBON_PRESETS } from '../src/CE_Application/utils/noteRibbonPresets.js';
 import { TRANSPORT_PRESETS } from '../src/CE_Application/utils/transportPresets.js';
+import { MATRIX_PRESETS } from '../src/CE_Application/utils/matrixPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2431,3 +2432,104 @@ after(1500, lookHere);
 ];
 
 export const TRANSPORT_PANELS = TRANSPORT_PANELS_LIST;
+
+// --- The Matrix (docs/design/component-presets.md, The Matrix) -----------------------------------------
+// Four panels, each a group of utils/matrixPresets.js, a tile a matrix wearing one preset, routed to show
+// it. Most move their amounts by a Demo of their own (drawn, never sent, never in a plug-in), which a
+// hand on a cell takes over; Change flash is set from outside, by the panel's script, as a synth would.
+//
+// Sets reused, each once among these panels.
+const MATRIX_LOOKS = {
+  attention: { set: 'broadcast', bg: 'FF1B1D20', ink: 'FFEDEFF2', how: 'FF7FD1C7', what: 'FFA0A8B0' },
+  routes: { set: 'iris', bg: 'FF171C26', ink: 'FFF4F6FA', how: 'FF8FD3FF', what: 'FFAEB6C4' },
+  hand: { set: 'diesel', bg: 'FF1C242A', ink: 'FFF0F4F4', how: 'FF9DCAC4', what: 'FFC3CBCE' },
+  demo: { set: 'satellite', bg: 'FF162B35', ink: 'FFF7F4EC', how: 'FF70CFC0', what: 'FFB9C6CC' },
+};
+const MATRIX_TILE_W = 262;
+const MATRIX_SIZE = [236, 150];
+const matrixEntries = (group) => MATRIX_PRESETS.filter((entry) => entry.group === group);
+
+/**
+ * A panel of Matrix tiles: a title, a note, and per tile a matrix wearing one preset, set up by
+ * `tile(matrix, entry, i)` before it is worn (its routes, a Demo), with its captions.
+ */
+function matrixPanel(group, label, note, tile = () => {}, { script = null } = {}) {
+  const look = MATRIX_LOOKS[group];
+  const entries = matrixEntries(group);
+  const [w, h] = MATRIX_SIZE;
+  const columns = Math.min(4, entries.length);
+  const tileH = h + 16 + 104;
+  const rows = Math.ceil(entries.length / columns);
+  const width = 4 * MATRIX_TILE_W + 60;
+  const height = TOP + rows * tileH + 10;
+  const f = panelMaker(`matrix-${group}`, `Matrix ${label}`, { set: look.set, bg: look.bg, kind: COMPONENT_KIND, width, height, fields: { gridEnabled: false } });
+  f.label('Title', `Matrix · ${label}`, 30, 22, 760, 34, { size: 24, colour: look.ink, align: 'left' });
+  f.label('Note', note, 30, 58, width - 60, 22, { size: 13, colour: look.what, weight: 400, align: 'left' });
+  const carried = new Map();
+  const offset = ((4 - columns) * MATRIX_TILE_W) / 2;
+  entries.forEach((entry, i) => {
+    const x = 30 + offset + (i % columns) * MATRIX_TILE_W;
+    const y = TOP + Math.floor(i / columns) * tileH + 16;
+    const name = pascal(entry.slug);
+    const matrix = f.add('Matrix', name, x + (MATRIX_TILE_W - w) / 2, y, w, h);
+    matrix._children.Core.description = `${entry.name}: ${entry.what}.`;
+    tile(matrix, entry, i);
+    wear(matrix, entry, carried, look.set);
+    f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, MATRIX_TILE_W - 20, 22, { size: 16, colour: look.ink });
+    f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, MATRIX_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
+    f.label(`${name}What`, entry.what, x + 12, y + h + 52, MATRIX_TILE_W - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
+  });
+  if (script) f.script(script.name, script.source);
+  const panel = f.scenes([]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
+/** Routes a matrix (row-major, four sources by four destinations) and, in Preview, a Demo of its own. */
+const routes = (matrix, amounts, demo = 'off') => Object.assign(matrix._children.Matrix, { amounts, demo });
+// A few routes each, some summing into one destination, some upside down.
+const ROUTINGS = [
+  [0.9, 0, 0, 0, 0, -0.5, 0, 0.3, 0, 0, 0.7, 0, 0.25, 0, 0, 0],
+  [0.6, 0, 0.2, 0, 0, -0.9, 0, 0, 0.4, 0, 1, 0, 0, 0.3, 0, -0.6],
+  [0.6, 0, 0, 0, 0, -0.45, 0, 0, 0, 0, 0.8, 0, 0, 0, 0, 0.3],
+  [0.5, 0, 0, 0, 0.3, -0.4, 0, 0, 0, -0.3, 0.6, 0, 0, 0, 0.3, 0.8],
+];
+
+const MATRIX_PANELS_LIST = [
+  ['matrix-attention', () => matrixPanel('attention', 'Attention', 'the whole matrix. Look here plays from a script; Beat pulse waits for the transport: press Play.', (matrix, entry, i) => {
+    routes(matrix, ROUTINGS[i % ROUTINGS.length]);
+  }, {
+    script: { name: 'Look here', source: `// Plays the Look here matrix's own animation every four seconds, as a panel would to draw the eye
+// to it: ce.anim.play(control, animation).
+function lookHere() {
+  ce.anim.play('LookHere', 'lookHere');
+  after(4000, lookHere);
+}
+after(1500, lookHere);
+` },
+  })],
+  ['matrix-routes', () => matrixPanel('routes', 'Routes', 'what goes where, and how much. Each sweeps its routes by itself in Preview; drag a cell to take over.', (matrix, entry, i) => {
+    routes(matrix, ROUTINGS[i], entry.slug === 'source-pulse' ? 'off' : 'sweep');
+  })],
+  ['matrix-hand', () => matrixPanel('hand', 'Hand', 'a cell as it changes. A hand drawn by itself in Preview patches the first two; the panel\'s script sets the third.', (matrix, entry) => {
+    routes(matrix, entry.slug === 'change-flash' ? new Array(16).fill(0) : ROUTINGS[2], entry.slug === 'change-flash' ? 'off' : 'patch');
+  }, {
+    script: { name: 'Set from outside', source: `// Sets one route of the Change flash matrix every second, as a script or the synth would: each change
+// is a jump the matrix flashes. ce.components.matrix.cell(control, source, destination, amount).
+const moves = [[1, 1, 0.8], [2, 3, -0.6], [3, 2, 0.5], [1, 1, 0], [4, 4, -0.9], [2, 3, 0], [3, 2, 0], [4, 4, 0]];
+let k = 0;
+function patch() {
+  const [source, destination, amount] = moves[k % moves.length];
+  ce.components.matrix.cell('ChangeFlash', source, destination, amount);
+  k += 1;
+  after(1000, patch);
+}
+after(1000, patch);
+` },
+  })],
+  ['matrix-demo', () => matrixPanel('demo', 'Demo', 'the amounts moving by themselves in Preview, drawn and never sent, never in a plug-in. Drag a cell to take over.', (matrix, entry) => {
+    routes(matrix, ROUTINGS[entry.slug === 'sweep' ? 1 : 2]);
+  })],
+];
+
+export const MATRIX_PANELS = MATRIX_PANELS_LIST;

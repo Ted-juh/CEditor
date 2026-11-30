@@ -173,6 +173,7 @@
   import { chordMotionOf, chordMoves, arpMotionOf, arpMoves } from '../utils/chordArpMotion.js';
   import { ribbonMotionOf, ribbonMoves } from '../utils/noteRibbonMotion.js';
   import { transportMotionOf, transportMoves } from '../utils/transportMotion.js';
+  import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
   import {
@@ -2362,11 +2363,18 @@
   function applyMatrixValueSource(control, resolved) {
     if (!isMatrixControl(control)) return resolved;
     const sess = sessionFor(control)?.matrixAmounts;
-    if (!Array.isArray(sess)) return resolved;
     const base = resolved?.control ?? control;
     const m = base?._children?.Matrix;
     if (!m) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Matrix: { ...m, __amounts: sess } } } };
+    // A matrix with motion (utils/matrixMotion.js; the Components showcase's Matrix) is told whether its
+    // Demo may move the amounts drawn here (`testSignals`: never in an exported plug-in). Drawn only: the
+    // amounts its ports send are the real ones.
+    const moves = matrixMoves(matrixMotionOf(m));
+    if (!Array.isArray(sess) && !moves) return resolved;
+    const next = { ...m };
+    if (Array.isArray(sess)) next.__amounts = sess;
+    if (moves) next.__testSignals = testSignals;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Matrix: next } } };
   }
   // Pointer-down on a matrix: grab the cell under the cursor for a knob drag.
   function handleMatrixPointerDown(control, localPoint) {

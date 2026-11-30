@@ -256,6 +256,15 @@ const EXEMPT = {
   'transport.tempoPulse': 'how the tempo is drawn, set with its look',
   'transport.swingLean': 'ditto',
   'transport.demo': 'a clock drawn in Preview only, never the real one; a script runs the real clock with ce.transport',
+  // The Matrix's motion (utils/matrixMotion.js): how the routes are drawn, never an amount.
+  'matrix.routePulse': 'how the routes are drawn, set with its look',
+  'matrix.cellGlow': 'ditto',
+  'matrix.sourcePulse': 'ditto',
+  'matrix.destinationSum': 'ditto',
+  'matrix.valueThrown': 'how a cell under the hand is drawn, set with its look',
+  'matrix.activeHalo': 'ditto',
+  'matrix.changeFlash': 'ditto',
+  'matrix.demo': 'amounts drawn in Preview only, never sent; a script sets the real ones with ce.components.matrix',
 };
 
 /** Every field of a family's section that no verb writes. */

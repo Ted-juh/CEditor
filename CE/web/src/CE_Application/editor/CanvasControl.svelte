@@ -3670,11 +3670,12 @@
     ? shadowCastShape({ background, own: joystickSilhouette(renderControl, displayW, displayH), width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
     // A step sequencer redraws itself as it plays, a pitch or mod wheel (or a touch strip) as it
     // moves, drum pads as they are struck, a crossfader as its handle moves, a chord pad, an
-    // arpeggiator and a note ribbon as they play, and a transport as its clock runs, the same way. Their own drawing is no one shape (cells and names; a
+    // arpeggiator and a note ribbon as they play, a transport as its clock runs, and a matrix as its
+    // routes pulse, the same way. Their own drawing is no one shape (cells and names; a
     // wheel, and its rail, lamp and LEDs beside it; pads; a groove, a handle and its words), so only an
     // opaque background gives them a silhouette: the wheel panels drew 6 frames a second in WebKitGTK
     // with their sets' shadows filtered live, 52 without.
-    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport'].includes(ownRenderer) && !hasAnatomy && !hasIcon
+    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix'].includes(ownRenderer) && !hasAnatomy && !hasIcon
       ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
       : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
@@ -3822,7 +3823,7 @@
     {:else if ownRenderer === 'Envelope'}
       <EnvelopeRenderer control={renderControl} width={displayW} height={displayH} activeIndex={previewSession?.envActiveIndex ?? -1} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Matrix'}
-      <MatrixRenderer control={renderControl} width={displayW} height={displayH} activeCell={previewSession?.matrixActiveCell ?? null} />
+      <MatrixRenderer control={renderControl} width={displayW} height={displayH} activeCell={previewSession?.matrixActiveCell ?? null} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'VectorJoystick'}
       <JoystickRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Numpad'}

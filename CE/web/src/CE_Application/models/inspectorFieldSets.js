@@ -15,6 +15,23 @@ import { XFADE_DEMOS, XFADE_DEMO_LABELS, XFADE_READOUTS, XFADE_READOUT_LABELS } 
 import { CHORD_DEMOS, CHORD_DEMO_LABELS, ARP_DEMOS, ARP_DEMO_LABELS } from '../utils/chordArpMotion.js';
 import { RIBBON_DEMOS, RIBBON_DEMO_LABELS } from '../utils/noteRibbonMotion.js';
 import { TRANSPORT_DEMOS, TRANSPORT_DEMO_LABELS } from '../utils/transportMotion.js';
+import { MATRIX_DEMOS, MATRIX_DEMO_LABELS } from '../utils/matrixMotion.js';
+
+// The Matrix's motion (utils/matrixMotion.js), drawn in Preview and the player, never sent.
+export const MATRIX_MOTION_FIELDS = [
+  { key: 'routePulse', kind: 'toggle', label: 'Route pulse', span: 1, defaultOn: false, hint: 'A pulse along each route, from its source across to the cell and up to its destination, faster the deeper.' },
+  { key: 'cellGlow', kind: 'toggle', label: 'Cell glow', span: 1, defaultOn: false, hint: 'Each cell glows as deep as its route.' },
+  { key: 'sourcePulse', kind: 'toggle', label: 'Source pulse', span: 1, defaultOn: false, hint: 'A light beside each source\'s name, pulsing at a rate of its own.' },
+  { key: 'destinationSum', kind: 'toggle', label: 'Sums', span: 1, defaultOn: false, hint: 'Under each destination\'s name, how much reaches it from every source.' },
+  { key: 'valueThrown', kind: 'toggle', label: 'Value thrown', span: 1, defaultOn: false, hint: 'The amount thrown up as a hand lets go of a cell.' },
+  { key: 'activeHalo', kind: 'toggle', label: 'Halo', span: 1, defaultOn: false, hint: 'The cell held lit, with its row and its column.' },
+  { key: 'changeFlash', kind: 'toggle', label: 'Change flash', span: 1, defaultOn: false, hint: 'A cell set from outside (a script, the synth) flashes as it changes.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: MATRIX_DEMOS,
+    hint: 'In Preview only: the amounts drawn moving by themselves, never sent, until a hand takes a cell; back a while after. Never in an exported plug-in.',
+    options: MATRIX_DEMOS.map((demo) => [demo, MATRIX_DEMO_LABELS[demo]]),
+  },
+];
 
 // The Transport's motion (utils/transportMotion.js), drawn in Preview and the player, never the clock.
 export const TRANSPORT_MOTION_FIELDS = [
@@ -471,7 +488,7 @@ export const FIELD_SETS = {
   ChordPad: [...CHORDPAD_FIELDS, ...CHORDPAD_PERFORMANCE_FIELDS, ...CHORDPAD_MOTION_FIELDS],
   Arp: ARP_MOTION_FIELDS,
   Transport: TRANSPORT_MOTION_FIELDS,
-  Matrix: MATRIX_FIELDS,
+  Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };
 

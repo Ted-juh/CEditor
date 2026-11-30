@@ -226,6 +226,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Arp.')) sections.add('Arp');
     if (path.startsWith('NoteRibbon.')) sections.add('NoteRibbon');
     if (path.startsWith('Transport.')) sections.add('Transport');
+    if (path.startsWith('Matrix.')) sections.add('Matrix');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -640,6 +641,23 @@ export function transportRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Matrix preset would play on nothing on this matrix as it is set up, or '' (the Components
+ * showcase's Matrix: utils/matrixMotion.js). What plays under the hand wants a hand that may drag a cell;
+ * the sums and the sources' pulses want the labels they sit beside. The routes, the glow and the flash
+ * show whatever moves the amounts: a hand, a script, the synth, the Demo.
+ */
+export function matrixRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Matrix') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.Matrix ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('Matrix.')) cfg[path.slice('Matrix.'.length)] = value;
+  const sets = (key) => fields[`Matrix.${key}`] === true;
+  if (['valueThrown', 'activeHalo'].some(sets) && cfg.editable === false) return 'It plays under the hand, and no hand can change this matrix: make it Editable.';
+  if (['destinationSum', 'sourcePulse'].some(sets) && cfg.showLabels === false) return 'It sits beside the labels, and this matrix hides them: show the Labels.';
+  return '';
+}
+
+/**
  * Why a text effect in the preset would play on words this knob does not show (its scale's numbers
  * turned off, say), or ''. Judged as the knob will be once the preset's own fields are set, so a
  * preset that turns the readout on is not refused for its being off.
@@ -701,7 +719,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

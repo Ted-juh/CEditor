@@ -205,6 +205,14 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Matrix's routes, hand and demo (utils/matrixMotion.js).
+const MATRIX_FIELD_WORDS = Object.freeze({
+  'Matrix.demo': ['off', 'sweep', 'patch'],
+});
+const MATRIX_FIELD_SWITCHES = Object.freeze([
+  'Matrix.routePulse', 'Matrix.cellGlow', 'Matrix.sourcePulse', 'Matrix.destinationSum', 'Matrix.valueThrown',
+  'Matrix.activeHalo', 'Matrix.changeFlash',
+]);
 const JOYSTICK_FIELD_SWITCHES = Object.freeze([
   'Joystick.showTrail', 'Joystick.growHand', 'Joystick.touchRipple', 'Joystick.heldGlow', 'Joystick.stretch',
   'Joystick.settle', 'Joystick.litGrid', 'Joystick.gridRipple', 'Joystick.quadrantTint', 'Joystick.drawOn',
@@ -311,6 +319,9 @@ export function cleanPreset(raw) {
     // A Transport's beat, position, tempo and demo.
     else if (TRANSPORT_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (TRANSPORT_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Matrix's routes, hand and demo.
+    else if (MATRIX_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (MATRIX_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

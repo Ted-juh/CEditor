@@ -926,6 +926,22 @@ again. All of it plays in Preview and the exported plug-in, never on the canvas 
 Demo never in a plug-in; under reduced motion nothing moves, and the lamps, the line and the loop still
 say where it is.
 
+### Matrix motion
+
+Under **Motion** a **Matrix** can show what goes where without your reading the numbers: a light
+travelling each route, along its source's row to the cell and up to its destination, faster the deeper
+the route (**Route pulse**); each cell glowing as deep as its route (**Cell glow**); a lamp beside each
+source's name, pulsing at a rate of its own (**Source pulse**); and under each destination's name a line
+as long as all that reaches it (**Sums**). Under your hand, the amount can be thrown up as you let go of a
+cell (**Value thrown**), the cell you hold lit with its row and its column (**Halo**), and a cell set from
+outside, by a script or the synth, flash as it changes (**Change flash**). **Demo** moves the amounts by
+themselves in Preview: each route breathing (**Sweep**), or routes patched in one at a time by a hand
+drawn as one, which lights its halo and throws its value as yours would (**Patch**). The Demo is drawn
+only and sends nothing; take a cell and it waits for you, two seconds after you let go it moves them
+again. All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the
+Demo never in a plug-in; under reduced motion nothing moves, and the glow and the sums still show how
+much goes where.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -1659,6 +1675,10 @@ pulse, Swing lean) and **Demo** (Run, Count-in and run), all settings. Loop swee
 transport with no loop of its own (or one following another clock), Count-in thrown on one that counts
 none in (unless its Demo does), Swing lean on one that plays straight, and Bar odometer where the
 readout is hidden.
+**Matrix** has **Attention**, the whole matrix; **Routes** (Route pulse, Cell glow, Source pulse,
+Destination sum), **Hand** (Value thrown, Active halo, Change flash) and **Demo** (Sweep, Patch), all
+settings. Value thrown and Active halo are refused on a matrix no hand may change, and Destination sum and
+Source pulse on one that hides its labels.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -1887,7 +1907,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   Attention**, **Handle**, **Blend**, **Words** and **Demo**. **Chord Pad and Arp** is the fifteenth:
   **Chord Pad and Arp Attention**, **Chord**, **Walk**, **Words** and **Demo**. **Note Ribbon** is the
   sixteenth: **Note Ribbon Attention**, **Touch**, **Notes**, **Glide** and **Demo**. **Transport** is the
-  seventeenth: **Transport Attention**, **Beat**, **Position**, **Tempo** and **Demo**.
+  seventeenth: **Transport Attention**, **Beat**, **Position**, **Tempo** and **Demo**. **Matrix** is the
+  eighteenth: **Matrix Attention**, **Routes**, **Hand** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -1935,7 +1956,10 @@ Most of them play by themselves. A few wait for you:
   Preview and send nothing; put your finger on one and it waits for you (your notes do play), and **Note
   Ribbon Attention**'s Look here runs a small script. The **Transport** panels run a clock drawn by
   itself in Preview, never the panel's real one; press **Play** on any of them to run the real clock,
-  which they all show, and **Transport Attention**'s Look here runs a small script.
+  which they all show, and **Transport Attention**'s Look here runs a small script. The **Matrix**
+  panels move their amounts by themselves in Preview and send nothing; take a cell and it waits for you.
+  **Matrix Hand**'s Change flash is set by a small script, as a synth would set it, and **Matrix
+  Attention**'s Look here runs one.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

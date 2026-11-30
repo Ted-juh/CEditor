@@ -23,7 +23,7 @@ const transport = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 17 presets under Transport, each surviving its own file, last after the Note Ribbon', () => {
+test('the catalogue: five groups in order, 17 presets under Transport, each surviving its own file, after the Note Ribbon', () => {
   assert.deepEqual(TRANSPORT_PRESET_GROUPS.map((g) => g.id), ['attention', 'beat', 'position', 'tempo', 'demo']);
   assert.equal(TRANSPORT_PRESETS.length, 17);
   for (const entry of TRANSPORT_PRESETS) {
@@ -33,8 +33,8 @@ test('the catalogue: five groups in order, 17 presets under Transport, each surv
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Transport');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Note Ribbon', 'after the Note Ribbon');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Transport');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Note Ribbon', 'after the Note Ribbon');
 });
 
 test('all but Attention are one setting of the Transport section, none of it the clock', () => {

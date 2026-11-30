@@ -2165,6 +2165,21 @@ export const SECTION_DEFAULTS = {
     negColour: 'FFEB5757',      // negative amount
     labelColour: 'FFB9B9B9',
     activeColour: 'FFFFFFFF',
+    // MOTION (utils/matrixMotion.js; the Components showcase's Matrix). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Routes: a pulse along each, each cell glowing by its
+    // depth, each source's name pulsing, under each destination how much reaches it.
+    routePulse: false,
+    cellGlow: false,
+    sourcePulse: false,
+    destinationSum: false,
+    // Under the hand: the amount thrown up as it lets go of a cell; the cell, its row and its column lit
+    // while held; a cell set from outside flashing.
+    valueThrown: false,
+    activeHalo: false,
+    changeFlash: false,
+    // The amounts moved by themselves in Preview: off | sweep | patch. Drawn only, never sent, never in
+    // an exported plug-in; a hand takes it over.
+    demo: 'off',
   },
 
   /** Envelope — a draggable breakpoint / curve editor (ADSR, MSEG, …). */
