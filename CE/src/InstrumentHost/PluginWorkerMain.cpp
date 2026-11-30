@@ -1555,6 +1555,8 @@ int main (int argc, char* argv[])
 
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
    #if JUCE_MAC
+    // Workers may activate vendor menus and editors but are not separate Dock apps.
+    [[NSApplication sharedApplication] setActivationPolicy:NSApplicationActivationPolicyAccessory];
     // Audio and remote editor work continue while the worker has no visible
     // windows. App Nap must not throttle its message/audio threads.
     juce::ScopedLowPowerModeDisabler preventAppNap;

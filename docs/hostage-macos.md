@@ -303,6 +303,19 @@ bar fully right: its whole native editor slid left over the workspace while both
 bars stayed visible. Surge's native menu still opened at the correct coordinates.
 The installed bundle passed deep/strict ad-hoc signature verification.
 
+## Hidden worker Dock entries (2026-11-30)
+
+The Mac worker explicitly creates NSApplication and selects the Accessory
+activation policy before loading vendor code. The main app stays Regular.
+This keeps workers out of the Dock while allowing editor focus and native menus.
+Using NSApp before its first creation would silently skip the policy change.
+
+Built and installed `mac-dock-2`. With Dexed, Surge and Nova loaded and their
+sidebar editors open, NSWorkspace reported one Regular HoSTage and three
+Accessory workers. The Dock showed only the main app entry. Surge's native menu
+opened after scrolling/panning, and all three workers remained Accessory after
+interaction. The package passed deep/strict ad-hoc signature verification.
+
 ## Reference points
 
 - [Apple: universal macOS binaries](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary)
