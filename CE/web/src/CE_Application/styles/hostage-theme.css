@@ -114,6 +114,14 @@
 }
 
 /* Semantic button states are shared vocabulary, not panel-specific decoration. */
+/* Match the standard control selector's specificity: otherwise its neutral
+   border overrides selected states, leaving only :hover visibly outlined. */
+.host-workspace.host-workspace button:not(.ctl):not(.step):not(.piano-key).on,
+.host-workspace.host-workspace button:not(.ctl):not(.step):not(.piano-key)[aria-pressed='true'],
+.host-workspace.host-workspace button:not(.ctl):not(.step):not(.piano-key)[aria-selected='true'] {
+  border-color: var(--host-accent);
+}
+
 .host-workspace.host-workspace button.toggle {
   color: var(--host-text-dim);
 }

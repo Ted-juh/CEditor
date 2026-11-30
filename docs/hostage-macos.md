@@ -368,6 +368,29 @@ Built and installed `mac-thumbnails-1`. Dexed, Surge XT and TDR Nova produced
 and plug-in browser tiles and their persistence across an app restart. Five
 native tests passed, including the new snapshot-message round-trip assertion.
 
+## Surge library presets and selected outlines (2026-11-30)
+
+Surge XT FXP patches are identified by their cjs3 envelope and validated sub3
+payload before the raw component state is passed through the existing VST3
+preset loader. Discovery includes the Mac system/user Application Support
+folders and the Documents user-patch folder. Length validation accepts factory
+trailing padding but refuses truncated chunks and invalid XML extents. The
+format follows Surge XT 1.3.4's own
+[patch reader](https://github.com/surge-synthesizer/surge/blob/release_xt_1.3.4/src/common/SurgeSynthesizerIO.cpp)
+and [chunk layout](https://github.com/surge-synthesizer/surge/blob/release_xt_1.3.4/src/common/SurgePatch.cpp).
+
+The general button rule's specificity previously defeated selected-state
+borders. Selected/on buttons now retain the same accent outline as hover,
+without changing the existing hover treatment.
+
+Built and installed `mac-sounds-2`. After Update library, the VM indexed 3,007
+Surge presets and exposed Surge XT in Sounds' All plug-ins filter. Loaded a
+Bass 3 entry and verified Surge's own editor changed from Demon Power to Bass
+03 with different controls. Restored the pre-test rack afterwards. Verified
+persistent selected outlines on Sounds/Zone and Plug-ins/VST3 pane/List with
+the pointer elsewhere. VendorPresets tests cover identification, discovery,
+truncated/invalid chunks and factory trailing padding; all passed.
+
 ## Reference points
 
 - [Apple: universal macOS binaries](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary)

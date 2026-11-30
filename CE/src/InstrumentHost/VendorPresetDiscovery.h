@@ -132,7 +132,16 @@ inline juce::Array<juce::File> vendorPresetRoots (const PluginCatalog& catalog,
     for (const auto& plugin : presetCatalogueClasses (catalog))
     {
         if (plugin.formatName != "VST3") continue;
-        if (plugin.name == "Massive X" && plugin.vendor == "Native Instruments")
+        if (plugin.name == "Surge XT" && plugin.vendor == "Surge Synth Team")
+        {
+            add (documents.getChildFile ("Surge XT"));
+           #if JUCE_MAC
+            add (juce::File ("/Library/Application Support/Surge XT"));
+            add (juce::File::getSpecialLocation (juce::File::userHomeDirectory)
+                .getChildFile ("Library/Application Support/Surge XT"));
+           #endif
+        }
+        else if (plugin.name == "Massive X" && plugin.vendor == "Native Instruments")
         {
             add (documents.getChildFile ("Native Instruments/User Content/Massive X"));
             add (documents.getChildFile ("Native Instruments/Massive X"));
