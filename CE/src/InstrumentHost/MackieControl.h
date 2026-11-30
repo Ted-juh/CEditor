@@ -37,6 +37,10 @@ inline bool isMackiePort (const juce::String& deviceName)
     // ALSA names the CTRL49's Mackie endpoint by port number.
     if (deviceName.trimEnd() == "CTRL49 MIDI 4")
         return true;
+   #elif JUCE_MAC
+    // CoreMIDI exposes the CTRL49's fourth USB cable with a numbered port name.
+    if (deviceName.trimEnd() == "CTRL49 Port 4")
+        return true;
    #endif
     return deviceName.containsIgnoreCase ("mackie") || deviceName.containsIgnoreCase ("HUI");
 }

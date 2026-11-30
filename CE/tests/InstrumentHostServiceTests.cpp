@@ -11416,7 +11416,14 @@ void testMackieSection()
                     return pg.getProperty ("faderLayers", {});
             return {};
         };
-        const auto send = [&h] (const juce::MidiMessage& message, const char* port = "CTRL49 Mackie/HUI")
+        const auto send = [&h] (const juce::MidiMessage& message,
+                              const char* port =
+                             #if JUCE_MAC
+                                  "CTRL49 Port 4"
+                             #else
+                                  "CTRL49 Mackie/HUI"
+                             #endif
+                              )
         {
             h.service->noteMidiActivity (port, message);
             h.service->drainParameterEvents();
@@ -11448,6 +11455,11 @@ void testMackieSection()
         for (const auto* port : { "CTRL49 MIDI 1", "CTRL49 MIDI 2", "CTRL49 MIDI 3", "Other MIDI 4" })
             check (! mackie::isMackiePort (port), "only the CTRL49 Mackie endpoint is intercepted");
         send (juce::MidiMessage::noteOn (1, 0x2F, (juce::uint8) 127), "CTRL49 MIDI 4");
+       #elif JUCE_MAC
+        for (const auto* port : { "CTRL49 Port 1", "CTRL49 Port 2", "CTRL49 Port 3", "Other Port 4" })
+            check (! mackie::isMackiePort (port), "only the CTRL49 Mackie endpoint is intercepted");
+        check (mackie::isMackiePort ("CTRL49 Port 4"), "CoreMIDI's fourth CTRL49 port is Mackie");
+        send (juce::MidiMessage::noteOn (1, 0x2F, (juce::uint8) 127), "CTRL49 Port 4");
        #else
         send (juce::MidiMessage::noteOn (1, 0x2F, (juce::uint8) 127));
        #endif
