@@ -70,6 +70,9 @@
   import LabelMotion from './LabelMotion.svelte';
   import ComboboxMotion from './ComboboxMotion.svelte';
   import TextInputMotion from './TextInputMotion.svelte';
+  import SpinnerMotion from './SpinnerMotion.svelte';
+  import { spinnerMotionOf, spinnerMoves } from '../utils/spinnerMotion.js';
+  import { getCurrentRangeValue, getRangeStartValue, getRangeEndValue, getRangeMin, getRangeMax, getRangeStep } from '../utils/rangeBehavior.js';
   import { textInputMotionOf, textInputMoves } from '../utils/textInputMotion.js';
   import { comboboxMotionOf, comboboxMoves } from '../utils/comboboxMotion.js';
   import { labelMotionOf, labelMoves } from '../utils/labelMotion.js';
@@ -301,9 +304,18 @@
   function editableInputForPart(part) {
     if (!previewInteractive) return null;
     const role = part?.role;
-    if (previewEditableFields && previewEditableFields[role]) return previewEditableFields[role];
-    if (role === 'valueField') return previewValueField;
-    return null;
+    const field = (previewEditableFields && previewEditableFields[role]) ? previewEditableFields[role] : (role === 'valueField' ? previewValueField : null);
+    // A Number's or a Range's Demo (utils/spinnerMotion.js) shows its numbers in the field, drawn only.
+    if (field && spinnerLive && spinnerDemoValues) {
+      const shown = role === 'lowField' ? spinnerDemoValues.start : role === 'highField' ? spinnerDemoValues.end : spinnerDemoValues.value;
+      if (shown !== undefined) return { ...field, value: spinnerFieldText(shown) };
+    }
+    return field;
+  }
+  /** A spinner's number as its field writes it: the step's decimals. */
+  function spinnerFieldText(v) {
+    const places = Math.min(4, Math.max(0, (String(getRangeStep(control?._children?.Behavior)).split('.')[1] ?? '').length));
+    return Number(v).toFixed(places);
   }
 
   function editableHandlerForPart(part, kind) {
@@ -406,12 +418,31 @@
   // shareUnchanged: what the resolution left as it was is the control's own shared objects again,
   // not a copy each (interactionRuntime.js, reshareUnchanged); nothing here writes into it.
   let resolvedInteractive = $derived(shouldResolveInteractive ? resolveInteractiveControl(control, appliedPreviewSession, { shareUnchanged: true }) : null);
+  // --- The Number's and the Range's motion (utils/spinnerMotion.js; editor/SpinnerMotion.svelte) -------
+  // In Preview and the plug-in only. Its Demo's values are drawn from a COPY of the session holding them,
+  // resolved here, so the fields, the states and the text engine's effects follow while the session itself
+  // is never written and nothing is sent; in Preview only (`__testSignals`). The section is read from the
+  // control as the surface gives it, not as drawn, so the Demo cannot feed itself.
+  let spinnerRange = $derived(String(core?.controlType ?? '') === 'Range');
+  let spinnerSection = $derived(['Number', 'Range'].includes(String(core?.controlType ?? '')) ? ((resolvedControlOverride ?? control)?._children?.Spinner ?? null) : null);
+  let spinnerMotion = $derived(spinnerSection ? spinnerMotionOf(spinnerSection) : null);
+  let spinnerLive = $derived(!!spinnerMotion && spinnerMoves(spinnerMotion) && previewSessionOverride != null);
+  let spinnerDemoValues = $state(null);
+  let spinnerDemoSession = $derived(spinnerLive && spinnerDemoValues ? {
+    ...(appliedPreviewSession ?? {}),
+    ...(spinnerRange
+      ? { startValueOverrideEnabled: true, startValueOverride: spinnerDemoValues.start, endValueOverrideEnabled: true, endValueOverride: spinnerDemoValues.end }
+      : { valueOverrideEnabled: true, valueOverride: spinnerDemoValues.value }),
+  } : null);
+  let spinnerResolved = $derived(spinnerDemoSession ? resolveInteractiveControl(control, spinnerDemoSession, { shareUnchanged: true }) : null);
   let renderControl = $derived(
-    (resolvedControlOverride ? resolveControlForSet(resolvedControlOverride, controlSet) : null)
+    (spinnerResolved ? resolveControlForSet(spinnerResolved.control, controlSet) : null)
+      ?? (resolvedControlOverride ? resolveControlForSet(resolvedControlOverride, controlSet) : null)
       ?? resolveLinkedEnvelope(interactiveRenderingEnabled ? (resolvedInteractive?.control ?? control) : control, allControls)
   );
   let interactionRuntime = $derived(
-    interactionRuntimeOverride
+    spinnerResolved?.runtime
+      ?? interactionRuntimeOverride
       ?? (interactiveRenderingEnabled ? (resolvedInteractive?.runtime ?? null) : null)
   );
   // The keyframe player (utils/keyframePlayer.js) wants to know when the states or the value
@@ -3828,7 +3859,7 @@
       <BackgroundRenderer {background} width={displayW} height={displayH} reducedMotion={patternsStill} patternAnimations={activeKeyframes?.patterns ?? null} patternTiming={activeTransitions?.rootTransitions?.get?.('colour') ?? null} {imageMoves} />
     </div>
   {/if}
-  <div bind:this={controlContentElement} class="control-content" class:labels-hang={labelsHang || (tiLive && (tiMotion.focusRing || tiMotion.floatLabel))} class:absorbs-fill={!hasAnatomy && !!absorbedFillCSS} class:absorbs-gradient={!hasAnatomy && absorbedGradient} style="{filterCSS} {hasAnatomy ? '' : (absorbedFillCSS ?? '')}">
+  <div bind:this={controlContentElement} class="control-content" class:labels-hang={labelsHang || (tiLive && (tiMotion.focusRing || tiMotion.floatLabel)) || (spinnerLive && spinnerMotion.deltaThrown)} class:absorbs-fill={!hasAnatomy && !!absorbedFillCSS} class:absorbs-gradient={!hasAnatomy && absorbedGradient} style="{filterCSS} {hasAnatomy ? '' : (absorbedFillCSS ?? '')}">
     {#if hasAnatomy}
       <ControlAnatomy control={renderControl} runtime={interactionRuntime} {drawnValue} width={displayW} height={displayH} checked={interactionRuntime ? lampLit : behavior?.defaultValue === true} label={rawTextContent} captionShown={captionShownByLabel} partTexts={activeKeyframes?.texts ?? null}
         partAnimations={activeKeyframes?.parts ?? null} partColours={keyframeColours} partTransitions={activeTransitions?.partTransitions ?? null} />
@@ -4064,6 +4095,28 @@
           oneditableblur={editableHandlerForPart(part, 'blur')}
         />
       {/each}
+    {/if}
+    {#if spinnerLive}
+      {@const sb = control?._children?.Behavior}
+      <SpinnerMotion
+        motion={spinnerMotion}
+        range={spinnerRange}
+        value={spinnerDemoValues?.value ?? getCurrentRangeValue(sb, previewSession)}
+        start={spinnerDemoValues?.start ?? getRangeStartValue(sb, previewSession)}
+        end={spinnerDemoValues?.end ?? getRangeEndValue(sb, previewSession)}
+        realValue={getCurrentRangeValue(sb, previewSession)}
+        realStart={getRangeStartValue(sb, previewSession)}
+        realEnd={getRangeEndValue(sb, previewSession)}
+        min={getRangeMin(sb)}
+        max={getRangeMax(sb)}
+        step={getRangeStep(sb)}
+        held={previewSession?.pressed === true || previewSession?.dragging === true}
+        fxLive={!$systemReducedMotion}
+        demoAllowed={spinnerSection?.__testSignals !== false}
+        ink={cssColor(textFill?.colour ?? 'FFFFFFFF')}
+        accent={cssColor(renderControl?._children?.Background?._children?.Border?.colour ?? 'FF5B9BD5')}
+        bind:demoValues={spinnerDemoValues}
+      />
     {/if}
 
     {#if interactionDebugEnabled && interactionDebugSummary}

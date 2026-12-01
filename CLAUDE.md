@@ -145,7 +145,7 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 92 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 93 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
@@ -458,7 +458,10 @@ the pick, the flash and the pulse over it, the highlight kept in view as the lis
 row and a grown one, the cascade, the Demo's picks), and their frame rates; given `textInputMotion.js`, the
 Text input's (the ring just outside the field and the name above it, neither clipped by the box, the line
 along its foot, a real click taking the keys, the key flash, the count, the Demo's words in the native
-field), and their frame rates. A fourth thing it learned: WebKit measures a nested `<svg>` with
+field), and their frame rates; given `spinnerMotion.js`, the Number's and the Range's (the flash on the − or
++ the value went by, the change thrown from the field's middle, the field flash, the old number, the edge
+glow on the side it went, the bar inside the box, the Demo's numbers in the native fields), and their frame
+rates. A fourth thing it learned: WebKit measures a nested `<svg>` with
 `getBoundingClientRect` by what it holds, not by the viewport that clips it, so a check of a clip reads
 the nested svg's own `x`, `y`, `width` and `height`. Two things it learned: an `import()` in a WebKit user script
 resolves against the user script, not the page, so the loader goes in through a `<script>` element;

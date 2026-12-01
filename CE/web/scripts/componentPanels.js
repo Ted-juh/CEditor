@@ -48,6 +48,7 @@ import { LABEL_PRESETS } from '../src/CE_Application/utils/labelPresets.js';
 import { COMBOBOX_PRESETS } from '../src/CE_Application/utils/comboboxPresets.js';
 import { LISTBOX_PRESETS } from '../src/CE_Application/utils/listboxPresets.js';
 import { TEXT_INPUT_PRESETS } from '../src/CE_Application/utils/textInputPresets.js';
+import { NUMBER_PRESETS, RANGE_PRESETS } from '../src/CE_Application/utils/spinnerPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3460,3 +3461,57 @@ export const TEXT_INPUT_PANELS = [
   ['textinput-type', () => textInputPanel('type', 'Type', 'the keys, the letters and the commit. Each is typed into by a Demo in Preview; nothing is sent.', (e) => textInputTypes(e, 'type'))],
   ['textinput-demo', () => textInputPanel('demo', 'Demo', 'words typed in Preview, never sent, never in a plug-in. Click into one to take over.', (e) => textInputTypes(e, 'demo'))],
 ];
+
+// --- The Number and the Range (docs/design/component-presets.md, The Number and the Range) ----------------
+// Four panels each, four tiles to a row, each tile a spinner of a musical value with its own bounds. What
+// plays as the value changes is shown by a Demo counting (drawn, never sent); press one to count yourself.
+const NUMBER_LOOKS = {
+  attention: { set: 'graphite-studio', bg: 'FF16181B', ink: 'FFE8EAED', how: 'FF5AB4FF', what: 'FF9AA3AD' },
+  count: { set: 'neon', bg: 'FF10161F', ink: 'FFEAF7F8', how: 'FFB6FFFA', what: 'FFB9C6CE' },
+  step: { set: 'blueprint', bg: 'FF141A22', ink: 'FFE6EEF6', how: 'FF8EC5FF', what: 'FF9FB0C2' },
+  demo: { set: 'phosphor', bg: 'FF0B0D0B', ink: 'FFD6FFE3', how: 'FF39FF7A', what: 'FF9CC7AA' },
+};
+const RANGE_LOOKS = {
+  attention: { set: 'frost', bg: 'FF1A2330', ink: 'FFEAF2FA', how: 'FF9CD3FF', what: 'FFA9B8C8' },
+  count: { set: 'graphite', bg: 'FF17191C', ink: 'FFE8EAED', how: 'FF7FB8FF', what: 'FF9AA3AD' },
+  step: { set: 'eurorack', bg: 'FF151515', ink: 'FFEDEDED', how: 'FFFFC857', what: 'FFA3A3A3' },
+  demo: { set: 'ivory', bg: 'FFF1ECE2', ink: 'FF1E1B17', how: 'FF7A3E10', what: 'FF4B453D' },
+};
+/** Each tile's bounds: tempo, transpose, velocity, octave. */
+const NUMBER_BOUNDS = [
+  { min: 40, max: 240, step: 1, defaultValue: 120 },
+  { min: -24, max: 24, step: 1, defaultValue: 0 },
+  { min: 1, max: 127, step: 1, defaultValue: 100 },
+  { min: -3, max: 3, step: 1, defaultValue: 0 },
+];
+/** Each tile's bounds and ends: a key range, a velocity range, channels, bars. */
+const RANGE_BOUNDS = [
+  { min: 0, max: 127, step: 1, defaultStartValue: 36, defaultEndValue: 84 },
+  { min: 1, max: 127, step: 1, defaultStartValue: 40, defaultEndValue: 110 },
+  { min: 1, max: 16, step: 1, defaultStartValue: 4, defaultEndValue: 10 },
+  { min: 1, max: 64, step: 1, defaultStartValue: 12, defaultEndValue: 40 },
+];
+const spinnerPanel = (prefix, title, type, presets, looks, bounds, size) => (group, label, note, tile, script = null) => tiledPanel({
+  prefix, title, type, presets, looks, group, label, note, size, tileW: 236, columns: 4, above: 24, script,
+  tile: (c, entry, i) => {
+    Object.assign(c._children.Behavior, bounds[i % bounds.length]);
+    Object.assign(c._children.Spinner, tile(entry));
+  },
+});
+const numberPanel = spinnerPanel('number', 'Number', 'Number', NUMBER_PRESETS, NUMBER_LOOKS, NUMBER_BOUNDS, [132, 38]);
+const rangePanel = spinnerPanel('range', 'Range', 'Range', RANGE_PRESETS, RANGE_LOOKS, RANGE_BOUNDS, [200, 40]);
+/** Counted by a Demo everywhere but Attention: a spinner moves only as it is stepped. */
+const spinnerCounts = (entry, group) => {
+  if (group === 'demo') return { demo: entry.slug };
+  if (group === 'attention' || entry.slug === 'bar') return { demo: group === 'attention' ? 'off' : 'wander' };
+  return { demo: 'count' };
+};
+const spinnerPanels = (prefix, make, what) => [
+  [`${prefix}-attention`, () => make('attention', 'Attention', `the whole ${what}. Look here plays from a script; Beat pulse waits for the transport: press Play.`, (e) => spinnerCounts(e, 'attention'), lookHereScript(what))],
+  [`${prefix}-count`, () => make('count', 'Count', 'the field as the value changes. Each is counted by a Demo in Preview; nothing is sent.', (e) => spinnerCounts(e, 'count'))],
+  [`${prefix}-step`, () => make('step', 'Step', 'a step taken, and where the value sits. Each is counted by a Demo; press − or + yourself.', (e) => spinnerCounts(e, 'step'))],
+  [`${prefix}-demo`, () => make('demo', 'Demo', 'the value moved in Preview, never sent, never in a plug-in. Press it to take over.', (e) => spinnerCounts(e, 'demo'))],
+];
+
+export const NUMBER_PANELS = spinnerPanels('number', numberPanel, 'number');
+export const RANGE_PANELS = spinnerPanels('range', rangePanel, 'range');

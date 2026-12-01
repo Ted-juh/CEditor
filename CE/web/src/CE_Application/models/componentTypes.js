@@ -479,7 +479,8 @@ export const COMPONENT_TYPES = {
   }),
 
   Range: {
-    sections: ['Mouse', 'Behavior', 'Parts', 'Bindings', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
+    // `Spinner`: its motion (utils/spinnerMotion.js), drawn in Preview and the player only.
+    sections: ['Mouse', 'Behavior', 'Parts', 'Bindings', 'DeviceBindings', 'States', 'Spinner', 'Animations', 'Scripts'],
     ports: getComponentPorts('Range'),
     defaultOverrides: {
       Transform: { width: 200, height: 40 },
@@ -493,7 +494,8 @@ export const COMPONENT_TYPES = {
   },
 
   Number: {
-    sections: ['Mouse', 'Behavior', 'Parts', 'Bindings', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
+    // `Spinner`: its motion (utils/spinnerMotion.js), drawn in Preview and the player only.
+    sections: ['Mouse', 'Behavior', 'Parts', 'Bindings', 'DeviceBindings', 'States', 'Spinner', 'Animations', 'Scripts'],
     ports: getComponentPorts('Number'),
     defaultOverrides: {
       Transform: { width: 132, height: 38 },

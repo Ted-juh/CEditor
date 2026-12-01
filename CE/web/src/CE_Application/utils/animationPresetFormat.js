@@ -205,6 +205,13 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Number's and the Range's step and demo (utils/spinnerMotion.js).
+const SPINNER_FIELD_WORDS = Object.freeze({
+  'Spinner.demo': ['off', 'count', 'wander'],
+});
+const SPINNER_FIELD_SWITCHES = Object.freeze([
+  'Spinner.fieldFlash', 'Spinner.oldValue', 'Spinner.riseGlow', 'Spinner.stepFlash', 'Spinner.deltaThrown', 'Spinner.rangeBar',
+]);
 // The Text input's focus, typing and demo (utils/textInputMotion.js).
 const TEXT_INPUT_FIELD_WORDS = Object.freeze({
   'TextInput.demo': ['off', 'type', 'words'],
@@ -530,6 +537,9 @@ export function cleanPreset(raw) {
     // A Label's ink and demo.
     else if (LABEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (LABEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Number's or a Range's step and demo.
+    else if (SPINNER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (SPINNER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
     // A Text input's focus, typing and demo.
     else if (TEXT_INPUT_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (TEXT_INPUT_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;

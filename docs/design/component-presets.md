@@ -3227,3 +3227,50 @@ typed into by a Demo, each with names of its own.
   `browser-checks/textInputShowcase.mjs` in Chromium (in runAll), nothing sent through a Demo, a hand typing
   and taking over; and `webkitgtk/textInputMotion.js` in WebKitGTK (7 checks and the frame rates, a click
   into a field by xdotool, run by hand through `meterButtonParts.py`): 59 to 62 frames a second.
+
+## The Number and the Range (2026-12-01)
+
+The fortieth and forty-first components, the fifth and sixth of the layout and text controls: two
+spinners on one engine, so one motion and one section between them.
+
+### What it is
+
+- **What it draws.** Parts (`editor/InteractivePartRenderer.svelte`), the Knob's and the Slider's engine:
+  a Number is a `decrement`, a `valueField` and an `increment`; a Range a `lowField`, the two steppers and
+  a `highField`, with the steppers acting on the active end. In Preview each field is a native `<input>`
+  a hand can type a number into, its value the surface's (`previewValueField`, `previewEditableFields`).
+- **What moves already.** The whole spinner (the animation engine) and its states. The text engine cannot
+  play on the fields: in Preview they are native fields, whose letters it cannot cut.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole spinner |
+| Count | 2 | Field flash, Old value (floating away the way it went), Edge glow (on that side) |
+| Step | 2 | Step flash (the − or + it went by), Throw (+1), Bar (to the value; low to high) |
+| Demo | 2 | Count (a few steps up and back; a Range's ends spread and close), Wander |
+
+**Panels**, four each, four tiles to a row, each a spinner of a musical value with its own bounds (tempo,
+transpose, velocity, octave; a key range, a velocity range, channels, bars): Number in Graphite Studio,
+Neon, Blueprint and Phosphor; Range in Frost, Graphite, Eurorack and Ivory. Every tile but Attention's is
+moved by a Demo.
+
+### As built (2026-12-01)
+
+- **The Count group was the text engine's first**, its odometer and reel on the fields, as on the Knob's
+  readout. They never played: the first check found the fields empty to it, since in Preview they are
+  inputs. What plays as the value changes is drawn round the field instead, an overlay
+  (`editor/SpinnerMotion.svelte`) placed from the parts' offsets.
+- **A section of its own, `Spinner`**, on both types: six switches and the demo.
+- **The Demo draws through a copy of the session.** CanvasControl resolves the spinner again from a copy
+  of its session holding the Demo's values, so its parts, its states and its fields follow while the
+  session is never written and nothing is sent; the fields' values are the surface's, so it puts the
+  Demo's numbers in their descriptors as well. The section is read from the control as the surface gives
+  it, not as drawn, or the Demo would feed itself. Pressing takes it over; it starts again from the value
+  the hand left.
+- **Refused:** a Demo or the Bar on a spinner with no room between Min and Max.
+- **Checked by** `test/spinnerMotion.test.js` and `test/spinnerPresets.test.js`;
+  `browser-checks/spinnerShowcase.mjs` in Chromium (in runAll, one check for both), nothing sent through a
+  Demo, a press taking over; and `webkitgtk/spinnerMotion.js` in WebKitGTK (9 checks and the frame rates,
+  run by hand through `meterButtonParts.py`): 61 to 62 frames a second.

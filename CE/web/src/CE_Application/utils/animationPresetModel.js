@@ -247,6 +247,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Combobox.')) sections.add('Combobox');
     if (path.startsWith('Listbox.')) sections.add('Listbox');
     if (path.startsWith('TextInput.')) sections.add('TextInput');
+    if (path.startsWith('Spinner.')) sections.add('Spinner');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -702,6 +703,23 @@ export function numpadRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Number or a Range preset would play on nothing on this one as it is set up, or '' (the Components
+ * showcase's Number and Range: utils/spinnerMotion.js). A Demo and the bar want room between Min and Max.
+ */
+export function spinnerRefuses(preset, drawn) {
+  if (!['Number', 'Range'].includes(String(drawn?._children?.Core?.controlType ?? ''))) return '';
+  const fields = preset?.fields ?? {};
+  const b = drawn._children.Behavior ?? {};
+  const room = Number(b.max ?? 100) - Number(b.min ?? 0);
+  const step = Math.abs(Number(b.step ?? 1)) || 1;
+  const demo = fields['Spinner.demo'];
+  if (((demo && demo !== 'off') || fields['Spinner.rangeBar'] === true) && !(room >= 2 * step)) {
+    return 'It moves the value between Min and Max, and this one has no room: widen Min to Max (Behavior).';
+  }
+  return '';
+}
+
+/**
  * Why a Text input preset would play on nothing on this one as it is set up, or '' (the Components
  * showcase's Text input: utils/textInputMotion.js). What plays as a hand types wants a field a hand can
  * type in, or a Demo typing; the floated name wants a name (a placeholder) to float.
@@ -1128,7 +1146,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) || labelRefuses(preset, drawn) || comboboxRefuses(preset, drawn) || listboxRefuses(preset, drawn) || textInputRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) || labelRefuses(preset, drawn) || comboboxRefuses(preset, drawn) || listboxRefuses(preset, drawn) || textInputRefuses(preset, drawn) || spinnerRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

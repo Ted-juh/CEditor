@@ -1254,6 +1254,20 @@ All of it plays in Preview and the exported plug-in, never on the canvas while y
 in a plug-in; under reduced motion nothing flashes or moves, and the ring, the line, the name and the count
 show at once.
 
+### Number and Range motion
+
+A **Number** (a value between a − and a +) and a **Range** (two of them, low and high) share one **Motion**
+section. As the value changes the field can flash (**Field flash**), the old number float away the way the
+value went, up as it rises and down as it falls (**Old value**), and the field's edge on that side glow
+(**Edge glow**): all drawn round the field, which in Preview is a field you can type a number into. A step
+can flash the − or + it went by (**Step flash**) and throw the change up from the field, +1 or −3
+(**Throw**); a bar along the foot shows where the value sits between Min and Max, or the span from low to
+high (**Bar**). **Demo** moves it by itself in Preview, counting a few steps up and back (**Count**: a
+Range's ends spread and close) or wandering a step or three either way (**Wander**): its numbers are drawn
+in the fields and nothing is sent. Press it and it waits for you, two seconds after you let go it moves
+again. All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the
+Demo never in a plug-in; under reduced motion nothing moves, and the bar still shows where the value is.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -2077,6 +2091,9 @@ off, the Icon on rows with no icons, and the Glide and a Demo on a list that pic
 **Text input** has **Attention**, the whole field; **Focus** (Focus ring, Focus line, Float name), **Type**
 (Key flash, Count, Commit flash) and **Demo** (Type, Words), settings. What plays as a hand types is refused
 on a field no hand can type in (with no Demo), and Float name on a field with no placeholder.
+**Number** and **Range** each have **Attention**, the whole spinner; **Count** (Field flash, Old value, Edge
+glow), **Step** (Step flash, Throw, Bar) and **Demo** (Count, Wander), settings. A Demo and the Bar are
+refused on a spinner with no room between Min and Max.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2327,7 +2344,9 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   the layout and text controls: **Label Attention**, **Arrive**, **Change**, **Ink** and **Demo**. **Combobox** is
   the thirty-seventh: **Combobox Attention**, **Choose**, **Open**, **Place** and **Demo**. **Listbox** is the
   thirty-eighth: **Listbox Attention**, **Hover**, **Select**, **Rows** and **Demo**. **Text input** is the
-  thirty-ninth: **Text input Attention**, **Focus**, **Type** and **Demo**.
+  thirty-ninth: **Text input Attention**, **Focus**, **Type** and **Demo**. **Number** and **Range**
+  are the fortieth and forty-first: **Number Attention**, **Count**, **Step** and **Demo**, and the same four for
+  **Range**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2438,6 +2457,9 @@ Most of them play by themselves. A few wait for you:
   A **Text input** moves only as it is typed in, so on its **Focus** and **Type** panels each field is typed
   into by a Demo, and nothing is sent; click into one to type yourself (Enter commits, and that is sent).
   **Text input Attention**'s Look here runs a small script.
+  On the **Number** and **Range** panels each spinner but Attention's is moved by a Demo, and nothing is
+  sent; press one and it waits for you (a step you take is sent). Their Attention panels' Look here runs a
+  small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

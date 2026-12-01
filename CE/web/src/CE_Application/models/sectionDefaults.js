@@ -1974,6 +1974,20 @@ export const SECTION_DEFAULTS = {
     demo: 'off',
   },
 
+  // A Number's or a Range's motion (utils/spinnerMotion.js; the Components showcase's Number and Range),
+  // drawn over the spinner in Preview and the player, never sent. Its fields are native fields in Preview,
+  // where the text engine cannot cut the letters, so what plays as the value changes is drawn round them.
+  Spinner: {
+    _type: 'Spinner',
+    fieldFlash: false,            // the field flashing as the value changes
+    oldValue: false,              // the old number floating away the way the value went
+    riseGlow: false,              // the field's edge on that side glowing
+    stepFlash: false,             // the stepper the value went by flashing
+    deltaThrown: false,           // the change thrown up from the field, +1
+    rangeBar: false,              // a bar along the foot: to the value, or from low to high
+    demo: 'off',                  // off | count | wander: in Preview only, never in a plug-in
+  },
+
   // A Text input's motion (utils/textInputMotion.js; the Components showcase's Text input), drawn round the
   // field in Preview and the player, never sent: only a commit sends, and the Demo commits nothing.
   TextInput: {

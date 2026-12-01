@@ -26,7 +26,7 @@ const field = (behavior = {}, text = {}, ti = {}) => {
   return control;
 };
 
-test('the catalogue: four groups in order, 13 presets under Text input, each surviving its own file, last after the Listbox', () => {
+test('the catalogue: four groups in order, 13 presets under Text input, each surviving its own file, after the Listbox', () => {
   assert.deepEqual(TEXT_INPUT_PRESET_GROUPS.map((g) => g.id), ['attention', 'focus', 'type', 'demo']);
   assert.equal(TEXT_INPUT_PRESETS.length, 13);
   for (const entry of TEXT_INPUT_PRESETS) {
@@ -36,8 +36,8 @@ test('the catalogue: four groups in order, 13 presets under Text input, each sur
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Text input');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Listbox', 'after the Listbox');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Text input');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Listbox', 'after the Listbox');
 });
 
 test('all but Attention are settings of the TextInput section', () => {

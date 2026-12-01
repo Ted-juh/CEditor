@@ -193,6 +193,7 @@
   import { comboboxMotionOf, comboboxMoves, rowDelay } from '../utils/comboboxMotion.js';
   import { listboxMotionOf, listboxMoves } from '../utils/listboxMotion.js';
   import { textInputMotionOf, textInputMoves } from '../utils/textInputMotion.js';
+  import { spinnerMotionOf, spinnerMoves } from '../utils/spinnerMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -876,11 +877,21 @@
     // objects (interactionRuntime.js, reshareUnchanged), not a copy each for as long as it is drawn;
     // the value sources below copy what they change.
     const resolved = applyKeyboardValueSource(control, resolveInteractiveControl(control, previewOverrides, { shareUnchanged: true }));
-    return applyTextInputMotionSource(control, applyListboxMotionSource(control, applyComboboxMotionSource(control, applyLabelMotionSource(control, applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved)))))))))))))))))))))))))))))))))));
+    return applySpinnerMotionSource(control, applyTextInputMotionSource(control, applyListboxMotionSource(control, applyComboboxMotionSource(control, applyLabelMotionSource(control, applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved))))))))))))))))))))))))))))))))))));
   }
 
   // A Label that shows something of a control (utils/labelShows.js): its words, from that control's
   // live value as this surface resolves it, written into its text before it is drawn.
+  // A Number or a Range with motion (utils/spinnerMotion.js; the Components showcase's Number and Range) is
+  // told whether its Demo may count here (`testSignals`: never in an exported plug-in). Drawn only:
+  // CanvasControl draws the Demo from a copy of the session, and a step a hand makes is what is sent.
+  function applySpinnerMotionSource(control, resolved) {
+    const base = resolved?.control ?? control;
+    const sp = base?._children?.Spinner;
+    if (!sp || !['Number', 'Range'].includes(String(base?._children?.Core?.controlType ?? '')) || !spinnerMoves(spinnerMotionOf(sp))) return resolved;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Spinner: { ...sp, __testSignals: testSignals } } } };
+  }
+
   // A Text input with motion (utils/textInputMotion.js; the Components showcase's Text input) is told whether
   // its Demo may type here (`testSignals`: never in an exported plug-in). Drawn only: a commit sends.
   function applyTextInputMotionSource(control, resolved) {

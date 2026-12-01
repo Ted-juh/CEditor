@@ -36,8 +36,24 @@ import { LABEL_DEMOS, LABEL_DEMO_LABELS } from '../utils/labelMotion.js';
 import { COMBOBOX_DEMOS, COMBOBOX_DEMO_LABELS } from '../utils/comboboxMotion.js';
 import { LISTBOX_DEMOS, LISTBOX_DEMO_LABELS } from '../utils/listboxMotion.js';
 import { TEXT_INPUT_DEMOS, TEXT_INPUT_DEMO_LABELS } from '../utils/textInputMotion.js';
+import { SPINNER_DEMOS, SPINNER_DEMO_LABELS } from '../utils/spinnerMotion.js';
 
 // The Panic's motion (utils/panicMotion.js), drawn in Preview and the player, never sent.
+// The Number's and the Range's motion (utils/spinnerMotion.js), drawn in Preview and the player, never sent.
+export const SPINNER_MOTION_FIELDS = [
+  { key: 'fieldFlash', kind: 'toggle', label: 'Field flash', span: 1, defaultOn: false, hint: 'The field flashing as the value changes.' },
+  { key: 'oldValue', kind: 'toggle', label: 'Old value', span: 1, defaultOn: false, hint: 'The old number floating away the way the value went: up as it rises, down as it falls.' },
+  { key: 'riseGlow', kind: 'toggle', label: 'Edge glow', span: 1, defaultOn: false, hint: 'The field\'s edge glowing on the side the value went.' },
+  { key: 'stepFlash', kind: 'toggle', label: 'Step flash', span: 1, defaultOn: false, hint: 'The stepper the value went by (− or +) flashing.' },
+  { key: 'deltaThrown', kind: 'toggle', label: 'Throw', span: 1, defaultOn: false, hint: 'The change thrown up from the field, +1 or −3.' },
+  { key: 'rangeBar', kind: 'toggle', label: 'Bar', span: 1, defaultOn: false, hint: 'A bar along the foot: filled to the value (a Number), or from low to high (a Range).' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: SPINNER_DEMOS,
+    hint: 'In Preview only: the value counted a few steps up and back (Count) or wandering (Wander), drawn, never sent, until you press it; back a while after. Never in an exported plug-in.',
+    options: SPINNER_DEMOS.map((demo) => [demo, SPINNER_DEMO_LABELS[demo]]),
+  },
+];
+
 // The Text input's motion (utils/textInputMotion.js), drawn in Preview and the player, never sent. The
 // Demo's words are the section editor's own (sections/TextInputEditor.svelte).
 export const TEXT_INPUT_MOTION_FIELDS = [
@@ -872,6 +888,7 @@ export const FIELD_SETS = {
   Combobox: COMBOBOX_MOTION_FIELDS,
   Listbox: LISTBOX_MOTION_FIELDS,
   TextInput: TEXT_INPUT_MOTION_FIELDS,
+  Spinner: SPINNER_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };
