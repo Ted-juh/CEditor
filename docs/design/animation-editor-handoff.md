@@ -7,9 +7,8 @@ branch**: start from that branch (see [Prompt for Claude Code](#prompt-for-claud
 
 Paste the section [Prompt for Claude Code](#prompt-for-claude-code) to start the next session.
 
-**Items 0, 1 and 2 are done, and item 3 but its previews**, and item 5's registry is begun, on
-`claude/new-session-9v4p0l`: see [Where it stands](#where-it-stands). Item 3's previews, item 4 and the rest of 5
-are next.
+**Items 0 to 4 are done, and item 5 as far as it goes without redesigning the canvas renderer**, on
+`claude/new-session-9v4p0l`: see [Where it stands](#where-it-stands), which ends on what is left.
 
 ---
 
@@ -301,10 +300,45 @@ empty area will not take it, a one-page Tab container refuses Strip until it has
 way: a control with no Animations section showed only "has no animations"; with motion of its own it now
 shows its Motion block there too.
 
-**What is left**: item 3's previews (a settings preset still shows an empty square: the live preview
-needs a control drawn in a preview session at card size, the motion components drawing only in Preview),
-item 4 (the Designer; `motionSummary` and `settingsLinks` are what its Controls' own needs), the rest of
-item 5.
+**Item 3's previews.** A preset of settings alone that fits has ▶ where the rest show a preview: the
+control itself under the row, the preset laid on a copy, drawn by the preview surface on a panel of its
+own so its motion plays (`components/animation/SettingsPreview.svelte`); the copy's ids are its own, so
+its sessions are not the control's, and no pointer reaches it.
+
+**Item 4, done.** The built-in list is one component, `BuiltinPresetList.svelte`, shown by the tab's
+Library… and by the Designer's library under **Components**, judged on the control picked on the stage.
+With the Designer in front its panel is not the active one, so `applyAnimationPreset` takes `{ panelId }`;
+the Designer keeps the controls a preset went on whole in its undo snapshot, with the panel's presets, so
+one undo takes a preset off. **Controls' own** gains **Off the timeline** (`sceneModel.js`
+`controlsOffTimeline`): each control's transitions and own motion, read only, with **Animation tab**.
+`browser-checks/designerLibrary.mjs`, on Knob Touch.
+
+**Item 5, as far as it goes.**
+- `utils/motionSources.js` says once, for the preview surface and the scenery, which sections hold a
+  component's own motion, who carries them and whether they move: the surface's ten
+  `apply<X>MotionSource` functions are one loop over it, `isScenery`'s per-component lines and the
+  compiler's `MOTION_AT_REST` read it. It is light, since the player draws with the same surface.
+- `cleanPreset`'s forty components of `else if` lines are `SECTION_FIELD_RULES`, a list of their tables.
+  The tables themselves stay: they are the contract for a file from someone else, narrower than the
+  inspector, not derived from it.
+- The seven tests that spelt out all 47 components' order assert `test/support/componentOrder.js`.
+- FieldList draws segmented buttons, scrubbers and percent numbers, so the LCD's, the Pixel Display's
+  and the Keyboard's editors draw their motion from the registry's groups too: every motion field is
+  defined once. Their HTML was compared before and after in each state; the same.
+- `applyPresetPatch`'s forty refusals are a list (`DRAWN_REFUSALS`, item 3).
+
+**What is left.**
+- **The canvas renderer's per-component wiring** (`editor/CanvasControl.svelte`: the section read, the
+  `…Live` test, the overlay mounted). Each overlay takes props of its own (a Tab container's pages and the
+  index drawn, a Scroll area's content box), so folding them into a loop means giving the overlays one
+  shape first: a redesign of thirty-odd components, not a list to fold. `motionSources.js` is where the
+  live test would come from.
+- **The thirty value sources** in the preview surface compute a value from the session, each its own way:
+  they stay, as this record said they should.
+- **`animationTab.mjs`'s list of components** (each one's groups, count and first row) is still written out;
+  a new component adds its row there, as it adds its line to `test/support/componentOrder.js`.
+- A new component still writes its preset tables (the file contract), its refusal, and its entries in the
+  registry and in `motionSources.js`; the tests above say when one is missing.
 
 ## Where each component's motion lives
 
@@ -450,10 +484,9 @@ CLAUDE.md's count follows).
 Read CLAUDE.md, then docs/design/animation-editor-handoff.md, "Where it stands" first. The work is on
 the branch claude/new-session-9v4p0l, not on the default branch: fetch it and start your branch from
 it (git fetch origin claude/new-session-9v4p0l && git checkout -B <your branch> FETCH_HEAD).
-Items 0, 1 and 2 are done, and item 3 but for its previews. Do item 3's previews for settings
-presets (the real control, drawn with the preset's settings, at card size), then item 4 (the
-Designer), each usable on its own; use models/componentMotion.js where it serves, and grow it as
-item 5 says rather than adding another hand-kept list.
+Items 0 to 4 are done, and item 5 as far as its record says. What is left is listed at the end of
+"Where it stands": decide with me whether the canvas renderer's motion overlays should be given one
+shape so their wiring can fold into motionSources.js, before starting on it.
 Look at the editor in the running app as "How to look at it" shows, before and after.
 Verify locally before pushing (npm run test:all, npm run build, npm run test:browser,
 npm run test:component-behavior; rerun a failed browser check alone before reading it as real),
