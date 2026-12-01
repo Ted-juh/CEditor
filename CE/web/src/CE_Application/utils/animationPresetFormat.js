@@ -205,6 +205,13 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Progress bar's fill, done and demo (utils/progressMotion.js).
+const PROGRESS_FIELD_WORDS = Object.freeze({
+  'Progress.demo': ['off', 'load', 'stages'],
+});
+const PROGRESS_FIELD_SWITCHES = Object.freeze([
+  'Progress.stripes', 'Progress.shimmer', 'Progress.doneFlash', 'Progress.milestones', 'Progress.percent',
+]);
 // The Number's and the Range's step and demo (utils/spinnerMotion.js).
 const SPINNER_FIELD_WORDS = Object.freeze({
   'Spinner.demo': ['off', 'count', 'wander'],
@@ -537,6 +544,9 @@ export function cleanPreset(raw) {
     // A Label's ink and demo.
     else if (LABEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (LABEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Progress bar's fill, done and demo.
+    else if (PROGRESS_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (PROGRESS_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
     // A Number's or a Range's step and demo.
     else if (SPINNER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (SPINNER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;

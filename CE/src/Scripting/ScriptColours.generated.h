@@ -327,6 +327,7 @@ inline constexpr const char* kSectionTemplates =
     "\"Harmoniser\":{\"_type\":\"Harmoniser\",\"shape\":[0,0,0],\"degreeChords\":{}},"
     "\"Recorder\":{\"_type\":\"Recorder\",\"slots\":[],\"chain\":[],\"take\":{\"events\":[],\"pending\":{}}},"
     "\"SplitZone\":{\"_type\":\"SplitZone\",\"zones\":[{\"ccList\":[]},{\"ccList\":[]}]},"
+    "\"Progress\":{\"_type\":\"Progress\"},"
     "\"Spinner\":{\"_type\":\"Spinner\"},"
     "\"TextInput\":{\"_type\":\"TextInput\"},"
     "\"Combobox\":{\"_type\":\"Combobox\"},"

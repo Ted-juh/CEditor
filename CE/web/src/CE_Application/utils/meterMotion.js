@@ -17,6 +17,8 @@
 //   moves so: its reading, what a Label shows, and what its animations hear stay the level as it
 //   arrives.
 
+import { progressLevel } from './progressMotion.js';
+
 export const METER_TEST_SIGNALS = Object.freeze(['', 'program', 'sweep', 'bursts']);
 export const METER_TEST_SIGNAL_LABELS = Object.freeze({ '': 'None', program: 'Programme', sweep: 'Sweep', bursts: 'Bursts' });
 
@@ -46,6 +48,8 @@ const grain = (t, seed) => Math.sin(t * 0.031 + seed * 7) * Math.sin(t * 0.047 +
  */
 export function meterTestLevel(kind, t) {
   const time = num(t, 0);
+  // A Progress bar's Demo (utils/progressMotion.js): a level that loads, or goes a stage at a time.
+  if (kind === 'load' || kind === 'stages') return progressLevel(kind, time);
   const seed = 0.3;
   if (kind === 'sweep') {
     const phase = (time % 6000) / 6000;

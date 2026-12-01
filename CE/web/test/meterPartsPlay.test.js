@@ -74,7 +74,7 @@ test('a meter drawn plain in LED segments has them as lamps to play on; one draw
 
 test('the plain look plays every lamp on its segments, a bar\'s and an arc\'s, each with its place along the row', () => {
   const canvas = src('editor/CanvasControl.svelte');
-  assert.match(canvas, /<MeterRenderer control=\{renderControl\} width=\{displayW\} height=\{displayH\} \{drawnValue\}\s+partAnimations=\{activeKeyframes\?\.parts \?\? null\} partColours=\{keyframeColours\} \/>/);
+  assert.match(canvas, /<MeterRenderer control=\{renderControl\} width=\{displayW\} height=\{displayH\} \{drawnValue\}\s+partAnimations=\{activeKeyframes\?\.parts \?\? null\} partColours=\{keyframeColours\}(?: live=\{previewSessionOverride != null\})? \/>/);
   const plain = src('editor/MeterRenderer.svelte');
   assert.match(plain, /partAnimations\?\.get\?\.\(METER_CELL_PART\)/);
   assert.match(plain, /const lampVars = \(index, lit\) => `\$\{optionRankVars\(index, segments, lit - 1\)\}\$\{lampsPlay\.colours\}`;/);

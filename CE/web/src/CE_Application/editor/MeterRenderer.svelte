@@ -12,6 +12,8 @@
   // (utils/optionStagger.js), so one animation reaches them one after another, as on a meter drawn
   // with parts (editor/MeterDeviceParts.svelte). Nothing playing, a segment is drawn as it always was.
   import { METER_CELL_PART } from '../models/meterDeviceParts.js';
+  import { untrack } from 'svelte';
+  import { progressMotionOf, progressMoves, doneFlashAt, milestonesAt, percentText, DONE_FLASH_MS } from '../utils/progressMotion.js';
   import { animationDeclaration, colourVariables } from '../utils/keyframeAnimation.js';
   import { optionRankVars } from '../utils/optionStagger.js';
   import {
@@ -24,7 +26,7 @@
   // null (utils/valueDrawn.js) — a power-up sweep; the reading and the peak stay the meter's own.
   // `partAnimations`, `partColours`: what plays on the meter's parts, of which this look has one,
   // every lamp.
-  let { control = null, width = 0, height = 0, drawnValue = null, partAnimations = null, partColours = null } = $props();
+  let { control = null, width = 0, height = 0, drawnValue = null, partAnimations = null, partColours = null, live = false } = $props();
 
   function css(hex, fallback = 'rgba(255,255,255,0.9)') {
     const s = String(hex ?? '').replace(/^#/, '').trim();
@@ -41,6 +43,34 @@
 
   let cfg = $derived(meterConfig(control));
   let pos = $derived(Number.isFinite(drawnValue) ? Math.max(0, Math.min(1, drawnValue)) : meterDrawnPosition(cfg));
+
+  // --- The Progress bar's motion (utils/progressMotion.js; the Components showcase's Progress bar) -------
+  // In Preview and the plug-in only, on a bar laid across. Stripes and a light inside the fill's clip, so
+  // they go only as far as the fill; marks, the percentage and a flash on the track. Its Demo is a test
+  // signal's level the surface gives the bar (utils/progressMotion.js progressLevel). Under reduced motion
+  // nothing runs or flashes; the marks and the percentage still say how far it is.
+  function prefersReducedMotion() {
+    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  let progress = $derived(String(control?._children?.Core?.controlType ?? '') === 'ProgressBar' && control?._children?.Progress
+    ? progressMotionOf(control._children.Progress) : null);
+  let progressLive = $derived(live && !!progress && progressMoves(progress));
+  let progressFx = $derived(progressLive && !prefersReducedMotion());
+  let doneAt = $state(-1);
+  let doneNow = $state(0);
+  let lastPos = null;
+  $effect(() => {
+    const p = pos;
+    untrack(() => {
+      if (progressFx && progress.doneFlash && lastPos !== null && lastPos < 0.999 && p >= 0.999) {
+        doneAt = performance.now();
+        const step = () => { doneNow = performance.now(); if (doneNow - doneAt < DONE_FLASH_MS + 40) requestAnimationFrame(step); };
+        requestAnimationFrame(step);
+      }
+      lastPos = p;
+    });
+  });
+  let doneFlash = $derived(progressFx ? doneFlashAt(doneNow - doneAt) : 0);
   let peak = $derived(cfg.__peak); // normalized 0..1, or undefined in static editor view
   let orientation = $derived(String(cfg.orientation ?? 'horizontal'));
   let vertical = $derived(orientation === 'vertical');
@@ -117,6 +147,26 @@
 </script>
 
 <div class="meter" data-drawn={pos.toFixed(4)} class:vertical style={`width:${width}px; height:${height}px; color:${textCss}; font-family:${fontFamily}; font-size:${fontSize}px;`}>
+  <!-- The Progress bar's motion over its row, at `at` (0..1) along it: the fill as far as it goes, or the
+       segments lit. Stripes and the light in a layer as long as that; the marks, the percentage and the
+       flash along the row. -->
+  {#snippet progressMarks(at)}
+    {#if !vertical && (progress.stripes || (progressFx && progress.shimmer))}
+      <div class="mp-lit" style={`width:${(at * 100).toFixed(2)}%;`}>
+        {#if progress.stripes}<div class="mp-stripes" class:mp-runs={progressFx}></div>{/if}
+        {#if progressFx && progress.shimmer}<div class="mp-shimmer"></div>{/if}
+      </div>
+    {/if}
+    {#if progress.milestones}
+      {#each milestonesAt(at) as m (m.at)}
+        <div class="mp-mark" class:lit={m.lit} style={vertical ? `bottom:calc(${m.at * 100}% - 1px);` : `left:calc(${m.at * 100}% - 1px);`}></div>
+      {/each}
+    {/if}
+    {#if progress.percent && !vertical}
+      <div class="mp-percent" class:inside={at > 0.78} style={`left:${(at * 100).toFixed(2)}%;`}>{percentText(at)}</div>
+    {/if}
+    {#if progress.doneFlash && doneFlash > 0}<div class="mp-done" style={`opacity:${(doneFlash * 0.7).toFixed(3)};`}></div>{/if}
+  {/snippet}
   <div class="meter-body">
     {#if arc}
       <svg class="meter-arc" viewBox={`0 0 ${Math.max(1, width)} ${Math.max(1, height)}`} preserveAspectRatio="xMidYMid meet">
@@ -196,12 +246,14 @@
             <div class="meter-tick" style={vertical ? `bottom:${t.pos * 100}%;` : `left:${t.pos * 100}%;`}></div>
           {/each}
         {/if}
+        {#if progressLive}{@render progressMarks(segments > 0 ? lit / segments : pos)}{/if}
       </div>
     {:else}
       <div class="meter-track" style={`${barStyle} background:${trackCss}; border-radius:${num(cfg.rounded, 3)}px;`}>
         <div class="meter-clip" style={vertical ? `height:${pos * 100}%;` : `width:${pos * 100}%;`}>
           <div class="meter-fill" style={`${vertical ? `height:${pos > 0 ? 100 / pos : 100}%; width:100%` : `width:${pos > 0 ? 100 / pos : 100}%; height:100%`}; background:${gradientCss}; border-radius:${num(cfg.rounded, 3)}px;`}></div>
         </div>
+        {#if progressLive}{@render progressMarks(pos)}{/if}
         {#if cfg.peakHold === true && peak !== undefined && peak > 0}
           <div class="meter-peak" style={vertical ? `bottom:${peak * 100}%; background:${peakCss};` : `left:${peak * 100}%; background:${peakCss};`}></div>
         {/if}
@@ -232,6 +284,44 @@
 
   .meter-track { position: relative; flex: 1 1 auto; align-self: stretch; overflow: hidden; }
   .meter-clip { position: absolute; left: 0; bottom: 0; top: 0; overflow: hidden; }
+  /* The Progress bar's motion (utils/progressMotion.js). */
+  .mp-lit { position: absolute; left: 0; top: 0; bottom: 0; overflow: hidden; pointer-events: none; }
+  .mp-stripes {
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.22) 0 6px, rgba(255,255,255,0) 6px 12px);
+    background-size: 17px 17px;
+  }
+  .mp-stripes.mp-runs { animation: mp-stripes 0.8s linear infinite; }
+  @keyframes mp-stripes { from { background-position: 0 0; } to { background-position: 17px 0; } }
+  .mp-shimmer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 40%;
+    background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.45), rgba(255,255,255,0));
+    animation: mp-shimmer 2.2s ease-in-out infinite;
+  }
+  @keyframes mp-shimmer { 0% { left: -45%; } 60%, 100% { left: 105%; } }
+  .mp-mark { position: absolute; background: rgba(255,255,255,0.28); }
+  .meter:not(.vertical) .mp-mark { top: 0; bottom: 0; width: 2px; }
+  .meter.vertical .mp-mark { left: 0; right: 0; height: 2px; }
+  .mp-mark.lit { background: rgba(255,255,255,0.9); }
+  /* On a chip of its own, so it reads on any fill and any row, thick or thin: just past the fill's end,
+     inside it near the end, where there is no room past it. */
+  .mp-percent {
+    position: absolute;
+    top: 50%;
+    transform: translate(4px, -50%);
+    padding: 1px 3px;
+    border-radius: 3px;
+    background: rgba(0,0,0,0.62);
+    font: 700 9px/1 'JetBrains Mono', ui-monospace, monospace;
+    color: rgba(255,255,255,0.95);
+    white-space: nowrap;
+  }
+  .mp-percent.inside { transform: translate(calc(-100% - 4px), -50%); }
+  .mp-done { position: absolute; inset: 0; background: #FFFFFF; pointer-events: none; }
   .meter.vertical .meter-clip { top: auto; right: 0; width: 100%; }
   .meter-fill { position: absolute; left: 0; bottom: 0; }
   .meter-peak { position: absolute; }

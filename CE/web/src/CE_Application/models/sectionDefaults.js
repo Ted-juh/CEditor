@@ -1974,6 +1974,18 @@ export const SECTION_DEFAULTS = {
     demo: 'off',
   },
 
+  // A Progress bar's motion (utils/progressMotion.js; the Components showcase's Progress bar), drawn by the
+  // meter's renderer in Preview and the player. A Progress bar sends nothing.
+  Progress: {
+    _type: 'Progress',
+    stripes: false,               // stripes running along the fill
+    shimmer: false,               // a light sweeping along the fill now and then
+    doneFlash: false,             // the bar flashing as it fills
+    milestones: false,            // a mark at each quarter, lit as the fill passes it
+    percent: false,               // the percentage riding at the fill's end
+    demo: 'off',                  // off | load | stages: in Preview only, as a test signal, never in a plug-in
+  },
+
   // A Number's or a Range's motion (utils/spinnerMotion.js; the Components showcase's Number and Range),
   // drawn over the spinner in Preview and the player, never sent. Its fields are native fields in Preview,
   // where the text engine cannot cut the letters, so what plays as the value changes is drawn round them.

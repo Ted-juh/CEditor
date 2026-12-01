@@ -1395,7 +1395,8 @@ export const COMPONENT_TYPES = {
    */
   ProgressBar: {
     // Parts: the meter a control set draws it as (models/meterDeviceParts.js), hidden until on.
-    sections: ['Background', 'Meter', 'Text', 'Effects', 'Parts', 'DeviceBindings', 'Scripts'],
+    // `Progress`: its motion (utils/progressMotion.js), drawn in Preview and the player only.
+    sections: ['Background', 'Meter', 'Progress', 'Text', 'Effects', 'Parts', 'DeviceBindings', 'Scripts'],
     // HOST AUTOMATION: none, for the Meter's reason. It reports; a host writing the reading would
     // be arguing with whatever is doing the work.
     exportValues: [],

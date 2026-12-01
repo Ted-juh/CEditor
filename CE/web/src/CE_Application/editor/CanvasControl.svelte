@@ -3876,7 +3876,7 @@
       {/if}
     {:else if ownRenderer === 'Meter' && !hasAnatomy}
       <MeterRenderer control={renderControl} width={displayW} height={displayH} {drawnValue}
-        partAnimations={activeKeyframes?.parts ?? null} partColours={keyframeColours} />
+        partAnimations={activeKeyframes?.parts ?? null} partColours={keyframeColours} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Shape'}
       <ShapeRenderer control={renderControl} width={displayW} height={displayH} />
     {:else if ownRenderer === 'Keyboard'}

@@ -49,6 +49,7 @@ import { COMBOBOX_PRESETS } from '../src/CE_Application/utils/comboboxPresets.js
 import { LISTBOX_PRESETS } from '../src/CE_Application/utils/listboxPresets.js';
 import { TEXT_INPUT_PRESETS } from '../src/CE_Application/utils/textInputPresets.js';
 import { NUMBER_PRESETS, RANGE_PRESETS } from '../src/CE_Application/utils/spinnerPresets.js';
+import { PROGRESS_PRESETS } from '../src/CE_Application/utils/progressPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3515,3 +3516,33 @@ const spinnerPanels = (prefix, make, what) => [
 
 export const NUMBER_PANELS = spinnerPanels('number', numberPanel, 'number');
 export const RANGE_PANELS = spinnerPanels('range', rangePanel, 'range');
+
+// --- The Progress bar (docs/design/component-presets.md, The Progress bar) -------------------------------
+// Four panels, four tiles to a row, each tile a bar laid across. A bar moves only as something gets on:
+// every tile but Attention's is filled by a Demo (a test signal, Preview only, never in a plug-in).
+const PROGRESS_LOOKS = {
+  attention: { set: 'graphite-studio', bg: 'FF16181B', ink: 'FFE8EAED', how: 'FF5AB4FF', what: 'FF9AA3AD' },
+  fill: { set: 'neon', bg: 'FF10161F', ink: 'FFEAF7F8', how: 'FFB6FFFA', what: 'FFB9C6CE' },
+  // A full track, not a thin row of segments: the percentage and the marks read on it.
+  done: { set: 'graphite', bg: 'FF17191C', ink: 'FFE8EAED', how: 'FF7FB8FF', what: 'FF9AA3AD' },
+  demo: { set: 'eurorack', bg: 'FF151515', ink: 'FFEDEDED', how: 'FFFFC857', what: 'FFA3A3A3' },
+};
+const progressPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'progress', title: 'Progress bar', type: 'ProgressBar', presets: PROGRESS_PRESETS, looks: PROGRESS_LOOKS,
+  group, label, note, size: [200, 22], tileW: 236, columns: 4, above: 16, script,
+  // Its Original parts: the bar's own fill, which a set drawing it as a device does not have.
+  tile: (c, entry) => { c._children.Core.controlForm = 'original'; Object.assign(c._children.Progress, tile(entry)); },
+});
+/** Filled by a Demo everywhere but Attention: Stages where a mark or the flash wants a clear step. */
+const progressFills = (entry, group) => {
+  if (group === 'demo') return { demo: entry.slug };
+  if (group === 'attention') return { demo: 'off' };
+  return { demo: entry.slug === 'marks' ? 'stages' : 'load' };
+};
+
+export const PROGRESS_PANELS = [
+  ['progress-attention', () => progressPanel('attention', 'Attention', 'the whole bar. Look here plays from a script; Beat pulse waits for the transport: press Play.', (e) => progressFills(e, 'attention'), lookHereScript('bar'))],
+  ['progress-fill', () => progressPanel('fill', 'Fill', 'the fill, busy while it goes. Each is filled by a Demo in Preview.', (e) => progressFills(e, 'fill'))],
+  ['progress-done', () => progressPanel('done', 'Done', 'how far it has got. Each is filled by a Demo in Preview.', (e) => progressFills(e, 'done'))],
+  ['progress-demo', () => progressPanel('demo', 'Demo', 'the bar filled in Preview, as a test signal, never in a plug-in. A value given to it takes over.', (e) => progressFills(e, 'demo'))],
+];

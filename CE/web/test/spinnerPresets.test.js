@@ -35,7 +35,8 @@ test('the catalogues: four groups in order, 13 presets each, under Number and Ra
       }
     }
   }
-  assert.deepEqual(COMPONENT_PRESETS.slice(-3).map((c) => c.component), ['Text input', 'Number', 'Range']);
+  const at = COMPONENT_PRESETS.findIndex((c) => c.component === 'Text input');
+  assert.deepEqual(COMPONENT_PRESETS.slice(at, at + 3).map((c) => c.component), ['Text input', 'Number', 'Range']);
 });
 
 test('a preset file keeps the spinner\'s own words and switches', () => {

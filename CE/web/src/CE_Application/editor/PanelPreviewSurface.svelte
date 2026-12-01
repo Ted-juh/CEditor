@@ -194,6 +194,7 @@
   import { listboxMotionOf, listboxMoves } from '../utils/listboxMotion.js';
   import { textInputMotionOf, textInputMoves } from '../utils/textInputMotion.js';
   import { spinnerMotionOf, spinnerMoves } from '../utils/spinnerMotion.js';
+  import { progressMotionOf } from '../utils/progressMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -1971,7 +1972,7 @@
     const loop = () => {
       // A falling peak, a test signal or a needle on its way (utils/meterMotion.js) each want a frame.
       const anyPeak = flatControls(orderedControls ?? []).some((c) =>
-        (isMeterFamily(c?._children?.Core?.controlType) && meterMoves(c?._children?.Meter)) || peakChannels(c).length > 0);
+        (isMeterFamily(c?._children?.Core?.controlType) && (meterMoves(c?._children?.Meter) || progressDemoOn(c))) || peakChannels(c).length > 0);
       if (!anyPeak) { meterTickerRunning = false; return; } // self-stop when none remain
       if (hostShown) meterClock = Date.now();   // the peak decays by the time, seen or not
       meterAnimationFrame = requestAnimationFrame(loop);
@@ -2023,6 +2024,9 @@
 
   // What moves a meter on the ticker: its peak falling, a test signal, a needle's ballistics.
   const meterTestKind = (meter) => (testSignals ? String(meter?.testSignal ?? '') : '');
+  // A Progress bar's Demo (utils/progressMotion.js) moves it as a test signal does.
+  const progressDemoOn = (c) => testSignals && String(c?._children?.Core?.controlType ?? '') === 'ProgressBar'
+    && progressMotionOf(c?._children?.Progress ?? {}).demo !== 'off';
   function meterMoves(meter) {
     return meter?.peakHold === true || !!meterTestKind(meter) || !!meterBallistics(meter);
   }
@@ -2043,7 +2047,10 @@
     const session = sessionFor(control);
     const routed = session?.valueOverrideEnabled === true;
     // A test signal is the level only while nothing else gives one (utils/meterMotion.js).
-    const testKind = !routed && !(range && range.value !== undefined) ? meterTestKind(meter) : '';
+    // A Progress bar's Demo is a test signal of its own (utils/progressMotion.js): Preview only, as one is.
+    const progressDemo = testSignals && String(base?._children?.Core?.controlType ?? '') === 'ProgressBar'
+      ? progressMotionOf(base?._children?.Progress ?? {}).demo : 'off';
+    const testKind = !routed && !(range && range.value !== undefined) ? (progressDemo !== 'off' ? progressDemo : meterTestKind(meter)) : '';
     if (testKind) { ensureMeterTicker(); void meterClock; }
     const value = routed
       ? numberOr(session.valueOverride, 0)

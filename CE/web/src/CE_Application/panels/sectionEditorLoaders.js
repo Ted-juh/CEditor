@@ -59,6 +59,7 @@ const LAZY_COMPONENT_LOADERS = {
   combobox: () => import('../sections/ComboboxEditor.svelte'),
   textinput: () => import('../sections/TextInputEditor.svelte'),
   spinner: () => import('../sections/SpinnerEditor.svelte'),
+  progress: () => import('../sections/ProgressEditor.svelte'),
   splitzone: () => import('../sections/SplitZoneEditor.svelte'),
   phrase: () => import('../sections/PhraseEditor.svelte'),
   recorder: () => import('../sections/RecorderEditor.svelte'),

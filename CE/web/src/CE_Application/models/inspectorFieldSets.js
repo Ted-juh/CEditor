@@ -37,8 +37,23 @@ import { COMBOBOX_DEMOS, COMBOBOX_DEMO_LABELS } from '../utils/comboboxMotion.js
 import { LISTBOX_DEMOS, LISTBOX_DEMO_LABELS } from '../utils/listboxMotion.js';
 import { TEXT_INPUT_DEMOS, TEXT_INPUT_DEMO_LABELS } from '../utils/textInputMotion.js';
 import { SPINNER_DEMOS, SPINNER_DEMO_LABELS } from '../utils/spinnerMotion.js';
+import { PROGRESS_DEMOS, PROGRESS_DEMO_LABELS } from '../utils/progressMotion.js';
 
 // The Panic's motion (utils/panicMotion.js), drawn in Preview and the player, never sent.
+// The Progress bar's motion (utils/progressMotion.js), drawn in Preview and the player. A bar sends nothing.
+export const PROGRESS_MOTION_FIELDS = [
+  { key: 'stripes', kind: 'toggle', label: 'Stripes', span: 1, defaultOn: false, hint: 'Stripes running along the fill.' },
+  { key: 'shimmer', kind: 'toggle', label: 'Shimmer', span: 1, defaultOn: false, hint: 'A light sweeping along the fill now and then.' },
+  { key: 'doneFlash', kind: 'toggle', label: 'Done flash', span: 1, defaultOn: false, hint: 'The bar flashing as it fills.' },
+  { key: 'milestones', kind: 'toggle', label: 'Marks', span: 1, defaultOn: false, hint: 'A mark at each quarter, lit as the fill passes it.' },
+  { key: 'percent', kind: 'toggle', label: 'Percent', span: 1, defaultOn: false, hint: 'The percentage riding at the fill\'s end.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: PROGRESS_DEMOS,
+    hint: 'In Preview only: the bar loading by itself (Load) or a stage at a time (Stages), as a test signal is, until a value is given to it. Never in an exported plug-in.',
+    options: PROGRESS_DEMOS.map((demo) => [demo, PROGRESS_DEMO_LABELS[demo]]),
+  },
+];
+
 // The Number's and the Range's motion (utils/spinnerMotion.js), drawn in Preview and the player, never sent.
 export const SPINNER_MOTION_FIELDS = [
   { key: 'fieldFlash', kind: 'toggle', label: 'Field flash', span: 1, defaultOn: false, hint: 'The field flashing as the value changes.' },
@@ -889,6 +904,7 @@ export const FIELD_SETS = {
   Listbox: LISTBOX_MOTION_FIELDS,
   TextInput: TEXT_INPUT_MOTION_FIELDS,
   Spinner: SPINNER_MOTION_FIELDS,
+  Progress: PROGRESS_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

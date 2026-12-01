@@ -3274,3 +3274,47 @@ moved by a Demo.
   `browser-checks/spinnerShowcase.mjs` in Chromium (in runAll, one check for both), nothing sent through a
   Demo, a press taking over; and `webkitgtk/spinnerMotion.js` in WebKitGTK (9 checks and the frame rates,
   run by hand through `meterButtonParts.py`): 61 to 62 frames a second.
+
+## The Progress bar (2026-12-01)
+
+The forty-second component, the first of the last group of layout controls.
+
+### What it is
+
+- **What it draws.** The Meter's engine laid across (`editor/MeterRenderer.svelte`): a track with its fill
+  clipped, or a row of segments, as the control set says; or, where the set draws it as a device (its
+  parts, `models/meterDeviceParts.js`), that device instead, unless its form is Original parts.
+- **What moves already.** The whole bar, and its level: a meter's test signal moves it in Preview.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole bar |
+| Fill | 2 | Stripes (running along the fill), Shimmer (a light sweeping along it) |
+| Done | 2 | Done flash, Marks (each quarter, lit as passed), Percent (on a chip at the fill's end) |
+| Demo | 2 | Load (unevenly, held full, again), Stages (a quarter at a time) |
+
+**Panels**, four, four tiles to a row, each a bar in its Original parts: Attention (Graphite Studio), Fill
+(Neon), Done (Graphite), Demo (Eurorack). Every tile but Attention's is filled by a Demo.
+
+### As built (2026-12-01)
+
+- **A section of its own, `Progress`**, on the Progress bar only, its editor's Motion section.
+- **The Demo is a test signal**: the surface gives the bar the Demo's level (`progressLevel`, two more
+  kinds of `meterTestLevel`) where it gives a meter its test signal's, on the same ticker (which had to be
+  told the Demo moves, or it stopped itself), so a value given to the bar takes it over by the meter's own
+  rule.
+- **Most sets draw the bar as a device.** The first check found no fill in Eurorack's bars: 64 of the 79
+  built-in sets draw a Progress bar from its parts, not the meter renderer. What draws on the fill is refused
+  there with the way out (Original parts), and the showcase's tiles are in their Original parts. On the
+  renderer's own drawing it works on a track and on a row of segments alike: one snippet, a layer as long
+  as the lit part for the stripes and the light, the marks and the chip along the row.
+- **The percentage is on a chip.** Blueprint draws a 6 px row of segments; dark words inside it could not
+  be read. The chip reads on any fill, past its end until near the end, then inside.
+- **Refused:** what draws on the fill where a set draws the bar as a device; Percent on a bar that stands
+  up; a Demo on a bar that shows a control's value.
+- **Checked by** `test/progressMotion.test.js` and `test/progressPresets.test.js`;
+  `browser-checks/progressShowcase.mjs` in Chromium (in runAll); and `webkitgtk/progressMotion.js` in
+  WebKitGTK (4 checks and the frame rates, run by hand through `meterButtonParts.py`): 58 to 62 frames a
+  second.

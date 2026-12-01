@@ -1268,6 +1268,19 @@ in the fields and nothing is sent. Press it and it waits for you, two seconds af
 again. All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the
 Demo never in a plug-in; under reduced motion nothing moves, and the bar still shows where the value is.
 
+### Progress bar motion
+
+A **Progress bar** in its **Original parts** (Core, Form) has a **Motion** section of its own: stripes
+running along the fill (**Stripes**), a light sweeping along it now and then (**Shimmer**), the bar
+flashing as it fills (**Done flash**), a mark at each quarter lit as the fill passes it (**Marks**), and the
+percentage riding at the fill's end on a chip of its own (**Percent**). They draw on the bar's own fill, a
+track or a row of segments, so a set that draws the bar as a device refuses them. **Demo** fills the bar by
+itself in Preview, loading unevenly, holding full and starting again (**Load**), or a quarter at a time
+(**Stages**): it is the bar's level, as a meter's **Test signal** is, so any drawing shows it, and a value
+given to the bar takes it over. All of it plays in Preview and the exported plug-in, never on the canvas
+while you edit, and the Demo never in a plug-in; under reduced motion the stripes stand still and nothing
+flashes or sweeps, and the marks and the percentage still say how far it has got.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -2094,6 +2107,10 @@ on a field no hand can type in (with no Demo), and Float name on a field with no
 **Number** and **Range** each have **Attention**, the whole spinner; **Count** (Field flash, Old value, Edge
 glow), **Step** (Step flash, Throw, Bar) and **Demo** (Count, Wander), settings. A Demo and the Bar are
 refused on a spinner with no room between Min and Max.
+**Progress bar** has **Attention**, the whole bar; **Fill** (Stripes, Shimmer), **Done** (Done flash, Marks,
+Percent) and **Demo** (Load, Stages), settings. What draws on the fill is refused where a set draws the bar
+as a device (choose Original parts), Percent on a bar that stands up, and a Demo on a bar that shows a
+control's value.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2346,7 +2363,7 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   thirty-eighth: **Listbox Attention**, **Hover**, **Select**, **Rows** and **Demo**. **Text input** is the
   thirty-ninth: **Text input Attention**, **Focus**, **Type** and **Demo**. **Number** and **Range**
   are the fortieth and forty-first: **Number Attention**, **Count**, **Step** and **Demo**, and the same four for
-  **Range**.
+  **Range**. **Progress bar** is the forty-second: **Progress bar Attention**, **Fill**, **Done** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2460,6 +2477,8 @@ Most of them play by themselves. A few wait for you:
   On the **Number** and **Range** panels each spinner but Attention's is moved by a Demo, and nothing is
   sent; press one and it waits for you (a step you take is sent). Their Attention panels' Look here runs a
   small script.
+  On the **Progress bar** panels each bar but Attention's is filled by a Demo; **Progress bar Attention**'s
+  Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

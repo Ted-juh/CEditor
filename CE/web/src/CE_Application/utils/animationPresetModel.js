@@ -248,6 +248,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Listbox.')) sections.add('Listbox');
     if (path.startsWith('TextInput.')) sections.add('TextInput');
     if (path.startsWith('Spinner.')) sections.add('Spinner');
+    if (path.startsWith('Progress.')) sections.add('Progress');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -703,6 +704,28 @@ export function numpadRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Progress bar preset would play on nothing on this one as it is set up, or '' (the Components
+ * showcase's Progress bar: utils/progressMotion.js). What is drawn on the fill wants the bar's own fill, not
+ * a set's device; the percentage rides along a bar laid across; and a Demo is a test signal's level, which a
+ * bar fed by a control (its source) never shows.
+ */
+export function progressRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'ProgressBar') return '';
+  const fields = preset?.fields ?? {};
+  const meter = drawn._children.Meter ?? {};
+  // Drawn on the bar's own fill: a set that draws the bar as a device (its parts) has no such fill.
+  if (['stripes', 'shimmer', 'doneFlash', 'milestones', 'percent'].some((key) => fields[`Progress.${key}`] === true) && meterDeviceDrawn(drawn)) {
+    return 'It is drawn on the bar\'s own fill, and this set draws the bar as a device: choose Original parts (Core, Form).';
+  }
+  if (fields['Progress.percent'] === true && String(meter.orientation ?? 'horizontal') === 'vertical') {
+    return 'It rides along a bar laid across, and this one stands up: set the Orientation to Horizontal (Meter).';
+  }
+  const demo = fields['Progress.demo'];
+  if (demo && demo !== 'off' && meter.valueSourceId) return 'It fills the bar by itself, and this one shows a control\'s value: clear its Source (Meter).';
+  return '';
+}
+
+/**
  * Why a Number or a Range preset would play on nothing on this one as it is set up, or '' (the Components
  * showcase's Number and Range: utils/spinnerMotion.js). A Demo and the bar want room between Min and Max.
  */
@@ -1146,7 +1169,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) || labelRefuses(preset, drawn) || comboboxRefuses(preset, drawn) || listboxRefuses(preset, drawn) || textInputRefuses(preset, drawn) || spinnerRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) || labelRefuses(preset, drawn) || comboboxRefuses(preset, drawn) || listboxRefuses(preset, drawn) || textInputRefuses(preset, drawn) || spinnerRefuses(preset, drawn) || progressRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};
