@@ -17,7 +17,7 @@ import { debugDockState } from '../src/CE_Application/stores/debugDock.js';
 import { displayTabRequest } from '../src/CE_Application/stores/displayTab.js';
 import { keyframeOverlays } from '../src/CE_Application/stores/keyframeOverlays.js';
 import { updateControlProperty } from '../src/CE_Application/stores/controls.js';
-import { animationPresetLibrary } from '../src/CE_Application/stores/animationPresetLibrary.js';
+import { animationPresetLibrary, COMPONENT_PRESETS } from '../src/CE_Application/stores/animationPresetLibrary.js';
 import { editorTarget, activateEditorTarget } from '../src/CE_Application/stores/editorTarget.js';
 
 const CONTROL_ID = 'ctrl_anim';
@@ -358,6 +358,13 @@ window.__anim = {
     groups: section.dataset.builtinGroups.split('|'),
     count: Number(section.dataset.builtinCount),
     first: section.dataset.builtinFirst,
+  })),
+  // The same, worked out from the presets themselves, as the list ought to show them.
+  builtinExpected: () => COMPONENT_PRESETS.map((component) => ({
+    component: component.component,
+    groups: component.groups.map((group) => group.label),
+    count: component.groups.reduce((n, group) => n + group.entries.length, 0),
+    first: `${component.groups[0].entries[0].name} ${component.groups[0].entries[0].how}`,
   })),
   openComponent: (name) => document.querySelector(`[data-builtin-component="${name}"] .tog`)?.click(),
   builtinRow: (id) => {

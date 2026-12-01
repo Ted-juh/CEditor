@@ -7,8 +7,8 @@ branch**: start from that branch (see [Prompt for Claude Code](#prompt-for-claud
 
 Paste the section [Prompt for Claude Code](#prompt-for-claude-code) to start the next session.
 
-**Items 0 to 4 are done, and item 5 as far as it goes without redesigning the canvas renderer**, on
-`claude/new-session-9v4p0l`: see [Where it stands](#where-it-stands), which ends on what is left.
+**Items 0 to 5 are done**, on `claude/new-session-9v4p0l`: see [Where it stands](#where-it-stands), which
+ends on what stays per component by design.
 
 ---
 
@@ -313,7 +313,7 @@ one undo takes a preset off. **Controls' own** gains **Off the timeline** (`scen
 `controlsOffTimeline`): each control's transitions and own motion, read only, with **Animation tab**.
 `browser-checks/designerLibrary.mjs`, on Knob Touch.
 
-**Item 5, as far as it goes.**
+**Item 5, done.**
 - `utils/motionSources.js` says once, for the preview surface and the scenery, which sections hold a
   component's own motion, who carries them and whether they move: the surface's ten
   `apply<X>MotionSource` functions are one loop over it, `isScenery`'s per-component lines and the
@@ -327,18 +327,26 @@ one undo takes a preset off. **Controls' own** gains **Off the timeline** (`scen
   defined once. Their HTML was compared before and after in each state; the same.
 - `applyPresetPatch`'s forty refusals are a list (`DRAWN_REFUSALS`, item 3).
 
-**What is left.**
-- **The canvas renderer's per-component wiring** (`editor/CanvasControl.svelte`: the section read, the
-  `…Live` test, the overlay mounted). Each overlay takes props of its own (a Tab container's pages and the
-  index drawn, a Scroll area's content box), so folding them into a loop means giving the overlays one
-  shape first: a redesign of thirty-odd components, not a list to fold. `motionSources.js` is where the
-  live test would come from.
+**What was left, and what became of it.**
+- **The canvas's overlays.** This record said "thirty-odd"; there are eight (Label, Combobox, Text input,
+  Number and Range, Tab container, Scroll area, Image, Group and Container). The other components draw
+  their motion inside renderers of their own, which `editor/CanvasControl.svelte` mounts once each by
+  `ownRenderer`. What each of the eight read twice over, the section's motion read whole and whether it
+  plays, is `motionSources.js` `motionDrawn` now, so a component's motion reader and its test of being on
+  are said once, for the surface, the scenery and the canvas; `componentMotion.test.js` holds the canvas to
+  it. The rest stays per component, on purpose: the section is read from different stages of the drawing
+  (a Spinner's and a Tab container's from the control as the surface gives it, so their Demos cannot feed
+  themselves; a Label's and a Text input's from the control as drawn), the Combobox is told by its source's
+  Behavior, and each overlay sits at a place of its own in the markup with props of its own. Giving them one
+  shape would redesign eight overlays and change nothing they do.
 - **The thirty value sources** in the preview surface compute a value from the session, each its own way:
   they stay, as this record said they should.
-- **`animationTab.mjs`'s list of components** (each one's groups, count and first row) is still written out;
-  a new component adds its row there, as it adds its line to `test/support/componentOrder.js`.
-- A new component still writes its preset tables (the file contract), its refusal, and its entries in the
-  registry and in `motionSources.js`; the tests above say when one is missing.
+- **`animationTab.mjs`** works its built-in rows out from `COMPONENT_PRESETS` and holds their order to
+  `test/support/componentOrder.js`: a new preset or a new component needs no line there.
+
+**What a new component still writes**: its preset tables (the file contract), its refusal, its entry in the
+registry and in `motionSources.js`, and, when its motion is an overlay on the canvas, its `motionDrawn` line
+and its mount. The tests above say when one is missing.
 
 ## Where each component's motion lives
 
@@ -484,9 +492,8 @@ CLAUDE.md's count follows).
 Read CLAUDE.md, then docs/design/animation-editor-handoff.md, "Where it stands" first. The work is on
 the branch claude/new-session-9v4p0l, not on the default branch: fetch it and start your branch from
 it (git fetch origin claude/new-session-9v4p0l && git checkout -B <your branch> FETCH_HEAD).
-Items 0 to 4 are done, and item 5 as far as its record says. What is left is listed at the end of
-"Where it stands": decide with me whether the canvas renderer's motion overlays should be given one
-shape so their wiring can fold into motionSources.js, before starting on it.
+Items 0 to 5 are done; "Where it stands" ends on what stays per component by design and what a new
+component still writes. Start from what I ask for next.
 Look at the editor in the running app as "How to look at it" shows, before and after.
 Verify locally before pushing (npm run test:all, npm run build, npm run test:browser,
 npm run test:component-behavior; rerun a failed browser check alone before reading it as real),

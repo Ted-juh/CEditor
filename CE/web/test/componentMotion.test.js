@@ -130,3 +130,22 @@ test('what Preview and the scenery know of a component\'s motion (utils/motionSo
   assert.deepEqual(Object.keys(MOTION_AT_REST).sort(), ['Frame', 'Image']);
   assert.equal(withMotionSources(createControl('Label'), null, true), null, 'nothing on: handed on as it came');
 });
+
+test('the canvas reads each overlay\'s motion through the same sources, and plays it only on a preview surface', async () => {
+  const { MOTION_SOURCES, motionDrawn } = await import('../src/CE_Application/utils/motionSources.js');
+  for (const source of MOTION_SOURCES) {
+    const entry = COMPONENT_MOTION.find((candidate) => candidate.section === source.section);
+    const section = createControl(entry.types[0])._children[source.section];
+    assert.deepEqual(motionDrawn(source.section, null, true), { motion: null, live: false }, `${source.section} not carried`);
+    assert.deepEqual(motionDrawn(source.section, section, true), { motion: source.motionOf(section), live: false }, `${source.section} at rest`);
+    const toggle = entry.groups.flatMap((group) => group.fields).find((field) => field.kind === 'toggle' && field.defaultOn === false);
+    const on = { ...section, [toggle.key]: true };
+    assert.equal(motionDrawn(source.section, on, true).live, true, `${source.section} on, in Preview`);
+    assert.equal(motionDrawn(source.section, on, false).live, false, `${source.section} on, on the editor's canvas`);
+  }
+  // Each overlay the canvas mounts for a section of these is fed by motionDrawn, and no reader of its own.
+  const canvas = source('editor', 'CanvasControl.svelte');
+  const drawn = [...canvas.matchAll(/motionDrawn\('(\w+)'/g)].map((match) => match[1]).sort();
+  assert.deepEqual(drawn, ['Combobox', 'Frame', 'Image', 'Label', 'ScrollArea', 'Spinner', 'TabContainer', 'TextInput']);
+  assert.doesNotMatch(canvas, /import \{[^}]*\b\w+MotionOf\b[^}]*\} from '\.\.\/utils\/\w+Motion\.js'/);
+});

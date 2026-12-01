@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { COMPONENT_ORDER } from '../test/support/componentOrder.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../dist-scenery');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
@@ -834,102 +835,18 @@ const copy = await ev(() => window.__anim.storedAnimation('pressEcho2'));
 assert.equal(copy.preset.id, savedPreset.id);
 assert.match(await ev(() => window.__anim.presetReport()), /on 1 control, linked/);
 
-check('the Knob\'s, the Slider\'s, the Button\'s, the Choice group\'s, the Meter\'s, the LCD\'s and the Keyboard\'s built-in presets are listed under them, by group; one applies linked, one that needs a cap says it is refused before Apply', async () => {});
-assert.deepEqual(await ev(() => window.__anim.builtinRows()), [{
-  component: 'Knob', groups: ['Numbers', 'Ticks', 'Touch', 'Turning', 'Attention', 'Gestures', 'Words'], count: 49, first: 'Fly-out let go',
-}, {
-  component: 'Slider', groups: ['Numbers', 'Ticks', 'Touch', 'Moving', 'Attention', 'Gestures', 'Words'], count: 49, first: 'Fly-out let go',
-}, {
-  component: 'Button', groups: ['Press', 'Attention', 'Gestures', 'Light', 'Switch', 'Words', 'Signals', 'Thrown', 'Hold'], count: 52, first: 'Sink press',
-}, {
-  component: 'Choice group', groups: ['Attention', 'Choosing', 'Thumb', 'The chosen', 'Appear', 'Hover', 'New options'], count: 30, first: 'Pulse always',
-}, {
-  component: 'Meter', groups: ['Attention', 'Needle', 'Readout', 'Parts', 'Level', 'Ballistics', 'Segments', 'Words'], count: 41, first: 'Pulse always',
-}, {
-  component: 'LCD', groups: ['Motion', 'Screens', 'Power', 'Change', 'Pages', 'Backlight'], count: 26, first: 'Marquee a line too long',
-}, {
-  component: 'Keyboard', groups: ['Attention', 'Playing', 'Travel', 'Light', 'Notes in', 'Words', 'Together'], count: 27, first: 'Pulse always',
-}, {
-  component: 'Pixel Display', groups: ['Attention', 'Screens', 'Power', 'Change', 'Pages', 'Every element', 'Phosphor', 'Backlight'], count: 42, first: 'Pulse always',
-}, {
-  component: 'Envelope', groups: ['Attention', 'Play', 'Trace', 'Stages', 'Shape', 'Edit'], count: 24, first: 'Pulse always',
-}, {
-  component: 'XY pad', groups: ['Attention', 'Puck', 'Trail', 'Field', 'Corners', 'Readout', 'Demo'], count: 29, first: 'Pulse always',
-}, {
-  component: 'Step Sequencer', groups: ['Attention', 'Playhead', 'Trigger', 'Grid', 'Words', 'Edit', 'Demo'], count: 24, first: 'Pulse always',
-}, {
-  component: 'Pitch and mod wheels', groups: ['Attention', 'Wheel', 'Light', 'Readout', 'Trace', 'Demo'], count: 22, first: 'Pulse always',
-}, {
-  component: 'Drum Pads', groups: ['Attention', 'Strike', 'Light', 'Roll', 'Words', 'Demo'], count: 21, first: 'Pulse always',
-}, {
-  component: 'Crossfader', groups: ['Attention', 'Handle', 'Blend', 'Words', 'Demo'], count: 19, first: 'Pulse always',
-}, {
-  component: 'Chord Pad and Arp', groups: ['Attention', 'Chord', 'Walk', 'Words', 'Demo'], count: 18, first: 'Pulse always',
-}, {
-  component: 'Note Ribbon', groups: ['Attention', 'Touch', 'Notes', 'Glide', 'Demo'], count: 18, first: 'Pulse always',
-}, {
-  component: 'Transport', groups: ['Attention', 'Beat', 'Position', 'Tempo', 'Demo'], count: 17, first: 'Pulse always',
-}, {
-  component: 'Matrix', groups: ['Attention', 'Routes', 'Hand', 'Demo'], count: 14, first: 'Pulse always',
-}, {
-  component: 'Looper', groups: ['Attention', 'Loop', 'Curve', 'Record', 'Demo'], count: 18, first: 'Pulse always',
-}, {
-  component: 'Macro', groups: ['Attention', 'Knob', 'Lanes', 'Links', 'Demo'], count: 19, first: 'Pulse always',
-}, {
-  component: 'Turing machine', groups: ['Attention', 'Step', 'Chance', 'Gate', 'Demo'], count: 18, first: 'Pulse always',
-}, {
-  component: 'Recorder', groups: ['Attention', 'Playback', 'Record', 'Take', 'Demo'], count: 18, first: 'Pulse always',
-}, {
-  component: 'Orbit', groups: ['Attention', 'Paths', 'Output', 'Links', 'Demo'], count: 17, first: 'Pulse always',
-}, {
-  component: 'Kinetic', groups: ['Attention', 'Ball', 'Walls', 'Output', 'Demo'], count: 17, first: 'Pulse always',
-}, {
-  component: 'Constellation', groups: ['Attention', 'Probe', 'Stars', 'Output', 'Demo'], count: 16, first: 'Pulse always',
-}, {
-  component: 'Timbre', groups: ['Attention', 'Puck', 'Anchors', 'Output', 'Demo'], count: 16, first: 'Pulse always',
-}, {
-  component: 'Router', groups: ['Attention', 'Input', 'Curve', 'Lanes', 'Demo'], count: 16, first: 'Pulse always',
-}, {
-  component: 'Phrase', groups: ['Attention', 'Play', 'Shape', 'Demo'], count: 15, first: 'Pulse always',
-}, {
-  component: 'Setlist', groups: ['Attention', 'Change', 'Ahead', 'Demo'], count: 14, first: 'Pulse always',
-}, {
-  component: 'Harmoniser', groups: ['Attention', 'Chord', 'Keys', 'Demo'], count: 14, first: 'Pulse always',
-}, {
-  component: 'SplitZone', groups: ['Attention', 'Route', 'Zones', 'Demo'], count: 14, first: 'Pulse always',
-}, {
-  component: 'Constraint', groups: ['Attention', 'Rule', 'Bars', 'Demo'], count: 14, first: 'Pulse always',
-}, {
-  component: 'Numpad', groups: ['Attention', 'Keys', 'Display', 'Demo'], count: 14, first: 'Pulse always',
-}, {
-  component: 'Panic', groups: ['Attention', 'Alarm', 'Fire', 'Demo'], count: 12, first: 'Pulse always',
-}, {
-  component: 'Touch strip', groups: ['Attention', 'Touch', 'Light', 'Readout', 'Demo'], count: 15, first: 'Pulse always',
-}, {
-  component: 'Label', groups: ['Attention', 'Arrive', 'Change', 'Ink', 'Demo'], count: 21, first: 'Pulse always',
-}, {
-  component: 'Combobox', groups: ['Attention', 'Choose', 'Open', 'Place', 'Demo'], count: 17, first: 'Pulse always',
-}, {
-  component: 'Listbox', groups: ['Attention', 'Hover', 'Select', 'Rows', 'Demo'], count: 17, first: 'Pulse always',
-}, {
-  component: 'Text input', groups: ['Attention', 'Focus', 'Type', 'Demo'], count: 13, first: 'Pulse always',
-}, {
-  component: 'Number', groups: ['Attention', 'Count', 'Step', 'Demo'], count: 13, first: 'Pulse always',
-}, {
-  component: 'Range', groups: ['Attention', 'Count', 'Step', 'Demo'], count: 13, first: 'Pulse always',
-}, {
-  component: 'Progress bar', groups: ['Attention', 'Fill', 'Done', 'Demo'], count: 12, first: 'Pulse always',
-}, {
-  component: 'Shape', groups: ['Attention', 'Line', 'Body', 'Demo'], count: 12, first: 'Pulse always',
-}, {
-  component: 'Tab container', groups: ['Attention', 'Strip', 'Page', 'Demo'], count: 13, first: 'Pulse always',
-}, {
-  component: 'Scroll area', groups: ['Attention', 'Content', 'Bar', 'Demo'], count: 13, first: 'Pulse always',
-}, {
-  component: 'Image', groups: ['Attention', 'Picture', 'Light', 'Demo'], count: 11, first: 'Pulse always',
-}, {
-  component: 'Group and Container', groups: ['Attention', 'Frame', 'Inside', 'Demo'], count: 11, first: 'Pulse always',
-}]);
+check('each component\'s built-in presets are listed under it, by group, in the showcase\'s order; one applies linked, one that needs a cap says it is refused before Apply', async () => {});
+// What the list shows is what the presets are (stores/animationPresetLibrary.js COMPONENT_PRESETS): every
+// component, in the order the showcase was built in (test/support/componentOrder.js), each with all its
+// groups in their own order, its count, and its first preset. Worked out from the data, so a new preset or
+// a new component needs no line here; the order is held once, where every component's preset test holds it.
+const listedRows = await ev(() => window.__anim.builtinRows());
+assert.deepEqual(listedRows.map((row) => row.component), [...COMPONENT_ORDER]);
+assert.deepEqual(listedRows, await ev(() => window.__anim.builtinExpected()));
+for (const row of listedRows) assert.ok(row.count > 0 && row.groups.length > 0 && row.first, `${row.component} lists presets`);
+// The groups are the component's own order, not sorted: the Knob's open on its numbers, at its fly-out.
+assert.deepEqual(listedRows[0].groups.slice(0, 2), ['Numbers', 'Ticks']);
+assert.equal(listedRows[0].first, 'Fly-out let go');
 // A custom component has no component of its own: every one is closed until opened. The one that needs
 // a cap says so on its row, before Apply, and Apply is off for it.
 await ev(() => window.__anim.openComponent('Knob'));

@@ -1,11 +1,13 @@
-// motionSources.js — what Preview and the scenery need to know of each component's own motion, said once:
-// which section holds it, which controls carry that section, and whether it moves.
+// motionSources.js — what Preview, its canvas and the scenery need to know of each component's own motion,
+// said once: which section holds it, which controls carry that section, how it is read, and whether it moves.
 //
 // Each component the showcase gave motion of its own used to be told to the preview surface by a function
 // of its own (editor/PanelPreviewSurface.svelte, apply<X>MotionSource: ten of them, nested one inside the
 // next), each written the same way, and to the scenery by a line of its own (utils/sceneryModel.js
 // isScenery; utils/sceneryCompile.js MOTION_AT_REST). They read this instead
 // (docs/design/animation-editor-handoff.md, item 5).
+//
+// The canvas's overlays read each section's motion through it too (editor/CanvasControl.svelte, motionDrawn).
 //
 // Light on purpose: the player draws with the preview surface, in every exported plug-in, so this imports
 // only the motion modules the surface imports anyway. models/componentMotion.js, the editor's registry of
@@ -30,33 +32,45 @@ const typeIs = (...types) => (control) => types.includes(typeOf(control));
  * Each section whose motion the preview surface hands its Demo permission to (`__testSignals`: never in an
  * exported plug-in), in the order it always did it:
  *
- *   carries(control)  whether this control's section is that motion's (its type; a Combobox and a Listbox
- *                     by what their Behavior says they are, as the surface always asked)
- *   moves(section)    whether any of it is on
- *   stillWhenOff      the section is inert while its motion is off, so a control of a scenery type that
- *                     carries it folds into the still ground then, and stays live while it moves
- *   drawnStill        the scenery compiler draws a control carrying it, while its motion is off
+ *   carries(control)     whether this control's section is that motion's (its type; a Combobox and a
+ *                        Listbox by what their Behavior says they are, as the surface always asked)
+ *   motionOf(section)    the section's motion read whole, as its overlay draws it
+ *   motionMoves(motion)  whether any of that motion is on
+ *   moves(section)       the two together
+ *   stillWhenOff         the section is inert while its motion is off, so a control of a scenery type that
+ *                        carries it folds into the still ground then, and stays live while it moves
+ *   drawnStill           the scenery compiler draws a control carrying it, while its motion is off
  */
+const source = (section, carries, motionOf, motionMoves, more = {}) =>
+  Object.freeze({ section, carries, motionOf, motionMoves, moves: (stored) => motionMoves(motionOf(stored)), ...more });
+
 export const MOTION_SOURCES = Object.freeze([
-  { section: 'Label', carries: typeIs('Label'), moves: (section) => labelMoves(labelMotionOf(section)), stillWhenOff: true },
-  {
-    section: 'Combobox',
-    carries: (control) => String(control?._children?.Behavior?.buttonType ?? '').trim().toLowerCase() === 'combobox',
-    moves: (section) => comboboxMoves(comboboxMotionOf(section)),
-  },
-  {
-    section: 'Listbox',
-    carries: (control) => String(control?._children?.Behavior?.buttonType ?? '') === 'listbox',
-    moves: (section) => listboxMoves(listboxMotionOf(section)),
-  },
-  { section: 'TextInput', carries: typeIs('TextInput'), moves: (section) => textInputMoves(textInputMotionOf(section)) },
-  { section: 'Spinner', carries: typeIs('Number', 'Range'), moves: (section) => spinnerMoves(spinnerMotionOf(section)) },
-  { section: 'Shape', carries: typeIs('Shape'), moves: (section) => shapeMoves(shapeMotionOf(section)), stillWhenOff: true },
-  { section: 'TabContainer', carries: typeIs('TabContainer'), moves: (section) => tabMoves(tabMotionOf(section)) },
-  { section: 'ScrollArea', carries: typeIs('ScrollArea'), moves: (section) => scrollMoves(scrollMotionOf(section)) },
-  { section: 'Image', carries: typeIs('Image'), moves: (section) => imageMoves(imageMotionOf(section)), stillWhenOff: true, drawnStill: true },
-  { section: 'Frame', carries: typeIs('Group', 'Container'), moves: (section) => frameMoves(frameMotionOf(section)), drawnStill: true },
+  source('Label', typeIs('Label'), labelMotionOf, labelMoves, { stillWhenOff: true }),
+  source('Combobox', (control) => String(control?._children?.Behavior?.buttonType ?? '').trim().toLowerCase() === 'combobox',
+    comboboxMotionOf, comboboxMoves),
+  source('Listbox', (control) => String(control?._children?.Behavior?.buttonType ?? '') === 'listbox', listboxMotionOf, listboxMoves),
+  source('TextInput', typeIs('TextInput'), textInputMotionOf, textInputMoves),
+  source('Spinner', typeIs('Number', 'Range'), spinnerMotionOf, spinnerMoves),
+  source('Shape', typeIs('Shape'), shapeMotionOf, shapeMoves, { stillWhenOff: true }),
+  source('TabContainer', typeIs('TabContainer'), tabMotionOf, tabMoves),
+  source('ScrollArea', typeIs('ScrollArea'), scrollMotionOf, scrollMoves),
+  source('Image', typeIs('Image'), imageMotionOf, imageMoves, { stillWhenOff: true, drawnStill: true }),
+  source('Frame', typeIs('Group', 'Container'), frameMotionOf, frameMoves, { drawnStill: true }),
 ]);
+
+const BY_SECTION = Object.freeze(Object.fromEntries(MOTION_SOURCES.map((entry) => [entry.section, entry])));
+
+/**
+ * A section's motion as the canvas draws it (editor/CanvasControl.svelte): read whole, and whether it plays
+ * there (`live`: some of it on, and the control drawn in Preview or the plug-in, never the editor's canvas).
+ * `section` is what the canvas read, or nothing when the control does not carry it: which control it reads
+ * it from, and how it tells, are the canvas's, since each overlay is fed by a different stage of the drawing.
+ */
+export function motionDrawn(sectionName, section, previewing) {
+  const entry = BY_SECTION[sectionName];
+  const motion = section && entry ? entry.motionOf(section) : null;
+  return { motion, live: !!motion && entry.motionMoves(motion) && !!previewing };
+}
 
 /** Whether this control's own motion, of this source, is on. */
 export function sourceMoves(source, control) {

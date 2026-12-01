@@ -41,10 +41,7 @@
   import ScrollMotion from './ScrollMotion.svelte';
   import ImageMotion from './ImageMotion.svelte';
   import FrameMotion from './FrameMotion.svelte';
-  import { frameMotionOf, frameMoves } from '../utils/frameMotion.js';
-  import { imageMotionOf, imageMoves as imageMotionMoves } from '../utils/imageMotion.js';
-  import { scrollMotionOf, scrollMoves } from '../utils/scrollMotion.js';
-  import { tabMotionOf, tabMoves } from '../utils/tabMotion.js';
+  import { motionDrawn } from '../utils/motionSources.js';
   import ScrollAreaRenderer from './ScrollAreaRenderer.svelte';
   import { clampScroll, scrollGeometry } from '../utils/scrollAreaLayout.js';
   import EnvelopeRenderer from './EnvelopeRenderer.svelte';
@@ -79,11 +76,7 @@
   import ComboboxMotion from './ComboboxMotion.svelte';
   import TextInputMotion from './TextInputMotion.svelte';
   import SpinnerMotion from './SpinnerMotion.svelte';
-  import { spinnerMotionOf, spinnerMoves } from '../utils/spinnerMotion.js';
   import { getCurrentRangeValue, getRangeStartValue, getRangeEndValue, getRangeMin, getRangeMax, getRangeStep } from '../utils/rangeBehavior.js';
-  import { textInputMotionOf, textInputMoves } from '../utils/textInputMotion.js';
-  import { comboboxMotionOf, comboboxMoves } from '../utils/comboboxMotion.js';
-  import { labelMotionOf, labelMoves } from '../utils/labelMotion.js';
   import { listboxDefaultSelectedValues } from '../utils/listboxLayout.js';
   import { activePanel, selectedComponentIds, selectComponent, multiDragDelta, keyObjectId, updatePanel } from '../stores/panels.js';
   import { selectionScopeIds } from '../stores/selectionScope.js';
@@ -360,6 +353,8 @@
   // their sections alone. One value for all thirty-three branches below; see ownRendererKind.
   let ownRenderer = $derived(ownRendererKind(core?.controlType));
   let isTextInput = $derived(String(core?.controlType ?? '') === 'TextInput');
+  // Drawn in Preview or the plug-in, where a component's own motion plays (utils/motionSources.js motionDrawn).
+  let onPreviewSurface = $derived(previewSessionOverride != null);
   // TextInput: an editable <input> styled from the Text/Font/ContentLayout
   // sections. Value + placeholder come from the preview surface.
   function argbCss(hex, fallback) {
@@ -377,8 +372,7 @@
   // plug-in only. Its Demo types into the field in place of the value (drawn: only a commit sends, and it
   // commits nothing), in Preview only (`__testSignals`); a hand in the field takes it over.
   let tiSection = $derived(isTextInput ? (renderControl?._children?.TextInput ?? null) : null);
-  let tiMotion = $derived(tiSection ? textInputMotionOf(tiSection) : null);
-  let tiLive = $derived(!!tiMotion && textInputMoves(tiMotion) && previewSessionOverride != null);
+  let { motion: tiMotion, live: tiLive } = $derived(motionDrawn('TextInput', tiSection, onPreviewSurface));
   let tiDemoText = $state(null);
   let tiFocused = $state(false);
   let tiTyped = $state(null);
@@ -433,8 +427,7 @@
   // control as the surface gives it, not as drawn, so the Demo cannot feed itself.
   let spinnerRange = $derived(String(core?.controlType ?? '') === 'Range');
   let spinnerSection = $derived(['Number', 'Range'].includes(String(core?.controlType ?? '')) ? ((resolvedControlOverride ?? control)?._children?.Spinner ?? null) : null);
-  let spinnerMotion = $derived(spinnerSection ? spinnerMotionOf(spinnerSection) : null);
-  let spinnerLive = $derived(!!spinnerMotion && spinnerMoves(spinnerMotion) && previewSessionOverride != null);
+  let { motion: spinnerMotion, live: spinnerLive } = $derived(motionDrawn('Spinner', spinnerSection, onPreviewSurface));
   let spinnerDemoValues = $state(null);
   let spinnerDemoSession = $derived(spinnerLive && spinnerDemoValues ? {
     ...(appliedPreviewSession ?? {}),
@@ -453,8 +446,7 @@
   // tab lit, and the children on it shown), so the session is never written and nothing is sent; in Preview
   // only (`__testSignals`). The section is read from the control as the surface gives it, not as drawn.
   let tabSection = $derived(String(core?.controlType ?? '') === 'TabContainer' ? ((resolvedControlOverride ?? control)?._children?.TabContainer ?? null) : null);
-  let tabMotion = $derived(tabSection ? tabMotionOf(tabSection) : null);
-  let tabLive = $derived(!!tabMotion && tabMoves(tabMotion) && previewSessionOverride != null);
+  let { motion: tabMotion, live: tabLive } = $derived(motionDrawn('TabContainer', tabSection, onPreviewSurface));
   let tabDemoIndex = $state(null);
   let renderControl = $derived(tabLive && tabDemoIndex != null && renderControlBase?._children?.TabContainer
     ? { ...renderControlBase, _children: { ...renderControlBase._children, TabContainer: { ...renderControlBase._children.TabContainer, pageIndex: tabDemoIndex } } }
@@ -987,23 +979,20 @@
   // so this one stops drawing its own under it (`.img-own`); the tilt is the box's, handed up. The Demo in
   // Preview only (`__testSignals`). An Image sends nothing.
   let imageSection = $derived(String(core?.controlType ?? '') === 'Image' ? ((resolvedControlOverride ?? control)?._children?.Image ?? null) : null);
-  let imageMotion = $derived(imageSection ? imageMotionOf(imageSection) : null);
-  let imageLive = $derived(!!imageMotion && imageMotionMoves(imageMotion) && previewSessionOverride != null);
+  let { motion: imageMotion, live: imageLive } = $derived(motionDrawn('Image', imageSection, onPreviewSurface));
   let imageTilt = $state('');
   // --- The Group's and the Container's motion (utils/frameMotion.js; editor/FrameMotion.svelte) ------------
   // In Preview and the plug-in only; drawn over the frame and what it holds, never sent. The Demo in Preview
   // only (`__testSignals`).
   let frameSection = $derived(['Group', 'Container'].includes(String(core?.controlType ?? '')) ? ((resolvedControlOverride ?? control)?._children?.Frame ?? null) : null);
-  let frameMotion = $derived(frameSection ? frameMotionOf(frameSection) : null);
-  let frameLive = $derived(!!frameMotion && frameMoves(frameMotion) && previewSessionOverride != null);
+  let { motion: frameMotion, live: frameLive } = $derived(motionDrawn('Frame', frameSection, onPreviewSurface));
   // --- The Scroll area's motion (utils/scrollMotion.js; editor/ScrollMotion.svelte) ----------------------
   // In Preview and the plug-in only. Where the content is DRAWN while it glides, springs back or a Demo
   // browses it is handed up from the overlay (`scrollDrawn`) and the children and the thumb are placed there;
   // the session's position, the hand's or a binding's, is never written by it, so nothing is sent. The fade at
   // an edge with more past it is a mask on the clip (`scrollFade`). The Demo in Preview only (`__testSignals`).
   let scrollSection = $derived(ownRenderer === 'ScrollArea' ? ((resolvedControlOverride ?? control)?._children?.ScrollArea ?? null) : null);
-  let scrollMotion = $derived(scrollSection ? scrollMotionOf(scrollSection) : null);
-  let scrollLive = $derived(!!scrollMotion && scrollMoves(scrollMotion) && previewSessionOverride != null);
+  let { motion: scrollMotion, live: scrollLive } = $derived(motionDrawn('ScrollArea', scrollSection, onPreviewSurface));
   let scrollDrawn = $state(null);
   let scrollFade = $state('');
   let childScroll = $derived(scrollLive && scrollDrawn ? scrollDrawn : childScrollReal);
@@ -2679,8 +2668,7 @@
   // the text engine's swaps play on each change; in Preview only (`__testSignals`), and never on a label
   // whose words are something it shows.
   let labelSection = $derived(String(core?.controlType ?? '') === 'Label' ? (renderControl?._children?.Label ?? null) : null);
-  let labelMotion = $derived(labelSection ? labelMotionOf(labelSection) : null);
-  let labelLive = $derived(!!labelMotion && labelMoves(labelMotion) && previewSessionOverride != null);
+  let { motion: labelMotion, live: labelLive } = $derived(motionDrawn('Label', labelSection, onPreviewSurface));
   let labelFx = $derived(labelLive && !$systemReducedMotion);
   let labelDemoAllowed = $derived(labelSection?.__testSignals !== false && !text?.shows);
   let labelDemoText = $state(null);
@@ -2690,8 +2678,7 @@
   // sent), so the text engine's swaps play; in Preview only (`__testSignals`). The arrow turns over while
   // the list is open; the list itself is the Preview surface's.
   let comboboxSection = $derived(isComboboxControl ? (renderControl?._children?.Combobox ?? null) : null);
-  let comboboxMotion = $derived(comboboxSection ? comboboxMotionOf(comboboxSection) : null);
-  let comboboxLive = $derived(!!comboboxMotion && comboboxMoves(comboboxMotion) && previewSessionOverride != null);
+  let { motion: comboboxMotion, live: comboboxLive } = $derived(motionDrawn('Combobox', comboboxSection, onPreviewSurface));
   let comboboxDemoText = $state(null);
 
   let rawTextContent = $derived.by(() => {
