@@ -3,8 +3,9 @@
 // showcase's Shape) where shapeShowcase.mjs plays it in Chromium, on the showcase's own panels, and takes a
 // picture of each.
 //
-// The motion is CSS on SVG: a stroke's dash offset along a path one long, the `rotate` property on a group
-// that has a transform attribute, a scale about the view box's centre on copies of the path. What is
+// The motion is CSS on SVG: a stroke's dash offset along a path one long, the `rotate` property on the svg
+// itself, the `scale` property about the view box's centre on copies of the path (composing with their
+// rotation attribute). What is
 // WebKit's to get right: the outline drawn on, the shape turning and the rings growing about its own
 // centre, the trace along it, the Morph's kinds; and how fast it goes, noted, not checked.
 (async () => {
@@ -45,7 +46,9 @@
         ids.forEach((id, i) => {
           const svg = elOf(id)?.querySelector('svg.shape');
           if (!svg) return;
-          const box = svg.getBoundingClientRect();
+          // Against the control's box, which stays put: the spin turns the svg itself, so its own box grows and
+          // shrinks as it goes.
+          const box = elOf(id).getBoundingClientRect();
           const rect = (node) => { if (!node) return null; const r = node.getBoundingClientRect(); return { x: r.x - box.x, y: r.y - box.y, w: r.width, h: r.height }; };
           const p = svg.querySelector('.shape-path');
           out[i].push({

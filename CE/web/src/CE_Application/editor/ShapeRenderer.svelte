@@ -82,39 +82,40 @@
   let transform = $derived(Number(cfg.rotation) ? `rotate(${Number(cfg.rotation)} ${w / 2} ${h / 2})` : null);
 </script>
 
-<!-- data-shape-*: what a check reads; none changes every frame. -->
-<svg class="shape" class:shape-moves={fx} viewBox={`0 0 ${w} ${h}`} width={width} height={height} aria-hidden="true" data-shape-kind={shownKind} data-shape-playing={playing ? '1' : '0'}>
-  <g class="shape-body" class:shape-spin={moves && motion.spin} transform={transform}>
-    {#if moves && motion.glow && outline}
-      <path class="shape-glow" d={path} fill="none" stroke={lineColour} stroke-width={lineWidth + 6} stroke-linejoin="round" />
-    {/if}
-    {#if moves && motion.ripple && outline}
-      <path class="shape-ripple" d={path} fill="none" stroke={lineColour} stroke-width={lineWidth} stroke-linejoin="round" />
-      <path class="shape-ripple shape-ripple-late" d={path} fill="none" stroke={lineColour} stroke-width={lineWidth} stroke-linejoin="round" />
-    {/if}
-    <path
-      class="shape-path"
-      class:shape-draw-on={moves && motion.drawOn}
-      class:shape-march={moves && motion.dashMarch}
-      d={path}
-      fill={fill}
-      stroke={moves && (motion.drawOn || motion.dashMarch) ? lineColour : stroke}
-      stroke-width={moves && (motion.drawOn || motion.dashMarch) ? lineWidth : strokeWidth}
-      stroke-linecap={shapeNeedsRoundCap(drawn) ? 'round' : (cfg.lineCap ?? 'butt')}
-      stroke-linejoin="round"
-      stroke-dasharray={moves && motion.dashMarch ? '0.04 0.025' : (moves && motion.drawOn ? '1' : dash)}
-      pathLength={moves && (motion.drawOn || motion.dashMarch) ? 1 : undefined}
-    />
-    {#if moves && motion.trace}
-      <path class="shape-trace" d={path} fill="none" stroke="#FFFFFF" stroke-width={lineWidth + 1} stroke-linecap="round" pathLength="1" stroke-dasharray="0.08 0.92" />
-    {/if}
-  </g>
+<!-- data-shape-*: what a check reads; none changes every frame.
+     The path stays a direct child of the svg with the rotation on itself, as it always was (the behaviour
+     harness reads `svg.shape > path` and its transform). The copies carry the same rotation; the rings grow by
+     the `scale` property, which composes with it, and the spin turns the svg itself. -->
+<svg class="shape" class:shape-moves={fx} class:shape-spin={moves && motion.spin} viewBox={`0 0 ${w} ${h}`} width={width} height={height} aria-hidden="true" data-shape-kind={shownKind} data-shape-playing={playing ? '1' : '0'}>
+  {#if moves && motion.glow && outline}
+    <path class="shape-glow" d={path} transform={transform} fill="none" stroke={lineColour} stroke-width={lineWidth + 6} stroke-linejoin="round" />
+  {/if}
+  {#if moves && motion.ripple && outline}
+    <path class="shape-ripple" d={path} transform={transform} fill="none" stroke={lineColour} stroke-width={lineWidth} stroke-linejoin="round" />
+    <path class="shape-ripple shape-ripple-late" d={path} transform={transform} fill="none" stroke={lineColour} stroke-width={lineWidth} stroke-linejoin="round" />
+  {/if}
+  <path
+    class="shape-path"
+    class:shape-draw-on={moves && motion.drawOn}
+    class:shape-march={moves && motion.dashMarch}
+    d={path}
+    transform={transform}
+    fill={fill}
+    stroke={moves && (motion.drawOn || motion.dashMarch) ? lineColour : stroke}
+    stroke-width={moves && (motion.drawOn || motion.dashMarch) ? lineWidth : strokeWidth}
+    stroke-linecap={shapeNeedsRoundCap(drawn) ? 'round' : (cfg.lineCap ?? 'butt')}
+    stroke-linejoin="round"
+    stroke-dasharray={moves && motion.dashMarch ? '0.04 0.025' : (moves && motion.drawOn ? '1' : dash)}
+    pathLength={moves && (motion.drawOn || motion.dashMarch) ? 1 : undefined}
+  />
+  {#if moves && motion.trace}
+    <path class="shape-trace" d={path} transform={transform} fill="none" stroke="#FFFFFF" stroke-width={lineWidth + 1} stroke-linecap="round" pathLength="1" stroke-dasharray="0.08 0.92" />
+  {/if}
 </svg>
 
 <style>
   /* overflow visible so a thick stroke on the box edge is not clipped in half, and rings spread past it. */
   .shape { display: block; overflow: visible; }
-  .shape-body { transform-box: view-box; transform-origin: 50% 50%; }
   .shape-ripple, .shape-glow { transform-box: view-box; transform-origin: 50% 50%; opacity: 0; }
   .shape-glow { opacity: 0.18; }
   .shape-trace { stroke-dashoffset: 0; }
@@ -127,11 +128,13 @@
   @keyframes shape-trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   .shape .shape-trace { opacity: 0; }
   .shape-moves .shape-trace { opacity: 0.9; }
-  .shape-moves .shape-spin { animation: shape-spin 12s linear infinite; }
+  /* The svg itself, about its own centre: an HTML box, so its origin is its middle. */
+  .shape-moves.shape-spin { animation: shape-spin 12s linear infinite; }
   @keyframes shape-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
   .shape-moves .shape-ripple { animation: shape-ripple 2.4s ease-out infinite; }
   .shape-moves .shape-ripple-late { animation-delay: 1.2s; }
-  @keyframes shape-ripple { 0% { transform: scale(1); opacity: 0.55; } 100% { transform: scale(1.35); opacity: 0; } }
+  /* `scale`, not `transform`: a CSS transform would replace the rotation attribute; `scale` composes with it. */
+  @keyframes shape-ripple { 0% { scale: 1; opacity: 0.55; } 100% { scale: 1.35; opacity: 0; } }
   .shape-moves .shape-glow { animation: shape-glow 2.2s ease-in-out infinite; }
   @keyframes shape-glow { 0%, 100% { opacity: 0.08; } 50% { opacity: 0.35; } }
 </style>

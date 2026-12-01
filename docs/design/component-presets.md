@@ -3347,9 +3347,12 @@ a rounded plate, a triangle): Attention (Graphite Studio), Line (Blueprint), Bod
 - **In the Shape section itself**: six switches and the demo beside its kind and colours, the editor's new
   Motion section; no section of its own was needed.
 - **CSS on copies of the one path**, measured one long (`pathLength`), so the dashes, the draw-on and the
-  trace are fractions of the outline whatever its size; the spin is the `rotate` property on the group,
-  which composes with its rotation attribute, and the rings a scale about the view box's centre. The only
-  clock is the Morph's.
+  trace are fractions of the outline whatever its size; the spin is the `rotate` property on the svg itself,
+  and the rings the `scale` property about the view box's centre, which composes with each copy's rotation
+  attribute where a CSS `transform` would replace it. The only clock is the Morph's.
+- **The path stays a direct child of the svg, its rotation on itself**, as it was before the motion: the
+  first cut wrapped it in a group carrying the rotation, and the behaviour harness, which reads
+  `svg.shape > path` and its `transform`, timed out on the Shape's case (b9, 2026-12-01).
 - **A Shape with motion is not scenery**: `isScenery` keeps it live, as the Label's rule does; at its
   defaults it folds as before.
 - **The Morph holds for a write**: a Shape takes no hand, so a change written to it (its kind, its colours)
