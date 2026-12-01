@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "9b13aabd",
+  "fingerprint": "01795927",
   "set": {
     "id": "atelier",
     "name": "Atelier",
@@ -586,6 +586,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -611,6 +612,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,

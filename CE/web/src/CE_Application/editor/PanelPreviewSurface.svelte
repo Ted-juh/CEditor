@@ -198,6 +198,8 @@
   import { shapeMotionOf, shapeMoves } from '../utils/shapeMotion.js';
   import { tabMotionOf, tabMoves } from '../utils/tabMotion.js';
   import { scrollMotionOf, scrollMoves } from '../utils/scrollMotion.js';
+  import { imageMotionOf, imageMoves } from '../utils/imageMotion.js';
+  import { frameMotionOf, frameMoves } from '../utils/frameMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -881,13 +883,31 @@
     // objects (interactionRuntime.js, reshareUnchanged), not a copy each for as long as it is drawn;
     // the value sources below copy what they change.
     const resolved = applyKeyboardValueSource(control, resolveInteractiveControl(control, previewOverrides, { shareUnchanged: true }));
-    return applyScrollMotionSource(control, applyTabMotionSource(control, applyShapeMotionSource(control, applySpinnerMotionSource(control, applyTextInputMotionSource(control, applyListboxMotionSource(control, applyComboboxMotionSource(control, applyLabelMotionSource(control, applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved)))))))))))))))))))))))))))))))))))))));
+    return applyFrameMotionSource(control, applyImageMotionSource(control, applyScrollMotionSource(control, applyTabMotionSource(control, applyShapeMotionSource(control, applySpinnerMotionSource(control, applyTextInputMotionSource(control, applyListboxMotionSource(control, applyComboboxMotionSource(control, applyLabelMotionSource(control, applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved)))))))))))))))))))))))))))))))))))))))));
   }
 
   // A Label that shows something of a control (utils/labelShows.js): its words, from that control's
   // live value as this surface resolves it, written into its text before it is drawn.
   // A Shape with motion (utils/shapeMotion.js; the Components showcase's Shape) is told whether its Demo may
   // morph it here (`testSignals`: never in an exported plug-in). A Shape sends nothing.
+  // A Group or a Container with motion (utils/frameMotion.js; the Components showcase's Group and Container) is
+  // told whether its Demo may light what it holds here (`testSignals`: never in an exported plug-in).
+  function applyFrameMotionSource(control, resolved) {
+    const base = resolved?.control ?? control;
+    const fr = base?._children?.Frame;
+    if (!fr || !['Group', 'Container'].includes(String(base?._children?.Core?.controlType ?? '')) || !frameMoves(frameMotionOf(fr))) return resolved;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Frame: { ...fr, __testSignals: testSignals } } } };
+  }
+
+  // An Image with motion (utils/imageMotion.js; the Components showcase's Image) is told whether its Demo may
+  // tilt it here (`testSignals`: never in an exported plug-in). An Image sends nothing.
+  function applyImageMotionSource(control, resolved) {
+    const base = resolved?.control ?? control;
+    const im = base?._children?.Image;
+    if (!im || String(base?._children?.Core?.controlType ?? '') !== 'Image' || !imageMoves(imageMotionOf(im))) return resolved;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Image: { ...im, __testSignals: testSignals } } } };
+  }
+
   // A Scroll area with motion (utils/scrollMotion.js; the Components showcase's Scroll area) is told whether its
   // Demo may browse it here (`testSignals`: never in an exported plug-in). Drawn only: CanvasControl draws the
   // content where the Demo has it, and only the wheel, the bar or a binding moves the position sent.

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "55b12f80",
+  "fingerprint": "278d796c",
   "set": {
     "id": "arcade",
     "name": "Arcade",
@@ -440,6 +440,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Rubik",
           "Background.Fill.gradientEnabled": false,
@@ -465,6 +466,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Rubik",
           "Background.Fill.gradientEnabled": false,

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "24a61a09",
+  "fingerprint": "14bd2f5b",
   "set": {
     "id": "diesel",
     "name": "Modern Flat",
@@ -967,6 +967,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "DM Sans",
           "Background.Fill.gradientEnabled": false,
@@ -992,6 +993,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "DM Sans",
           "Background.Fill.gradientEnabled": false,

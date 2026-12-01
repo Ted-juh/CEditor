@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "572477f2",
+  "fingerprint": "5d736d5e",
   "set": {
     "id": "valve-console",
     "name": "Valve Console",
@@ -2334,6 +2334,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -2359,6 +2360,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,

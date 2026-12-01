@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "bcc3a887",
+  "fingerprint": "514680f5",
   "set": {
     "id": "frost",
     "name": "Frost",
@@ -701,6 +701,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Space Grotesk",
           "Background.Fill.gradientEnabled": false,
@@ -726,6 +727,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Space Grotesk",
           "Background.Fill.gradientEnabled": false,

@@ -1,0 +1,278 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "8e3084b9-c0b5-4e1a-9f3d-8e3084b98e30",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Image Picture",
+  "scriptId": "component_image-picture",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 376,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1D2026",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "pinstripe"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1745544377000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Image · Picture","_children":{"Fill":{"colour":"FFF1F3F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1745544377001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the picture itself. Develop and Reveal play as the panel opens: start Preview again to see them.","_children":{"Fill":{"colour":"FFB7BDC6"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Drift","id":"ctrl_1745544377002","description":"Drift: slowly zooming and panning across.","controlType":"Image"},
+        "Transform": {"x":172,"y":112,"width":240,"height":150},
+        "Background": {"_children":{"Fill":{"imageSrc":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%22150%22%20viewBox%3D%220%200%20240%20150%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22s%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231b0b3a%22%2F%3E%3Cstop%20offset%3D%220.55%22%20stop-color%3D%22%23b4246e%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ff9a3c%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232a0f4a%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230b0520%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%3Crect%20width%3D%22240%22%20height%3D%22150%22%20fill%3D%22url(%23s)%22%2F%3E%3Ccircle%20cx%3D%22120%22%20cy%3D%2288%22%20r%3D%2238%22%20fill%3D%22%23ffd35c%22%2F%3E%0A%3Crect%20x%3D%2270%22%20y%3D%2274%22%20width%3D%22100%22%20height%3D%222%22%20fill%3D%22%23b4246e%22%2F%3E%3Crect%20x%3D%2270%22%20y%3D%2281%22%20width%3D%22100%22%20height%3D%222.6%22%20fill%3D%22%23b4246e%22%2F%3E%3Crect%20x%3D%2270%22%20y%3D%2288%22%20width%3D%22100%22%20height%3D%223.2%22%20fill%3D%22%23b4246e%22%2F%3E%3Crect%20x%3D%2270%22%20y%3D%2295%22%20width%3D%22100%22%20height%3D%223.8%22%20fill%3D%22%23b4246e%22%2F%3E%3Crect%20x%3D%2270%22%20y%3D%22102%22%20width%3D%22100%22%20height%3D%224.4%22%20fill%3D%22%23b4246e%22%2F%3E%0A%3Crect%20y%3D%2296%22%20width%3D%22240%22%20height%3D%2254%22%20fill%3D%22url(%23g)%22%2F%3E%0A%3Cline%20x1%3D%2272%22%20y1%3D%2296%22%20x2%3D%22-120%22%20y2%3D%22150%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3Cline%20x1%3D%2284%22%20y1%3D%2296%22%20x2%3D%22-60%22%20y2%3D%22150%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3Cline%20x1%3D%2296%22%20y1%3D%2296%22%20x2%3D%220%22%20y2%3D%22150%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3Cline%20x1%3D%22108%22%20y1%3D%2296%22%20x2%3D%2260%22%20y2%3D%22150%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3Cline%20x1%3D%22120%22%20y1%3D%2296%22%20x2%3D%22120%22%20y2%3D%22150%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3Cline%20x1%3D%22132%22%20y1%3D%2296%22%20x2%3D%22180%22%20y2%3D%22150%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3Cline%20x1%3D%22144%22%20y1%3D%2296%22%20x2%3D%22240%22%20y2%3D%22150%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3Cline%20x1%3D%22156%22%20y1%3D%2296%22%20x2%3D%22300%22%20y2%3D%22150%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3Cline%20x1%3D%22168%22%20y1%3D%2296%22%20x2%3D%22360%22%20y2%3D%22150%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%0A%3Cline%20x1%3D%220%22%20y1%3D%2298%22%20x2%3D%22240%22%20y2%3D%2298%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3Cline%20x1%3D%220%22%20y1%3D%22100.4%22%20x2%3D%22240%22%20y2%3D%22100.4%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3Cline%20x1%3D%220%22%20y1%3D%22107.6%22%20x2%3D%22240%22%20y2%3D%22107.6%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3Cline%20x1%3D%220%22%20y1%3D%22119.6%22%20x2%3D%22240%22%20y2%3D%22119.6%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3Cline%20x1%3D%220%22%20y1%3D%22136.4%22%20x2%3D%22240%22%20y2%3D%22136.4%22%20stroke%3D%22%23ff4fd8%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E","imageFit":"cover"},"Corners":{"radius":8}}},
+        "Image": {"drift":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DriftCaption","id":"ctrl_1745544377003","controlType":"Label"},
+        "Transform": {"x":171,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Drift","_children":{"Fill":{"colour":"FFF1F3F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DriftHow","id":"ctrl_1745544377004","controlType":"Label"},
+        "Transform": {"x":171,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFFC46B"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DriftWhat","id":"ctrl_1745544377005","controlType":"Label"},
+        "Transform": {"x":173,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"slowly zooming and panning across","_children":{"Fill":{"colour":"FFB7BDC6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Develop","id":"ctrl_1745544377006","description":"Develop: from grey, soft and pale to itself.","controlType":"Image"},
+        "Transform": {"x":434,"y":112,"width":240,"height":150},
+        "Background": {"_children":{"Fill":{"imageSrc":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%22150%22%20viewBox%3D%220%200%20240%20150%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22n%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23071229%22%2F%3E%3Cstop%20offset%3D%220.45%22%20stop-color%3D%22%232c4a7c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235577aa%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22240%22%20height%3D%22150%22%20fill%3D%22url(%23n)%22%2F%3E%0A%3Ccircle%20cx%3D%220%22%20cy%3D%220%22%20r%3D%221.4%22%20fill%3D%22%23fff%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%2253%22%20cy%3D%2229%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.6000000000000001%22%2F%3E%3Ccircle%20cx%3D%22106%22%20cy%3D%2258%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.8%22%2F%3E%3Ccircle%20cx%3D%22159%22%20cy%3D%227%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%22212%22%20cy%3D%2236%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.6000000000000001%22%2F%3E%3Ccircle%20cx%3D%2225%22%20cy%3D%2265%22%20r%3D%221.4%22%20fill%3D%22%23fff%22%20opacity%3D%220.8%22%2F%3E%3Ccircle%20cx%3D%2278%22%20cy%3D%2214%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%22131%22%20cy%3D%2243%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.6000000000000001%22%2F%3E%3Ccircle%20cx%3D%22184%22%20cy%3D%2272%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.8%22%2F%3E%3Ccircle%20cx%3D%22237%22%20cy%3D%2221%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2250%22%20r%3D%221.4%22%20fill%3D%22%23fff%22%20opacity%3D%220.6000000000000001%22%2F%3E%3Ccircle%20cx%3D%22103%22%20cy%3D%2279%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.8%22%2F%3E%3Ccircle%20cx%3D%22156%22%20cy%3D%2228%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%22209%22%20cy%3D%2257%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.6000000000000001%22%2F%3E%3Ccircle%20cx%3D%2222%22%20cy%3D%226%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.8%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2235%22%20r%3D%221.4%22%20fill%3D%22%23fff%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%22128%22%20cy%3D%2264%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.6000000000000001%22%2F%3E%3Ccircle%20cx%3D%22181%22%20cy%3D%2213%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.8%22%2F%3E%3Ccircle%20cx%3D%22234%22%20cy%3D%2242%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%2247%22%20cy%3D%2271%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.6000000000000001%22%2F%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%2220%22%20r%3D%221.4%22%20fill%3D%22%23fff%22%20opacity%3D%220.8%22%2F%3E%3Ccircle%20cx%3D%22153%22%20cy%3D%2249%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%22206%22%20cy%3D%2278%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.6000000000000001%22%2F%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%2227%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.8%22%2F%3E%3Ccircle%20cx%3D%2272%22%20cy%3D%2256%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%22125%22%20cy%3D%225%22%20r%3D%221.4%22%20fill%3D%22%23fff%22%20opacity%3D%220.6000000000000001%22%2F%3E%3Ccircle%20cx%3D%22178%22%20cy%3D%2234%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.8%22%2F%3E%3Ccircle%20cx%3D%22231%22%20cy%3D%2263%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2212%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.6000000000000001%22%2F%3E%3Ccircle%20cx%3D%2297%22%20cy%3D%2241%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.8%22%2F%3E%3Ccircle%20cx%3D%22150%22%20cy%3D%2270%22%20r%3D%221.4%22%20fill%3D%22%23fff%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%22203%22%20cy%3D%2219%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.6000000000000001%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2248%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.8%22%2F%3E%3Ccircle%20cx%3D%2269%22%20cy%3D%2277%22%20r%3D%220.8%22%20fill%3D%22%23fff%22%20opacity%3D%220.4%22%2F%3E%0A%3Ccircle%20cx%3D%22188%22%20cy%3D%2230%22%20r%3D%2213%22%20fill%3D%22%23f4f1de%22%2F%3E%0A%3Cpath%20d%3D%22M0%20150%20L0%20104%20L40%2070%20L70%2096%20L108%2052%20L150%2098%20L182%2078%20L240%20112%20L240%20150%20Z%22%20fill%3D%22%230c1527%22%2F%3E%0A%3Cpath%20d%3D%22M108%2052%20L120%2064%20L112%2064%20L100%2072%20Z%22%20fill%3D%22%23e8eef7%22%2F%3E%3Cpath%20d%3D%22M40%2070%20L50%2079%20L36%2081%20Z%22%20fill%3D%22%23e8eef7%22%2F%3E%0A%3Cpath%20d%3D%22M0%20150%20L0%20126%20L58%20108%20L104%20128%20L160%20112%20L240%20132%20L240%20150%20Z%22%20fill%3D%22%23060b16%22%2F%3E%3C%2Fsvg%3E","imageFit":"cover"},"Corners":{"radius":8}}},
+        "Image": {"develop":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DevelopCaption","id":"ctrl_1745544377007","controlType":"Label"},
+        "Transform": {"x":433,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Develop","_children":{"Fill":{"colour":"FFF1F3F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DevelopHow","id":"ctrl_1745544377008","controlType":"Label"},
+        "Transform": {"x":433,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FFFFC46B"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DevelopWhat","id":"ctrl_1745544377009","controlType":"Label"},
+        "Transform": {"x":435,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"from grey, soft and pale to itself","_children":{"Fill":{"colour":"FFB7BDC6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Reveal","id":"ctrl_1745544377010","description":"Reveal: wiped on from its left edge.","controlType":"Image"},
+        "Transform": {"x":696,"y":112,"width":240,"height":150},
+        "Background": {"_children":{"Fill":{"imageSrc":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%22150%22%20viewBox%3D%220%200%20240%20150%22%3E%3Crect%20width%3D%22240%22%20height%3D%22150%22%20fill%3D%22%23f1e9da%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22220%22%20height%3D%22130%22%20fill%3D%22none%22%20stroke%3D%22%231d1d1d%22%20stroke-width%3D%222%22%2F%3E%0A%3Crect%20x%3D%2222%22%20y%3D%2271%22%20width%3D%222.6%22%20height%3D%228%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2226.4%22%20y%3D%2258.875250865266025%22%20width%3D%222.6%22%20height%3D%2232.24949826946794%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2230.8%22%20y%3D%2249.92876651519312%22%20width%3D%222.6%22%20height%3D%2250.14246696961376%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2235.2%22%20y%3D%2246.34959868682796%22%20width%3D%222.6%22%20height%3D%2257.30080262634407%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2239.6%22%20y%3D%2248.6800749296827%22%20width%3D%222.6%22%20height%3D%2252.63985014063461%22%20fill%3D%22%23e4572e%22%2F%3E%3Crect%20x%3D%2244%22%20y%3D%2255.70740495008346%22%20width%3D%222.6%22%20height%3D%2238.585190099833085%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2248.400000000000006%22%20y%3D%2264.93298919660988%22%20width%3D%222.6%22%20height%3D%2220.134021606780237%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2252.800000000000004%22%20y%3D%2268.5497393504352%22%20width%3D%222.6%22%20height%3D%2212.900521299129597%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2257.2%22%20y%3D%2263.07616907128839%22%20width%3D%222.6%22%20height%3D%2223.847661857423223%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2261.6%22%20y%3D%2261.6679584667578%22%20width%3D%222.6%22%20height%3D%2226.66408306648439%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2266%22%20y%3D%2263.77808589695228%22%20width%3D%222.6%22%20height%3D%2222.44382820609544%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2270.4%22%20y%3D%2267.60089007207561%22%20width%3D%222.6%22%20height%3D%2214.79821985584877%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2274.80000000000001%22%20y%3D%2270.82517655608981%22%20width%3D%222.6%22%20height%3D%228.34964688782036%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2279.2%22%20y%3D%2270.44669793800799%22%20width%3D%222.6%22%20height%3D%229.106604123984015%22%20fill%3D%22%23e4572e%22%2F%3E%3Crect%20x%3D%2283.60000000000001%22%20y%3D%2269.0523833310712%22%20width%3D%222.6%22%20height%3D%2211.895233337857606%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2288%22%20y%3D%2264.06510133933932%22%20width%3D%222.6%22%20height%3D%2221.86979732132135%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2292.4%22%20y%3D%2258.5652553797743%22%20width%3D%222.6%22%20height%3D%2232.8694892404514%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%2296.80000000000001%22%20y%3D%2255.0417423489306%22%20width%3D%222.6%22%20height%3D%2239.91651530213881%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22101.2%22%20y%3D%2255.56412368869778%22%20width%3D%222.6%22%20height%3D%2238.87175262260445%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22105.60000000000001%22%20y%3D%2260.96364505607241%22%20width%3D%222.6%22%20height%3D%2228.07270988785519%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%2270.42679584736531%22%20width%3D%222.6%22%20height%3D%229.146408305269386%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22114.4%22%20y%3D%2260.34332200374444%22%20width%3D%222.6%22%20height%3D%2229.313355992511124%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22118.80000000000001%22%20y%3D%2250.440125677016454%22%20width%3D%222.6%22%20height%3D%2249.11974864596709%22%20fill%3D%22%23e4572e%22%2F%3E%3Crect%20x%3D%22123.2%22%20y%3D%2244.76790228473847%22%20width%3D%222.6%22%20height%3D%2260.46419543052307%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22127.60000000000001%22%20y%3D%2245.090821246302%22%20width%3D%222.6%22%20height%3D%2259.81835750739601%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22132%22%20y%3D%2251.441538137461805%22%20width%3D%222.6%22%20height%3D%2247.1169237250764%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22136.4%22%20y%3D%2262.09313329290879%22%20width%3D%222.6%22%20height%3D%2225.81373341418242%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22140.8%22%20y%3D%2267.89390547221068%22%20width%3D%222.6%22%20height%3D%2214.212189055578644%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22145.20000000000002%22%20y%3D%2257.734289288243815%22%20width%3D%222.6%22%20height%3D%2234.53142142351238%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22149.60000000000002%22%20y%3D%2251.907339715650664%22%20width%3D%222.6%22%20height%3D%2246.18532056869867%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22154%22%20y%3D%2251.413363886069554%22%20width%3D%222.6%22%20height%3D%2247.17327222786089%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22158.4%22%20y%3D%2255.54274078517322%22%20width%3D%222.6%22%20height%3D%2238.91451842965355%22%20fill%3D%22%23e4572e%22%2F%3E%3Crect%20x%3D%22162.8%22%20y%3D%2262.224813779813644%22%20width%3D%222.6%22%20height%3D%2225.55037244037271%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22167.20000000000002%22%20y%3D%2268.82314746376362%22%20width%3D%222.6%22%20height%3D%2212.353705072472769%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22171.60000000000002%22%20y%3D%2268.90889108905033%22%20width%3D%222.6%22%20height%3D%2212.182217821899336%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22176%22%20y%3D%2268.0499998949632%22%20width%3D%222.6%22%20height%3D%2213.900000210073607%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22180.4%22%20y%3D%2270.18131757711936%22%20width%3D%222.6%22%20height%3D%229.637364845761295%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22184.8%22%20y%3D%2268.3849493314701%22%20width%3D%222.6%22%20height%3D%2213.230101337059807%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22189.20000000000002%22%20y%3D%2265.9079367734108%22%20width%3D%222.6%22%20height%3D%2218.184126453178404%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22193.60000000000002%22%20y%3D%2266.3076237597874%22%20width%3D%222.6%22%20height%3D%2217.3847524804252%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22198%22%20y%3D%2270.37337661347324%22%20width%3D%222.6%22%20height%3D%229.253246773053524%22%20fill%3D%22%23e4572e%22%2F%3E%3Crect%20x%3D%22202.4%22%20y%3D%2264.618159910896%22%20width%3D%222.6%22%20height%3D%2220.76368017820799%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22206.8%22%20y%3D%2256.73016571884064%22%20width%3D%222.6%22%20height%3D%2236.539668562318724%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22211.20000000000002%22%20y%3D%2250.68900511723133%22%20width%3D%222.6%22%20height%3D%2248.62198976553733%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22215.60000000000002%22%20y%3D%2248.93516546790106%22%20width%3D%222.6%22%20height%3D%2252.12966906419788%22%20fill%3D%22%231d1d1d%22%2F%3E%3Crect%20x%3D%22220.00000000000003%22%20y%3D%2252.732927229275916%22%20width%3D%222.6%22%20height%3D%2244.534145541448176%22%20fill%3D%22%231d1d1d%22%2F%3E%0A%3Crect%20x%3D%2222%22%20y%3D%22118%22%20width%3D%2260%22%20height%3D%226%22%20fill%3D%22%23e4572e%22%2F%3E%3C%2Fsvg%3E","imageFit":"cover"},"Corners":{"radius":8}}},
+        "Image": {"reveal":true},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RevealCaption","id":"ctrl_1745544377011","controlType":"Label"},
+        "Transform": {"x":695,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Reveal","_children":{"Fill":{"colour":"FFF1F3F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RevealHow","id":"ctrl_1745544377012","controlType":"Label"},
+        "Transform": {"x":695,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FFFFC46B"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RevealWhat","id":"ctrl_1745544377013","controlType":"Label"},
+        "Transform": {"x":697,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"wiped on from its left edge","_children":{"Fill":{"colour":"FFB7BDC6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

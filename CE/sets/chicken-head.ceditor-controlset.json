@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "68419e53",
+  "fingerprint": "6cdbe74d",
   "set": {
     "id": "chicken-head",
     "name": "Chicken Head",
@@ -2257,6 +2257,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -2282,6 +2283,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,

@@ -1,0 +1,398 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "3cb9dd71-c0b5-4e1a-9f3d-3cb9dd713cb9",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Group Inside",
+  "scriptId": "component_group-inside",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 356,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1B1B1E",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "LitKnob1.value",
+      "label": "LitKnob1",
+      "controlName": "LitKnob1",
+      "path": "LitKnob1.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LitKnob2.value",
+      "label": "LitKnob2",
+      "controlName": "LitKnob2",
+      "path": "LitKnob2.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LitKnob3.value",
+      "label": "LitKnob3",
+      "controlName": "LitKnob3",
+      "path": "LitKnob3.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "CascadeKnob1.value",
+      "label": "CascadeKnob1",
+      "controlName": "CascadeKnob1",
+      "path": "CascadeKnob1.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "CascadeKnob2.value",
+      "label": "CascadeKnob2",
+      "controlName": "CascadeKnob2",
+      "path": "CascadeKnob2.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "CascadeKnob3.value",
+      "label": "CascadeKnob3",
+      "controlName": "CascadeKnob3",
+      "path": "CascadeKnob3.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "hi-fi"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1728813809000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Group · Inside","_children":{"Fill":{"colour":"FFF2F2F2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1728813809001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what it holds. Turn a knob in Lit; Cascade plays as the panel opens: start Preview again.","_children":{"Fill":{"colour":"FFBDBDC2"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Lit","id":"ctrl_1728813809002","description":"Lit: lit while a hand is on something in it.","controlType":"Group"},
+        "Transform": {"x":313,"y":112,"width":220,"height":130},
+        "Text": {"content":"OSC","_children":{"Position":{"justification":"top"}}},
+        "Frame": {"accentColour":"FFFFB56B","lit":true},
+        "Children": {
+          "_children": {
+            "ctrl_1728813809003": {
+              "_children": {
+                "Core": {"name":"LitKnob1","id":"ctrl_1728813809003","controlType":"Knob"},
+                "Transform": {"x":22,"y":30,"width":46,"height":46},
+                "Behavior": {"value":0.25}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1728813809004": {
+              "_children": {
+                "Core": {"name":"LitKnob2","id":"ctrl_1728813809004","controlType":"Knob"},
+                "Transform": {"x":86,"y":30,"width":46,"height":46},
+                "Behavior": {"value":0.55}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1728813809005": {
+              "_children": {
+                "Core": {"name":"LitKnob3","id":"ctrl_1728813809005","controlType":"Knob"},
+                "Transform": {"x":150,"y":30,"width":46,"height":46},
+                "Behavior": {"value":0.8}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1728813809006": {
+              "_children": {
+                "Core": {"name":"LitButton","id":"ctrl_1728813809006","controlType":"Button"},
+                "Transform": {"x":22,"y":88,"width":174,"height":24},
+                "Text": {"content":"Sync"}
+              },
+              "_type": "Control"
+            }
+          }
+        },
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LitCaption","id":"ctrl_1728813809007","controlType":"Label"},
+        "Transform": {"x":302,"y":254,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Lit","_children":{"Fill":{"colour":"FFF2F2F2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LitHow","id":"ctrl_1728813809008","controlType":"Label"},
+        "Transform": {"x":302,"y":276,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WHILE USED","_children":{"Fill":{"colour":"FFFFB56B"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LitWhat","id":"ctrl_1728813809009","controlType":"Label"},
+        "Transform": {"x":304,"y":294,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"lit while a hand is on something in it","_children":{"Fill":{"colour":"FFBDBDC2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Cascade","id":"ctrl_1728813809010","description":"Cascade: what it holds arriving one after another.","controlType":"Group"},
+        "Transform": {"x":575,"y":112,"width":220,"height":130},
+        "Text": {"content":"FILTER","_children":{"Position":{"justification":"top"}}},
+        "Frame": {"accentColour":"FFFFB56B","cascade":true},
+        "Children": {
+          "_children": {
+            "ctrl_1728813809011": {
+              "_children": {
+                "Core": {"name":"CascadeKnob1","id":"ctrl_1728813809011","controlType":"Knob"},
+                "Transform": {"x":22,"y":30,"width":46,"height":46},
+                "Behavior": {"value":0.25}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1728813809012": {
+              "_children": {
+                "Core": {"name":"CascadeKnob2","id":"ctrl_1728813809012","controlType":"Knob"},
+                "Transform": {"x":86,"y":30,"width":46,"height":46},
+                "Behavior": {"value":0.55}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1728813809013": {
+              "_children": {
+                "Core": {"name":"CascadeKnob3","id":"ctrl_1728813809013","controlType":"Knob"},
+                "Transform": {"x":150,"y":30,"width":46,"height":46},
+                "Behavior": {"value":0.8}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1728813809014": {
+              "_children": {
+                "Core": {"name":"CascadeButton","id":"ctrl_1728813809014","controlType":"Button"},
+                "Transform": {"x":22,"y":88,"width":174,"height":24},
+                "Text": {"content":"Sync"}
+              },
+              "_type": "Control"
+            }
+          }
+        },
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CascadeCaption","id":"ctrl_1728813809015","controlType":"Label"},
+        "Transform": {"x":564,"y":254,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Cascade","_children":{"Fill":{"colour":"FFF2F2F2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CascadeHow","id":"ctrl_1728813809016","controlType":"Label"},
+        "Transform": {"x":564,"y":276,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FFFFB56B"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CascadeWhat","id":"ctrl_1728813809017","controlType":"Label"},
+        "Transform": {"x":566,"y":294,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what it holds arriving one after another","_children":{"Fill":{"colour":"FFBDBDC2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

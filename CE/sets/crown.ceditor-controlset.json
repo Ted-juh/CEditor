@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "82394041",
+  "fingerprint": "9d49c4a1",
   "set": {
     "id": "crown",
     "name": "Crown",
@@ -1020,6 +1020,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Barlow",
           "Background.Fill.gradientEnabled": false,
@@ -1045,6 +1046,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Barlow",
           "Background.Fill.gradientEnabled": false,

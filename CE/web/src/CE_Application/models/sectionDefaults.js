@@ -1976,6 +1976,33 @@ export const SECTION_DEFAULTS = {
 
   // A Progress bar's motion (utils/progressMotion.js; the Components showcase's Progress bar), drawn by the
   // meter's renderer in Preview and the player. A Progress bar sends nothing.
+  // A Group's or a Container's motion (utils/frameMotion.js; the Components showcase's Group and Container),
+  // drawn in Preview and the player only: a light round the border, brackets, a glow, the frame lit while a
+  // hand is inside, what it holds arriving one after another. At these defaults this section is nothing at all.
+  Frame: {
+    _type: 'Frame',
+    accentColour: 'FF5B9BD5',     // the light's, the brackets', the glow's
+    trace: false,                 // a light running round the border
+    brackets: false,              // brackets drawn in at the corners as the panel opens
+    glow: false,                  // the border glowing, breathing
+    lit: false,                   // the frame lit while a hand is on something inside it
+    cascade: false,               // what it holds arriving one after another as the panel opens
+    demo: 'off',                  // off | spotlight: a light from control to control, in Preview only
+  },
+
+  // An Image's motion (utils/imageMotion.js; the Components showcase's Image), drawn in Preview and the
+  // player only: the picture drifting, developing or wiped on, a sheen, a tilt toward a hand. An Image sends
+  // nothing, and at these defaults this section is nothing at all.
+  Image: {
+    _type: 'Image',
+    drift: false,                 // slowly zooming and panning across
+    develop: false,               // from grey, soft and pale to itself as the panel opens
+    reveal: false,                // wiped on as the panel opens
+    sheen: false,                 // a sheen sweeping across now and then
+    tilt: false,                  // tilting toward the pointer, a glare where it is
+    demo: 'off',                  // off | look: a hand going round, in Preview only, never in a plug-in
+  },
+
   Progress: {
     _type: 'Progress',
     stripes: false,               // stripes running along the fill

@@ -1318,6 +1318,29 @@ exported plug-in, never on the canvas while you edit, and the Demo never in a pl
 nothing glides or springs and the chevron stands still, and the fade, the readout and the chevron still say
 where it is.
 
+### Image motion
+
+An **Image** has a **Motion** section of its own: the picture slowly zooming and panning across
+(**Drift**), developing from grey, soft and pale to itself as the panel opens (**Develop**), wiped on from
+its left edge (**Reveal**), a sheen sweeping across it now and then (**Sheen**), and the picture tilting
+toward the pointer with a glare where it is (**Tilt**). **Demo** shows the tilt by itself in Preview, a hand
+going round over the picture (**Look around**); moving the pointer over it takes over. An Image with no
+picture refuses all of it, and one with any of it on is drawn live rather than folded into the panel's still
+background. All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the
+Demo never in a plug-in; under reduced motion the picture is as it is, whole and flat.
+
+### Group and Container motion
+
+A **Group** and a **Container** share a **Frame** section of motion: a light running round the border
+(**Trace**), brackets drawn in at the corners as the panel opens (**Brackets**), the border glowing and
+breathing (**Glow**), the frame lit while a hand is on something inside it (**Lit**), and what it holds
+arriving one after another as the panel opens (**Cascade**), in reading order. They take the section's
+**Accent** colour, which follows the control set's accent until you choose one. **Demo** moves a light from
+one control inside to the next by itself in Preview (**Spotlight**); a hand on anything inside takes over.
+One that holds nothing refuses Cascade and the Demo. All of it plays in Preview and the exported plug-in,
+never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves, the
+brackets are whole, and the frame is still lit while a hand is inside it.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.

@@ -7,7 +7,7 @@
 // The presets are utils/knobPresets.js; this only lays them out. Change a preset there, run
 // export-showcases.mjs, and the panels follow.
 
-import { panelMaker, frames, COMPONENT_KIND } from './festivalKit.js';
+import { panelMaker, frames, COMPONENT_KIND, svg, picture } from './festivalKit.js';
 import { KNOB_PRESETS, KNOB_PRESET_GROUPS } from '../src/CE_Application/utils/knobPresets.js';
 import { SLIDER_PRESETS, SLIDER_PRESET_GROUPS } from '../src/CE_Application/utils/sliderPresets.js';
 import { BUTTON_PRESETS, BUTTON_PRESET_GROUPS } from '../src/CE_Application/utils/buttonPresets.js';
@@ -53,6 +53,8 @@ import { PROGRESS_PRESETS } from '../src/CE_Application/utils/progressPresets.js
 import { SHAPE_PRESETS } from '../src/CE_Application/utils/shapePresets.js';
 import { TAB_PRESETS } from '../src/CE_Application/utils/tabPresets.js';
 import { SCROLL_PRESETS } from '../src/CE_Application/utils/scrollPresets.js';
+import { IMAGE_PRESETS } from '../src/CE_Application/utils/imagePresets.js';
+import { FRAME_PRESETS } from '../src/CE_Application/utils/framePresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3655,4 +3657,110 @@ export const SCROLL_PANELS = [
   ['scroll-area-content', () => scrollPanel('content', 'Content', 'what it holds as it scrolls. Each is browsed by a Demo in Preview; scroll one with the wheel to take over.')],
   ['scroll-area-bar', () => scrollPanel('bar', 'Bar', 'where it is. Light and Readout are browsed by a Demo in Preview; scroll Hint to see it go.')],
   ['scroll-area-demo', () => scrollPanel('demo', 'Demo', 'the list moved by itself in Preview only, drawn, never sent, never in a plug-in. Scroll to take over.')],
+];
+
+// --- The Image (docs/design/component-presets.md, The Image) --------------------------------------------
+// Four panels, four tiles to a row, each tile a picture of its own drawn here as SVG (a sunset over a grid,
+// peaks under stars, a waveform poster, a circuit, an aurora), so the showcase carries no files. Develop and
+// Reveal play as the panel opens: start Preview again to see them. Tilt follows the pointer; Look around's
+// hand does it by itself in Preview.
+const IMAGE_LOOKS = {
+  attention: { set: 'gemstone', bg: 'FF1A1424', ink: 'FFF6F0FA', how: 'FFE7A6FF', what: 'FFC6BCD0' },
+  picture: { set: 'pinstripe', bg: 'FF1D2026', ink: 'FFF1F3F6', how: 'FFFFC46B', what: 'FFB7BDC6' },
+  light: { set: 'chronograph', bg: 'FF14181C', ink: 'FFF0F3F5', how: 'FF7FE3D2', what: 'FFAEB7BE' },
+  demo: { set: 'flightdeck', bg: 'FF0E141A', ink: 'FFEAF0F5', how: 'FF8CC8FF', what: 'FFAAB6C0' },
+};
+const W_ = 240;
+const H_ = 150;
+const stops = (id, list, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${list.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+const IMAGE_PICTURES = [
+  // A sunset over a grid.
+  svg(`<defs>${stops('s', [[0, '#1b0b3a'], [0.55, '#b4246e'], [1, '#ff9a3c']])}${stops('g', [[0, '#2a0f4a'], [1, '#0b0520']])}</defs>
+<rect width="${W_}" height="${H_}" fill="url(#s)"/><circle cx="120" cy="88" r="38" fill="#ffd35c"/>
+${[0, 1, 2, 3, 4].map((k) => `<rect x="70" y="${74 + k * 7}" width="100" height="${2 + k * 0.6}" fill="#b4246e"/>`).join('')}
+<rect y="96" width="${W_}" height="54" fill="url(#g)"/>
+${Array.from({ length: 9 }, (_, k) => `<line x1="${120 + (k - 4) * 12}" y1="96" x2="${120 + (k - 4) * 60}" y2="150" stroke="#ff4fd8" stroke-width="1"/>`).join('')}
+${[0, 1, 2, 3, 4].map((k) => `<line x1="0" y1="${98 + k * k * 2.4}" x2="${W_}" y2="${98 + k * k * 2.4}" stroke="#ff4fd8" stroke-width="1"/>`).join('')}`, W_, H_),
+  // Peaks under stars.
+  svg(`<defs>${stops('n', [[0, '#071229'], [0.45, '#2c4a7c'], [1, '#5577aa']])}</defs><rect width="${W_}" height="${H_}" fill="url(#n)"/>
+${Array.from({ length: 34 }, (_, k) => `<circle cx="${(k * 53) % W_}" cy="${(k * 29) % 80}" r="${k % 5 ? 0.8 : 1.4}" fill="#fff" opacity="${0.4 + (k % 3) * 0.2}"/>`).join('')}
+<circle cx="188" cy="30" r="13" fill="#f4f1de"/>
+<path d="M0 150 L0 104 L40 70 L70 96 L108 52 L150 98 L182 78 L240 112 L240 150 Z" fill="#0c1527"/>
+<path d="M108 52 L120 64 L112 64 L100 72 Z" fill="#e8eef7"/><path d="M40 70 L50 79 L36 81 Z" fill="#e8eef7"/>
+<path d="M0 150 L0 126 L58 108 L104 128 L160 112 L240 132 L240 150 Z" fill="#060b16"/>`, W_, H_),
+  // A waveform poster.
+  svg(`<rect width="${W_}" height="${H_}" fill="#f1e9da"/><rect x="10" y="10" width="220" height="130" fill="none" stroke="#1d1d1d" stroke-width="2"/>
+${Array.from({ length: 46 }, (_, k) => { const h = 8 + Math.abs(Math.sin(k * 0.47) * Math.cos(k * 0.13)) * 54; return `<rect x="${22 + k * 4.4}" y="${75 - h / 2}" width="2.6" height="${h}" fill="${k % 9 === 4 ? '#e4572e' : '#1d1d1d'}"/>`; }).join('')}
+<rect x="22" y="118" width="60" height="6" fill="#e4572e"/>`, W_, H_),
+  // A circuit.
+  svg(`<rect width="${W_}" height="${H_}" fill="#0f3d2e"/>
+${Array.from({ length: 10 }, (_, k) => `<path d="M${10 + k * 23} 0 V${30 + (k % 4) * 18} H${30 + k * 21} V150" fill="none" stroke="#c9a54b" stroke-width="2"/><circle cx="${30 + k * 21}" cy="${30 + (k % 4) * 18}" r="3.4" fill="#e7cf8a"/>`).join('')}
+<rect x="88" y="52" width="64" height="46" rx="3" fill="#161616"/>${Array.from({ length: 7 }, (_, k) => `<rect x="${92 + k * 8.6}" y="47" width="3" height="6" fill="#bfbfbf"/><rect x="${92 + k * 8.6}" y="97" width="3" height="6" fill="#bfbfbf"/>`).join('')}`, W_, H_),
+  // An aurora.
+  svg(`<defs>${stops('a', [[0, '#020812'], [1, '#0b2236']])}${stops('b', [[0, '#3cffb4'], [0.5, '#2fd0ff'], [1, '#8a5cff']], 1, 0)}</defs>
+<rect width="${W_}" height="${H_}" fill="url(#a)"/>
+${[0, 1, 2].map((k) => `<path d="M-10 ${70 + k * 9} C 50 ${20 + k * 14} 110 ${100 - k * 8} 160 ${46 + k * 10} S 230 ${30 + k * 9} 250 ${54 + k * 6}" fill="none" stroke="url(#b)" stroke-width="${16 - k * 4}" opacity="${0.55 - k * 0.12}"/>`).join('')}
+<path d="M0 150 L0 122 L30 114 L54 124 L90 110 L130 122 L170 108 L210 120 L240 112 L240 150 Z" fill="#03070c"/>`, W_, H_),
+];
+const imagePanel = (group, label, note, script = null) => tiledPanel({
+  prefix: 'image', title: 'Image', type: 'Image', presets: IMAGE_PRESETS, looks: IMAGE_LOOKS,
+  group, label, note, size: [W_, H_], tileW: 262, columns: 4, above: 16, script,
+  tile: (c, entry, i) => {
+    picture(c, IMAGE_PICTURES[i % IMAGE_PICTURES.length], 'cover');
+    const corners = c._children.Background._children.Corners;
+    c._children.Background._children.Corners = { ...(corners ?? {}), radius: 8 };
+  },
+});
+
+export const IMAGE_PANELS = [
+  ['image-attention', () => imagePanel('attention', 'Attention', 'the whole picture. Look here plays from a script; Beat pulse waits for the transport: press Play.', lookHereScript('picture'))],
+  ['image-picture', () => imagePanel('picture', 'Picture', 'the picture itself. Develop and Reveal play as the panel opens: start Preview again to see them.')],
+  ['image-light', () => imagePanel('light', 'Light', 'light on it. Move the pointer over Tilt to tilt it toward you.')],
+  ['image-demo', () => imagePanel('demo', 'Demo', 'a hand going round, in Preview only, never in a plug-in. Move the pointer over it to take over.')],
+];
+
+// --- The Group and the Container (docs/design/component-presets.md, The Group and the Container) ----------
+// Four panels, four tiles to a row, each tile a section of a synth: a Group titled as one (OSC, FILTER, AMP,
+// LFO, FX) holding three knobs and a button, or, on Frame's, a Container holding the same. Nothing inside is
+// bound, so a hand on it sends nothing. Brackets and Cascade play as the panel opens: start Preview again.
+const FRAME_LOOKS = {
+  attention: { set: 'valve-console', bg: 'FF231C16', ink: 'FFF6EEE4', how: 'FFF0B060', what: 'FFC9BEB0', accent: 'FFF0B060' },
+  frame: { set: 'compact-rack', bg: 'FF17191C', ink: 'FFEEF0F2', how: 'FF6FD0FF', what: 'FFB0B6BD', accent: 'FF6FD0FF' },
+  inside: { set: 'hi-fi', bg: 'FF1B1B1E', ink: 'FFF2F2F2', how: 'FFFFB56B', what: 'FFBDBDC2', accent: 'FFFFB56B' },
+  demo: { set: 'laboratory', bg: 'FFE8EBEE', ink: 'FF1C2026', how: 'FF08466E', what: 'FF353A42', accent: 'FF5CD3FF' },
+};
+const FRAME_TITLES = ['OSC', 'FILTER', 'AMP', 'LFO', 'FX'];
+/** A tile's section: a title (a Group's), three knobs and a button, nothing bound. */
+function frameContentsOf(f, frame, name, i, accent) {
+  // The light, the brackets, the glow and the ring in an accent of the look's own: some sets' are too quiet.
+  frame._children.Frame.accentColour = accent;
+  if (frame._children.Text) {
+    frame._children.Text.content = FRAME_TITLES[i % FRAME_TITLES.length];
+    // The title along the top, over the knobs, as a section's name is.
+    const words = frame._children.Text._children;
+    words.Position = { ...words.Position, justification: 'top' };
+  }
+  const top = frame._children.Core.controlType === 'Group' ? 30 : 14;
+  [0.25, 0.55, 0.8].forEach((v, k) => {
+    const knob = f.add('Knob', `${name}Knob${k + 1}`, 22 + k * 64, top, 46, 46);
+    knob._children.Behavior = { ...(knob._children.Behavior ?? {}), value: v };
+    f.nest(frame, knob);
+  });
+  const button = f.add('Button', `${name}Button`, 22, top + 58, 174, 24);
+  if (button._children.Text) button._children.Text.content = 'Sync';
+  f.nest(frame, button);
+}
+const framePanel = (group, label, note, script = null) => tiledPanel({
+  prefix: 'group', title: group === 'frame' ? 'Container' : 'Group', type: group === 'frame' ? 'Container' : 'Group', presets: FRAME_PRESETS, looks: FRAME_LOOKS,
+  group, label, note, size: [220, 130], tileW: 262, columns: 4, above: 16, script,
+  tile: (c, entry, i, f) => {
+    frameContentsOf(f, c, pascal(entry.slug), i, FRAME_LOOKS[group].accent);
+  },
+});
+
+export const FRAME_PANELS = [
+  ['group-attention', () => framePanel('attention', 'Attention', 'the whole section. Look here plays from a script; Beat pulse waits for the transport: press Play.', lookHereScript('group'))],
+  ['group-frame', () => framePanel('frame', 'Frame', 'its edge. Brackets are drawn in as the panel opens: start Preview again to see them.')],
+  ['group-inside', () => framePanel('inside', 'Inside', 'what it holds. Turn a knob in Lit; Cascade plays as the panel opens: start Preview again.')],
+  ['group-demo', () => framePanel('demo', 'Demo', 'a light from control to control, in Preview only, never in a plug-in. Turn a knob to take over.')],
 ];

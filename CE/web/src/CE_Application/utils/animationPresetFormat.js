@@ -205,6 +205,16 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// A Group's or a Container's frame, inside and demo (utils/frameMotion.js).
+const FRAME_FIELD_WORDS = Object.freeze({
+  'Frame.demo': ['off', 'spotlight'],
+});
+const FRAME_FIELD_SWITCHES = Object.freeze(['Frame.trace', 'Frame.brackets', 'Frame.glow', 'Frame.lit', 'Frame.cascade']);
+// The Image's picture, light and demo (utils/imageMotion.js).
+const IMAGE_FIELD_WORDS = Object.freeze({
+  'Image.demo': ['off', 'look'],
+});
+const IMAGE_FIELD_SWITCHES = Object.freeze(['Image.drift', 'Image.develop', 'Image.reveal', 'Image.sheen', 'Image.tilt']);
 // The Scroll area's content, bar and demo (utils/scrollMotion.js).
 const SCROLL_FIELD_WORDS = Object.freeze({
   'ScrollArea.demo': ['off', 'browse', 'drift'],
@@ -566,6 +576,12 @@ export function cleanPreset(raw) {
     // A Label's ink and demo.
     else if (LABEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (LABEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Group's or a Container's frame, inside and demo.
+    else if (FRAME_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (FRAME_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // An Image's picture, light and demo.
+    else if (IMAGE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (IMAGE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
     // A Scroll area's content, bar and demo.
     else if (SCROLL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (SCROLL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;

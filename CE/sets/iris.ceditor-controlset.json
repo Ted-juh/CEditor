@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "9fa27f1b",
+  "fingerprint": "37a7a72d",
   "set": {
     "id": "iris",
     "name": "Iris",
@@ -879,6 +879,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Space Grotesk",
           "Background.Fill.gradientEnabled": false,
@@ -904,6 +905,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Space Grotesk",
           "Background.Fill.gradientEnabled": false,

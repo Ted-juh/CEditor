@@ -97,7 +97,8 @@ test('the catalogue: four groups, 13 presets under Scroll area after the Tab con
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, entry.slug);
     assert.ok(entry.what.length <= 60, entry.slug);
   }
-  assert.deepEqual(COMPONENT_PRESETS.slice(-2).map((c) => c.component), ['Tab container', 'Scroll area']);
+  const at = COMPONENT_PRESETS.findIndex((c) => c.component === 'Tab container');
+  assert.deepEqual(COMPONENT_PRESETS.slice(at, at + 2).map((c) => c.component), ['Tab container', 'Scroll area']);
   const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(read({ 'ScrollArea.demo': 'drift', 'ScrollArea.glide': true, 'ScrollArea.hint': 'yes', 'ScrollArea.scrollY': 40 }).fields,
     { 'ScrollArea.demo': 'drift', 'ScrollArea.glide': true }, 'never the position itself');

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "2bcce343",
+  "fingerprint": "f843fec7",
   "set": {
     "id": "kiln",
     "name": "Kiln",
@@ -616,6 +616,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Nunito Sans",
           "Background.Fill.gradientEnabled": false,
@@ -641,6 +642,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Nunito Sans",
           "Background.Fill.gradientEnabled": false,

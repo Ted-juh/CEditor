@@ -593,7 +593,8 @@ export const COMPONENT_TYPES = {
   },
 
   Container: {
-    sections: ['Background', 'Effects', 'Grid', 'Mouse', 'Children'],
+    // `Frame`: its motion (utils/frameMotion.js), drawn in Preview and the player only.
+    sections: ['Background', 'Effects', 'Frame', 'Grid', 'Mouse', 'Children'],
     // HOST AUTOMATION.
     // Nothing to automate: this type holds no value, only appearance and layout.
     exportValues: [],
@@ -607,7 +608,8 @@ export const COMPONENT_TYPES = {
   },
 
   Group: {
-    sections: ['Background', 'Text', 'Icon', 'Effects', 'ContentLayout', 'Grid', 'Mouse', 'Children'],
+    // `Frame`: its motion (utils/frameMotion.js), as the Container's.
+    sections: ['Background', 'Text', 'Icon', 'Effects', 'Frame', 'ContentLayout', 'Grid', 'Mouse', 'Children'],
     // HOST AUTOMATION.
     // Nothing to automate: this type holds no value, only appearance and layout.
     exportValues: [],
@@ -636,7 +638,8 @@ export const COMPONENT_TYPES = {
   },
 
   Image: {
-    sections: ['Background', 'Effects'],
+    // `Image`: its motion (utils/imageMotion.js), drawn in Preview and the player only.
+    sections: ['Background', 'Image', 'Effects'],
     // HOST AUTOMATION.
     // Nothing to automate: this type holds no value, only appearance and layout.
     exportValues: [],

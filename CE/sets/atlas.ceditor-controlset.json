@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "a55fad51",
+  "fingerprint": "48ffb569",
   "set": {
     "id": "atlas",
     "name": "Atlas",
@@ -375,6 +375,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "JetBrains Mono",
           "Background.Fill.gradientEnabled": false,
@@ -400,6 +401,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "JetBrains Mono",
           "Background.Fill.gradientEnabled": false,

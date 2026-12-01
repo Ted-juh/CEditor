@@ -74,8 +74,8 @@ test('select options, and fields that show only in some states', () => {
 });
 
 // A section is named after the type that carries it, but for these: the Number's and the Range's Spinner,
-// the Progress bar's Progress.
-const CARRIED_BY = { Spinner: 'Number', Progress: 'ProgressBar' };
+// the Progress bar's Progress, the Group's and the Container's Frame.
+const CARRIED_BY = { Spinner: 'Number', Progress: 'ProgressBar', Frame: 'Group' };
 
 test('every field names a property its section really has', () => {
   for (const [section, fields] of SETS) {

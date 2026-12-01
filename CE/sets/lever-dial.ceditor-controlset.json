@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "08f752aa",
+  "fingerprint": "22d79f8a",
   "set": {
     "id": "lever-dial",
     "name": "Lever Dial",
@@ -2239,6 +2239,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Allerta Stencil",
           "Background.Fill.gradientEnabled": false,
@@ -2277,6 +2278,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Allerta Stencil",
           "Background.Fill.gradientEnabled": false,

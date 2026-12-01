@@ -145,7 +145,7 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 97 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 99 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
@@ -469,7 +469,13 @@ showing at the strip's foot, the flash over the new tab, the page's children com
 inside its clip, the fade, the name over the page, a tab clicked by a real hand), and their frame rates; given
 `scrollAreaMotion.js`, the Scroll area's (the rows drawn where the content is, the glide, the fade as
 `-webkit-mask-image` on the clip, the light over the thumb, the chevron at the foot, a real wheel notch
-taking the Demo over: `CMD:{"scroll":"down"}`), and their frame rates. A fourth thing it learned: WebKit measures a nested `<svg>` with
+taking the Demo over: `CMD:{"scroll":"down"}`), and their frame rates; given `imageMotion.js`, the
+Image's (its copy of the picture with the box's own gone under it, the drift inside the box's clip, the
+develop's filter and the wipe's clip-path on HTML, the box tilting toward a pointer moved by xdotool, the
+Demo's hand), and their frame rates; given `frameMotion.js`,
+the Group's and the Container's (the light on the border, the brackets in the corners, what it holds
+arriving, the frame lit by a press through xdotool, the Spotlight's ring on each control), and their frame
+rates. A fourth thing it learned: WebKit measures a nested `<svg>` with
 `getBoundingClientRect` by what it holds, not by the viewport that clips it, so a check of a clip reads
 the nested svg's own `x`, `y`, `width` and `height`. Two things it learned: an `import()` in a WebKit user script
 resolves against the user script, not the page, so the loader goes in through a `<script>` element;

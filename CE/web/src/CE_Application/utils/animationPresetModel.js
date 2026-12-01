@@ -57,6 +57,7 @@ import { anatomyForm } from '../models/controlAnatomy.js';
 import { LEVEL_TRIGGER_TYPES, NOTE_TRIGGER_TYPES } from './keyframeAnimation.js';
 import { keyboardPartNames } from './keyboardLayout.js';
 import { scrollGeometry } from './scrollAreaLayout.js';
+import { imageHasPicture } from './imageMotion.js';
 import { choicePartNames } from './choiceGroupLayout.js';
 
 /** The fields of an animation that are its identity in a control, not a setting. */
@@ -253,6 +254,8 @@ export function presetNeeds(preset) {
     if (path.startsWith('Shape.')) sections.add('Shape');
     if (path.startsWith('TabContainer.')) sections.add('TabContainer');
     if (path.startsWith('ScrollArea.')) sections.add('ScrollArea');
+    if (path.startsWith('Image.')) sections.add('Image');
+    if (path.startsWith('Frame.')) sections.add('Frame');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -704,6 +707,32 @@ export function numpadRefuses(preset, drawn) {
   }
   if (['digitFlight', 'cursor', 'commitFlash', 'valueRoll', 'rangeBar'].some(sets) && cfg.showDisplay === false) return 'It is drawn in the readout, and this pad hides it: show the Display.';
   if (sets('valueRoll') && cfg.placeholder === 'blank') return 'It rolls the committed value in, and this readout goes blank after Enter: set the Placeholder to Value.';
+  return '';
+}
+
+/**
+ * Why a Group or Container preset would play on nothing on this one as it is set up, or '' (the Components
+ * showcase's Group and Container: utils/frameMotion.js). What plays on what it holds wants something in it.
+ */
+export function frameRefuses(preset, drawn) {
+  if (!['Group', 'Container'].includes(String(drawn?._children?.Core?.controlType ?? ''))) return '';
+  const fields = preset?.fields ?? {};
+  const inside = fields['Frame.cascade'] === true || (fields['Frame.demo'] && fields['Frame.demo'] !== 'off');
+  const holds = Object.values(drawn._children.Children?._children ?? {}).some((child) => child?._children?.Core);
+  if (inside && !holds) return 'It plays on what is inside, and this one holds nothing: put controls in it.';
+  return '';
+}
+
+/**
+ * Why an Image preset would play on nothing on this one as it is set up, or '' (the Components showcase's
+ * Image: utils/imageMotion.js). All of it plays on the picture: an Image with none has nothing to move.
+ */
+export function imageRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Image') return '';
+  const fields = preset?.fields ?? {};
+  const any = ['drift', 'develop', 'reveal', 'sheen', 'tilt'].some((key) => fields[`Image.${key}`] === true)
+    || (fields['Image.demo'] && fields['Image.demo'] !== 'off');
+  if (any && !imageHasPicture(drawn)) return 'It plays on the picture, and this one has none: choose an image (Background, Fill).';
   return '';
 }
 
@@ -1232,7 +1261,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) || labelRefuses(preset, drawn) || comboboxRefuses(preset, drawn) || listboxRefuses(preset, drawn) || textInputRefuses(preset, drawn) || spinnerRefuses(preset, drawn) || progressRefuses(preset, drawn) || shapeRefuses(preset, drawn) || tabRefuses(preset, drawn) || scrollRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) || labelRefuses(preset, drawn) || comboboxRefuses(preset, drawn) || listboxRefuses(preset, drawn) || textInputRefuses(preset, drawn) || spinnerRefuses(preset, drawn) || progressRefuses(preset, drawn) || shapeRefuses(preset, drawn) || tabRefuses(preset, drawn) || scrollRefuses(preset, drawn) || imageRefuses(preset, drawn) || frameRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

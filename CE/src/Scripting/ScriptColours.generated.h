@@ -109,6 +109,7 @@ inline constexpr ColourField kColourFields[] = {
     { "Font", "overlinecolour", true, true, false },
     { "Font", "strikethroughcolour", true, true, false },
     { "Font", "underlinecolour", true, true, false },
+    { "Frame", "accentcolour", false, true, false },
     { "Grid", "colour", false, true, false },
     { "Harmoniser", "addedcolour", false, true, false },
     { "Harmoniser", "blackcolour", false, true, false },
@@ -328,6 +329,8 @@ inline constexpr const char* kSectionTemplates =
     "\"Harmoniser\":{\"_type\":\"Harmoniser\",\"shape\":[0,0,0],\"degreeChords\":{}},"
     "\"Recorder\":{\"_type\":\"Recorder\",\"slots\":[],\"chain\":[],\"take\":{\"events\":[],\"pending\":{}}},"
     "\"SplitZone\":{\"_type\":\"SplitZone\",\"zones\":[{\"ccList\":[]},{\"ccList\":[]}]},"
+    "\"Frame\":{\"_type\":\"Frame\"},"
+    "\"Image\":{\"_type\":\"Image\"},"
     "\"Progress\":{\"_type\":\"Progress\"},"
     "\"Spinner\":{\"_type\":\"Spinner\"},"
     "\"TextInput\":{\"_type\":\"TextInput\"},"

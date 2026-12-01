@@ -447,6 +447,7 @@ export const EDITOR_PATHS = [
   /^Listbox\.(cardRows|rowHeight|selectionStyle|zebra|accentColour)$/,
   /^TabContainer\.(appearance|accentColour|stripColour|tabColour|activeTabColour|labelColour|activeLabelColour)$/,
   /^ScrollArea\.(scrollbarSize|trackColour|thumbColour|accentColour)$/,
+  /^Frame\.accentColour$/,
   /^Meter\.(segments|segmentGap|rounded|thickness|showTicks|trackColour|fillColour|peakColour)$/,
   /^Ribbon\.(style|showGlow|indicatorSize|trackColour|fillColour|indicatorColour|glowColour|wheelColour|labelColour)$/,
   /^Core\.(controlForm|formSize|formDepth|formDivisions|formShowValue|formFaceColour|formHousingColour|formInkColour|formLabelColour|formAccentColour)$/,

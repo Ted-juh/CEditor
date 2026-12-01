@@ -27,6 +27,7 @@ import { getControlCore } from './controlOrder.js';
 import { hasPatterns } from './patternLayers.js';
 import { labelMotionOf, labelMoves } from './labelMotion.js';
 import { shapeMotionOf, shapeMoves } from './shapeMotion.js';
+import { imageMotionOf, imageMoves } from './imageMotion.js';
 
 /**
  * Sections whose presence means a control can change, be driven, or be touched.
@@ -104,6 +105,8 @@ export function isScenery(control) {
   // So is a Shape with motion (utils/shapeMotion.js): the fields that move it sit in its own Shape section,
   // inert at their defaults.
   if (String(getControlCore(control)?.controlType ?? '') === 'Shape' && shapeMoves(shapeMotionOf(control?._children?.Shape ?? {}))) return false;
+  // And an Image with motion (utils/imageMotion.js): its own Image section, inert at its defaults.
+  if (control?._children?.Image && imageMoves(imageMotionOf(control._children.Image))) return false;
   // A pattern (utils/patternLayers.js) moves on its own, and the ground is a still picture; one that
   // does not move is rare enough to keep live rather than teach the ground to draw it. 2026-11-24.
   if (hasPatterns(control?._children?.Background)) return false;

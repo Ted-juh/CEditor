@@ -39,6 +39,10 @@
   import { isChildOnActivePage, tabGeometry, tabPages, activePageIndex } from '../utils/tabContainerLayout.js';
   import TabMotion from './TabMotion.svelte';
   import ScrollMotion from './ScrollMotion.svelte';
+  import ImageMotion from './ImageMotion.svelte';
+  import FrameMotion from './FrameMotion.svelte';
+  import { frameMotionOf, frameMoves } from '../utils/frameMotion.js';
+  import { imageMotionOf, imageMoves as imageMotionMoves } from '../utils/imageMotion.js';
   import { scrollMotionOf, scrollMoves } from '../utils/scrollMotion.js';
   import { tabMotionOf, tabMoves } from '../utils/tabMotion.js';
   import ScrollAreaRenderer from './ScrollAreaRenderer.svelte';
@@ -978,6 +982,20 @@
   let childScrollReal = $derived(ownRenderer === 'ScrollArea' ? clampScroll(
     previewSession?.scrollOffset ?? { x: control?._children?.ScrollArea?.scrollX ?? 0, y: control?._children?.ScrollArea?.scrollY ?? 0 },
     displayW, displayH, control) : { x: 0, y: 0 });
+  // --- The Image's motion (utils/imageMotion.js; editor/ImageMotion.svelte) ------------------------------
+  // In Preview and the plug-in only. The overlay draws a copy of the picture it can drift, develop and wipe,
+  // so this one stops drawing its own under it (`.img-own`); the tilt is the box's, handed up. The Demo in
+  // Preview only (`__testSignals`). An Image sends nothing.
+  let imageSection = $derived(String(core?.controlType ?? '') === 'Image' ? ((resolvedControlOverride ?? control)?._children?.Image ?? null) : null);
+  let imageMotion = $derived(imageSection ? imageMotionOf(imageSection) : null);
+  let imageLive = $derived(!!imageMotion && imageMotionMoves(imageMotion) && previewSessionOverride != null);
+  let imageTilt = $state('');
+  // --- The Group's and the Container's motion (utils/frameMotion.js; editor/FrameMotion.svelte) ------------
+  // In Preview and the plug-in only; drawn over the frame and what it holds, never sent. The Demo in Preview
+  // only (`__testSignals`).
+  let frameSection = $derived(['Group', 'Container'].includes(String(core?.controlType ?? '')) ? ((resolvedControlOverride ?? control)?._children?.Frame ?? null) : null);
+  let frameMotion = $derived(frameSection ? frameMotionOf(frameSection) : null);
+  let frameLive = $derived(!!frameMotion && frameMoves(frameMotion) && previewSessionOverride != null);
   // --- The Scroll area's motion (utils/scrollMotion.js; editor/ScrollMotion.svelte) ----------------------
   // In Preview and the plug-in only. Where the content is DRAWN while it glides, springs back or a Demo
   // browses it is handed up from the overlay (`scrollDrawn`) and the children and the thumb are placed there;
@@ -3885,7 +3903,16 @@
       <BackgroundRenderer {background} width={displayW} height={displayH} reducedMotion={patternsStill} patternAnimations={activeKeyframes?.patterns ?? null} patternTiming={activeTransitions?.rootTransitions?.get?.('colour') ?? null} {imageMoves} />
     </div>
   {/if}
-  <div bind:this={controlContentElement} class="control-content" class:labels-hang={labelsHang || (tiLive && (tiMotion.focusRing || tiMotion.floatLabel)) || (spinnerLive && spinnerMotion.deltaThrown)} class:absorbs-fill={!hasAnatomy && !!absorbedFillCSS} class:absorbs-gradient={!hasAnatomy && absorbedGradient} style="{filterCSS} {hasAnatomy ? '' : (absorbedFillCSS ?? '')}">
+  <div bind:this={controlContentElement} class="control-content" class:labels-hang={labelsHang || (tiLive && (tiMotion.focusRing || tiMotion.floatLabel)) || (spinnerLive && spinnerMotion.deltaThrown)} class:absorbs-fill={!hasAnatomy && !!absorbedFillCSS} class:absorbs-gradient={!hasAnatomy && absorbedGradient} class:img-own={imageLive} style="{filterCSS} {hasAnatomy ? '' : (absorbedFillCSS ?? '')}{imageLive && imageTilt ? ` transform: ${imageTilt};` : ''}">
+    {#if imageLive}
+      <ImageMotion
+        motion={imageMotion}
+        fillCSS={background ? plainFillCSS(background, displayW, displayH) : ''}
+        fxLive={!$systemReducedMotion}
+        demoAllowed={imageSection?.__testSignals !== false}
+        bind:tilt={imageTilt}
+      />
+    {/if}
     {#if hasAnatomy}
       <ControlAnatomy control={renderControl} runtime={interactionRuntime} {drawnValue} width={displayW} height={displayH} checked={interactionRuntime ? lampLit : behavior?.defaultValue === true} label={rawTextContent} captionShown={captionShownByLabel} partTexts={activeKeyframes?.texts ?? null}
         partAnimations={activeKeyframes?.parts ?? null} partColours={keyframeColours} partTransitions={activeTransitions?.partTransitions ?? null} />
@@ -4837,6 +4864,17 @@
       bind:fade={scrollFade}
     />
   {/if}
+  {#if frameLive}
+    <FrameMotion
+      motion={frameMotion}
+      width={displayW}
+      height={displayH}
+      radius={childrenClipRadius}
+      fxLive={!$systemReducedMotion}
+      demoAllowed={frameSection?.__testSignals !== false}
+      accent={cssColor(renderControl?._children?.Frame?.accentColour ?? 'FF5B9BD5')}
+    />
+  {/if}
 
   {#if inlineTextEditing}
     <!-- svelte-ignore a11y_autofocus -->
@@ -5093,6 +5131,8 @@
      it is absorbed onto this element, and the control's text. */
   .canvas-control { --ce-kf-paint: none; --ce-kf-shape: none; --ce-kf-stroke: none; --ce-kf-text: none; --ce-kf-gradient: none; }
   .control-content.absorbs-fill { animation: var(--ce-kf-paint, none); }
+  /* An Image with motion: ImageMotion draws the picture, so the box draws only its colour under it. */
+  .control-content.img-own { background-image: none !important; }
   /* An absorbed gradient plays its turn and shift frames instead (utils/gradientPaint.js). */
   .control-content.absorbs-fill.absorbs-gradient { animation: var(--ce-kf-gradient, none); }
   .text-span { animation: var(--ce-kf-text, none); }

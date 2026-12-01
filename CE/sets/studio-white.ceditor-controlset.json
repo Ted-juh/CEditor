@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "5fde94b5",
+  "fingerprint": "ae9f696b",
   "set": {
     "id": "studio-white",
     "name": "Studio White",
@@ -1557,6 +1557,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Nunito Sans",
           "Background.Fill.gradientEnabled": false,
@@ -1582,6 +1583,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Nunito Sans",
           "Background.Fill.gradientEnabled": false,

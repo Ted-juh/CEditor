@@ -51,7 +51,9 @@ test('the sections a scenery type may declare are all inert', () => {
   // `Label` is classified INERT AS A SECTION (2026-12-01): its motion, the Components showcase's, is off
   // by default, and a Label with any of it on is kept out of the fold by isScenery, per control, as one
   // that shows a value is — the test below.
-  assert.deepEqual([...declared].sort(), ['Background', 'ContentLayout', 'Effects', 'Icon', 'Label', 'Shape', 'Text']);
+  // `Image` likewise (2026-12-01): the Image's motion, off by default; an Image with any of it on is kept out
+  // of the fold by isScenery (test/imageMotion.test.js).
+  assert.deepEqual([...declared].sort(), ['Background', 'ContentLayout', 'Effects', 'Icon', 'Image', 'Label', 'Shape', 'Text']);
 });
 
 test('a Label whose motion is on is never folded into the still scenery; one at its defaults is', () => {

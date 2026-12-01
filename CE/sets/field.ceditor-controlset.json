@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "3609249f",
+  "fingerprint": "af0fe4d1",
   "set": {
     "id": "field",
     "name": "Field",
@@ -1121,6 +1121,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Allerta Stencil",
           "Background.Fill.gradientEnabled": false,
@@ -1150,6 +1151,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Allerta Stencil",
           "Background.Fill.gradientEnabled": false,

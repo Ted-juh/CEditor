@@ -3457,3 +3457,99 @@ browsed by a Demo, so each plays by itself; Hint's is not, since it is there unt
   `browser-checks/scrollAreaShowcase.mjs` in Chromium (in runAll, 15 checks); and
   `webkitgtk/scrollAreaMotion.js` in WebKitGTK (7 checks, a real wheel notch through xdotool), at 55 to 62
   frames a second.
+
+## The Image (2026-12-01)
+
+The forty-sixth component, the fourth of the layout controls.
+
+### What it is
+
+- **What it draws.** Nothing of its own: an Image is a box whose Background fill is a picture (`imageSrc`,
+  fit by `imageFit`), which CanvasControl draws as the box's own CSS background (`absorbs-fill`).
+- **What moves already.** The whole box (the animation engine), and a keyframe animation's colour channels
+  on the fill. It is scenery: folded into the panel's still ground, since its type declares nothing that can
+  change.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole picture |
+| Picture | 2 | Drift (zooming and panning across), Develop (from grey, soft and pale), Reveal (wiped on) |
+| Light | 2 | Sheen (sweeping across now and then), Tilt (toward the pointer, a glare where it is) |
+| Demo | 2 | Look around (a hand going round, tilting it) |
+
+**Panels**, four, four tiles to a row, each a picture of its own drawn as SVG by the panel script, so the
+showcase carries no files (a sunset over a grid, peaks under stars, a waveform poster, a circuit, an aurora):
+Attention (Gemstone), Picture (Pinstripe), Light (Chronograph), Demo (Flightdeck).
+
+### As built (2026-12-01)
+
+- **A section of its own**, `Image`, on the Image type (`sections: ['Background', 'Image', 'Effects']`), at
+  its defaults nothing at all; QA-02 exempts it with the other motion sections, and the C++ colour table is
+  regenerated for it.
+- **The motion draws the picture itself** (`editor/ImageMotion.svelte`): a copy of the box's own fill in three
+  nested layers, so the wipe (a clip-path), the develop (a filter and an opacity) and the drift (a transform)
+  each animate one property on one element; the box stops drawing its own picture under it (`.img-own`,
+  `background-image: none !important`), or a faded or wiped copy would show the original through.
+- **The tilt is the box's**: a perspective rotation handed up to CanvasControl and put on the box, toward the
+  side the pointer is on (up to 9 degrees), following it by a time constant, with a radial glare where it is.
+  Listened for on the window, so the Preview surface's own pointer handling is untouched.
+- **The Demo's hand is drawn** (a ring going round an ellipse inside the picture, once every 4.2 s) and tilts
+  the picture whether Tilt is on or not; a real pointer over it takes over, and two seconds after it leaves,
+  the hand carries on.
+- **An Image with motion is not scenery**: `isScenery` keeps it live, as the Label's and the Shape's rule do.
+- **Refused:** all but Attention on an Image with no picture.
+- **Checked by** `test/imageMotion.test.js` (the numbers, the catalogue, the refusal, the scenery rule, the
+  panels); `browser-checks/imageShowcase.mjs` in Chromium (in runAll, 12 checks, a real pointer); and
+  `webkitgtk/imageMotion.js` in WebKitGTK (8 checks, the pointer moved by xdotool), at 62 frames a second.
+
+## The Group and the Container (2026-12-01)
+
+The forty-seventh component, the last of the layout controls, and with it the last of the showcase's list.
+
+### What it is
+
+- **What it draws.** A Container is a box that holds controls (`Children`), clipped or not; a Group is a
+  Container with a title (`Text`, `Icon`, `ContentLayout`). Neither has a renderer of its own: the box is its
+  Background, and what it holds is drawn by its children.
+- **What moves already.** The whole box (the animation engine), and what it holds, each by its own motion.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole section, scaled less than a control |
+| Frame | 2 | Trace (a light round the border), Brackets (drawn in at the corners), Glow (breathing) |
+| Inside | 2 | Lit (while a hand is on something in it), Cascade (what it holds arriving one by one) |
+| Demo | 2 | Spotlight (a light from control to control) |
+
+**One set of presets for both types**, in the library under Group and Container: they share the section,
+`Frame`, so each preset fits either (`presetDoesNotFit` asks only for the section).
+
+**Panels**, four, four tiles to a row, each a section of a synth (OSC, FILTER, AMP, LFO, FX) holding three
+knobs and a button, nothing bound: Attention (Valve Console), Frame (Compact Rack, on Containers), Inside
+(Hi-Fi) and Demo (Laboratory), on Groups. Each tile's accent is its look's own, since some sets' accents are
+too quiet on their own frames (Compact Rack's is a dull brass).
+
+### As built (2026-12-01)
+
+- **A section of its own**, `Frame`, on both types, beside `Effects`; at its defaults nothing at all. QA-02
+  exempts it; the C++ colour table is regenerated for its accent, which follows a set's accent (the set files
+  are regenerated with it) until an author chooses one.
+- **An overlay over the frame and what it holds** (`editor/FrameMotion.svelte`), placed after the children:
+  the light and the brackets an SVG of paths one long, dashed; the trace's halo a wider, fainter copy rather
+  than a filter, which WebKitGTK would run again every frame the light moves.
+- **The cascade is on what it holds**: each of the layer's own children (a control, or the still ground the
+  scenery folds into) faded and lifted in by the Web Animations API, in reading order (rows top to bottom,
+  each left to right), held on its first frame until its turn; nothing is drawn twice or mounted again.
+- **Lit and the Demo follow a hand**: a press on anything inside lights the frame and holds the Spotlight;
+  letting go fades the light (at once under reduced motion: it says where the hand is, so it stays) and, two
+  seconds after, the ring carries on.
+- **Refused:** Cascade and Spotlight on a frame that holds nothing.
+- **Checked by** `test/frameMotion.test.js` (the numbers, the catalogue, the refusal, the panels);
+  `browser-checks/frameShowcase.mjs` in Chromium (in runAll, 11 checks, a hand on a knob); and
+  `webkitgtk/frameMotion.js` in WebKitGTK (5 checks, a press by xdotool), at 61 to 62 frames a second.
+
+With the Group and the Container, every component on the list has its showcase: forty-seven, at the depth
+the owner asked for.

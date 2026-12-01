@@ -41,8 +41,38 @@ import { PROGRESS_DEMOS, PROGRESS_DEMO_LABELS } from '../utils/progressMotion.js
 import { SHAPE_DEMOS, SHAPE_DEMO_LABELS } from '../utils/shapeMotion.js';
 import { TAB_DEMOS, TAB_DEMO_LABELS } from '../utils/tabMotion.js';
 import { SCROLL_DEMOS, SCROLL_DEMO_LABELS } from '../utils/scrollMotion.js';
+import { IMAGE_DEMOS, IMAGE_DEMO_LABELS } from '../utils/imageMotion.js';
+import { FRAME_DEMOS, FRAME_DEMO_LABELS } from '../utils/frameMotion.js';
 
 // The Panic's motion (utils/panicMotion.js), drawn in Preview and the player, never sent.
+// The Group's and the Container's motion (utils/frameMotion.js), drawn in Preview and the player.
+export const FRAME_MOTION_FIELDS = [
+  { key: 'trace', kind: 'toggle', label: 'Trace', span: 1, defaultOn: false, hint: 'A light running round the border.' },
+  { key: 'brackets', kind: 'toggle', label: 'Brackets', span: 1, defaultOn: false, hint: 'Brackets drawn in at the corners as the panel opens.' },
+  { key: 'glow', kind: 'toggle', label: 'Glow', span: 1, defaultOn: false, hint: 'The border glowing, breathing.' },
+  { key: 'lit', kind: 'toggle', label: 'Lit', span: 1, defaultOn: false, hint: 'The frame lit while a hand is on something inside it.' },
+  { key: 'cascade', kind: 'toggle', label: 'Cascade', span: 1, defaultOn: false, hint: 'What it holds arriving one after another as the panel opens.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: FRAME_DEMOS,
+    hint: 'In Preview only: a light going from one control inside to the next (Spotlight). A hand inside takes it over; back a while after. Never in an exported plug-in.',
+    options: FRAME_DEMOS.map((demo) => [demo, FRAME_DEMO_LABELS[demo]]),
+  },
+];
+
+// The Image's motion (utils/imageMotion.js), drawn in Preview and the player. An Image sends nothing.
+export const IMAGE_MOTION_FIELDS = [
+  { key: 'drift', kind: 'toggle', label: 'Drift', span: 1, defaultOn: false, hint: 'The picture slowly zooming and panning across.' },
+  { key: 'develop', kind: 'toggle', label: 'Develop', span: 1, defaultOn: false, hint: 'From grey, soft and pale to itself as the panel opens.' },
+  { key: 'reveal', kind: 'toggle', label: 'Reveal', span: 1, defaultOn: false, hint: 'Wiped on as the panel opens.' },
+  { key: 'sheen', kind: 'toggle', label: 'Sheen', span: 1, defaultOn: false, hint: 'A sheen sweeping across now and then.' },
+  { key: 'tilt', kind: 'toggle', label: 'Tilt', span: 1, defaultOn: false, hint: 'Tilting toward the pointer, a glare where it is.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: IMAGE_DEMOS,
+    hint: 'In Preview only: a hand going round over the picture, tilting it (Look around). A pointer over it takes it over; back a while after. Never in an exported plug-in.',
+    options: IMAGE_DEMOS.map((demo) => [demo, IMAGE_DEMO_LABELS[demo]]),
+  },
+];
+
 // The Scroll area's motion (utils/scrollMotion.js), drawn in Preview and the player. Only the wheel, the bar
 // or a binding moves the position sent; the glide's, the spring's and the Demo's are drawn.
 export const SCROLL_MOTION_FIELDS = [
@@ -959,6 +989,8 @@ export const FIELD_SETS = {
   Shape: SHAPE_MOTION_FIELDS,
   TabContainer: TAB_MOTION_FIELDS,
   ScrollArea: SCROLL_MOTION_FIELDS,
+  Image: IMAGE_MOTION_FIELDS,
+  Frame: FRAME_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };
