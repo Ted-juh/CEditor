@@ -189,6 +189,8 @@
   import { constraintMotionOf, constraintMoves } from '../utils/constraintMotion.js';
   import { numpadMotionOf, numpadMoves } from '../utils/numpadMotion.js';
   import { panicMotionOf, panicMoves } from '../utils/panicMotion.js';
+  import { labelMotionOf, labelMoves } from '../utils/labelMotion.js';
+  import { comboboxMotionOf, comboboxMoves, rowDelay } from '../utils/comboboxMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -663,6 +665,9 @@
   let lastInputMode = $state('pointer');
   let openComboboxControlId = $state('');
   let comboboxQuery = $state('');
+  // The Combobox's Glide: where the highlight is in the open list (utils/comboboxMotion.js), or null.
+  let comboboxGlide = $state(null);
+  $effect(() => { void openComboboxControlId; comboboxGlide = null; });
 
   const timedButtonPreview = createTimedButtonPreviewController({
     patchSession: (controlId, patch) => patchControlSession(controlId, patch),
@@ -869,11 +874,29 @@
     // objects (interactionRuntime.js, reshareUnchanged), not a copy each for as long as it is drawn;
     // the value sources below copy what they change.
     const resolved = applyKeyboardValueSource(control, resolveInteractiveControl(control, previewOverrides, { shareUnchanged: true }));
-    return applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved)))))))))))))))))))))))))))))));
+    return applyComboboxMotionSource(control, applyLabelMotionSource(control, applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved)))))))))))))))))))))))))))))))));
   }
 
   // A Label that shows something of a control (utils/labelShows.js): its words, from that control's
   // live value as this surface resolves it, written into its text before it is drawn.
+  // A Combobox with motion (utils/comboboxMotion.js; the Components showcase's Combobox) is told whether its
+  // Demo may choose here (`testSignals`: never in an exported plug-in). Drawn only: what it sends is its own.
+  function applyComboboxMotionSource(control, resolved) {
+    const base = resolved?.control ?? control;
+    const cb = base?._children?.Combobox;
+    if (!cb || !isComboboxControl(base) || !comboboxMoves(comboboxMotionOf(cb))) return resolved;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Combobox: { ...cb, __testSignals: testSignals } } } };
+  }
+
+  // A Label with motion (utils/labelMotion.js; the Components showcase's Label) is told whether its Demo may
+  // say its words here (`testSignals`: never in an exported plug-in). Drawn only: a Label sends nothing.
+  function applyLabelMotionSource(control, resolved) {
+    const base = resolved?.control ?? control;
+    const lb = base?._children?.Label;
+    if (!lb || String(base?._children?.Core?.controlType ?? '') !== 'Label' || !labelMoves(labelMotionOf(lb))) return resolved;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Label: { ...lb, __testSignals: testSignals } } } };
+  }
+
   function applyLabelShowsSource(control, resolved) {
     const shows = labelShows(control);
     if (!shows) return resolved;
@@ -10199,7 +10222,14 @@
   {#if openComboboxControlId}
     {@const control = controlById(openComboboxControlId)}
     {#if control && isComboboxControl(control) && getValueRows(control).length}
-      <div class="panel-combobox-menu" data-control-id={getControlId(control)} style={`width:${comboboxMenuWidth(control)}px;`} role="listbox"
+      {@const cbMotion = comboboxMotionOf(control?._children?.Combobox)}
+      {@const cbDrop = cbMotion.listDrop && !$systemReducedMotion}
+      {@const cbGlide = cbMotion.highlightGlide}
+      <!-- The Combobox's Drop and Glide (utils/comboboxMotion.js): the list unfolds from the box, its rows one
+           after another; the highlight is one block that slides to the row under the pointer or the keys. -->
+      <div class="panel-combobox-menu" class:cb-drop={cbDrop} class:cb-glide={cbGlide} class:cb-glide-moves={cbGlide && !$systemReducedMotion} data-control-id={getControlId(control)} style={`width:${comboboxMenuWidth(control)}px;`} role="listbox"
+        onpointerover={cbGlide ? (event) => { const row = event.target?.closest?.('[role="option"]'); if (row) comboboxGlide = { top: row.offsetTop, height: row.offsetHeight }; } : undefined}
+        onfocusin={cbGlide ? (event) => { const row = event.target?.closest?.('[role="option"]'); if (row) comboboxGlide = { top: row.offsetTop, height: row.offsetHeight }; } : undefined}
         use:floating={{ anchor: comboboxElement(control), placement: 'bottom-start', offset: 4, padding: 4, fallbackPlacements: ['top-start'], fit: false }}
         onfocusout={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) openComboboxControlId = ''; }}>
         {#if String(getBehavior(control)?.subtype) === 'searchable'}
@@ -10213,6 +10243,7 @@
               else if (event.key === 'ArrowDown') { event.preventDefault(); event.currentTarget.parentElement?.querySelector('[role="option"]')?.focus(); }
             }} />
         {/if}
+        {#if cbGlide && comboboxGlide}<div class="cb-glide-block" style={`top:${comboboxGlide.top}px;height:${comboboxGlide.height}px;`} aria-hidden="true"></div>{/if}
         <!-- Row IDs/values are authored data and need not be unique (or nonempty). -->
         {#each comboboxRows(control) as row, optionIndex}
           {@const selected = String(rowValue(row)) === String(currentComboboxValue(control))}
@@ -10221,6 +10252,7 @@
             class:selected
             role="option"
             aria-selected={selected}
+            style={cbDrop ? `animation-delay:${rowDelay(optionIndex)}ms` : undefined}
             onkeydown={(event) => handleComboboxKey(control, event, optionIndex)}
             onpointerdown={(event) => {
               event.preventDefault();
@@ -10312,4 +10344,17 @@
   .panel-combobox-menu button.selected {
     background: rgba(91, 155, 213, 0.24);
   }
+
+  /* The Combobox's Drop: the list unfolds from the box, each row arriving after the last. */
+  .panel-combobox-menu.cb-drop { transform-origin: top center; animation: cb-drop 220ms cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  .panel-combobox-menu.cb-drop button { animation: cb-row 200ms ease-out both; }
+  @keyframes cb-drop { from { transform: scaleY(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes cb-row { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* The Combobox's Glide: one block for the highlight, sliding; the rows' own hover off under it. */
+  .panel-combobox-menu.cb-glide { position: absolute; }
+  .panel-combobox-menu.cb-glide button { position: relative; }
+  .panel-combobox-menu.cb-glide button:hover { background: transparent; }
+  .panel-combobox-menu.cb-glide button.selected:hover { background: rgba(91, 155, 213, 0.24); }
+  .cb-glide-block { position: absolute; left: 4px; right: 4px; border-radius: 4px; background: rgba(91, 155, 213, 0.34); pointer-events: none; }
+  .panel-combobox-menu.cb-glide-moves .cb-glide-block { transition: top 140ms cubic-bezier(0.2, 0.8, 0.3, 1), height 140ms; }
 </style>

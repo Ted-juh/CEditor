@@ -200,7 +200,8 @@ export const COMPONENT_TYPES = {
   },
 
   Label: {
-    sections: ['Background', 'Text', 'Icon', 'Effects', 'ContentLayout'],
+    // `Label`: its motion (utils/labelMotion.js), drawn in Preview and the player only.
+    sections: ['Background', 'Text', 'Icon', 'Effects', 'ContentLayout', 'Label'],
     // HOST AUTOMATION.
     // Nothing to automate: this type holds no value, only appearance and layout.
     exportValues: [],
@@ -309,7 +310,8 @@ export const COMPONENT_TYPES = {
   }),
 
   Combobox: {
-    sections: ['Background', 'Text', 'Icon', 'Effects', 'ContentLayout', 'Behavior', 'States', 'Value', 'DeviceBindings', 'Animations', 'Scripts'],
+    // `Combobox`: its motion (utils/comboboxMotion.js), drawn in Preview and the player only.
+    sections: ['Background', 'Text', 'Icon', 'Effects', 'ContentLayout', 'Behavior', 'States', 'Value', 'Combobox', 'DeviceBindings', 'Animations', 'Scripts'],
     ports: getComponentPorts('Combobox'),
     defaultOverrides: {
       Transform: { width: 160, height: 34 },

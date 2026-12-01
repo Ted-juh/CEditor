@@ -1,0 +1,319 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "80f3b758-c0b5-4e1a-9f3d-80f3b75880f3",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Label Ink",
+  "scriptId": "component_label-ink",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1004,
+  "height": 270,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FFE9E4DA",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "atelier"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1703455832000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Label · Ink","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1703455832001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":944,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"drawn on the words. Underline and Marker draw on as a Demo changes the words; the Caret's are typed.","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Underline","id":"ctrl_1703455832002","description":"Underline: a line drawn on under the words as they change.","controlType":"Label"},
+        "Transform": {"x":46,"y":112,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"141F1C18"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"Filter Cutoff","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"inkUnderline":true,"demo":"words","demoWords":"Resonance, Drive, Key Track"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"UnderlineCaption","id":"ctrl_1703455832003","controlType":"Label"},
+        "Transform": {"x":40,"y":168,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Underline","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"UnderlineHow","id":"ctrl_1703455832004","controlType":"Label"},
+        "Transform": {"x":40,"y":190,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WORDS CHANGE","_children":{"Fill":{"colour":"FF8A3A12"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"UnderlineWhat","id":"ctrl_1703455832005","controlType":"Label"},
+        "Transform": {"x":42,"y":208,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a line drawn on under the words as they change","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Marker","id":"ctrl_1703455832006","description":"Marker: a highlighter swept on behind the words.","controlType":"Label"},
+        "Transform": {"x":282,"y":112,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"141F1C18"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"Oscillator 1","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"marker":true,"demo":"words","demoWords":"Oscillator 2, Sub, Noise"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MarkerCaption","id":"ctrl_1703455832007","controlType":"Label"},
+        "Transform": {"x":276,"y":168,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Marker","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MarkerHow","id":"ctrl_1703455832008","controlType":"Label"},
+        "Transform": {"x":276,"y":190,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WORDS CHANGE","_children":{"Fill":{"colour":"FF8A3A12"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MarkerWhat","id":"ctrl_1703455832009","controlType":"Label"},
+        "Transform": {"x":278,"y":208,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a highlighter swept on behind the words","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Caret","id":"ctrl_1703455832010","description":"Caret: a caret blinking after the last letter.","controlType":"Label"},
+        "Transform": {"x":518,"y":112,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"141F1C18"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"Envelope","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"caret":true,"demo":"type","demoWords":"Attack, Decay, Release"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CaretCaption","id":"ctrl_1703455832011","controlType":"Label"},
+        "Transform": {"x":512,"y":168,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Caret","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CaretHow","id":"ctrl_1703455832012","controlType":"Label"},
+        "Transform": {"x":512,"y":190,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8A3A12"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CaretWhat","id":"ctrl_1703455832013","controlType":"Label"},
+        "Transform": {"x":514,"y":208,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a caret blinking after the last letter","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Marquee","id":"ctrl_1703455832014","description":"Marquee: words too long for it scrolled across and back.","controlType":"Label"},
+        "Transform": {"x":754,"y":112,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"141F1C18"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"Filter envelope amount, velocity to cutoff","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20},"Multiline":{"wrapMode":"none"}}},
+        "Label": {"marquee":true,"demoWords":"LFO Depth, Sync, Fade"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MarqueeCaption","id":"ctrl_1703455832015","controlType":"Label"},
+        "Transform": {"x":748,"y":168,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Marquee","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MarqueeHow","id":"ctrl_1703455832016","controlType":"Label"},
+        "Transform": {"x":748,"y":190,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8A3A12"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MarqueeWhat","id":"ctrl_1703455832017","controlType":"Label"},
+        "Transform": {"x":750,"y":208,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"words too long for it scrolled across and back","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

@@ -24,7 +24,7 @@ const strip = (fields = {}) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 15 presets under Touch strip, each surviving its own file, last after the Panic', () => {
+test('the catalogue: five groups in order, 15 presets under Touch strip, each surviving its own file, after the Panic', () => {
   assert.deepEqual(STRIP_PRESET_GROUPS.map((g) => g.id), ['attention', 'touch', 'light', 'readout', 'demo']);
   assert.equal(STRIP_PRESETS.length, 15);
   for (const entry of STRIP_PRESETS) {
@@ -34,8 +34,8 @@ test('the catalogue: five groups in order, 15 presets under Touch strip, each su
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Touch strip');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Panic', 'after the Panic');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Touch strip');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Panic', 'after the Panic');
 });
 
 test('all but Attention are settings of the Ribbon section; the light and readout ones are the wheels\' own, set alike', () => {

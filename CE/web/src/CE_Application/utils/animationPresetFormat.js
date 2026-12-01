@@ -205,6 +205,21 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Combobox's open, place and demo (utils/comboboxMotion.js).
+const COMBOBOX_FIELD_WORDS = Object.freeze({
+  'Combobox.demo': ['off', 'step', 'jump'],
+});
+const COMBOBOX_FIELD_SWITCHES = Object.freeze([
+  'Combobox.arrowTurn', 'Combobox.listDrop', 'Combobox.highlightGlide', 'Combobox.pickFlash', 'Combobox.optionDots', 'Combobox.optionCount',
+]);
+// The Label's ink and demo (utils/labelMotion.js); its Marquee turns the words' wrapping off, one line.
+const LABEL_FIELD_WORDS = Object.freeze({
+  'Label.demo': ['off', 'words', 'type'],
+  'Text.Multiline.wrapMode': ['none'],
+});
+const LABEL_FIELD_SWITCHES = Object.freeze([
+  'Label.inkUnderline', 'Label.marker', 'Label.caret', 'Label.marquee',
+]);
 // The Panic's alarm, fire and demo (utils/panicMotion.js).
 const PANIC_FIELD_WORDS = Object.freeze({
   'Panic.demo': ['off', 'drill'],
@@ -495,6 +510,12 @@ export function cleanPreset(raw) {
     // A Panic's alarm, fire and demo.
     else if (PANIC_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (PANIC_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Label's ink and demo.
+    else if (LABEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (LABEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Combobox's open, place and demo.
+    else if (COMBOBOX_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (COMBOBOX_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

@@ -905,6 +905,10 @@ assert.deepEqual(await ev(() => window.__anim.builtinRows()), [{
   component: 'Panic', groups: ['Attention', 'Alarm', 'Fire', 'Demo'], count: 12, first: 'Pulse always',
 }, {
   component: 'Touch strip', groups: ['Attention', 'Touch', 'Light', 'Readout', 'Demo'], count: 15, first: 'Pulse always',
+}, {
+  component: 'Label', groups: ['Attention', 'Arrive', 'Change', 'Ink', 'Demo'], count: 21, first: 'Pulse always',
+}, {
+  component: 'Combobox', groups: ['Attention', 'Choose', 'Open', 'Place', 'Demo'], count: 17, first: 'Pulse always',
 }]);
 await ev(() => window.__anim.libraryButton('ce:knob:lift', 'Apply'));
 await settle();

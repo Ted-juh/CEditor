@@ -1,0 +1,602 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "0e8ce3d2-c0b5-4e1a-9f3d-0e8ce3d20e8c",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Label Change",
+  "scriptId": "component_label-change",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1004,
+  "height": 270,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF141A22",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "blueprint"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1764114386000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Label · Change","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1764114386001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":944,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the words swapped as they change. Each is changed by a Demo in Preview; a script changing them plays the same.","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Roll","id":"ctrl_1764114386002","description":"Roll: the old words roll up and away as the new roll up in.","controlType":"Label"},
+        "Transform": {"x":46,"y":112,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"14E6EEF6"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"Filter Cutoff","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"JetBrains Mono","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"demo":"words","demoWords":"Resonance, Drive, Key Track"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"wordsIn":{"_type":"Animation","name":"wordsIn","enabled":true,"kind":"text","effect":"roll","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":320,"direction":"up","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:roll","revision":1,"from":"wordsIn"}},"wordsOut":{"_type":"Animation","name":"wordsOut","enabled":true,"kind":"text","effect":"roll","way":"out","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":320,"direction":"up","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:roll","revision":1,"from":"wordsOut"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollCaption","id":"ctrl_1764114386003","controlType":"Label"},
+        "Transform": {"x":40,"y":168,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Roll","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollHow","id":"ctrl_1764114386004","controlType":"Label"},
+        "Transform": {"x":40,"y":190,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WORDS CHANGE","_children":{"Fill":{"colour":"FF8EC5FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollWhat","id":"ctrl_1764114386005","controlType":"Label"},
+        "Transform": {"x":42,"y":208,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the old words roll up and away as the new roll up in","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Push","id":"ctrl_1764114386006","description":"Push: the new words push the old ones out to the right.","controlType":"Label"},
+        "Transform": {"x":282,"y":112,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"14E6EEF6"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"Oscillator 1","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"JetBrains Mono","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"demo":"words","demoWords":"Oscillator 2, Sub, Noise"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"wordsIn":{"_type":"Animation","name":"wordsIn","enabled":true,"kind":"text","effect":"push","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":340,"direction":"right","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:push","revision":1,"from":"wordsIn"}},"wordsOut":{"_type":"Animation","name":"wordsOut","enabled":true,"kind":"text","effect":"push","way":"out","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":340,"direction":"right","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:push","revision":1,"from":"wordsOut"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PushCaption","id":"ctrl_1764114386007","controlType":"Label"},
+        "Transform": {"x":276,"y":168,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Push","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PushHow","id":"ctrl_1764114386008","controlType":"Label"},
+        "Transform": {"x":276,"y":190,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WORDS CHANGE","_children":{"Fill":{"colour":"FF8EC5FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PushWhat","id":"ctrl_1764114386009","controlType":"Label"},
+        "Transform": {"x":278,"y":208,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the new words push the old ones out to the right","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Crossfade","id":"ctrl_1764114386010","description":"Crossfade: the old words fade as the new ones fade in.","controlType":"Label"},
+        "Transform": {"x":518,"y":112,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"14E6EEF6"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"Envelope","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"JetBrains Mono","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"demo":"words","demoWords":"Attack, Decay, Release"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"wordsIn":{"_type":"Animation","name":"wordsIn","enabled":true,"kind":"text","effect":"crossfade","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":380,"trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:crossfade","revision":1,"from":"wordsIn"}},"wordsOut":{"_type":"Animation","name":"wordsOut","enabled":true,"kind":"text","effect":"crossfade","way":"out","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":380,"trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:crossfade","revision":1,"from":"wordsOut"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CrossfadeCaption","id":"ctrl_1764114386011","controlType":"Label"},
+        "Transform": {"x":512,"y":168,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Crossfade","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CrossfadeHow","id":"ctrl_1764114386012","controlType":"Label"},
+        "Transform": {"x":512,"y":190,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WORDS CHANGE","_children":{"Fill":{"colour":"FF8EC5FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CrossfadeWhat","id":"ctrl_1764114386013","controlType":"Label"},
+        "Transform": {"x":514,"y":208,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the old words fade as the new ones fade in","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Decode","id":"ctrl_1764114386014","description":"Decode: the new words decode through glyphs, as a code breaks.","controlType":"Label"},
+        "Transform": {"x":754,"y":112,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"14E6EEF6"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"LFO Rate","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"JetBrains Mono","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"demo":"words","demoWords":"LFO Depth, Sync, Fade"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"wordsIn":{"_type":"Animation","name":"wordsIn","enabled":true,"kind":"text","effect":"reel","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":55,"duration":700,"spins":7,"glyphs":"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=?","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:decode","revision":1,"from":"wordsIn"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeCaption","id":"ctrl_1764114386015","controlType":"Label"},
+        "Transform": {"x":748,"y":168,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Decode","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeHow","id":"ctrl_1764114386016","controlType":"Label"},
+        "Transform": {"x":748,"y":190,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WORDS CHANGE","_children":{"Fill":{"colour":"FF8EC5FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeWhat","id":"ctrl_1764114386017","controlType":"Label"},
+        "Transform": {"x":750,"y":208,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the new words decode through glyphs, as a code breaks","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:label:roll",
+      "name": "Roll",
+      "category": "Label",
+      "tags": [
+        "Change",
+        "words change"
+      ],
+      "size": "recipe",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "wordsIn": {
+          "_type": "Animation",
+          "name": "wordsIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "roll",
+          "way": "in",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 320,
+          "direction": "up",
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        },
+        "wordsOut": {
+          "_type": "Animation",
+          "name": "wordsOut",
+          "enabled": true,
+          "kind": "text",
+          "effect": "roll",
+          "way": "out",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 320,
+          "direction": "up",
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:label:push",
+      "name": "Push",
+      "category": "Label",
+      "tags": [
+        "Change",
+        "words change"
+      ],
+      "size": "recipe",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "wordsIn": {
+          "_type": "Animation",
+          "name": "wordsIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "push",
+          "way": "in",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 340,
+          "direction": "right",
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        },
+        "wordsOut": {
+          "_type": "Animation",
+          "name": "wordsOut",
+          "enabled": true,
+          "kind": "text",
+          "effect": "push",
+          "way": "out",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 340,
+          "direction": "right",
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:label:crossfade",
+      "name": "Crossfade",
+      "category": "Label",
+      "tags": [
+        "Change",
+        "words change"
+      ],
+      "size": "recipe",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "wordsIn": {
+          "_type": "Animation",
+          "name": "wordsIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "crossfade",
+          "way": "in",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 380,
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        },
+        "wordsOut": {
+          "_type": "Animation",
+          "name": "wordsOut",
+          "enabled": true,
+          "kind": "text",
+          "effect": "crossfade",
+          "way": "out",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 380,
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:label:decode",
+      "name": "Decode",
+      "category": "Label",
+      "tags": [
+        "Change",
+        "words change"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "wordsIn": {
+          "_type": "Animation",
+          "name": "wordsIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "reel",
+          "way": "in",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "letter",
+          "order": "forward",
+          "stagger": 55,
+          "duration": 700,
+          "spins": 7,
+          "glyphs": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=?",
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    }
+  ]
+}

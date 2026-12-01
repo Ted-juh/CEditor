@@ -67,6 +67,8 @@ import { CONSTRAINT_PRESET_GROUPS, CONSTRAINT_PRESETS } from '../utils/constrain
 import { NUMPAD_PRESET_GROUPS, NUMPAD_PRESETS } from '../utils/numpadPresets.js';
 import { PANIC_PRESET_GROUPS, PANIC_PRESETS } from '../utils/panicPresets.js';
 import { STRIP_PRESET_GROUPS, STRIP_PRESETS } from '../utils/stripPresets.js';
+import { LABEL_PRESET_GROUPS, LABEL_PRESETS } from '../utils/labelPresets.js';
+import { COMBOBOX_PRESET_GROUPS, COMBOBOX_PRESETS } from '../utils/comboboxPresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -132,6 +134,8 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Numpad', groups: byGroups(NUMPAD_PRESET_GROUPS, NUMPAD_PRESETS) },
   { component: 'Panic', groups: byGroups(PANIC_PRESET_GROUPS, PANIC_PRESETS) },
   { component: 'Touch strip', groups: byGroups(STRIP_PRESET_GROUPS, STRIP_PRESETS) },
+  { component: 'Label', groups: byGroups(LABEL_PRESET_GROUPS, LABEL_PRESETS) },
+  { component: 'Combobox', groups: byGroups(COMBOBOX_PRESET_GROUPS, COMBOBOX_PRESETS) },
 ]);
 
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));

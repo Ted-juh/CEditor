@@ -1969,6 +1969,34 @@ export const SECTION_DEFAULTS = {
     demo: 'off',
   },
 
+  // A Combobox's motion (utils/comboboxMotion.js; the Components showcase's Combobox), drawn over the box
+  // and on its list in Preview and the player, never sent. What its words do as the choice changes is
+  // the text engine's and needs nothing here.
+  Combobox: {
+    _type: 'Combobox',
+    arrowTurn: false,             // the arrow turned over while the list is open
+    listDrop: false,              // the list dropping open, its rows one after another
+    highlightGlide: false,        // the highlight gliding from row to row
+    pickFlash: false,             // the box flashing as a choice lands
+    optionDots: false,            // a dot for each option along the foot, the chosen lit
+    optionCount: false,           // the choice's place counted, 3/8
+    demo: 'off',                  // off | step | jump: in Preview only, never in a plug-in
+  },
+
+  // A Label's motion (utils/labelMotion.js; the Components showcase's Label), drawn over its words in
+  // Preview and the player, never sent: a Label sends nothing. The text engine's effects are its other
+  // presets and need nothing here.
+  Label: {
+    _type: 'Label',
+    inkUnderline: false,          // an underline drawn on as the words arrive and change
+    marker: false,                // a highlighter stroke swept on behind them
+    caret: false,                 // a caret blinking after the last letter
+    marquee: false,               // words too long for the label scrolled across and back
+    demo: 'off',                  // off | words | type: in Preview only, never in a plug-in
+    demoWords: '',                // the Demo's words after the label's own, comma-separated; '' = ours
+    markerColour: 'FFFFD54A',
+  },
+
   Panic: {
     _type: 'Panic',
     label: 'PANIC',

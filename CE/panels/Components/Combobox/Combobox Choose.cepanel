@@ -1,0 +1,690 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "c079e6b6-c0b5-4e1a-9f3d-c079e6b6c079",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Combobox Choose",
+  "scriptId": "component_combobox-choose",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1004,
+  "height": 300,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FFF3EEE4",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Roll.value",
+      "label": "Roll",
+      "controlName": "Roll",
+      "path": "Roll.value",
+      "min": 0,
+      "max": 4,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Saw",
+        "Square",
+        "Triangle",
+        "Sine",
+        "Noise"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Push.value",
+      "label": "Push",
+      "controlName": "Push",
+      "path": "Push.value",
+      "min": 0,
+      "max": 4,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "LP 24",
+        "LP 12",
+        "Band pass",
+        "High pass",
+        "Notch"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Crossfade.value",
+      "label": "Crossfade",
+      "controlName": "Crossfade",
+      "path": "Crossfade.value",
+      "min": 0,
+      "max": 3,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Poly",
+        "Mono",
+        "Legato",
+        "Unison"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Decode.value",
+      "label": "Decode",
+      "controlName": "Decode",
+      "path": "Decode.value",
+      "min": 0,
+      "max": 4,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Up",
+        "Down",
+        "Up-Down",
+        "Random",
+        "As played"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "pop"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1779214390000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Combobox · Choose","_children":{"Fill":{"colour":"FF1D1A16"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1779214390001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":944,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the shown option swapped as the choice changes. Each is chosen by a Demo in Preview; nothing is sent.","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Roll","id":"ctrl_1779214390002","description":"Roll: the old option rolls up and away as the new rolls in.","controlType":"Combobox"},
+        "Transform": {"x":58,"y":112,"width":180},
+        "Text": {"content":"Saw"},
+        "Behavior": {"defaultValue":"opt_1"},
+        "Value": {"rows":[{"id":"opt_1","displayText":"Saw","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"Square","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Triangle","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"Sine","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_5","displayText":"Noise","internalValue":"opt_5","sendValue":4,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Combobox": {"demo":"step"},
+        "Animations": {"_children":{"wordsIn":{"_type":"Animation","name":"wordsIn","enabled":true,"kind":"text","effect":"roll","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":300,"direction":"up","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:combobox:roll","revision":1,"from":"wordsIn"}},"wordsOut":{"_type":"Animation","name":"wordsOut","enabled":true,"kind":"text","effect":"roll","way":"out","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":300,"direction":"up","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:combobox:roll","revision":1,"from":"wordsOut"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollCaption","id":"ctrl_1779214390003","controlType":"Label"},
+        "Transform": {"x":40,"y":158,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Roll","_children":{"Fill":{"colour":"FF1D1A16"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollHow","id":"ctrl_1779214390004","controlType":"Label"},
+        "Transform": {"x":40,"y":180,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"CHOICE CHANGES","_children":{"Fill":{"colour":"FF9A3412"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RollWhat","id":"ctrl_1779214390005","controlType":"Label"},
+        "Transform": {"x":42,"y":198,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the old option rolls up and away as the new rolls in","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Push","id":"ctrl_1779214390006","description":"Push: the new option pushes the old one out to the right.","controlType":"Combobox"},
+        "Transform": {"x":294,"y":112,"width":180},
+        "Text": {"content":"LP 24"},
+        "Behavior": {"defaultValue":"opt_1"},
+        "Value": {"rows":[{"id":"opt_1","displayText":"LP 24","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"LP 12","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Band pass","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"High pass","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_5","displayText":"Notch","internalValue":"opt_5","sendValue":4,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Combobox": {"demo":"step"},
+        "Animations": {"_children":{"wordsIn":{"_type":"Animation","name":"wordsIn","enabled":true,"kind":"text","effect":"push","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":320,"direction":"right","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:combobox:push","revision":1,"from":"wordsIn"}},"wordsOut":{"_type":"Animation","name":"wordsOut","enabled":true,"kind":"text","effect":"push","way":"out","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":320,"direction":"right","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:combobox:push","revision":1,"from":"wordsOut"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PushCaption","id":"ctrl_1779214390007","controlType":"Label"},
+        "Transform": {"x":276,"y":158,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Push","_children":{"Fill":{"colour":"FF1D1A16"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PushHow","id":"ctrl_1779214390008","controlType":"Label"},
+        "Transform": {"x":276,"y":180,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"CHOICE CHANGES","_children":{"Fill":{"colour":"FF9A3412"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PushWhat","id":"ctrl_1779214390009","controlType":"Label"},
+        "Transform": {"x":278,"y":198,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the new option pushes the old one out to the right","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Crossfade","id":"ctrl_1779214390010","description":"Crossfade: the old option fades as the new one fades in.","controlType":"Combobox"},
+        "Transform": {"x":530,"y":112,"width":180},
+        "Text": {"content":"Poly"},
+        "Behavior": {"defaultValue":"opt_1"},
+        "Value": {"rows":[{"id":"opt_1","displayText":"Poly","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"Mono","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Legato","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"Unison","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Combobox": {"demo":"step"},
+        "Animations": {"_children":{"wordsIn":{"_type":"Animation","name":"wordsIn","enabled":true,"kind":"text","effect":"crossfade","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":360,"trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:combobox:crossfade","revision":1,"from":"wordsIn"}},"wordsOut":{"_type":"Animation","name":"wordsOut","enabled":true,"kind":"text","effect":"crossfade","way":"out","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":360,"trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:combobox:crossfade","revision":1,"from":"wordsOut"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CrossfadeCaption","id":"ctrl_1779214390011","controlType":"Label"},
+        "Transform": {"x":512,"y":158,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Crossfade","_children":{"Fill":{"colour":"FF1D1A16"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CrossfadeHow","id":"ctrl_1779214390012","controlType":"Label"},
+        "Transform": {"x":512,"y":180,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"CHOICE CHANGES","_children":{"Fill":{"colour":"FF9A3412"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CrossfadeWhat","id":"ctrl_1779214390013","controlType":"Label"},
+        "Transform": {"x":514,"y":198,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the old option fades as the new one fades in","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Decode","id":"ctrl_1779214390014","description":"Decode: the new option decodes through glyphs.","controlType":"Combobox"},
+        "Transform": {"x":766,"y":112,"width":180},
+        "Text": {"content":"Up"},
+        "Behavior": {"defaultValue":"opt_1"},
+        "Value": {"rows":[{"id":"opt_1","displayText":"Up","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"Down","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Up-Down","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"Random","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_5","displayText":"As played","internalValue":"opt_5","sendValue":4,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Combobox": {"demo":"step"},
+        "Animations": {"_children":{"wordsIn":{"_type":"Animation","name":"wordsIn","enabled":true,"kind":"text","effect":"reel","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":45,"duration":600,"spins":6,"glyphs":"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=?","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:combobox:decode","revision":1,"from":"wordsIn"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeCaption","id":"ctrl_1779214390015","controlType":"Label"},
+        "Transform": {"x":748,"y":158,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Decode","_children":{"Fill":{"colour":"FF1D1A16"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeHow","id":"ctrl_1779214390016","controlType":"Label"},
+        "Transform": {"x":748,"y":180,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"CHOICE CHANGES","_children":{"Fill":{"colour":"FF9A3412"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecodeWhat","id":"ctrl_1779214390017","controlType":"Label"},
+        "Transform": {"x":750,"y":198,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the new option decodes through glyphs","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:roll",
+      "name": "Roll",
+      "category": "Combobox",
+      "tags": [
+        "Choose",
+        "choice changes"
+      ],
+      "size": "recipe",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "wordsIn": {
+          "_type": "Animation",
+          "name": "wordsIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "roll",
+          "way": "in",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 300,
+          "direction": "up",
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        },
+        "wordsOut": {
+          "_type": "Animation",
+          "name": "wordsOut",
+          "enabled": true,
+          "kind": "text",
+          "effect": "roll",
+          "way": "out",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 300,
+          "direction": "up",
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:push",
+      "name": "Push",
+      "category": "Combobox",
+      "tags": [
+        "Choose",
+        "choice changes"
+      ],
+      "size": "recipe",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "wordsIn": {
+          "_type": "Animation",
+          "name": "wordsIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "push",
+          "way": "in",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 320,
+          "direction": "right",
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        },
+        "wordsOut": {
+          "_type": "Animation",
+          "name": "wordsOut",
+          "enabled": true,
+          "kind": "text",
+          "effect": "push",
+          "way": "out",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 320,
+          "direction": "right",
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:crossfade",
+      "name": "Crossfade",
+      "category": "Combobox",
+      "tags": [
+        "Choose",
+        "choice changes"
+      ],
+      "size": "recipe",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "wordsIn": {
+          "_type": "Animation",
+          "name": "wordsIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "crossfade",
+          "way": "in",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 360,
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        },
+        "wordsOut": {
+          "_type": "Animation",
+          "name": "wordsOut",
+          "enabled": true,
+          "kind": "text",
+          "effect": "crossfade",
+          "way": "out",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 360,
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:decode",
+      "name": "Decode",
+      "category": "Combobox",
+      "tags": [
+        "Choose",
+        "choice changes"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "wordsIn": {
+          "_type": "Animation",
+          "name": "wordsIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "reel",
+          "way": "in",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "letter",
+          "order": "forward",
+          "stagger": 45,
+          "duration": 600,
+          "spins": 6,
+          "glyphs": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=?",
+          "trigger": {
+            "type": "textChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "*"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    }
+  ]
+}

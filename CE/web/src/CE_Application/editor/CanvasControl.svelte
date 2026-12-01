@@ -67,6 +67,10 @@
   import SetlistRenderer from './SetlistRenderer.svelte';
   import TransportRenderer from './TransportRenderer.svelte';
   import ListboxRenderer from './ListboxRenderer.svelte';
+  import LabelMotion from './LabelMotion.svelte';
+  import ComboboxMotion from './ComboboxMotion.svelte';
+  import { comboboxMotionOf, comboboxMoves } from '../utils/comboboxMotion.js';
+  import { labelMotionOf, labelMoves } from '../utils/labelMotion.js';
   import { listboxDefaultSelectedValues } from '../utils/listboxLayout.js';
   import { activePanel, selectedComponentIds, selectComponent, multiDragDelta, keyObjectId, updatePanel } from '../stores/panels.js';
   import { selectionScopeIds } from '../stores/selectionScope.js';
@@ -2583,7 +2587,29 @@
   // control prints none, on its face or beside its key, so a set that draws it the other way never
   // doubles or loses it.
   let captionShownByLabel = $derived(String(core?.controlType ?? '') !== 'Label' && textShownOwners(panelControls).has(core?.id));
+  // --- The Label's motion (utils/labelMotion.js; editor/LabelMotion.svelte) ------------------------------
+  // In Preview and the plug-in only. Its Demo says words in place of the label's own (`labelDemoText`), so
+  // the text engine's swaps play on each change; in Preview only (`__testSignals`), and never on a label
+  // whose words are something it shows.
+  let labelSection = $derived(String(core?.controlType ?? '') === 'Label' ? (renderControl?._children?.Label ?? null) : null);
+  let labelMotion = $derived(labelSection ? labelMotionOf(labelSection) : null);
+  let labelLive = $derived(!!labelMotion && labelMoves(labelMotion) && previewSessionOverride != null);
+  let labelFx = $derived(labelLive && !$systemReducedMotion);
+  let labelDemoAllowed = $derived(labelSection?.__testSignals !== false && !text?.shows);
+  let labelDemoText = $state(null);
+
+  // --- The Combobox's motion (utils/comboboxMotion.js; editor/ComboboxMotion.svelte) ----------------------
+  // In Preview and the plug-in only. Its Demo shows an option in place of the chosen one (drawn, never
+  // sent), so the text engine's swaps play; in Preview only (`__testSignals`). The arrow turns over while
+  // the list is open; the list itself is the Preview surface's.
+  let comboboxSection = $derived(isComboboxControl ? (renderControl?._children?.Combobox ?? null) : null);
+  let comboboxMotion = $derived(comboboxSection ? comboboxMotionOf(comboboxSection) : null);
+  let comboboxLive = $derived(!!comboboxMotion && comboboxMoves(comboboxMotion) && previewSessionOverride != null);
+  let comboboxDemoText = $state(null);
+
   let rawTextContent = $derived.by(() => {
+    if (labelLive && labelDemoText != null) return labelDemoText;
+    if (comboboxLive && comboboxDemoText != null) return comboboxDemoText;
     if (captionShownByLabel) return '';
     const isSelectorFace = buttonType === 'cyclic' || buttonType === 'combobox';
     if (isSelectorFace && interactionRuntime?.signals?.valueDisplay !== undefined) {
@@ -4045,7 +4071,19 @@
     {/if}
 
     {#if isComboboxControl}
-      <div class="combobox-arrow" aria-hidden="true"></div>
+      <div class="combobox-arrow" class:cb-turned={comboboxLive && comboboxMotion.arrowTurn && previewAriaExpanded === true} class:cb-turns={comboboxLive && comboboxMotion.arrowTurn && !$systemReducedMotion} aria-hidden="true"></div>
+      {#if comboboxLive}
+        <ComboboxMotion
+          motion={comboboxMotion}
+          rows={valueRows}
+          shown={String(interactionRuntime?.signals?.valueDisplay ?? '')}
+          expanded={previewAriaExpanded === true}
+          fxLive={!$systemReducedMotion}
+          demoAllowed={comboboxSection?.__testSignals !== false}
+          ink={cssColor(textFill?.colour ?? 'FFFFFFFF')}
+          bind:demoText={comboboxDemoText}
+        />
+      {/if}
     {/if}
 
     {#if hasLamp && !hasAnatomy}
@@ -4357,7 +4395,7 @@
             </span>
           {/key}
         {/if}
-        <span class="text-span ce-colour-anim" style="{textAnchorStyle}; {textSpanStyle}">
+        <span class="text-span ce-colour-anim" style="{textAnchorStyle}; {textSpanStyle}{labelLive && labelMotion.marker ? '; isolation:isolate' : ''}">
           <span
             bind:this={textGlyphElement}
             class="text-glyphs"
@@ -4376,6 +4414,19 @@
               {/each}
             {/if}
           </span>
+          {#if labelLive}
+            <LabelMotion
+              motion={labelMotion}
+              words={renderedTextContent}
+              ownWords={String(text?.content ?? '')}
+              fxLive={labelFx}
+              demoAllowed={labelDemoAllowed}
+              padLeft={contentBox.textPaddingLeft}
+              padRight={contentBox.textPaddingRight}
+              markerColour={labelSection?.markerColour ?? 'FFFFD54A'}
+              bind:demoText={labelDemoText}
+            />
+          {/if}
         </span>
       </div>
     {/if}
@@ -5015,6 +5066,9 @@
     pointer-events: none;
     z-index: 14;
   }
+  /* The Combobox's Arrow turn (utils/comboboxMotion.js): over while the list is open. */
+  .combobox-arrow.cb-turned { transform: translateY(-65%) rotate(180deg); }
+  .combobox-arrow.cb-turns { transition: transform 220ms cubic-bezier(0.2, 0.8, 0.3, 1); }
 
   .icon-content {
     position: absolute;

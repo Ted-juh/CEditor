@@ -1,0 +1,648 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "11ae704f-c0b5-4e1a-9f3d-11ae704f11ae",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Label Arrive",
+  "scriptId": "component_label-arrive",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1004,
+  "height": 434,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF10161F",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "neon"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1726644687000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Label · Arrive","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1726644687001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":944,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the words brought in as the panel opens: open it again (Preview) to see them come.","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Typewriter","id":"ctrl_1726644687002","description":"Typewriter: typed in a letter at a time.","controlType":"Label"},
+        "Transform": {"x":46,"y":112,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"14EAF7F8"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"Filter Cutoff","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"demoWords":"Resonance, Drive, Key Track"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"typeIn":{"_type":"Animation","name":"typeIn","enabled":true,"kind":"text","effect":"typewriter","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":60,"duration":300,"trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:typewriter","revision":1,"from":"typeIn"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypewriterCaption","id":"ctrl_1726644687003","controlType":"Label"},
+        "Transform": {"x":40,"y":168,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Typewriter","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypewriterHow","id":"ctrl_1726644687004","controlType":"Label"},
+        "Transform": {"x":40,"y":190,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TypewriterWhat","id":"ctrl_1726644687005","controlType":"Label"},
+        "Transform": {"x":42,"y":208,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"typed in a letter at a time","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Explode","id":"ctrl_1726644687006","description":"Explode: its letters fly in from all about and land.","controlType":"Label"},
+        "Transform": {"x":282,"y":112,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"14EAF7F8"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"Oscillator 1","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"demoWords":"Oscillator 2, Sub, Noise"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"explodeIn":{"_type":"Animation","name":"explodeIn","enabled":true,"kind":"text","effect":"explode","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"letter","order":"random","stagger":22,"duration":640,"scatter":40,"scale":2.6,"trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:explode","revision":1,"from":"explodeIn"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ExplodeCaption","id":"ctrl_1726644687007","controlType":"Label"},
+        "Transform": {"x":276,"y":168,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Explode","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ExplodeHow","id":"ctrl_1726644687008","controlType":"Label"},
+        "Transform": {"x":276,"y":190,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ExplodeWhat","id":"ctrl_1726644687009","controlType":"Label"},
+        "Transform": {"x":278,"y":208,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"its letters fly in from all about and land","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Reel","id":"ctrl_1726644687010","description":"Reel: each letter rolls down through others onto itself.","controlType":"Label"},
+        "Transform": {"x":518,"y":112,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"14EAF7F8"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"Envelope","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"demoWords":"Attack, Decay, Release"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"reelIn":{"_type":"Animation","name":"reelIn","enabled":true,"kind":"text","effect":"reel","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":70,"duration":900,"spins":6,"trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:reel","revision":1,"from":"reelIn"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ReelCaption","id":"ctrl_1726644687011","controlType":"Label"},
+        "Transform": {"x":512,"y":168,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Reel","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ReelHow","id":"ctrl_1726644687012","controlType":"Label"},
+        "Transform": {"x":512,"y":190,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ReelWhat","id":"ctrl_1726644687013","controlType":"Label"},
+        "Transform": {"x":514,"y":208,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each letter rolls down through others onto itself","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Part","id":"ctrl_1726644687014","description":"Part: closes from both edges, as doors do.","controlType":"Label"},
+        "Transform": {"x":754,"y":112,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"14EAF7F8"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"LFO Rate","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"demoWords":"LFO Depth, Sync, Fade"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"partIn":{"_type":"Animation","name":"partIn","enabled":true,"kind":"text","effect":"part","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":0,"duration":900,"trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:part","revision":1,"from":"partIn"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PartCaption","id":"ctrl_1726644687015","controlType":"Label"},
+        "Transform": {"x":748,"y":168,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Part","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PartHow","id":"ctrl_1726644687016","controlType":"Label"},
+        "Transform": {"x":748,"y":190,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PartWhat","id":"ctrl_1726644687017","controlType":"Label"},
+        "Transform": {"x":750,"y":208,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"closes from both edges, as doors do","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Wipe","id":"ctrl_1726644687018","description":"Wipe: wiped on from the left.","controlType":"Label"},
+        "Transform": {"x":46,"y":276,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"14EAF7F8"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"Chorus","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"demoWords":"Phaser, Flanger, Delay"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"wipeIn":{"_type":"Animation","name":"wipeIn","enabled":true,"kind":"text","effect":"wipe","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":700,"direction":"right","trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:wipe","revision":1,"from":"wipeIn"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WipeCaption","id":"ctrl_1726644687019","controlType":"Label"},
+        "Transform": {"x":40,"y":332,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Wipe","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WipeHow","id":"ctrl_1726644687020","controlType":"Label"},
+        "Transform": {"x":40,"y":354,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WipeWhat","id":"ctrl_1726644687021","controlType":"Label"},
+        "Transform": {"x":42,"y":372,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"wiped on from the left","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Shimmer","id":"ctrl_1726644687022","description":"Shimmer: a light running along the letters, again and again.","controlType":"Label"},
+        "Transform": {"x":282,"y":276,"width":204,"height":44},
+        "Background": {"_children":{"Fill":{"colour":"14EAF7F8"},"Border":{"enabled":false},"Corners":{"radius":6}}},
+        "Text": {"content":"Patch 042","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
+        "Label": {"demoWords":"Patch 043, Patch 044, Patch 045"},
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"shimmer":{"_type":"Animation","name":"shimmer","enabled":true,"kind":"text","effect":"shimmer","way":"in","delay":0,"easing":"outQuad","iterations":"infinite","split":"letter","order":"forward","stagger":70,"duration":900,"colour":"FFFFFFFF","trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:shimmer","revision":1,"from":"shimmer"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ShimmerCaption","id":"ctrl_1726644687023","controlType":"Label"},
+        "Transform": {"x":276,"y":332,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Shimmer","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ShimmerHow","id":"ctrl_1726644687024","controlType":"Label"},
+        "Transform": {"x":276,"y":354,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ShimmerWhat","id":"ctrl_1726644687025","controlType":"Label"},
+        "Transform": {"x":278,"y":372,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a light running along the letters, again and again","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:label:typewriter",
+      "name": "Typewriter",
+      "category": "Label",
+      "tags": [
+        "Arrive",
+        "panel opens"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "typeIn": {
+          "_type": "Animation",
+          "name": "typeIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "typewriter",
+          "way": "in",
+          "delay": 250,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "letter",
+          "order": "forward",
+          "stagger": 60,
+          "duration": 300,
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:label:explode",
+      "name": "Explode",
+      "category": "Label",
+      "tags": [
+        "Arrive",
+        "panel opens"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "explodeIn": {
+          "_type": "Animation",
+          "name": "explodeIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "explode",
+          "way": "in",
+          "delay": 250,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "letter",
+          "order": "random",
+          "stagger": 22,
+          "duration": 640,
+          "scatter": 40,
+          "scale": 2.6,
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:label:reel",
+      "name": "Reel",
+      "category": "Label",
+      "tags": [
+        "Arrive",
+        "panel opens"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "reelIn": {
+          "_type": "Animation",
+          "name": "reelIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "reel",
+          "way": "in",
+          "delay": 250,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "letter",
+          "order": "forward",
+          "stagger": 70,
+          "duration": 900,
+          "spins": 6,
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:label:part",
+      "name": "Part",
+      "category": "Label",
+      "tags": [
+        "Arrive",
+        "panel opens"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "partIn": {
+          "_type": "Animation",
+          "name": "partIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "part",
+          "way": "in",
+          "delay": 250,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "letter",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 900,
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:label:wipe",
+      "name": "Wipe",
+      "category": "Label",
+      "tags": [
+        "Arrive",
+        "panel opens"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "wipeIn": {
+          "_type": "Animation",
+          "name": "wipeIn",
+          "enabled": true,
+          "kind": "text",
+          "effect": "wipe",
+          "way": "in",
+          "delay": 250,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "whole",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 700,
+          "direction": "right",
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:label:shimmer",
+      "name": "Shimmer",
+      "category": "Label",
+      "tags": [
+        "Arrive",
+        "always"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "shimmer": {
+          "_type": "Animation",
+          "name": "shimmer",
+          "enabled": true,
+          "kind": "text",
+          "effect": "shimmer",
+          "way": "in",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": "infinite",
+          "split": "letter",
+          "order": "forward",
+          "stagger": 70,
+          "duration": 900,
+          "colour": "FFFFFFFF",
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Text"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {}
+    }
+  ]
+}

@@ -1197,6 +1197,35 @@ it waits for you, two seconds after you let go it plays again. All of it plays i
 plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing
 moves, and what shows the value still does.
 
+### Label motion
+
+A **Label**'s words already take the text effects of the **Animation** tab: typed in, exploded in, rolled
+through a reel as the panel opens, or swapped as they change (a script writing them, or a control they
+show). Under **Motion** a Label can also draw on its words: an underline drawn on as they arrive and each
+time they change (**Underline**), a highlighter swept on behind them (**Marker**, its colour your own), a
+caret blinking after the last letter (**Caret**), and words too long for the label scrolled across and
+back, resting at each end (**Marquee**: the words stay on one line). **Demo** changes its words by itself
+in Preview, one after another (**Words**, from **Demo words**, or a few of its own) or typed a letter at a
+time and taken back (**Type**), so what plays as they change plays. A Label takes no hand, so what takes
+the Demo over is words written to it by a script; two seconds after the last, it carries on. All of it
+plays in Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a
+plug-in; under reduced motion nothing moves: the underline and the marker are drawn whole, the caret stays
+lit, and a marquee rests at the start of its words.
+
+### Combobox motion
+
+A **Combobox**'s shown option takes the text effects of the **Animation** tab as the choice changes:
+rolled, pushed, crossfaded or decoded in. Under **Motion** it can show its list opening: the arrow turned
+over while the list is open (**Arrow turn**), the list dropping open from the box, its rows one after
+another (**Drop**), the highlight one block gliding from row to row under the pointer and the keys
+(**Glide**), and the box flashing as a choice lands (**Pick flash**). It can show where the choice is: a
+dot for each option along its foot, the chosen one lit (**Dots**, up to twelve options), or its place
+counted on the corner, 3/8 (**Count**). **Demo** chooses by itself in Preview now and then, the next option
+in turn (**Step**) or any other (**Jump**): drawn only, nothing sent. Open the list and it waits for you,
+two seconds after it closes it chooses again. All of it plays in Preview and the exported plug-in, never on
+the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves, and the dots
+and the count still say where the choice is.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -2004,6 +2033,15 @@ on Esc, editable or not.
 light, Fill rail, LED ladder), **Readout** (MIDI value, Values thrown) and **Demo** (Tap, Sweep), all
 settings of the Ribbon. What plays where a finger lands (Touch, and the Tap demo) is refused on a Ribbon
 drawn as a wheel, which is turned, not touched at a place.
+**Label** has **Attention**, the whole label; **Arrive** (Typewriter, Explode, Reel, Part, Wipe, Shimmer),
+the words brought in as the panel opens; **Change** (Roll, Push, Crossfade, Decode), the words swapped as
+they change; **Ink** (Underline, Marker, Caret, Marquee) and **Demo** (Words, Type), settings. What is drawn
+along the words is refused on words that follow a curve (Text, Position, Flow), and a Demo on a label that
+shows a control's words.
+**Combobox** has **Attention**, the whole box; **Choose** (Roll, Push, Crossfade, Decode), the shown option
+swapped as the choice changes; **Open** (Arrow turn, Drop, Glide, Pick flash), **Place** (Dots, Count) and
+**Demo** (Step, Jump), settings. The dots are refused on more than twelve options, and a Demo on fewer than
+two.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2250,7 +2288,9 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   thirty-second: **Constraint Attention**, **Rule**, **Bars** and **Demo**. **Numpad** is the
   thirty-third: **Numpad Attention**, **Keys**, **Display** and **Demo**. **Panic** is the thirty-fourth:
   **Panic Attention**, **Alarm**, **Fire** and **Demo**. **Touch strip** is the thirty-fifth: **Touch strip
-  Attention**, **Touch**, **Light**, **Readout** and **Demo**.
+  Attention**, **Touch**, **Light**, **Readout** and **Demo**. **Label** is the thirty-sixth, the first of
+  the layout and text controls: **Label Attention**, **Arrive**, **Change**, **Ink** and **Demo**. **Combobox** is
+  the thirty-seventh: **Combobox Attention**, **Choose**, **Open**, **Place** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2349,6 +2389,12 @@ Most of them play by themselves. A few wait for you:
   script. A **Touch strip** moves only under a finger, so on its panels each strip is tapped, or slid
   along, by a Demo, and nothing is sent; touch one and it waits for you. **Touch strip Attention**'s Look
   here runs a small script.
+  On the **Label Change** and **Ink** panels the words are changed by a Demo (the Caret's typed), and in
+  **Label Arrive** they come in as the panel opens: stop Preview and start it again to see them come.
+  **Label Attention**'s Look here runs a small script.
+  On the **Combobox** panels each box is chosen by a Demo where something plays as the choice changes, and
+  nothing is sent; in **Combobox Open** click a box to open its list (Arrow turn, Drop, Glide), and opening
+  one makes its Demo wait for you. **Combobox Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

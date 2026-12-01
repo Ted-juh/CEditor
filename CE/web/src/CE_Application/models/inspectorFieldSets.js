@@ -32,8 +32,39 @@ import { SPLIT_DEMOS, SPLIT_DEMO_LABELS } from '../utils/splitZoneMotion.js';
 import { CONSTRAINT_DEMOS, CONSTRAINT_DEMO_LABELS } from '../utils/constraintMotion.js';
 import { NUMPAD_DEMOS, NUMPAD_DEMO_LABELS } from '../utils/numpadMotion.js';
 import { PANIC_DEMOS, PANIC_DEMO_LABELS } from '../utils/panicMotion.js';
+import { LABEL_DEMOS, LABEL_DEMO_LABELS } from '../utils/labelMotion.js';
+import { COMBOBOX_DEMOS, COMBOBOX_DEMO_LABELS } from '../utils/comboboxMotion.js';
 
 // The Panic's motion (utils/panicMotion.js), drawn in Preview and the player, never sent.
+// The Combobox's motion (utils/comboboxMotion.js), drawn in Preview and the player, never sent.
+export const COMBOBOX_MOTION_FIELDS = [
+  { key: 'arrowTurn', kind: 'toggle', label: 'Arrow turn', span: 1, defaultOn: false, hint: 'The arrow turned over while the list is open.' },
+  { key: 'listDrop', kind: 'toggle', label: 'Drop', span: 1, defaultOn: false, hint: 'The list dropping open from the box, its rows arriving one after another.' },
+  { key: 'highlightGlide', kind: 'toggle', label: 'Glide', span: 1, defaultOn: false, hint: 'The highlight gliding from row to row under the pointer and the keys.' },
+  { key: 'pickFlash', kind: 'toggle', label: 'Pick flash', span: 1, defaultOn: false, hint: 'The box flashing as a choice lands.' },
+  { key: 'optionDots', kind: 'toggle', label: 'Dots', span: 1, defaultOn: false, hint: 'A dot for each option along the foot, the chosen one lit. Up to twelve options.' },
+  { key: 'optionCount', kind: 'toggle', label: 'Count', span: 1, defaultOn: false, hint: 'The choice\'s place among the options, 3/8, on the corner.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: COMBOBOX_DEMOS,
+    hint: 'In Preview only: an option chosen now and then, the next in turn (Step) or any other (Jump), drawn, never sent, until you open the list or choose; back a while after. Never in an exported plug-in.',
+    options: COMBOBOX_DEMOS.map((demo) => [demo, COMBOBOX_DEMO_LABELS[demo]]),
+  },
+];
+
+// The Label's motion (utils/labelMotion.js), drawn in Preview and the player, never sent. Its words for the
+// Demo and the marker's colour are the section editor's own (sections/LabelEditor.svelte).
+export const LABEL_MOTION_FIELDS = [
+  { key: 'inkUnderline', kind: 'toggle', label: 'Underline', span: 1, defaultOn: false, hint: 'An underline drawn on under the words as they arrive and each time they change.' },
+  { key: 'marker', kind: 'toggle', label: 'Marker', span: 1, defaultOn: false, hint: 'A highlighter stroke swept on behind the words as they arrive and change.' },
+  { key: 'caret', kind: 'toggle', label: 'Caret', span: 1, defaultOn: false, hint: 'A caret blinking after the last letter, as on a line being typed.' },
+  { key: 'marquee', kind: 'toggle', label: 'Marquee', span: 1, defaultOn: false, hint: 'Words too long for the label scrolled across and back, resting at each end. One line: the words do not wrap.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: LABEL_DEMOS,
+    hint: 'In Preview only: the words changed one after another (Words) or typed and taken back (Type), so what plays as they change plays. Words written to it by a script take it over; back a while after. Never in an exported plug-in.',
+    options: LABEL_DEMOS.map((demo) => [demo, LABEL_DEMO_LABELS[demo]]),
+  },
+];
+
 export const PANIC_MOTION_FIELDS = [
   { key: 'hazard', kind: 'toggle', label: 'Hazard', span: 1, defaultOn: false, hint: 'Hazard stripes running round the border.' },
   { key: 'beacon', kind: 'toggle', label: 'Beacon', span: 1, defaultOn: false, hint: 'A beacon glowing slowly round it, armed.' },
@@ -806,6 +837,8 @@ export const FIELD_SETS = {
   Constraint: CONSTRAINT_MOTION_FIELDS,
   Numpad: NUMPAD_MOTION_FIELDS,
   Panic: PANIC_MOTION_FIELDS,
+  Label: LABEL_MOTION_FIELDS,
+  Combobox: COMBOBOX_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

@@ -243,6 +243,8 @@ export function presetNeeds(preset) {
     if (path.startsWith('Constraint.')) sections.add('Constraint');
     if (path.startsWith('Numpad.')) sections.add('Numpad');
     if (path.startsWith('Panic.')) sections.add('Panic');
+    if (path.startsWith('Label.')) sections.add('Label');
+    if (path.startsWith('Combobox.')) sections.add('Combobox');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -698,6 +700,39 @@ export function numpadRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Combobox preset would play on nothing on this one as it is set up, or '' (the Components showcase's
+ * Combobox: utils/comboboxMotion.js). The dots want few enough options to dot; a Demo, two to choose from.
+ */
+export function comboboxRefuses(preset, drawn) {
+  if (String(drawn?._children?.Behavior?.buttonType ?? '') !== 'combobox') return '';
+  const fields = preset?.fields ?? {};
+  const rows = Array.isArray(drawn._children.Value?.rows) ? drawn._children.Value.rows : [];
+  if (fields['Combobox.optionDots'] === true && rows.length > 12) return `It puts a dot for each option, and this one has ${rows.length}: use the Count instead.`;
+  const demo = fields['Combobox.demo'];
+  if (demo && demo !== 'off' && rows.length < 2) return 'It chooses among the options, and this one has fewer than two: add Options (Value).';
+  return '';
+}
+
+/**
+ * Why a Label preset would play on nothing on this label as it is set up, or '' (the Components showcase's
+ * Label: utils/labelMotion.js). What is drawn along the words wants them on a line, not following a curve;
+ * a Demo says words of its own, which a label showing a control's name or value cannot.
+ */
+export function labelRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'Label') return '';
+  const fields = preset?.fields ?? {};
+  const text = drawn._children.Text ?? {};
+  const sets = (key) => fields[`Label.${key}`] === true;
+  const flow = String(text._children?.Position?.flowMode ?? 'rotate');
+  if (['inkUnderline', 'marker', 'caret', 'marquee'].some(sets) && flow !== 'rotate') {
+    return 'It is drawn along a line of words, and this label\'s follow a curve: set the Flow to Rotate (Text, Position).';
+  }
+  const demo = fields['Label.demo'];
+  if (demo && demo !== 'off' && text.shows) return 'It says words of its own, and this label shows a control\'s: clear what it Shows (Text).';
+  return '';
+}
+
+/**
  * Why a Constraint preset would play on nothing on this cell as it is set up, or '' (the Components
  * showcase's Constraint: utils/constraintMotion.js). What shows the rule at work (the others pushed, the
  * chain lit, the badge) wants a rule, not Free, and two members for it to link; the stack wants a sum.
@@ -1051,7 +1086,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) || labelRefuses(preset, drawn) || comboboxRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

@@ -3016,3 +3016,117 @@ tapped where a finger lands or lifts, swept where it slides.
 - **The notch is not the wheels'.** The WebKit scenario first measured the finger against `.wheel-notch`,
   which the flat strip does not draw under that class; it checks what sits on the strip against its
   middle line, inside its length, instead.
+
+## The Label (2026-12-01)
+
+The thirty-sixth component, and the first of the layout and text controls, which the owner asked for at
+the same depth as the instruments ("Also layout and text controls").
+
+### What it is
+
+- **What it draws** (`editor/CanvasControl.svelte`, its text). Words on a plate: HTML, a span the width
+  of the room the line is aligned in, its glyphs inside; drawn as SVG instead where the words have an
+  outline, a glow or a gradient.
+- **What moves already.** The whole box (the animation engine), and the words themselves: the text
+  engine (`utils/textEffects.js`) types them in, explodes them, rolls them through a reel, and swaps them
+  as they change, the old words leaving on a ghost. The knob's name Label was the first to use that.
+- **No section of its own** until now, and no value: a Label sends nothing.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole label |
+| Arrive | 1 | Typewriter, Explode, Reel, Part, Wipe, Shimmer: the text engine, as the panel opens |
+| Change | 1 | Roll, Push, Crossfade, Decode: the text engine, as the words change |
+| Ink | 2 | Underline (drawn on), Marker (swept on behind), Caret, Marquee (too long: scrolled across and back) |
+| Demo | 2 | Words (changed one after another), Type (typed a letter at a time and taken back) |
+
+**Panels**, five, four tiles to a row, each tile a Label of its own synth words on a faint plate:
+Attention (Graphite Studio), Arrive (Neon), Change (Blueprint), Ink (Atelier), Demo (Phosphor). The
+Change tiles and Ink's Underline and Marker are changed by a Words demo, the Caret's typed; the Marquee's
+words are too long for it.
+
+### As built (2026-12-01)
+
+- **A section of its own, `Label`**, on the Label type only: the four switches, the demo, the Demo's words
+  and the marker's colour, with an editor of its own (`sections/LabelEditor.svelte`). A document saved
+  before it opens with the section at its defaults: a control is stored as a difference from its type.
+- **The marks measure the words.** Placed against the words' span, the caret sat at the plate's right
+  end: the span is the label layout's, not the words'. A hidden copy of the words in the same face missed
+  too, since where the layout puts the line depends on more than the alignment. The overlay
+  (`editor/LabelMotion.svelte`) reads a range over the glyphs against the span, scaled back to the
+  label's own pixels (the zoom, a Pulse's scale), and places the underline, the marker and the caret from
+  that, against the font's size about the line's middle. Measured after Svelte has drawn the new words
+  (`tick()`), or the caret ran a letter behind a typed word; not while the text engine's pieces are moving
+  (a Push), or the marks would follow them, so again each frame for a while after a change.
+- **The marker behind the words** is `z-index: -1` in a span that isolates itself while it is drawn.
+- **The Marquee turns wrapping off** (`Text.Multiline.wrapMode: 'none'`, in the preset), since words that
+  wrap never overflow; it moves the words' span with the `translate` property, which composes with the
+  transforms the span already has, from the words' start at the room's left to their end at its right,
+  at 60 px a second, resting 1.2 s at each end.
+- **The Demo says words through the control.** CanvasControl draws `labelDemoText` in place of the
+  label's own, so the text engine sees the words change and plays its swaps, as it would for a script.
+  An empty word in Type's gap is a zero-width space, so the words' span (and the caret on it) stays.
+- **What takes the Demo over is words written to it**, since a Label takes no hand: its own words
+  changing (a script, an edit) stop the Demo for two seconds after the last. The Preview surface's value
+  source tells it whether it may play (`__testSignals`); a Demo on a label showing a control's words is
+  refused, as is what is drawn along words that follow a curve.
+- **Checked by** `test/labelMotion.test.js` and `test/labelPresets.test.js`;
+  `browser-checks/labelShowcase.mjs` in Chromium (in runAll), nothing sent through a Demo, words written
+  taking over, the marks measured against a range over the words; and `webkitgtk/labelMotion.js` in
+  WebKitGTK (8 checks and the frame rates, run by hand through `meterButtonParts.py`): 59 to 62 frames a
+  second.
+
+## The Combobox (2026-12-01)
+
+The thirty-seventh component, the second of the layout and text controls.
+
+### What it is
+
+- **What it draws** (`editor/CanvasControl.svelte`). A box with the chosen option's words and an arrow
+  (a CSS triangle); its list is the Preview surface's (`editor/PanelPreviewSurface.svelte`,
+  `.panel-combobox-menu`), floated under the box (`utils/floatingUi.js`).
+- **What moves already.** The whole box (the animation engine), and its words: the shown option is
+  text, so the text engine's swaps play on it as the choice changes.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole box |
+| Choose | 1 | Roll, Push, Crossfade, Decode: the text engine, as the choice changes |
+| Open | 2 | Arrow turn, Drop (the list, its rows one after another), Glide (one highlight block), Pick flash |
+| Place | 2 | Dots (an option each, the chosen lit), Count (3/8) |
+| Demo | 2 | Step (the next in turn), Jump (any other) |
+
+**Panels**, five, four tiles to a row, each tile a combobox of a synth's options (waveforms, filter types,
+voice modes, arp modes, reverbs): Attention (Graphite), Choose (Pop), Open (Frost), Place (Eurorack), Demo
+(Ivory). The Choose tiles, Pick flash and Place's are chosen by a Step demo; the list's Arrow turn, Drop
+and Glide wait for a hand.
+
+### As built (2026-12-01)
+
+- **A section of its own, `Combobox`**, on the Combobox type only: six switches and the demo, its
+  editor's Motion section (`sections/ComboboxEditor.svelte`).
+- **The overlay (`editor/ComboboxMotion.svelte`) draws over the box**: the flash, the dots, the count.
+  The arrow turning is a class CanvasControl puts on the arrow while the surface says the list is open
+  (`previewAriaExpanded`), with a transition only where motion is allowed, so under reduced motion it
+  still turns, at once.
+- **The list's motion is the surface's**, which draws the list: Drop is a CSS animation on it and one on
+  each row, each row's delay a stagger later (`rowDelay`); Glide is one block under the rows, placed on
+  the row the pointer is over or the keys focus, moved by a transition, the rows' own hover background
+  off under it.
+- **The Demo chooses through the control**: CanvasControl draws `comboboxDemoText` in place of the
+  shown option, so the swaps play; nothing is sent, the value is the combobox's own. It goes on from the
+  real choice; the list opened holds it, and two seconds after it closes (or a choice with the keys) it
+  chooses again.
+- **A list is kept inside the panel.** In the first Open panel, one row of tiles high, every list slid up
+  over the box it hangs from, arrow and all: the placement flips and then shifts to stay visible, by
+  design. The showcase panels have room under the row for a list to open below; the Chromium check holds
+  that it does.
+- **Refused:** the dots on more than twelve options (the Count instead), a Demo on fewer than two.
+- **Checked by** `test/comboboxMotion.test.js` and `test/comboboxPresets.test.js`;
+  `browser-checks/comboboxShowcase.mjs` in Chromium (in runAll), nothing sent through a Demo, the list
+  opened by a hand taking over; and `webkitgtk/comboboxMotion.js` in WebKitGTK (7 checks and the frame
+  rates, lists opened by xdotool, run by hand through `meterButtonParts.py`): 61 to 62 frames a second.

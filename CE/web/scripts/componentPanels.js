@@ -44,6 +44,8 @@ import { CONSTRAINT_PRESETS } from '../src/CE_Application/utils/constraintPreset
 import { NUMPAD_PRESETS } from '../src/CE_Application/utils/numpadPresets.js';
 import { PANIC_PRESETS } from '../src/CE_Application/utils/panicPresets.js';
 import { STRIP_PRESETS } from '../src/CE_Application/utils/stripPresets.js';
+import { LABEL_PRESETS } from '../src/CE_Application/utils/labelPresets.js';
+import { COMBOBOX_PRESETS } from '../src/CE_Application/utils/comboboxPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3257,4 +3259,123 @@ export const STRIP_PANELS = [
   ['strip-light', () => stripPanel('light', 'Light', 'light that shows the value. Each is slid along by a Demo in Preview.', (r, e) => touches(r, e))],
   ['strip-readout', () => stripPanel('readout', 'Readout', 'its value, in words. Each is touched by a Demo in Preview.', (r, e) => touches(r, e))],
   ['strip-demo', () => stripPanel('demo', 'Demo', 'a finger drawn in Preview, never sent, never in a plug-in. Touch the strip to take over.', (r, entry) => touches(r, entry, entry.slug))],
+];
+
+// --- The Label (docs/design/component-presets.md, The Label) ---------------------------------------------
+// Five panels, four tiles to a row, each tile a Label of its own words on a faint plate. What plays as the
+// words change is shown by a Demo changing them (drawn, never in a plug-in); a Marquee's words are too long
+// for it, on one line.
+const LABEL_LOOKS = {
+  attention: { set: 'graphite-studio', bg: 'FF16181B', ink: 'FFE8EAED', how: 'FF5AB4FF', what: 'FF9AA3AD', face: 'Space Grotesk' },
+  arrive: { set: 'neon', bg: 'FF10161F', ink: 'FFEAF7F8', how: 'FFB6FFFA', what: 'FFB9C6CE', face: 'Space Grotesk' },
+  change: { set: 'blueprint', bg: 'FF141A22', ink: 'FFE6EEF6', how: 'FF8EC5FF', what: 'FF9FB0C2', face: 'JetBrains Mono' },
+  ink: { set: 'atelier', bg: 'FFE9E4DA', ink: 'FF1F1C18', how: 'FF8A3A12', what: 'FF4A443C', face: 'Space Grotesk' },
+  demo: { set: 'phosphor', bg: 'FF0B0D0B', ink: 'FFD6FFE3', how: 'FF39FF7A', what: 'FF9CC7AA', face: 'JetBrains Mono' },
+};
+/** Each tile's own words, and the words its Demo goes through after them. */
+const LABEL_WORDS = [
+  ['Filter Cutoff', 'Resonance, Drive, Key Track'],
+  ['Oscillator 1', 'Oscillator 2, Sub, Noise'],
+  ['Envelope', 'Attack, Decay, Release'],
+  ['LFO Rate', 'LFO Depth, Sync, Fade'],
+  ['Chorus', 'Phaser, Flanger, Delay'],
+  ['Patch 042', 'Patch 043, Patch 044, Patch 045'],
+];
+const labelPanel = (group, label, note, tile, script = null) => {
+  const look = LABEL_LOOKS[group];
+  return tiledPanel({
+    prefix: 'label', title: 'Label', type: 'Label', presets: LABEL_PRESETS, looks: LABEL_LOOKS,
+    group, label, note, size: [204, 44], tileW: 236, columns: 4, above: 16, script,
+    tile: (c, entry, i) => {
+      const [own, list] = LABEL_WORDS[i % LABEL_WORDS.length];
+      const marquee = entry.slug === 'marquee';
+      const words = marquee ? 'Filter envelope amount, velocity to cutoff' : own;
+      c._children.Text = {
+        ...c._children.Text,
+        content: words,
+        _children: {
+          ...c._children.Text._children,
+          Font: { ...c._children.Text._children.Font, family: look.face, size: 20, weight: 'Bold', weightValue: 700 },
+          Fill: { ...c._children.Text._children.Fill, colour: look.ink },
+        },
+      };
+      const bg = c._children.Background._children;
+      bg.Fill = { ...bg.Fill, colour: look.ink.replace(/^FF/, '14') };
+      bg.Border = { ...(bg.Border ?? {}), enabled: false };
+      bg.Corners = { ...(bg.Corners ?? {}), radius: 6 };
+      Object.assign(c._children.Label, { demoWords: list, ...tile(entry) });
+    },
+  });
+};
+/** Words changed by a Demo where something plays as they change; typed where a caret shows. */
+const LABEL_TYPED = new Set(['caret']);
+const LABEL_CHANGED = new Set(['underline', 'marker']);
+const labelSays = (entry, group) => {
+  if (group === 'demo') return { demo: entry.slug };
+  if (group === 'change' || LABEL_CHANGED.has(entry.slug)) return { demo: 'words' };
+  if (LABEL_TYPED.has(entry.slug)) return { demo: 'type' };
+  return { demo: 'off' };
+};
+
+export const LABEL_PANELS = [
+  ['label-attention', () => labelPanel('attention', 'Attention', 'the whole label. Look here plays from a script; Beat pulse waits for the transport: press Play.', (e) => labelSays(e, 'attention'), lookHereScript('label'))],
+  ['label-arrive', () => labelPanel('arrive', 'Arrive', 'the words brought in as the panel opens: open it again (Preview) to see them come.', (e) => labelSays(e, 'arrive'))],
+  ['label-change', () => labelPanel('change', 'Change', 'the words swapped as they change. Each is changed by a Demo in Preview; a script changing them plays the same.', (e) => labelSays(e, 'change'))],
+  ['label-ink', () => labelPanel('ink', 'Ink', 'drawn on the words. Underline and Marker draw on as a Demo changes the words; the Caret\'s are typed.', (e) => labelSays(e, 'ink'))],
+  ['label-demo', () => labelPanel('demo', 'Demo', 'the words changed in Preview, never in a plug-in. Words written by a script take over.', (e) => labelSays(e, 'demo'))],
+];
+
+// --- The Combobox (docs/design/component-presets.md, The Combobox) ---------------------------------------
+// Five panels, four tiles to a row, each tile a combobox of a synth's options. What plays as the choice
+// changes is shown by a Demo choosing (drawn, never sent); the list's Drop and Glide wait for a hand.
+const COMBOBOX_LOOKS = {
+  attention: { set: 'graphite', bg: 'FF17191C', ink: 'FFE8EAED', how: 'FF7FB8FF', what: 'FF9AA3AD' },
+  choose: { set: 'pop', bg: 'FFF3EEE4', ink: 'FF1D1A16', how: 'FF9A3412', what: 'FF4A443C' },
+  open: { set: 'frost', bg: 'FF1A2330', ink: 'FFEAF2FA', how: 'FF9CD3FF', what: 'FFA9B8C8' },
+  place: { set: 'eurorack', bg: 'FF151515', ink: 'FFEDEDED', how: 'FFFFC857', what: 'FFA3A3A3' },
+  demo: { set: 'ivory', bg: 'FFF1ECE2', ink: 'FF1E1B17', how: 'FF7A3E10', what: 'FF4B453D' },
+};
+/** Each tile's options. */
+const COMBOBOX_OPTIONS = [
+  ['Saw', 'Square', 'Triangle', 'Sine', 'Noise'],
+  ['LP 24', 'LP 12', 'Band pass', 'High pass', 'Notch'],
+  ['Poly', 'Mono', 'Legato', 'Unison'],
+  ['Up', 'Down', 'Up-Down', 'Random', 'As played'],
+  ['Hall', 'Room', 'Plate', 'Spring', 'Shimmer', 'Cave'],
+];
+// Room under the row for a list to open below its box: the list is kept inside the panel, and in a panel
+// too short for it slides up over the box it hangs from, the arrow and all.
+const COMBOBOX_LIST_ROOM = 40;
+const comboboxPanel = (group, label, note, tile, script = null) => {
+  const panel = comboboxTiles(group, label, note, tile, script);
+  panel.height += COMBOBOX_LIST_ROOM;
+  return panel;
+};
+const comboboxTiles = (group, label, note, tile, script) => tiledPanel({
+  prefix: 'combobox', title: 'Combobox', type: 'Combobox', presets: COMBOBOX_PRESETS, looks: COMBOBOX_LOOKS,
+  group, label, note, size: [180, 34], tileW: 236, columns: 4, above: 16, script,
+  tile: (c, entry, i) => {
+    const options = COMBOBOX_OPTIONS[i % COMBOBOX_OPTIONS.length];
+    const template = c._children.Value.rows[0];
+    const rows = options.map((words, k) => ({ ...template, id: `opt_${k + 1}`, displayText: words, internalValue: `opt_${k + 1}`, sendValue: k, selectedByDefault: k === 0 }));
+    c._children.Value = { ...c._children.Value, rows };
+    c._children.Behavior = { ...c._children.Behavior, defaultValue: rows[0].internalValue };
+    c._children.Text = { ...c._children.Text, content: rows[0].displayText };
+    Object.assign(c._children.Combobox, tile(entry));
+  },
+});
+/** Chosen by a Demo where something plays as the choice changes. */
+const COMBOBOX_CHOSEN = new Set(['pick-flash', 'dots', 'count']);
+const comboboxChooses = (entry, group) => {
+  if (group === 'demo') return { demo: entry.slug };
+  if (group === 'choose' || COMBOBOX_CHOSEN.has(entry.slug)) return { demo: 'step' };
+  return { demo: 'off' };
+};
+
+export const COMBOBOX_PANELS = [
+  ['combobox-attention', () => comboboxPanel('attention', 'Attention', 'the whole box. Look here plays from a script; Beat pulse waits for the transport: press Play.', (e) => comboboxChooses(e, 'attention'), lookHereScript('combobox'))],
+  ['combobox-choose', () => comboboxPanel('choose', 'Choose', 'the shown option swapped as the choice changes. Each is chosen by a Demo in Preview; nothing is sent.', (e) => comboboxChooses(e, 'choose'))],
+  ['combobox-open', () => comboboxPanel('open', 'Open', 'the list opening. Click one to open its list; Pick flash is chosen by a Demo.', (e) => comboboxChooses(e, 'open'))],
+  ['combobox-place', () => comboboxPanel('place', 'Place', 'where the choice is among the options. Each is chosen by a Demo in Preview.', (e) => comboboxChooses(e, 'place'))],
+  ['combobox-demo', () => comboboxPanel('demo', 'Demo', 'an option chosen in Preview, never sent, never in a plug-in. Open the list to take over.', (e) => comboboxChooses(e, 'demo'))],
 ];
