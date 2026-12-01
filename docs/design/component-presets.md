@@ -3556,3 +3556,12 @@ too quiet on their own frames (Compact Rack's is a dull brass).
 
 With the Group and the Container, every component on the list has its showcase: forty-seven, at the depth
 the owner asked for.
+
+## After the list (2026-12-01)
+
+The animation editor was reviewed in the running app once the list was done, and two things the showcase
+itself left wrong were found: the Motion sections of eight components (Label, Combobox, Text input, Number,
+Range, Progress bar, Image, Group and Container) were given editors but no inspector tab, so they can only be
+set by a preset; and the 515 presets that only set a component's settings leave no link and are not shown in
+the Animation tab. Both, with the rest of what the editor needs next, are in
+`docs/design/animation-editor-handoff.md`.
