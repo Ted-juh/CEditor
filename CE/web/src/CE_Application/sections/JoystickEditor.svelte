@@ -11,7 +11,10 @@
   import SquareDashedBottomCode from 'lucide-svelte/icons/square-dashed-bottom-code';
   import Monitor from 'lucide-svelte/icons/monitor';
   import Activity from 'lucide-svelte/icons/activity';
-  import { JOYSTICK_TRAIL_STYLES, JOYSTICK_TRAIL_LABELS, JOYSTICK_DEMOS, JOYSTICK_DEMO_LABELS } from '../utils/joystickMotion.js';
+  import { JOYSTICK_TRAIL_STYLES, JOYSTICK_TRAIL_LABELS } from '../utils/joystickMotion.js';
+
+  import FieldList from '../properties/FieldList.svelte';
+  import { JOYSTICK_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -137,65 +140,17 @@
 
   <!-- Drawn in Preview and the player only, never sent (utils/joystickMotion.js). -->
   <PropertySection title="Motion" icon={Activity}>
-    <PropertyCell label="Grow" span={1} hint="The puck grows under the hand.">
-      <PropertyToggle value={j.growHand === true} onchange={() => toggle('growHand')} />
-    </PropertyCell>
-    <PropertyCell label="Ripple" span={1} hint="A ring spreads from where the pad is touched.">
-      <PropertyToggle value={j.touchRipple === true} onchange={() => toggle('touchRipple')} />
-    </PropertyCell>
-    <PropertyCell label="Glow" span={1} hint="The puck glows while it is held.">
-      <PropertyToggle value={j.heldGlow === true} onchange={() => toggle('heldGlow')} />
-    </PropertyCell>
-    <PropertyCell label="Stretch" span={1} hint="The puck stretches along a fast move.">
-      <PropertyToggle value={j.stretch === true} onchange={() => toggle('stretch')} />
-    </PropertyCell>
-    <PropertyCell label="Settle" span={1} hint="A small bounce as the puck comes to rest after the hand lets go.">
-      <PropertyToggle value={j.settle === true} onchange={() => toggle('settle')} />
-    </PropertyCell>
-    <PropertyCell label="Lit grid" span={1} hint="Grid lines near the puck light up.">
-      <PropertyToggle value={j.litGrid === true} onchange={() => toggle('litGrid')} />
-    </PropertyCell>
-    <PropertyCell label="Grid ripple" span={1} hint="A ripple runs across the grid from a touch.">
-      <PropertyToggle value={j.gridRipple === true} onchange={() => toggle('gridRipple')} />
-    </PropertyCell>
-    <PropertyCell label="Quadrant" span={1} hint="The quadrant the puck is in is tinted.">
-      <PropertyToggle value={j.quadrantTint === true} onchange={() => toggle('quadrantTint')} />
-    </PropertyCell>
-    <PropertyCell label="Draw on" span={1} hint="The pad is drawn in as the panel opens: its frame, its grid, the crosshair, then the puck.">
-      <PropertyToggle value={j.drawOn === true} onchange={() => toggle('drawOn')} />
-    </PropertyCell>
-    <PropertyCell label="Weights" span={1} hint="Each corner's mark and letter grow with its share of the blend the corners send.">
-      <PropertyToggle value={j.cornerWeights === true} onchange={() => toggle('cornerWeights')} />
-    </PropertyCell>
-    <PropertyCell label="Nearest" span={1} hint="The corner the puck is nearest is lit, and its name thrown as it changes.">
-      <PropertyToggle value={j.nearestCorner === true} onchange={() => toggle('nearestCorner')} />
-    </PropertyCell>
-    <PropertyCell label="Shares" span={1} hint="Each corner's share of the blend, in per cent.">
-      <PropertyToggle value={j.blendReadout === true} onchange={() => toggle('blendReadout')} />
-    </PropertyCell>
-    <PropertyCell label="Coordinates" span={1} hint="X and Y beside the puck, as the ports send them.">
-      <PropertyToggle value={j.coordinates === true} onchange={() => toggle('coordinates')} />
-    </PropertyCell>
-    <PropertyCell label="Rulers" span={1} hint="X and Y where the crosshair meets the edges.">
-      <PropertyToggle value={j.rulers === true} onchange={() => toggle('rulers')} />
-    </PropertyCell>
-    <PropertyCell label="Throw" span={1} hint="X and Y thrown from the puck as the hand lets go.">
-      <PropertyToggle value={j.throwValues === true} onchange={() => toggle('throwValues')} />
-    </PropertyCell>
-    <PropertyCell label="Axis names" span={1} hint="The axes named along the edges.">
-      <PropertyToggle value={j.axisNames === true} onchange={() => toggle('axisNames')} />
-    </PropertyCell>
-    <PropertyCell label="X name" span={2} hint="Empty: what X is bound to on the Device tab, else X. Used by the readouts too.">
-      <input class="val" type="text" value={j.xName ?? ''} placeholder="from its binding" onchange={(e) => set('xName', e.target.value)} />
-    </PropertyCell>
-    <PropertyCell label="Y name" span={2} hint="Empty: what Y is bound to on the Device tab, else Y.">
-      <input class="val" type="text" value={j.yName ?? ''} placeholder="from its binding" onchange={(e) => set('yName', e.target.value)} />
-    </PropertyCell>
-    <PropertyCell label="Demo" span={2} hint="In Preview only: the puck moves by itself, drawn and never sent, until a hand takes it; back after a pause when the hand lets go. Never in an exported plug-in.">
-      <select class="val" value={j.demo ?? 'off'} onchange={(e) => set('demo', e.target.value)}>
-        {#each JOYSTICK_DEMOS as kind (kind)}<option value={kind}>{JOYSTICK_DEMO_LABELS[kind]}</option>{/each}
-      </select>
-    </PropertyCell>
+    {#snippet xName()}
+      <PropertyCell label="X name" span={2} hint="Empty: what X is bound to on the Device tab, else X. Used by the readouts too.">
+        <input class="val" type="text" value={j.xName ?? ''} placeholder="from its binding" onchange={(e) => set('xName', e.target.value)} />
+      </PropertyCell>
+    {/snippet}
+    {#snippet yName()}
+      <PropertyCell label="Y name" span={2} hint="Empty: what Y is bound to on the Device tab, else Y.">
+        <input class="val" type="text" value={j.yName ?? ''} placeholder="from its binding" onchange={(e) => set('yName', e.target.value)} />
+      </PropertyCell>
+    {/snippet}
+    <FieldList fields={JOYSTICK_MOTION_FIELDS} values={j} {set} slots={{ xName, yName }} />
   </PropertySection>
 {/if}
 

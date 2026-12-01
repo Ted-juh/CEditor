@@ -43,6 +43,103 @@ import { TAB_DEMOS, TAB_DEMO_LABELS } from '../utils/tabMotion.js';
 import { SCROLL_DEMOS, SCROLL_DEMO_LABELS } from '../utils/scrollMotion.js';
 import { IMAGE_DEMOS, IMAGE_DEMO_LABELS } from '../utils/imageMotion.js';
 import { FRAME_DEMOS, FRAME_DEMO_LABELS } from '../utils/frameMotion.js';
+import { JOYSTICK_DEMOS, JOYSTICK_DEMO_LABELS } from '../utils/joystickMotion.js';
+import {
+  ENVELOPE_PLAY_ON, ENVELOPE_PLAY_LABELS, ENVELOPE_HOLD_MODES, ENVELOPE_HOLD_LABELS, ENVELOPE_TRACES, ENVELOPE_TRACE_LABELS,
+} from '../utils/envelopeMotion.js';
+import { STEP_PLAYHEAD_STYLES, STEP_PLAYHEAD_LABELS, STEP_TRIGGERS, STEP_TRIGGER_LABELS } from '../utils/stepSequencerMotion.js';
+import { DRUM_DEMOS, DRUM_DEMO_LABELS } from '../utils/drumPadMotion.js';
+
+// The XY pad's motion (utils/joystickMotion.js), drawn in Preview and the player, never sent. The two
+// names are the editor's own text fields, in place.
+export const JOYSTICK_MOTION_FIELDS = [
+  { key: 'growHand', kind: 'toggle', label: 'Grow', span: 1, defaultOn: false, hint: 'The puck grows under the hand.' },
+  { key: 'touchRipple', kind: 'toggle', label: 'Ripple', span: 1, defaultOn: false, hint: 'A ring spreads from where the pad is touched.' },
+  { key: 'heldGlow', kind: 'toggle', label: 'Glow', span: 1, defaultOn: false, hint: 'The puck glows while it is held.' },
+  { key: 'stretch', kind: 'toggle', label: 'Stretch', span: 1, defaultOn: false, hint: 'The puck stretches along a fast move.' },
+  { key: 'settle', kind: 'toggle', label: 'Settle', span: 1, defaultOn: false, hint: 'A small bounce as the puck comes to rest after the hand lets go.' },
+  { key: 'litGrid', kind: 'toggle', label: 'Lit grid', span: 1, defaultOn: false, hint: 'Grid lines near the puck light up.' },
+  { key: 'gridRipple', kind: 'toggle', label: 'Grid ripple', span: 1, defaultOn: false, hint: 'A ripple runs across the grid from a touch.' },
+  { key: 'quadrantTint', kind: 'toggle', label: 'Quadrant', span: 1, defaultOn: false, hint: 'The quadrant the puck is in is tinted.' },
+  { key: 'drawOn', kind: 'toggle', label: 'Draw on', span: 1, defaultOn: false, hint: 'The pad is drawn in as the panel opens: its frame, its grid, the crosshair, then the puck.' },
+  { key: 'cornerWeights', kind: 'toggle', label: 'Weights', span: 1, defaultOn: false, hint: 'Each corner\'s mark and letter grow with its share of the blend the corners send.' },
+  { key: 'nearestCorner', kind: 'toggle', label: 'Nearest', span: 1, defaultOn: false, hint: 'The corner the puck is nearest is lit, and its name thrown as it changes.' },
+  { key: 'blendReadout', kind: 'toggle', label: 'Shares', span: 1, defaultOn: false, hint: 'Each corner\'s share of the blend, in per cent.' },
+  { key: 'coordinates', kind: 'toggle', label: 'Coordinates', span: 1, defaultOn: false, hint: 'X and Y beside the puck, as the ports send them.' },
+  { key: 'rulers', kind: 'toggle', label: 'Rulers', span: 1, defaultOn: false, hint: 'X and Y where the crosshair meets the edges.' },
+  { key: 'throwValues', kind: 'toggle', label: 'Throw', span: 1, defaultOn: false, hint: 'X and Y thrown from the puck as the hand lets go.' },
+  { key: 'axisNames', kind: 'toggle', label: 'Axis names', span: 1, defaultOn: false, hint: 'The axes named along the edges.' },
+  { slot: 'xName' },
+  { slot: 'yName' },
+  { key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: JOYSTICK_DEMOS, hint: 'In Preview only: the puck moves by itself, drawn and never sent, until a hand takes it; back after a pause when the hand lets go. Never in an exported plug-in.',
+    options: JOYSTICK_DEMOS.map((value) => [value, JOYSTICK_DEMO_LABELS[value]]) },
+];
+
+// The Envelope's motion (utils/envelopeMotion.js): its playhead run by notes, and what plays on the
+// curve, in Preview and the player. Nothing is sent.
+export const ENVELOPE_MOTION_FIELDS = [
+  { key: 'playOn', kind: 'select', label: 'Play', span: 2, default: 'off', table: ENVELOPE_PLAY_ON, hint: 'On notes: the playhead runs itself through attack and decay as a note starts, waits at the sustain point while it is held, and releases as it ends, at the envelope\'s own times. It hears the panel\'s keyboards and MIDI in, and sends nothing.',
+    options: ENVELOPE_PLAY_ON.map((value) => [value, ENVELOPE_PLAY_LABELS[value]]) },
+  { key: 'holdMode', kind: 'select', label: 'Hold', span: 2, default: 'sustain', table: ENVELOPE_HOLD_MODES, hint: 'What a held note does at the sustain point: wait there, or loop the loop region (or from the first point to the sustain point).',
+    options: ENVELOPE_HOLD_MODES.map((value) => [value, ENVELOPE_HOLD_LABELS[value]]) },
+  { key: 'demo', kind: 'toggle', label: 'Demo', span: 1, defaultOn: false, hint: 'In Preview only: notes of its own, so the playhead runs with nothing plugged in. Never in an exported plug-in.' },
+  { key: 'legato', kind: 'toggle', label: 'Legato', span: 1, defaultOn: false, hint: 'A note while another is held carries on rather than starting the envelope again.' },
+  { key: 'trace', kind: 'select', label: 'Trace', span: 2, default: 'dot', table: ENVELOPE_TRACES, hint: 'How the playhead looks: a dot, a comet with a fading tail, or a glow.',
+    options: ENVELOPE_TRACES.map((value) => [value, ENVELOPE_TRACE_LABELS[value]]) },
+  { key: 'levelLines', kind: 'toggle', label: 'Level Lines', span: 1, defaultOn: false, hint: 'Guides from the playhead to both axes, its level beside them.' },
+  { key: 'sweepFill', kind: 'toggle', label: 'Sweep Fill', span: 1, defaultOn: false, hint: 'The fill under the curve lit up to the playhead.' },
+  { key: 'lightStage', kind: 'toggle', label: 'Light Stage', span: 1, defaultOn: false, hint: 'The segment playing lit.' },
+  { key: 'pointPulse', kind: 'toggle', label: 'Point Pulse', span: 1, defaultOn: false, hint: 'A point pulses as the playhead passes it.' },
+  { key: 'sustainBreath', kind: 'toggle', label: 'Sustain Breath', span: 1, defaultOn: false, hint: 'The sustain line breathes while a note is held there.' },
+  { key: 'stageNames', kind: 'toggle', label: 'Stage Names', span: 1, defaultOn: false, hint: 'ATTACK, DECAY, SUSTAIN, RELEASE thrown from their point as each begins.' },
+  { key: 'morphMs', kind: 'number', label: 'Morph', numberLabel: 'ms', span: 1, compact: true, integer: true, min: 0, max: 2000, step: 20, default: 0, hint: 'A new shape (a fader moved, a preset chosen) eased into over this long, in ms. 0 = at once.' },
+  { key: 'ghost', kind: 'toggle', label: 'Ghost', span: 1, defaultOn: false, hint: 'The old shape left fading when the shape changes.' },
+  { key: 'drawOn', kind: 'toggle', label: 'Draw On', span: 1, defaultOn: false, hint: 'The curve drawn on as the panel opens.' },
+  { key: 'pointsIn', kind: 'toggle', label: 'Points In', span: 1, defaultOn: false, hint: 'The points pop in one after another as the panel opens.' },
+  { key: 'growHand', kind: 'toggle', label: 'Grow', span: 1, defaultOn: false, hint: 'The point under the hand, and the one dragged, grow.' },
+  { key: 'dragReadout', kind: 'toggle', label: 'Readout', span: 1, defaultOn: false, hint: 'The dragged point\'s time and level beside it.' },
+  { key: 'dragGuides', kind: 'toggle', label: 'Guides', span: 1, defaultOn: false, hint: 'Guides from the dragged point to both axes.' },
+];
+
+// The Step Sequencer's motion (utils/stepSequencerMotion.js), in Preview and the player, never sent.
+export const STEP_SEQUENCER_MOTION_FIELDS = [
+  { key: 'playheadStyle', kind: 'select', label: 'Playhead', span: 2, default: 'column', table: STEP_PLAYHEAD_STYLES, hint: 'How the step it is on is shown.',
+    options: STEP_PLAYHEAD_STYLES.map((value) => [value, STEP_PLAYHEAD_LABELS[value]]) },
+  { key: 'glide', kind: 'toggle', label: 'Glide', span: 1, defaultOn: false, hint: 'The playhead slides to the next step instead of jumping.' },
+  { key: 'comet', kind: 'toggle', label: 'Comet', span: 1, defaultOn: false, hint: 'The steps just played fade out behind the playhead.' },
+  { key: 'trigger', kind: 'select', label: 'As a step plays', span: 2, default: 'none', table: STEP_TRIGGERS, hint: 'What its lit cells do as the step plays.',
+    options: STEP_TRIGGERS.map((value) => [value, STEP_TRIGGER_LABELS[value]]) },
+  { key: 'rowLight', kind: 'toggle', label: 'Row light', span: 2, defaultOn: false, hint: 'The name of each row that plays lights in its colour.' },
+  { key: 'beatFlash', kind: 'toggle', label: 'Beat flash', span: 1, defaultOn: false, hint: 'The beat lines flash as the playhead reaches them.' },
+  { key: 'downbeat', kind: 'toggle', label: 'Downbeat', span: 1, defaultOn: false, hint: 'Step one is marked, and glows as the pattern comes round.' },
+  { key: 'cycleSweep', kind: 'toggle', label: 'Sweep', span: 1, defaultOn: false, hint: 'A wash sweeps across the grid as the pattern starts again.' },
+  { key: 'velocityHeight', kind: 'toggle', label: 'Tall', span: 1, defaultOn: false, hint: 'Each lit cell is as tall as it is hard, rather than fainter. Square cells only.' },
+  { key: 'stepCount', kind: 'toggle', label: 'Step', span: 1, defaultOn: false, hint: 'The step it is on, of how many, above the track names.' },
+  { key: 'notesThrown', kind: 'toggle', label: 'Notes', span: 1, defaultOn: false, hint: 'The notes it plays thrown up from their cells.' },
+  { key: 'barBeat', kind: 'toggle', label: 'Bar & beat', span: 1, defaultOn: false, hint: 'Bar, beat and step, as a DAW counts them, below the track names.' },
+  { key: 'stepPop', kind: 'toggle', label: 'Step pop', span: 1, defaultOn: false, hint: 'A step pops as you switch it on, and shrinks away as you switch it off.' },
+  { key: 'paintTrail', kind: 'toggle', label: 'Trail', span: 1, defaultOn: false, hint: 'The steps you paint across stay outlined a moment.' },
+  { key: 'demo', kind: 'toggle', label: 'Demo', span: 1, defaultOn: false, hint: 'In Preview only: it walks its own pattern by itself, drawn and never sent, while it is not Running. Never in an exported plug-in.' },
+];
+
+// The Drum Pads' motion (utils/drumPadMotion.js), in Preview and the player, never sent.
+export const DRUM_PAD_MOTION_FIELDS = [
+  { key: 'flash', kind: 'toggle', label: 'Flash', span: 1, defaultOn: false, hint: 'A struck pad lights white and fades.' },
+  { key: 'ripple', kind: 'toggle', label: 'Ripple', span: 1, defaultOn: false, hint: 'A ring spreads from where the pad was struck.' },
+  { key: 'press', kind: 'toggle', label: 'Press', span: 1, defaultOn: false, hint: 'A struck pad sinks under the hit and springs back.' },
+  { key: 'splash', kind: 'toggle', label: 'Splash', span: 1, defaultOn: false, hint: 'A struck pad\'s light spills onto the pads around it.' },
+  { key: 'velocityLight', kind: 'toggle', label: 'Velocity light', span: 1, defaultOn: false, hint: 'A held pad is lit as brightly as it was struck.' },
+  { key: 'afterglow', kind: 'toggle', label: 'Afterglow', span: 1, defaultOn: false, hint: 'A pad stays warm a moment after it is let go.' },
+  { key: 'heat', kind: 'toggle', label: 'Heat', span: 1, defaultOn: false, hint: 'Pads warm by how often they are struck, and cool again; a bar at the foot says how warm.' },
+  { key: 'chokeSnuff', kind: 'toggle', label: 'Choke snuff', span: 1, defaultOn: false, hint: 'A pad cut by its choke group is pinched out.' },
+  { key: 'rollStrobe', kind: 'toggle', label: 'Roll strobe', span: 1, defaultOn: false, hint: 'Each restrike of a roll strobes the pad.' },
+  { key: 'flamFlash', kind: 'toggle', label: 'Flam', span: 1, defaultOn: false, hint: 'A flam\'s grace note is drawn as a ghost of the pad, just before the hit.' },
+  { key: 'nameThrown', kind: 'toggle', label: 'Name thrown', span: 1, defaultOn: false, hint: 'The drum\'s name is thrown up off the pad as it is struck.' },
+  { key: 'velocityThrown', kind: 'toggle', label: 'Velocity thrown', span: 1, defaultOn: false, hint: 'How hard, thrown up from where the pad was struck.' },
+  { key: 'headerTicker', kind: 'toggle', label: 'Header ticker', span: 1, defaultOn: false, hint: 'The last hit slides into the header.' },
+  { key: 'demo', kind: 'select', label: 'Demo', span: 1, default: 'off', table: DRUM_DEMOS, hint: 'A groove struck by itself in Preview: drawn, never sent, never in an exported plug-in. A hand takes it over.',
+    options: DRUM_DEMOS.map((value) => [value, DRUM_DEMO_LABELS[value]]) },
+];
 
 // The Panic's motion (utils/panicMotion.js), drawn in Preview and the player, never sent.
 // The Group's and the Container's motion (utils/frameMotion.js), drawn in Preview and the player.
@@ -991,6 +1088,10 @@ export const FIELD_SETS = {
   ScrollArea: SCROLL_MOTION_FIELDS,
   Image: IMAGE_MOTION_FIELDS,
   Frame: FRAME_MOTION_FIELDS,
+  Joystick: JOYSTICK_MOTION_FIELDS,
+  Envelope: ENVELOPE_MOTION_FIELDS,
+  StepSequencer: STEP_SEQUENCER_MOTION_FIELDS,
+  DrumPads: DRUM_PAD_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };
