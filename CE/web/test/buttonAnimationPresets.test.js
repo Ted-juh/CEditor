@@ -31,6 +31,7 @@ import { addControl } from '../src/CE_Application/stores/controls.js';
 import { componentWorkspaceMode } from '../src/CE_Application/stores/componentWorkspace.js';
 import { applyAnimationPreset, resetAnimationPresetLibraryForTesting } from '../src/CE_Application/stores/animationPresetLibrary.js';
 import { setActivePanelControlSet } from '../src/CE_Application/stores/controlSets.js';
+import { COMPONENT_ORDER } from './support/componentOrder.js';
 
 const byId = (slug) => BUTTON_PRESETS.find((entry) => entry.slug === slug);
 const applied = (control, preset) => {
@@ -177,7 +178,7 @@ test('nothing loops that does not say so', () => {
 
 test('the library lists them under Button, after the Knob and the Slider, by group', () => {
   const button = COMPONENT_PRESETS.find((entry) => entry.component === 'Button');
-  assert.deepEqual(COMPONENT_PRESETS.map((entry) => entry.component), ['Knob', 'Slider', 'Button', 'Choice group', 'Meter', 'LCD', 'Keyboard', 'Pixel Display', 'Envelope', 'XY pad', 'Step Sequencer', 'Pitch and mod wheels', 'Drum Pads', 'Crossfader', 'Chord Pad and Arp', 'Note Ribbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing machine', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist', 'Harmoniser', 'SplitZone', 'Constraint', 'Numpad', 'Panic', 'Touch strip', 'Label', 'Combobox', 'Listbox', 'Text input', 'Number', 'Range', 'Progress bar', 'Shape', 'Tab container', 'Scroll area', 'Image', 'Group and Container']);
+  assert.deepEqual(COMPONENT_PRESETS.map((entry) => entry.component), COMPONENT_ORDER);
   assert.deepEqual(button.groups.map((group) => group.label), BUTTON_PRESET_GROUPS.map((group) => group.label));
   assert.equal(button.groups.reduce((n, group) => n + group.entries.length, 0), BUTTON_PRESETS.length);
 });

@@ -189,17 +189,9 @@
   import { constraintMotionOf, constraintMoves } from '../utils/constraintMotion.js';
   import { numpadMotionOf, numpadMoves } from '../utils/numpadMotion.js';
   import { panicMotionOf, panicMoves } from '../utils/panicMotion.js';
-  import { labelMotionOf, labelMoves } from '../utils/labelMotion.js';
-  import { comboboxMotionOf, comboboxMoves, rowDelay } from '../utils/comboboxMotion.js';
-  import { listboxMotionOf, listboxMoves } from '../utils/listboxMotion.js';
-  import { textInputMotionOf, textInputMoves } from '../utils/textInputMotion.js';
-  import { spinnerMotionOf, spinnerMoves } from '../utils/spinnerMotion.js';
+  import { comboboxMotionOf, rowDelay } from '../utils/comboboxMotion.js';
   import { progressMotionOf } from '../utils/progressMotion.js';
-  import { shapeMotionOf, shapeMoves } from '../utils/shapeMotion.js';
-  import { tabMotionOf, tabMoves } from '../utils/tabMotion.js';
-  import { scrollMotionOf, scrollMoves } from '../utils/scrollMotion.js';
-  import { imageMotionOf, imageMoves } from '../utils/imageMotion.js';
-  import { frameMotionOf, frameMoves } from '../utils/frameMotion.js';
+  import { withMotionSources } from '../utils/motionSources.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -883,104 +875,13 @@
     // objects (interactionRuntime.js, reshareUnchanged), not a copy each for as long as it is drawn;
     // the value sources below copy what they change.
     const resolved = applyKeyboardValueSource(control, resolveInteractiveControl(control, previewOverrides, { shareUnchanged: true }));
-    return applyFrameMotionSource(control, applyImageMotionSource(control, applyScrollMotionSource(control, applyTabMotionSource(control, applyShapeMotionSource(control, applySpinnerMotionSource(control, applyTextInputMotionSource(control, applyListboxMotionSource(control, applyComboboxMotionSource(control, applyLabelMotionSource(control, applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved)))))))))))))))))))))))))))))))))))))))));
+    // Last, each component's own motion that is on is told whether its Demo may play here (utils/motionSources.js:
+    // `testSignals`, never in an exported plug-in), as ten functions here each used to tell one.
+    return withMotionSources(control, applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved))))))))))))))))))))))))))))))), testSignals);
   }
 
   // A Label that shows something of a control (utils/labelShows.js): its words, from that control's
   // live value as this surface resolves it, written into its text before it is drawn.
-  // A Shape with motion (utils/shapeMotion.js; the Components showcase's Shape) is told whether its Demo may
-  // morph it here (`testSignals`: never in an exported plug-in). A Shape sends nothing.
-  // A Group or a Container with motion (utils/frameMotion.js; the Components showcase's Group and Container) is
-  // told whether its Demo may light what it holds here (`testSignals`: never in an exported plug-in).
-  function applyFrameMotionSource(control, resolved) {
-    const base = resolved?.control ?? control;
-    const fr = base?._children?.Frame;
-    if (!fr || !['Group', 'Container'].includes(String(base?._children?.Core?.controlType ?? '')) || !frameMoves(frameMotionOf(fr))) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Frame: { ...fr, __testSignals: testSignals } } } };
-  }
-
-  // An Image with motion (utils/imageMotion.js; the Components showcase's Image) is told whether its Demo may
-  // tilt it here (`testSignals`: never in an exported plug-in). An Image sends nothing.
-  function applyImageMotionSource(control, resolved) {
-    const base = resolved?.control ?? control;
-    const im = base?._children?.Image;
-    if (!im || String(base?._children?.Core?.controlType ?? '') !== 'Image' || !imageMoves(imageMotionOf(im))) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Image: { ...im, __testSignals: testSignals } } } };
-  }
-
-  // A Scroll area with motion (utils/scrollMotion.js; the Components showcase's Scroll area) is told whether its
-  // Demo may browse it here (`testSignals`: never in an exported plug-in). Drawn only: CanvasControl draws the
-  // content where the Demo has it, and only the wheel, the bar or a binding moves the position sent.
-  function applyScrollMotionSource(control, resolved) {
-    const base = resolved?.control ?? control;
-    const sa = base?._children?.ScrollArea;
-    if (!sa || String(base?._children?.Core?.controlType ?? '') !== 'ScrollArea' || !scrollMoves(scrollMotionOf(sa))) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, ScrollArea: { ...sa, __testSignals: testSignals } } } };
-  }
-
-  // A Tab container with motion (utils/tabMotion.js; the Components showcase's Tab container) is told whether
-  // its Demo may page through it here (`testSignals`: never in an exported plug-in). Drawn only: CanvasControl
-  // draws the Demo's page from a copy, and only a hand on a tab (or a binding) changes the page sent.
-  function applyTabMotionSource(control, resolved) {
-    const base = resolved?.control ?? control;
-    const tc = base?._children?.TabContainer;
-    if (!tc || String(base?._children?.Core?.controlType ?? '') !== 'TabContainer' || !tabMoves(tabMotionOf(tc))) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, TabContainer: { ...tc, __testSignals: testSignals } } } };
-  }
-
-  function applyShapeMotionSource(control, resolved) {
-    const base = resolved?.control ?? control;
-    const sh = base?._children?.Shape;
-    if (!sh || String(base?._children?.Core?.controlType ?? '') !== 'Shape' || !shapeMoves(shapeMotionOf(sh))) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Shape: { ...sh, __testSignals: testSignals } } } };
-  }
-
-  // A Number or a Range with motion (utils/spinnerMotion.js; the Components showcase's Number and Range) is
-  // told whether its Demo may count here (`testSignals`: never in an exported plug-in). Drawn only:
-  // CanvasControl draws the Demo from a copy of the session, and a step a hand makes is what is sent.
-  function applySpinnerMotionSource(control, resolved) {
-    const base = resolved?.control ?? control;
-    const sp = base?._children?.Spinner;
-    if (!sp || !['Number', 'Range'].includes(String(base?._children?.Core?.controlType ?? '')) || !spinnerMoves(spinnerMotionOf(sp))) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Spinner: { ...sp, __testSignals: testSignals } } } };
-  }
-
-  // A Text input with motion (utils/textInputMotion.js; the Components showcase's Text input) is told whether
-  // its Demo may type here (`testSignals`: never in an exported plug-in). Drawn only: a commit sends.
-  function applyTextInputMotionSource(control, resolved) {
-    const base = resolved?.control ?? control;
-    const ti = base?._children?.TextInput;
-    if (!ti || !isTextInputControl(base) || !textInputMoves(textInputMotionOf(ti))) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, TextInput: { ...ti, __testSignals: testSignals } } } };
-  }
-
-  // A Listbox with motion (utils/listboxMotion.js; the Components showcase's Listbox) is told whether its Demo
-  // may browse here (`testSignals`: never in an exported plug-in). Drawn only: a pick a hand makes is sent.
-  function applyListboxMotionSource(control, resolved) {
-    const base = resolved?.control ?? control;
-    const lb = base?._children?.Listbox;
-    if (!lb || String(base?._children?.Behavior?.buttonType ?? '') !== 'listbox' || !listboxMoves(listboxMotionOf(lb))) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Listbox: { ...lb, __testSignals: testSignals } } } };
-  }
-
-  // A Combobox with motion (utils/comboboxMotion.js; the Components showcase's Combobox) is told whether its
-  // Demo may choose here (`testSignals`: never in an exported plug-in). Drawn only: what it sends is its own.
-  function applyComboboxMotionSource(control, resolved) {
-    const base = resolved?.control ?? control;
-    const cb = base?._children?.Combobox;
-    if (!cb || !isComboboxControl(base) || !comboboxMoves(comboboxMotionOf(cb))) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Combobox: { ...cb, __testSignals: testSignals } } } };
-  }
-
-  // A Label with motion (utils/labelMotion.js; the Components showcase's Label) is told whether its Demo may
-  // say its words here (`testSignals`: never in an exported plug-in). Drawn only: a Label sends nothing.
-  function applyLabelMotionSource(control, resolved) {
-    const base = resolved?.control ?? control;
-    const lb = base?._children?.Label;
-    if (!lb || String(base?._children?.Core?.controlType ?? '') !== 'Label' || !labelMoves(labelMotionOf(lb))) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Label: { ...lb, __testSignals: testSignals } } } };
-  }
-
   function applyLabelShowsSource(control, resolved) {
     const shows = labelShows(control);
     if (!shows) return resolved;

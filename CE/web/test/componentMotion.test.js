@@ -113,3 +113,23 @@ for (const [name, file, values, groups] of [
     }
   });
 }
+
+test('what Preview and the scenery know of a component\'s motion (utils/motionSources.js) is the registry\'s', async () => {
+  const { MOTION_SOURCES, MOTION_AT_REST, movesByItself, withMotionSources } = await import('../src/CE_Application/utils/motionSources.js');
+  for (const source of MOTION_SOURCES) {
+    const entry = COMPONENT_MOTION.find((candidate) => candidate.section === source.section);
+    assert.ok(entry, `${source.section} is in the registry`);
+    for (const type of entry.types) assert.ok(source.carries(createControl(type)), `a ${type} carries its ${source.section}`);
+    // At its defaults nothing moves; switched on, it does, and the surface tells its Demo whether it may play.
+    const control = createControl(entry.types[0]);
+    assert.equal(source.moves(control._children[source.section]), false, `${source.section} at rest`);
+    const toggle = entry.groups.flatMap((group) => group.fields).find((field) => field.kind === 'toggle' && field.defaultOn === false);
+    control._children[source.section][toggle.key] = true;
+    assert.equal(source.moves(control._children[source.section]), true, `${source.section} with ${toggle.key} on`);
+    const handed = withMotionSources(control, null, false);
+    assert.equal(handed.control._children[source.section].__testSignals, false);
+    assert.equal(movesByItself(control), source.stillWhenOff === true, `${source.section} keeps its control out of the still ground`);
+  }
+  assert.deepEqual(Object.keys(MOTION_AT_REST).sort(), ['Frame', 'Image']);
+  assert.equal(withMotionSources(createControl('Label'), null, true), null, 'nothing on: handed on as it came');
+});

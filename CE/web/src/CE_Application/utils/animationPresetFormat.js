@@ -426,6 +426,106 @@ const JOYSTICK_FIELD_SWITCHES = Object.freeze([
 const text = (value, max) => String(value ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
 /**
+ * What a preset may set of each component's own settings (the Components showcase's), in the order the
+ * components were added: a word its table knows, a number clamped to its range, a switch. These tables are
+ * the preset's contract, what a file from someone else can set, and are narrower than what the inspector
+ * offers (an LCD's animation may be made a Preset, never a File). cleanPreset tries each in turn, as it
+ * used to in two or three lines of its own a component.
+ */
+const SECTION_FIELD_RULES = Object.freeze([
+  // An LCD's motion, its graphic layer and its Screen effects.
+  { words: LCD_FIELD_WORDS, ranges: LCD_FIELD_RANGES, switches: LCD_FIELD_SWITCHES },
+  // A Keyboard's playing, its action and light, and the notes it shows.
+  { words: KEYBOARD_FIELD_WORDS, ranges: KEYBOARD_FIELD_RANGES, switches: KEYBOARD_FIELD_SWITCHES },
+  // A Pixel Display's layer, its Screen effects, its every-element settings and its test signal.
+  { words: PIXEL_FIELD_WORDS, ranges: PIXEL_FIELD_RANGES, switches: PIXEL_FIELD_SWITCHES },
+  // An Envelope's run, its playhead and stages, its shape changes and its edit aids.
+  { words: ENVELOPE_FIELD_WORDS, ranges: ENVELOPE_FIELD_RANGES, switches: ENVELOPE_FIELD_SWITCHES },
+  // An XY pad's puck, trail, field, corners and readouts, and its demo.
+  { words: JOYSTICK_FIELD_WORDS, switches: JOYSTICK_FIELD_SWITCHES },
+  // A Step Sequencer's playhead, steps, grid, words, edit aids and demo.
+  { words: STEP_SEQUENCER_FIELD_WORDS, switches: STEP_SEQUENCER_FIELD_SWITCHES },
+  // A wheel's (or a touch strip's) wheel, light, readout, trace and demo.
+  { words: WHEEL_FIELD_WORDS, switches: WHEEL_FIELD_SWITCHES },
+  // Drum Pads' strike, light, roll, words and demo.
+  { words: DRUM_PAD_FIELD_WORDS, switches: DRUM_PAD_FIELD_SWITCHES },
+  // A Crossfader's handle, blend, words and demo.
+  { words: CROSSFADER_FIELD_WORDS, switches: CROSSFADER_FIELD_SWITCHES },
+  // A Chord Pad's chord and words, an Arp's walk and words, and their demos.
+  { words: CHORD_ARP_FIELD_WORDS, switches: CHORD_ARP_FIELD_SWITCHES },
+  // A Note Ribbon's touch, notes, glide and demo.
+  { words: NOTE_RIBBON_FIELD_WORDS, switches: NOTE_RIBBON_FIELD_SWITCHES },
+  // A Transport's beat, position, tempo and demo.
+  { words: TRANSPORT_FIELD_WORDS, switches: TRANSPORT_FIELD_SWITCHES },
+  // A Matrix's routes, hand and demo.
+  { words: MATRIX_FIELD_WORDS, switches: MATRIX_FIELD_SWITCHES },
+  // A Looper's loop, curve, record and demo.
+  { words: LOOPER_FIELD_WORDS, switches: LOOPER_FIELD_SWITCHES },
+  // A Macro's knob, lanes, links and demo.
+  { words: MACRO_FIELD_WORDS, switches: MACRO_FIELD_SWITCHES },
+  // A Turing machine's step, chance, gate and demo.
+  { words: TURING_FIELD_WORDS, switches: TURING_FIELD_SWITCHES },
+  // A Recorder's playback, record, take and demo.
+  { words: RECORDER_FIELD_WORDS, switches: RECORDER_FIELD_SWITCHES },
+  // An Orbit's paths, output, links and demo.
+  { words: ORBIT_FIELD_WORDS, switches: ORBIT_FIELD_SWITCHES },
+  // A Kinetic's ball, walls, output and demo.
+  { words: KINETIC_FIELD_WORDS, switches: KINETIC_FIELD_SWITCHES },
+  // A Constellation's probe, stars, output and demo.
+  { words: CONSTELLATION_FIELD_WORDS, switches: CONSTELLATION_FIELD_SWITCHES },
+  // A Timbre's puck, anchors, output and demo.
+  { words: TIMBRE_FIELD_WORDS, switches: TIMBRE_FIELD_SWITCHES },
+  // A Router's input, curve, lanes and demo.
+  { words: ROUTER_FIELD_WORDS, switches: ROUTER_FIELD_SWITCHES },
+  // A Phrase's play, shape and demo.
+  { words: PHRASE_FIELD_WORDS, switches: PHRASE_FIELD_SWITCHES },
+  // A Setlist's change, ahead and demo.
+  { words: SETLIST_FIELD_WORDS, switches: SETLIST_FIELD_SWITCHES },
+  // A Harmoniser's chord, keys and demo.
+  { words: HARMONISER_FIELD_WORDS, switches: HARMONISER_FIELD_SWITCHES },
+  // A Split Zone's route, zones and demo.
+  { words: SPLIT_ZONE_FIELD_WORDS, switches: SPLIT_ZONE_FIELD_SWITCHES },
+  // A Constraint's rule, bars and demo.
+  { words: CONSTRAINT_FIELD_WORDS, switches: CONSTRAINT_FIELD_SWITCHES },
+  // A Numpad's keys, display and demo.
+  { words: NUMPAD_FIELD_WORDS, switches: NUMPAD_FIELD_SWITCHES },
+  // A Panic's alarm, fire and demo.
+  { words: PANIC_FIELD_WORDS, switches: PANIC_FIELD_SWITCHES },
+  // A Label's ink and demo.
+  { words: LABEL_FIELD_WORDS, switches: LABEL_FIELD_SWITCHES },
+  // A Group's or a Container's frame, inside and demo.
+  { words: FRAME_FIELD_WORDS, switches: FRAME_FIELD_SWITCHES },
+  // An Image's picture, light and demo.
+  { words: IMAGE_FIELD_WORDS, switches: IMAGE_FIELD_SWITCHES },
+  // A Scroll area's content, bar and demo.
+  { words: SCROLL_FIELD_WORDS, switches: SCROLL_FIELD_SWITCHES },
+  // A Tab container's strip, page and demo.
+  { words: TAB_FIELD_WORDS, switches: TAB_FIELD_SWITCHES },
+  // A Shape's line, body and demo.
+  { words: SHAPE_FIELD_WORDS, switches: SHAPE_FIELD_SWITCHES },
+  // A Progress bar's fill, done and demo.
+  { words: PROGRESS_FIELD_WORDS, switches: PROGRESS_FIELD_SWITCHES },
+  // A Number's or a Range's step and demo.
+  { words: SPINNER_FIELD_WORDS, switches: SPINNER_FIELD_SWITCHES },
+  // A Text input's focus, typing and demo.
+  { words: TEXT_INPUT_FIELD_WORDS, switches: TEXT_INPUT_FIELD_SWITCHES },
+  // A Listbox's hover, selection, rows and demo.
+  { words: LISTBOX_FIELD_WORDS, switches: LISTBOX_FIELD_SWITCHES },
+  // A Combobox's open, place and demo.
+  { words: COMBOBOX_FIELD_WORDS, switches: COMBOBOX_FIELD_SWITCHES },
+]);
+
+/** The value a preset keeps of a component's own setting, by SECTION_FIELD_RULES, or undefined. */
+function keptSetting(path, value) {
+  for (const { words, ranges, switches } of SECTION_FIELD_RULES) {
+    if (words?.[path]?.includes(value)) return value;
+    if (ranges?.[path] && Number.isFinite(Number(value))) return Math.min(ranges[path][1], Math.max(ranges[path][0], Number(value)));
+    if (switches?.includes(path) && typeof value === 'boolean') return value;
+  }
+  return undefined;
+}
+
+/**
  * A preset read as data from anywhere — a file, a panel, the library — checked and tidied, or null.
  * What it keeps of an animation is what the editor writes; a kind it does not know is refused, so a
  * newer CEditor's preset says so rather than half-applying.
@@ -482,130 +582,11 @@ export function cleanPreset(raw) {
     // A meter's needle: its ballistics (utils/meterMotion.js), and the peak it holds.
     else if (METER_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(METER_FIELD_RANGES[path][1], Math.max(METER_FIELD_RANGES[path][0], Number(value)));
     else if (path === 'Meter.peakHold' && typeof value === 'boolean') fields[path] = value;
-    // An LCD's motion, its graphic layer and its Screen effects.
-    else if (LCD_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (LCD_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(LCD_FIELD_RANGES[path][1], Math.max(LCD_FIELD_RANGES[path][0], Number(value)));
-    else if (LCD_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Keyboard's playing, its action and light, and the notes it shows.
-    else if (KEYBOARD_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (KEYBOARD_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(KEYBOARD_FIELD_RANGES[path][1], Math.max(KEYBOARD_FIELD_RANGES[path][0], Number(value)));
-    else if (KEYBOARD_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Pixel Display's layer, its Screen effects, its every-element settings and its test signal.
-    else if (PIXEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (PIXEL_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(PIXEL_FIELD_RANGES[path][1], Math.max(PIXEL_FIELD_RANGES[path][0], Number(value)));
-    else if (PIXEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // An Envelope's run, its playhead and stages, its shape changes and its edit aids.
-    else if (ENVELOPE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (ENVELOPE_FIELD_RANGES[path] && Number.isFinite(Number(value))) fields[path] = Math.min(ENVELOPE_FIELD_RANGES[path][1], Math.max(ENVELOPE_FIELD_RANGES[path][0], Number(value)));
-    else if (ENVELOPE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // An XY pad's puck, trail, field, corners and readouts, and its demo.
-    else if (JOYSTICK_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (JOYSTICK_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Step Sequencer's playhead, steps, grid, words, edit aids and demo.
-    else if (STEP_SEQUENCER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (STEP_SEQUENCER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A wheel's (or a touch strip's) wheel, light, readout, trace and demo.
-    else if (WHEEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (WHEEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // Drum Pads' strike, light, roll, words and demo.
-    else if (DRUM_PAD_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (DRUM_PAD_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Crossfader's handle, blend, words and demo.
-    else if (CROSSFADER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (CROSSFADER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Chord Pad's chord and words, an Arp's walk and words, and their demos.
-    else if (CHORD_ARP_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (CHORD_ARP_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Note Ribbon's touch, notes, glide and demo.
-    else if (NOTE_RIBBON_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (NOTE_RIBBON_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Transport's beat, position, tempo and demo.
-    else if (TRANSPORT_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (TRANSPORT_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Matrix's routes, hand and demo.
-    else if (MATRIX_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (MATRIX_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Looper's loop, curve, record and demo.
-    else if (LOOPER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (LOOPER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Macro's knob, lanes, links and demo.
-    else if (MACRO_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (MACRO_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Turing machine's step, chance, gate and demo.
-    else if (TURING_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (TURING_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Recorder's playback, record, take and demo.
-    else if (RECORDER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (RECORDER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // An Orbit's paths, output, links and demo.
-    else if (ORBIT_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (ORBIT_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Kinetic's ball, walls, output and demo.
-    else if (KINETIC_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (KINETIC_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Constellation's probe, stars, output and demo.
-    else if (CONSTELLATION_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (CONSTELLATION_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Timbre's puck, anchors, output and demo.
-    else if (TIMBRE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (TIMBRE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Router's input, curve, lanes and demo.
-    else if (ROUTER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (ROUTER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Phrase's play, shape and demo.
-    else if (PHRASE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (PHRASE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Setlist's change, ahead and demo.
-    else if (SETLIST_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (SETLIST_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Harmoniser's chord, keys and demo.
-    else if (HARMONISER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (HARMONISER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Split Zone's route, zones and demo.
-    else if (SPLIT_ZONE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (SPLIT_ZONE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Constraint's rule, bars and demo.
-    else if (CONSTRAINT_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (CONSTRAINT_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Numpad's keys, display and demo.
-    else if (NUMPAD_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (NUMPAD_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Panic's alarm, fire and demo.
-    else if (PANIC_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (PANIC_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Label's ink and demo.
-    else if (LABEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (LABEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Group's or a Container's frame, inside and demo.
-    else if (FRAME_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (FRAME_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // An Image's picture, light and demo.
-    else if (IMAGE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (IMAGE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Scroll area's content, bar and demo.
-    else if (SCROLL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (SCROLL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Tab container's strip, page and demo.
-    else if (TAB_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (TAB_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Shape's line, body and demo.
-    else if (SHAPE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (SHAPE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Progress bar's fill, done and demo.
-    else if (PROGRESS_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (PROGRESS_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Number's or a Range's step and demo.
-    else if (SPINNER_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (SPINNER_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Text input's focus, typing and demo.
-    else if (TEXT_INPUT_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (TEXT_INPUT_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Listbox's hover, selection, rows and demo.
-    else if (LISTBOX_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (LISTBOX_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
-    // A Combobox's open, place and demo.
-    else if (COMBOBOX_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
-    else if (COMBOBOX_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // Each component's own settings: an LCD's, a Keyboard's, a Pixel Display's and the rest (SECTION_FIELD_RULES).
+    else {
+      const kept = keptSetting(path, value);
+      if (kept !== undefined) fields[path] = kept;
+    }
   }
   // Settings alone are a preset too (a needle's ballistics); nothing at all is not.
   if (!Object.keys(animations).length && !Object.keys(fields).length) return null;

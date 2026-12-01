@@ -23,6 +23,7 @@ import { COMPONENT_PRESETS } from '../src/CE_Application/stores/animationPresetL
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { CHANGE_EFFECTS, PAGE_EFFECTS, POWER_EFFECTS } from '../src/CE_Application/utils/lcdEffects.js';
 import { LCD_PANELS } from '../scripts/componentPanels.js';
+import { COMPONENT_ORDER } from './support/componentOrder.js';
 
 const byId = (slug) => LCD_PRESETS.find((entry) => entry.slug === slug);
 const pascal = (slug) => slug.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
@@ -101,7 +102,7 @@ test('refused with the reason where the display cannot show it', () => {
 });
 
 test('the library lists them under LCD, after the Meter, by group', () => {
-  assert.deepEqual(COMPONENT_PRESETS.map((entry) => entry.component), ['Knob', 'Slider', 'Button', 'Choice group', 'Meter', 'LCD', 'Keyboard', 'Pixel Display', 'Envelope', 'XY pad', 'Step Sequencer', 'Pitch and mod wheels', 'Drum Pads', 'Crossfader', 'Chord Pad and Arp', 'Note Ribbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing machine', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist', 'Harmoniser', 'SplitZone', 'Constraint', 'Numpad', 'Panic', 'Touch strip', 'Label', 'Combobox', 'Listbox', 'Text input', 'Number', 'Range', 'Progress bar', 'Shape', 'Tab container', 'Scroll area', 'Image', 'Group and Container']);
+  assert.deepEqual(COMPONENT_PRESETS.map((entry) => entry.component), COMPONENT_ORDER);
   const entry = COMPONENT_PRESETS.find((e) => e.component === 'LCD');
   assert.deepEqual(entry.groups.map((group) => group.label), ['Motion', 'Screens', 'Power', 'Change', 'Pages', 'Backlight']);
   assert.equal(entry.groups.reduce((n, group) => n + group.entries.length, 0), LCD_PRESETS.length);

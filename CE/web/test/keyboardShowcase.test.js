@@ -78,6 +78,7 @@ import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetMod
 import { setNestedValue } from '../src/CE_Application/stores/controlTreeUtils.js';
 import { keyboardPartNames, KEYBOARD_PARTS } from '../src/CE_Application/utils/keyboardLayout.js';
 import { KEYBOARD_PRESETS } from '../src/CE_Application/utils/keyboardPresets.js';
+import { COMPONENT_ORDER } from './support/componentOrder.js';
 import { chordName, noteLabel } from '../src/CE_Application/utils/chordNames.js';
 import { chordName as builderChordName } from '../src/CE_Application/utils/chordBuilder.js';
 
@@ -162,7 +163,7 @@ test('the catalogue: seven groups in order, 27 presets under Keyboard, each surv
     assert.equal(entry.preset.category, 'Keyboard');
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
   }
-  assert.deepEqual(COMPONENT_PRESETS.map((e) => e.component).slice(-42), ['LCD', 'Keyboard', 'Pixel Display', 'Envelope', 'XY pad', 'Step Sequencer', 'Pitch and mod wheels', 'Drum Pads', 'Crossfader', 'Chord Pad and Arp', 'Note Ribbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing machine', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist', 'Harmoniser', 'SplitZone', 'Constraint', 'Numpad', 'Panic', 'Touch strip', 'Label', 'Combobox', 'Listbox', 'Text input', 'Number', 'Range', 'Progress bar', 'Shape', 'Tab container', 'Scroll area', 'Image', 'Group and Container']);
+  assert.deepEqual(COMPONENT_PRESETS.map((e) => e.component).slice(-42), COMPONENT_ORDER.slice(-42));
   const listed = COMPONENT_PRESETS.find((e) => e.component === 'Keyboard');
   assert.equal(listed.groups.reduce((n, g) => n + g.entries.length, 0), KEYBOARD_PRESETS.length);
 });

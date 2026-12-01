@@ -25,6 +25,7 @@ import { finishedColour } from '../src/CE_Application/utils/materialFilter.js';
 import { setNestedValue } from '../src/CE_Application/stores/controlTreeUtils.js';
 import { COMPONENT_PRESETS } from '../src/CE_Application/stores/animationPresetLibrary.js';
 import { BUTTON_PANELS, CHOICE_PANELS, KNOB_PANELS, SLIDER_PANELS } from '../scripts/componentPanels.js';
+import { COMPONENT_ORDER } from './support/componentOrder.js';
 
 const byId = (slug) => CHOICE_PRESETS.find((entry) => entry.slug === slug);
 const STYLES = ['segmented', 'buttons', 'radio', 'led', 'tab'];
@@ -117,7 +118,7 @@ test('nothing loops that does not say so', () => {
 });
 
 test('the library lists them under Choice group, after the Button, by group', () => {
-  assert.deepEqual(COMPONENT_PRESETS.map((entry) => entry.component), ['Knob', 'Slider', 'Button', 'Choice group', 'Meter', 'LCD', 'Keyboard', 'Pixel Display', 'Envelope', 'XY pad', 'Step Sequencer', 'Pitch and mod wheels', 'Drum Pads', 'Crossfader', 'Chord Pad and Arp', 'Note Ribbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing machine', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist', 'Harmoniser', 'SplitZone', 'Constraint', 'Numpad', 'Panic', 'Touch strip', 'Label', 'Combobox', 'Listbox', 'Text input', 'Number', 'Range', 'Progress bar', 'Shape', 'Tab container', 'Scroll area', 'Image', 'Group and Container']);
+  assert.deepEqual(COMPONENT_PRESETS.map((entry) => entry.component), COMPONENT_ORDER);
   const choice = COMPONENT_PRESETS.find((entry) => entry.component === 'Choice group');
   assert.deepEqual(choice.groups.map((group) => group.label), ['Attention', 'Choosing', 'Thumb', 'The chosen', 'Appear', 'Hover', 'New options']);
   assert.equal(choice.groups.reduce((n, group) => n + group.entries.length, 0), CHOICE_PRESETS.length);

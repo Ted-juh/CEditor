@@ -25,9 +25,7 @@
 import { COMPONENT_TYPES } from '../models/componentTypes.js';
 import { getControlCore } from './controlOrder.js';
 import { hasPatterns } from './patternLayers.js';
-import { labelMotionOf, labelMoves } from './labelMotion.js';
-import { shapeMotionOf, shapeMoves } from './shapeMotion.js';
-import { imageMotionOf, imageMoves } from './imageMotion.js';
+import { movesByItself } from './motionSources.js';
 
 /**
  * Sections whose presence means a control can change, be driven, or be touched.
@@ -98,15 +96,10 @@ export function isScenery(control) {
   // A Label that shows something of a control (utils/labelShows.js) reads that control's value as
   // it moves: never folded into the still picture.
   if (String(control?._children?.Text?.shows ?? '')) return false;
-  // A Label with motion (utils/labelMotion.js; the Components showcase's Label: an underline drawn on, a
-  // marquee, a Demo saying other words) moves in Preview and the player: never folded either. Its section
-  // at its defaults is as inert as Text, which is why `Label` is not a dynamic section. 2026-12-01.
-  if (control?._children?.Label && labelMoves(labelMotionOf(control._children.Label))) return false;
-  // So is a Shape with motion (utils/shapeMotion.js): the fields that move it sit in its own Shape section,
-  // inert at their defaults.
-  if (String(getControlCore(control)?.controlType ?? '') === 'Shape' && shapeMoves(shapeMotionOf(control?._children?.Shape ?? {}))) return false;
-  // And an Image with motion (utils/imageMotion.js): its own Image section, inert at its defaults.
-  if (control?._children?.Image && imageMoves(imageMotionOf(control._children.Image))) return false;
+  // A control moving by its own motion (utils/motionSources.js, `stillWhenOff`: a Label's underline or
+  // marquee, a Shape's spin, an Image's drift) moves in Preview and the player: never folded either. Each
+  // such section at its defaults is as inert as Text, which is why none is a dynamic section. 2026-12-01.
+  if (movesByItself(control)) return false;
   // A pattern (utils/patternLayers.js) moves on its own, and the ground is a still picture; one that
   // does not move is rare enough to keep live rather than teach the ground to draw it. 2026-11-24.
   if (hasPatterns(control?._children?.Background)) return false;
