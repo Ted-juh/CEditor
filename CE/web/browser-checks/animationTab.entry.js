@@ -351,13 +351,20 @@ window.__anim = {
   }),
   libraryButton: (id, label) => [...(document.querySelector(`[data-preset="${id}"], [data-panel-preset="${id}"], [data-builtin-preset="${id}"]`)?.querySelectorAll('button') ?? [])]
     .find((button) => textOf(button) === label)?.click(),
-  // The components' built-in presets: each component, its groups, and how many presets in all.
+  // The components' built-in presets: each component, its groups, and how many presets in all. Read off
+  // the section, which says them closed as well as open (only the control's own component is open).
   builtinRows: () => [...document.querySelectorAll('[data-builtin-component]')].map((section) => ({
     component: section.dataset.builtinComponent,
-    groups: [...section.querySelectorAll('[data-builtin-group] b')].map(textOf),
-    count: section.querySelectorAll('[data-builtin-preset]').length,
-    first: textOf(section.querySelector('[data-builtin-preset] .nm')),
+    groups: section.dataset.builtinGroups.split('|'),
+    count: Number(section.dataset.builtinCount),
+    first: section.dataset.builtinFirst,
   })),
+  openComponent: (name) => document.querySelector(`[data-builtin-component="${name}"] .tog`)?.click(),
+  builtinRow: (id) => {
+    const row = document.querySelector(`[data-builtin-preset="${id}"]`);
+    const apply = [...(row?.querySelectorAll('button') ?? [])].find((button) => textOf(button) === 'Apply');
+    return row ? { refused: textOf(row.querySelector('[data-refused]')), applyDisabled: !!apply?.disabled } : null;
+  },
   importClick: () => document.querySelector('.lib .imp')?.click(),
   adoptNotice: () => textOf(document.querySelector('[data-adopt]')),
   clickAdopt: () => document.querySelector('[data-adopt] button')?.click(),

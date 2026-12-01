@@ -7,8 +7,9 @@ branch**: start from that branch (see [Prompt for Claude Code](#prompt-for-claud
 
 Paste the section [Prompt for Claude Code](#prompt-for-claude-code) to start the next session.
 
-**Items 0, 1 and 2 are done**, and item 5's registry is begun, on `claude/new-session-9v4p0l`: see [Where it
-stands](#where-it-stands). Items 3 and 4 and the rest of 5 are next.
+**Items 0, 1 and 2 are done, and item 3 but its previews**, and item 5's registry is begun, on
+`claude/new-session-9v4p0l`: see [Where it stands](#where-it-stands). Item 3's previews, item 4 and the rest of 5
+are next.
 
 ---
 
@@ -289,8 +290,21 @@ to FieldList would let the editors read the registry's description too. Not yet 
 component's refusal, `cleanPreset`'s words and switches, its Preview source, its scenery rule, the order
 tests.
 
-**What is left**: item 3 (the library), item 4 (the Designer; `motionSummary` and `settingsLinks` are
-what its Controls' own needs), the rest of item 5.
+**Item 3, but its previews.** The library opens on the control's own component, first and open, the
+others closed under their names and drawing no rows (`presetComponentOf`: each entry's `type`, and the
+Knob's, Slider's and Button's own); a search over name, how, what, group and component finds presets in
+all of them; each row shown carries the reason Apply would give, judged as the set draws the control
+(`presetRefusal`, which `applyPresetPatch` now uses too: its 40 refusals are a list, `DRAWN_REFUSALS`),
+dimmed with its Apply off when the tab's control is all it would go on. `test/presetLibraryOpen.test.js`
+and `browser-checks/presetLibrary.mjs` (a Scroll area opens on Scroll area, "glide" finds it and says an
+empty area will not take it, a one-page Tab container refuses Strip until it has a second page). On the
+way: a control with no Animations section showed only "has no animations"; with motion of its own it now
+shows its Motion block there too.
+
+**What is left**: item 3's previews (a settings preset still shows an empty square: the live preview
+needs a control drawn in a preview session at card size, the motion components drawing only in Preview),
+item 4 (the Designer; `motionSummary` and `settingsLinks` are what its Controls' own needs), the rest of
+item 5.
 
 ## Where each component's motion lives
 
@@ -436,8 +450,8 @@ CLAUDE.md's count follows).
 Read CLAUDE.md, then docs/design/animation-editor-handoff.md, "Where it stands" first. The work is on
 the branch claude/new-session-9v4p0l, not on the default branch: fetch it and start your branch from
 it (git fetch origin claude/new-session-9v4p0l && git checkout -B <your branch> FETCH_HEAD).
-Items 0, 1 and 2 are done. Do item 3 (the library: open on the selected control's component, a
-search, each row's fit and refusal in words, then a preview for settings presets), then item 4 (the
+Items 0, 1 and 2 are done, and item 3 but for its previews. Do item 3's previews for settings
+presets (the real control, drawn with the preset's settings, at card size), then item 4 (the
 Designer), each usable on its own; use models/componentMotion.js where it serves, and grow it as
 item 5 says rather than adding another hand-kept list.
 Look at the editor in the running app as "How to look at it" shows, before and after.

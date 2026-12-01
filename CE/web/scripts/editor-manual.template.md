@@ -2000,6 +2000,12 @@ count at the top of the tab says how many of its own settings are on as well as 
 it has ("0 animations, 2 motion settings"), as the properties panel's **Animations** summary does, and
 **This panel** counts a control that follows a preset's settings as it counts an animation.
 
+There are 955 built-in presets, described below, so the library opens on the kind the tab's
+control is, first and open, the others closed under their names; the search above them
+finds a preset in every kind by its name, how it plays or what it does ("glide", "demo"). A preset that
+will not go on the control, as its set draws it, is dimmed with the reason, and its **Apply** is off:
+a Tab container with one page refuses what plays as the page changes until it has another.
+
 Below them are the presets each kind of control comes with, under its name: **Knob**, by group —
 **Numbers**, **Ticks**, **Touch**, **Turning**, **Attention**, **Gestures** and **Words** — and
 **Slider**, the same groups read for a fader (**Moving** for **Turning**), with a few of its own:

@@ -834,7 +834,7 @@ const copy = await ev(() => window.__anim.storedAnimation('pressEcho2'));
 assert.equal(copy.preset.id, savedPreset.id);
 assert.match(await ev(() => window.__anim.presetReport()), /on 1 control, linked/);
 
-check('the Knob\'s, the Slider\'s, the Button\'s, the Choice group\'s, the Meter\'s, the LCD\'s and the Keyboard\'s built-in presets are listed under them, by group; one applies linked, one that needs a cap is refused', async () => {});
+check('the Knob\'s, the Slider\'s, the Button\'s, the Choice group\'s, the Meter\'s, the LCD\'s and the Keyboard\'s built-in presets are listed under them, by group; one applies linked, one that needs a cap says it is refused before Apply', async () => {});
 assert.deepEqual(await ev(() => window.__anim.builtinRows()), [{
   component: 'Knob', groups: ['Numbers', 'Ticks', 'Touch', 'Turning', 'Attention', 'Gestures', 'Words'], count: 49, first: 'Fly-out let go',
 }, {
@@ -930,9 +930,14 @@ assert.deepEqual(await ev(() => window.__anim.builtinRows()), [{
 }, {
   component: 'Group and Container', groups: ['Attention', 'Frame', 'Inside', 'Demo'], count: 11, first: 'Pulse always',
 }]);
-await ev(() => window.__anim.libraryButton('ce:knob:lift', 'Apply'));
+// A custom component has no component of its own: every one is closed until opened. The one that needs
+// a cap says so on its row, before Apply, and Apply is off for it.
+await ev(() => window.__anim.openComponent('Knob'));
 await settle();
-assert.match(await ev(() => window.__anim.presetReport()), /not on 1: It moves a part this control does not have: bodyCap/);
+const lift = await ev(() => window.__anim.builtinRow('ce:knob:lift'));
+assert.match(lift.refused, /It moves a part this control does not have: bodyCap/);
+assert.equal(lift.applyDisabled, true);
+assert.equal((await ev(() => window.__anim.builtinRow('ce:knob:pop'))).refused, '');
 await ev(() => window.__anim.libraryButton('ce:knob:pop', 'Apply'));
 await settle();
 assert.equal((await ev(() => window.__anim.storedAnimation('pop'))).preset.id, 'ce:knob:pop');

@@ -1261,8 +1261,40 @@ export function presetFitsTypes(preset, types, create) {
  * `{ patch: null, reason }`. With `drawn`, the control as its set draws it, a preset on a key's own
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
+/**
+ * What judges a preset against the control as its set draws it, in turn: each component's own refusal
+ * (a key's lamp its set does not draw, a Tab container with one page, an Image with no picture). The
+ * first that has a reason is the reason.
+ */
+const DRAWN_REFUSALS = [
+  keyPartsNotDrawn, meterPartsNotDrawn, lcdScreenRefuses, pixelScreenRefuses, envelopeRefuses,
+  joystickRefuses, stepSequencerRefuses, wheelRefuses, drumPadRefuses, crossfaderRefuses,
+  chordArpRefuses, noteRibbonRefuses, transportRefuses, matrixRefuses, looperRefuses,
+  macroRefuses, turingRefuses, recorderRefuses, orbitRefuses, kineticRefuses,
+  constellationRefuses, timbreRefuses, routerRefuses, phraseRefuses, setlistRefuses,
+  harmoniserRefuses, splitZoneRefuses, constraintRefuses, numpadRefuses, labelRefuses,
+  comboboxRefuses, listboxRefuses, textInputRefuses, spinnerRefuses, progressRefuses,
+  shapeRefuses, tabRefuses, scrollRefuses, imageRefuses, frameRefuses,
+];
+
+/**
+ * Why a preset will not go on this control, in words, or '' when it will: what it needs that the
+ * control has not got, then, with `drawn`, what the control as its set draws it refuses. The reason
+ * applyPresetPatch gives, without making the patch, so the library can say it of every row before
+ * anything is applied.
+ */
+export function presetRefusal(control, preset, { drawn = null } = {}) {
+  const unfit = presetDoesNotFit(preset, control);
+  if (unfit || !drawn) return unfit;
+  for (const refuses of DRAWN_REFUSALS) {
+    const reason = refuses(preset, drawn);
+    if (reason) return reason;
+  }
+  return '';
+}
+
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) || labelRefuses(preset, drawn) || comboboxRefuses(preset, drawn) || listboxRefuses(preset, drawn) || textInputRefuses(preset, drawn) || spinnerRefuses(preset, drawn) || progressRefuses(preset, drawn) || shapeRefuses(preset, drawn) || tabRefuses(preset, drawn) || scrollRefuses(preset, drawn) || imageRefuses(preset, drawn) || frameRefuses(preset, drawn) : '');
+  const reason = presetRefusal(control, preset, { drawn });
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

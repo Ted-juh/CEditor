@@ -161,6 +161,20 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Group and Container', groups: byGroups(FRAME_PRESET_GROUPS, FRAME_PRESETS) },
 ]);
 
+// The control types each component's presets are for: the type each entry was made on, and for the
+// three whose entries predate that (the Knob's, the Slider's, the Button's) their own types, the Button's
+// including the kinds of button no entry names.
+const OWN_TYPES = { Knob: ['Knob'], Slider: ['Slider'], Button: ['Button', 'OneShotButton', 'CyclicButton'] };
+const COMPONENT_OF_TYPE = new Map(COMPONENT_PRESETS.flatMap(({ component, groups }) => [...new Set([
+  ...(OWN_TYPES[component] ?? []),
+  ...groups.flatMap((group) => group.entries.map((entry) => entry.type)).filter(Boolean),
+])].map((type) => [type, component])));
+
+/** The component whose built-in presets are a control's own ('Tab container' for a TabContainer), or ''. */
+export function presetComponentOf(control) {
+  return COMPONENT_OF_TYPE.get(String(control?._children?.Core?.controlType ?? '')) ?? '';
+}
+
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));
 
 /** A built-in component preset by id, or null. */

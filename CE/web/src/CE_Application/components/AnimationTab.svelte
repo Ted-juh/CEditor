@@ -704,11 +704,18 @@ onMount(() => {
       </button>
     </div>
   {:else if !section}
-    <div class="empty">
-      <strong>{controlName} has no animations.</strong>
+    <div class="empty" class:withmotion={hasMotion}>
+      <!-- A control with no Animations section can still move by its own motion (a Scroll area's Glide
+           switched on in its tab): that is said, and shown, rather than that it has nothing. -->
+      <strong>{controlName} has no animations{motion.count ? ', and moves by its own motion' : ''}.</strong>
       <p>This tab edits a control's Animations section. A Label starts without one: give it one to put a text effect or an animation preset on its words.</p>
       <button type="button" class="arm" data-give-animations onclick={giveAnimations}>Give it animations</button>
       <button type="button" class="arm" onclick={armFromSelection}>Use the selection</button>
+      {#if hasMotion}
+        <div class="emptymotion" data-motion-column>
+          <MotionBlock {control} onreport={(text) => { presetReport = text; }} />
+        </div>
+      {/if}
     </div>
   {:else}
     <div class="band">
@@ -1430,6 +1437,8 @@ onMount(() => {
 
   /* 1. the list */
   .motioncol { flex: 1 1 640px; background: #171B1F; }
+  .emptymotion { width: min(860px, 100%); margin-top: 14px; text-align: left; }
+  .empty.withmotion { max-width: 900px; overflow: auto; }
   .motionrow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 9px; border: 1px solid #2B323A; border-radius: 6px; background: #1B2126; color: #C3D0DA; font: 400 12px/1.3 'IBM Plex Sans', system-ui, sans-serif; text-align: left; cursor: pointer; }
   .motionrow b { font-weight: 600; color: #E8F4FF; }
   .motionrow:hover { border-color: #3E5A73; }
