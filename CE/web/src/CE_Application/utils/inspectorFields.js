@@ -27,6 +27,12 @@
 //                                                    rounded and clamped to min..max
 //           { ..., round: true }                     written rounded, then clamped as `clamp` says
 //                                                    (a whole number with only a floor, say)
+//           { ..., percent: true }                   a 0..1 value shown and typed as 0..100 (a
+//                                                    Keyboard's Spring %), written back clamped to 0..1
+//   scrub   { key, label, span, hint, min, max, step, default }   a PropertyScrub: the bar dragged
+//                                                    across, its number typed (round/clamp as number)
+//   segmented { key, label, span, hint, default, options, ariaLabel }   a Segmented row of buttons,
+//                                                    for a few choices seen at once (options as select)
 //   select  { key, label, span, hint, default, options }   a <select>. options are [value, label]
 //                                                    pairs, or bare values shown as themselves, in
 //                                                    the order they are offered
@@ -74,6 +80,18 @@ export function numberWrite(field, value) {
   if (field.clamp === true) return Math.max(field.min, Math.min(field.max, n));
   if (field.clamp === 'min') return Math.max(field.min, n);
   return n;
+}
+
+/** What a number field shows: the stored value, else its default; a percent field's as 0..100. */
+export function numberShown(field, stored) {
+  if (!field.percent) return numberValue(field, stored);
+  return Math.round(fieldNumber(numberValue(field, stored), field.default ?? 0) * 100);
+}
+
+/** What a number field stores for what was typed or dragged: a percent field's back to 0..1. */
+export function numberStored(field, value) {
+  if (!field.percent) return numberWrite(field, value);
+  return Math.max(0, Math.min(1, fieldNumber(value, 0) / 100));
 }
 
 /** What a toggle shows for a stored value. */

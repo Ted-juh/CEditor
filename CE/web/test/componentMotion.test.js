@@ -87,30 +87,27 @@ test('a control\'s motion in words, as the inspector labels it', () => {
 });
 
 /**
- * The three described here rather than drawn from data by the inspector: held to their editors, so the
- * Animation tab says what the inspector says. Each field's key is written by the editor, its label is
- * a label the editor shows, and a select's choices are the editor's.
+ * The three whose motion spreads over several of their editors' sections draw it from the registry's
+ * groups, each group in its own FieldList, every snippet a group asks for given: so the Animation tab and
+ * the inspector cannot say different things.
  */
-for (const [name, file, values, groups] of [
-  ['LCD', 'DisplayEditor.svelte', 'display', LCD_MOTION_GROUPS],
-  ['Pixel Display', 'PixelDisplayEditor.svelte', 'pixel', PIXEL_MOTION_GROUPS],
-  ['Keyboard', 'KeyboardEditor.svelte', 'k', KEYBOARD_MOTION_GROUPS],
+for (const [name, file, groupsName, groups] of [
+  ['LCD', 'DisplayEditor.svelte', 'LCD_MOTION_GROUPS', LCD_MOTION_GROUPS],
+  ['Pixel Display', 'PixelDisplayEditor.svelte', 'PIXEL_MOTION_GROUPS', PIXEL_MOTION_GROUPS],
+  ['Keyboard', 'KeyboardEditor.svelte', 'KEYBOARD_MOTION_GROUPS', KEYBOARD_MOTION_GROUPS],
 ]) {
-  test(`the ${name}'s motion says what its editor says`, () => {
+  test(`the ${name}'s editor draws its motion from the registry`, () => {
     const editor = source('sections', file);
-    for (const field of groups.flatMap((group) => group.fields)) {
-      assert.match(editor, new RegExp(`(set|toggle)\\('${field.key}'`), `${file} writes no ${field.key}`);
-      assert.ok(editor.includes(`label="${field.label}"`), `${file} shows no label ${field.label} (${field.key})`);
-      if (field.kind !== 'select' || field.table) continue;
-      // The select or segmented picker bound to the section's key (not an element's or a layout's of
-      // the same name): its choices, from its binding to its end.
-      const at = editor.search(new RegExp(`value=\\{${values}\\.${field.key} \\?\\? '`));
-      assert.notEqual(at, -1, `${file} binds no picker to ${field.key}`);
-      const end = editor.slice(at).search(/<\/select>|onchange=\{\(v\)/);
-      const chunk = editor.slice(at, at + end);
-      const offered = [...chunk.matchAll(/value(?:="|: ')([^"']*)["']/g)].map((match) => match[1]);
-      assert.deepEqual(selectOptions(field).map(([value]) => value).sort(), [...new Set(offered)].sort(), `${file} ${field.key}`);
-    }
+    assert.match(editor, new RegExp(`import \\{ ${groupsName} \\} from '../models/componentMotion.js'`));
+    groups.forEach((group, index) => {
+      const at = editor.indexOf(`<FieldList fields={${groupsName}[${index}].fields}`);
+      assert.notEqual(at, -1, `${file} draws no ${group.title}`);
+      const call = editor.slice(at, editor.indexOf('/>', at));
+      for (const { slot } of group.fields.filter((field) => field.slot)) {
+        assert.match(call, new RegExp(`slots=\\{\\{[^}]*\\b${slot}\\b`), `${group.title} is given its ${slot}`);
+        assert.ok(editor.includes(`{#snippet ${slot}()}`), `${file} has a ${slot} snippet`);
+      }
+    });
   });
 }
 
