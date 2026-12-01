@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "6a26585a",
+  "fingerprint": "a3f1c32a",
   "set": {
     "id": "bellows",
     "name": "Bellows",
@@ -992,6 +992,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

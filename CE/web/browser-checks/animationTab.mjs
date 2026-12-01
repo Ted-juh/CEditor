@@ -921,6 +921,10 @@ assert.deepEqual(await ev(() => window.__anim.builtinRows()), [{
   component: 'Progress bar', groups: ['Attention', 'Fill', 'Done', 'Demo'], count: 12, first: 'Pulse always',
 }, {
   component: 'Shape', groups: ['Attention', 'Line', 'Body', 'Demo'], count: 12, first: 'Pulse always',
+}, {
+  component: 'Tab container', groups: ['Attention', 'Strip', 'Page', 'Demo'], count: 13, first: 'Pulse always',
+}, {
+  component: 'Scroll area', groups: ['Attention', 'Content', 'Bar', 'Demo'], count: 13, first: 'Pulse always',
 }]);
 await ev(() => window.__anim.libraryButton('ce:knob:lift', 'Apply'));
 await settle();

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "2dd80bed",
+  "fingerprint": "bcc3a887",
   "set": {
     "id": "frost",
     "name": "Frost",
@@ -788,6 +788,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

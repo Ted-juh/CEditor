@@ -208,6 +208,7 @@ inline constexpr ColourField kColourFields[] = {
     { "Router", "gridcolour", false, true, false },
     { "Router", "inputcolour", false, true, false },
     { "Router", "labelcolour", false, true, false },
+    { "ScrollArea", "accentcolour", false, true, false },
     { "ScrollArea", "thumbcolour", false, true, false },
     { "ScrollArea", "trackcolour", false, true, false },
     { "Setlist", "currentcolour", false, true, false },

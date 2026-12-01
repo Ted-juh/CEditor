@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "cc5af2ef",
+  "fingerprint": "e88d9713",
   "set": {
     "id": "blueprint",
     "name": "Blueprint",
@@ -679,6 +679,7 @@
           "ScrollArea.scrollbarSize": 5,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

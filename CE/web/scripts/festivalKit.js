@@ -99,7 +99,20 @@ export function panelMaker(id, name, { set = 'carbon-pro', bg = 'FF000000', kind
     ...(markers ? { markers: markers.map((marker, k) => ({ id: `mk_${id}_${i + 1}_${k + 1}`, ...marker })) } : {}),
   })));
   const controlById = (controlId) => controls.find((control) => control._children.Core.id === controlId);
-  return { add, label, clip, done, scenes, script, ids, controlById };
+  /**
+   * Moves `child` (made by add) into `container`: off the panel's top level and into the container's
+   * children, its x and y then the container's content's; `core` is put on its Core (a Tab container's
+   * page: tabPageId).
+   */
+  const nest = (container, child, core = {}) => {
+    const at = controls.indexOf(child);
+    if (at >= 0) controls.splice(at, 1);
+    Object.assign(child._children.Core, core);
+    const holder = container._children.Children;
+    holder._children = { ...(holder._children ?? {}), [child._children.Core.id]: child };
+    return child;
+  };
+  return { add, label, clip, done, scenes, script, ids, controlById, nest };
 }
 
 /** A pattern on a control's background (or a part's), with these settings. */

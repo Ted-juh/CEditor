@@ -205,6 +205,21 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Scroll area's content, bar and demo (utils/scrollMotion.js).
+const SCROLL_FIELD_WORDS = Object.freeze({
+  'ScrollArea.demo': ['off', 'browse', 'drift'],
+});
+const SCROLL_FIELD_SWITCHES = Object.freeze([
+  'ScrollArea.glide', 'ScrollArea.bounce', 'ScrollArea.edgeFade', 'ScrollArea.thumbGlow', 'ScrollArea.readout', 'ScrollArea.hint',
+]);
+// The Tab container's strip, page and demo (utils/tabMotion.js).
+const TAB_FIELD_WORDS = Object.freeze({
+  'TabContainer.demo': ['off', 'tour'],
+});
+const TAB_FIELD_SWITCHES = Object.freeze([
+  'TabContainer.indicator', 'TabContainer.tabFlash', 'TabContainer.tabRipple', 'TabContainer.pageSlide',
+  'TabContainer.pageFade', 'TabContainer.nameThrown', 'TabContainer.pageDots',
+]);
 // The Shape's line, body and demo (utils/shapeMotion.js).
 const SHAPE_FIELD_WORDS = Object.freeze({
   'Shape.demo': ['off', 'morph'],
@@ -551,6 +566,12 @@ export function cleanPreset(raw) {
     // A Label's ink and demo.
     else if (LABEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (LABEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Scroll area's content, bar and demo.
+    else if (SCROLL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (SCROLL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Tab container's strip, page and demo.
+    else if (TAB_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (TAB_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
     // A Shape's line, body and demo.
     else if (SHAPE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (SHAPE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;

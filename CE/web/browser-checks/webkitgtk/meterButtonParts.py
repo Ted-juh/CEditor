@@ -9,7 +9,8 @@
 #
 # The page asks for what it cannot do itself through the title: CMD:{"shot":"name"} for a picture of
 # the window (ImageMagick's import), CMD:{"click":[x,y]} for a real click through xdotool ("move",
-# "down" and "up" for the pointer alone, a press and a release), CMD:{"log":"text"} for a line of
+# "down" and "up" for the pointer alone, a press and a release; "scroll": "down" or "up" for a wheel
+# notch where the pointer is), CMD:{"log":"text"} for a line of
 # progress, and DONE when it is finished, its
 # checks in window.__report (and any notes, such as frame rates, in its `notes`).
 #
@@ -34,7 +35,7 @@
 # the Constellation's, timbreMotion.js the Timbre's, routerMotion.js the Router's, phraseMotion.js the
 # Phrase's, setlistMotion.js the Setlist's, harmoniserMotion.js the Harmoniser's, splitZoneMotion.js the
 # Split Zone's, constraintMotion.js the Constraint's, numpadMotion.js the Numpad's, panicMotion.js the
-# Panic's, stripMotion.js the Touch strip's, labelMotion.js the Label's, comboboxMotion.js the Combobox's, listboxMotion.js the Listbox's, textInputMotion.js the Text input's, spinnerMotion.js the Number's and the Range's, progressMotion.js the Progress bar's, shapeMotion.js the Shape's. It needs a wider screen, as the editor's side panels
+# Panic's, stripMotion.js the Touch strip's, labelMotion.js the Label's, comboboxMotion.js the Combobox's, listboxMotion.js the Listbox's, textInputMotion.js the Text input's, spinnerMotion.js the Number's and the Range's, progressMotion.js the Progress bar's, shapeMotion.js the Shape's, tabContainerMotion.js the Tab container's, scrollAreaMotion.js the Scroll area's. It needs a wider screen, as the editor's side panels
 # would cover the panel's right side:
 #
 #   Xvfb :97 -screen 0 2400x1300x24 &
@@ -46,7 +47,7 @@ from gi.repository import GLib, Gtk, WebKit2
 
 URL, OUT = sys.argv[1], sys.argv[2]
 SCENARIO_FILE = sys.argv[3] if len(sys.argv) > 3 else 'meterButtonParts.js'
-WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE in ('lcdScreen.js', 'keyboardKeys.js', 'pixelScreen.js', 'envelopeMotion.js', 'joystickMotion.js', 'stepSequencerMotion.js', 'wheelMotion.js', 'drumPadMotion.js', 'crossfaderMotion.js', 'chordArpMotion.js', 'noteRibbonMotion.js', 'transportMotion.js', 'matrixMotion.js', 'looperMotion.js', 'macroMotion.js', 'turingMotion.js', 'recorderMotion.js', 'orbitMotion.js', 'kineticMotion.js', 'constellationMotion.js', 'timbreMotion.js', 'routerMotion.js', 'phraseMotion.js', 'setlistMotion.js', 'harmoniserMotion.js', 'splitZoneMotion.js', 'constraintMotion.js', 'numpadMotion.js', 'panicMotion.js', 'stripMotion.js', 'labelMotion.js', 'comboboxMotion.js', 'listboxMotion.js', 'textInputMotion.js', 'spinnerMotion.js', 'progressMotion.js', 'shapeMotion.js') else (1700, 1100)
+WIDTH, HEIGHT = (2200, 1200) if SCENARIO_FILE in ('lcdScreen.js', 'keyboardKeys.js', 'pixelScreen.js', 'envelopeMotion.js', 'joystickMotion.js', 'stepSequencerMotion.js', 'wheelMotion.js', 'drumPadMotion.js', 'crossfaderMotion.js', 'chordArpMotion.js', 'noteRibbonMotion.js', 'transportMotion.js', 'matrixMotion.js', 'looperMotion.js', 'macroMotion.js', 'turingMotion.js', 'recorderMotion.js', 'orbitMotion.js', 'kineticMotion.js', 'constellationMotion.js', 'timbreMotion.js', 'routerMotion.js', 'phraseMotion.js', 'setlistMotion.js', 'harmoniserMotion.js', 'splitZoneMotion.js', 'constraintMotion.js', 'numpadMotion.js', 'panicMotion.js', 'stripMotion.js', 'labelMotion.js', 'comboboxMotion.js', 'listboxMotion.js', 'textInputMotion.js', 'spinnerMotion.js', 'progressMotion.js', 'shapeMotion.js', 'tabContainerMotion.js', 'scrollAreaMotion.js') else (1700, 1100)
 os.makedirs(OUT, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 PANELS_DIR = os.path.join(HERE, '../../../panels/Components')
@@ -192,6 +193,12 @@ PANELS = {key: open(os.path.join(PANELS_DIR, path), encoding='utf-8').read() for
     'sh-line': 'Shape/Shape Line.cepanel',
     'sh-body': 'Shape/Shape Body.cepanel',
     'sh-demo': 'Shape/Shape Demo.cepanel',
+    'tc-strip': 'Tab container/Tab container Strip.cepanel',
+    'tc-page': 'Tab container/Tab container Page.cepanel',
+    'tc-demo': 'Tab container/Tab container Demo.cepanel',
+    'sa-content': 'Scroll area/Scroll area Content.cepanel',
+    'sa-bar': 'Scroll area/Scroll area Bar.cepanel',
+    'sa-demo': 'Scroll area/Scroll area Demo.cepanel',
 }.items()}
 SCENARIO = open(os.path.join(HERE, SCENARIO_FILE), encoding='utf-8').read()
 DISPLAY = os.environ.get('DISPLAY', ':97')
@@ -238,6 +245,9 @@ def on_title(*_):
                 origin = window.get_position()
                 subprocess.run(['xdotool', 'mousemove', str(origin[0] + int(x)), str(origin[1] + int(y))] + button,
                                env={**os.environ, 'DISPLAY': DISPLAY})
+        # A real wheel notch where the pointer is (xdotool's buttons 5 and 4), down or up.
+        if 'scroll' in cmd:
+            subprocess.run(['xdotool', 'click', '5' if cmd['scroll'] == 'down' else '4'], env={**os.environ, 'DISPLAY': DISPLAY})
         run('window.__cmdDone && window.__cmdDone(); document.title = "";')
     elif title == 'DONE':
         # A title is cut at about a thousand characters, so the report is read from the page.

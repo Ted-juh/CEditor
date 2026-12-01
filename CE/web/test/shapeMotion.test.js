@@ -53,7 +53,8 @@ test('the catalogue: four groups, 12 presets under Shape after the Progress bar;
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, entry.slug);
     assert.ok(entry.what.length <= 60, entry.slug);
   }
-  assert.deepEqual(COMPONENT_PRESETS.slice(-2).map((c) => c.component), ['Progress bar', 'Shape']);
+  const at = COMPONENT_PRESETS.findIndex((c) => c.component === 'Progress bar');
+  assert.deepEqual(COMPONENT_PRESETS.slice(at, at + 2).map((c) => c.component), ['Progress bar', 'Shape']);
   const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(read({ 'Shape.demo': 'morph', 'Shape.spin': true, 'Shape.glow': 1, 'Shape.kind': 'star' }).fields, { 'Shape.demo': 'morph', 'Shape.spin': true });
 });

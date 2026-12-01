@@ -51,6 +51,8 @@ import { TEXT_INPUT_PRESETS } from '../src/CE_Application/utils/textInputPresets
 import { NUMBER_PRESETS, RANGE_PRESETS } from '../src/CE_Application/utils/spinnerPresets.js';
 import { PROGRESS_PRESETS } from '../src/CE_Application/utils/progressPresets.js';
 import { SHAPE_PRESETS } from '../src/CE_Application/utils/shapePresets.js';
+import { TAB_PRESETS } from '../src/CE_Application/utils/tabPresets.js';
+import { SCROLL_PRESETS } from '../src/CE_Application/utils/scrollPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -2856,7 +2858,7 @@ function tiledPanel({ prefix, title, type, presets, looks, group, label, note, s
     const name = pascal(entry.slug);
     const control = f.add(type, name, x + (tileW - w) / 2, y, w, h);
     control._children.Core.description = `${entry.name}: ${entry.what}.`;
-    tile(control, entry, i);
+    tile(control, entry, i, f);
     wear(control, entry, carried, look.set);
     f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, tileW - 20, 22, { size: 16, colour: look.ink });
     f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, tileW - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
@@ -3576,4 +3578,81 @@ export const SHAPE_PANELS = [
   ['shape-line', () => shapePanel('line', 'Line', 'its outline. Draw on plays as the panel opens: start Preview again to see it.')],
   ['shape-body', () => shapePanel('body', 'Body', 'the whole shape, turning, spreading and glowing.')],
   ['shape-demo', () => shapePanel('demo', 'Demo', 'other kinds in turn, in Preview only, never in a plug-in. Changing the shape takes over.')],
+];
+
+// --- The Tab container (docs/design/component-presets.md, The Tab container) ----------------------------
+// Four panels, each tile a container with three pages of its own: two knobs, three sliders, two buttons, so
+// a page change is seen. All but Attention's are paged by a Demo in Preview (drawn, never sent, never in a
+// plug-in), which a hand on a tab takes over. Nothing on a page is bound, so a hand on it sends nothing.
+const TAB_LOOKS = {
+  attention: { set: 'rackmount', bg: 'FF1C1E22', ink: 'FFF0F1F3', how: 'FFFFB454', what: 'FFAFB4BB' },
+  strip: { set: 'eurorack', bg: 'FF1A1A1C', ink: 'FFF2F2EE', how: 'FF7FD4FF', what: 'FFB5B5B0' },
+  page: { set: 'studio-white', bg: 'FFE9E9E6', ink: 'FF1E1F22', how: 'FF0A56A8', what: 'FF4A4D52' },
+  demo: { set: 'flightdeck', bg: 'FF10161C', ink: 'FFEAF0F5', how: 'FF7CE0A3', what: 'FFAAB6C0' },
+};
+const TAB_PAGES = [{ id: 'osc', label: 'OSC' }, { id: 'filter', label: 'FILTER' }, { id: 'amp', label: 'AMP' }];
+/** A tile's pages and what is on them: knobs, sliders, buttons, a page each. */
+function tabPagesOf(f, tc, name, demo) {
+  Object.assign(tc._children.TabContainer, { pages: TAB_PAGES.map((page) => ({ ...page })), pageIndex: 0, stripSize: 24, demo });
+  const on = (pageId, child) => f.nest(tc, child, { tabPageId: pageId });
+  [0.3, 0.7].forEach((v, k) => {
+    const knob = on('osc', f.add('Knob', `${name}Osc${k + 1}`, 44 + k * 84, 20, 52, 52));
+    knob._children.Behavior = { ...(knob._children.Behavior ?? {}), value: v };
+  });
+  [0.25, 0.6, 0.85].forEach((v, k) => {
+    const slider = on('filter', f.add('Slider', `${name}Filter${k + 1}`, 52 + k * 46, 12, 22, 76));
+    slider._children.Behavior = { ...(slider._children.Behavior ?? {}), value: v };
+  });
+  ['Mono', 'Glide'].forEach((words, k) => {
+    const button = on('amp', f.add('Button', `${name}Amp${k + 1}`, 30 + k * 84, 34, 72, 28));
+    if (button._children.Text) button._children.Text.content = words;
+  });
+}
+const tabPanel = (group, label, note, script = null) => tiledPanel({
+  prefix: 'tab-container', title: 'Tab container', type: 'TabContainer', presets: TAB_PRESETS, looks: TAB_LOOKS,
+  group, label, note, size: [236, 128], tileW: 262, columns: 4, above: 16, script,
+  tile: (c, entry, i, f) => { tabPagesOf(f, c, pascal(entry.slug), group === 'attention' ? 'off' : 'tour'); },
+});
+
+export const TAB_PANELS = [
+  ['tab-container-attention', () => tabPanel('attention', 'Attention', 'the whole container. Look here plays from a script; Beat pulse waits for the transport: press Play.', lookHereScript('container'))],
+  ['tab-container-strip', () => tabPanel('strip', 'Strip', 'the tabs as the page changes. Each is paged by a Demo in Preview; click a tab to take over.')],
+  ['tab-container-page', () => tabPanel('page', 'Page', 'the page as it changes. Each is paged by a Demo in Preview; click a tab to take over.')],
+  ['tab-container-demo', () => tabPanel('demo', 'Demo', 'the pages in turn, drawn in Preview only, never sent, never in a plug-in. Click a tab to take over.')],
+];
+
+// --- The Scroll area (docs/design/component-presets.md, The Scroll area) --------------------------------
+// Four panels, four tiles to a row, each tile a scroll area holding a list of patch names longer than it is
+// tall. Content's and Bar's (but Hint, which is there until it is first scrolled) are browsed by a Demo in
+// Preview (drawn, never sent, never in a plug-in); the wheel over one takes over. Nothing in them is bound.
+const SCROLL_LOOKS = {
+  attention: { set: 'cassette-deck', bg: 'FF2C2F35', ink: 'FFF4F2EE', how: 'FFE7B07A', what: 'FFCDD0D4' },
+  content: { set: 'broadcast', bg: 'FF16191E', ink: 'FFEFF2F6', how: 'FF80D4FF', what: 'FFB2BAC4' },
+  bar: { set: 'heritage', bg: 'FF231E19', ink: 'FFF6EEE2', how: 'FFE9B56B', what: 'FFC9BFB0' },
+  demo: { set: 'phosphor', bg: 'FF0B120D', ink: 'FFE8F5EA', how: 'FF8DF0A6', what: 'FFA9BDAE' },
+};
+const PATCHES = ['Glass Pad', 'Analog Brass', 'Sub Bass', 'Bell Tree', 'Wide Strings', 'Acid Line', 'Soft Keys', 'Noise Sweep', 'Pluck Arp', 'Dark Drone', 'Tape Choir', 'Hollow Flute'];
+/** A tile's list: a row per patch, numbered, longer than the area is tall. */
+function scrollListOf(f, area, name, demo, ink) {
+  Object.assign(area._children.ScrollArea, { direction: 'vertical', scrollbarSize: 8, demo });
+  PATCHES.forEach((patch, k) => {
+    const row = f.label(`${name}Row${k + 1}`, `${String(k + 1).padStart(2, '0')}  ${patch}`, 6, 6 + k * 26, 196, 22,
+      { size: 12, weight: 500, colour: ink, fill: k % 2 ? '14FFFFFF' : '08FFFFFF', radius: 4, align: 'left', family: 'Inter' });
+    f.nest(area, row);
+  });
+}
+const scrollPanel = (group, label, note, script = null) => tiledPanel({
+  prefix: 'scroll-area', title: 'Scroll area', type: 'ScrollArea', presets: SCROLL_PRESETS, looks: SCROLL_LOOKS,
+  group, label, note, size: [220, 132], tileW: 262, columns: 4, above: 16, script,
+  tile: (c, entry, i, f) => {
+    const demo = group === 'demo' ? entry.slug : group === 'attention' || entry.slug === 'hint' ? 'off' : 'browse';
+    scrollListOf(f, c, pascal(entry.slug), demo, SCROLL_LOOKS[group].ink);
+  },
+});
+
+export const SCROLL_PANELS = [
+  ['scroll-area-attention', () => scrollPanel('attention', 'Attention', 'the whole area. Look here plays from a script; Beat pulse waits for the transport: press Play.', lookHereScript('area'))],
+  ['scroll-area-content', () => scrollPanel('content', 'Content', 'what it holds as it scrolls. Each is browsed by a Demo in Preview; scroll one with the wheel to take over.')],
+  ['scroll-area-bar', () => scrollPanel('bar', 'Bar', 'where it is. Light and Readout are browsed by a Demo in Preview; scroll Hint to see it go.')],
+  ['scroll-area-demo', () => scrollPanel('demo', 'Demo', 'the list moved by itself in Preview only, drawn, never sent, never in a plug-in. Scroll to take over.')],
 ];

@@ -39,8 +39,43 @@ import { TEXT_INPUT_DEMOS, TEXT_INPUT_DEMO_LABELS } from '../utils/textInputMoti
 import { SPINNER_DEMOS, SPINNER_DEMO_LABELS } from '../utils/spinnerMotion.js';
 import { PROGRESS_DEMOS, PROGRESS_DEMO_LABELS } from '../utils/progressMotion.js';
 import { SHAPE_DEMOS, SHAPE_DEMO_LABELS } from '../utils/shapeMotion.js';
+import { TAB_DEMOS, TAB_DEMO_LABELS } from '../utils/tabMotion.js';
+import { SCROLL_DEMOS, SCROLL_DEMO_LABELS } from '../utils/scrollMotion.js';
 
 // The Panic's motion (utils/panicMotion.js), drawn in Preview and the player, never sent.
+// The Scroll area's motion (utils/scrollMotion.js), drawn in Preview and the player. Only the wheel, the bar
+// or a binding moves the position sent; the glide's, the spring's and the Demo's are drawn.
+export const SCROLL_MOTION_FIELDS = [
+  { key: 'glide', kind: 'toggle', label: 'Glide', span: 1, defaultOn: false, hint: 'The content gliding to where the wheel or the bar takes it.' },
+  { key: 'bounce', kind: 'toggle', label: 'Spring', span: 1, defaultOn: false, hint: 'The content giving a little past an end the wheel pushes on, and springing back.' },
+  { key: 'edgeFade', kind: 'toggle', label: 'Fade', span: 1, defaultOn: false, hint: 'The content fading out at an edge with more past it.' },
+  { key: 'thumbGlow', kind: 'toggle', label: 'Light', span: 1, defaultOn: false, hint: 'The thumb lit while it scrolls.' },
+  { key: 'readout', kind: 'toggle', label: 'Readout', span: 1, defaultOn: false, hint: 'How far it has got, as a percentage in the corner.' },
+  { key: 'hint', kind: 'toggle', label: 'Hint', span: 1, defaultOn: false, hint: 'A chevron at the far edge saying there is more, until it is first scrolled.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: SCROLL_DEMOS,
+    hint: 'In Preview only: the content browsed a view at a time (Browse) or drifting end to end (Drift), drawn, never sent. A hand on it takes it over; back a while after. Never in an exported plug-in.',
+    options: SCROLL_DEMOS.map((demo) => [demo, SCROLL_DEMO_LABELS[demo]]),
+  },
+];
+
+// The Tab container's motion (utils/tabMotion.js), drawn in Preview and the player. Only a hand on a tab (or
+// a binding) changes the page sent; the Demo's pages are drawn.
+export const TAB_MOTION_FIELDS = [
+  { key: 'indicator', kind: 'toggle', label: 'Slide', span: 1, defaultOn: false, hint: 'A bar sliding along the strip to the tab showing.' },
+  { key: 'tabFlash', kind: 'toggle', label: 'Flash', span: 1, defaultOn: false, hint: 'The new tab flashing.' },
+  { key: 'tabRipple', kind: 'toggle', label: 'Ring', span: 1, defaultOn: false, hint: 'A ring spreading from the new tab.' },
+  { key: 'pageSlide', kind: 'toggle', label: 'Slide in', span: 1, defaultOn: false, hint: 'The page sliding in from the side it went.' },
+  { key: 'pageFade', kind: 'toggle', label: 'Fade in', span: 1, defaultOn: false, hint: 'The page fading in.' },
+  { key: 'nameThrown', kind: 'toggle', label: 'Name', span: 1, defaultOn: false, hint: "The page's name thrown up over it." },
+  { key: 'pageDots', kind: 'toggle', label: 'Dots', span: 1, defaultOn: false, hint: 'A dot per page along its foot, the one showing drawn long.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: TAB_DEMOS,
+    hint: 'In Preview only: the pages in turn (Tour), drawn, never sent. A hand on the container takes it over; back a while after. Never in an exported plug-in.',
+    options: TAB_DEMOS.map((demo) => [demo, TAB_DEMO_LABELS[demo]]),
+  },
+];
+
 // The Shape's motion (utils/shapeMotion.js), drawn in Preview and the player. A Shape sends nothing.
 export const SHAPE_MOTION_FIELDS = [
   { key: 'drawOn', kind: 'toggle', label: 'Draw on', span: 1, defaultOn: false, hint: 'The outline drawn on as the panel opens.' },
@@ -922,6 +957,8 @@ export const FIELD_SETS = {
   Spinner: SPINNER_MOTION_FIELDS,
   Progress: PROGRESS_MOTION_FIELDS,
   Shape: SHAPE_MOTION_FIELDS,
+  TabContainer: TAB_MOTION_FIELDS,
+  ScrollArea: SCROLL_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

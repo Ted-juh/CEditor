@@ -91,7 +91,7 @@ export function extendControlSet(set) {
   put('Listbox', { ...families.Listbox.component, 'Listbox.cardRows': d.radius > 8, 'Listbox.rowHeight': d.radius > 8 ? 32 : 24, 'Listbox.selectionStyle': d.pad === 'outline' ? 'outline' : 'bar', 'Listbox.zebra': d.pad === 'inset', 'Listbox.accentColour': '{accent}' });
   for (const type of ['Group', 'Container', 'TabContainer', 'ScrollArea']) put(type, { ...frame, ...text, 'Background.Fill.gradientEnabled': false, 'Background.Fill.colour': '{control.field}', 'Background.Corners.radius': d.radius });
   put('TabContainer', { ...families.TabContainer.component, 'TabContainer.appearance': ['raised', 'inset', 'chamfer'].includes(d.pad) ? 'hardware' : 'flat', 'TabContainer.accentColour': '{accent}', 'TabContainer.stripColour': '{control.field}', 'TabContainer.tabColour': '{surface}', 'TabContainer.activeTabColour': '{surface.checked}', 'TabContainer.labelColour': '{text.primary}', 'TabContainer.activeLabelColour': '{text.inverse}' });
-  put('ScrollArea', { ...families.ScrollArea.component, 'ScrollArea.scrollbarSize': d.pad === 'outline' ? 5 : 10, 'ScrollArea.trackColour': '{control.track}', 'ScrollArea.thumbColour': '{control.cap}' });
+  put('ScrollArea', { ...families.ScrollArea.component, 'ScrollArea.scrollbarSize': d.pad === 'outline' ? 5 : 10, 'ScrollArea.trackColour': '{control.track}', 'ScrollArea.thumbColour': '{control.cap}', 'ScrollArea.accentColour': '{accent}' });
   for (const type of ['Meter', 'ProgressBar']) put(type, {
     ...text, 'Meter.segments': d.meter, 'Meter.segmentGap': d.meter > 20 ? 1 : 3,
     'Meter.rounded': d.radius > 6, 'Meter.thickness': d.pad === 'outline' ? 6 : (d.pad === 'raised' ? 16 : 10),

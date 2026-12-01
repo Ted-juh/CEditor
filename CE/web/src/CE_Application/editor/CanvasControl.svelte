@@ -36,7 +36,11 @@
   import { chordName, noteLabel } from '../utils/chordNames.js';
   import StepSequencerRenderer from './StepSequencerRenderer.svelte';
   import TabContainerRenderer from './TabContainerRenderer.svelte';
-  import { isChildOnActivePage, tabGeometry } from '../utils/tabContainerLayout.js';
+  import { isChildOnActivePage, tabGeometry, tabPages, activePageIndex } from '../utils/tabContainerLayout.js';
+  import TabMotion from './TabMotion.svelte';
+  import ScrollMotion from './ScrollMotion.svelte';
+  import { scrollMotionOf, scrollMoves } from '../utils/scrollMotion.js';
+  import { tabMotionOf, tabMoves } from '../utils/tabMotion.js';
   import ScrollAreaRenderer from './ScrollAreaRenderer.svelte';
   import { clampScroll, scrollGeometry } from '../utils/scrollAreaLayout.js';
   import EnvelopeRenderer from './EnvelopeRenderer.svelte';
@@ -435,11 +439,22 @@
       : { valueOverrideEnabled: true, valueOverride: spinnerDemoValues.value }),
   } : null);
   let spinnerResolved = $derived(spinnerDemoSession ? resolveInteractiveControl(control, spinnerDemoSession, { shareUnchanged: true }) : null);
-  let renderControl = $derived(
+  let renderControlBase = $derived(
     (spinnerResolved ? resolveControlForSet(spinnerResolved.control, controlSet) : null)
       ?? (resolvedControlOverride ? resolveControlForSet(resolvedControlOverride, controlSet) : null)
       ?? resolveLinkedEnvelope(interactiveRenderingEnabled ? (resolvedInteractive?.control ?? control) : control, allControls)
   );
+  // --- The Tab container's motion (utils/tabMotion.js; editor/TabMotion.svelte) ---------------------------
+  // In Preview and the plug-in only. Its Demo's page is drawn from a COPY of the container on that page (the
+  // tab lit, and the children on it shown), so the session is never written and nothing is sent; in Preview
+  // only (`__testSignals`). The section is read from the control as the surface gives it, not as drawn.
+  let tabSection = $derived(String(core?.controlType ?? '') === 'TabContainer' ? ((resolvedControlOverride ?? control)?._children?.TabContainer ?? null) : null);
+  let tabMotion = $derived(tabSection ? tabMotionOf(tabSection) : null);
+  let tabLive = $derived(!!tabMotion && tabMoves(tabMotion) && previewSessionOverride != null);
+  let tabDemoIndex = $state(null);
+  let renderControl = $derived(tabLive && tabDemoIndex != null && renderControlBase?._children?.TabContainer
+    ? { ...renderControlBase, _children: { ...renderControlBase._children, TabContainer: { ...renderControlBase._children.TabContainer, pageIndex: tabDemoIndex } } }
+    : renderControlBase);
   let interactionRuntime = $derived(
     spinnerResolved?.runtime
       ?? interactionRuntimeOverride
@@ -960,9 +975,20 @@
   // A Tab Container clips its pages by default. `clip: false` opts out, for a page that puts its own
   // controls on the tab strip beside the tabs (TabContainer.tabWidth leaves the room for them).
   let childrenClip = $derived((ownRenderer === 'TabContainer' && childrenSection?.clip !== false) || ownRenderer === 'ScrollArea' || childrenSection?.clip === true);
-  let childScroll = $derived(ownRenderer === 'ScrollArea' ? clampScroll(
+  let childScrollReal = $derived(ownRenderer === 'ScrollArea' ? clampScroll(
     previewSession?.scrollOffset ?? { x: control?._children?.ScrollArea?.scrollX ?? 0, y: control?._children?.ScrollArea?.scrollY ?? 0 },
     displayW, displayH, control) : { x: 0, y: 0 });
+  // --- The Scroll area's motion (utils/scrollMotion.js; editor/ScrollMotion.svelte) ----------------------
+  // In Preview and the plug-in only. Where the content is DRAWN while it glides, springs back or a Demo
+  // browses it is handed up from the overlay (`scrollDrawn`) and the children and the thumb are placed there;
+  // the session's position, the hand's or a binding's, is never written by it, so nothing is sent. The fade at
+  // an edge with more past it is a mask on the clip (`scrollFade`). The Demo in Preview only (`__testSignals`).
+  let scrollSection = $derived(ownRenderer === 'ScrollArea' ? ((resolvedControlOverride ?? control)?._children?.ScrollArea ?? null) : null);
+  let scrollMotion = $derived(scrollSection ? scrollMotionOf(scrollSection) : null);
+  let scrollLive = $derived(!!scrollMotion && scrollMoves(scrollMotion) && previewSessionOverride != null);
+  let scrollDrawn = $state(null);
+  let scrollFade = $state('');
+  let childScroll = $derived(scrollLive && scrollDrawn ? scrollDrawn : childScrollReal);
   let scrollViewport = $derived(ownRenderer === 'ScrollArea' ? scrollGeometry(displayW, displayH, control).viewport : null);
   // The container's own corner radius, so a clip follows the curve rather than the border box.
   // Clamped to half the shorter side exactly as boxElement clamps it, so the two never disagree.
@@ -3897,7 +3923,7 @@
         control={renderControl}
         width={displayW}
         height={displayH}
-        offset={previewSession?.scrollOffset ?? null}
+        offset={scrollLive && scrollDrawn ? scrollDrawn : (previewSession?.scrollOffset ?? null)}
       />
     {:else if ownRenderer === 'Envelope'}
       <EnvelopeRenderer control={renderControl} width={displayW} height={displayH} activeIndex={previewSession?.envActiveIndex ?? -1} live={previewSessionOverride != null} />
@@ -4735,7 +4761,7 @@
          still goes down unchanged and still means the panel's top-level list: the LCD and pixel
          displays resolve a data source out of it by name, which is a lookup, not geometry. -->
     <div class="children-clip" class:clipped={childrenClip} class:children-interactive={mouseChildrenTakePointer}
-      style={`${childrenClip && childrenClipRadius ? `border-radius:${childrenClipRadius}px;` : ''}${scrollViewport ? `width:${scrollViewport.w}px;height:${scrollViewport.h}px;` : ''}${tabPageRect ? `left:${tabPageRect.x}px;top:${tabPageRect.y}px;width:${tabPageRect.w}px;height:${tabPageRect.h}px;` : ''}`}>
+      style={`${childrenClip && childrenClipRadius ? `border-radius:${childrenClipRadius}px;` : ''}${scrollViewport ? `width:${scrollViewport.w}px;height:${scrollViewport.h}px;` : ''}${tabPageRect ? `left:${tabPageRect.x}px;top:${tabPageRect.y}px;width:${tabPageRect.w}px;height:${tabPageRect.h}px;` : ''}${scrollLive && scrollFade ? `-webkit-mask-image:${scrollFade};mask-image:${scrollFade};` : ''}`}>
       <div class="children-origin" class:scope-open={childScopeOpen} style="left:{childrenPad.left - childScroll.x - (tabPageRect?.x ?? 0)}px; top:{childrenPad.top - childScroll.y - (tabPageRect?.y ?? 0)}px;">
         {#if childFold}
           <SceneryGround
@@ -4777,6 +4803,39 @@
         {/each}
       </div>
     </div>
+  {/if}
+
+  {#if tabLive}
+    <TabMotion
+      motion={tabMotion}
+      control={renderControl}
+      width={displayW}
+      height={displayH}
+      pages={tabPages(renderControl)}
+      realIndex={activePageIndex(renderControlBase)}
+      drawnIndex={activePageIndex(renderControl)}
+      fxLive={!$systemReducedMotion}
+      demoAllowed={tabSection?.__testSignals !== false}
+      accent={cssColor(renderControl?._children?.TabContainer?.accentColour ?? 'FFE2A52C')}
+      ink={cssColor(renderControl?._children?.TabContainer?.activeLabelColour ?? 'FFFFFFFF')}
+      chip={cssColor(renderControl?._children?.TabContainer?.activeTabColour ?? 'FF3A5A80')}
+      bind:demoIndex={tabDemoIndex}
+    />
+  {/if}
+  {#if scrollLive}
+    <ScrollMotion
+      motion={scrollMotion}
+      control={renderControl}
+      width={displayW}
+      height={displayH}
+      real={childScrollReal}
+      fxLive={!$systemReducedMotion}
+      demoAllowed={scrollSection?.__testSignals !== false}
+      accent={cssColor(renderControl?._children?.ScrollArea?.accentColour ?? 'FF5B9BD5')}
+      ink={cssColor(textFill?.colour ?? 'FFFFFFFF')}
+      bind:drawnOffset={scrollDrawn}
+      bind:fade={scrollFade}
+    />
   {/if}
 
   {#if inlineTextEditing}

@@ -3358,3 +3358,102 @@ a rounded plate, a triangle): Attention (Graphite Studio), Line (Blueprint), Bod
 - **Checked by** `test/shapeMotion.test.js` (the numbers, the catalogue, the refusal, the scenery rule, the
   panels); `browser-checks/shapeShowcase.mjs` in Chromium (in runAll); and `webkitgtk/shapeMotion.js` in
   WebKitGTK (5 checks and the frame rates): 60 to 62 frames a second.
+
+## The Tab container (2026-12-01)
+
+The forty-fourth component, the second of the layout controls.
+
+### What it is
+
+- **What it draws** (`editor/TabContainerRenderer.svelte`, `utils/tabContainerLayout.js`). A strip of tabs
+  along one edge (or page buttons), and the page: a container whose children are those on the page showing
+  (`Core.tabPageId`), the others not drawn, hit or selectable.
+- **What moves already.** The whole box (the animation engine). The page is a bindable port (`pageIndex`):
+  a tab clicked in Preview, a binding or a script changes it, and the strip's tab and the page jump to it.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole container, scaled less than a control |
+| Strip | 2 | Slide (a bar gliding to the tab showing), Flash (the new tab), Ring (spreading from it) |
+| Page | 2 | Slide in (from the side it went), Fade in, Name (thrown up over the page), Dots (a dot per page) |
+| Demo | 2 | Tour (the pages in turn) |
+
+**Panels**, four, four tiles to a row, each a container with three pages of its own (OSC: two knobs,
+FILTER: three sliders, AMP: two buttons; nothing bound): Attention (Rackmount), Strip (Eurorack), Page
+(Studio White), Demo (Flightdeck). All but Attention's are paged by the Tour, so each plays by itself.
+
+### As built (2026-12-01)
+
+- **In the TabContainer section itself**: seven switches and the demo, the editor's new Motion section; the
+  Accent swatch is offered whenever any of it is on, since the bar, the flash and the dots take it.
+- **An overlay over the container** (`editor/TabMotion.svelte`), after its children so the name is over the
+  page: the bar a CSS transition, the flash, the ring and the name a clock run only while one fades.
+- **The page comes in on the layer that holds its children** (`.children-origin`), by the Web Animations
+  API: from the side it went along the strip (a later page from the right or below), faded up. No child is
+  drawn twice or mounted again for it; the page's clip holds it.
+- **The Demo's page is drawn, never written**: CanvasControl draws the container from a copy on the Demo's
+  page (`TabContainer.pageIndex`), so the strip's tab and the children shown follow while the session is
+  untouched and nothing is sent. A press anywhere on the container holds it (a tab, or a control on the
+  page); two seconds after it lets go, or after a page set by a binding, it carries on from there.
+- **Refused:** all but Attention on a container with one page; Slide, Flash and Ring with the strip hidden;
+  Slide on a strip that is one button stepping through the pages (`cycleButton`).
+- **The marks follow the page once it is drawn**, two frames on. A page change mounts the new page's
+  controls, and in WebKitGTK that frame took up to 560 ms on the Strip panel (Eurorack's knobs, three
+  containers changing at once): the bar's 300 ms glide, the flash and the fade were over before anything was
+  painted. So the bar, the flash, the ring, the name and the dots start after the page has been drawn, and
+  the page's entrance is made at once but paused on its first frame (`fill: backwards`), played then; the
+  new page is never seen in its place before it comes in. The long frame is the mount's, a hand's page change
+  costs the same, and held on one page the container runs at 61 frames a second.
+- **Checked by** `test/tabMotion.test.js` (the numbers, the catalogue, the refusals, the panels);
+  `browser-checks/tabContainerShowcase.mjs` in Chromium (in runAll, 13 checks); and
+  `webkitgtk/tabContainerMotion.js` in WebKitGTK (10 checks, a tab clicked by xdotool): 61 frames a second held
+  on a page, 22 to 37 across the Demo's page changes, the longest frame the mount's.
+
+## The Scroll area (2026-12-01)
+
+The forty-fifth component, the third of the layout controls.
+
+### What it is
+
+- **What it draws** (`editor/ScrollAreaRenderer.svelte`, `utils/scrollAreaLayout.js`). A clip over its
+  children, moved by the scroll position, and a scrollbar on each axis with something past its edge. The
+  extent is measured from the children, never set.
+- **What moves already.** The whole box (the animation engine). The position is the wheel's, the bar's or a
+  binding's (`scrollX`, `scrollY`), and the content jumps to it.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole area, scaled less than a control |
+| Content | 2 | Glide (to where the wheel takes it), Spring (past an end, and back), Fade (at an edge with more) |
+| Bar | 2 | Light (the thumb lit while it moves), Readout (how far, in the corner), Hint (a chevron) |
+| Demo | 2 | Browse (a view at a time down and back, as a page key would), Drift (end to end) |
+
+**Panels**, four, four tiles to a row, each an area holding twelve patch names, more than fits: Attention
+(Cassette Deck), Content (Broadcast), Bar (Heritage), Demo (Phosphor). Content's, Light's and Readout's are
+browsed by a Demo, so each plays by itself; Hint's is not, since it is there until the area is scrolled.
+
+### As built (2026-12-01)
+
+- **In the ScrollArea section itself**: six switches, the demo and an Accent colour (a set's accent, like
+  the tab strip's), offered whenever any of it is on; the editor's new Motion section.
+- **Where the content is drawn is the overlay's** (`editor/ScrollMotion.svelte`), handed to CanvasControl,
+  which places the children and the thumb there: the glide's, the spring's and the Demo's positions are drawn
+  while the session's stays the hand's or a binding's, and nothing is sent. The glide closes on its target by
+  a time constant (70 ms), so a wheel notch arriving mid-glide carries on from where it is drawn.
+- **Browse jumps**, as a page key would, and glides only with Glide on; arriving at an end it pushes on it, so
+  a Spring springs back there. Drift starts from where the content was.
+- **The fade is a mask on the clip** (`mask-image`, and `-webkit-mask-image` for WebKitGTK), only on the edges
+  with more past them; not motion, so it stays under reduced motion.
+- **A hand**: a press on it or the wheel over it holds the Demo; two seconds after, it carries on from the
+  position the hand left. The wheel is listened for on the window, passively, so the surface's own wheel
+  handler is untouched.
+- **Refused:** all but Attention on an area whose content all fits along the way it scrolls; Light with no
+  scrollbar (`scrollbarSize` 0).
+- **Checked by** `test/scrollMotion.test.js` (the numbers, the catalogue, the refusals, the panels);
+  `browser-checks/scrollAreaShowcase.mjs` in Chromium (in runAll, 15 checks); and
+  `webkitgtk/scrollAreaMotion.js` in WebKitGTK (7 checks, a real wheel notch through xdotool), at 55 to 62
+  frames a second.

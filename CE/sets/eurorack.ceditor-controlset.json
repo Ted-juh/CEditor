@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "3068a4ba",
+  "fingerprint": "c97c2d3a",
   "set": {
     "id": "eurorack",
     "name": "Eurorack",
@@ -1263,6 +1263,7 @@
           "ScrollArea.scrollbarSize": 5,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": true,

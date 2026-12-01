@@ -73,9 +73,13 @@ test('select options, and fields that show only in some states', () => {
   assert.deepEqual([fieldShown(time, {}), fieldShown(time, { returnMode: 'min' })], [false, true]);
 });
 
+// A section is named after the type that carries it, but for these: the Number's and the Range's Spinner,
+// the Progress bar's Progress.
+const CARRIED_BY = { Spinner: 'Number', Progress: 'ProgressBar' };
+
 test('every field names a property its section really has', () => {
   for (const [section, fields] of SETS) {
-    const stored = createControl(section)._children[section];
+    const stored = createControl(CARRIED_BY[section] ?? section)._children[section];
     const keys = fields.filter((field) => field.key).map((field) => field.key);
     assert.deepEqual(keys.filter((key) => !(key in stored)), [], section);
   }

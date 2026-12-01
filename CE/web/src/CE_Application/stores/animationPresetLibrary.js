@@ -74,6 +74,8 @@ import { TEXT_INPUT_PRESET_GROUPS, TEXT_INPUT_PRESETS } from '../utils/textInput
 import { NUMBER_PRESET_GROUPS, NUMBER_PRESETS, RANGE_PRESET_GROUPS, RANGE_PRESETS } from '../utils/spinnerPresets.js';
 import { PROGRESS_PRESET_GROUPS, PROGRESS_PRESETS } from '../utils/progressPresets.js';
 import { SHAPE_PRESET_GROUPS, SHAPE_PRESETS } from '../utils/shapePresets.js';
+import { TAB_PRESET_GROUPS, TAB_PRESETS } from '../utils/tabPresets.js';
+import { SCROLL_PRESET_GROUPS, SCROLL_PRESETS } from '../utils/scrollPresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -147,6 +149,8 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Range', groups: byGroups(RANGE_PRESET_GROUPS, RANGE_PRESETS) },
   { component: 'Progress bar', groups: byGroups(PROGRESS_PRESET_GROUPS, PROGRESS_PRESETS) },
   { component: 'Shape', groups: byGroups(SHAPE_PRESET_GROUPS, SHAPE_PRESETS) },
+  { component: 'Tab container', groups: byGroups(TAB_PRESET_GROUPS, TAB_PRESETS) },
+  { component: 'Scroll area', groups: byGroups(SCROLL_PRESET_GROUPS, SCROLL_PRESETS) },
 ]);
 
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));

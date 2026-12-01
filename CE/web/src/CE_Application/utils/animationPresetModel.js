@@ -56,6 +56,7 @@ import { METER_CELL_PART, METER_DEVICE_PARTS, METER_DEVICE_TYPES, meterDeviceDra
 import { anatomyForm } from '../models/controlAnatomy.js';
 import { LEVEL_TRIGGER_TYPES, NOTE_TRIGGER_TYPES } from './keyframeAnimation.js';
 import { keyboardPartNames } from './keyboardLayout.js';
+import { scrollGeometry } from './scrollAreaLayout.js';
 import { choicePartNames } from './choiceGroupLayout.js';
 
 /** The fields of an animation that are its identity in a control, not a setting. */
@@ -250,6 +251,8 @@ export function presetNeeds(preset) {
     if (path.startsWith('Spinner.')) sections.add('Spinner');
     if (path.startsWith('Progress.')) sections.add('Progress');
     if (path.startsWith('Shape.')) sections.add('Shape');
+    if (path.startsWith('TabContainer.')) sections.add('TabContainer');
+    if (path.startsWith('ScrollArea.')) sections.add('ScrollArea');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -701,6 +704,50 @@ export function numpadRefuses(preset, drawn) {
   }
   if (['digitFlight', 'cursor', 'commitFlash', 'valueRoll', 'rangeBar'].some(sets) && cfg.showDisplay === false) return 'It is drawn in the readout, and this pad hides it: show the Display.';
   if (sets('valueRoll') && cfg.placeholder === 'blank') return 'It rolls the committed value in, and this readout goes blank after Enter: set the Placeholder to Value.';
+  return '';
+}
+
+/**
+ * Why a Scroll area preset would play on nothing on this one as it is set up, or '' (the Components showcase's
+ * Scroll area: utils/scrollMotion.js). What plays as the content scrolls wants content past an edge, along a
+ * way it scrolls; the thumb's light wants a scrollbar to draw on.
+ */
+export function scrollRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'ScrollArea') return '';
+  const fields = preset?.fields ?? {};
+  const on = (key) => fields[`ScrollArea.${key}`] === true;
+  const any = ['glide', 'bounce', 'edgeFade', 'thumbGlow', 'readout', 'hint'].some(on)
+    || (fields['ScrollArea.demo'] && fields['ScrollArea.demo'] !== 'off');
+  if (!any) return '';
+  const t = drawn._children.Transform ?? {};
+  const geom = scrollGeometry(t.width, t.height, drawn);
+  const axis = drawn._children.ScrollArea?.direction === 'horizontal' ? 'showX' : 'showY';
+  if (!geom[axis]) return 'It plays as the content scrolls, and all of this one\'s fits: put something past its edge.';
+  if (on('thumbGlow') && !(geom.bar > 0)) return 'It lights the scrollbar, and this one draws none: turn up Scrollbar (Scrolling).';
+  return '';
+}
+
+/**
+ * Why a Tab container preset would play on nothing on this one as it is set up, or '' (the Components
+ * showcase's Tab container: utils/tabMotion.js). What plays as the page changes wants more than one page;
+ * what plays on the strip wants a strip; the sliding bar wants a tab per page, not one button stepping
+ * through them.
+ */
+export function tabRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'TabContainer') return '';
+  const fields = preset?.fields ?? {};
+  const tc = drawn._children.TabContainer ?? {};
+  const on = (key) => fields[`TabContainer.${key}`] === true;
+  const pages = Array.isArray(tc.pages) && tc.pages.length ? tc.pages.length : 1;
+  const pageWise = ['indicator', 'tabFlash', 'tabRipple', 'pageSlide', 'pageFade', 'nameThrown', 'pageDots'].some(on)
+    || (fields['TabContainer.demo'] && fields['TabContainer.demo'] !== 'off');
+  if (pageWise && pages < 2) return 'It plays as the page changes, and this one has one page: add a page (Pages).';
+  if (['indicator', 'tabFlash', 'tabRipple'].some(on) && tc.showStrip === false) {
+    return 'It plays on the tab strip, and this one hides it: turn on Tab strip (Pages).';
+  }
+  if (on('indicator') && tc.cycleButton === true) {
+    return 'It slides between the tabs, and this strip draws one button that steps through the pages.';
+  }
   return '';
 }
 
@@ -1185,7 +1232,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) || labelRefuses(preset, drawn) || comboboxRefuses(preset, drawn) || listboxRefuses(preset, drawn) || textInputRefuses(preset, drawn) || spinnerRefuses(preset, drawn) || progressRefuses(preset, drawn) || shapeRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) || labelRefuses(preset, drawn) || comboboxRefuses(preset, drawn) || listboxRefuses(preset, drawn) || textInputRefuses(preset, drawn) || spinnerRefuses(preset, drawn) || progressRefuses(preset, drawn) || shapeRefuses(preset, drawn) || tabRefuses(preset, drawn) || scrollRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

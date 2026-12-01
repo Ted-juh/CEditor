@@ -2733,6 +2733,17 @@ export const SECTION_DEFAULTS = {
     activeTabColour: 'FF3A5A80',
     labelColour: 'FFB9B9B9',
     activeLabelColour: 'FFFFFFFF',
+    // Its motion (utils/tabMotion.js; the Components showcase's Tab container), drawn in Preview and the
+    // player. Strip: a bar sliding to the tab showing, the new tab flashing, a ring from it. Page: sliding in,
+    // fading in, its name thrown, a dot per page. The Demo (Tour) pages through it in Preview only, drawn.
+    indicator: false,
+    tabFlash: false,
+    tabRipple: false,
+    pageSlide: false,
+    pageFade: false,
+    nameThrown: false,
+    pageDots: false,
+    demo: 'off',
   },
 
   /**
@@ -2754,6 +2765,18 @@ export const SECTION_DEFAULTS = {
     // Colours.
     trackColour: 'FF1A1A1A',
     thumbColour: 'FF454550',
+    // Its motion (utils/scrollMotion.js; the Components showcase's Scroll area), drawn in Preview and the
+    // player. Content: gliding, springing back past an end, fading at an edge with more past it. Bar: the
+    // thumb lit while it scrolls, how far in the corner, a chevron saying there is more. The Demo (Browse,
+    // Drift) moves the content in Preview only, drawn; the accent is the light's, the chevron's.
+    accentColour: 'FF5B9BD5',
+    glide: false,
+    bounce: false,
+    edgeFade: false,
+    thumbGlow: false,
+    readout: false,
+    hint: false,
+    demo: 'off',
   },
 
   /**

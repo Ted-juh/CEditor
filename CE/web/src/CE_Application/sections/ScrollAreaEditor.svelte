@@ -14,6 +14,10 @@
   import SwatchCluster from '../properties/SwatchCluster.svelte';
   import ScrollText from 'lucide-svelte/icons/scroll-text';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { SCROLL_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
+  import { scrollMotionOf, scrollMoves } from '../utils/scrollMotion.js';
 
   let { control = null } = $props();
 
@@ -21,6 +25,8 @@
   let a = $derived(getSection(control, 'ScrollArea'));
   let extent = $derived(contentExtent(control));
   let childCount = $derived(getChildControls(control).length);
+  // The accent is the thumb's light's and the chevron's, so it is offered whenever any motion is on.
+  let accentShown = $derived(a ? scrollMoves(scrollMotionOf(a)) : false);
 
   function set(prop, value) {
     if (!core?.id) return;
@@ -57,8 +63,15 @@
       <SwatchCluster swatches={[
         { key: 'trackColour', label: 'Track', value: a.trackColour ?? 'FF1A1A1A', target: { type: 'control', controlId: core?.id, path: 'ScrollArea.trackColour' } },
         { key: 'thumbColour', label: 'Thumb', value: a.thumbColour ?? 'FF454550', target: { type: 'control', controlId: core?.id, path: 'ScrollArea.thumbColour' } },
+        ...(accentShown ? [{ key: 'accentColour', label: 'Accent', value: a.accentColour ?? 'FF5B9BD5', target: { type: 'control', controlId: core?.id, path: 'ScrollArea.accentColour' } }] : []),
       ]} />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only (utils/scrollMotion.js); the glide's and the Demo's positions are
+       drawn, never sent. -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={SCROLL_MOTION_FIELDS} values={a} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 {/if}
 

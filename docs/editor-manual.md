@@ -1292,6 +1292,32 @@ on is drawn live rather than folded into the panel's still background. All of it
 exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
 nothing moves and the outline is whole.
 
+### Tab container motion
+
+A **Tab container**'s **Motion** section moves it as its page changes: a bar sliding along the strip to
+the tab showing (**Slide**), the new tab flashing (**Flash**), a ring spreading from it (**Ring**), the
+page sliding in from the side it went (**Slide in**) or fading in (**Fade in**), and its name thrown up
+over it (**Name**); **Dots** puts a dot per page along the page's foot, the one showing drawn long. The bar,
+the flash and the dots take the **Accent** colour. **Demo** pages through it by itself in Preview (**Tour**):
+the pages are drawn, never sent, and a hand on the container takes it over. A container with one page
+refuses all of it, and one whose strip is hidden refuses what plays on the strip. All of it plays in Preview
+and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced
+motion nothing slides, flashes or comes in, and the bar and the dots still say which page shows.
+
+### Scroll area motion
+
+A **Scroll area**'s **Motion** section moves it as it scrolls: the content gliding to where the wheel or
+the bar takes it (**Glide**), giving a little past an end the wheel pushes on and springing back
+(**Spring**), and fading out at an edge with more past it (**Fade**); the thumb lit while it moves
+(**Light**), how far it has got as a percentage in the corner (**Readout**), and a chevron at the far edge
+saying there is more until it is first scrolled (**Hint**). The light and the chevron take the **Accent**
+colour. **Demo** moves the content by itself in Preview, a view at a time and back as a page key would
+(**Browse**), or slowly end to end (**Drift**): where it is drawn, never sent, and the wheel or a hand on
+it takes it over. An area whose content all fits refuses all of it. All of it plays in Preview and the
+exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+nothing glides or springs and the chevron stands still, and the fade, the readout and the chevron still say
+where it is.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.

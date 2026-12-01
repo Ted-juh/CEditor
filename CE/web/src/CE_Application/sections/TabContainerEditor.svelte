@@ -14,12 +14,18 @@
   import SwatchCluster from '../properties/SwatchCluster.svelte';
   import Layers from 'lucide-svelte/icons/layers';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { TAB_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
+  import { tabMotionOf, tabMoves } from '../utils/tabMotion.js';
 
   let { control = null } = $props();
 
   let core = $derived(getSection(control, 'Core'));
   let t = $derived(getSection(control, 'TabContainer'));
   let pages = $derived(tabPages(control));
+  // The accent is the sliding bar's, the flash's and the dots' too, so it is offered whenever they are on.
+  let accentShown = $derived(t?.appearance === 'instrument' || (t ? tabMoves(tabMotionOf(t)) : false));
 
   function set(prop, value) {
     if (!core?.id) return;
@@ -92,9 +98,14 @@
         { key: 'activeTabColour', label: 'Active', value: t.activeTabColour ?? 'FF3A5A80', target: { type: 'control', controlId: core?.id, path: 'TabContainer.activeTabColour' } },
         { key: 'labelColour', label: 'Label', value: t.labelColour ?? 'FFB9B9B9', target: { type: 'control', controlId: core?.id, path: 'TabContainer.labelColour' } },
         { key: 'activeLabelColour', label: 'Active label', value: t.activeLabelColour ?? 'FFFFFFFF', target: { type: 'control', controlId: core?.id, path: 'TabContainer.activeLabelColour' } },
-        ...(t.appearance === 'instrument' ? [{ key: 'accentColour', label: 'Accent', value: t.accentColour ?? 'FFE2A52C', target: { type: 'control', controlId: core?.id, path: 'TabContainer.accentColour' } }] : []),
+        ...(accentShown ? [{ key: 'accentColour', label: 'Accent', value: t.accentColour ?? 'FFE2A52C', target: { type: 'control', controlId: core?.id, path: 'TabContainer.accentColour' } }] : []),
       ]} />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only (utils/tabMotion.js); the Demo's pages are drawn, never sent. -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={TAB_MOTION_FIELDS} values={t} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 {/if}
 

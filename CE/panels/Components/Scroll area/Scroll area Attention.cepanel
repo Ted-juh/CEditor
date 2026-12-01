@@ -1,0 +1,1187 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "c7f5ab93-c0b5-4e1a-9f3d-c7f5ab93c7f5",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Scroll area Attention",
+  "scriptId": "component_scroll-area-attention",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 610,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF2C2F35",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [
+    {
+      "id": "component_scroll-area-attention_1",
+      "name": "Look here",
+      "language": "javascript",
+      "source": "// Plays the Look here area's own animation every four seconds, as a panel would to draw the eye\n// to it: ce.anim.play(control, animation).\nfunction lookHere() {\n  ce.anim.play('LookHere', 'lookHere');\n  after(4000, lookHere);\n}\nafter(1500, lookHere);\n"
+    }
+  ],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "cassette-deck"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1724766227000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Scroll area · Attention","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1724766227001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the whole area. Look here plays from a script; Beat pulse waits for the transport: press Play.","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Pulse","id":"ctrl_1724766227002","description":"Pulse: swells and settles, again and again.","controlType":"ScrollArea"},
+        "Transform": {"x":51,"y":112,"width":220,"height":132},
+        "ScrollArea": {"scrollbarSize":8},
+        "Children": {
+          "_children": {
+            "ctrl_1724766227003": {
+              "_children": {
+                "Core": {"name":"PulseRow1","id":"ctrl_1724766227003","controlType":"Label"},
+                "Transform": {"x":6,"y":6,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"01  Glass Pad","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227004": {
+              "_children": {
+                "Core": {"name":"PulseRow2","id":"ctrl_1724766227004","controlType":"Label"},
+                "Transform": {"x":6,"y":32,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"02  Analog Brass","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227005": {
+              "_children": {
+                "Core": {"name":"PulseRow3","id":"ctrl_1724766227005","controlType":"Label"},
+                "Transform": {"x":6,"y":58,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"03  Sub Bass","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227006": {
+              "_children": {
+                "Core": {"name":"PulseRow4","id":"ctrl_1724766227006","controlType":"Label"},
+                "Transform": {"x":6,"y":84,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"04  Bell Tree","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227007": {
+              "_children": {
+                "Core": {"name":"PulseRow5","id":"ctrl_1724766227007","controlType":"Label"},
+                "Transform": {"x":6,"y":110,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"05  Wide Strings","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227008": {
+              "_children": {
+                "Core": {"name":"PulseRow6","id":"ctrl_1724766227008","controlType":"Label"},
+                "Transform": {"x":6,"y":136,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"06  Acid Line","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227009": {
+              "_children": {
+                "Core": {"name":"PulseRow7","id":"ctrl_1724766227009","controlType":"Label"},
+                "Transform": {"x":6,"y":162,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"07  Soft Keys","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227010": {
+              "_children": {
+                "Core": {"name":"PulseRow8","id":"ctrl_1724766227010","controlType":"Label"},
+                "Transform": {"x":6,"y":188,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"08  Noise Sweep","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227011": {
+              "_children": {
+                "Core": {"name":"PulseRow9","id":"ctrl_1724766227011","controlType":"Label"},
+                "Transform": {"x":6,"y":214,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"09  Pluck Arp","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227012": {
+              "_children": {
+                "Core": {"name":"PulseRow10","id":"ctrl_1724766227012","controlType":"Label"},
+                "Transform": {"x":6,"y":240,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"10  Dark Drone","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227013": {
+              "_children": {
+                "Core": {"name":"PulseRow11","id":"ctrl_1724766227013","controlType":"Label"},
+                "Transform": {"x":6,"y":266,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"11  Tape Choir","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227014": {
+              "_children": {
+                "Core": {"name":"PulseRow12","id":"ctrl_1724766227014","controlType":"Label"},
+                "Transform": {"x":6,"y":292,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"12  Hollow Flute","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            }
+          }
+        },
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"pulse":{"_type":"Animation","name":"pulse","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.5,"scale":1.03},{"at":1,"scale":1}],"duration":1600,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:scroll-area:pulse","revision":1,"from":"pulse"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PulseCaption","id":"ctrl_1724766227015","controlType":"Label"},
+        "Transform": {"x":40,"y":256,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pulse","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PulseHow","id":"ctrl_1724766227016","controlType":"Label"},
+        "Transform": {"x":40,"y":278,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFE7B07A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PulseWhat","id":"ctrl_1724766227017","controlType":"Label"},
+        "Transform": {"x":42,"y":296,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"swells and settles, again and again","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Breathe","id":"ctrl_1724766227018","description":"Breathe: fades a little and back, slowly.","controlType":"ScrollArea"},
+        "Transform": {"x":313,"y":112,"width":220,"height":132},
+        "ScrollArea": {"scrollbarSize":8},
+        "Children": {
+          "_children": {
+            "ctrl_1724766227019": {
+              "_children": {
+                "Core": {"name":"BreatheRow1","id":"ctrl_1724766227019","controlType":"Label"},
+                "Transform": {"x":6,"y":6,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"01  Glass Pad","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227020": {
+              "_children": {
+                "Core": {"name":"BreatheRow2","id":"ctrl_1724766227020","controlType":"Label"},
+                "Transform": {"x":6,"y":32,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"02  Analog Brass","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227021": {
+              "_children": {
+                "Core": {"name":"BreatheRow3","id":"ctrl_1724766227021","controlType":"Label"},
+                "Transform": {"x":6,"y":58,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"03  Sub Bass","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227022": {
+              "_children": {
+                "Core": {"name":"BreatheRow4","id":"ctrl_1724766227022","controlType":"Label"},
+                "Transform": {"x":6,"y":84,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"04  Bell Tree","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227023": {
+              "_children": {
+                "Core": {"name":"BreatheRow5","id":"ctrl_1724766227023","controlType":"Label"},
+                "Transform": {"x":6,"y":110,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"05  Wide Strings","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227024": {
+              "_children": {
+                "Core": {"name":"BreatheRow6","id":"ctrl_1724766227024","controlType":"Label"},
+                "Transform": {"x":6,"y":136,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"06  Acid Line","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227025": {
+              "_children": {
+                "Core": {"name":"BreatheRow7","id":"ctrl_1724766227025","controlType":"Label"},
+                "Transform": {"x":6,"y":162,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"07  Soft Keys","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227026": {
+              "_children": {
+                "Core": {"name":"BreatheRow8","id":"ctrl_1724766227026","controlType":"Label"},
+                "Transform": {"x":6,"y":188,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"08  Noise Sweep","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227027": {
+              "_children": {
+                "Core": {"name":"BreatheRow9","id":"ctrl_1724766227027","controlType":"Label"},
+                "Transform": {"x":6,"y":214,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"09  Pluck Arp","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227028": {
+              "_children": {
+                "Core": {"name":"BreatheRow10","id":"ctrl_1724766227028","controlType":"Label"},
+                "Transform": {"x":6,"y":240,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"10  Dark Drone","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227029": {
+              "_children": {
+                "Core": {"name":"BreatheRow11","id":"ctrl_1724766227029","controlType":"Label"},
+                "Transform": {"x":6,"y":266,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"11  Tape Choir","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227030": {
+              "_children": {
+                "Core": {"name":"BreatheRow12","id":"ctrl_1724766227030","controlType":"Label"},
+                "Transform": {"x":6,"y":292,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"12  Hollow Flute","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            }
+          }
+        },
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"breathe":{"_type":"Animation","name":"breathe","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"opacity":1},{"at":0.5,"opacity":0.6},{"at":1,"opacity":1}],"duration":2400,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:scroll-area:breathe","revision":1,"from":"breathe"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BreatheCaption","id":"ctrl_1724766227031","controlType":"Label"},
+        "Transform": {"x":302,"y":256,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Breathe","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BreatheHow","id":"ctrl_1724766227032","controlType":"Label"},
+        "Transform": {"x":302,"y":278,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFE7B07A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BreatheWhat","id":"ctrl_1724766227033","controlType":"Label"},
+        "Transform": {"x":304,"y":296,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"fades a little and back, slowly","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LookHere","id":"ctrl_1724766227034","description":"Look here: jumps, as a panel says \"look here\".","controlType":"ScrollArea"},
+        "Transform": {"x":575,"y":112,"width":220,"height":132},
+        "ScrollArea": {"scrollbarSize":8},
+        "Children": {
+          "_children": {
+            "ctrl_1724766227035": {
+              "_children": {
+                "Core": {"name":"LookHereRow1","id":"ctrl_1724766227035","controlType":"Label"},
+                "Transform": {"x":6,"y":6,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"01  Glass Pad","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227036": {
+              "_children": {
+                "Core": {"name":"LookHereRow2","id":"ctrl_1724766227036","controlType":"Label"},
+                "Transform": {"x":6,"y":32,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"02  Analog Brass","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227037": {
+              "_children": {
+                "Core": {"name":"LookHereRow3","id":"ctrl_1724766227037","controlType":"Label"},
+                "Transform": {"x":6,"y":58,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"03  Sub Bass","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227038": {
+              "_children": {
+                "Core": {"name":"LookHereRow4","id":"ctrl_1724766227038","controlType":"Label"},
+                "Transform": {"x":6,"y":84,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"04  Bell Tree","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227039": {
+              "_children": {
+                "Core": {"name":"LookHereRow5","id":"ctrl_1724766227039","controlType":"Label"},
+                "Transform": {"x":6,"y":110,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"05  Wide Strings","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227040": {
+              "_children": {
+                "Core": {"name":"LookHereRow6","id":"ctrl_1724766227040","controlType":"Label"},
+                "Transform": {"x":6,"y":136,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"06  Acid Line","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227041": {
+              "_children": {
+                "Core": {"name":"LookHereRow7","id":"ctrl_1724766227041","controlType":"Label"},
+                "Transform": {"x":6,"y":162,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"07  Soft Keys","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227042": {
+              "_children": {
+                "Core": {"name":"LookHereRow8","id":"ctrl_1724766227042","controlType":"Label"},
+                "Transform": {"x":6,"y":188,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"08  Noise Sweep","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227043": {
+              "_children": {
+                "Core": {"name":"LookHereRow9","id":"ctrl_1724766227043","controlType":"Label"},
+                "Transform": {"x":6,"y":214,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"09  Pluck Arp","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227044": {
+              "_children": {
+                "Core": {"name":"LookHereRow10","id":"ctrl_1724766227044","controlType":"Label"},
+                "Transform": {"x":6,"y":240,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"10  Dark Drone","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227045": {
+              "_children": {
+                "Core": {"name":"LookHereRow11","id":"ctrl_1724766227045","controlType":"Label"},
+                "Transform": {"x":6,"y":266,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"11  Tape Choir","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227046": {
+              "_children": {
+                "Core": {"name":"LookHereRow12","id":"ctrl_1724766227046","controlType":"Label"},
+                "Transform": {"x":6,"y":292,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"12  Hollow Flute","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            }
+          }
+        },
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"lookHere":{"_type":"Animation","name":"lookHere","enabled":true,"kind":"keyframes","trigger":{"type":"script","from":["*"],"to":[]},"targets":[{"path":"Transform"}],"frames":[{"at":0,"y":0},{"at":0.3,"y":-6},{"at":0.55,"y":0},{"at":0.75,"y":-2},{"at":1,"y":0}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:scroll-area:look-here","revision":1,"from":"lookHere"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LookHereCaption","id":"ctrl_1724766227047","controlType":"Label"},
+        "Transform": {"x":564,"y":256,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Look here","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LookHereHow","id":"ctrl_1724766227048","controlType":"Label"},
+        "Transform": {"x":564,"y":278,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A SCRIPT PLAYS IT","_children":{"Fill":{"colour":"FFE7B07A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LookHereWhat","id":"ctrl_1724766227049","controlType":"Label"},
+        "Transform": {"x":566,"y":296,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"jumps, as a panel says \"look here\"","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PopIn","id":"ctrl_1724766227050","description":"Pop in: grows in from nothing as the panel opens.","controlType":"ScrollArea"},
+        "Transform": {"x":837,"y":112,"width":220,"height":132},
+        "ScrollArea": {"scrollbarSize":8},
+        "Children": {
+          "_children": {
+            "ctrl_1724766227051": {
+              "_children": {
+                "Core": {"name":"PopInRow1","id":"ctrl_1724766227051","controlType":"Label"},
+                "Transform": {"x":6,"y":6,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"01  Glass Pad","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227052": {
+              "_children": {
+                "Core": {"name":"PopInRow2","id":"ctrl_1724766227052","controlType":"Label"},
+                "Transform": {"x":6,"y":32,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"02  Analog Brass","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227053": {
+              "_children": {
+                "Core": {"name":"PopInRow3","id":"ctrl_1724766227053","controlType":"Label"},
+                "Transform": {"x":6,"y":58,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"03  Sub Bass","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227054": {
+              "_children": {
+                "Core": {"name":"PopInRow4","id":"ctrl_1724766227054","controlType":"Label"},
+                "Transform": {"x":6,"y":84,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"04  Bell Tree","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227055": {
+              "_children": {
+                "Core": {"name":"PopInRow5","id":"ctrl_1724766227055","controlType":"Label"},
+                "Transform": {"x":6,"y":110,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"05  Wide Strings","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227056": {
+              "_children": {
+                "Core": {"name":"PopInRow6","id":"ctrl_1724766227056","controlType":"Label"},
+                "Transform": {"x":6,"y":136,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"06  Acid Line","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227057": {
+              "_children": {
+                "Core": {"name":"PopInRow7","id":"ctrl_1724766227057","controlType":"Label"},
+                "Transform": {"x":6,"y":162,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"07  Soft Keys","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227058": {
+              "_children": {
+                "Core": {"name":"PopInRow8","id":"ctrl_1724766227058","controlType":"Label"},
+                "Transform": {"x":6,"y":188,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"08  Noise Sweep","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227059": {
+              "_children": {
+                "Core": {"name":"PopInRow9","id":"ctrl_1724766227059","controlType":"Label"},
+                "Transform": {"x":6,"y":214,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"09  Pluck Arp","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227060": {
+              "_children": {
+                "Core": {"name":"PopInRow10","id":"ctrl_1724766227060","controlType":"Label"},
+                "Transform": {"x":6,"y":240,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"10  Dark Drone","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227061": {
+              "_children": {
+                "Core": {"name":"PopInRow11","id":"ctrl_1724766227061","controlType":"Label"},
+                "Transform": {"x":6,"y":266,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"11  Tape Choir","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227062": {
+              "_children": {
+                "Core": {"name":"PopInRow12","id":"ctrl_1724766227062","controlType":"Label"},
+                "Transform": {"x":6,"y":292,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"12  Hollow Flute","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            }
+          }
+        },
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"popIn":{"_type":"Animation","name":"popIn","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":0.6,"opacity":0},{"at":0.6,"scale":1.02,"opacity":1},{"at":1,"scale":1,"opacity":1}],"duration":560,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:scroll-area:pop-in","revision":1,"from":"popIn"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PopInCaption","id":"ctrl_1724766227063","controlType":"Label"},
+        "Transform": {"x":826,"y":256,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pop in","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PopInHow","id":"ctrl_1724766227064","controlType":"Label"},
+        "Transform": {"x":826,"y":278,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FFE7B07A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PopInWhat","id":"ctrl_1724766227065","controlType":"Label"},
+        "Transform": {"x":828,"y":296,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"grows in from nothing as the panel opens","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BeatPulse","id":"ctrl_1724766227066","description":"Beat pulse: pulses on each beat while the transport plays.","controlType":"ScrollArea"},
+        "Transform": {"x":51,"y":364,"width":220,"height":132},
+        "ScrollArea": {"scrollbarSize":8},
+        "Children": {
+          "_children": {
+            "ctrl_1724766227067": {
+              "_children": {
+                "Core": {"name":"BeatPulseRow1","id":"ctrl_1724766227067","controlType":"Label"},
+                "Transform": {"x":6,"y":6,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"01  Glass Pad","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227068": {
+              "_children": {
+                "Core": {"name":"BeatPulseRow2","id":"ctrl_1724766227068","controlType":"Label"},
+                "Transform": {"x":6,"y":32,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"02  Analog Brass","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227069": {
+              "_children": {
+                "Core": {"name":"BeatPulseRow3","id":"ctrl_1724766227069","controlType":"Label"},
+                "Transform": {"x":6,"y":58,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"03  Sub Bass","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227070": {
+              "_children": {
+                "Core": {"name":"BeatPulseRow4","id":"ctrl_1724766227070","controlType":"Label"},
+                "Transform": {"x":6,"y":84,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"04  Bell Tree","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227071": {
+              "_children": {
+                "Core": {"name":"BeatPulseRow5","id":"ctrl_1724766227071","controlType":"Label"},
+                "Transform": {"x":6,"y":110,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"05  Wide Strings","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227072": {
+              "_children": {
+                "Core": {"name":"BeatPulseRow6","id":"ctrl_1724766227072","controlType":"Label"},
+                "Transform": {"x":6,"y":136,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"06  Acid Line","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227073": {
+              "_children": {
+                "Core": {"name":"BeatPulseRow7","id":"ctrl_1724766227073","controlType":"Label"},
+                "Transform": {"x":6,"y":162,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"07  Soft Keys","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227074": {
+              "_children": {
+                "Core": {"name":"BeatPulseRow8","id":"ctrl_1724766227074","controlType":"Label"},
+                "Transform": {"x":6,"y":188,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"08  Noise Sweep","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227075": {
+              "_children": {
+                "Core": {"name":"BeatPulseRow9","id":"ctrl_1724766227075","controlType":"Label"},
+                "Transform": {"x":6,"y":214,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"09  Pluck Arp","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227076": {
+              "_children": {
+                "Core": {"name":"BeatPulseRow10","id":"ctrl_1724766227076","controlType":"Label"},
+                "Transform": {"x":6,"y":240,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"10  Dark Drone","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227077": {
+              "_children": {
+                "Core": {"name":"BeatPulseRow11","id":"ctrl_1724766227077","controlType":"Label"},
+                "Transform": {"x":6,"y":266,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"08FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"11  Tape Choir","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1724766227078": {
+              "_children": {
+                "Core": {"name":"BeatPulseRow12","id":"ctrl_1724766227078","controlType":"Label"},
+                "Transform": {"x":6,"y":292,"width":196,"height":22},
+                "Background": {"_children":{"Fill":{"colour":"14FFFFFF"},"Border":{"enabled":false},"Corners":{"radius":4}}},
+                "Text": {"content":"12  Hollow Flute","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Inter","weight":"Medium","weightValue":500},"Position":{"justification":"left"}}}
+              },
+              "_type": "Control"
+            }
+          }
+        },
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"beatPulse":{"_type":"Animation","name":"beatPulse","enabled":true,"kind":"keyframes","trigger":{"type":"beat","every":1},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.2,"scale":1.03},{"at":1,"scale":1}],"duration":280,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:scroll-area:beat-pulse","revision":1,"from":"beatPulse"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BeatPulseCaption","id":"ctrl_1724766227079","controlType":"Label"},
+        "Transform": {"x":40,"y":508,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Beat pulse","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BeatPulseHow","id":"ctrl_1724766227080","controlType":"Label"},
+        "Transform": {"x":40,"y":530,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"TRANSPORT BEAT","_children":{"Fill":{"colour":"FFE7B07A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BeatPulseWhat","id":"ctrl_1724766227081","controlType":"Label"},
+        "Transform": {"x":42,"y":548,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"pulses on each beat while the transport plays","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:pulse",
+      "name": "Pulse",
+      "category": "Scroll area",
+      "tags": [
+        "Attention",
+        "always"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "pulse": {
+          "_type": "Animation",
+          "name": "pulse",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "scale": 1
+            },
+            {
+              "at": 0.5,
+              "scale": 1.03
+            },
+            {
+              "at": 1,
+              "scale": 1
+            }
+          ],
+          "duration": 1600,
+          "delay": 0,
+          "easing": "inOutSine",
+          "iterations": "infinite",
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:breathe",
+      "name": "Breathe",
+      "category": "Scroll area",
+      "tags": [
+        "Attention",
+        "always"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "breathe": {
+          "_type": "Animation",
+          "name": "breathe",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "opacity": 1
+            },
+            {
+              "at": 0.5,
+              "opacity": 0.6
+            },
+            {
+              "at": 1,
+              "opacity": 1
+            }
+          ],
+          "duration": 2400,
+          "delay": 0,
+          "easing": "inOutSine",
+          "iterations": "infinite",
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:look-here",
+      "name": "Look here",
+      "category": "Scroll area",
+      "tags": [
+        "Attention",
+        "a script plays it"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "lookHere": {
+          "_type": "Animation",
+          "name": "lookHere",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "script",
+            "from": [
+              "*"
+            ],
+            "to": []
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "y": 0
+            },
+            {
+              "at": 0.3,
+              "y": -6
+            },
+            {
+              "at": 0.55,
+              "y": 0
+            },
+            {
+              "at": 0.75,
+              "y": -2
+            },
+            {
+              "at": 1,
+              "y": 0
+            }
+          ],
+          "duration": 700,
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:pop-in",
+      "name": "Pop in",
+      "category": "Scroll area",
+      "tags": [
+        "Attention",
+        "panel opens"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "popIn": {
+          "_type": "Animation",
+          "name": "popIn",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "scale": 0.6,
+              "opacity": 0
+            },
+            {
+              "at": 0.6,
+              "scale": 1.02,
+              "opacity": 1
+            },
+            {
+              "at": 1,
+              "scale": 1,
+              "opacity": 1
+            }
+          ],
+          "duration": 560,
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:beat-pulse",
+      "name": "Beat pulse",
+      "category": "Scroll area",
+      "tags": [
+        "Attention",
+        "transport beat"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "beatPulse": {
+          "_type": "Animation",
+          "name": "beatPulse",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "beat",
+            "every": 1
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "scale": 1
+            },
+            {
+              "at": 0.2,
+              "scale": 1.03
+            },
+            {
+              "at": 1,
+              "scale": 1
+            }
+          ],
+          "duration": 280,
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    }
+  ]
+}
