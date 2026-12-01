@@ -25,8 +25,8 @@
  * history, as a control set library write is not.
  */
 import { derived, get, writable } from 'svelte/store';
-import { activePanel, updatePanel } from './panels.js';
-import { applyControlPatch } from './controls.js';
+import { activePanel, panels, updatePanel } from './panels.js';
+import { applyControlPatch, applyControlPatchesById } from './controls.js';
 import { activeControlSet, controlSetSources } from './controlSets.js';
 import { resolveControlForSet } from '../models/controlSetFamilies.js';
 import { beginHistoryTransaction, commitHistoryTransaction } from './history.js';
@@ -208,24 +208,33 @@ export const presetsToAdopt = derived([panelAnimationPresets, animationPresetLib
   return $panel.filter((preset) => !known.has(preset.id) && !BUILT_IN_BY_ID.has(preset.id));
 });
 
+/**
+ * The panel a command works on: the one named, as the Animation Designer names its own (it is not the
+ * active panel, stores/panels.js resolvePanelSelection), else the open one.
+ */
+function panelOf(panelId = null) {
+  return panelId != null ? get(panels).find((panel) => panel.id === panelId) ?? null : get(activePanel);
+}
+
 /** A preset by id: the panel's copy first, then yours, then a built-in. */
-export function presetById(id) {
-  return get(panelAnimationPresets).find((preset) => preset.id === id)
+export function presetById(id, panelId = null) {
+  const carried = panelId != null ? cleanList(panelOf(panelId)?.animationPresets) : get(panelAnimationPresets);
+  return carried.find((preset) => preset.id === id)
     ?? get(animationPresetLibrary).find((preset) => preset.id === id)
     ?? builtInPreset(id);
 }
 
-function controlsOfPanel() {
-  return flatControls(get(activePanel)?.controls ?? []);
+function controlsOfPanel(panelId = null) {
+  return flatControls(panelOf(panelId)?.controls ?? []);
 }
 
-function controlById(id) {
-  return controlsOfPanel().find((control) => control?._children?.Core?.id === id) ?? null;
+function controlById(id, panelId = null) {
+  return controlsOfPanel(panelId).find((control) => control?._children?.Core?.id === id) ?? null;
 }
 
-/** Put a preset in the open panel, replacing its copy of the same id. Inside a step. */
-function carryInPanel(preset) {
-  const panel = get(activePanel);
+/** Put a preset in the open panel (or the one named), replacing its copy of the same id. Inside a step. */
+function carryInPanel(preset, panelId = null) {
+  const panel = panelOf(panelId);
   if (!panel || !preset) return;
   const current = Array.isArray(panel.animationPresets) ? panel.animationPresets : [];
   const next = [...current.filter((entry) => entry?.id !== preset.id), preset];
@@ -269,27 +278,29 @@ export function saveAnimationPreset(controlId, names, { name, category = '', tag
 }
 
 /**
- * Put a preset on controls, linked unless `link` is false; it is carried by the panel when linked.
- * `{ applied: [{ controlId, names }], refused: [{ controlId, reason }] }`.
+ * Put a preset on controls, linked unless `link` is false; it is carried by the panel when linked. On the
+ * open panel, or with `panelId` on that one (the Animation Designer's). `{ applied: [{ controlId, names }],
+ * refused: [{ controlId, reason }] }`.
  */
-export function applyAnimationPreset(controlIds, presetId, { link = true } = {}) {
-  const preset = presetById(presetId);
+export function applyAnimationPreset(controlIds, presetId, { link = true, panelId = null } = {}) {
+  const preset = presetById(presetId, panelId);
   const applied = [];
   const refused = [];
   if (!preset) return { applied, refused: controlIds.map((controlId) => ({ controlId, reason: 'That preset is gone.' })) };
   step(`Apply animation preset ${preset.name}`, () => {
     for (const controlId of controlIds) {
-      const control = controlById(controlId);
+      const control = controlById(controlId, panelId);
       // Judged as the control is drawn too: a button's set decides which of a key's parts it shows.
       const drawn = control ? resolveControlForSet(control, get(activeControlSet), get(controlSetSources)) : null;
       const result = applyPresetPatch(control, preset, { link, drawn });
       if (!result.patch) { refused.push({ controlId, reason: result.reason }); continue; }
-      applyControlPatch(controlId, result.patch);
+      if (panelId != null) applyControlPatchesById(new Map([[controlId, result.patch]]), panelId);
+      else applyControlPatch(controlId, result.patch);
       applied.push({ controlId, names: result.names });
     }
     // What follows it, an animation or the settings it set (utils/presetSettings.js), follows the
     // panel's copy: the panel carries it.
-    if (link && applied.length && (Object.keys(preset.animations ?? {}).length || Object.keys(preset.fields ?? {}).length)) carryInPanel(preset);
+    if (link && applied.length && (Object.keys(preset.animations ?? {}).length || Object.keys(preset.fields ?? {}).length)) carryInPanel(preset, panelId);
   });
   return { applied, refused };
 }

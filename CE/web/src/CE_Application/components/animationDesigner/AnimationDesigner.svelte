@@ -5,13 +5,17 @@
    *
    *   header     the panel, the transport: Play, the time, 0.25× / 0.5× / 1×, Snap, Loop
    *   library    the effects (sceneModel.js SCENE_EFFECTS) and your own (Mine), to drag onto a
-   *              control on the stage or a track, or to click onto the control picked
+   *              control on the stage or a track, or to click onto the control picked; and under
+   *              Components every component's built-in presets (BuiltinPresetList.svelte), applied
+   *              to the control picked as the Animation tab's library applies them
    *   stage      the panel, drawn live and posed at the playhead (stores/sceneStage.js); a click picks
    *              a control, Hover and Press try a trigger. Nothing on it reaches the synth: its
    *              controls are never touched, only shown, and no script runs for it
    *   settings   the selected clip (ClipSettings.svelte)
    *   scenes     the panel's scenes, and each control's own keyframe animations and text effects —
-   *              "separate AND as a scene": one animation, two views, never a copy
+   *              "separate AND as a scene": one animation, two views, never a copy; and, read only
+   *              and off the timeline, what has no place on one: each control's transitions and its
+   *              own motion, with the way into the Animation tab
    *   timeline   the scene's tracks and clips (SceneTimeline.svelte)
    *
    * It plays only under the playhead (the owner's rule): Play moves the playhead, and the stage is
@@ -28,10 +32,14 @@
   import SceneTimeline from './SceneTimeline.svelte';
   import ClipSettings from './ClipSettings.svelte';
   import { panels, updatePanel, activeEditorTab } from '../../stores/panels.js';
-  import { applyControlPatchesById } from '../../stores/controls.js';
+  import { applyControlPatchesById, replaceControlsById } from '../../stores/controls.js';
   import { registerHistoryContext, scheduleSnapshot } from '../../stores/history.js';
   import { updatePanelPreviewSession } from '../../stores/interactionPreview.js';
-  import { animationPresetLibrary, saveEffectAsPreset } from '../../stores/animationPresetLibrary.js';
+  import { animationPresetLibrary, applyAnimationPreset, saveEffectAsPreset } from '../../stores/animationPresetLibrary.js';
+  import BuiltinPresetList from '../animation/BuiltinPresetList.svelte';
+  import { openerFor } from '../../utils/dockOpeners.js';
+  import { activateEditorTarget } from '../../stores/editorTarget.js';
+  import { displayTabRequest } from '../../stores/displayTab.js';
   import { fileCache } from '../../stores/fileCache.js';
   import { SCENE_STAGE } from '../../stores/sceneStage.js';
   import { cleanSceneList, cleanClock, cleanMarkers, newSceneId, patternPlace, SCENE_TRIGGER_TYPES, CLOCK_SOURCES, CLOCK_FOLLOWS, CLOCK_RELEASES, DRAG_DIRECTIONS } from '../../utils/sceneFormat.js';
@@ -56,6 +64,7 @@
     SCENE_EFFECTS, SCENE_EFFECT_CATEGORIES, sceneEffect, effectFromPreset, newScene, newClip, addClip, moveClip,
     patternPlacesOf, effectOnlyMoves,
     resizeClip, removeClip, duplicateClip, setClipEffect, setClipTarget, tracksOf, controlScenes, clipAnimation, targetLabel,
+    controlsOffTimeline,
   } from '../../utils/sceneModel.js';
   import { flatControls, flatControlsWithPanelRects } from '../../utils/containment.js';
   import { buildSolidStyle, buildGradientStyle, buildLayerStyle } from '../../utils/backgroundCSS.js';
@@ -68,6 +77,8 @@
   let flat = $derived(flatControls(controls));
   let panelScenes = $derived(cleanSceneList(panel?.animationScenes));
   let ownScenes = $derived(controlScenes(controls));
+  // What of the controls' own motion has no place on the timeline: listed, not played here.
+  let offTimeline = $derived(controlsOffTimeline(controls));
 
   let sceneId = $state('');
   let scene = $derived(panelScenes.find((entry) => entry.id === sceneId) ?? ownScenes.find((entry) => entry.id === sceneId) ?? panelScenes[0] ?? ownScenes[0] ?? null);
@@ -126,19 +137,30 @@
   $effect(() => { stage.set({ scene, at, playing: false, phase: 'a' }); });
 
   // --- Undo -----------------------------------------------------------------------------------------
-  /** What the Designer edits, as plain data: the panel's scenes, and each animated control's Animations. */
+  // The controls a built-in preset was put on from here: a preset writes their states, their settings
+  // and their transitions too, not only what plays on a scene's clock, so undo keeps them whole.
+  // Added before the preset goes on, so the step's "before" has them.
+  let wholeControls = new Set();
+
+  /**
+   * What the Designer edits, as plain data: the panel's scenes, each animated control's Animations, and
+   * (for the built-in presets) the presets the panel carries and the controls one was put on, whole.
+   */
   function designerState() {
     const current = get(panels).find((entry) => entry.id === panelId);
     if (!current) return null;
     const animations = {};
+    const whole = {};
     for (const control of flatControls(current.controls ?? [])) {
+      const id = control?._children?.Core?.id;
+      if (wholeControls.has(id)) { whole[id] = control; continue; }
       const section = control?._children?.Animations;
       if (!section) continue;
       if (Object.values(section._children ?? {}).some((node) => ['keyframes', 'text', 'value'].includes(String(node?.kind)))) {
-        animations[control._children.Core.id] = section;
+        animations[id] = section;
       }
     }
-    return JSON.parse(JSON.stringify({ scenes: current.animationScenes ?? [], animations }));
+    return JSON.parse(JSON.stringify({ scenes: current.animationScenes ?? [], animations, presets: current.animationPresets ?? [], whole }));
   }
   $effect(() => registerHistoryContext({
     kind: 'animationDesigner',
@@ -148,9 +170,11 @@
     restore: (snapshot) => {
       if (!snapshot) return;
       const copy = JSON.parse(JSON.stringify(snapshot));
-      updatePanel(panelId, { animationScenes: copy.scenes });
+      updatePanel(panelId, { animationScenes: copy.scenes, ...(copy.presets ? { animationPresets: copy.presets } : {}) });
       const patches = new Map(Object.entries(copy.animations).map(([id, section]) => [id, { Animations: section }]));
       if (patches.size) applyControlPatchesById(patches, panelId);
+      const whole = new Map(Object.entries(copy.whole ?? {}));
+      if (whole.size) replaceControlsById(whole, panelId);
     },
   }));
 
@@ -366,7 +390,28 @@
   let shownEffects = $derived(category === 'Mine' ? mine : category === 'All' ? [...SCENE_EFFECTS, ...mine] : SCENE_EFFECTS.filter((entry) => entry.category === category));
   // Whole scenes kept to use again (utils/scenePreset.js), under Scenes: the built-in ones, yours, and
   // those this panel carries (stores/scenePresetLibrary.js); each one a .cescene file to export.
-  const LIBRARY_CATEGORIES = [...SCENE_EFFECT_CATEGORIES, 'Scenes'];
+  const LIBRARY_CATEGORIES = [...SCENE_EFFECT_CATEGORIES, 'Components', 'Scenes'];
+
+  /**
+   * A built-in preset (Components) on the control picked, as the Animation tab's library puts it on:
+   * linked, carried by the panel, refused with the same reason. One undo step takes it off again.
+   */
+  function applyBuiltIn(preset) {
+    if (!pickedId) { note = 'Pick a control on the stage to put it on.'; return; }
+    wholeControls = new Set([...wholeControls, pickedId]);
+    // One undo step of its own (stores/animationPresetLibrary.js), here in the Designer's history.
+    // On this panel by its id: with the Designer in front it is not the active panel.
+    const { applied, refused } = applyAnimationPreset([pickedId], preset.id, { panelId });
+    note = applied.length ? `${preset.name} on ${picked?._children?.Core?.name ?? pickedId}, linked.` : `Not on ${picked?._children?.Core?.name ?? pickedId}: ${refused[0]?.reason ?? 'it does not fit.'}`;
+  }
+
+  /** The panel, and its dock's Animation tab on this control: where transitions and motion are edited. */
+  function openAnimationTab(controlId) {
+    const opener = openerFor('animation');
+    activeEditorTab.set({ type: 'panel', id: panelId });
+    if (opener?.kind) activateEditorTarget(opener.kind, controlId, null);
+    displayTabRequest.set({ tab: opener?.tab ?? 'animation' });
+  }
   let scenePresetCards = $derived(scenePresetEntries($scenePresetLibrary, scenePresetsOf(panel)));
   let presetPick = $state('');
   let pickedEntry = $derived(category === 'Scenes' ? scenePresetCards.find((entry) => entry.preset.id === presetPick) ?? null : null);
@@ -519,7 +564,11 @@
       {/each}
     </div>
     <div class="cards">
-      {#if category === 'Scenes'}
+      {#if category === 'Components'}
+        <div class="components" data-designer-components>
+          <BuiltinPresetList control={picked} targets={pickedId ? [pickedId] : []} onapply={applyBuiltIn} onreport={(text) => { note = text; }} compact />
+        </div>
+      {:else if category === 'Scenes'}
         <button type="button" class="tb import" data-import-scene-preset onclick={importScenePreset}
                 title="Bring in a .cescene file someone sent you, into your scene presets">Import…</button>
         {#each scenePresetCards as entry (entry.preset.id)}
@@ -551,7 +600,9 @@
                         oncancel={() => { presetPick = ''; }} onremove={removePicked} onexport={() => exportScenePreset(pickedPreset)}
                         oncarry={carryPicked} onkeep={keepPicked} />
     {/if}
-    <p class="hint">{category === 'Scenes' ? 'A scene preset becomes a new scene: on controls you choose, or on every one that fits.' : 'Drag an effect onto a control, or onto a track.'}</p>
+    <p class="hint">{category === 'Scenes' ? 'A scene preset becomes a new scene: on controls you choose, or on every one that fits.'
+      : category === 'Components' ? (pickedId ? `Each component's own presets, judged on ${picked?._children?.Core?.name ?? pickedId}: Apply puts one on it, linked.` : 'Pick a control on the stage: its own component opens first, and each preset says whether it goes on it.')
+      : 'Drag an effect onto a control, or onto a track.'}</p>
   </aside>
 
   <section class="stage" aria-label="Stage">
@@ -622,13 +673,26 @@
           <span class="sn">{entry.name}</span><span class="st">{entry.clock ? clockText(entry.clock) : triggerText(entry.trigger)}</span>
         </button>
       {/each}
-      {#if ownScenes.length}
+      {#if ownScenes.length || offTimeline.length}
         <div class="sub">Controls' own</div>
         {#each ownScenes as entry (entry.id)}
           <button type="button" class="srow own" class:sel={scene?.id === entry.id} data-scene={entry.id} onclick={() => selectScene(entry.id)}>
             <span class="sn">{entry.name}</span>
           </button>
         {/each}
+        {#if offTimeline.length}
+          <!-- What eases a state change, and a control's own motion, play as their control's in Preview:
+               they have no place on a scene's clock, so they are listed here, not put on the timeline. -->
+          <div class="sub off" title="Transitions ease a state change, and a component's own motion is settings of its section: neither has a place on a scene's clock. Edit them in the Animation tab.">Off the timeline</div>
+          {#each offTimeline as entry (entry.controlId)}
+            <div class="srow offline" data-off-timeline={entry.controlId}>
+              <span class="sn">{entry.name}</span>
+              {#if entry.transitions.length}<span class="st" data-transitions>Transitions: {entry.transitions.join(', ')}</span>{/if}
+              {#if entry.motion.length}<span class="st" data-motion>Motion: {entry.motion.join(', ')}</span>{/if}
+              <button type="button" class="tb" data-open-animation-tab onclick={() => openAnimationTab(entry.controlId)}>Animation tab</button>
+            </div>
+          {/each}
+        {/if}
       {/if}
       {#if scene && !scene.own}
         <div class="sedit">
@@ -813,6 +877,10 @@
   .scenes { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding-bottom: 8px; border-right: 1px solid #2B323A; background: #151A1E; }
   .srow { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; margin: 0 6px; padding: 5px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #E8EEF3; font: inherit; text-align: left; cursor: pointer; }
   .srow:hover { background: #1E2328; }
+  .srow.offline { cursor: default; gap: 3px; }
+  .srow.offline:hover { background: transparent; }
+  .srow.offline .tb { margin-top: 2px; }
+  .components { display: flex; flex-direction: column; min-width: 0; }
   .srow.sel { border-color: #5AA9E6; background: #173A5A; }
   .srow.own .sn { color: #CCD3DA; }
   .sn { font-weight: 600; font-size: 13px; }

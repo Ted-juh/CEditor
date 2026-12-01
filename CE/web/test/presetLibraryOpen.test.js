@@ -48,3 +48,42 @@ test('a row\'s refusal is the reason Apply gives, said before Apply', () => {
   const knobLift = COMPONENT_PRESETS[0].groups.flatMap((group) => group.entries).find((entry) => entry.id === 'ce:knob:lift').preset;
   assert.notEqual(presetRefusal(tabs, knobLift, { drawn: tabs }), '');
 });
+
+test('a preset goes on a panel named by id, as the Animation Designer puts one on its own', async () => {
+  const { get } = await import('svelte/store');
+  const { initHistory, flushHistory } = await import('../src/CE_Application/stores/history.js');
+  const { panels, activePanelId, activeEditorTab, selectedComponentIds, addPanel, createPanel } = await import('../src/CE_Application/stores/panels.js');
+  const { addControl } = await import('../src/CE_Application/stores/controls.js');
+  const { componentWorkspaceMode } = await import('../src/CE_Application/stores/componentWorkspace.js');
+  const { applyAnimationPreset, resetAnimationPresetLibraryForTesting } = await import('../src/CE_Application/stores/animationPresetLibrary.js');
+  componentWorkspaceMode.set('panel'); panels.set([]); activePanelId.set(null);
+  activeEditorTab.set({ type: 'panel', id: null }); selectedComponentIds.set(new Set());
+  resetAnimationPresetLibraryForTesting();
+  initHistory(); addPanel(createPanel('Designed')); flushHistory();
+  const designed = get(panels)[0].id;
+  const knob = addControl('Knob')._children.Core.id;
+  addPanel(createPanel('In front')); flushHistory();   // another panel is the open one now
+  const result = applyAnimationPreset([knob], 'ce:knob:pop', { panelId: designed });
+  assert.deepEqual(result.refused, []);
+  const panel = get(panels).find((entry) => entry.id === designed);
+  const control = panel.controls.find((entry) => entry._children.Core.id === knob);
+  assert.ok(Object.values(control._children.Animations._children).some((node) => node?.preset?.id === 'ce:knob:pop'));
+  assert.ok(panel.animationPresets.some((preset) => preset.id === 'ce:knob:pop'), 'that panel carries it');
+  assert.equal((get(panels).find((entry) => entry.id !== designed).animationPresets ?? []).length, 0, 'the open one does not');
+});
+
+test('the Designer lists off the timeline what has no place on it: transitions and a component\'s own motion', async () => {
+  const { controlsOffTimeline } = await import('../src/CE_Application/utils/sceneModel.js');
+  const knob = createControl('Knob', { name: 'Cutoff' });
+  knob._children.Animations._children.lift = { _type: 'Animation', name: 'lift', kind: 'transition', trigger: { type: 'stateChange', to: ['hover'] }, targets: [] };
+  knob._children.Animations._children.glow = { _type: 'Animation', name: 'glow', kind: 'keyframes', trigger: { type: 'always' }, targets: [], frames: [] };
+  const tabs = createControl('TabContainer', { name: 'Pages' });
+  tabs._children.TabContainer.indicator = true;
+  const plain = createControl('Label', { name: 'Still' });
+  const list = controlsOffTimeline([knob, tabs, plain]);
+  const byName = Object.fromEntries(list.map((entry) => [entry.name, entry]));
+  assert.ok(byName.Cutoff.transitions.includes('lift'));
+  assert.ok(!byName.Cutoff.transitions.includes('glow'), 'keyframes are a scene of their own, on the timeline');
+  assert.deepEqual(byName.Pages.motion, ['Slide']);
+  assert.equal(byName.Still, undefined, 'a control with neither is not listed');
+});

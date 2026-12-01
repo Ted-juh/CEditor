@@ -2255,6 +2255,11 @@ There is one Designer per panel, and it closes with its panel.
   on meters and progress bars (the needle or the bar: a power-up sweep). A
   knob's own **Value** animations (the Animation tool's fifth kind) show under **Controls' own**,
   and **Save as preset** keeps a value clip in your library, to drop on any knob, slider, Macro or meter.
+
+  **Components** lists every component's built-in presets, as the Animation tab's **Library…** does:
+  pick a control on the stage and its own kind opens first, each preset saying whether it goes on it,
+  and the search finds the rest. **Apply** puts one on the control picked, linked, as the Animation
+  tab does, and one undo takes it off again.
 - **Stage** (middle). The panel as it looks, posed at the playhead. Click a control to pick it.
   Nothing on the stage reaches the synth. **Try a trigger** holds **Hover** or **Press** for a
   moment, so you can see a control's state animations.
@@ -2319,7 +2324,10 @@ There is one Designer per panel, and it closes with its panel.
   Under
   **Controls' own** is every animation the controls already have, each shown as a scene of one
   clip. It is the same animation, not a copy: move or stretch it here and the control's animation
-  changes.
+  changes. Below them, **Off the timeline**, is what has no place on a scene's clock: each control's
+  transitions, which ease a state change (a knob's **Lift** or **Grip**), and its own motion (a Tab
+  container's **Slide**). They are listed, not played here; **Animation tab** goes to the panel, its
+  Animation tab on that control, where they are edited.
 - **Timeline** (bottom). A track for each place a scene plays on.
   - Drag the ruler to scrub.
   - **+ Marker** (by the scene's name) puts a marker on the ruler at the playhead: a flag at a moment

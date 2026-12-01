@@ -36,6 +36,7 @@ import { partPlace } from './targetPaths.js';
 import { isSliderFamily, isSliderRendererPart } from './anatomyWords.js';
 import { BUTTON_DEVICE_TYPES, isButtonDevicePart } from '../models/buttonDeviceParts.js';
 import { METER_DEVICE_TYPES, isMeterDevicePart } from '../models/meterDeviceParts.js';
+import { motionSummary } from '../models/componentMotion.js';
 
 const CHANNELS = [...Object.keys(COLOUR_CHANNELS), GRADIENT_CHANNEL, IMAGE_CHANNEL];
 const deepCopy = (value) => JSON.parse(JSON.stringify(value));
@@ -251,6 +252,28 @@ export function controlScenes(controls) {
         clips: [{ id: `own:${name}`, controlId, target: target === VALUE_TARGET ? VALUE_TARGET : target.startsWith('Parts.') ? `Parts.${target.split('.')[1]}` : (target === 'Text' ? 'Text' : 'Transform'), start, length, effect: { ...effect, ...(kind === 'text' ? { duration } : {}) } }],
       });
     }
+  }
+  return out;
+}
+
+/**
+ * What of each control's own motion has no place on a scene's clock, and so is none of its scenes: its
+ * transitions, which ease a state change rather than play over time (a Knob's Lift, Grip and Readout),
+ * and its component's own motion, settings of its section (models/componentMotion.js: a Tab container's
+ * Slide). The Designer lists them under Controls' own, off the timeline, with the way into the
+ * Animation tab, where they are edited. `[{ controlId, name, transitions, motion }]`, each a list of
+ * words, for the controls that have any.
+ */
+export function controlsOffTimeline(controls) {
+  const out = [];
+  for (const control of flatControls(controls ?? [])) {
+    const controlId = control?._children?.Core?.id;
+    if (!controlId) continue;
+    const transitions = Object.entries(control._children.Animations?._children ?? {})
+      .filter(([, node]) => String(node?.kind ?? 'transition') === 'transition')
+      .map(([name]) => name);
+    const motion = motionSummary(control).sections.flatMap(({ on }) => on.map((item) => item.words));
+    if (transitions.length || motion.length) out.push({ controlId, name: nameOf(control), transitions, motion });
   }
   return out;
 }

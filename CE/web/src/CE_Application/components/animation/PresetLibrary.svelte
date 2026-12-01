@@ -8,12 +8,8 @@
    * Then each component's built-in presets (stores/animationPresetLibrary.js COMPONENT_PRESETS), under
    * its name and by group: Knob › Numbers, Ticks, Touch… Each says what plays it and what it does,
    * and applies linked, as yours do. The older built-ins stay the buttons on the strip.
-   *
-   * There are 955 of them, so the list opens on the control's own component, first and open, the rest
-   * closed under their names; a search finds a preset by its name, how it plays, what it does or its
-   * group, in every component. Each row shown says whether it goes on the control as its set draws it,
-   * and why not where it will not (animationPresetModel.js presetRefusal, the reason Apply would give):
-   * dimmed, not hidden, since a refusal is often one setting away (add a page, show the tab strip).
+   * There are 955 of them: BuiltinPresetList.svelte opens on the control's own, searches them, and
+   * says of each what Apply would refuse; the Animation Designer's library shows the same list.
    *
    * Save: a name, a category and tags; this animation or all of the control's (a recipe); your
    * library or this panel only; its colours, or the control's. It says what the preset needs and
@@ -22,18 +18,16 @@
   import X from 'lucide-svelte/icons/x';
   import { activePanel } from '../../stores/panels.js';
   import {
-    animationPresetLibrary, panelAnimationPresets, presetsToAdopt, adoptPanelPresets, applyAnimationPreset, COMPONENT_PRESETS,
+    animationPresetLibrary, panelAnimationPresets, presetsToAdopt, adoptPanelPresets, applyAnimationPreset,
     importPresetText, removeFromLibrary, removeFromPanel, saveAnimationPreset, updatePanelPreset,
   } from '../../stores/animationPresetLibrary.js';
-  import { buildPreset, presetFileText, presetFitsTypes, presetFollowerCounts, presetNeeds, presetRefusal } from '../../utils/animationPresetModel.js';
-  import { presetComponentOf } from '../../stores/animationPresetLibrary.js';
-  import { activeControlSet, controlSetSources } from '../../stores/controlSets.js';
-  import { resolveControlForSet } from '../../models/controlSetFamilies.js';
+  import { buildPreset, presetFileText, presetFitsTypes, presetFollowerCounts, presetNeeds } from '../../utils/animationPresetModel.js';
   import { flatControls } from '../../utils/containment.js';
   import { COMPONENT_TYPES, createControl } from '../../models/componentTypes.js';
   import { openTypedDocument, saveTypedDocumentAs } from '../../stores/typedDocuments.js';
   import { effectFromPreset } from '../../utils/sceneModel.js';
   import EffectPreview from './EffectPreview.svelte';
+  import BuiltinPresetList from './BuiltinPresetList.svelte';
 
   let {
     mode = 'library',
@@ -50,41 +44,6 @@
   let followers = $derived(presetFollowerCounts(flatControls($activePanel?.controls ?? [])));
   let mineIds = $derived(new Set($animationPresetLibrary.map((preset) => preset.id)));
 
-  // --- The built-ins: the control's own first and open, a search, and each row's fit ----------------
-  let ownComponent = $derived(presetComponentOf(control));
-  let components = $derived(ownComponent
-    ? [...COMPONENT_PRESETS.filter((entry) => entry.component === ownComponent), ...COMPONENT_PRESETS.filter((entry) => entry.component !== ownComponent)]
-    : COMPONENT_PRESETS);
-  // Opened or closed by hand, for the control they were opened on; another control starts afresh.
-  let toggled = $state({ controlId: '', names: new Set() });
-  let toggledHere = $derived(toggled.controlId === controlId ? toggled.names : new Set());
-  const isOpen = (name) => (name === ownComponent) !== toggledHere.has(name);
-  function toggleComponent(name) {
-    const names = new Set(toggledHere);
-    if (names.has(name)) names.delete(name); else names.add(name);
-    toggled = { controlId, names };
-  }
-  let query = $state('');
-  let words = $derived(query.trim().toLowerCase().split(/\s+/).filter(Boolean));
-  const matches = (component, group, entry) => {
-    const text = `${component} ${group.label} ${entry.name} ${entry.how} ${entry.what}`.toLowerCase();
-    return words.every((word) => text.includes(word));
-  };
-  // What the search leaves of each component: its groups with the presets that match, or all of them.
-  let listed = $derived(components.map((component) => ({
-    ...component,
-    count: component.groups.reduce((n, group) => n + group.entries.length, 0),
-    groups: words.length
-      ? component.groups.map((group) => ({ ...group, entries: group.entries.filter((entry) => matches(component.component, group, entry)) })).filter((group) => group.entries.length)
-      : component.groups,
-  })).filter((component) => !words.length || component.groups.length));
-  let found = $derived(words.length ? listed.reduce((n, component) => n + component.groups.reduce((m, group) => m + group.entries.length, 0), 0) : 0);
-  // The control as its set draws it, as Apply judges it (stores/animationPresetLibrary.js).
-  let drawn = $derived(control ? resolveControlForSet(control, $activeControlSet, $controlSetSources) : null);
-  const refusalOf = (preset) => (control ? presetRefusal(control, preset, { drawn }) : '');
-  // Apply refused on the only control it would go on says so before it is pressed; with others
-  // selected it may fit them, and the report says which it did not.
-  let onlyThisControl = $derived(targets.length === 1 && targets[0] === controlId);
   // The row whose preview plays (EffectPreview.svelte): pointed at, or with focus inside it. A preset
   // of transitions has none: what it eases is a state change, which a stand-in does not have.
   let previewId = $state('');
@@ -256,48 +215,7 @@
         <p class="none">This panel uses none.</p>
       {/each}
     </div>
-    <div class="sect search" data-builtin-search>
-      <input class="txt" type="search" bind:value={query} placeholder="Search the built-in presets: glide, flash, demo…"
-             aria-label="Search the built-in presets" />
-      {#if words.length}<span class="found" data-found>{found ? plural(found, 'preset') : 'None found'}</span>{/if}
-    </div>
-    {#each listed as component (component.component)}
-      {@const open = words.length > 0 || isOpen(component.component)}
-      <div class="sect builtin" class:own={component.component === ownComponent} data-builtin-component={component.component}
-           data-builtin-count={component.count} data-builtin-groups={component.groups.map((group) => group.label).join('|')}
-           data-builtin-first={component.groups[0]?.entries[0] ? `${component.groups[0].entries[0].name} ${component.groups[0].entries[0].how}` : ''}>
-        <button type="button" class="sh tog" aria-expanded={open} disabled={words.length > 0} onclick={() => toggleComponent(component.component)}>
-          <span class="chev" aria-hidden="true">{open ? '▾' : '▸'}</span>
-          <b>{component.component}</b>
-          <span>{words.length ? plural(component.groups.reduce((n, group) => n + group.entries.length, 0), 'found') : plural(component.count, 'built-in preset')}{component.component === ownComponent ? ` · this control's` : ''}</span>
-        </button>
-        {#if open}
-          {#each component.groups as group (group.id)}
-            <div class="gh" data-builtin-group={group.id}><b>{group.label}</b> <span>{group.note}</span></div>
-            {#each group.entries as entry (entry.id)}
-              {@const carried = panelById.get(entry.id)}
-              {@const shown = effectFromPreset(entry.preset)}
-              {@const refused = refusalOf(entry.preset)}
-              <div class="row" class:refused={!!refused} data-builtin-preset={entry.id} {...previewOn(`builtin:${entry.id}`)}>
-                {#if shown}<EffectPreview entry={shown} active={previewId === `builtin:${entry.id}`} />{:else}<span class="nopv" aria-hidden="true"></span>{/if}
-                <span class="nm">{entry.name} <i>{entry.how}</i></span>
-                {#if refused}
-                  <span class="meta why" data-refused title={refused}>{refused}</span>
-                {:else}
-                  <span class="meta" title={entry.what}>{entry.on === 'label' ? `on its name Label: ${entry.what}` : entry.what}</span>
-                {/if}
-                <span class="btns">
-                  {#if carried && carried.revision < entry.preset.revision}
-                    <button type="button" class="tb" title="Bring this panel's copy and what follows it up to this version" onclick={() => onreport(updatePanelPreset(entry.id).reason ?? `${entry.name} brought up to date here.`)}>Update panel</button>
-                  {/if}
-                  <button type="button" class="tb" disabled={!targets.length || (!!refused && onlyThisControl)} title={refused && onlyThisControl ? refused : ''} onclick={() => apply(entry.preset)}>Apply</button>
-                </span>
-              </div>
-            {/each}
-          {/each}
-        {/if}
-      </div>
-    {/each}
+    <BuiltinPresetList {control} {targets} onapply={apply} {onreport} />
   {/if}
 </div>
 
@@ -339,19 +257,5 @@
   .meta { grid-column: 2; grid-row: 2; font-size: 12px; color: #8A96A3; }
   .btns { grid-column: 3; grid-row: 1 / span 2; display: flex; align-items: center; gap: 4px; }
   .none { margin: 0; font-size: 12px; color: #8A96A3; }
-  .search { flex-direction: row; align-items: center; gap: 8px; margin-top: 4px; }
-  .search .txt { flex: 1 1 auto; }
-  .found { flex: none; font-size: 12px; color: #8A96A3; }
-  .tog { width: 100%; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .tog:disabled { cursor: default; }
-  .tog b { font-weight: 600; }
-  .chev { width: 10px; color: #8A96A3; font-size: 11px; }
-  .own .tog b { color: #E8F4FF; }
-  .row.refused { opacity: 0.55; }
-  .row.refused .why { color: #F0C27B; white-space: normal; }
-  .gh { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; padding: 0 2px; }
-  .gh b { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #CCD3DA; }
-  .gh span { font-size: 12px; color: #8A96A3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .nm i { font-style: normal; font-weight: 400; font-size: 12px; color: #7FC4B8; margin-left: 4px; }
   .meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
