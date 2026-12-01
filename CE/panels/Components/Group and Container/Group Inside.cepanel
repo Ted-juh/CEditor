@@ -281,7 +281,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:group:lit":{"revision":1,"fields":{"Frame.lit":true}}}}
       },
       "_type": "Control"
     },
@@ -354,7 +354,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:group:cascade":{"revision":1,"fields":{"Frame.cascade":true}}}}
       },
       "_type": "Control"
     },
@@ -393,6 +393,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:group:lit",
+      "name": "Lit",
+      "category": "Group and Container",
+      "tags": [
+        "Inside",
+        "while used"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Frame.lit": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:group:cascade",
+      "name": "Cascade",
+      "category": "Group and Container",
+      "tags": [
+        "Inside",
+        "panel opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Frame.cascade": true
+      }
     }
   ]
 }

@@ -224,7 +224,7 @@
         "Core": {"name":"Progression","id":"ctrl_1789386656002","description":"Progression: four chords, a bar each; never in a plug-in.","controlType":"ChordPad"},
         "Transform": {"x":174,"y":96,"width":236,"height":250},
         "ChordPad": {"demo":"progression"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:progression":{"revision":1,"fields":{"ChordPad.demo":"progression"}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"ProgressionGrid","id":"ctrl_1789386656006","description":"Progression, grid: the same four chords on a pad laid out as a grid.","controlType":"ChordPad"},
         "Transform": {"x":436,"y":96,"width":236,"height":250},
         "ChordPad": {"layout":"grid","demo":"progression"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:progression":{"revision":1,"fields":{"ChordPad.demo":"progression"}}}}
       },
       "_type": "Control"
     },
@@ -296,7 +296,7 @@
         "Core": {"name":"Walk","id":"ctrl_1789386656010","description":"Walk: it walks its notes, drawn; never in a plug-in.","controlType":"Arp"},
         "Transform": {"x":698,"y":178,"width":236,"height":86},
         "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"demo":"walk"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:walk":{"revision":1,"fields":{"Arp.demo":"walk"}}}}
       },
       "_type": "Control"
     },
@@ -335,6 +335,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:progression",
+      "name": "Progression",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ChordPad.demo": "progression"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:walk",
+      "name": "Walk",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Arp.demo": "walk"
+      }
     }
   ]
 }

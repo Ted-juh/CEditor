@@ -271,7 +271,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:scroll-area:glide":{"revision":1,"fields":{"ScrollArea.glide":true}}}}
       },
       "_type": "Control"
     },
@@ -419,7 +419,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:scroll-area:spring":{"revision":1,"fields":{"ScrollArea.bounce":true}}}}
       },
       "_type": "Control"
     },
@@ -567,7 +567,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:scroll-area:fade":{"revision":1,"fields":{"ScrollArea.edgeFade":true}}}}
       },
       "_type": "Control"
     },
@@ -606,6 +606,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:glide",
+      "name": "Glide",
+      "category": "Scroll area",
+      "tags": [
+        "Content",
+        "as it scrolls"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ScrollArea.glide": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:spring",
+      "name": "Spring",
+      "category": "Scroll area",
+      "tags": [
+        "Content",
+        "at an end"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ScrollArea.bounce": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:fade",
+      "name": "Fade",
+      "category": "Scroll area",
+      "tags": [
+        "Content",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ScrollArea.edgeFade": true
+      }
     }
   ]
 }

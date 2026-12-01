@@ -304,7 +304,7 @@
         "Core": {"name":"WallFlash","id":"ctrl_1781774592002","description":"Wall flash: the wall it hits flashes where it hit.","controlType":"Kinetic"},
         "Transform": {"x":174,"y":112,"width":236,"height":150},
         "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.25,"y":0.3,"vx":0.4662074762029983,"vy":0.5874951822206126},"wallFlash":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:kinetic:wall-flash":{"revision":1,"fields":{"Kinetic.wallFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -340,7 +340,7 @@
         "Core": {"name":"ImpactRing","id":"ctrl_1781774592006","description":"Impact ring: a ring spreads from where it hit.","controlType":"Kinetic"},
         "Transform": {"x":436,"y":112,"width":236,"height":150},
         "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.4,"y":0.42,"vx":-0.44137583794150936,"vy":0.6063723028646926},"impactRing":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:kinetic:impact-ring":{"revision":1,"fields":{"Kinetic.impactRing":true}}}}
       },
       "_type": "Control"
     },
@@ -376,7 +376,7 @@
         "Core": {"name":"BounceCount","id":"ctrl_1781774592010","description":"Bounce count: the bounces counted in the corner.","controlType":"Kinetic"},
         "Transform": {"x":698,"y":112,"width":236,"height":150},
         "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.55,"y":0.54,"vx":-0.7023425154680972,"vy":-0.26308742076721486},"bounceCount":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:kinetic:bounce-count":{"revision":1,"fields":{"Kinetic.bounceCount":true}}}}
       },
       "_type": "Control"
     },
@@ -415,6 +415,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:wall-flash",
+      "name": "Wall flash",
+      "category": "Kinetic",
+      "tags": [
+        "Walls",
+        "each bounce"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.wallFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:impact-ring",
+      "name": "Impact ring",
+      "category": "Kinetic",
+      "tags": [
+        "Walls",
+        "each bounce"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.impactRing": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:bounce-count",
+      "name": "Bounce count",
+      "category": "Kinetic",
+      "tags": [
+        "Walls",
+        "each bounce"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.bounceCount": true
+      }
     }
   ]
 }

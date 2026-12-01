@@ -159,7 +159,7 @@
         "Core": {"name":"ZoneGlow","id":"ctrl_1758676093002","description":"Zone glow: the zone under the finger lights up.","controlType":"NoteRibbon"},
         "Transform": {"x":43,"y":96,"width":236,"height":110},
         "NoteRibbon": {"zoneGlow":true,"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:zone-glow":{"revision":1,"fields":{"NoteRibbon.zoneGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Trail","id":"ctrl_1758676093006","description":"Trail: a trail of where the finger slid, fading.","controlType":"NoteRibbon"},
         "Transform": {"x":305,"y":96,"width":236,"height":110},
         "NoteRibbon": {"trail":true,"demo":"glide"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:trail":{"revision":1,"fields":{"NoteRibbon.trail":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Ripple","id":"ctrl_1758676093010","description":"Ripple: a ring spreads where the finger lands.","controlType":"NoteRibbon"},
         "Transform": {"x":567,"y":96,"width":236,"height":110},
         "NoteRibbon": {"ripple":true,"demo":"arpeggio"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:ripple":{"revision":1,"fields":{"NoteRibbon.ripple":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"Lift","id":"ctrl_1758676093014","description":"Lift: the touch grows while the finger is down.","controlType":"NoteRibbon"},
         "Transform": {"x":829,"y":96,"width":236,"height":110},
         "NoteRibbon": {"lift":true,"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:lift":{"revision":1,"fields":{"NoteRibbon.lift":true}}}}
       },
       "_type": "Control"
     },
@@ -306,6 +306,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:zone-glow",
+      "name": "Zone glow",
+      "category": "Note Ribbon",
+      "tags": [
+        "Touch",
+        "under the finger"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.zoneGlow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:trail",
+      "name": "Trail",
+      "category": "Note Ribbon",
+      "tags": [
+        "Touch",
+        "as it slides"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.trail": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:ripple",
+      "name": "Ripple",
+      "category": "Note Ribbon",
+      "tags": [
+        "Touch",
+        "as it lands"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.ripple": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:lift",
+      "name": "Lift",
+      "category": "Note Ribbon",
+      "tags": [
+        "Touch",
+        "while held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.lift": true
+      }
     }
   ]
 }

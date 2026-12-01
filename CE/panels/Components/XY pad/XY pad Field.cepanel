@@ -288,7 +288,7 @@
         "Core": {"name":"LitGrid","id":"ctrl_1765968938002","description":"Lit grid: the grid lines near the puck light up.","controlType":"VectorJoystick"},
         "Transform": {"x":90,"y":96,"width":200,"height":170},
         "Joystick": {"litGrid":true,"demo":"circle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:lit-grid":{"revision":1,"fields":{"Joystick.litGrid":true}}}}
       },
       "_type": "Control"
     },
@@ -324,7 +324,7 @@
         "Core": {"name":"GridRipple","id":"ctrl_1765968938006","description":"Grid ripple: a ripple runs across the grid from a touch.","controlType":"VectorJoystick"},
         "Transform": {"x":410,"y":96,"width":200,"height":170},
         "Joystick": {"gridRipple":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:grid-ripple":{"revision":1,"fields":{"Joystick.gridRipple":true}}}}
       },
       "_type": "Control"
     },
@@ -360,7 +360,7 @@
         "Core": {"name":"QuadrantTint","id":"ctrl_1765968938010","description":"Quadrant tint: the quadrant the puck is in is tinted.","controlType":"VectorJoystick"},
         "Transform": {"x":730,"y":96,"width":200,"height":170},
         "Joystick": {"quadrantTint":true,"demo":"figure8"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:quadrant-tint":{"revision":1,"fields":{"Joystick.quadrantTint":true}}}}
       },
       "_type": "Control"
     },
@@ -396,7 +396,7 @@
         "Core": {"name":"DrawOn","id":"ctrl_1765968938014","description":"Draw on: the frame, the grid and the crosshair draw themselves in, then the puck pops in.","controlType":"VectorJoystick"},
         "Transform": {"x":90,"y":370,"width":200,"height":170},
         "Joystick": {"drawOn":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:draw-on":{"revision":1,"fields":{"Joystick.drawOn":true}}}}
       },
       "_type": "Control"
     },
@@ -435,6 +435,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:lit-grid",
+      "name": "Lit grid",
+      "category": "XY pad",
+      "tags": [
+        "Field",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.litGrid": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:grid-ripple",
+      "name": "Grid ripple",
+      "category": "XY pad",
+      "tags": [
+        "Field",
+        "a touch"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.gridRipple": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:quadrant-tint",
+      "name": "Quadrant tint",
+      "category": "XY pad",
+      "tags": [
+        "Field",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.quadrantTint": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:draw-on",
+      "name": "Draw on",
+      "category": "XY pad",
+      "tags": [
+        "Field",
+        "panel opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.drawOn": true
+      }
     }
   ]
 }

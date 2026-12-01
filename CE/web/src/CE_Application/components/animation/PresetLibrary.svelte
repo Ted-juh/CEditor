@@ -19,7 +19,7 @@
     animationPresetLibrary, panelAnimationPresets, presetsToAdopt, adoptPanelPresets, applyAnimationPreset, COMPONENT_PRESETS,
     importPresetText, removeFromLibrary, removeFromPanel, saveAnimationPreset, updatePanelPreset,
   } from '../../stores/animationPresetLibrary.js';
-  import { buildPreset, presetFileText, presetFitsTypes, presetLink, presetNeeds } from '../../utils/animationPresetModel.js';
+  import { buildPreset, presetFileText, presetFitsTypes, presetFollowerCounts, presetNeeds } from '../../utils/animationPresetModel.js';
   import { flatControls } from '../../utils/containment.js';
   import { COMPONENT_TYPES, createControl } from '../../models/componentTypes.js';
   import { openTypedDocument, saveTypedDocumentAs } from '../../stores/typedDocuments.js';
@@ -37,16 +37,8 @@
   } = $props();
 
   let controlId = $derived(control?._children?.Core?.id ?? '');
-  let followers = $derived.by(() => {
-    const counts = new Map();
-    for (const entry of flatControls($activePanel?.controls ?? [])) {
-      for (const node of Object.values(entry?._children?.Animations?._children ?? {})) {
-        const link = presetLink(node);
-        if (link) counts.set(link.id, (counts.get(link.id) ?? 0) + 1);
-      }
-    }
-    return counts;
-  });
+  // What follows each preset here: its animations, and the controls whose settings it set.
+  let followers = $derived(presetFollowerCounts(flatControls($activePanel?.controls ?? [])));
   let mineIds = $derived(new Set($animationPresetLibrary.map((preset) => preset.id)));
   // The row whose preview plays (EffectPreview.svelte): pointed at, or with focus inside it. A preset
   // of transitions has none: what it eases is a state change, which a stand-in does not have.
@@ -65,8 +57,8 @@
   function apply(preset) {
     const { applied, refused } = applyAnimationPreset(targets, preset.id);
     const parts = [];
-    // Settings alone (a needle's ballistics) are set, with nothing to follow the preset.
-    if (applied.length) parts.push(`${preset.name} on ${plural(applied.length, 'control')}${Object.keys(preset.animations ?? {}).length ? ', linked' : ''}`);
+    // Linked whether it adds animations or only sets settings (utils/presetSettings.js).
+    if (applied.length) parts.push(`${preset.name} on ${plural(applied.length, 'control')}, linked`);
     if (refused.length) parts.push(`not on ${refused.length}: ${refused[0].reason}`);
     onreport(parts.join('; ') || 'Nothing to put it on.');
   }
@@ -212,7 +204,7 @@
           <span class="btns">
             <button type="button" class="tb" disabled={!targets.length} onclick={() => apply(preset)}>Apply</button>
             <button type="button" class="tb" onclick={() => exportPreset(preset)}>Export…</button>
-            <button type="button" class="tb" disabled={(followers.get(preset.id) ?? 0) > 0} title={(followers.get(preset.id) ?? 0) > 0 ? 'Animations follow it here: detach them first' : 'Stop carrying it in this panel'} onclick={() => removeHere(preset)}>Remove</button>
+            <button type="button" class="tb" disabled={(followers.get(preset.id) ?? 0) > 0} title={(followers.get(preset.id) ?? 0) > 0 ? 'Animations or settings follow it here: detach them first' : 'Stop carrying it in this panel'} onclick={() => removeHere(preset)}>Remove</button>
           </span>
         </div>
       {:else}

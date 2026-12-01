@@ -159,7 +159,7 @@
         "Core": {"name":"Sweep","id":"ctrl_1769563642002","description":"Sweep: a hand rolls the wheel up and down; never sent.","controlType":"Router"},
         "Transform": {"x":369,"y":112,"width":300,"height":150},
         "Router": {"testInput":0.12,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:router:sweep":{"revision":1,"fields":{"Router.demo":"sweep"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Breath","id":"ctrl_1769563642006","description":"Breath: a breath swells and lets go; never sent.","controlType":"Router"},
         "Transform": {"x":695,"y":112,"width":300,"height":150},
         "Router": {"testInput":0.29000000000000004,"demo":"breath"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:router:breath":{"revision":1,"fields":{"Router.demo":"breath"}}}}
       },
       "_type": "Control"
     },
@@ -234,6 +234,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:router:sweep",
+      "name": "Sweep",
+      "category": "Router",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Router.demo": "sweep"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:router:breath",
+      "name": "Breath",
+      "category": "Router",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Router.demo": "breath"
+      }
     }
   ]
 }

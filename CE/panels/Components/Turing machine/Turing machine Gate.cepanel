@@ -352,7 +352,7 @@
         "Core": {"name":"GateFlash","id":"ctrl_1728715702002","description":"Gate flash: the gate's light flashes as a step opens it.","controlType":"Turing"},
         "Transform": {"x":174,"y":120,"width":236,"height":112},
         "Turing": {"rate":3,"randomness":0.3,"gateFlash":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:gate-flash":{"revision":1,"fields":{"Turing.gateFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -388,7 +388,7 @@
         "Core": {"name":"Threshold","id":"ctrl_1728715702006","description":"Threshold: the gate's threshold drawn across the bars.","controlType":"Turing"},
         "Transform": {"x":436,"y":120,"width":236,"height":112},
         "Turing": {"rate":3,"randomness":0.3,"thresholdLine":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:threshold":{"revision":1,"fields":{"Turing.thresholdLine":true}}}}
       },
       "_type": "Control"
     },
@@ -424,7 +424,7 @@
         "Core": {"name":"GateRing","id":"ctrl_1728715702010","description":"Gate ring: a ring from the gate as it opens.","controlType":"Turing"},
         "Transform": {"x":698,"y":120,"width":236,"height":112},
         "Turing": {"rate":3,"randomness":0.3,"gateRing":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:gate-ring":{"revision":1,"fields":{"Turing.gateRing":true}}}}
       },
       "_type": "Control"
     },
@@ -463,6 +463,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:gate-flash",
+      "name": "Gate flash",
+      "category": "Turing machine",
+      "tags": [
+        "Gate",
+        "gate opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.gateFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:threshold",
+      "name": "Threshold",
+      "category": "Turing machine",
+      "tags": [
+        "Gate",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.thresholdLine": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:gate-ring",
+      "name": "Gate ring",
+      "category": "Turing machine",
+      "tags": [
+        "Gate",
+        "gate opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.gateRing": true
+      }
     }
   ]
 }

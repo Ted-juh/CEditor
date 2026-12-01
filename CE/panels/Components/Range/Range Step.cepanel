@@ -202,7 +202,8 @@
         "Core": {"name":"StepFlash","id":"ctrl_1707708575002","description":"Step flash: the − or + it went by flashes.","controlType":"Range"},
         "Transform": {"x":166,"y":120},
         "Behavior": {"max":127,"defaultStartValue":36,"defaultEndValue":84},
-        "Spinner": {"stepFlash":true,"demo":"count"}
+        "Spinner": {"stepFlash":true,"demo":"count"},
+        "Animations": {"presetSettings":{"ce:range:step-flash":{"revision":1,"fields":{"Spinner.stepFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -238,7 +239,8 @@
         "Core": {"name":"Throw","id":"ctrl_1707708575006","description":"Throw: the change thrown up from the field, +1.","controlType":"Range"},
         "Transform": {"x":402,"y":120},
         "Behavior": {"min":1,"max":127,"defaultEndValue":110},
-        "Spinner": {"deltaThrown":true,"demo":"count"}
+        "Spinner": {"deltaThrown":true,"demo":"count"},
+        "Animations": {"presetSettings":{"ce:range:throw":{"revision":1,"fields":{"Spinner.deltaThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -274,7 +276,8 @@
         "Core": {"name":"Bar","id":"ctrl_1707708575010","description":"Bar: a bar along the foot from low to high.","controlType":"Range"},
         "Transform": {"x":638,"y":120},
         "Behavior": {"min":1,"max":16,"defaultStartValue":4,"defaultEndValue":10},
-        "Spinner": {"rangeBar":true,"demo":"wander"}
+        "Spinner": {"rangeBar":true,"demo":"wander"},
+        "Animations": {"presetSettings":{"ce:range:bar":{"revision":1,"fields":{"Spinner.rangeBar":true}}}}
       },
       "_type": "Control"
     },
@@ -313,6 +316,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:range:step-flash",
+      "name": "Step flash",
+      "category": "Range",
+      "tags": [
+        "Step",
+        "a step"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.stepFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:range:throw",
+      "name": "Throw",
+      "category": "Range",
+      "tags": [
+        "Step",
+        "a step"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.deltaThrown": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:range:bar",
+      "name": "Bar",
+      "category": "Range",
+      "tags": [
+        "Step",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.rangeBar": true
+      }
     }
   ]
 }

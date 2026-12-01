@@ -265,7 +265,8 @@
         "Transform": {"x":53,"y":112,"width":190,"height":150},
         "Behavior": {"defaultValue":"p1"},
         "Value": {"rows":[{"id":"p1","displayText":"Warm Pad","internalValue":"p1","sendValue":0,"selectedByDefault":true,"icon":"♪","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p2","displayText":"Glass Bell","internalValue":"p2","sendValue":1,"icon":"◆","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p3","displayText":"Acid Bass","internalValue":"p3","sendValue":2,"icon":"●","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p4","displayText":"Soft Strings","internalValue":"p4","sendValue":3,"icon":"▲","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p5","displayText":"Brass Stab","internalValue":"p5","sendValue":4,"icon":"■","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p6","displayText":"Wire Lead","internalValue":"p6","sendValue":5,"icon":"✦","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p7","displayText":"Choir Air","internalValue":"p7","sendValue":6,"icon":"◐","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p8","displayText":"Sub Drone","internalValue":"p8","sendValue":7,"icon":"♫","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p9","displayText":"Pluck Echo","internalValue":"p9","sendValue":8,"icon":"✶","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p10","displayText":"Night Keys","internalValue":"p10","sendValue":9,"icon":"◇","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
-        "Listbox": {"hoverAnim":"glow","demo":"browse"}
+        "Listbox": {"hoverAnim":"glow","demo":"browse"},
+        "Animations": {"presetSettings":{"ce:listbox:glow":{"revision":1,"fields":{"Listbox.hoverAnim":"glow"}}}}
       },
       "_type": "Control"
     },
@@ -302,7 +303,8 @@
         "Transform": {"x":289,"y":112,"width":190,"height":150},
         "Behavior": {"defaultValue":"p1"},
         "Value": {"rows":[{"id":"p1","displayText":"Analog Brass","internalValue":"p1","sendValue":0,"selectedByDefault":true,"icon":"♪","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p2","displayText":"Sync Lead","internalValue":"p2","sendValue":1,"icon":"◆","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p3","displayText":"Fat Bass","internalValue":"p3","sendValue":2,"icon":"●","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p4","displayText":"Pulse Pad","internalValue":"p4","sendValue":3,"icon":"▲","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p5","displayText":"Hollow Keys","internalValue":"p5","sendValue":4,"icon":"■","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p6","displayText":"Noise Sweep","internalValue":"p6","sendValue":5,"icon":"✦","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p7","displayText":"Bell Tree","internalValue":"p7","sendValue":6,"icon":"◐","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p8","displayText":"Saw Stack","internalValue":"p8","sendValue":7,"icon":"♫","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p9","displayText":"Rubber Bass","internalValue":"p9","sendValue":8,"icon":"✶","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p10","displayText":"Moon Pad","internalValue":"p10","sendValue":9,"icon":"◇","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
-        "Listbox": {"hoverAnim":"slide","demo":"browse"}
+        "Listbox": {"hoverAnim":"slide","demo":"browse"},
+        "Animations": {"presetSettings":{"ce:listbox:slide":{"revision":1,"fields":{"Listbox.hoverAnim":"slide"}}}}
       },
       "_type": "Control"
     },
@@ -339,7 +341,8 @@
         "Transform": {"x":525,"y":112,"width":190,"height":150},
         "Behavior": {"defaultValue":"p1"},
         "Value": {"rows":[{"id":"p1","displayText":"Init Patch","internalValue":"p1","sendValue":0,"selectedByDefault":true,"icon":"♪","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p2","displayText":"Detuned Saw","internalValue":"p2","sendValue":1,"icon":"◆","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p3","displayText":"PWM Strings","internalValue":"p3","sendValue":2,"icon":"●","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p4","displayText":"FM Piano","internalValue":"p4","sendValue":3,"icon":"▲","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p5","displayText":"Vox Pad","internalValue":"p5","sendValue":4,"icon":"■","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p6","displayText":"Square Lead","internalValue":"p6","sendValue":5,"icon":"✦","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p7","displayText":"Clav Funk","internalValue":"p7","sendValue":6,"icon":"◐","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p8","displayText":"Organ 16'","internalValue":"p8","sendValue":7,"icon":"♫","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p9","displayText":"Drift Pad","internalValue":"p9","sendValue":8,"icon":"✶","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p10","displayText":"Zap Kick","internalValue":"p10","sendValue":9,"icon":"◇","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
-        "Listbox": {"hoverAnim":"scale","demo":"browse"}
+        "Listbox": {"hoverAnim":"scale","demo":"browse"},
+        "Animations": {"presetSettings":{"ce:listbox:scale":{"revision":1,"fields":{"Listbox.hoverAnim":"scale"}}}}
       },
       "_type": "Control"
     },
@@ -376,7 +379,8 @@
         "Transform": {"x":761,"y":112,"width":190,"height":150},
         "Behavior": {"defaultValue":"p1"},
         "Value": {"rows":[{"id":"p1","displayText":"Warm Pad","internalValue":"p1","sendValue":0,"selectedByDefault":true,"icon":"♪","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p2","displayText":"Glass Bell","internalValue":"p2","sendValue":1,"icon":"◆","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p3","displayText":"Acid Bass","internalValue":"p3","sendValue":2,"icon":"●","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p4","displayText":"Soft Strings","internalValue":"p4","sendValue":3,"icon":"▲","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p5","displayText":"Brass Stab","internalValue":"p5","sendValue":4,"icon":"■","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p6","displayText":"Wire Lead","internalValue":"p6","sendValue":5,"icon":"✦","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p7","displayText":"Choir Air","internalValue":"p7","sendValue":6,"icon":"◐","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p8","displayText":"Sub Drone","internalValue":"p8","sendValue":7,"icon":"♫","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p9","displayText":"Pluck Echo","internalValue":"p9","sendValue":8,"icon":"✶","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p10","displayText":"Night Keys","internalValue":"p10","sendValue":9,"icon":"◇","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
-        "Listbox": {"hoverAnim":"icon","demo":"browse"}
+        "Listbox": {"hoverAnim":"icon","demo":"browse"},
+        "Animations": {"presetSettings":{"ce:listbox:icon":{"revision":1,"fields":{"Listbox.hoverAnim":"icon"}}}}
       },
       "_type": "Control"
     },
@@ -415,6 +419,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:listbox:glow",
+      "name": "Glow",
+      "category": "Listbox",
+      "tags": [
+        "Hover",
+        "hover"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Listbox.hoverAnim": "glow"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:listbox:slide",
+      "name": "Slide",
+      "category": "Listbox",
+      "tags": [
+        "Hover",
+        "hover"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Listbox.hoverAnim": "slide"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:listbox:scale",
+      "name": "Scale",
+      "category": "Listbox",
+      "tags": [
+        "Hover",
+        "hover"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Listbox.hoverAnim": "scale"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:listbox:icon",
+      "name": "Icon",
+      "category": "Listbox",
+      "tags": [
+        "Hover",
+        "hover"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Listbox.hoverAnim": "icon"
+      }
     }
   ]
 }

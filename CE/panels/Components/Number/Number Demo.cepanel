@@ -188,7 +188,8 @@
         "Core": {"name":"Count","id":"ctrl_1767370994002","description":"Count: counted a few steps up and back down.","controlType":"Number"},
         "Transform": {"x":318,"y":120},
         "Behavior": {"defaultValue":120,"min":40,"max":240},
-        "Spinner": {"demo":"count"}
+        "Spinner": {"demo":"count"},
+        "Animations": {"presetSettings":{"ce:number:count":{"revision":1,"fields":{"Spinner.demo":"count"}}}}
       },
       "_type": "Control"
     },
@@ -224,7 +225,8 @@
         "Core": {"name":"Wander","id":"ctrl_1767370994006","description":"Wander: wandering a step or three either way.","controlType":"Number"},
         "Transform": {"x":554,"y":120},
         "Behavior": {"min":-24,"max":24},
-        "Spinner": {"demo":"wander"}
+        "Spinner": {"demo":"wander"},
+        "Animations": {"presetSettings":{"ce:number:wander":{"revision":1,"fields":{"Spinner.demo":"wander"}}}}
       },
       "_type": "Control"
     },
@@ -263,6 +265,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:number:count",
+      "name": "Count",
+      "category": "Number",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.demo": "count"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:number:wander",
+      "name": "Wander",
+      "category": "Number",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.demo": "wander"
+      }
     }
   ]
 }

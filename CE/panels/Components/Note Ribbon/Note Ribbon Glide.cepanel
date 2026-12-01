@@ -159,7 +159,7 @@
         "Core": {"name":"PitchBubble","id":"ctrl_1783311675002","description":"Pitch bubble: the note on the touch, and its cents in a glide.","controlType":"NoteRibbon"},
         "Transform": {"x":305,"y":96,"width":236,"height":110},
         "NoteRibbon": {"mode":"glide","pitchBubble":true,"demo":"glide"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:pitch-bubble":{"revision":1,"fields":{"NoteRibbon.pitchBubble":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"SnapPull","id":"ctrl_1783311675006","description":"Snap pull: the touch pulls to the centre of its zone.","controlType":"NoteRibbon"},
         "Transform": {"x":567,"y":96,"width":236,"height":110},
         "NoteRibbon": {"snapPull":true,"demo":"glide"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:snap-pull":{"revision":1,"fields":{"NoteRibbon.snapPull":true}}}}
       },
       "_type": "Control"
     },
@@ -234,6 +234,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:pitch-bubble",
+      "name": "Pitch bubble",
+      "category": "Note Ribbon",
+      "tags": [
+        "Glide",
+        "under the finger"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.pitchBubble": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:snap-pull",
+      "name": "Snap pull",
+      "category": "Note Ribbon",
+      "tags": [
+        "Glide",
+        "under the finger"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.snapPull": true
+      }
     }
   ]
 }

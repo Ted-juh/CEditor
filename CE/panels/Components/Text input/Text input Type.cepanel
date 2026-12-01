@@ -157,7 +157,7 @@
         "Transform": {"x":174,"y":120,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"keyFlash":true,"demo":"type","demoWords":"Bright Pad, Bass 02, Glass Lead"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:textinput:key-flash":{"revision":1,"fields":{"TextInput.keyFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -194,7 +194,7 @@
         "Transform": {"x":410,"y":120,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"letterCount":true,"demo":"type","demoWords":"Night Keys, Wire Lead"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:textinput:count":{"revision":1,"fields":{"TextInput.letterCount":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Transform": {"x":646,"y":120,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"commitFlash":true,"demo":"words","demoWords":"Init, Sub Drone, Pluck Echo"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:textinput:commit-flash":{"revision":1,"fields":{"TextInput.commitFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -270,6 +270,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:textinput:key-flash",
+      "name": "Key flash",
+      "category": "Text input",
+      "tags": [
+        "Type",
+        "each key"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TextInput.keyFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:textinput:count",
+      "name": "Count",
+      "category": "Text input",
+      "tags": [
+        "Type",
+        "words in it"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TextInput.letterCount": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:textinput:commit-flash",
+      "name": "Commit flash",
+      "category": "Text input",
+      "tags": [
+        "Type",
+        "commit"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TextInput.commitFlash": true
+      }
     }
   ]
 }

@@ -39,9 +39,10 @@ export function findEffect(name, { panelPresets = [], myPresets = [] } = {}) {
   return null;
 }
 
-/** The names a script can use, for an error that lists them. */
+/** The names a script can use, for an error that lists them: a preset only where it makes an effect. */
 export function effectNames({ panelPresets = [], myPresets = [] } = {}) {
-  return [...SCENE_EFFECTS.map((entry) => entry.label), ...[...(panelPresets ?? []), ...(myPresets ?? [])].map((preset) => preset?.name).filter(Boolean)];
+  const presets = [...(panelPresets ?? []), ...(myPresets ?? [])].filter((preset) => preset?.name && effectFromPreset(preset));
+  return [...SCENE_EFFECTS.map((entry) => entry.label), ...presets.map((preset) => preset.name)];
 }
 
 /**

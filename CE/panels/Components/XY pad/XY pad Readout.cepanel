@@ -288,7 +288,7 @@
         "Core": {"name":"Coordinates","id":"ctrl_1763564244002","description":"Coordinates: X and Y beside the puck, as the ports send them.","controlType":"VectorJoystick"},
         "Transform": {"x":90,"y":96,"width":200,"height":170},
         "Joystick": {"coordinates":true,"demo":"circle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:coordinates":{"revision":1,"fields":{"Joystick.coordinates":true}}}}
       },
       "_type": "Control"
     },
@@ -324,7 +324,7 @@
         "Core": {"name":"Rulers","id":"ctrl_1763564244006","description":"Rulers: X and Y where the crosshair meets the edges.","controlType":"VectorJoystick"},
         "Transform": {"x":410,"y":96,"width":200,"height":170},
         "Joystick": {"rulers":true,"demo":"figure8"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:rulers":{"revision":1,"fields":{"Joystick.rulers":true}}}}
       },
       "_type": "Control"
     },
@@ -360,7 +360,7 @@
         "Core": {"name":"ValuesThrown","id":"ctrl_1763564244010","description":"Values thrown: X and Y thrown up from the puck as the hand lets go.","controlType":"VectorJoystick"},
         "Transform": {"x":730,"y":96,"width":200,"height":170},
         "Joystick": {"returnMode":"center","returnTime":450,"returnCurve":"exp","throwValues":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:values-thrown":{"revision":1,"fields":{"Joystick.throwValues":true}}}}
       },
       "_type": "Control"
     },
@@ -396,7 +396,7 @@
         "Core": {"name":"AxisNames","id":"ctrl_1763564244014","description":"Axis names: the axes named along the edges: its own names, else what they are bound to.","controlType":"VectorJoystick"},
         "Transform": {"x":90,"y":370,"width":200,"height":170},
         "Joystick": {"axisNames":true,"xName":"Cutoff","yName":"Resonance","demo":"circle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:axis-names":{"revision":1,"fields":{"Joystick.axisNames":true}}}}
       },
       "_type": "Control"
     },
@@ -435,6 +435,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:coordinates",
+      "name": "Coordinates",
+      "category": "XY pad",
+      "tags": [
+        "Readout",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.coordinates": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:rulers",
+      "name": "Rulers",
+      "category": "XY pad",
+      "tags": [
+        "Readout",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.rulers": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:values-thrown",
+      "name": "Values thrown",
+      "category": "XY pad",
+      "tags": [
+        "Readout",
+        "let go"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.throwValues": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:axis-names",
+      "name": "Axis names",
+      "category": "XY pad",
+      "tags": [
+        "Readout",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.axisNames": true
+      }
     }
   ]
 }

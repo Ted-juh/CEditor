@@ -317,7 +317,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:tour":{"revision":1,"fields":{"TabContainer.demo":"tour"}}}}
       },
       "_type": "Control"
     },
@@ -356,6 +356,27 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:tab-container:tour",
+      "name": "Tour",
+      "category": "Tab container",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TabContainer.demo": "tour"
+      }
     }
   ]
 }

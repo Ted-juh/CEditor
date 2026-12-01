@@ -288,7 +288,7 @@
         "Core": {"name":"Compose","id":"ctrl_1789995660002","description":"Compose: a hand paints a melody, then it plays; drawn.","controlType":"Phrase"},
         "Transform": {"x":329,"y":112,"width":260,"height":150},
         "Phrase": {"running":false,"rate":5,"demo":"compose"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:phrase:compose":{"revision":1,"fields":{"Phrase.demo":"compose"}}}}
       },
       "_type": "Control"
     },
@@ -324,7 +324,7 @@
         "Core": {"name":"Transpose","id":"ctrl_1789995660006","description":"Transpose: the pattern moved up and down the scale.","controlType":"Phrase"},
         "Transform": {"x":615,"y":112,"width":260,"height":150},
         "Phrase": {"running":false,"rate":6.2,"demo":"transpose"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:phrase:transpose":{"revision":1,"fields":{"Phrase.demo":"transpose"}}}}
       },
       "_type": "Control"
     },
@@ -363,6 +363,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:phrase:compose",
+      "name": "Compose",
+      "category": "Phrase",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Phrase.demo": "compose"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:phrase:transpose",
+      "name": "Transpose",
+      "category": "Phrase",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Phrase.demo": "transpose"
+      }
     }
   ]
 }

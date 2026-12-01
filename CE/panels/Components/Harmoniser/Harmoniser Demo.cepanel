@@ -159,7 +159,7 @@
         "Core": {"name":"Melody","id":"ctrl_1773951467002","description":"Melody: a hand plays a tune, harmonised; never sent.","controlType":"Harmoniser"},
         "Transform": {"x":329,"y":112,"width":260,"height":140},
         "Harmoniser": {"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:harmoniser:melody":{"revision":1,"fields":{"Harmoniser.demo":"melody"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Scale","id":"ctrl_1773951467006","description":"Scale: the scale walked up and down, each chord shown.","controlType":"Harmoniser"},
         "Transform": {"x":615,"y":112,"width":260,"height":140},
         "Harmoniser": {"key":7,"demo":"scale"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:harmoniser:scale":{"revision":1,"fields":{"Harmoniser.demo":"scale"}}}}
       },
       "_type": "Control"
     },
@@ -234,6 +234,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:harmoniser:melody",
+      "name": "Melody",
+      "category": "Harmoniser",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Harmoniser.demo": "melody"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:harmoniser:scale",
+      "name": "Scale",
+      "category": "Harmoniser",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Harmoniser.demo": "scale"
+      }
     }
   ]
 }

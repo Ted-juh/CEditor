@@ -308,7 +308,7 @@
             "scale": {"numerals":true}
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"numbersInTurn":{"_type":"Animation","name":"numbersInTurn","enabled":true,"kind":"text","effect":"typewriter","way":"in","delay":300,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":90,"duration":260,"trigger":{"type":"always"},"targets":[{"path":"Parts.scale"}],"preset":{"id":"ce:meter:numbers-in-turn","revision":1,"from":"numbersInTurn"}}}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"numbersInTurn":{"_type":"Animation","name":"numbersInTurn","enabled":true,"kind":"text","effect":"typewriter","way":"in","delay":300,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":90,"duration":260,"trigger":{"type":"always"},"targets":[{"path":"Parts.scale"}],"preset":{"id":"ce:meter:numbers-in-turn","revision":1,"from":"numbersInTurn"}}},"presetSettings":{"ce:meter:numbers-in-turn":{"revision":1,"fields":{"Parts.scale.numerals":true}}}}
       },
       "_type": "Control"
     },

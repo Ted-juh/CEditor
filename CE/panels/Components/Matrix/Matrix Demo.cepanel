@@ -159,7 +159,7 @@
         "Core": {"name":"Sweep","id":"ctrl_1719368170002","description":"Sweep: each route breathes; drawn, never in a plug-in.","controlType":"Matrix"},
         "Transform": {"x":305,"y":112,"width":236,"height":150},
         "Matrix": {"amounts":[0.6,0,0.2,0,0,-0.9,0,0,0.4,0,1,0,0,0.3,0,-0.6],"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:matrix:sweep":{"revision":1,"fields":{"Matrix.demo":"sweep"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Patch","id":"ctrl_1719368170006","description":"Patch: routes patched in and out in turn; never in a plug-in.","controlType":"Matrix"},
         "Transform": {"x":567,"y":112,"width":236,"height":150},
         "Matrix": {"demo":"patch"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:matrix:patch":{"revision":1,"fields":{"Matrix.demo":"patch"}}}}
       },
       "_type": "Control"
     },
@@ -234,6 +234,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:matrix:sweep",
+      "name": "Sweep",
+      "category": "Matrix",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Matrix.demo": "sweep"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:matrix:patch",
+      "name": "Patch",
+      "category": "Matrix",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Matrix.demo": "patch"
+      }
     }
   ]
 }

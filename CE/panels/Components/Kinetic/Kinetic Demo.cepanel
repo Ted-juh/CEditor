@@ -256,7 +256,7 @@
         "Core": {"name":"Fling","id":"ctrl_1727987718002","description":"Fling: a hand flings a ball of its own; never sent.","controlType":"Kinetic"},
         "Transform": {"x":305,"y":112,"width":236,"height":150},
         "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.25,"y":0.3,"vx":0.4662074762029983,"vy":0.5874951822206126},"demo":"fling"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:kinetic:fling":{"revision":1,"fields":{"Kinetic.demo":"fling"}}}}
       },
       "_type": "Control"
     },
@@ -292,7 +292,7 @@
         "Core": {"name":"Tilt","id":"ctrl_1727987718006","description":"Tilt: a ball of its own falls as the box tips.","controlType":"Kinetic"},
         "Transform": {"x":567,"y":112,"width":236,"height":150},
         "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.4,"y":0.42,"vx":-0.44137583794150936,"vy":0.6063723028646926},"demo":"tilt"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:kinetic:tilt":{"revision":1,"fields":{"Kinetic.demo":"tilt"}}}}
       },
       "_type": "Control"
     },
@@ -331,6 +331,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:fling",
+      "name": "Fling",
+      "category": "Kinetic",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.demo": "fling"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:tilt",
+      "name": "Tilt",
+      "category": "Kinetic",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.demo": "tilt"
+      }
     }
   ]
 }

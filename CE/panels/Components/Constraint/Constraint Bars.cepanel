@@ -159,7 +159,7 @@
         "Core": {"name":"Ghosts","id":"ctrl_1708494677002","description":"Ghosts: each bar's height before the move, fading.","controlType":"Constraint"},
         "Transform": {"x":166,"y":112,"width":220,"height":150},
         "Constraint": {"ghosts":true,"demo":"cycle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constraint:ghosts":{"revision":1,"fields":{"Constraint.ghosts":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Glow","id":"ctrl_1708494677006","description":"Glow: the bar a hand drives, glowing.","controlType":"Constraint"},
         "Transform": {"x":412,"y":112,"width":220,"height":150},
         "Constraint": {"mode":"order","driverGlow":true,"demo":"cycle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constraint:glow":{"revision":1,"fields":{"Constraint.driverGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Deltas","id":"ctrl_1708494677010","description":"Deltas: each change written over its bar.","controlType":"Constraint"},
         "Transform": {"x":658,"y":112,"width":220,"height":150},
         "Constraint": {"mode":"ratio","deltas":true,"demo":"cycle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constraint:deltas":{"revision":1,"fields":{"Constraint.deltas":true}}}}
       },
       "_type": "Control"
     },
@@ -270,6 +270,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:constraint:ghosts",
+      "name": "Ghosts",
+      "category": "Constraint",
+      "tags": [
+        "Bars",
+        "a bar moved"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Constraint.ghosts": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:constraint:glow",
+      "name": "Glow",
+      "category": "Constraint",
+      "tags": [
+        "Bars",
+        "a bar held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Constraint.driverGlow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:constraint:deltas",
+      "name": "Deltas",
+      "category": "Constraint",
+      "tags": [
+        "Bars",
+        "a bar moved"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Constraint.deltas": true
+      }
     }
   ]
 }

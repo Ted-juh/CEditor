@@ -77,9 +77,9 @@ function wear(control, entry, carried, setId = '') {
   const { patch, reason } = applyPresetPatch(control, entry.preset, { drawn });
   if (!patch) throw new Error(`${entry.id} does not fit ${control._children.Core.name}: ${reason}`);
   applyPatch(control, patch);
-  // Settings alone (a needle's ballistics) leave nothing that follows the preset, so the panel does not
-  // carry it, as Apply does not (stores/animationPresetLibrary.js).
-  if (Object.keys(entry.preset.animations).length) carried.set(entry.preset.id, entry.preset);
+  // What follows it follows the panel's copy, an animation or the settings it set (the control's link,
+  // utils/presetSettings.js), so the panel carries it, as Apply does (stores/animationPresetLibrary.js).
+  if (Object.keys(entry.preset.animations).length || Object.keys(entry.preset.fields ?? {}).length) carried.set(entry.preset.id, entry.preset);
 }
 
 const pascal = (slug) => slug.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());

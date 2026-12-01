@@ -240,7 +240,7 @@
         "Core": {"name":"SemitonesPitch","id":"ctrl_1704013949002","description":"Semitones: the bend in semitones, over a range of two either way.","controlType":"PitchWheel"},
         "Transform": {"x":117,"y":96,"width":56,"height":200},
         "Ribbon": {"showValue":true,"readoutUnit":"semitones","demo":"vibrato"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:semitones":{"revision":1,"fields":{"Ribbon.showValue":true,"Ribbon.readoutUnit":"semitones"}}}}
       },
       "_type": "Control"
     },
@@ -276,7 +276,7 @@
         "Core": {"name":"MidiValuePitch","id":"ctrl_1704013949006","description":"MIDI value: the value as MIDI says it: 0 to 127, or a bend of ±8192.","controlType":"PitchWheel"},
         "Transform": {"x":309,"y":96,"width":56,"height":200},
         "Ribbon": {"showValue":true,"readoutUnit":"midi","demo":"vibrato"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:midi-value":{"revision":1,"fields":{"Ribbon.showValue":true,"Ribbon.readoutUnit":"midi"}}}}
       },
       "_type": "Control"
     },
@@ -285,7 +285,7 @@
         "Core": {"name":"MidiValueMod","id":"ctrl_1704013949007","description":"MIDI value: the value as MIDI says it: 0 to 127, or a bend of ±8192.","controlType":"ModWheel"},
         "Transform": {"x":385,"y":96,"width":56,"height":200},
         "Ribbon": {"showValue":true,"readoutUnit":"midi","demo":"swell"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:midi-value":{"revision":1,"fields":{"Ribbon.showValue":true,"Ribbon.readoutUnit":"midi"}}}}
       },
       "_type": "Control"
     },
@@ -321,7 +321,7 @@
         "Core": {"name":"ValuesThrownPitch","id":"ctrl_1704013949011","description":"Values thrown: the value thrown up as the hand lets go.","controlType":"PitchWheel"},
         "Transform": {"x":539,"y":96,"width":56,"height":200},
         "Ribbon": {"throwValues":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:values-thrown":{"revision":1,"fields":{"Ribbon.throwValues":true}}}}
       },
       "_type": "Control"
     },
@@ -330,7 +330,7 @@
         "Core": {"name":"ValuesThrownMod","id":"ctrl_1704013949012","description":"Values thrown: the value thrown up as the hand lets go.","controlType":"ModWheel"},
         "Transform": {"x":615,"y":96,"width":56,"height":200},
         "Ribbon": {"throwValues":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:values-thrown":{"revision":1,"fields":{"Ribbon.throwValues":true}}}}
       },
       "_type": "Control"
     },
@@ -369,6 +369,67 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:wheel:semitones",
+      "name": "Semitones",
+      "category": "Pitch and mod wheels",
+      "tags": [
+        "Readout",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.showValue": true,
+        "Ribbon.readoutUnit": "semitones"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:wheel:midi-value",
+      "name": "MIDI value",
+      "category": "Pitch and mod wheels",
+      "tags": [
+        "Readout",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.showValue": true,
+        "Ribbon.readoutUnit": "midi"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:wheel:values-thrown",
+      "name": "Values thrown",
+      "category": "Pitch and mod wheels",
+      "tags": [
+        "Readout",
+        "let go"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.throwValues": true
+      }
     }
   ]
 }

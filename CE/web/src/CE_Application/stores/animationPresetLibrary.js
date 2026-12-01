@@ -96,6 +96,10 @@ import {
   readPresetFile,
   revertOverride,
 } from '../utils/animationPresetModel.js';
+import {
+  detachSettingsPatch, followNewSettingsPatch, presetWithSettings, removeSettingsPatch, revertSettingsPatch,
+  settingsFollowerCounts, settingsFollowersUpdate, settingsLink, settingsOverrides,
+} from '../utils/presetSettings.js';
 
 const STORAGE_KEY = 'ce.animationPresets.v1';
 
@@ -161,6 +165,15 @@ const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.
 
 /** A built-in component preset by id, or null. */
 export const builtInPreset = (id) => BUILT_IN_BY_ID.get(id) ?? null;
+
+const BUILT_IN_COMPONENT = new Map(COMPONENT_PRESETS.flatMap(({ component, groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, component]))));
+
+/** A preset's name as the library shows it: a built-in under its component, "Tab container › Slide". */
+export function presetTitle(preset) {
+  if (!preset) return '';
+  const component = BUILT_IN_COMPONENT.get(preset.id);
+  return component ? `${component} › ${preset.name}` : preset.name;
+}
 
 /** Mine: your library. Persisted; survives every panel. */
 export const animationPresetLibrary = writable(cleanList(readStoredJson(STORAGE_KEY, [])));
@@ -260,8 +273,9 @@ export function applyAnimationPreset(controlIds, presetId, { link = true } = {})
       applyControlPatch(controlId, result.patch);
       applied.push({ controlId, names: result.names });
     }
-    // Settings alone leave nothing that follows the preset: nothing for the panel to carry it for.
-    if (link && applied.length && Object.keys(preset.animations ?? {}).length) carryInPanel(preset);
+    // What follows it, an animation or the settings it set (utils/presetSettings.js), follows the
+    // panel's copy: the panel carries it.
+    if (link && applied.length && (Object.keys(preset.animations ?? {}).length || Object.keys(preset.fields ?? {}).length)) carryInPanel(preset);
   });
   return { applied, refused };
 }
@@ -299,6 +313,98 @@ export function detachAnimation(controlId, name) {
   writeAnimation(controlId, name, detachNode(node), 'Detach from preset');
 }
 
+// --- Settings a preset set (utils/presetSettings.js) ----------------------------------------------
+
+/**
+ * What a control's settings follow: the link, the preset as the panel carries it (else your library's,
+ * else a built-in), the settings it holds differently now, and a newer version of the preset to take:
+ * the panel's, when this control is behind it (`newer`), or your library's or a built-in's, when the
+ * panel is (`source`, which Bring it in takes for everything in the panel that follows it).
+ */
+export function settingsFollowedBy(controlId, id) {
+  const control = controlById(controlId);
+  const link = settingsLink(control, id);
+  const carried = get(panelAnimationPresets).find((preset) => preset.id === id) ?? null;
+  const mine = get(animationPresetLibrary).find((preset) => preset.id === id) ?? null;
+  const builtIn = builtInPreset(id);
+  const preset = carried ?? mine ?? builtIn;
+  // What updatePanelPreset brings in: your library's, else the built-in.
+  const source = mine ?? builtIn;
+  return {
+    control,
+    link,
+    preset,
+    overrides: link ? settingsOverrides(control, link) : [],
+    newer: !!(link && preset && preset.revision > link.revision),
+    source: carried && source && source.revision > carried.revision ? source : null,
+  };
+}
+
+function writeSettings(controlId, patch, label) {
+  if (!patch || !Object.keys(patch).length) return;
+  step(label, () => applyControlPatch(controlId, patch));
+}
+
+/** Put one setting back to what the preset set. */
+export function revertSettingOverride(controlId, id, path) {
+  const { control, link } = settingsFollowedBy(controlId, id);
+  if (link) writeSettings(controlId, revertSettingsPatch(control, link, [path]), `Revert ${path}`);
+}
+
+/** Every setting back to what the preset set; still linked. */
+export function clearSettingsOverrides(controlId, id) {
+  const { control, link } = settingsFollowedBy(controlId, id);
+  if (link) writeSettings(controlId, revertSettingsPatch(control, link), 'Clear overrides');
+}
+
+/** The settings left as they are, following nothing. */
+export function detachSettings(controlId, id) {
+  const { control, link } = settingsFollowedBy(controlId, id);
+  if (link) writeSettings(controlId, detachSettingsPatch(control, id), 'Detach from preset');
+}
+
+/**
+ * Take the preset's settings off: each the control still holds as the preset set it goes back to the
+ * type's default, what the author changed since stays, and the link goes. `{ reset }` or `{ reason }`.
+ */
+export function removePresetSettings(controlId, id) {
+  const { control, link, preset } = settingsFollowedBy(controlId, id);
+  if (!link) return { reason: 'This control follows no such preset.' };
+  const patch = removeSettingsPatch(control, id);
+  writeSettings(controlId, patch, `Remove ${presetTitle(preset) || 'preset'}`);
+  return { reset: Object.keys(patch).filter((path) => !path.startsWith('Animations')).length };
+}
+
+/** This control brought up to the version of the preset the panel carries. */
+export function updateSettingsFollower(controlId, id) {
+  const { control, link, preset, newer } = settingsFollowedBy(controlId, id);
+  if (link && newer) writeSettings(controlId, followNewSettingsPatch(control, preset), `Update to ${presetTitle(preset)} v${preset.revision}`);
+}
+
+/**
+ * Apply to preset: this control's settings become the preset's, a version on, and everything in the
+ * panel that follows it takes them, but what each has changed itself — one undo step. Your library's
+ * copy changes too, where you have one. `{ preset, followers }` or `{ reason }`.
+ */
+export function applySettingsToPreset(controlId, id) {
+  const { control, link, preset } = settingsFollowedBy(controlId, id);
+  if (!link || !preset) return { reason: 'These settings follow no preset this panel has.' };
+  const next = cleanPreset(presetWithSettings(preset, control));
+  if (!next) return { reason: 'The preset could not be written.' };
+  let followers = 0;
+  step(`Apply to animation preset ${next.name}`, () => {
+    carryInPanel(next);
+    const settings = settingsFollowersUpdate(controlsOfPanel(), next);
+    for (const write of settings) applyControlPatch(write.controlId, write.patch);
+    // Its animations, if it has any, are as they were: they only move to the new version.
+    const writes = followersUpdate(controlsOfPanel(), preset, next);
+    for (const write of writes) applyControlPatch(write.controlId, { [`Animations.${write.name}`]: write.node });
+    followers = settings.length + writes.length;
+  });
+  if (get(animationPresetLibrary).some((entry) => entry.id === next.id)) keepInLibrary(next);
+  return { preset: next, followers };
+}
+
 /**
  * Apply to preset: this animation's settings become the preset's, and every animation in the panel
  * that follows it takes them, except what each has overridden itself — one undo step. Your library's
@@ -319,6 +425,8 @@ export function applyToPreset(controlId, name) {
       write.node[LINK_KEY] = { ...write.node[LINK_KEY], revision: next.revision };
       applyControlPatch(write.controlId, { [`Animations.${write.name}`]: write.node });
     }
+    // The controls that follow its settings move to the new version too: the same settings.
+    for (const write of settingsFollowersUpdate(controlsOfPanel(), next)) applyControlPatch(write.controlId, write.patch);
     followers = writes.length;
   });
   if (get(animationPresetLibrary).some((entry) => entry.id === next.id)) keepInLibrary(next);
@@ -340,7 +448,9 @@ export function updatePanelPreset(id) {
     carryInPanel(mine);
     const writes = followersUpdate(controlsOfPanel(), carried, mine);
     for (const write of writes) applyControlPatch(write.controlId, { [`Animations.${write.name}`]: write.node });
-    followers = writes.length;
+    const settings = settingsFollowersUpdate(controlsOfPanel(), mine);
+    for (const write of settings) applyControlPatch(write.controlId, write.patch);
+    followers = writes.length + settings.length;
   });
   return { followers };
 }
@@ -380,9 +490,18 @@ export function removeFromLibrary(id) {
  * would name nothing. `{ removed }` or `{ reason }`.
  */
 export function removeFromPanel(id) {
-  const users = controlsOfPanel().reduce((count, control) => count
+  const controls = controlsOfPanel();
+  const animations = controls.reduce((count, control) => count
     + Object.values(control?._children?.Animations?._children ?? {}).filter((node) => presetLink(node)?.id === id).length, 0);
-  if (users) return { reason: `${users} animation${users > 1 ? 's follow' : ' follows'} it here. Detach ${users > 1 ? 'them' : 'it'} first.` };
+  const settings = settingsFollowerCounts(controls).get(id) ?? 0;
+  if (animations || settings) {
+    const who = [
+      ...(animations ? [`${animations} animation${animations > 1 ? 's' : ''}`] : []),
+      ...(settings ? [`the settings of ${settings} control${settings > 1 ? 's' : ''}`] : []),
+    ].join(' and ');
+    const one = animations === 1 && !settings;
+    return { reason: `${who} ${one ? 'follows' : 'follow'} it here. Detach ${animations + settings > 1 ? 'them' : 'it'} first.` };
+  }
   const panel = get(activePanel);
   if (!panel) return { reason: 'No panel is open.' };
   step('Remove animation preset from panel', () => {

@@ -208,7 +208,7 @@
         "Core": {"name":"PressFlash","id":"ctrl_1722396821002","description":"Press flash: the key flashing as it is pressed.","controlType":"Numpad"},
         "Transform": {"x":273,"y":112,"width":150,"height":190},
         "Numpad": {"max":255,"pressFlash":true,"demo":"type"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:numpad:press-flash":{"revision":1,"fields":{"Numpad.pressFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -244,7 +244,7 @@
         "Core": {"name":"Ripple","id":"ctrl_1722396821006","description":"Ripple: a ring spreading from the key pressed.","controlType":"Numpad"},
         "Transform": {"x":485,"y":112,"width":150,"height":190},
         "Numpad": {"keyRipple":true,"demo":"type"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:numpad:ripple":{"revision":1,"fields":{"Numpad.keyRipple":true}}}}
       },
       "_type": "Control"
     },
@@ -280,7 +280,7 @@
         "Core": {"name":"DigitFlight","id":"ctrl_1722396821010","description":"Digit flight: the digit flying up to the readout.","controlType":"Numpad"},
         "Transform": {"x":697,"y":112,"width":150,"height":190},
         "Numpad": {"max":199,"digitFlight":true,"demo":"type"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:numpad:digit-flight":{"revision":1,"fields":{"Numpad.digitFlight":true}}}}
       },
       "_type": "Control"
     },
@@ -319,6 +319,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:numpad:press-flash",
+      "name": "Press flash",
+      "category": "Numpad",
+      "tags": [
+        "Keys",
+        "a key pressed"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Numpad.pressFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:numpad:ripple",
+      "name": "Ripple",
+      "category": "Numpad",
+      "tags": [
+        "Keys",
+        "a key pressed"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Numpad.keyRipple": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:numpad:digit-flight",
+      "name": "Digit flight",
+      "category": "Numpad",
+      "tags": [
+        "Keys",
+        "a digit typed"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Numpad.digitFlight": true
+      }
     }
   ]
 }

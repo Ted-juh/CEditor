@@ -62,6 +62,9 @@
   import FramesEditor from './animation/FramesEditor.svelte';
   import ValueFramesEditor from './animationDesigner/ValueFramesEditor.svelte';
   import PresetLinkCard from './animation/PresetLinkCard.svelte';
+  import MotionBlock from './animation/MotionBlock.svelte';
+  import { motionSummary } from '../models/componentMotion.js';
+  import { settingsLinks } from '../utils/presetSettings.js';
   import PresetLibrary from './animation/PresetLibrary.svelte';
   import { panelLoopSummary, panelLoopLines, showNextLoop } from '../stores/loopBudgetStore.js';
   import SequenceTimeline from './animation/SequenceTimeline.svelte';
@@ -175,6 +178,17 @@
   let wantedName = $state('');
   let selectedName = $derived(rows.some((row) => row.name === wantedName) ? wantedName : (rows[0]?.name ?? ''));
   let selected = $derived(rows.find((row) => row.name === selectedName) ?? null);
+
+  // The control's own motion (models/componentMotion.js: a Tab container's Slide is a setting of its
+  // section, not an animation) and the presets whose settings it follows (utils/presetSettings.js),
+  // shown beside its animations, so that a control that moves is never said to have none. The Motion
+  // row is chosen for the control it was chosen on; with no animations, it is all there is to show.
+  let motion = $derived(control ? motionSummary(control) : { sections: [], count: 0 });
+  let settingsFollowed = $derived(Object.keys(settingsLinks(control)).length);
+  let hasMotion = $derived(motion.sections.length > 0 || settingsFollowed > 0);
+  let motionFor = $state('');
+  let showMotion = $derived(hasMotion && (motionFor === controlId || !rows.length));
+  let countWords = $derived(`${rows.length} ${rows.length === 1 ? 'animation' : 'animations'}${motion.count ? `, ${motion.count} motion ${motion.count === 1 ? 'setting' : 'settings'}` : ''}`);
 
   let sequence = $derived(selected?.kind === SEQUENCE_KIND);
   // A transition that plays when a state is left rather than entered (`trigger.leaving`).
@@ -701,9 +715,9 @@ onMount(() => {
 
       <!-- 1. Which animation -->
       <aside class="col listcol">
-        <div class="who">
+        <div class="who" class:counted={motion.count > 0}>
           <b title={controlName}>{controlName}</b>
-          <em>{rows.length} {rows.length === 1 ? 'animation' : 'animations'}</em>
+          <em data-animation-count>{countWords}</em>
           {#if !($selectedComponentIds?.has?.(controlId))}
             <i class="stale" title="Not the control that is selected now — the tab stays where you opened it">not selected</i>
           {/if}
@@ -746,6 +760,15 @@ onMount(() => {
           </div>
         {/if}
 
+        {#if hasMotion}
+          <button type="button" class="motionrow" class:on={showMotion} aria-pressed={showMotion} data-motion-row
+                  title="Its own motion: the settings of its section that move it, and the presets that set them"
+                  onclick={() => { motionFor = controlId; }}>
+            <b>Motion</b>
+            <span>{motion.count ? `${motion.count} on` : 'nothing on'}{settingsFollowed ? ` · ${settingsFollowed} ${settingsFollowed === 1 ? 'preset' : 'presets'}` : ''}</span>
+          </button>
+        {/if}
+
         <div class="listwrap">
           <AnimationList
             {rows}
@@ -754,8 +777,9 @@ onMount(() => {
             {stateNames}
             {clashes}
             fired={$animationActivity[controlId] ?? null}
-            {selectedName}
-            onselect={(name) => { wantedName = name; rawTargetIndex = -1; selectedKeyframe = null; }}
+            selectedName={showMotion ? '' : selectedName}
+            emptyNote={motion.count ? 'No animations: it moves by its own motion, above. Name one below to add one.' : undefined}
+            onselect={(name) => { wantedName = name; motionFor = ''; rawTargetIndex = -1; selectedKeyframe = null; }}
             onrename={beginRename}
             onremove={removeAnimation}
             ontoggle={(row) => {
@@ -794,7 +818,12 @@ onMount(() => {
         </div>
       </aside>
 
-      {#if selected}
+      {#if showMotion}
+        <!-- Its own motion, and the presets whose settings it follows -->
+        <section class="col motioncol" data-motion-column>
+          <MotionBlock {control} onreport={(text) => { presetReport = text; }} />
+        </section>
+      {:else if selected}
         <!-- 2. Its settings: timing on the left, what starts it on the right -->
         <section class="col setcol">
           <div class="setbox">
@@ -1400,10 +1429,18 @@ onMount(() => {
   .col { box-sizing: border-box; min-height: 0; min-width: 0; padding: 10px 12px; overflow: hidden auto; scrollbar-color: #4A5560 transparent; }
 
   /* 1. the list */
+  .motioncol { flex: 1 1 640px; background: #171B1F; }
+  .motionrow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 9px; border: 1px solid #2B323A; border-radius: 6px; background: #1B2126; color: #C3D0DA; font: 400 12px/1.3 'IBM Plex Sans', system-ui, sans-serif; text-align: left; cursor: pointer; }
+  .motionrow b { font-weight: 600; color: #E8F4FF; }
+  .motionrow:hover { border-color: #3E5A73; }
+  .motionrow.on { border-color: #2A8FD6; background: #13212D; }
   .listcol { flex: 0 0 256px; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid #2B323A; background: #151A1E; }
   .who { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
   .who b { font-size: 15px; font-weight: 600; color: #E8EEF3; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .who em { font-style: normal; font-size: 12px; color: #AEB9C4; }
+  /* With its motion counted the count is too long to share the line: it goes under the name. */
+  .who.counted { flex-wrap: wrap; row-gap: 2px; }
+  .who.counted em { order: 2; flex-basis: 100%; }
   .headtools { margin-left: auto; display: flex; gap: 2px; flex: none; }
   .ic {
     width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; padding: 0;

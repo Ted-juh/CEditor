@@ -511,7 +511,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:slide":{"revision":1,"fields":{"TabContainer.indicator":true}}}}
       },
       "_type": "Control"
     },
@@ -607,7 +607,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:flash":{"revision":1,"fields":{"TabContainer.tabFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -703,7 +703,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:ring":{"revision":1,"fields":{"TabContainer.tabRipple":true}}}}
       },
       "_type": "Control"
     },
@@ -742,6 +742,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:tab-container:slide",
+      "name": "Slide",
+      "category": "Tab container",
+      "tags": [
+        "Strip",
+        "a page changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TabContainer.indicator": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:tab-container:flash",
+      "name": "Flash",
+      "category": "Tab container",
+      "tags": [
+        "Strip",
+        "a page changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TabContainer.tabFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:tab-container:ring",
+      "name": "Ring",
+      "category": "Tab container",
+      "tags": [
+        "Strip",
+        "a page changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TabContainer.tabRipple": true
+      }
     }
   ]
 }

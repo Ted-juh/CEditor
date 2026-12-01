@@ -256,7 +256,7 @@
         "Core": {"name":"CornerWeights","id":"ctrl_1724994108002","description":"Corner weights: each corner's mark and letter grow with its share of the blend.","controlType":"VectorJoystick"},
         "Transform": {"x":90,"y":96,"width":200,"height":170},
         "Joystick": {"cornerLabels":["SAW","SQR","TRI","SIN"],"cornerWeights":true,"demo":"figure8"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:corner-weights":{"revision":1,"fields":{"Joystick.cornerWeights":true}}}}
       },
       "_type": "Control"
     },
@@ -292,7 +292,7 @@
         "Core": {"name":"NearestCorner","id":"ctrl_1724994108006","description":"Nearest corner: the nearest corner is lit, and its name thrown as it changes.","controlType":"VectorJoystick"},
         "Transform": {"x":410,"y":96,"width":200,"height":170},
         "Joystick": {"cornerLabels":["SAW","SQR","TRI","SIN"],"nearestCorner":true,"demo":"circle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:nearest-corner":{"revision":1,"fields":{"Joystick.nearestCorner":true}}}}
       },
       "_type": "Control"
     },
@@ -328,7 +328,7 @@
         "Core": {"name":"BlendReadout","id":"ctrl_1724994108010","description":"Blend readout: each corner's share of the blend, in per cent.","controlType":"VectorJoystick"},
         "Transform": {"x":730,"y":96,"width":200,"height":170},
         "Joystick": {"cornerLabels":["SAW","SQR","TRI","SIN"],"blendReadout":true,"demo":"scribble"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:blend-readout":{"revision":1,"fields":{"Joystick.blendReadout":true}}}}
       },
       "_type": "Control"
     },
@@ -367,6 +367,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:corner-weights",
+      "name": "Corner weights",
+      "category": "XY pad",
+      "tags": [
+        "Corners",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.cornerWeights": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:nearest-corner",
+      "name": "Nearest corner",
+      "category": "XY pad",
+      "tags": [
+        "Corners",
+        "a new corner nearest"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.nearestCorner": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:blend-readout",
+      "name": "Blend readout",
+      "category": "XY pad",
+      "tags": [
+        "Corners",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.blendReadout": true
+      }
     }
   ]
 }

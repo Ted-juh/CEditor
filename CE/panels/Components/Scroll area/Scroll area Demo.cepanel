@@ -271,7 +271,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:scroll-area:browse":{"revision":1,"fields":{"ScrollArea.demo":"browse"}}}}
       },
       "_type": "Control"
     },
@@ -419,7 +419,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:scroll-area:drift":{"revision":1,"fields":{"ScrollArea.demo":"drift"}}}}
       },
       "_type": "Control"
     },
@@ -458,6 +458,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:browse",
+      "name": "Browse",
+      "category": "Scroll area",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ScrollArea.demo": "browse"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:drift",
+      "name": "Drift",
+      "category": "Scroll area",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ScrollArea.demo": "drift"
+      }
     }
   ]
 }

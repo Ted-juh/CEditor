@@ -159,7 +159,7 @@
         "Core": {"name":"Load","controlForm":"original","id":"ctrl_1787286700002","description":"Load: loading by itself, unevenly, and again.","controlType":"ProgressBar"},
         "Transform": {"x":284,"y":112,"width":200,"height":22},
         "Progress": {"demo":"load"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:progress:load":{"revision":1,"fields":{"Progress.demo":"load"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Stages","controlForm":"original","id":"ctrl_1787286700006","description":"Stages: a quarter at a time, and again.","controlType":"ProgressBar"},
         "Transform": {"x":520,"y":112,"width":200,"height":22},
         "Progress": {"demo":"stages"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:progress:stages":{"revision":1,"fields":{"Progress.demo":"stages"}}}}
       },
       "_type": "Control"
     },
@@ -234,6 +234,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:progress:load",
+      "name": "Load",
+      "category": "Progress bar",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Progress.demo": "load"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:progress:stages",
+      "name": "Stages",
+      "category": "Progress bar",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Progress.demo": "stages"
+      }
     }
   ]
 }

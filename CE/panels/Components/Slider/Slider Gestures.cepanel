@@ -429,7 +429,7 @@
             "labelCurrent": {"opacity":0,"_children":{"Text":{"_children":{"Font":{"size":14}}}}}
           }
         },
-        "Animations": {"_children":{"defaultStamp":{"_type":"Animation","name":"defaultStamp","enabled":true,"kind":"keyframes","trigger":{"type":"event","event":"doubleClick"},"targets":[{"path":"Parts.labelCurrent"}],"frames":[{"at":0,"opacity":0,"scale":2.4},{"at":0.15,"opacity":1,"scale":0.95},{"at":0.22,"opacity":1,"scale":1},{"at":0.8,"opacity":1,"scale":1},{"at":1,"opacity":0,"scale":1}],"duration":1400,"delay":0,"easing":"linear","iterations":1,"direction":"normal","preset":{"id":"ce:slider:default-stamp","revision":1,"from":"defaultStamp"}}}}
+        "Animations": {"_children":{"defaultStamp":{"_type":"Animation","name":"defaultStamp","enabled":true,"kind":"keyframes","trigger":{"type":"event","event":"doubleClick"},"targets":[{"path":"Parts.labelCurrent"}],"frames":[{"at":0,"opacity":0,"scale":2.4},{"at":0.15,"opacity":1,"scale":0.95},{"at":0.22,"opacity":1,"scale":1},{"at":0.8,"opacity":1,"scale":1},{"at":1,"opacity":0,"scale":1}],"duration":1400,"delay":0,"easing":"linear","iterations":1,"direction":"normal","preset":{"id":"ce:slider:default-stamp","revision":1,"from":"defaultStamp"}}},"presetSettings":{"ce:slider:default-stamp":{"revision":1,"fields":{"Behavior.showHandleLabels":true,"Parts.labelCurrent.opacity":0}}}}
       },
       "_type": "Control"
     },

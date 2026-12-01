@@ -256,7 +256,7 @@
         "Core": {"name":"Twinkle","id":"ctrl_1778606920002","description":"Twinkle: the stars twinkle, each at a pace of its own.","controlType":"Constellation"},
         "Transform": {"x":174,"y":112,"width":236,"height":160},
         "Constellation": {"running":true,"wanderRate":0.05,"twinkle":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:twinkle":{"revision":1,"fields":{"Constellation.twinkle":true}}}}
       },
       "_type": "Control"
     },
@@ -292,7 +292,7 @@
         "Core": {"name":"Halo","id":"ctrl_1778606920006","description":"Halo: each star's halo as big as its share.","controlType":"Constellation"},
         "Transform": {"x":436,"y":112,"width":236,"height":160},
         "Constellation": {"running":true,"wanderRate":0.062,"weightHalo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:halo":{"revision":1,"fields":{"Constellation.weightHalo":true}}}}
       },
       "_type": "Control"
     },
@@ -328,7 +328,7 @@
         "Core": {"name":"NameThrown","id":"ctrl_1778606920010","description":"Name thrown: the recalled star's name thrown up.","controlType":"Constellation"},
         "Transform": {"x":698,"y":112,"width":236,"height":160},
         "Constellation": {"running":true,"wanderRate":0.07400000000000001,"nameThrown":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:name-thrown":{"revision":1,"fields":{"Constellation.nameThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -367,6 +367,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:constellation:twinkle",
+      "name": "Twinkle",
+      "category": "Constellation",
+      "tags": [
+        "Stars",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Constellation.twinkle": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:constellation:halo",
+      "name": "Halo",
+      "category": "Constellation",
+      "tags": [
+        "Stars",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Constellation.weightHalo": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:constellation:name-thrown",
+      "name": "Name thrown",
+      "category": "Constellation",
+      "tags": [
+        "Stars",
+        "a new star"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Constellation.nameThrown": true
+      }
     }
   ]
 }

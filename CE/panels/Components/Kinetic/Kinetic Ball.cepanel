@@ -352,7 +352,7 @@
         "Core": {"name":"Squash","id":"ctrl_1728338534002","description":"Squash: stretched in flight, squashed against a wall.","controlType":"Kinetic"},
         "Transform": {"x":43,"y":112,"width":236,"height":150},
         "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.25,"y":0.3,"vx":0.4662074762029983,"vy":0.5874951822206126},"squash":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:kinetic:squash":{"revision":1,"fields":{"Kinetic.squash":true}}}}
       },
       "_type": "Control"
     },
@@ -388,7 +388,7 @@
         "Core": {"name":"Heat","id":"ctrl_1728338534006","description":"Heat: the ball glows hotter the faster it goes.","controlType":"Kinetic"},
         "Transform": {"x":305,"y":112,"width":236,"height":150},
         "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.4,"y":0.42,"vx":-0.44137583794150936,"vy":0.6063723028646926},"speedGlow":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:kinetic:heat":{"revision":1,"fields":{"Kinetic.speedGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -424,7 +424,7 @@
         "Core": {"name":"Ghosts","id":"ctrl_1728338534010","description":"Ghosts: ghosts of the ball left behind it.","controlType":"Kinetic"},
         "Transform": {"x":567,"y":112,"width":236,"height":150},
         "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.55,"y":0.54,"vx":-0.7023425154680972,"vy":-0.26308742076721486},"ghosts":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:kinetic:ghosts":{"revision":1,"fields":{"Kinetic.ghosts":true}}}}
       },
       "_type": "Control"
     },
@@ -460,7 +460,7 @@
         "Core": {"name":"Arrow","id":"ctrl_1728338534014","description":"Arrow: an arrow the way it flies, as long as it is fast.","controlType":"Kinetic"},
         "Transform": {"x":829,"y":112,"width":236,"height":150},
         "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.7,"y":0.3,"vx":0.06562423757958545,"vy":-0.7471234566268804},"velocityArrow":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:kinetic:arrow":{"revision":1,"fields":{"Kinetic.velocityArrow":true}}}}
       },
       "_type": "Control"
     },
@@ -499,6 +499,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:squash",
+      "name": "Squash",
+      "category": "Kinetic",
+      "tags": [
+        "Ball",
+        "as it flies"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.squash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:heat",
+      "name": "Heat",
+      "category": "Kinetic",
+      "tags": [
+        "Ball",
+        "as it flies"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.speedGlow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:ghosts",
+      "name": "Ghosts",
+      "category": "Kinetic",
+      "tags": [
+        "Ball",
+        "as it flies"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.ghosts": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:arrow",
+      "name": "Arrow",
+      "category": "Kinetic",
+      "tags": [
+        "Ball",
+        "as it flies"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.velocityArrow": true
+      }
     }
   ]
 }

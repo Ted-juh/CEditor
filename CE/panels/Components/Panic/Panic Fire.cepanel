@@ -159,7 +159,7 @@
         "Core": {"name":"Shockwave","id":"ctrl_1767066591002","description":"Shockwave: a shockwave spreading from it as it fires.","controlType":"Panic"},
         "Transform": {"x":166,"y":112,"width":200,"height":76},
         "Panic": {"shockwave":true,"demo":"drill"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:panic:shockwave":{"revision":1,"fields":{"Panic.shockwave":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Sweep","id":"ctrl_1767066591006","description":"Sweep: the channels lit one by one as it sends.","controlType":"Panic"},
         "Transform": {"x":402,"y":112,"width":200,"height":76},
         "Panic": {"channelSweep":true,"demo":"drill"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:panic:sweep":{"revision":1,"fields":{"Panic.channelSweep":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"SentTick","id":"ctrl_1767066591010","description":"Sent tick: a tick and \"sent\" after it fires, fading.","controlType":"Panic"},
         "Transform": {"x":638,"y":112,"width":200,"height":76},
         "Panic": {"sentTick":true,"demo":"drill"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:panic:sent-tick":{"revision":1,"fields":{"Panic.sentTick":true}}}}
       },
       "_type": "Control"
     },
@@ -270,6 +270,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:panic:shockwave",
+      "name": "Shockwave",
+      "category": "Panic",
+      "tags": [
+        "Fire",
+        "fired"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Panic.shockwave": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:panic:sweep",
+      "name": "Sweep",
+      "category": "Panic",
+      "tags": [
+        "Fire",
+        "fired"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Panic.channelSweep": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:panic:sent-tick",
+      "name": "Sent tick",
+      "category": "Panic",
+      "tags": [
+        "Fire",
+        "fired"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Panic.sentTick": true
+      }
     }
   ]
 }

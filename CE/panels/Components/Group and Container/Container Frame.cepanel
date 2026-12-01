@@ -322,7 +322,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:group:trace":{"revision":1,"fields":{"Frame.trace":true}}}}
       },
       "_type": "Control"
     },
@@ -394,7 +394,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:group:brackets":{"revision":1,"fields":{"Frame.brackets":true}}}}
       },
       "_type": "Control"
     },
@@ -466,7 +466,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:group:glow":{"revision":1,"fields":{"Frame.glow":true}}}}
       },
       "_type": "Control"
     },
@@ -505,6 +505,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:group:trace",
+      "name": "Trace",
+      "category": "Group and Container",
+      "tags": [
+        "Frame",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Frame.trace": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:group:brackets",
+      "name": "Brackets",
+      "category": "Group and Container",
+      "tags": [
+        "Frame",
+        "panel opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Frame.brackets": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:group:glow",
+      "name": "Glow",
+      "category": "Group and Container",
+      "tags": [
+        "Frame",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Frame.glow": true
+      }
     }
   ]
 }

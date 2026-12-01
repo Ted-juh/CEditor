@@ -202,7 +202,8 @@
         "Core": {"name":"FieldFlash","id":"ctrl_1712869042002","description":"Field flash: the field flashes as the value changes.","controlType":"Number"},
         "Transform": {"x":200,"y":120},
         "Behavior": {"defaultValue":120,"min":40,"max":240},
-        "Spinner": {"fieldFlash":true,"demo":"count"}
+        "Spinner": {"fieldFlash":true,"demo":"count"},
+        "Animations": {"presetSettings":{"ce:number:field-flash":{"revision":1,"fields":{"Spinner.fieldFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -238,7 +239,8 @@
         "Core": {"name":"OldValue","id":"ctrl_1712869042006","description":"Old value: the old number floats away the way it went.","controlType":"Number"},
         "Transform": {"x":436,"y":120},
         "Behavior": {"min":-24,"max":24},
-        "Spinner": {"oldValue":true,"demo":"count"}
+        "Spinner": {"oldValue":true,"demo":"count"},
+        "Animations": {"presetSettings":{"ce:number:old-value":{"revision":1,"fields":{"Spinner.oldValue":true}}}}
       },
       "_type": "Control"
     },
@@ -274,7 +276,8 @@
         "Core": {"name":"EdgeGlow","id":"ctrl_1712869042010","description":"Edge glow: the field's edge glows on the side it went.","controlType":"Number"},
         "Transform": {"x":672,"y":120},
         "Behavior": {"defaultValue":100,"min":1,"max":127},
-        "Spinner": {"riseGlow":true,"demo":"count"}
+        "Spinner": {"riseGlow":true,"demo":"count"},
+        "Animations": {"presetSettings":{"ce:number:edge-glow":{"revision":1,"fields":{"Spinner.riseGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -313,6 +316,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:number:field-flash",
+      "name": "Field flash",
+      "category": "Number",
+      "tags": [
+        "Count",
+        "value changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.fieldFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:number:old-value",
+      "name": "Old value",
+      "category": "Number",
+      "tags": [
+        "Count",
+        "value changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.oldValue": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:number:edge-glow",
+      "name": "Edge glow",
+      "category": "Number",
+      "tags": [
+        "Count",
+        "value changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.riseGlow": true
+      }
     }
   ]
 }

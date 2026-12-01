@@ -178,7 +178,7 @@
         "Core": {"name":"PowerOn","id":"ctrl_1724367398002","description":"Power on: the backlight fades up, then the rows come on, the top one first.","controlType":"LcdDisplay"},
         "Transform": {"x":60,"y":96,"height":92},
         "Display": {"lines":["CE-1 POLYSYNTH","P01 INIT VOICE"],"litColour":"FF2BE86A","unlitColour":"242BE86A","screenColour":"FF06371C","backlightColour":"FF0E5A2E","powerOn":"fade"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:power-on":{"revision":1,"fields":{"Display.powerOn":"fade"}}}}
       },
       "_type": "Control"
     },
@@ -214,7 +214,7 @@
         "Core": {"name":"SelfTest","id":"ctrl_1724367398006","description":"Self-test: a row of solid blocks a moment, as a display shows before it is set up.","controlType":"LcdDisplay"},
         "Transform": {"x":380,"y":96,"height":92},
         "Display": {"palette":"blueWhite","lines":["SYSTEM OK","MEMORY 512K"],"litColour":"FFEAF6FF","unlitColour":"2AEAF6FF","screenColour":"FF0A2A5A","backlightColour":"FF17408A","powerOn":"selftest"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:self-test":{"revision":1,"fields":{"Display.powerOn":"selftest"}}}}
       },
       "_type": "Control"
     },
@@ -250,7 +250,7 @@
         "Core": {"name":"WarmUp","id":"ctrl_1724367398010","description":"Warm up: dim to full over a second, as a VFD warms.","controlType":"LcdDisplay"},
         "Transform": {"x":700,"y":96,"height":92},
         "Display": {"panelType":"segment","palette":"vfdCyan","lines":["WARMING UP","VFD READY"],"litColour":"FF3FF0E0","unlitColour":"223FF0E0","screenColour":"FF001014","backlightColour":"FF00343E","powerOn":"warmup"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:warm-up":{"revision":1,"fields":{"Display.powerOn":"warmup"}}}}
       },
       "_type": "Control"
     },
@@ -286,7 +286,7 @@
         "Core": {"name":"BootSplash","id":"ctrl_1724367398014","description":"Boot splash: a line of its own typed in and held, then the screen.","controlType":"LcdDisplay"},
         "Transform": {"x":60,"y":342,"height":92},
         "Display": {"palette":"amber","lines":["P01 INIT VOICE","BANK A"],"litColour":"FFFFB000","unlitColour":"26FFB000","screenColour":"FF241400","backlightColour":"FF4A2A00","powerOn":"splash","splashText":"CE-1|VERSION 2.0"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:boot-splash":{"revision":1,"fields":{"Display.powerOn":"splash"}}}}
       },
       "_type": "Control"
     },
@@ -322,7 +322,7 @@
         "Core": {"name":"DimWhenIdle","id":"ctrl_1724367398018","description":"Dim when idle: the backlight dims to 30%; anything new wakes it.","controlType":"LcdDisplay"},
         "Transform": {"x":380,"y":342,"height":92},
         "Display": {"lines":["LEVEL {value}","{bar:16}"],"litColour":"FF2BE86A","unlitColour":"242BE86A","screenColour":"FF06371C","backlightColour":"FF0E5A2E","idleDim":10,"valueSourceId":"ctrl_1724367398019"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:dim-when-idle":{"revision":1,"fields":{"Display.idleDim":10,"Display.idleLevel":30}}}}
       },
       "_type": "Control"
     },
@@ -366,7 +366,7 @@
         "Core": {"name":"FlashOnMessage","id":"ctrl_1724367398023","description":"Flash on message: the backlight flashes twice as an overlay page comes up.","controlType":"LcdDisplay"},
         "Transform": {"x":700,"y":342,"height":92},
         "Display": {"palette":"amber","litColour":"FFFFB000","unlitColour":"26FFB000","screenColour":"FF241400","backlightColour":"FF4A2A00","messageFlash":true,"layouts":[{"id":"main","name":"Main","lines":["P01 INIT VOICE","PRESS SAVE"],"zones":[]},{"id":"saved","name":"Saved","lines":["   ** SAVED **","   P01 STORED"],"zones":[]}],"pages":{"defaultLayoutId":"main","overlays":[{"id":"saved","layoutId":"saved","sourceId":"ctrl_1724367398024","duration":1500,"dismiss":"timer"}]}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:flash-on-message":{"revision":1,"fields":{"Display.messageFlash":true}}}}
       },
       "_type": "Control"
     },

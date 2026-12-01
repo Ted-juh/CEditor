@@ -201,7 +201,7 @@
         "Transform": {"x":430,"y":96,"width":340,"height":96},
         "Keyboard": {"followPanelKey":true,"key":9,"scale":"minor"},
         "Text": {"_children":{"Fill":{"colour":"FF1E1B18"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"scaleReveal":{"_type":"Animation","name":"scaleReveal","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Parts.scaleKey"}],"frames":[{"at":0},{"at":0.4,"fill":"FFFFC24D"},{"at":1}],"duration":520,"delay":300,"easing":"outQuad","iterations":1,"direction":"normal","optionStagger":45,"optionOrder":"forward","preset":{"id":"ce:keyboard:scale-reveal","revision":1,"from":"scaleReveal"}}}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"scaleReveal":{"_type":"Animation","name":"scaleReveal","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Parts.scaleKey"}],"frames":[{"at":0},{"at":0.4,"fill":"FFFFC24D"},{"at":1}],"duration":520,"delay":300,"easing":"outQuad","iterations":1,"direction":"normal","optionStagger":45,"optionOrder":"forward","preset":{"id":"ce:keyboard:scale-reveal","revision":1,"from":"scaleReveal"}}},"presetSettings":{"ce:keyboard:scale-reveal":{"revision":1,"fields":{"Keyboard.followPanelKey":true}}}}
       },
       "_type": "Control"
     },
@@ -238,7 +238,7 @@
         "Transform": {"x":50,"y":290,"width":340,"height":96},
         "Keyboard": {"keyGlow":0.5,"afterglowMs":1400},
         "Text": {"_children":{"Fill":{"colour":"FF1E1B18"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:glissando-trail":{"revision":1,"fields":{"Keyboard.afterglowMs":1400,"Keyboard.keyGlow":0.5}}}}
       },
       "_type": "Control"
     },
@@ -419,6 +419,26 @@
       "states": {},
       "fields": {
         "Keyboard.followPanelKey": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:glissando-trail",
+      "name": "Glissando trail",
+      "category": "Keyboard",
+      "tags": [
+        "Together",
+        "a drag across the keys"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.afterglowMs": 1400,
+        "Keyboard.keyGlow": 0.5
       }
     },
     {

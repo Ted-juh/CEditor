@@ -192,7 +192,7 @@
         "Core": {"name":"Links","id":"ctrl_1768954211002","description":"Links: lines between satellites, brighter the closer.","controlType":"Orbit"},
         "Transform": {"x":305,"y":112,"width":236,"height":150},
         "Orbit": {"rate":0.3,"links":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:orbit:links":{"revision":1,"fields":{"Orbit.links":true}}}}
       },
       "_type": "Control"
     },
@@ -228,7 +228,7 @@
         "Core": {"name":"LineUp","id":"ctrl_1768954211006","description":"Line-up: a flash from the hub where two line up.","controlType":"Orbit"},
         "Transform": {"x":567,"y":112,"width":236,"height":150},
         "Orbit": {"rate":0.3,"lineUp":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:orbit:line-up":{"revision":1,"fields":{"Orbit.lineUp":true}}}}
       },
       "_type": "Control"
     },
@@ -267,6 +267,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:orbit:links",
+      "name": "Links",
+      "category": "Orbit",
+      "tags": [
+        "Links",
+        "as it turns"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Orbit.links": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:orbit:line-up",
+      "name": "Line-up",
+      "category": "Orbit",
+      "tags": [
+        "Links",
+        "lined up"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Orbit.lineUp": true
+      }
     }
   ]
 }

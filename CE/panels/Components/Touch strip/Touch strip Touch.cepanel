@@ -208,7 +208,7 @@
         "Core": {"name":"TouchRings","id":"ctrl_1758986555002","description":"Touch rings: rings spreading from where a finger lands.","controlType":"Ribbon"},
         "Transform": {"x":174,"y":112,"width":236,"height":48},
         "Ribbon": {"orientation":"horizontal","touchRings":true,"demo":"tap"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:strip:touch-rings":{"revision":1,"fields":{"Ribbon.touchRings":true}}}}
       },
       "_type": "Control"
     },
@@ -244,7 +244,7 @@
         "Core": {"name":"Trail","id":"ctrl_1758986555006","description":"Trail: the finger's trail as it slides, fading.","controlType":"Ribbon"},
         "Transform": {"x":436,"y":112,"width":236,"height":48},
         "Ribbon": {"orientation":"horizontal","fingerTrail":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:strip:trail":{"revision":1,"fields":{"Ribbon.fingerTrail":true}}}}
       },
       "_type": "Control"
     },
@@ -280,7 +280,7 @@
         "Core": {"name":"Glow","id":"ctrl_1758986555010","description":"Glow: a glow under the finger while it touches.","controlType":"Ribbon"},
         "Transform": {"x":698,"y":112,"width":236,"height":48},
         "Ribbon": {"orientation":"horizontal","touchGlow":true,"demo":"tap"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:strip:glow":{"revision":1,"fields":{"Ribbon.touchGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -319,6 +319,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:strip:touch-rings",
+      "name": "Touch rings",
+      "category": "Touch strip",
+      "tags": [
+        "Touch",
+        "a finger lands"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.touchRings": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:strip:trail",
+      "name": "Trail",
+      "category": "Touch strip",
+      "tags": [
+        "Touch",
+        "as it slides"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.fingerTrail": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:strip:glow",
+      "name": "Glow",
+      "category": "Touch strip",
+      "tags": [
+        "Touch",
+        "under a finger"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.touchGlow": true
+      }
     }
   ]
 }

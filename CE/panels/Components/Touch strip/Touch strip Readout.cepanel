@@ -192,7 +192,7 @@
         "Core": {"name":"MidiValue","id":"ctrl_1748685410002","description":"MIDI value: the value as MIDI says it, 0 to 127.","controlType":"Ribbon"},
         "Transform": {"x":305,"y":112,"width":236,"height":48},
         "Ribbon": {"orientation":"horizontal","showValue":true,"readoutUnit":"midi","demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:strip:midi-value":{"revision":1,"fields":{"Ribbon.showValue":true,"Ribbon.readoutUnit":"midi"}}}}
       },
       "_type": "Control"
     },
@@ -228,7 +228,7 @@
         "Core": {"name":"ValuesThrown","id":"ctrl_1748685410006","description":"Values thrown: the value thrown up as the finger lifts.","controlType":"Ribbon"},
         "Transform": {"x":567,"y":112,"width":236,"height":48},
         "Ribbon": {"orientation":"horizontal","throwValues":true,"demo":"tap"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:strip:values-thrown":{"revision":1,"fields":{"Ribbon.throwValues":true}}}}
       },
       "_type": "Control"
     },
@@ -267,6 +267,47 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:strip:midi-value",
+      "name": "MIDI value",
+      "category": "Touch strip",
+      "tags": [
+        "Readout",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.showValue": true,
+        "Ribbon.readoutUnit": "midi"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:strip:values-thrown",
+      "name": "Values thrown",
+      "category": "Touch strip",
+      "tags": [
+        "Readout",
+        "let go"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.throwValues": true
+      }
     }
   ]
 }

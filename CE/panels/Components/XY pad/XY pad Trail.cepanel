@@ -320,7 +320,7 @@
         "Core": {"name":"Comet","id":"ctrl_1777656490002","description":"Comet: a tail that thins and fades behind the puck.","controlType":"VectorJoystick"},
         "Transform": {"x":90,"y":96,"width":200,"height":170},
         "Joystick": {"showTrail":true,"trailStyle":"comet","demo":"circle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:comet":{"revision":1,"fields":{"Joystick.showTrail":true,"Joystick.trailStyle":"comet"}}}}
       },
       "_type": "Control"
     },
@@ -356,7 +356,7 @@
         "Core": {"name":"Ribbon","id":"ctrl_1777656490006","description":"Ribbon: a ribbon as wide as the puck, tapering away.","controlType":"VectorJoystick"},
         "Transform": {"x":410,"y":96,"width":200,"height":170},
         "Joystick": {"showTrail":true,"trailStyle":"ribbon","demo":"figure8"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:ribbon":{"revision":1,"fields":{"Joystick.showTrail":true,"Joystick.trailStyle":"ribbon"}}}}
       },
       "_type": "Control"
     },
@@ -392,7 +392,7 @@
         "Core": {"name":"Dots","id":"ctrl_1777656490010","description":"Dots: dots dropped along its way, fading.","controlType":"VectorJoystick"},
         "Transform": {"x":730,"y":96,"width":200,"height":170},
         "Joystick": {"showTrail":true,"trailStyle":"dots","demo":"scribble"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:dots":{"revision":1,"fields":{"Joystick.showTrail":true,"Joystick.trailStyle":"dots"}}}}
       },
       "_type": "Control"
     },
@@ -428,7 +428,7 @@
         "Core": {"name":"Echo","id":"ctrl_1777656490014","description":"Echo: ghosts of the puck where it just was.","controlType":"VectorJoystick"},
         "Transform": {"x":90,"y":370,"width":200,"height":170},
         "Joystick": {"showTrail":true,"trailStyle":"echo","demo":"circle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:echo":{"revision":1,"fields":{"Joystick.showTrail":true,"Joystick.trailStyle":"echo"}}}}
       },
       "_type": "Control"
     },
@@ -464,7 +464,7 @@
         "Core": {"name":"Ink","id":"ctrl_1777656490018","description":"Ink: the path it drew stays a while, then fades.","controlType":"VectorJoystick"},
         "Transform": {"x":410,"y":370,"width":200,"height":170},
         "Joystick": {"showTrail":true,"trailStyle":"ink","demo":"scribble"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:ink":{"revision":1,"fields":{"Joystick.showTrail":true,"Joystick.trailStyle":"ink"}}}}
       },
       "_type": "Control"
     },
@@ -503,6 +503,108 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:comet",
+      "name": "Comet",
+      "category": "XY pad",
+      "tags": [
+        "Trail",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.showTrail": true,
+        "Joystick.trailStyle": "comet"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:ribbon",
+      "name": "Ribbon",
+      "category": "XY pad",
+      "tags": [
+        "Trail",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.showTrail": true,
+        "Joystick.trailStyle": "ribbon"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:dots",
+      "name": "Dots",
+      "category": "XY pad",
+      "tags": [
+        "Trail",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.showTrail": true,
+        "Joystick.trailStyle": "dots"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:echo",
+      "name": "Echo",
+      "category": "XY pad",
+      "tags": [
+        "Trail",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.showTrail": true,
+        "Joystick.trailStyle": "echo"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:ink",
+      "name": "Ink",
+      "category": "XY pad",
+      "tags": [
+        "Trail",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.showTrail": true,
+        "Joystick.trailStyle": "ink"
+      }
     }
   ]
 }

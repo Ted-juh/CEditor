@@ -192,7 +192,7 @@
         "Core": {"name":"Run","id":"ctrl_1786828850002","description":"Run: a clock drawn running; never the real one.","controlType":"Transport"},
         "Transform": {"x":305,"y":126,"width":236,"height":72},
         "Transport": {"demo":"run"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:transport:run":{"revision":1,"fields":{"Transport.demo":"run"}}}}
       },
       "_type": "Control"
     },
@@ -228,7 +228,7 @@
         "Core": {"name":"CountInAndRun","id":"ctrl_1786828850006","description":"Count-in and run: a count-in, then running; never the real clock.","controlType":"Transport"},
         "Transform": {"x":567,"y":126,"width":236,"height":72},
         "Transport": {"countInBars":1,"demo":"countin"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:transport:count-in-and-run":{"revision":1,"fields":{"Transport.demo":"countin"}}}}
       },
       "_type": "Control"
     },
@@ -267,6 +267,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:transport:run",
+      "name": "Run",
+      "category": "Transport",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Transport.demo": "run"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:transport:count-in-and-run",
+      "name": "Count-in and run",
+      "category": "Transport",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Transport.demo": "countin"
+      }
     }
   ]
 }

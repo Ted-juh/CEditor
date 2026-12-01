@@ -224,7 +224,7 @@
         "Core": {"name":"ChordThrown","id":"ctrl_1774325630002","description":"Chord thrown: the chord's name thrown up off its pad.","controlType":"ChordPad"},
         "Transform": {"x":174,"y":96,"width":236,"height":250},
         "ChordPad": {"chordThrown":true,"demo":"progression"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:chord-thrown":{"revision":1,"fields":{"ChordPad.chordThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"RomanThrown","id":"ctrl_1774325630006","description":"Roman thrown: its numeral in the key thrown up.","controlType":"ChordPad"},
         "Transform": {"x":436,"y":96,"width":236,"height":250},
         "ChordPad": {"romanThrown":true,"demo":"progression"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:roman-thrown":{"revision":1,"fields":{"ChordPad.romanThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -296,7 +296,7 @@
         "Core": {"name":"NoteThrown","id":"ctrl_1774325630010","description":"Note thrown: each note's name thrown up from its step.","controlType":"Arp"},
         "Transform": {"x":698,"y":178,"width":236,"height":86},
         "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"noteThrown":true,"demo":"walk"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:note-thrown":{"revision":1,"fields":{"Arp.noteThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -335,6 +335,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:chord-thrown",
+      "name": "Chord thrown",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Words",
+        "a chord taken"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ChordPad.chordThrown": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:roman-thrown",
+      "name": "Roman thrown",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Words",
+        "a chord taken"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ChordPad.romanThrown": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:note-thrown",
+      "name": "Note thrown",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Words",
+        "as it walks"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Arp.noteThrown": true
+      }
     }
   ]
 }

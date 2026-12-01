@@ -116,7 +116,8 @@ test('the showcase: seven panels, each in a set no other component uses, every s
       assert.ok(Array.from({ length: 16 }, (_, step) => stepNotes(control, step).length).some(Boolean), `${control._children.Core.name} has a pattern to play`);
       worn += 1;
     }
-    const animated = entries.filter((e) => Object.keys(e.preset.animations).length).map((e) => e.id).sort();
+    // It carries what its controls follow: a preset's animations, or the settings it set (utils/presetSettings.js).
+    const animated = entries.filter((e) => Object.keys(e.preset.animations).length || Object.keys(e.preset.fields ?? {}).length).map((e) => e.id).sort();
     assert.deepEqual((panel.animationPresets ?? []).map((p) => p.id).sort(), animated, `${id} carries what it wears`);
   }
   assert.equal(worn, 26, '23 presets a sequencer each, and the Demo on three');

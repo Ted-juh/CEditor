@@ -35,6 +35,7 @@ import { wheelRest } from './wheelMotion.js';
 import { crossfaderRest } from './crossfaderMotion.js';
 import { resolveDrumPads, chokedBy, PAD_CORNERS, cornerAction, ROLL_MODES } from './drumPadLayout.js';
 import { uniqueAnimationName, animationsPatch, triggersTie } from './animationModel.js';
+import { settingsFollowerCounts, withSettingsLink } from './presetSettings.js';
 import { controlDrawsValue } from './valueDrawn.js';
 import {
   LINK_KEY, PRESET_FORMAT, PRESET_FORMAT_VERSION, cleanPreset,
@@ -1309,7 +1310,9 @@ export function applyPresetPatch(control, preset, { link = true, drawn = null } 
       };
   }
   for (const [path, value] of Object.entries(preset.fields ?? {})) patch[path] = value;
-  return { patch, names };
+  // Settings have no node to carry a link, so the control records which preset set them, beside its
+  // animations (utils/presetSettings.js): what Remove, Revert and a newer revision work from.
+  return { patch: link ? withSettingsLink(control, patch, preset) : patch, names };
 }
 
 /**
@@ -1419,14 +1422,23 @@ export function followersUpdate(controls, before, after) {
   return writes;
 }
 
-/** The ids of the presets these controls' animations follow. */
+/** The ids of the presets these controls follow: by an animation, or by the settings it set. */
 export function presetsInUse(controls) {
-  const ids = new Set();
+  return new Set(presetFollowerCounts(controls).keys());
+}
+
+/**
+ * How many things in these controls follow each preset: each animation linked to it, and each control
+ * whose settings it set (utils/presetSettings.js). `Map(id → count)`.
+ */
+export function presetFollowerCounts(controls) {
+  const counts = new Map();
   for (const control of controls ?? []) {
     for (const node of Object.values(control?._children?.Animations?._children ?? {})) {
       const link = presetLink(node);
-      if (link) ids.add(link.id);
+      if (link) counts.set(link.id, (counts.get(link.id) ?? 0) + 1);
     }
   }
-  return ids;
+  for (const [id, count] of settingsFollowerCounts(controls)) counts.set(id, (counts.get(id) ?? 0) + count);
+  return counts;
 }

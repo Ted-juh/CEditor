@@ -118,8 +118,9 @@ test('the showcase: one panel a group and Together, every meter (or its reading)
       continue;
     }
     const entries = METER_PRESETS.filter((entry) => entry.group === id.slice('meter-'.length));
-    // Settings alone (a needle's ballistics) leave nothing following the preset: the panel carries none.
-    const animated = entries.filter((entry) => Object.keys(entry.preset.animations).length);
+    // Settings alone (a needle's ballistics) are followed too, by the control's link (utils/presetSettings.js),
+    // so the panel carries them as it carries a preset an animation follows.
+    const animated = entries.filter((entry) => Object.keys(entry.preset.animations).length || Object.keys(entry.preset.fields ?? {}).length);
     assert.deepEqual((panel.animationPresets ?? []).map((preset) => preset.id).sort(), animated.map((entry) => entry.id).sort(), `${id} carries its presets`);
     const byName = Object.fromEntries(panel.controls.map((control) => [control._children.Core.name, control]));
     for (const entry of entries) {

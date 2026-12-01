@@ -159,7 +159,7 @@
         "Core": {"name":"Bloom","id":"ctrl_1750589969002","description":"Bloom: the chord's pad blooms out as it is held.","controlType":"ChordPad"},
         "Transform": {"x":43,"y":96,"width":236,"height":250},
         "ChordPad": {"bloom":true,"demo":"progression"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:bloom":{"revision":1,"fields":{"ChordPad.bloom":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"StrumLight","id":"ctrl_1750589969006","description":"Strum light: its keys light one by one, low to high.","controlType":"ChordPad"},
         "Transform": {"x":305,"y":96,"width":236,"height":250},
         "ChordPad": {"strumLight":true,"demo":"progression"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:strum-light":{"revision":1,"fields":{"ChordPad.strumLight":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Needle","id":"ctrl_1750589969010","description":"Needle: a needle in the hub turns to the chord held.","controlType":"ChordPad"},
         "Transform": {"x":567,"y":96,"width":236,"height":250},
         "ChordPad": {"needle":true,"demo":"progression"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:needle":{"revision":1,"fields":{"ChordPad.needle":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"VoiceLines","id":"ctrl_1750589969014","description":"Voice lines: lines from the chord's pad to each of its keys.","controlType":"ChordPad"},
         "Transform": {"x":829,"y":96,"width":236,"height":250},
         "ChordPad": {"voiceLines":true,"demo":"progression"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:voice-lines":{"revision":1,"fields":{"ChordPad.voiceLines":true}}}}
       },
       "_type": "Control"
     },
@@ -306,6 +306,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:bloom",
+      "name": "Bloom",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Chord",
+        "a chord taken"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ChordPad.bloom": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:strum-light",
+      "name": "Strum light",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Chord",
+        "a chord taken"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ChordPad.strumLight": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:needle",
+      "name": "Needle",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Chord",
+        "a chord taken"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ChordPad.needle": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:voice-lines",
+      "name": "Voice lines",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Chord",
+        "while held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ChordPad.voiceLines": true
+      }
     }
   ]
 }

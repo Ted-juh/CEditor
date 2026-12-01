@@ -7,6 +7,9 @@ branch**: start from that branch (see [Prompt for Claude Code](#prompt-for-claud
 
 Paste the section [Prompt for Claude Code](#prompt-for-claude-code) to start the next session.
 
+**Items 0, 1 and 2 are done**, and item 5's registry is begun, on `claude/new-session-9v4p0l`: see [Where it
+stands](#where-it-stands). Items 3 and 4 and the rest of 5 are next.
+
 ---
 
 ## Why this exists
@@ -243,6 +246,52 @@ Each step usable on its own, verified locally, then pushed (CLAUDE.md).
 
 ---
 
+## Where it stands
+
+Second session, 2026-12-01, branch `claude/new-session-9v4p0l` (started from `e04fa884`).
+
+**Item 0, done** (`1f1085d6`). Seven sections, not eight (Label, Combobox, TextInput, Spinner, Progress,
+Image, Frame; nine types): each has its rail tab, the Label's editor is registered as `labelmotion`, and
+`propertiesTabCoverage.test.js` holds the converse (every loader key is a tab's, none repeated).
+
+**Item 2's choice: a record beside the animations, not a node among them.** Measured first, the owner
+then chose. Some 44 places read the Animations section; about 23 would have had to learn to skip a
+`kind: 'settings'` node, and four would have broken outright: the runtime takes any unknown kind for a
+transition on purpose (`interactionRuntime.js`, `buildTransitionCatalog`), the tab offers it as one and a
+click on Kind makes it one, `cleanPreset` refuses a whole preset holding an unknown kind (Save as preset
+would fail silently, an older CEditor would drop the preset), and a script's `ce.panel.define` refuses
+the node's `fields`. A key on the section survives save, reopen and export as it is. So:
+`Animations.presetSettings = { <preset id>: { revision, fields } }` (`utils/presetSettings.js`), which
+nothing that walks the nodes sees; `presetSettings` is a reserved animation name, and the text editor's
+misspelt-key check knows it (`stores/documentShape.js`, `OPEN_MAPS`).
+
+**Items 1 and 2, done.** `applyPresetPatch` records the link; Apply carries a settings preset in the
+panel; This panel counts what follows it (`presetFollowerCounts`); Revert, Clear overrides, Detach,
+Remove, Apply to preset, Update and Bring it in work on settings (`stores/animationPresetLibrary.js`).
+Remove puts back each setting the control still holds as the preset set it, to the type's pristine
+value (`pristineValueAt`), unless another followed preset set it the same. The Animation tab has a
+**Motion** row above the animations (`components/animation/MotionBlock.svelte`, `SettingsLinkCard.svelte`),
+and its count and the inspector's Animations summary count the motion. An export leaves the links out,
+and the presets kept for settings alone (`withoutSettingsLinks`, in `serializePanelForExport`): a panel
+exports as it would with the same settings set by hand (`test/presetSettings.test.js`). The showcase's
+generator applies as the library does, so every Components panel was regenerated: its controls carry
+their links, and the panel the presets (`browser-checks/motionBlock.mjs` reads the Tab container Strip
+panel).
+
+**Item 5, begun.** `models/componentMotion.js` is the registry as far as items 1 and 2 needed it: each
+motion section, the types that carry it, its inspector tab and label, and its fields in groups.
+`test/componentMotion.test.js` holds it to the types, the inspector's tabs and every section a built-in
+preset sets. For one definition, four editors now draw their Motion block from field sets (XY pad,
+Envelope, Step Sequencer, Drum Pads, `e1b25355`). Three still draw theirs by hand (LCD, Pixel Display,
+Keyboard): FieldList has no segmented picker, scrubber or percent number, so their fields are described
+in the registry and the test holds them to the editors' keys, labels and choices; adding those widgets
+to FieldList would let the editors read the registry's description too. Not yet in the registry: each
+component's refusal, `cleanPreset`'s words and switches, its Preview source, its scenery rule, the order
+tests.
+
+**What is left**: item 3 (the library), item 4 (the Designer; `motionSummary` and `settingsLinks` are
+what its Controls' own needs), the rest of item 5.
+
 ## Where each component's motion lives
 
 The section a component's presets write (`fields` paths' first segment), and how many of its presets are
@@ -370,22 +419,29 @@ CLAUDE.md's count follows).
   wraps an element it reads (`svg.shape > path`) times out there and nowhere else.
 - Manual and help: `npm run docs:editor` and `npm run docs:help` from `CE/web` after editing
   `scripts/editor-manual.template.md`.
+- **On a four-core machine the browser run outlasts thirty minutes** (two workers): a command run in the
+  background is stopped at its limit, part way. Give it a longer one, or run the checks it did not reach
+  by name (`node browser-checks/runAll.mjs <name> …`, after `npx vite build --config
+  browser-checks/vite.config.mjs`).
+- **Do not edit sources while a browser check runs on the dev server**: it serves the edit to the check.
+- **The Components showcase applies presets as the library does** (`scripts/componentPanels.js` `wear`): a
+  change to what Apply writes makes every Components panel stale (`showcaseCollections.test.js`). Run
+  `scripts/export-showcases.mjs` and read the diff before committing it.
 
 ---
 
 ## Prompt for Claude Code
 
 ```
-Read CLAUDE.md, then docs/design/animation-editor-handoff.md. The work it builds on is on the branch
-claude/eloquent-bohr-xxut2h (head e2158a78), not on the default branch: fetch it and start your branch
-from it (git fetch origin claude/eloquent-bohr-xxut2h && git checkout -B <your branch> FETCH_HEAD).
-Fix item 0 first, on its own commit (eight components' Motion settings have no inspector tab), with
-the converse coverage test. Then items 1 and 2, together: first measure what each reader of the
-Animations section does with an unknown kind, and bring me the choice of where a settings preset's
-link lives, with what you found, before building it. Fold in item 5's registry where those files
-need it.
-Look at the editor in the running app as the handoff's "How to look at it" shows, before and after.
+Read CLAUDE.md, then docs/design/animation-editor-handoff.md, "Where it stands" first. The work is on
+the branch claude/new-session-9v4p0l, not on the default branch: fetch it and start your branch from
+it (git fetch origin claude/new-session-9v4p0l && git checkout -B <your branch> FETCH_HEAD).
+Items 0, 1 and 2 are done. Do item 3 (the library: open on the selected control's component, a
+search, each row's fit and refusal in words, then a preview for settings presets), then item 4 (the
+Designer), each usable on its own; use models/componentMotion.js where it serves, and grow it as
+item 5 says rather than adding another hand-kept list.
+Look at the editor in the running app as "How to look at it" shows, before and after.
 Verify locally before pushing (npm run test:all, npm run build, npm run test:browser,
-npm run test:component-behavior; rerun a failed browser check alone before reading it as real), commit
-in the repo's voice, and ask before anything that widens CI.
+npm run test:component-behavior; rerun a failed browser check alone before reading it as real),
+commit in the repo's voice, and ask before anything that widens CI.
 ```

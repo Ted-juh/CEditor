@@ -224,7 +224,7 @@
         "Core": {"name":"BarOdometer","id":"ctrl_1767297992002","description":"Bar odometer: the bar number rolls over as each bar begins.","controlType":"Transport"},
         "Transform": {"x":43,"y":126,"width":236,"height":72},
         "Transport": {"bpm":150,"barOdometer":true,"demo":"run"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:transport:bar-odometer":{"revision":1,"fields":{"Transport.barOdometer":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"BarProgress","id":"ctrl_1767297992006","description":"Bar progress: a line filling through each bar.","controlType":"Transport"},
         "Transform": {"x":305,"y":126,"width":236,"height":72},
         "Transport": {"bpm":150,"barProgress":true,"demo":"run"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:transport:bar-progress":{"revision":1,"fields":{"Transport.barProgress":true}}}}
       },
       "_type": "Control"
     },
@@ -296,7 +296,7 @@
         "Core": {"name":"LoopSweep","id":"ctrl_1767297992010","description":"Loop sweep: where it is in its loop, along the top.","controlType":"Transport"},
         "Transform": {"x":567,"y":126,"width":236,"height":72},
         "Transport": {"bpm":132,"loopEnabled":true,"loopLengthBars":2,"loopSweep":true,"demo":"run"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:transport:loop-sweep":{"revision":1,"fields":{"Transport.loopSweep":true}}}}
       },
       "_type": "Control"
     },
@@ -332,7 +332,7 @@
         "Core": {"name":"CountInThrown","id":"ctrl_1767297992014","description":"Count-in thrown: the count-in's numbers thrown up over the face.","controlType":"Transport"},
         "Transform": {"x":829,"y":126,"width":236,"height":72},
         "Transport": {"bpm":100,"countInBars":1,"countInThrown":true,"demo":"countin"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:transport:count-in-thrown":{"revision":1,"fields":{"Transport.countInThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -371,6 +371,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:transport:bar-odometer",
+      "name": "Bar odometer",
+      "category": "Transport",
+      "tags": [
+        "Position",
+        "each bar"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Transport.barOdometer": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:transport:bar-progress",
+      "name": "Bar progress",
+      "category": "Transport",
+      "tags": [
+        "Position",
+        "as it plays"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Transport.barProgress": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:transport:loop-sweep",
+      "name": "Loop sweep",
+      "category": "Transport",
+      "tags": [
+        "Position",
+        "as it loops"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Transport.loopSweep": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:transport:count-in-thrown",
+      "name": "Count-in thrown",
+      "category": "Transport",
+      "tags": [
+        "Position",
+        "counting in"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Transport.countInThrown": true
+      }
     }
   ]
 }

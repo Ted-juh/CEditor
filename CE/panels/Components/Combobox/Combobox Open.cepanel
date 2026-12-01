@@ -245,7 +245,8 @@
         "Text": {"content":"Saw"},
         "Behavior": {"defaultValue":"opt_1"},
         "Value": {"rows":[{"id":"opt_1","displayText":"Saw","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"Square","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Triangle","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"Sine","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_5","displayText":"Noise","internalValue":"opt_5","sendValue":4,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
-        "Combobox": {"arrowTurn":true}
+        "Combobox": {"arrowTurn":true},
+        "Animations": {"presetSettings":{"ce:combobox:arrow-turn":{"revision":1,"fields":{"Combobox.arrowTurn":true}}}}
       },
       "_type": "Control"
     },
@@ -283,7 +284,8 @@
         "Text": {"content":"LP 24"},
         "Behavior": {"defaultValue":"opt_1"},
         "Value": {"rows":[{"id":"opt_1","displayText":"LP 24","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"LP 12","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Band pass","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"High pass","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_5","displayText":"Notch","internalValue":"opt_5","sendValue":4,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
-        "Combobox": {"listDrop":true}
+        "Combobox": {"listDrop":true},
+        "Animations": {"presetSettings":{"ce:combobox:drop":{"revision":1,"fields":{"Combobox.listDrop":true}}}}
       },
       "_type": "Control"
     },
@@ -321,7 +323,8 @@
         "Text": {"content":"Poly"},
         "Behavior": {"defaultValue":"opt_1"},
         "Value": {"rows":[{"id":"opt_1","displayText":"Poly","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"Mono","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Legato","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"Unison","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
-        "Combobox": {"highlightGlide":true}
+        "Combobox": {"highlightGlide":true},
+        "Animations": {"presetSettings":{"ce:combobox:glide":{"revision":1,"fields":{"Combobox.highlightGlide":true}}}}
       },
       "_type": "Control"
     },
@@ -359,7 +362,8 @@
         "Text": {"content":"Up"},
         "Behavior": {"defaultValue":"opt_1"},
         "Value": {"rows":[{"id":"opt_1","displayText":"Up","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"Down","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Up-Down","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"Random","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_5","displayText":"As played","internalValue":"opt_5","sendValue":4,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
-        "Combobox": {"pickFlash":true,"demo":"step"}
+        "Combobox": {"pickFlash":true,"demo":"step"},
+        "Animations": {"presetSettings":{"ce:combobox:pick-flash":{"revision":1,"fields":{"Combobox.pickFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -398,6 +402,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:arrow-turn",
+      "name": "Arrow turn",
+      "category": "Combobox",
+      "tags": [
+        "Open",
+        "list opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Combobox.arrowTurn": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:drop",
+      "name": "Drop",
+      "category": "Combobox",
+      "tags": [
+        "Open",
+        "list opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Combobox.listDrop": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:glide",
+      "name": "Glide",
+      "category": "Combobox",
+      "tags": [
+        "Open",
+        "list open"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Combobox.highlightGlide": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:pick-flash",
+      "name": "Pick flash",
+      "category": "Combobox",
+      "tags": [
+        "Open",
+        "choice lands"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Combobox.pickFlash": true
+      }
     }
   ]
 }

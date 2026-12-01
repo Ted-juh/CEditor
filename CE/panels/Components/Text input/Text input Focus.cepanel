@@ -160,7 +160,7 @@
         "Transform": {"x":174,"y":120,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"focusRing":true,"demo":"type","demoWords":"Bright Pad, Bass 02, Glass Lead"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:textinput:focus-ring":{"revision":1,"fields":{"TextInput.focusRing":true}}}}
       },
       "_type": "Control"
     },
@@ -197,7 +197,7 @@
         "Transform": {"x":410,"y":120,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"focusLine":true,"demo":"type","demoWords":"Night Keys, Wire Lead"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:textinput:focus-line":{"revision":1,"fields":{"TextInput.focusLine":true}}}}
       },
       "_type": "Control"
     },
@@ -234,7 +234,7 @@
         "Transform": {"x":646,"y":120,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"floatLabel":true,"demo":"type","demoWords":"Init, Sub Drone, Pluck Echo"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:textinput:float-name":{"revision":1,"fields":{"TextInput.floatLabel":true}}}}
       },
       "_type": "Control"
     },
@@ -273,6 +273,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:textinput:focus-ring",
+      "name": "Focus ring",
+      "category": "Text input",
+      "tags": [
+        "Focus",
+        "typing"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TextInput.focusRing": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:textinput:focus-line",
+      "name": "Focus line",
+      "category": "Text input",
+      "tags": [
+        "Focus",
+        "typing"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TextInput.focusLine": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:textinput:float-name",
+      "name": "Float name",
+      "category": "Text input",
+      "tags": [
+        "Focus",
+        "words in it"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TextInput.floatLabel": true
+      }
     }
   ]
 }

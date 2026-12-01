@@ -271,7 +271,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:scroll-area:light":{"revision":1,"fields":{"ScrollArea.thumbGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -419,7 +419,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:scroll-area:readout":{"revision":1,"fields":{"ScrollArea.readout":true}}}}
       },
       "_type": "Control"
     },
@@ -567,7 +567,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:scroll-area:hint":{"revision":1,"fields":{"ScrollArea.hint":true}}}}
       },
       "_type": "Control"
     },
@@ -606,6 +606,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:light",
+      "name": "Light",
+      "category": "Scroll area",
+      "tags": [
+        "Bar",
+        "as it scrolls"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ScrollArea.thumbGlow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:readout",
+      "name": "Readout",
+      "category": "Scroll area",
+      "tags": [
+        "Bar",
+        "as it scrolls"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ScrollArea.readout": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:scroll-area:hint",
+      "name": "Hint",
+      "category": "Scroll area",
+      "tags": [
+        "Bar",
+        "until scrolled"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ScrollArea.hint": true
+      }
     }
   ]
 }

@@ -188,7 +188,8 @@
         "Core": {"name":"Count","id":"ctrl_1707050286002","description":"Count: the ends spread a few steps and close.","controlType":"Range"},
         "Transform": {"x":284,"y":120},
         "Behavior": {"max":127,"defaultStartValue":36,"defaultEndValue":84},
-        "Spinner": {"demo":"count"}
+        "Spinner": {"demo":"count"},
+        "Animations": {"presetSettings":{"ce:range:count":{"revision":1,"fields":{"Spinner.demo":"count"}}}}
       },
       "_type": "Control"
     },
@@ -224,7 +225,8 @@
         "Core": {"name":"Wander","id":"ctrl_1707050286006","description":"Wander: each end wandering a step or three.","controlType":"Range"},
         "Transform": {"x":520,"y":120},
         "Behavior": {"min":1,"max":127,"defaultEndValue":110},
-        "Spinner": {"demo":"wander"}
+        "Spinner": {"demo":"wander"},
+        "Animations": {"presetSettings":{"ce:range:wander":{"revision":1,"fields":{"Spinner.demo":"wander"}}}}
       },
       "_type": "Control"
     },
@@ -263,6 +265,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:range:count",
+      "name": "Count",
+      "category": "Range",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.demo": "count"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:range:wander",
+      "name": "Wander",
+      "category": "Range",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.demo": "wander"
+      }
     }
   ]
 }

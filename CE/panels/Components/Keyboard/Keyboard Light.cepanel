@@ -160,7 +160,7 @@
         "Transform": {"x":50,"y":96,"width":340,"height":96},
         "Keyboard": {"keyGlow":0.8,"demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:held-glow":{"revision":1,"fields":{"Keyboard.keyGlow":0.8}}}}
       },
       "_type": "Control"
     },
@@ -197,7 +197,7 @@
         "Transform": {"x":430,"y":96,"width":340,"height":96},
         "Keyboard": {"colourBy":"velocity","demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:velocity-colour":{"revision":1,"fields":{"Keyboard.colourBy":"velocity"}}}}
       },
       "_type": "Control"
     },
@@ -234,7 +234,7 @@
         "Transform": {"x":50,"y":290,"width":340,"height":96},
         "Keyboard": {"afterglowMs":900,"demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:afterglow":{"revision":1,"fields":{"Keyboard.afterglowMs":900}}}}
       },
       "_type": "Control"
     },
@@ -271,7 +271,7 @@
         "Transform": {"x":430,"y":290,"width":340,"height":96},
         "Keyboard": {"afterglowMs":250,"lightGuide":true,"demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:light-guide":{"revision":1,"fields":{"Keyboard.lightGuide":true,"Keyboard.afterglowMs":250}}}}
       },
       "_type": "Control"
     },
@@ -308,7 +308,7 @@
         "Transform": {"x":50,"y":484,"width":340,"height":96},
         "Keyboard": {"colourBy":"pitch","demo":"chords"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:rainbow":{"revision":1,"fields":{"Keyboard.colourBy":"pitch"}}}}
       },
       "_type": "Control"
     },
@@ -347,6 +347,104 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:held-glow",
+      "name": "Held glow",
+      "category": "Keyboard",
+      "tags": [
+        "Light",
+        "a key held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.keyGlow": 0.8
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:velocity-colour",
+      "name": "Velocity colour",
+      "category": "Keyboard",
+      "tags": [
+        "Light",
+        "a key played"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.colourBy": "velocity"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:afterglow",
+      "name": "Afterglow",
+      "category": "Keyboard",
+      "tags": [
+        "Light",
+        "a key let go"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.afterglowMs": 900
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:light-guide",
+      "name": "Light guide",
+      "category": "Keyboard",
+      "tags": [
+        "Light",
+        "a key held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.lightGuide": true,
+        "Keyboard.afterglowMs": 250
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:rainbow",
+      "name": "Rainbow",
+      "category": "Keyboard",
+      "tags": [
+        "Light",
+        "a key held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.colourBy": "pitch"
+      }
     }
   ]
 }

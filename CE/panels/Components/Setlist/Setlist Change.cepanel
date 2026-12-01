@@ -224,7 +224,7 @@
         "Core": {"name":"Slide","id":"ctrl_1764794644002","description":"Slide: the highlight sliding to the new scene.","controlType":"Setlist"},
         "Transform": {"x":43,"y":112,"width":240},
         "Setlist": {"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"slide":true,"demo":"step"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:setlist:slide":{"revision":1,"fields":{"Setlist.slide":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"Flash","id":"ctrl_1764794644006","description":"Flash: the new scene flashing as it is called.","controlType":"Setlist"},
         "Transform": {"x":309,"y":112,"width":240},
         "Setlist": {"index":2,"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"changeFlash":true,"demo":"step"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:setlist:flash":{"revision":1,"fields":{"Setlist.changeFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -296,7 +296,7 @@
         "Core": {"name":"NameThrown","id":"ctrl_1764794644010","description":"Name thrown: the new scene's name thrown up.","controlType":"Setlist"},
         "Transform": {"x":575,"y":112,"width":240},
         "Setlist": {"index":4,"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"nameThrown":true,"demo":"step"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:setlist:name-thrown":{"revision":1,"fields":{"Setlist.nameThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -332,7 +332,7 @@
         "Core": {"name":"Lamp","id":"ctrl_1764794644014","description":"Lamp: the header's lamp flaring at each change.","controlType":"Setlist"},
         "Transform": {"x":841,"y":112,"width":240},
         "Setlist": {"index":6,"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"changeLamp":true,"demo":"step"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:setlist:lamp":{"revision":1,"fields":{"Setlist.changeLamp":true}}}}
       },
       "_type": "Control"
     },
@@ -371,6 +371,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:setlist:slide",
+      "name": "Slide",
+      "category": "Setlist",
+      "tags": [
+        "Change",
+        "a new scene"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Setlist.slide": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:setlist:flash",
+      "name": "Flash",
+      "category": "Setlist",
+      "tags": [
+        "Change",
+        "a new scene"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Setlist.changeFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:setlist:name-thrown",
+      "name": "Name thrown",
+      "category": "Setlist",
+      "tags": [
+        "Change",
+        "a new scene"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Setlist.nameThrown": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:setlist:lamp",
+      "name": "Lamp",
+      "category": "Setlist",
+      "tags": [
+        "Change",
+        "a new scene"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Setlist.changeLamp": true
+      }
     }
   ]
 }

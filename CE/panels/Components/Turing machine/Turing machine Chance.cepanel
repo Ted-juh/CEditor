@@ -416,7 +416,7 @@
         "Core": {"name":"ChangeFlash","id":"ctrl_1736912611002","description":"Change flash: a step that changes as it plays flashes.","controlType":"Turing"},
         "Transform": {"x":43,"y":120,"width":236,"height":112},
         "Turing": {"rate":3,"randomness":0.6,"changeFlash":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:change-flash":{"revision":1,"fields":{"Turing.changeFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -452,7 +452,7 @@
         "Core": {"name":"Ghost","id":"ctrl_1736912611006","description":"Ghost: a changed step's old height left, fading.","controlType":"Turing"},
         "Transform": {"x":305,"y":120,"width":236,"height":112},
         "Turing": {"rate":3,"randomness":0.6,"changeGhost":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:ghost":{"revision":1,"fields":{"Turing.changeGhost":true}}}}
       },
       "_type": "Control"
     },
@@ -488,7 +488,7 @@
         "Core": {"name":"Lock","id":"ctrl_1736912611010","description":"Lock: a padlock and meter: how locked the loop is.","controlType":"Turing"},
         "Transform": {"x":567,"y":120,"width":236,"height":112},
         "Turing": {"rate":3,"randomness":0.2,"lockMeter":true,"demo":"drift"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:lock":{"revision":1,"fields":{"Turing.lockMeter":true}}}}
       },
       "_type": "Control"
     },
@@ -524,7 +524,7 @@
         "Core": {"name":"LoopSeam","id":"ctrl_1736912611014","description":"Loop seam: the field flashes as the head comes round.","controlType":"Turing"},
         "Transform": {"x":829,"y":120,"width":236,"height":112},
         "Turing": {"rate":5,"randomness":0.1,"loopSeam":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:loop-seam":{"revision":1,"fields":{"Turing.loopSeam":true}}}}
       },
       "_type": "Control"
     },
@@ -563,6 +563,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:change-flash",
+      "name": "Change flash",
+      "category": "Turing machine",
+      "tags": [
+        "Chance",
+        "by chance"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.changeFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:ghost",
+      "name": "Ghost",
+      "category": "Turing machine",
+      "tags": [
+        "Chance",
+        "by chance"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.changeGhost": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:lock",
+      "name": "Lock",
+      "category": "Turing machine",
+      "tags": [
+        "Chance",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.lockMeter": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:loop-seam",
+      "name": "Loop seam",
+      "category": "Turing machine",
+      "tags": [
+        "Chance",
+        "each lap"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.loopSeam": true
+      }
     }
   ]
 }

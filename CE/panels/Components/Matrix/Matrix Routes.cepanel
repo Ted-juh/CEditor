@@ -159,7 +159,7 @@
         "Core": {"name":"RoutePulse","id":"ctrl_1780453443002","description":"Route pulse: a pulse along each route, faster the deeper.","controlType":"Matrix"},
         "Transform": {"x":43,"y":112,"width":236,"height":150},
         "Matrix": {"amounts":[0.9,0,0,0,0,-0.5,0,0.3,0,0,0.7,0,0.25,0,0,0],"routePulse":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:matrix:route-pulse":{"revision":1,"fields":{"Matrix.routePulse":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"CellGlow","id":"ctrl_1780453443006","description":"Cell glow: each cell glows as deep as its route.","controlType":"Matrix"},
         "Transform": {"x":305,"y":112,"width":236,"height":150},
         "Matrix": {"amounts":[0.6,0,0.2,0,0,-0.9,0,0,0.4,0,1,0,0,0.3,0,-0.6],"cellGlow":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:matrix:cell-glow":{"revision":1,"fields":{"Matrix.cellGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"SourcePulse","id":"ctrl_1780453443010","description":"Source pulse: each source's name pulses at a rate of its own.","controlType":"Matrix"},
         "Transform": {"x":567,"y":112,"width":236,"height":150},
         "Matrix": {"sourcePulse":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:matrix:source-pulse":{"revision":1,"fields":{"Matrix.sourcePulse":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"DestinationSum","id":"ctrl_1780453443014","description":"Destination sum: under each destination, how much reaches it.","controlType":"Matrix"},
         "Transform": {"x":829,"y":112,"width":236,"height":150},
         "Matrix": {"amounts":[0.5,0,0,0,0.3,-0.4,0,0,0,-0.3,0.6,0,0,0,0.3,0.8],"destinationSum":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:matrix:destination-sum":{"revision":1,"fields":{"Matrix.destinationSum":true}}}}
       },
       "_type": "Control"
     },
@@ -306,6 +306,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:matrix:route-pulse",
+      "name": "Route pulse",
+      "category": "Matrix",
+      "tags": [
+        "Routes",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Matrix.routePulse": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:matrix:cell-glow",
+      "name": "Cell glow",
+      "category": "Matrix",
+      "tags": [
+        "Routes",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Matrix.cellGlow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:matrix:source-pulse",
+      "name": "Source pulse",
+      "category": "Matrix",
+      "tags": [
+        "Routes",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Matrix.sourcePulse": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:matrix:destination-sum",
+      "name": "Destination sum",
+      "category": "Matrix",
+      "tags": [
+        "Routes",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Matrix.destinationSum": true
+      }
     }
   ]
 }

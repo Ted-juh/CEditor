@@ -224,7 +224,7 @@
         "Core": {"name":"Meters","id":"ctrl_1758477775002","description":"Meters: a meter for each satellite: what it sends.","controlType":"Orbit"},
         "Transform": {"x":43,"y":112,"width":236,"height":150},
         "Orbit": {"rate":0.3,"meters":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:orbit:meters":{"revision":1,"fields":{"Orbit.meters":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"PeakSpark","id":"ctrl_1758477775006","description":"Peak spark: a spark at the top of each satellite's swing.","controlType":"Orbit"},
         "Transform": {"x":305,"y":112,"width":236,"height":150},
         "Orbit": {"rate":0.3,"peakSpark":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:orbit:peak-spark":{"revision":1,"fields":{"Orbit.peakSpark":true}}}}
       },
       "_type": "Control"
     },
@@ -296,7 +296,7 @@
         "Core": {"name":"Shadow","id":"ctrl_1758477775010","description":"Shadow: each satellite's shadow on the axis it is read on.","controlType":"Orbit"},
         "Transform": {"x":567,"y":112,"width":236,"height":150},
         "Orbit": {"rate":0.3,"shadow":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:orbit:shadow":{"revision":1,"fields":{"Orbit.shadow":true}}}}
       },
       "_type": "Control"
     },
@@ -332,7 +332,7 @@
         "Core": {"name":"Scope","id":"ctrl_1758477775014","description":"Scope: each output traced over the last while.","controlType":"Orbit"},
         "Transform": {"x":829,"y":112,"width":236,"height":150},
         "Orbit": {"rate":0.3,"scope":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:orbit:scope":{"revision":1,"fields":{"Orbit.scope":true}}}}
       },
       "_type": "Control"
     },
@@ -371,6 +371,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:orbit:meters",
+      "name": "Meters",
+      "category": "Orbit",
+      "tags": [
+        "Output",
+        "as it turns"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Orbit.meters": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:orbit:peak-spark",
+      "name": "Peak spark",
+      "category": "Orbit",
+      "tags": [
+        "Output",
+        "at a peak"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Orbit.peakSpark": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:orbit:shadow",
+      "name": "Shadow",
+      "category": "Orbit",
+      "tags": [
+        "Output",
+        "as it turns"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Orbit.shadow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:orbit:scope",
+      "name": "Scope",
+      "category": "Orbit",
+      "tags": [
+        "Output",
+        "as it turns"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Orbit.scope": true
+      }
     }
   ]
 }

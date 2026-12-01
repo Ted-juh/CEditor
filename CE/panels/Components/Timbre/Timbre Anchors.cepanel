@@ -256,7 +256,7 @@
         "Core": {"name":"Weights","id":"ctrl_1774711357002","description":"Weights: a line to each anchor, as heavy as it weighs.","controlType":"Timbre"},
         "Transform": {"x":206,"y":112,"width":300,"height":170},
         "Timbre": {"x":0.28,"y":0.32,"weightLines":true,"demo":"wander"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:timbre:weights":{"revision":1,"fields":{"Timbre.weightLines":true}}}}
       },
       "_type": "Control"
     },
@@ -292,7 +292,7 @@
         "Core": {"name":"Swell","id":"ctrl_1774711357006","description":"Swell: each anchor swelling with its share.","controlType":"Timbre"},
         "Transform": {"x":532,"y":112,"width":300,"height":170},
         "Timbre": {"x":0.39,"y":0.5900000000000001,"anchorSwell":true,"demo":"wander"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:timbre:swell":{"revision":1,"fields":{"Timbre.anchorSwell":true}}}}
       },
       "_type": "Control"
     },
@@ -328,7 +328,7 @@
         "Core": {"name":"NameThrown","id":"ctrl_1774711357010","description":"Name thrown: the leading anchor's name thrown up.","controlType":"Timbre"},
         "Transform": {"x":858,"y":112,"width":300,"height":170},
         "Timbre": {"y":0.41000000000000003,"nameThrown":true,"demo":"wander"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:timbre:name-thrown":{"revision":1,"fields":{"Timbre.nameThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -367,6 +367,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:timbre:weights",
+      "name": "Weights",
+      "category": "Timbre",
+      "tags": [
+        "Anchors",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Timbre.weightLines": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:timbre:swell",
+      "name": "Swell",
+      "category": "Timbre",
+      "tags": [
+        "Anchors",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Timbre.anchorSwell": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:timbre:name-thrown",
+      "name": "Name thrown",
+      "category": "Timbre",
+      "tags": [
+        "Anchors",
+        "a new lead"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Timbre.nameThrown": true
+      }
     }
   ]
 }

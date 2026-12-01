@@ -159,7 +159,7 @@
         "Core": {"name":"VelocityLight","id":"ctrl_1737583812002","description":"Velocity light: a pad lit as brightly as it was struck.","controlType":"DrumPads"},
         "Transform": {"x":48,"y":96,"width":226,"height":240},
         "DrumPads": {"velocityFrom":"position","velocityLight":true,"demo":"breakbeat"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:velocity-light":{"revision":1,"fields":{"DrumPads.velocityLight":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Afterglow","id":"ctrl_1737583812006","description":"Afterglow: a pad stays warm a moment after it is let go.","controlType":"DrumPads"},
         "Transform": {"x":310,"y":96,"width":226,"height":240},
         "DrumPads": {"velocityFrom":"position","afterglow":true,"demo":"rock"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:afterglow":{"revision":1,"fields":{"DrumPads.afterglow":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Heat","id":"ctrl_1737583812010","description":"Heat: pads warm by how often they are struck, and cool.","controlType":"DrumPads"},
         "Transform": {"x":572,"y":96,"width":226,"height":240},
         "DrumPads": {"velocityFrom":"position","heat":true,"demo":"four"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:heat":{"revision":1,"fields":{"DrumPads.heat":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"ChokeSnuff","id":"ctrl_1737583812014","description":"Choke snuff: a pad cut by its choke group is pinched out.","controlType":"DrumPads"},
         "Transform": {"x":834,"y":96,"width":226,"height":240},
         "DrumPads": {"velocityFrom":"position","chokeSnuff":true,"demo":"four"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:choke-snuff":{"revision":1,"fields":{"DrumPads.chokeSnuff":true}}}}
       },
       "_type": "Control"
     },
@@ -306,6 +306,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:velocity-light",
+      "name": "Velocity light",
+      "category": "Drum Pads",
+      "tags": [
+        "Light",
+        "while held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.velocityLight": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:afterglow",
+      "name": "Afterglow",
+      "category": "Drum Pads",
+      "tags": [
+        "Light",
+        "let go"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.afterglow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:heat",
+      "name": "Heat",
+      "category": "Drum Pads",
+      "tags": [
+        "Light",
+        "over time"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.heat": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:choke-snuff",
+      "name": "Choke snuff",
+      "category": "Drum Pads",
+      "tags": [
+        "Light",
+        "choked"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.chokeSnuff": true
+      }
     }
   ]
 }

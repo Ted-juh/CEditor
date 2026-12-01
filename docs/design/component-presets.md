@@ -1022,9 +1022,12 @@ parameter); then the knob turned by hand sends its CC, so the spy's silence mean
 - *A meter throws words*, as a key does, rising from it or from above it; words of its own or a
   count, it having no pointer to throw a value from. Its thrown words wait for it to clip unless told.
 - *A preset of settings alone.* Ballistics are settings of the meter, not animations, and a preset
-  had to hold an animation. One may now hold settings only (`size: 'settings'`); it is set rather
-  than linked, and so not carried by the panel. A preset may set what these need and no more: the
-  clip lamp on, a marker made the peak lamp, a needle's ballistics and the peak it holds.
+  had to hold an animation. One may now hold settings only (`size: 'settings'`). It was set rather
+  than linked, and so not carried by the panel, until settings had a link of their own: the control
+  records which preset set what beside its animations (`utils/presetSettings.js`), and the panel
+  carries the preset as it carries one an animation follows (animation-editor-handoff.md, item 2). A
+  preset may set what these need and no more: the clip lamp on, a marker made the peak lamp, a
+  needle's ballistics and the peak it holds.
 
 **Its presets**, after phase 1's, each refused with its reason where the meter's set does not draw
 the part it plays on (`meterPartsNotDrawn`, as `keyPartsNotDrawn` for a key):

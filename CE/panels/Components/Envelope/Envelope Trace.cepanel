@@ -159,7 +159,7 @@
         "Core": {"name":"Comet","id":"ctrl_1722766813002","description":"Comet: the playhead leaves a fading tail along the curve.","controlType":"Envelope"},
         "Transform": {"x":50,"y":96,"height":150},
         "Envelope": {"points":[{"id":"comet0","x":0,"y":0,"curve":"linear","tension":0},{"id":"comet1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"comet2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"comet3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"demo":true,"trace":"comet"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:comet":{"revision":1,"fields":{"Envelope.trace":"comet"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"GlowDot","id":"ctrl_1722766813006","description":"Glow dot: the playhead glows with a soft light.","controlType":"Envelope"},
         "Transform": {"x":370,"y":96,"height":150},
         "Envelope": {"points":[{"id":"glowdot0","x":0,"y":0,"curve":"linear","tension":0},{"id":"glowdot1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"glowdot2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"glowdot3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"demo":true,"trace":"glow"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:glow-dot":{"revision":1,"fields":{"Envelope.trace":"glow"}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"LevelLines","id":"ctrl_1722766813010","description":"Level lines: guides from the playhead to both axes, its level beside them.","controlType":"Envelope"},
         "Transform": {"x":690,"y":96,"height":150},
         "Envelope": {"points":[{"id":"levellines0","x":0,"y":0,"curve":"linear","tension":0},{"id":"levellines1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"levellines2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"levellines3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"demo":true,"levelLines":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:level-lines":{"revision":1,"fields":{"Envelope.levelLines":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"SweepFill","id":"ctrl_1722766813014","description":"Sweep fill: the fill under the curve lights up to the playhead.","controlType":"Envelope"},
         "Transform": {"x":50,"y":350,"height":150},
         "Envelope": {"points":[{"id":"sweepfill0","x":0,"y":0,"curve":"linear","tension":0},{"id":"sweepfill1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"sweepfill2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"sweepfill3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"demo":true,"sweepFill":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:sweep-fill":{"revision":1,"fields":{"Envelope.sweepFill":true}}}}
       },
       "_type": "Control"
     },
@@ -306,6 +306,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:envelope:comet",
+      "name": "Comet",
+      "category": "Envelope",
+      "tags": [
+        "Trace",
+        "as it runs"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Envelope.trace": "comet"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:envelope:glow-dot",
+      "name": "Glow dot",
+      "category": "Envelope",
+      "tags": [
+        "Trace",
+        "as it runs"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Envelope.trace": "glow"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:envelope:level-lines",
+      "name": "Level lines",
+      "category": "Envelope",
+      "tags": [
+        "Trace",
+        "as it runs"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Envelope.levelLines": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:envelope:sweep-fill",
+      "name": "Sweep fill",
+      "category": "Envelope",
+      "tags": [
+        "Trace",
+        "as it runs"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Envelope.sweepFill": true
+      }
     }
   ]
 }

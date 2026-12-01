@@ -251,7 +251,7 @@
         "Core": {"name":"Roll","id":"ctrl_1734626332002","description":"Roll: only the characters that changed roll up, a dot at a time.","controlType":"PixelDisplay"},
         "Transform": {"x":60,"y":96,"height":136},
         "Pixel": {"elements":[{"id":"el_roll_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"TEMPO"},{"id":"el_roll_2","name":"reading","kind":"value","x":4,"y":20,"w":0,"h":24,"align":"left","sourceId":"ctrl_1734626332003","prefix":"","suffix":" BPM"},{"id":"el_roll_3","name":"bar","kind":"hbar","x":4,"y":52,"w":120,"h":6,"align":"left","sourceId":"ctrl_1734626332003","frame":true}],"changeEffect":"roll"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:roll":{"revision":1,"fields":{"Pixel.changeEffect":"roll"}}}}
       },
       "_type": "Control"
     },
@@ -295,7 +295,7 @@
         "Core": {"name":"Flash","id":"ctrl_1734626332007","description":"Flash: what changed lights inverse a moment.","controlType":"PixelDisplay"},
         "Transform": {"x":380,"y":96,"height":136},
         "Pixel": {"elements":[{"id":"el_flash_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"CUTOFF"},{"id":"el_flash_2","name":"reading","kind":"value","x":4,"y":20,"w":0,"h":24,"align":"left","sourceId":"ctrl_1734626332008","prefix":"","suffix":""},{"id":"el_flash_3","name":"bar","kind":"hbar","x":4,"y":52,"w":120,"h":6,"align":"left","sourceId":"ctrl_1734626332008","frame":true}],"changeEffect":"flash"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:flash":{"revision":1,"fields":{"Pixel.changeEffect":"flash"}}}}
       },
       "_type": "Control"
     },
@@ -339,7 +339,7 @@
         "Core": {"name":"TypeOver","id":"ctrl_1734626332012","description":"Type over: what changed is typed again, left to right.","controlType":"PixelDisplay"},
         "Transform": {"x":700,"y":96,"height":136},
         "Pixel": {"elements":[{"id":"el_typeover_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"PROGRAM"},{"id":"el_typeover_2","name":"reading","kind":"value","x":4,"y":20,"w":0,"h":24,"align":"left","sourceId":"ctrl_1734626332013","prefix":"P-","suffix":""},{"id":"el_typeover_3","name":"bar","kind":"hbar","x":4,"y":52,"w":120,"h":6,"align":"left","sourceId":"ctrl_1734626332013","frame":true}],"changeEffect":"type"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:type-over":{"revision":1,"fields":{"Pixel.changeEffect":"type"}}}}
       },
       "_type": "Control"
     },
@@ -383,7 +383,7 @@
         "Core": {"name":"Ghosting","id":"ctrl_1734626332017","description":"Ghosting: the old dots fade away under the new.","controlType":"PixelDisplay"},
         "Transform": {"x":60,"y":386,"height":136},
         "Pixel": {"elements":[{"id":"el_ghosting_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"RESONANCE"},{"id":"el_ghosting_2","name":"reading","kind":"value","x":4,"y":20,"w":0,"h":24,"align":"left","sourceId":"ctrl_1734626332018","prefix":"","suffix":" %"},{"id":"el_ghosting_3","name":"bar","kind":"hbar","x":4,"y":52,"w":120,"h":6,"align":"left","sourceId":"ctrl_1734626332018","frame":true}],"changeEffect":"ghost"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:ghosting":{"revision":1,"fields":{"Pixel.changeEffect":"ghost"}}}}
       },
       "_type": "Control"
     },
@@ -427,7 +427,7 @@
         "Core": {"name":"Decode","id":"ctrl_1734626332022","description":"Decode: what changed scrambles and settles, character by character.","controlType":"PixelDisplay"},
         "Transform": {"x":380,"y":386,"height":136},
         "Pixel": {"elements":[{"id":"el_decode_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"SEED"},{"id":"el_decode_2","name":"reading","kind":"value","x":4,"y":20,"w":0,"h":24,"align":"left","sourceId":"ctrl_1734626332023","prefix":"","suffix":""},{"id":"el_decode_3","name":"bar","kind":"hbar","x":4,"y":52,"w":120,"h":6,"align":"left","sourceId":"ctrl_1734626332023","frame":true}],"changeEffect":"decode"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:decode":{"revision":1,"fields":{"Pixel.changeEffect":"decode"}}}}
       },
       "_type": "Control"
     },
@@ -471,7 +471,7 @@
         "Core": {"name":"Dissolve","id":"ctrl_1734626332027","description":"Dissolve: the changed dots turn over in a scattered order.","controlType":"PixelDisplay"},
         "Transform": {"x":700,"y":386,"height":136},
         "Pixel": {"elements":[{"id":"el_dissolve_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"VOLUME"},{"id":"el_dissolve_2","name":"reading","kind":"value","x":4,"y":20,"w":0,"h":24,"align":"left","sourceId":"ctrl_1734626332028","prefix":"","suffix":""},{"id":"el_dissolve_3","name":"bar","kind":"hbar","x":4,"y":52,"w":120,"h":6,"align":"left","sourceId":"ctrl_1734626332028","frame":true}],"changeEffect":"dissolve"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:dissolve":{"revision":1,"fields":{"Pixel.changeEffect":"dissolve"}}}}
       },
       "_type": "Control"
     },
@@ -518,6 +518,122 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:roll",
+      "name": "Roll",
+      "category": "Pixel Display",
+      "tags": [
+        "Change",
+        "its words change"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.changeEffect": "roll"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:flash",
+      "name": "Flash",
+      "category": "Pixel Display",
+      "tags": [
+        "Change",
+        "its words change"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.changeEffect": "flash"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:type-over",
+      "name": "Type over",
+      "category": "Pixel Display",
+      "tags": [
+        "Change",
+        "its words change"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.changeEffect": "type"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:ghosting",
+      "name": "Ghosting",
+      "category": "Pixel Display",
+      "tags": [
+        "Change",
+        "its words change"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.changeEffect": "ghost"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:decode",
+      "name": "Decode",
+      "category": "Pixel Display",
+      "tags": [
+        "Change",
+        "its words change"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.changeEffect": "decode"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:dissolve",
+      "name": "Dissolve",
+      "category": "Pixel Display",
+      "tags": [
+        "Change",
+        "its words change"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.changeEffect": "dissolve"
+      }
     }
   ]
 }

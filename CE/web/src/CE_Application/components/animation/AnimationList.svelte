@@ -28,6 +28,9 @@
     clashes = [],
     fired = null,
     selectedName = '',
+    // What the list says when it is empty: the tab's own words for a control that moves without
+    // animations (its Motion row), else the usual.
+    emptyNote = undefined,
     onselect = () => {},
     ontoggle = () => {},
     onrename = () => {},
@@ -102,7 +105,7 @@
   {/each}
 
   {#if !rows.length}
-    <p class="none">No animations yet. Name one below and add it.</p>
+    <p class="none">{emptyNote ?? 'No animations yet. Name one below and add it.'}</p>
   {/if}
 </div>
 

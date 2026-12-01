@@ -159,7 +159,7 @@
         "Core": {"name":"Trace","id":"ctrl_1778993390002","description":"Trace: the output's path along the curve, fading.","controlType":"Router"},
         "Transform": {"x":206,"y":112,"width":300,"height":150},
         "Router": {"testInput":0.12,"curveTrace":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:router:trace":{"revision":1,"fields":{"Router.curveTrace":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Light","id":"ctrl_1778993390006","description":"Light: the curve lit up to where the input is.","controlType":"Router"},
         "Transform": {"x":532,"y":112,"width":300,"height":150},
         "Router": {"testInput":0.29000000000000004,"curveGlow":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:router:light":{"revision":1,"fields":{"Router.curveGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"NodeFlash","id":"ctrl_1778993390010","description":"Node flash: a node flashing as the input passes it.","controlType":"Router"},
         "Transform": {"x":858,"y":112,"width":300,"height":150},
         "Router": {"testInput":0.46,"nodeFlash":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:router:node-flash":{"revision":1,"fields":{"Router.nodeFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -270,6 +270,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:router:trace",
+      "name": "Trace",
+      "category": "Router",
+      "tags": [
+        "Curve",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Router.curveTrace": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:router:light",
+      "name": "Light",
+      "category": "Router",
+      "tags": [
+        "Curve",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Router.curveGlow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:router:node-flash",
+      "name": "Node flash",
+      "category": "Router",
+      "tags": [
+        "Curve",
+        "a node passed"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Router.nodeFlash": true
+      }
     }
   ]
 }

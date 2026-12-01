@@ -208,7 +208,7 @@
         "Core": {"name":"Sweep","id":"ctrl_1705019747002","description":"Sweep: turned end to end and back; never in a plug-in.","controlType":"Macro"},
         "Transform": {"x":45,"y":112,"height":124},
         "Macro": {"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:sweep":{"revision":1,"fields":{"Macro.demo":"sweep"}}}}
       },
       "_type": "Control"
     },
@@ -244,7 +244,7 @@
         "Core": {"name":"Recall","id":"ctrl_1705019747006","description":"Recall: a hand turns it to one place, then the next.","controlType":"Macro"},
         "Transform": {"x":395,"y":112,"height":124},
         "Macro": {"demo":"recall"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:recall":{"revision":1,"fields":{"Macro.demo":"recall"}}}}
       },
       "_type": "Control"
     },
@@ -280,7 +280,7 @@
         "Core": {"name":"Wander","id":"ctrl_1705019747010","description":"Wander: drifts by itself, drawn and never sent.","controlType":"Macro"},
         "Transform": {"x":745,"y":112,"height":124},
         "Macro": {"demo":"wander"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:wander":{"revision":1,"fields":{"Macro.demo":"wander"}}}}
       },
       "_type": "Control"
     },
@@ -319,6 +319,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:macro:sweep",
+      "name": "Sweep",
+      "category": "Macro",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Macro.demo": "sweep"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:macro:recall",
+      "name": "Recall",
+      "category": "Macro",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Macro.demo": "recall"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:macro:wander",
+      "name": "Wander",
+      "category": "Macro",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Macro.demo": "wander"
+      }
     }
   ]
 }

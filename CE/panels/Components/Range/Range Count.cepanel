@@ -199,7 +199,8 @@
         "Core": {"name":"FieldFlash","id":"ctrl_1736664430002","description":"Field flash: the field flashes as the value changes.","controlType":"Range"},
         "Transform": {"x":166,"y":120},
         "Behavior": {"max":127,"defaultStartValue":36,"defaultEndValue":84},
-        "Spinner": {"fieldFlash":true,"demo":"count"}
+        "Spinner": {"fieldFlash":true,"demo":"count"},
+        "Animations": {"presetSettings":{"ce:range:field-flash":{"revision":1,"fields":{"Spinner.fieldFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -235,7 +236,8 @@
         "Core": {"name":"OldValue","id":"ctrl_1736664430006","description":"Old value: the old number floats away the way it went.","controlType":"Range"},
         "Transform": {"x":402,"y":120},
         "Behavior": {"min":1,"max":127,"defaultEndValue":110},
-        "Spinner": {"oldValue":true,"demo":"count"}
+        "Spinner": {"oldValue":true,"demo":"count"},
+        "Animations": {"presetSettings":{"ce:range:old-value":{"revision":1,"fields":{"Spinner.oldValue":true}}}}
       },
       "_type": "Control"
     },
@@ -271,7 +273,8 @@
         "Core": {"name":"EdgeGlow","id":"ctrl_1736664430010","description":"Edge glow: the field's edge glows on the side it went.","controlType":"Range"},
         "Transform": {"x":638,"y":120},
         "Behavior": {"min":1,"max":16,"defaultStartValue":4,"defaultEndValue":10},
-        "Spinner": {"riseGlow":true,"demo":"count"}
+        "Spinner": {"riseGlow":true,"demo":"count"},
+        "Animations": {"presetSettings":{"ce:range:edge-glow":{"revision":1,"fields":{"Spinner.riseGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -310,6 +313,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:range:field-flash",
+      "name": "Field flash",
+      "category": "Range",
+      "tags": [
+        "Count",
+        "value changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.fieldFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:range:old-value",
+      "name": "Old value",
+      "category": "Range",
+      "tags": [
+        "Count",
+        "value changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.oldValue": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:range:edge-glow",
+      "name": "Edge glow",
+      "category": "Range",
+      "tags": [
+        "Count",
+        "value changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Spinner.riseGlow": true
+      }
     }
   ]
 }

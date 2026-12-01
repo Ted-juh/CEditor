@@ -204,7 +204,8 @@
         "Text": {"content":"Saw"},
         "Behavior": {"defaultValue":"opt_1"},
         "Value": {"rows":[{"id":"opt_1","displayText":"Saw","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"Square","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Triangle","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"Sine","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_5","displayText":"Noise","internalValue":"opt_5","sendValue":4,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
-        "Combobox": {"optionDots":true,"demo":"step"}
+        "Combobox": {"optionDots":true,"demo":"step"},
+        "Animations": {"presetSettings":{"ce:combobox:dots":{"revision":1,"fields":{"Combobox.optionDots":true}}}}
       },
       "_type": "Control"
     },
@@ -242,7 +243,8 @@
         "Text": {"content":"LP 24"},
         "Behavior": {"defaultValue":"opt_1"},
         "Value": {"rows":[{"id":"opt_1","displayText":"LP 24","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"LP 12","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Band pass","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"High pass","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_5","displayText":"Notch","internalValue":"opt_5","sendValue":4,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
-        "Combobox": {"optionCount":true,"demo":"step"}
+        "Combobox": {"optionCount":true,"demo":"step"},
+        "Animations": {"presetSettings":{"ce:combobox:count":{"revision":1,"fields":{"Combobox.optionCount":true}}}}
       },
       "_type": "Control"
     },
@@ -281,6 +283,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:dots",
+      "name": "Dots",
+      "category": "Combobox",
+      "tags": [
+        "Place",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Combobox.optionDots": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:count",
+      "name": "Count",
+      "category": "Combobox",
+      "tags": [
+        "Place",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Combobox.optionCount": true
+      }
     }
   ]
 }

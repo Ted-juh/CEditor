@@ -239,7 +239,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:group:spotlight":{"revision":1,"fields":{"Frame.demo":"spotlight"}}}}
       },
       "_type": "Control"
     },
@@ -278,6 +278,27 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:group:spotlight",
+      "name": "Spotlight",
+      "category": "Group and Container",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Frame.demo": "spotlight"
+      }
     }
   ]
 }

@@ -159,7 +159,7 @@
         "Core": {"name":"Play","id":"ctrl_1734704765002","description":"Play: a hand plays across the zones; never sent.","controlType":"SplitZone"},
         "Transform": {"x":226,"y":112,"width":340,"height":130},
         "SplitZone": {"zones":[{"id":"z0","label":"Bass","lowNote":36,"highNote":57,"channel":1,"transpose":-12,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF5B9BD5"},{"id":"z1","label":"Lead","lowNote":58,"highNote":96,"channel":2,"transpose":0,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF39D98A"}],"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:splitzone:play":{"revision":1,"fields":{"SplitZone.demo":"play"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Split","id":"ctrl_1734704765006","description":"Split: a hand drags the split back and forth; drawn.","controlType":"SplitZone"},
         "Transform": {"x":592,"y":112,"width":340,"height":130},
         "SplitZone": {"zones":[{"id":"z0","label":"Bass","lowNote":36,"highNote":58,"channel":1,"transpose":-12,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF5B9BD5"},{"id":"z1","label":"Lead","lowNote":59,"highNote":96,"channel":2,"transpose":0,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF39D98A"}],"demo":"split"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:splitzone:split":{"revision":1,"fields":{"SplitZone.demo":"split"}}}}
       },
       "_type": "Control"
     },
@@ -234,6 +234,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:splitzone:play",
+      "name": "Play",
+      "category": "SplitZone",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "SplitZone.demo": "play"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:splitzone:split",
+      "name": "Split",
+      "category": "SplitZone",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "SplitZone.demo": "split"
+      }
     }
   ]
 }

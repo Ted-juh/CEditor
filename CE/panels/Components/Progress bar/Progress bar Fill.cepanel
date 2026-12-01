@@ -159,7 +159,7 @@
         "Core": {"name":"Stripes","controlForm":"original","id":"ctrl_1787063040002","description":"Stripes: stripes running along the fill.","controlType":"ProgressBar"},
         "Transform": {"x":284,"y":112,"width":200,"height":22},
         "Progress": {"stripes":true,"demo":"load"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:progress:stripes":{"revision":1,"fields":{"Progress.stripes":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Shimmer","controlForm":"original","id":"ctrl_1787063040006","description":"Shimmer: a light sweeping along the fill now and then.","controlType":"ProgressBar"},
         "Transform": {"x":520,"y":112,"width":200,"height":22},
         "Progress": {"shimmer":true,"demo":"load"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:progress:shimmer":{"revision":1,"fields":{"Progress.shimmer":true}}}}
       },
       "_type": "Control"
     },
@@ -234,6 +234,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:progress:stripes",
+      "name": "Stripes",
+      "category": "Progress bar",
+      "tags": [
+        "Fill",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Progress.stripes": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:progress:shimmer",
+      "name": "Shimmer",
+      "category": "Progress bar",
+      "tags": [
+        "Fill",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Progress.shimmer": true
+      }
     }
   ]
 }

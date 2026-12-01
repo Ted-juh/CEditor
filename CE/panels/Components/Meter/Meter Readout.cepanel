@@ -175,7 +175,7 @@
         "Transform": {"x":70,"y":164,"width":240,"height":26},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FF1F5C88"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":600,"size":18}},"shows":"value","showsControl":"ctrl_1783090629002"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"odometer":{"_type":"Animation","name":"odometer","enabled":true,"kind":"text","effect":"odometer","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":0,"duration":260,"direction":"up","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:odometer","revision":1,"from":"odometer"}}}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"odometer":{"_type":"Animation","name":"odometer","enabled":true,"kind":"text","effect":"odometer","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":0,"duration":260,"direction":"up","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:odometer","revision":1,"from":"odometer"}}},"presetSettings":{"ce:meter:odometer":{"revision":1,"fields":{"Text.shows":"value"}}}}
       },
       "_type": "Control"
     },
@@ -220,7 +220,7 @@
         "Transform": {"x":390,"y":164,"width":240,"height":26},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FF1F5C88"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":600,"size":18}},"shows":"value","showsControl":"ctrl_1783090629007"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"reel":{"_type":"Animation","name":"reel","enabled":true,"kind":"text","effect":"reel","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":40,"duration":420,"glyphs":"0123456789","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:reel","revision":1,"from":"reel"}}}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"reel":{"_type":"Animation","name":"reel","enabled":true,"kind":"text","effect":"reel","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":40,"duration":420,"glyphs":"0123456789","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:reel","revision":1,"from":"reel"}}},"presetSettings":{"ce:meter:reel":{"revision":1,"fields":{"Text.shows":"value"}}}}
       },
       "_type": "Control"
     },
@@ -265,7 +265,7 @@
         "Transform": {"x":710,"y":164,"width":240,"height":26},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FF1F5C88"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":600,"size":18}},"shows":"value","showsControl":"ctrl_1783090629012"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"roll":{"_type":"Animation","name":"roll","enabled":true,"kind":"text","effect":"roll","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":300,"direction":"up","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:roll","revision":1,"from":"roll"}}}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"roll":{"_type":"Animation","name":"roll","enabled":true,"kind":"text","effect":"roll","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":300,"direction":"up","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:roll","revision":1,"from":"roll"}}},"presetSettings":{"ce:meter:roll":{"revision":1,"fields":{"Text.shows":"value"}}}}
       },
       "_type": "Control"
     },
@@ -310,7 +310,7 @@
         "Transform": {"x":70,"y":362,"width":240,"height":26},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FF1F5C88"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":600,"size":18}},"shows":"value","showsControl":"ctrl_1783090629017"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"pushIn":{"_type":"Animation","name":"pushIn","enabled":true,"kind":"text","effect":"push","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":280,"direction":"left","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:push","revision":1,"from":"pushIn"}},"pushOut":{"_type":"Animation","name":"pushOut","enabled":true,"kind":"text","effect":"push","way":"out","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":280,"direction":"left","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:push","revision":1,"from":"pushOut"}}}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"pushIn":{"_type":"Animation","name":"pushIn","enabled":true,"kind":"text","effect":"push","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":280,"direction":"left","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:push","revision":1,"from":"pushIn"}},"pushOut":{"_type":"Animation","name":"pushOut","enabled":true,"kind":"text","effect":"push","way":"out","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":280,"direction":"left","trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:push","revision":1,"from":"pushOut"}}},"presetSettings":{"ce:meter:push":{"revision":1,"fields":{"Text.shows":"value"}}}}
       },
       "_type": "Control"
     },
@@ -355,7 +355,7 @@
         "Transform": {"x":390,"y":362,"width":240,"height":26},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FF1F5C88"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":600,"size":18}},"shows":"value","showsControl":"ctrl_1783090629022"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"fadeIn":{"_type":"Animation","name":"fadeIn","enabled":true,"kind":"text","effect":"crossfade","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":360,"trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:crossfade","revision":1,"from":"fadeIn"}},"fadeOut":{"_type":"Animation","name":"fadeOut","enabled":true,"kind":"text","effect":"crossfade","way":"out","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":360,"trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:crossfade","revision":1,"from":"fadeOut"}}}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"fadeIn":{"_type":"Animation","name":"fadeIn","enabled":true,"kind":"text","effect":"crossfade","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":360,"trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:crossfade","revision":1,"from":"fadeIn"}},"fadeOut":{"_type":"Animation","name":"fadeOut","enabled":true,"kind":"text","effect":"crossfade","way":"out","delay":0,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":360,"trigger":{"type":"textChange","from":["*"],"to":["*"]},"targets":[{"path":"Text"}],"preset":{"id":"ce:meter:crossfade","revision":1,"from":"fadeOut"}}},"presetSettings":{"ce:meter:crossfade":{"revision":1,"fields":{"Text.shows":"value"}}}}
       },
       "_type": "Control"
     },

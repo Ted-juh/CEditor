@@ -159,7 +159,7 @@
         "Core": {"name":"Wires","id":"ctrl_1766656716002","description":"Wires: wires from the curve to each lane, lit by flow.","controlType":"Router"},
         "Transform": {"x":206,"y":112,"width":300,"height":150},
         "Router": {"testInput":0.12,"laneWires":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:router:wires":{"revision":1,"fields":{"Router.laneWires":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"PeakHold","id":"ctrl_1766656716006","description":"Peak hold: each lane's peak held a moment, then falling.","controlType":"Router"},
         "Transform": {"x":532,"y":112,"width":300,"height":150},
         "Router": {"testInput":0.29000000000000004,"peakHold":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:router:peak-hold":{"revision":1,"fields":{"Router.peakHold":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Glow","id":"ctrl_1766656716010","description":"Glow: each lane glowing with what it sends.","controlType":"Router"},
         "Transform": {"x":858,"y":112,"width":300,"height":150},
         "Router": {"testInput":0.46,"laneGlow":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:router:glow":{"revision":1,"fields":{"Router.laneGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -270,6 +270,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:router:wires",
+      "name": "Wires",
+      "category": "Router",
+      "tags": [
+        "Lanes",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Router.laneWires": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:router:peak-hold",
+      "name": "Peak hold",
+      "category": "Router",
+      "tags": [
+        "Lanes",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Router.peakHold": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:router:glow",
+      "name": "Glow",
+      "category": "Router",
+      "tags": [
+        "Lanes",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Router.laneGlow": true
+      }
     }
   ]
 }

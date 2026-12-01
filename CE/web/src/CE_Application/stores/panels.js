@@ -72,6 +72,7 @@ import {
   screenDocuments,
   setActiveScreenDocument,
 } from './screenBuilder.js';
+import { withoutSettingsLinks } from '../utils/presetSettings.js';
 
 export { createPanel };
 
@@ -221,7 +222,9 @@ export function serializePanelDocument(panel) {
  * parts, which that C++ never reads and the player page expands as it loads them.
  */
 export function serializePanelForExport(panel) {
-  return serializePanel(panelWithBoundScripts(panel), {
+  // A preset's settings are followed in the editor only (utils/presetSettings.js): the plug-in gets the
+  // settings, not which preset set them.
+  return serializePanel(withoutSettingsLinks(panelWithBoundScripts(panel)), {
     deviceSession: getProjectDeviceSessionSnapshot(),
     // An in-progress capture is saved in the .cepanel and has no business in a plugin binary: the
     // player's C++ reads Core, Behavior and Scripts and has never heard of a capture session, so

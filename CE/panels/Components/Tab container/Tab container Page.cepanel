@@ -608,7 +608,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:slide-in":{"revision":1,"fields":{"TabContainer.pageSlide":true}}}}
       },
       "_type": "Control"
     },
@@ -704,7 +704,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:fade-in":{"revision":1,"fields":{"TabContainer.pageFade":true}}}}
       },
       "_type": "Control"
     },
@@ -800,7 +800,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:name":{"revision":1,"fields":{"TabContainer.nameThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -896,7 +896,7 @@
             }
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:dots":{"revision":1,"fields":{"TabContainer.pageDots":true}}}}
       },
       "_type": "Control"
     },
@@ -935,6 +935,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:tab-container:slide-in",
+      "name": "Slide in",
+      "category": "Tab container",
+      "tags": [
+        "Page",
+        "a page changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TabContainer.pageSlide": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:tab-container:fade-in",
+      "name": "Fade in",
+      "category": "Tab container",
+      "tags": [
+        "Page",
+        "a page changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TabContainer.pageFade": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:tab-container:name",
+      "name": "Name",
+      "category": "Tab container",
+      "tags": [
+        "Page",
+        "a page changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TabContainer.nameThrown": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:tab-container:dots",
+      "name": "Dots",
+      "category": "Tab container",
+      "tags": [
+        "Page",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TabContainer.pageDots": true
+      }
     }
   ]
 }

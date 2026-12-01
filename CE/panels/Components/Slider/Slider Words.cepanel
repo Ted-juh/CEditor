@@ -343,7 +343,7 @@
             "labelCurrent": {"_children":{"Text":{"_children":{"Font":{"size":14}}}}}
           }
         },
-        "Animations": {"_children":{"doors":{"_type":"Animation","name":"doors","enabled":true,"kind":"text","effect":"part","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":0,"duration":420,"trigger":{"type":"valueChange","source":"value.normalized"},"targets":[{"path":"Parts.labelCurrent"}],"preset":{"id":"ce:slider:readout-doors","revision":1,"from":"doors"}}}}
+        "Animations": {"_children":{"doors":{"_type":"Animation","name":"doors","enabled":true,"kind":"text","effect":"part","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":0,"duration":420,"trigger":{"type":"valueChange","source":"value.normalized"},"targets":[{"path":"Parts.labelCurrent"}],"preset":{"id":"ce:slider:readout-doors","revision":1,"from":"doors"}}},"presetSettings":{"ce:slider:readout-doors":{"revision":1,"fields":{"Behavior.showHandleLabels":true}}}}
       },
       "_type": "Control"
     },

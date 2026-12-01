@@ -1988,6 +1988,18 @@ and **Detach** work as they do for a control set. A panel carries the presets it
 on another computer and in the exported plugin; open one that carries presets you do not have, and
 the library offers to add them to yours.
 
+Many of the presets below are settings, not animations: a Tab container's **Slide** switches on the
+**Slide** of its own **Pages** tab. They are applied linked too: the control remembers which preset
+set what, and the panel carries the preset. A control with motion of its own shows it under
+**Motion**, above its animations: what of it is on, in the words its tab uses, and its settings to
+change there as on its tab (**Also on its Pages tab** goes there). Under them, a card for each preset
+whose settings it follows: **From Tab container › Slide**, what it set, a setting changed since
+marked with **Revert**, and **Apply to preset**, **Clear overrides**, **Detach** and **Remove**, which
+puts back each setting the preset set that you have not changed since, and stops following it. The
+count at the top of the tab says how many of its own settings are on as well as how many animations
+it has ("0 animations, 2 motion settings"), as the properties panel's **Animations** summary does, and
+**This panel** counts a control that follows a preset's settings as it counts an animation.
+
 Below them are the presets each kind of control comes with, under its name: **Knob**, by group —
 **Numbers**, **Ticks**, **Touch**, **Turning**, **Attention**, **Gestures** and **Words** — and
 **Slider**, the same groups read for a fader (**Moving** for **Turning**), with a few of its own:
@@ -2001,7 +2013,7 @@ that shows the meter's reading and plays on each new one; **Parts**, on its own 
 that flares, a face that warms, a needle that burns bright, a glint on its cover, a scale that lights
 up); **Level**, as the level clips or crosses a line (a flash, a shudder, a red wash, "OVER" thrown);
 **Ballistics**, how its needle moves (VU, PPM, Bouncy, Lazy, Sticky peak), which are settings and
-not animations, so they are set rather than linked; **Segments**, on every lamp of a row, one
+not animations, followed as settings are (above); **Segments**, on every lamp of a row, one
 after another; and **Words**, on the words it draws itself (Type on, Shimmer, Shatter, Roll call, and
 Numbers in turn, which turns its scale's numbers on). A meter has no states, so what a hand plays there, a click or a double-click plays.
 **LCD** has its own **Motion** (Marquee, Ping-pong and Ticker once scroll a long line; Blink;

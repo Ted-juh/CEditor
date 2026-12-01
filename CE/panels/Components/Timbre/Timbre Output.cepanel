@@ -224,7 +224,7 @@
         "Core": {"name":"TargetBars","id":"ctrl_1760214120002","description":"Target bars: a bar for each target: what the pad sends.","controlType":"Timbre"},
         "Transform": {"x":369,"y":112,"width":300,"height":170},
         "Timbre": {"x":0.28,"y":0.32,"targetBars":true,"demo":"wander"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:timbre:target-bars":{"revision":1,"fields":{"Timbre.targetBars":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"BlendRing","id":"ctrl_1760214120006","description":"Blend ring: a ring round the puck, shared by the blend.","controlType":"Timbre"},
         "Transform": {"x":695,"y":112,"width":300,"height":170},
         "Timbre": {"x":0.39,"y":0.5900000000000001,"blendRing":true,"demo":"wander"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:timbre:blend-ring":{"revision":1,"fields":{"Timbre.blendRing":true}}}}
       },
       "_type": "Control"
     },
@@ -299,6 +299,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:timbre:target-bars",
+      "name": "Target bars",
+      "category": "Timbre",
+      "tags": [
+        "Output",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Timbre.targetBars": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:timbre:blend-ring",
+      "name": "Blend ring",
+      "category": "Timbre",
+      "tags": [
+        "Output",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Timbre.blendRing": true
+      }
     }
   ]
 }

@@ -192,7 +192,7 @@
         "Core": {"name":"Type","id":"ctrl_1722002802002","description":"Type: a hand types values and Enter; never sent.","controlType":"Numpad"},
         "Transform": {"x":379,"y":112,"width":150,"height":190},
         "Numpad": {"max":255,"demo":"type"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:numpad:type":{"revision":1,"fields":{"Numpad.demo":"type"}}}}
       },
       "_type": "Control"
     },
@@ -228,7 +228,7 @@
         "Core": {"name":"Mistype","id":"ctrl_1722002802006","description":"Mistype: one out of range, refused, cleared, retyped.","controlType":"Numpad"},
         "Transform": {"x":591,"y":112,"width":150,"height":190},
         "Numpad": {"demo":"mistype"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:numpad:mistype":{"revision":1,"fields":{"Numpad.demo":"mistype"}}}}
       },
       "_type": "Control"
     },
@@ -267,6 +267,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:numpad:type",
+      "name": "Type",
+      "category": "Numpad",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Numpad.demo": "type"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:numpad:mistype",
+      "name": "Mistype",
+      "category": "Numpad",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Numpad.demo": "mistype"
+      }
     }
   ]
 }

@@ -224,7 +224,7 @@
         "Core": {"name":"Wander","id":"ctrl_1756159828002","description":"Wander: the puck wanders over the pad; never sent.","controlType":"Timbre"},
         "Transform": {"x":369,"y":112,"width":300,"height":170},
         "Timbre": {"x":0.28,"y":0.32,"demo":"wander"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:timbre:wander":{"revision":1,"fields":{"Timbre.demo":"wander"}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"Visit","id":"ctrl_1756159828006","description":"Visit: a hand carries the puck anchor to anchor.","controlType":"Timbre"},
         "Transform": {"x":695,"y":112,"width":300,"height":170},
         "Timbre": {"x":0.39,"y":0.5900000000000001,"demo":"visit"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:timbre:visit":{"revision":1,"fields":{"Timbre.demo":"visit"}}}}
       },
       "_type": "Control"
     },
@@ -299,6 +299,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:timbre:wander",
+      "name": "Wander",
+      "category": "Timbre",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Timbre.demo": "wander"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:timbre:visit",
+      "name": "Visit",
+      "category": "Timbre",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Timbre.demo": "visit"
+      }
     }
   ]
 }

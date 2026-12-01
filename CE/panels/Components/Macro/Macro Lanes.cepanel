@@ -224,7 +224,7 @@
         "Core": {"name":"Flow","id":"ctrl_1735777205002","description":"Flow: light runs along each lane the way it moves.","controlType":"Macro"},
         "Transform": {"x":220,"y":112,"height":124},
         "Macro": {"laneFlow":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:flow":{"revision":1,"fields":{"Macro.laneFlow":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"Cascade","id":"ctrl_1735777205006","description":"Cascade: each lane follows a moment after the one above.","controlType":"Macro"},
         "Transform": {"x":570,"y":112,"height":124},
         "Macro": {"cascade":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:cascade":{"revision":1,"fields":{"Macro.cascade":true}}}}
       },
       "_type": "Control"
     },
@@ -296,7 +296,7 @@
         "Core": {"name":"Reach","id":"ctrl_1735777205010","description":"Reach: all each lane can reach, drawn faint.","controlType":"Macro"},
         "Transform": {"x":220,"y":348,"height":124},
         "Macro": {"slots":[{"id":"m0","label":"Filter Cutoff","depth":1,"curve":"linear","min":0.2,"max":0.8,"enabled":true,"colour":"FF39D98A"},{"id":"m1","label":"Reverb Mix","depth":0.6,"curve":"linear","min":0,"max":1,"enabled":true,"colour":"FF5B9BD5"},{"id":"m2","label":"Osc Detune","depth":-0.4,"curve":"linear","min":0.3,"max":1,"enabled":true,"colour":"FFF2C94C"},{"id":"m3","label":"Drive","depth":1,"curve":"exp","min":0,"max":0.5,"enabled":true,"colour":"FFF2994A"}],"reach":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:reach":{"revision":1,"fields":{"Macro.reach":true}}}}
       },
       "_type": "Control"
     },
@@ -332,7 +332,7 @@
         "Core": {"name":"Curve","id":"ctrl_1735777205014","description":"Curve: the curve each lane follows, a dot riding it.","controlType":"Macro"},
         "Transform": {"x":570,"y":348,"height":124},
         "Macro": {"slots":[{"id":"m0","label":"Filter Cutoff","depth":1,"curve":"linear","min":0,"max":1,"enabled":true,"colour":"FF39D98A"},{"id":"m1","label":"Reverb Mix","depth":0.6,"curve":"exp","min":0,"max":1,"enabled":true,"colour":"FF5B9BD5"},{"id":"m2","label":"Osc Detune","depth":-0.4,"curve":"log","min":0,"max":1,"enabled":true,"colour":"FFF2C94C"},{"id":"m3","label":"Drive","depth":1,"curve":"scurve","min":0,"max":1,"enabled":true,"colour":"FFF2994A"}],"curveDot":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:curve":{"revision":1,"fields":{"Macro.curveDot":true}}}}
       },
       "_type": "Control"
     },
@@ -371,6 +371,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:macro:flow",
+      "name": "Flow",
+      "category": "Macro",
+      "tags": [
+        "Lanes",
+        "as it turns"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Macro.laneFlow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:macro:cascade",
+      "name": "Cascade",
+      "category": "Macro",
+      "tags": [
+        "Lanes",
+        "as it turns"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Macro.cascade": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:macro:reach",
+      "name": "Reach",
+      "category": "Macro",
+      "tags": [
+        "Lanes",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Macro.reach": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:macro:curve",
+      "name": "Curve",
+      "category": "Macro",
+      "tags": [
+        "Lanes",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Macro.curveDot": true
+      }
     }
   ]
 }

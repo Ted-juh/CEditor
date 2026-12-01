@@ -288,7 +288,7 @@
         "Core": {"name":"Seed","id":"ctrl_1728738722002","description":"Seed: a hand draws a new shape across the steps.","controlType":"Turing"},
         "Transform": {"x":305,"y":120,"width":236,"height":112},
         "Turing": {"rate":3,"randomness":0,"demo":"seed"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:seed":{"revision":1,"fields":{"Turing.demo":"seed"}}}}
       },
       "_type": "Control"
     },
@@ -324,7 +324,7 @@
         "Core": {"name":"Drift","id":"ctrl_1728738722006","description":"Drift: it evolves, locked to wild and back; never sent.","controlType":"Turing"},
         "Transform": {"x":567,"y":120,"width":236,"height":112},
         "Turing": {"rate":3,"randomness":0,"demo":"drift"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:drift":{"revision":1,"fields":{"Turing.demo":"drift"}}}}
       },
       "_type": "Control"
     },
@@ -363,6 +363,46 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:seed",
+      "name": "Seed",
+      "category": "Turing machine",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.demo": "seed"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:drift",
+      "name": "Drift",
+      "category": "Turing machine",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.demo": "drift"
+      }
     }
   ]
 }

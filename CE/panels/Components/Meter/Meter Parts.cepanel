@@ -164,7 +164,7 @@
             "lamp": {"visible":true,"_children":{"Layout":{"x":73,"y":20,"width":5,"height":8}}}
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"lampFlash":{"_type":"Animation","name":"lampFlash","enabled":true,"kind":"keyframes","trigger":{"type":"clip"},"targets":[{"path":"Parts.lamp"}],"frames":[{"at":0,"scale":1},{"at":0.15,"scale":1.6,"fill":"FFFFF4DC"},{"at":0.45,"scale":1.15,"fill":"FFFF3B30"},{"at":1,"scale":1}],"duration":650,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:lamp-flash","revision":1,"from":"lampFlash"}}}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"lampFlash":{"_type":"Animation","name":"lampFlash","enabled":true,"kind":"keyframes","trigger":{"type":"clip"},"targets":[{"path":"Parts.lamp"}],"frames":[{"at":0,"scale":1},{"at":0.15,"scale":1.6,"fill":"FFFFF4DC"},{"at":0.45,"scale":1.15,"fill":"FFFF3B30"},{"at":1,"scale":1}],"duration":650,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:lamp-flash","revision":1,"from":"lampFlash"}}},"presetSettings":{"ce:meter:lamp-flash":{"revision":1,"fields":{"Parts.lamp.visible":true}}}}
       },
       "_type": "Control"
     },

@@ -28,6 +28,7 @@
     unknownTriggerStates,
     triggerSummary,
   } from '../utils/animationModel.js';
+  import { motionSummary, motionTabLabel } from '../models/componentMotion.js';
 
   let { control = null } = $props();
 
@@ -42,6 +43,9 @@
   let dead = $derived(rows.reduce((sum, row) => sum + deadTargetCount(row, partNames, { control }), 0));
   let unknown = $derived(rows.reduce((sum, row) => sum + unknownTriggerStates(row, stateNames).length, 0));
   let clashes = $derived(findClashes(rows, partNames).length);
+  // Its own motion, settings of its section (models/componentMotion.js): counted here too, so a control
+  // that moves by them is not said to have nothing.
+  let motion = $derived(control ? motionSummary(control) : { sections: [], count: 0 });
 </script>
 
 {#if multiEdit}
@@ -53,7 +57,7 @@
   <PropertySection title="Animations" icon={Play}>
     <div class="summary">
       <div class="head">
-        <span class="count">{rows.length} {rows.length === 1 ? 'animation' : 'animations'}{allOn ? '' : ' — all off'}</span>
+        <span class="count">{rows.length} {rows.length === 1 ? 'animation' : 'animations'}{motion.count ? `, ${motion.count} motion ${motion.count === 1 ? 'setting' : 'settings'}` : ''}{allOn ? '' : ' — all off'}</span>
         {#if dead}<span class="bad">{dead} {dead === 1 ? 'target does' : 'targets do'} nothing</span>{/if}
         {#if clashes}<span class="bad">{clashes} {clashes === 1 ? 'clash' : 'clashes'}</span>{/if}
         {#if unknown}<span class="bad">{unknown} unknown {unknown === 1 ? 'state' : 'states'}</span>{/if}
@@ -65,7 +69,13 @@
           <span class="what">{row.kind === 'keyframes' ? 'keyframes' : row.kind === 'sequence' ? 'sequence' : row.kind === 'value' ? 'value' : row.kind === 'text' ? 'text' : 'transition'} · {triggerSummary(row)}</span>
         </div>
       {/each}
-      {#if !rows.length}<p class="none">No animations yet.</p>{/if}
+      {#each motion.sections.filter((item) => item.on.length) as item (item.entry.section)}
+        <div class="row motion" data-motion-summary={item.entry.section}>
+          <span class="nm">Motion</span>
+          <span class="what" title={item.on.map((on) => on.words).join(', ')}>{item.on.map((on) => on.words).join(', ')} · on its {motionTabLabel(item.entry, control)} tab</span>
+        </div>
+      {/each}
+      {#if !rows.length && !motion.count}<p class="none">No animations yet.</p>{/if}
       <div class="open">
         <OpenInDock tab="animation" controlId={core?.id ?? ''} what="this control's animations" />
       </div>

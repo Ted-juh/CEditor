@@ -416,7 +416,7 @@
         "Core": {"name":"Glide","id":"ctrl_1789786162002","description":"Glide: the head slides to the next step.","controlType":"Arp"},
         "Transform": {"x":43,"y":178,"width":236,"height":86},
         "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"glide":true,"demo":"walk"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:glide":{"revision":1,"fields":{"Arp.glide":true}}}}
       },
       "_type": "Control"
     },
@@ -452,7 +452,7 @@
         "Core": {"name":"Comet","id":"ctrl_1789786162006","description":"Comet: the steps just played fade out behind it.","controlType":"Arp"},
         "Transform": {"x":305,"y":178,"width":236,"height":86},
         "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"comet":true,"demo":"walk"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:comet":{"revision":1,"fields":{"Arp.comet":true}}}}
       },
       "_type": "Control"
     },
@@ -488,7 +488,7 @@
         "Core": {"name":"StepPop","id":"ctrl_1789786162010","description":"Step pop: each step's cell pops as it plays.","controlType":"Arp"},
         "Transform": {"x":567,"y":178,"width":236,"height":86},
         "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"stepPop":true,"demo":"walk"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:step-pop":{"revision":1,"fields":{"Arp.stepPop":true}}}}
       },
       "_type": "Control"
     },
@@ -524,7 +524,7 @@
         "Core": {"name":"GateLight","id":"ctrl_1789786162014","description":"Gate light: a note lit for as long as its gate holds.","controlType":"Arp"},
         "Transform": {"x":829,"y":178,"width":236,"height":86},
         "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"gateLight":true,"demo":"walk"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:gate-light":{"revision":1,"fields":{"Arp.gateLight":true}}}}
       },
       "_type": "Control"
     },
@@ -563,6 +563,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:glide",
+      "name": "Glide",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Walk",
+        "as it walks"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Arp.glide": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:comet",
+      "name": "Comet",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Walk",
+        "as it walks"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Arp.comet": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:step-pop",
+      "name": "Step pop",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Walk",
+        "as it walks"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Arp.stepPop": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:gate-light",
+      "name": "Gate light",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Walk",
+        "as it walks"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Arp.gateLight": true
+      }
     }
   ]
 }

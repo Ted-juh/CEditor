@@ -159,7 +159,7 @@
         "Core": {"name":"Flash","id":"ctrl_1767918664002","description":"Flash: the pad lights white and fades, not just on and off.","controlType":"DrumPads"},
         "Transform": {"x":48,"y":96,"width":226,"height":240},
         "DrumPads": {"flash":true,"demo":"rock"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:flash":{"revision":1,"fields":{"DrumPads.flash":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Ripple","id":"ctrl_1767918664006","description":"Ripple: a ring spreads from where the pad was struck.","controlType":"DrumPads"},
         "Transform": {"x":310,"y":96,"width":226,"height":240},
         "DrumPads": {"ripple":true,"demo":"breakbeat"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:ripple":{"revision":1,"fields":{"DrumPads.ripple":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Press","id":"ctrl_1767918664010","description":"Press: the pad sinks under the hit and springs back.","controlType":"DrumPads"},
         "Transform": {"x":572,"y":96,"width":226,"height":240},
         "DrumPads": {"press":true,"demo":"four"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:press":{"revision":1,"fields":{"DrumPads.press":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"Splash","id":"ctrl_1767918664014","description":"Splash: its light spills onto the pads around it.","controlType":"DrumPads"},
         "Transform": {"x":834,"y":96,"width":226,"height":240},
         "DrumPads": {"splash":true,"demo":"rock"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:splash":{"revision":1,"fields":{"DrumPads.splash":true}}}}
       },
       "_type": "Control"
     },
@@ -306,6 +306,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:flash",
+      "name": "Flash",
+      "category": "Drum Pads",
+      "tags": [
+        "Strike",
+        "as it is struck"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.flash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:ripple",
+      "name": "Ripple",
+      "category": "Drum Pads",
+      "tags": [
+        "Strike",
+        "as it is struck"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.ripple": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:press",
+      "name": "Press",
+      "category": "Drum Pads",
+      "tags": [
+        "Strike",
+        "as it is struck"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.press": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:splash",
+      "name": "Splash",
+      "category": "Drum Pads",
+      "tags": [
+        "Strike",
+        "as it is struck"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.splash": true
+      }
     }
   ]
 }

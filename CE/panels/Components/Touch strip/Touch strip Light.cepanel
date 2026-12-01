@@ -208,7 +208,7 @@
         "Core": {"name":"BendLight","id":"ctrl_1769100992002","description":"Bend light: the strip lit the further it is from rest.","controlType":"Ribbon"},
         "Transform": {"x":174,"y":112,"width":236,"height":48},
         "Ribbon": {"orientation":"horizontal","bendLight":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:strip:bend-light":{"revision":1,"fields":{"Ribbon.bendLight":true}}}}
       },
       "_type": "Control"
     },
@@ -244,7 +244,7 @@
         "Core": {"name":"FillRail","id":"ctrl_1769100992006","description":"Fill rail: a light beside it, filled to the value.","controlType":"Ribbon"},
         "Transform": {"x":436,"y":112,"width":236,"height":48},
         "Ribbon": {"orientation":"horizontal","fillRail":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:strip:fill-rail":{"revision":1,"fields":{"Ribbon.fillRail":true}}}}
       },
       "_type": "Control"
     },
@@ -280,7 +280,7 @@
         "Core": {"name":"LedLadder","id":"ctrl_1769100992010","description":"LED ladder: a row of LEDs beside it, lit to the value.","controlType":"Ribbon"},
         "Transform": {"x":698,"y":112,"width":236,"height":48},
         "Ribbon": {"orientation":"horizontal","ledLadder":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:strip:led-ladder":{"revision":1,"fields":{"Ribbon.ledLadder":true}}}}
       },
       "_type": "Control"
     },
@@ -319,6 +319,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:strip:bend-light",
+      "name": "Bend light",
+      "category": "Touch strip",
+      "tags": [
+        "Light",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.bendLight": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:strip:fill-rail",
+      "name": "Fill rail",
+      "category": "Touch strip",
+      "tags": [
+        "Light",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.fillRail": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:strip:led-ladder",
+      "name": "LED ladder",
+      "category": "Touch strip",
+      "tags": [
+        "Light",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.ledLadder": true
+      }
     }
   ]
 }

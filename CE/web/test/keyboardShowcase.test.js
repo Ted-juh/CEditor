@@ -199,7 +199,8 @@ test('the showcase: seven panels, one a group, each in a set no other component 
         assert.ok(Object.values(kb._children.Animations?._children ?? {}).some((node) => presetLink(node)?.id === entry.id), `${entry.slug}: ${name} linked`);
       }
     }
-    const animated = entries.filter((e) => Object.keys(e.preset.animations).length).map((e) => e.id).sort();
+    // It carries what its controls follow: a preset's animations, or the settings it set (utils/presetSettings.js).
+    const animated = entries.filter((e) => Object.keys(e.preset.animations).length || Object.keys(e.preset.fields ?? {}).length).map((e) => e.id).sort();
     assert.deepEqual((panel.animationPresets ?? []).map((p) => p.id).sort(), animated, `${id} carries what it wears`);
   }
 });

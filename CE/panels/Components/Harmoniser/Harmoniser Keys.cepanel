@@ -159,7 +159,7 @@
         "Core": {"name":"Glow","id":"ctrl_1773709388002","description":"Glow: the sounding keys glowing.","controlType":"Harmoniser"},
         "Transform": {"x":186,"y":112,"width":260,"height":140},
         "Harmoniser": {"keyGlow":true,"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:harmoniser:glow":{"revision":1,"fields":{"Harmoniser.keyGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Release","id":"ctrl_1773709388006","description":"Release: a chord let go fading, not snapping off.","controlType":"Harmoniser"},
         "Transform": {"x":472,"y":112,"width":260,"height":140},
         "Harmoniser": {"key":7,"releaseFade":true,"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:harmoniser:release":{"revision":1,"fields":{"Harmoniser.releaseFade":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"NoteNames","id":"ctrl_1773709388010","description":"Note names: each sounding key's name at its foot.","controlType":"Harmoniser"},
         "Transform": {"x":758,"y":112,"width":260,"height":140},
         "Harmoniser": {"key":2,"noteNames":true,"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:harmoniser:note-names":{"revision":1,"fields":{"Harmoniser.noteNames":true}}}}
       },
       "_type": "Control"
     },
@@ -270,6 +270,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:harmoniser:glow",
+      "name": "Glow",
+      "category": "Harmoniser",
+      "tags": [
+        "Keys",
+        "as it sounds"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Harmoniser.keyGlow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:harmoniser:release",
+      "name": "Release",
+      "category": "Harmoniser",
+      "tags": [
+        "Keys",
+        "a key let go"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Harmoniser.releaseFade": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:harmoniser:note-names",
+      "name": "Note names",
+      "category": "Harmoniser",
+      "tags": [
+        "Keys",
+        "as it sounds"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Harmoniser.noteNames": true
+      }
     }
   ]
 }

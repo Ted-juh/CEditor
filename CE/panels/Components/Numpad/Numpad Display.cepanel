@@ -224,7 +224,7 @@
         "Core": {"name":"Cursor","id":"ctrl_1741448203002","description":"Cursor: a cursor blinking after the entry.","controlType":"Numpad"},
         "Transform": {"x":167,"y":112,"width":150,"height":190},
         "Numpad": {"max":255,"cursor":true,"demo":"type"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:numpad:cursor":{"revision":1,"fields":{"Numpad.cursor":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"CommitFlash","id":"ctrl_1741448203006","description":"Commit flash: the readout flashing on Enter, shaking if refused.","controlType":"Numpad"},
         "Transform": {"x":379,"y":112,"width":150,"height":190},
         "Numpad": {"commitFlash":true,"demo":"type"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:numpad:commit-flash":{"revision":1,"fields":{"Numpad.commitFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -296,7 +296,7 @@
         "Core": {"name":"Roll","id":"ctrl_1741448203010","description":"Roll: the value committed rolling in, digit by digit.","controlType":"Numpad"},
         "Transform": {"x":591,"y":112,"width":150,"height":190},
         "Numpad": {"max":199,"valueRoll":true,"demo":"type"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:numpad:roll":{"revision":1,"fields":{"Numpad.valueRoll":true}}}}
       },
       "_type": "Control"
     },
@@ -332,7 +332,7 @@
         "Core": {"name":"Range","id":"ctrl_1741448203014","description":"Range: a bar of where the value sits in its range.","controlType":"Numpad"},
         "Transform": {"x":803,"y":112,"width":150,"height":190},
         "Numpad": {"max":511,"rangeBar":true,"demo":"type"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:numpad:range":{"revision":1,"fields":{"Numpad.rangeBar":true}}}}
       },
       "_type": "Control"
     },
@@ -371,6 +371,84 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:numpad:cursor",
+      "name": "Cursor",
+      "category": "Numpad",
+      "tags": [
+        "Display",
+        "while typing"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Numpad.cursor": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:numpad:commit-flash",
+      "name": "Commit flash",
+      "category": "Numpad",
+      "tags": [
+        "Display",
+        "Enter"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Numpad.commitFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:numpad:roll",
+      "name": "Roll",
+      "category": "Numpad",
+      "tags": [
+        "Display",
+        "Enter"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Numpad.valueRoll": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:numpad:range",
+      "name": "Range",
+      "category": "Numpad",
+      "tags": [
+        "Display",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Numpad.rangeBar": true
+      }
     }
   ]
 }

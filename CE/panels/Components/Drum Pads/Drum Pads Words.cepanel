@@ -159,7 +159,7 @@
         "Core": {"name":"NameThrown","id":"ctrl_1728515015002","description":"Name thrown: the drum's name thrown up off the pad.","controlType":"DrumPads"},
         "Transform": {"x":179,"y":96,"width":226,"height":240},
         "DrumPads": {"nameThrown":true,"demo":"rock"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:name-thrown":{"revision":1,"fields":{"DrumPads.nameThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"VelocityThrown","id":"ctrl_1728515015006","description":"Velocity thrown: how hard, thrown up from where it was struck.","controlType":"DrumPads"},
         "Transform": {"x":441,"y":96,"width":226,"height":240},
         "DrumPads": {"velocityThrown":true,"demo":"breakbeat"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:velocity-thrown":{"revision":1,"fields":{"DrumPads.velocityThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"HeaderTicker","id":"ctrl_1728515015010","description":"Header ticker: the last hit slides into the header.","controlType":"DrumPads"},
         "Transform": {"x":703,"y":96,"width":226,"height":240},
         "DrumPads": {"headerTicker":true,"demo":"four"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:header-ticker":{"revision":1,"fields":{"DrumPads.headerTicker":true}}}}
       },
       "_type": "Control"
     },
@@ -270,6 +270,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:name-thrown",
+      "name": "Name thrown",
+      "category": "Drum Pads",
+      "tags": [
+        "Words",
+        "as it is struck"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.nameThrown": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:velocity-thrown",
+      "name": "Velocity thrown",
+      "category": "Drum Pads",
+      "tags": [
+        "Words",
+        "as it is struck"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.velocityThrown": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:header-ticker",
+      "name": "Header ticker",
+      "category": "Drum Pads",
+      "tags": [
+        "Words",
+        "as it is struck"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.headerTicker": true
+      }
     }
   ]
 }

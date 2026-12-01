@@ -1085,7 +1085,9 @@ export function cleanAnimationName(wanted) {
   return String(wanted ?? '').trim().replace(/[^A-Za-z0-9_]+/g, '');
 }
 
-const RESERVED_ANIMATION_NAMES = new Set(['enabled']);
+// The Animations section's own keys: its switch, and the presets whose settings the control follows
+// (utils/presetSettings.js), which sit beside the animations rather than among them.
+const RESERVED_ANIMATION_NAMES = new Set(['enabled', 'presetSettings']);
 
 /**
  * A name not already taken, or '' when there is nothing usable in what was typed.

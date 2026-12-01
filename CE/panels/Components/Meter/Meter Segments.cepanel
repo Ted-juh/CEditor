@@ -272,7 +272,7 @@
             "marker": {"source":"peak"}
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"peakDrop":{"_type":"Animation","name":"peakDrop","enabled":true,"kind":"keyframes","trigger":{"type":"level","at":0.8,"way":"down"},"targets":[{"path":"Parts.marker"}],"frames":[{"at":0,"y":0,"opacity":1},{"at":0.55,"y":8,"opacity":0.15},{"at":1,"y":0,"opacity":1}],"duration":750,"delay":0,"easing":"inOutQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:peak-drop","revision":1,"from":"peakDrop"}}}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"peakDrop":{"_type":"Animation","name":"peakDrop","enabled":true,"kind":"keyframes","trigger":{"type":"level","at":0.8,"way":"down"},"targets":[{"path":"Parts.marker"}],"frames":[{"at":0,"y":0,"opacity":1},{"at":0.55,"y":8,"opacity":0.15},{"at":1,"y":0,"opacity":1}],"duration":750,"delay":0,"easing":"inOutQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:peak-drop","revision":1,"from":"peakDrop"}}},"presetSettings":{"ce:meter:peak-drop":{"revision":1,"fields":{"Parts.marker.source":"peak"}}}}
       },
       "_type": "Control"
     },

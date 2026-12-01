@@ -159,7 +159,7 @@
         "Core": {"name":"Melody","id":"ctrl_1731433595002","description":"Melody: a tune in its key; never in a plug-in.","controlType":"NoteRibbon"},
         "Transform": {"x":174,"y":96,"width":236,"height":110},
         "NoteRibbon": {"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:melody":{"revision":1,"fields":{"NoteRibbon.demo":"melody"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Glide","id":"ctrl_1731433595006","description":"Glide: a slide up, a vibrato, and back; never in a plug-in.","controlType":"NoteRibbon"},
         "Transform": {"x":436,"y":96,"width":236,"height":110},
         "NoteRibbon": {"mode":"glide","demo":"glide"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:glide":{"revision":1,"fields":{"NoteRibbon.demo":"glide"}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Arpeggio","id":"ctrl_1731433595010","description":"Arpeggio: up and down its chord; never in a plug-in.","controlType":"NoteRibbon"},
         "Transform": {"x":698,"y":96,"width":236,"height":110},
         "NoteRibbon": {"demo":"arpeggio"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{}}
+        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:arpeggio":{"revision":1,"fields":{"NoteRibbon.demo":"arpeggio"}}}}
       },
       "_type": "Control"
     },
@@ -270,6 +270,65 @@
       "visible": true,
       "locked": false,
       "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:melody",
+      "name": "Melody",
+      "category": "Note Ribbon",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.demo": "melody"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:glide",
+      "name": "Glide",
+      "category": "Note Ribbon",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.demo": "glide"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:arpeggio",
+      "name": "Arpeggio",
+      "category": "Note Ribbon",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.demo": "arpeggio"
+      }
     }
   ]
 }
