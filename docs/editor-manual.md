@@ -1201,7 +1201,7 @@ moves, and what shows the value still does.
 
 A **Label**'s words already take the text effects of the **Animation** tab: typed in, exploded in, rolled
 through a reel as the panel opens, or swapped as they change (a script writing them, or a control they
-show). Under **Motion** a Label can also draw on its words: an underline drawn on as they arrive and each
+show). Under **Motion**, on its **Label** tab, a Label can also draw on its words: an underline drawn on as they arrive and each
 time they change (**Underline**), a highlighter swept on behind them (**Marker**, its colour your own), a
 caret blinking after the last letter (**Caret**), and words too long for the label scrolled across and
 back, resting at each end (**Marquee**: the words stay on one line). **Demo** changes its words by itself
@@ -1215,7 +1215,7 @@ lit, and a marquee rests at the start of its words.
 ### Combobox motion
 
 A **Combobox**'s shown option takes the text effects of the **Animation** tab as the choice changes:
-rolled, pushed, crossfaded or decoded in. Under **Motion** it can show its list opening: the arrow turned
+rolled, pushed, crossfaded or decoded in. Under **Motion**, on its **Combobox** tab, it can show its list opening: the arrow turned
 over while the list is open (**Arrow turn**), the list dropping open from the box, its rows one after
 another (**Drop**), the highlight one block gliding from row to row under the pointer and the keys
 (**Glide**), and the box flashing as a choice lands (**Pick flash**). It can show where the choice is: a
@@ -1242,8 +1242,8 @@ edit, and the Demo never in a plug-in; under reduced motion nothing moves, and t
 
 ### Text input motion
 
-A **Text input** is a field the browser draws, so its motion is drawn round it. Under **Motion** it can
-show that it has the keys: a ring round it (**Focus ring**) and a line drawn on under it (**Focus line**),
+A **Text input** is a field the browser draws, so its motion is drawn round it. Under **Motion**, on its
+**Text Input** tab, it can show that it has the keys: a ring round it (**Focus ring**) and a line drawn on under it (**Focus line**),
 and its name (the placeholder, which hides once there are words in the field) floated above it while there
 are (**Float name**). It can show the typing: its edge flashing at each key (**Key flash**), the count of
 letters at its right end (**Count**), and the field flashing as Enter commits it (**Commit flash**).
@@ -1257,7 +1257,7 @@ show at once.
 ### Number and Range motion
 
 A **Number** (a value between a − and a +) and a **Range** (two of them, low and high) share one **Motion**
-section. As the value changes the field can flash (**Field flash**), the old number float away the way the
+section, on the tab called **Number** or **Range**. As the value changes the field can flash (**Field flash**), the old number float away the way the
 value went, up as it rises and down as it falls (**Old value**), and the field's edge on that side glow
 (**Edge glow**): all drawn round the field, which in Preview is a field you can type a number into. A step
 can flash the − or + it went by (**Step flash**) and throw the change up from the field, +1 or −3
@@ -1270,7 +1270,8 @@ Demo never in a plug-in; under reduced motion nothing moves, and the bar still s
 
 ### Progress bar motion
 
-A **Progress bar** in its **Original parts** (Core, Form) has a **Motion** section of its own: stripes
+A **Progress bar** in its **Original parts** (Core, Form) has a **Motion** section of its own, on its
+**Progress** tab: stripes
 running along the fill (**Stripes**), a light sweeping along it now and then (**Shimmer**), the bar
 flashing as it fills (**Done flash**), a mark at each quarter lit as the fill passes it (**Marks**), and the
 percentage riding at the fill's end on a chip of its own (**Percent**). They draw on the bar's own fill, a
@@ -1320,7 +1321,7 @@ where it is.
 
 ### Image motion
 
-An **Image** has a **Motion** section of its own: the picture slowly zooming and panning across
+An **Image** has a **Motion** section of its own, on its **Image** tab: the picture slowly zooming and panning across
 (**Drift**), developing from grey, soft and pale to itself as the panel opens (**Develop**), wiped on from
 its left edge (**Reveal**), a sheen sweeping across it now and then (**Sheen**), and the picture tilting
 toward the pointer with a glare where it is (**Tilt**). **Demo** shows the tilt by itself in Preview, a hand
@@ -1331,7 +1332,7 @@ Demo never in a plug-in; under reduced motion the picture is as it is, whole and
 
 ### Group and Container motion
 
-A **Group** and a **Container** share a **Frame** section of motion: a light running round the border
+A **Group** and a **Container** share a **Frame** section of motion, on the tab of that name: a light running round the border
 (**Trace**), brackets drawn in at the corners as the panel opens (**Brackets**), the border glowing and
 breathing (**Glow**), the frame lit while a hand is on something inside it (**Lit**), and what it holds
 arriving one after another as the panel opens (**Cascade**), in reading order. They take the section's

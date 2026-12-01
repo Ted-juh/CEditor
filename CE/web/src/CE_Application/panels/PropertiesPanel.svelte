@@ -52,6 +52,13 @@
   import ListOrdered from 'lucide-svelte/icons/list-ordered';
   import RectangleHorizontal from 'lucide-svelte/icons/rectangle-horizontal';
   import ToggleRight from 'lucide-svelte/icons/toggle-right';
+  import Tag from 'lucide-svelte/icons/tag';
+  import ChevronsUpDown from 'lucide-svelte/icons/chevrons-up-down';
+  import TextCursorInput from 'lucide-svelte/icons/text-cursor-input';
+  import Diff from 'lucide-svelte/icons/diff';
+  import Percent from 'lucide-svelte/icons/percent';
+  import ImagePlay from 'lucide-svelte/icons/image-play';
+  import SquareDashed from 'lucide-svelte/icons/square-dashed';
   import { BUTTON_DEVICE_TYPES } from '../models/buttonDeviceParts.js';
   import { activePanel, selectedComponentId } from '../stores/panels.js';
   import { propertyHint } from '../stores/propertyHint.js';
@@ -214,6 +221,16 @@
     { id: 'stepsequencer', icon: Grid3x3,    label: 'Sequencer',  section: 'StepSequencer' },
     { id: 'tabcontainer', icon: Layers,      label: 'Pages',      section: 'TabContainer' },
     { id: 'scrollarea', icon: ScrollText,    label: 'Scroll',     section: 'ScrollArea' },
+    // The Components showcase's motion sections for the controls that had no section of their own
+    // (their editors are Motion blocks only). The Label section's id is not `label`: that is the
+    // slider's Labels tab, below. A Number's tab is called Range on a Range (they share Spinner).
+    { id: 'labelmotion', icon: Tag,          label: 'Label',      section: 'Label' },
+    { id: 'combobox',   icon: ChevronsUpDown, label: 'Combobox',  section: 'Combobox' },
+    { id: 'textinput',  icon: TextCursorInput, label: 'Text Input', section: 'TextInput' },
+    { id: 'spinner',    icon: Diff,          label: 'Number',     section: 'Spinner' },
+    { id: 'progress',   icon: Percent,       label: 'Progress',   section: 'Progress' },
+    { id: 'image',      icon: ImagePlay,     label: 'Image',      section: 'Image' },
+    { id: 'frame',      icon: SquareDashed,  label: 'Frame',      section: 'Frame' },
     { id: 'envelope',   icon: Spline,        label: 'Envelope',   section: 'Envelope' },
     { id: 'matrix',     icon: Grid2x2,       label: 'Matrix',     section: 'Matrix' },
     { id: 'joystick',   icon: Crosshair,     label: 'Joystick',   section: 'Joystick' },
@@ -287,7 +304,8 @@
         && !(selectedIsCustomComponent && $creatorMode === 'simple' && CREATOR_SIMPLE_HIDDEN_TABS.has(tab.id))
       // A knob runs on the slider's engine and has its tab; it is called what it is.
       )).map((tab) => (tab.id === 'slider' && getSection($selectedControl, 'Core')?.controlType === 'Knob' ? { ...tab, label: 'Knob' }
-        : tab.id === 'button' && getSection($selectedControl, 'Core')?.controlType === 'ToggleButton' ? { ...tab, label: 'Switch', icon: ToggleRight } : tab))
+        : tab.id === 'button' && getSection($selectedControl, 'Core')?.controlType === 'ToggleButton' ? { ...tab, label: 'Switch', icon: ToggleRight }
+        : tab.id === 'spinner' && getSection($selectedControl, 'Core')?.controlType === 'Range' ? { ...tab, label: 'Range' } : tab))
       : allComponentTabs.filter(t => t.id === 'core' || t.id === 'transform')
   );
   let selectedControlId = $derived($selectedControl?._children?.Core?.id ?? '');

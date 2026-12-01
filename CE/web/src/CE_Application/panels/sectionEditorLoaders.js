@@ -55,7 +55,9 @@ const LAZY_COMPONENT_LOADERS = {
   noteribbon: () => import('../sections/NoteRibbonEditor.svelte'),
   drumpads: () => import('../sections/DrumPadsEditor.svelte'),
   panic: () => import('../sections/PanicEditor.svelte'),
-  label: () => import('../sections/LabelEditor.svelte'),
+  // Not `label`: that id is the slider's Labels tab (SliderLabelEditor, below), and an object keeps
+  // only the last of a repeated key, so the Label section's editor could not load at all.
+  labelmotion: () => import('../sections/LabelEditor.svelte'),
   combobox: () => import('../sections/ComboboxEditor.svelte'),
   textinput: () => import('../sections/TextInputEditor.svelte'),
   spinner: () => import('../sections/SpinnerEditor.svelte'),
