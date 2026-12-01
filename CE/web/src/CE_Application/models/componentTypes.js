@@ -412,7 +412,8 @@ export const COMPONENT_TYPES = {
   },
 
   TextInput: {
-    sections: ['Background', 'Text', 'Icon', 'Effects', 'ContentLayout', 'Behavior', 'States', 'DeviceBindings'],
+    // `TextInput`: its motion (utils/textInputMotion.js), drawn in Preview and the player only.
+    sections: ['Background', 'Text', 'Icon', 'Effects', 'ContentLayout', 'Behavior', 'States', 'TextInput', 'DeviceBindings'],
     ports: getComponentPorts('TextInput'),
     defaultOverrides: {
       Transform: { width: 160, height: 32 },

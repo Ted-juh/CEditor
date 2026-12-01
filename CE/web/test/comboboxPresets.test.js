@@ -25,7 +25,7 @@ const combobox = (count) => {
   return control;
 };
 
-test('the catalogue: five groups in order, 17 presets under Combobox, each surviving its own file, last after the Label', () => {
+test('the catalogue: five groups in order, 17 presets under Combobox, each surviving its own file, after the Label', () => {
   assert.deepEqual(COMBOBOX_PRESET_GROUPS.map((g) => g.id), ['attention', 'choose', 'open', 'place', 'demo']);
   assert.equal(COMBOBOX_PRESETS.length, 17);
   for (const entry of COMBOBOX_PRESETS) {
@@ -35,8 +35,8 @@ test('the catalogue: five groups in order, 17 presets under Combobox, each survi
     assert.deepEqual(readPresetFile(presetFileText(entry.preset)).preset, entry.preset, `${entry.slug} survives its own file`);
     assert.ok(entry.what.length <= 60, `${entry.slug}: ${entry.what.length} characters, for a caption on a narrow tile`);
   }
-  assert.equal(COMPONENT_PRESETS.at(-1).component, 'Combobox');
-  assert.equal(COMPONENT_PRESETS.at(-2).component, 'Label', 'after the Label');
+  const at = COMPONENT_PRESETS.findIndex((e) => e.component === 'Combobox');
+  assert.equal(COMPONENT_PRESETS[at - 1].component, 'Label', 'after the Label');
 });
 
 test('Choose is the text engine\'s swaps on the shown option; Open, Place and Demo are settings of the Combobox section', () => {

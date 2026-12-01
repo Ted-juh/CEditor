@@ -245,6 +245,8 @@ export function presetNeeds(preset) {
     if (path.startsWith('Panic.')) sections.add('Panic');
     if (path.startsWith('Label.')) sections.add('Label');
     if (path.startsWith('Combobox.')) sections.add('Combobox');
+    if (path.startsWith('Listbox.')) sections.add('Listbox');
+    if (path.startsWith('TextInput.')) sections.add('TextInput');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -700,6 +702,46 @@ export function numpadRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Text input preset would play on nothing on this one as it is set up, or '' (the Components
+ * showcase's Text input: utils/textInputMotion.js). What plays as a hand types wants a field a hand can
+ * type in, or a Demo typing; the floated name wants a name (a placeholder) to float.
+ */
+export function textInputRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'TextInput') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = { ...(drawn._children.TextInput ?? {}) };
+  for (const [path, value] of Object.entries(fields)) if (path.startsWith('TextInput.')) cfg[path.slice('TextInput.'.length)] = value;
+  const sets = (key) => fields[`TextInput.${key}`] === true;
+  const typeable = drawn._children.Behavior?.keyboardEnabled !== false && drawn._children.Behavior?.focusable !== false;
+  if (['focusRing', 'focusLine', 'keyFlash', 'commitFlash'].some(sets) && !typeable && (cfg.demo ?? 'off') === 'off') {
+    return 'It plays as a hand types in the field, and no hand can: let it take the keyboard (Behavior), or give it a Demo.';
+  }
+  if (sets('floatLabel') && !String(drawn._children.Text?.content ?? '').trim()) return 'It floats the field\'s name above it, and this field has none: give it a placeholder (Text).';
+  return '';
+}
+
+/**
+ * Why a Listbox preset would play on nothing on this one as it is set up, or '' (the Components showcase's
+ * Listbox: utils/listboxMotion.js). What plays under the pointer wants the hover highlight on, and the Icon
+ * reveal rows with icons; a Demo picks one row, which a multi-select list does not; the selection glide is a
+ * single selection's too.
+ */
+export function listboxRefuses(preset, drawn) {
+  if (String(drawn?._children?.Behavior?.buttonType ?? '') !== 'listbox') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = drawn._children.Listbox ?? {};
+  const hover = fields['Listbox.hoverAnim'];
+  if (hover && hover !== 'none' && cfg.hoverHighlight === false) return 'It plays on the row under the pointer, and this list does not highlight it: turn Hover on (Listbox, Interaction).';
+  const rows = Array.isArray(drawn._children.Value?.rows) ? drawn._children.Value.rows : [];
+  if (hover === 'icon' && !rows.some((row) => row?.icon)) return 'It shows each row\'s icon under the pointer, and these rows have none: give the rows Icons (Value).';
+  const demo = fields['Listbox.demo'];
+  if (((demo && demo !== 'off') || fields['Listbox.selectionAnim'] === true) && cfg.multiSelect === true) {
+    return 'It moves one picked row, and this list picks several: turn Multi-select off (Listbox, Selection).';
+  }
+  return '';
+}
+
+/**
  * Why a Combobox preset would play on nothing on this one as it is set up, or '' (the Components showcase's
  * Combobox: utils/comboboxMotion.js). The dots want few enough options to dot; a Demo, two to choose from.
  */
@@ -1086,7 +1128,7 @@ export function presetFitsTypes(preset, types, create) {
  * parts is refused where the set draws none of them (keyPartsNotDrawn).
  */
 export function applyPresetPatch(control, preset, { link = true, drawn = null } = {}) {
-  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) || labelRefuses(preset, drawn) || comboboxRefuses(preset, drawn) : '');
+  const reason = presetDoesNotFit(preset, control) || (drawn ? keyPartsNotDrawn(preset, drawn) || meterPartsNotDrawn(preset, drawn) || lcdScreenRefuses(preset, drawn) || pixelScreenRefuses(preset, drawn) || envelopeRefuses(preset, drawn) || joystickRefuses(preset, drawn) || stepSequencerRefuses(preset, drawn) || wheelRefuses(preset, drawn) || drumPadRefuses(preset, drawn) || crossfaderRefuses(preset, drawn) || chordArpRefuses(preset, drawn) || noteRibbonRefuses(preset, drawn) || transportRefuses(preset, drawn) || matrixRefuses(preset, drawn) || looperRefuses(preset, drawn) || macroRefuses(preset, drawn) || turingRefuses(preset, drawn) || recorderRefuses(preset, drawn) || orbitRefuses(preset, drawn) || kineticRefuses(preset, drawn) || constellationRefuses(preset, drawn) || timbreRefuses(preset, drawn) || routerRefuses(preset, drawn) || phraseRefuses(preset, drawn) || setlistRefuses(preset, drawn) || harmoniserRefuses(preset, drawn) || splitZoneRefuses(preset, drawn) || constraintRefuses(preset, drawn) || numpadRefuses(preset, drawn) || labelRefuses(preset, drawn) || comboboxRefuses(preset, drawn) || listboxRefuses(preset, drawn) || textInputRefuses(preset, drawn) : '');
   if (reason) return { patch: null, reason };
   const taken = Object.keys(control._children.Animations?._children ?? {});
   const nodes = {};

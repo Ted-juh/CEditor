@@ -3130,3 +3130,100 @@ and Glide wait for a hand.
   `browser-checks/comboboxShowcase.mjs` in Chromium (in runAll), nothing sent through a Demo, the list
   opened by a hand taking over; and `webkitgtk/comboboxMotion.js` in WebKitGTK (7 checks and the frame
   rates, lists opened by xdotool, run by hand through `meterButtonParts.py`): 61 to 62 frames a second.
+
+## The Listbox (2026-12-01)
+
+The thirty-eighth component, the third of the layout and text controls.
+
+### What it is
+
+- **What it draws** (`editor/ListboxRenderer.svelte`, `utils/listboxLayout.js`). A list that stays open:
+  rich rows (icon, subtitle, badge, swatch, headers), selection styles, zebra or cards, a scrollbar, a
+  filter, a now-playing mark. Visual only: the Preview surface drives selection, scroll and hover.
+- **What moves already**, its own settings: a hover animation on the row under the pointer (glow, slide,
+  scale, icon reveal), the selection indicator sliding between rows (Animate), smooth scrolling,
+  and faded edges.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole list |
+| Hover | 1 | Glow, Slide, Scale, Icon: its own hover animation |
+| Select | 1, 2 | Glide, Smooth scroll (its own); Pick flash, Pick pulse (new) |
+| Rows | 2, 1 | Cascade (new); Fade edges (its own) |
+| Demo | 2 | Browse (the highlight walked down, a pick now and then, scrolling), Jump |
+
+**Panels**, five, four tiles to a row, each tile a bank of ten patches, more than it shows, a glyph each:
+Attention (Frost), Hover (Neon), Select (Graphite Studio), Rows (Ivory), Demo (Phosphor). Hover's and
+Select's are browsed by a Demo.
+
+### As built (2026-12-01)
+
+- **Four settings in the Listbox's own section** (`pickFlash`, `pickPulse`, `cascade`, `demo`), in its
+  editor's new Motion section; the older ones are presets as they stand.
+- **The Demo draws in the renderer**: it replaces the highlight, the pick and the scroll as drawn (not the
+  surface's session), so what plays under the pointer and on a pick plays, and nothing is sent. Browse
+  keeps the highlighted row in the middle of the view (`scrollToShow`); with a Smooth scroll the list
+  glides there, otherwise it jumps. A pointer over the list (the surface's hover index) holds it, and two
+  seconds after it leaves, or after a pick, it browses on from the real pick.
+- **The flash and the pulse are laid over the picked row**, the cascade a CSS animation on each row with a
+  stagger, filled backwards only, so the hover's own transforms are not held under it once it is done.
+- **Frost draws its rows as cards** with the pick in a colour near theirs: on its panel the browsing could
+  not be seen, so Frost shows Attention and Graphite Studio's bar the picks.
+- **Refused:** what plays under the pointer on a list with Hover off; the Icon reveal on rows with no
+  icons; the Glide and a Demo on a list that picks several.
+- **Checked by** `test/listboxMotion.test.js` and `test/listboxPresets.test.js`;
+  `browser-checks/listboxShowcase.mjs` in Chromium (in runAll), nothing sent through a Demo, a pointer
+  taking over; and `webkitgtk/listboxMotion.js` in WebKitGTK (8 checks and the frame rates, run by hand
+  through `meterButtonParts.py`): 61 to 62 frames a second. The scroll is checked once the highlight has
+  rested 400 ms: a Smooth scroll is still gliding for 320 ms after a move.
+
+## The Text input (2026-12-01)
+
+The thirty-ninth component, the fourth of the layout and text controls.
+
+### What it is
+
+- **What it draws** (`editor/CanvasControl.svelte`). A native `<input>` on the control's plate: the
+  browser draws the field, its words and its caret. Its placeholder is the Text section's words; its value
+  is committed on Enter or on leaving it (`PanelPreviewSurface.svelte`, handleTextFieldKeyDown and blur).
+- **What moves already.** The whole box (the animation engine); nothing of the field.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole field |
+| Focus | 2 | Focus ring, Focus line, Float name (the placeholder floated above while there are words) |
+| Type | 2 | Key flash, Count (letters), Commit flash |
+| Demo | 2 | Type (a letter at a time, taken back), Words (one name after another) |
+
+**Panels**, four, four tiles to a row, each a field named "Patch name": Attention (Pop), Focus (Blueprint),
+Type (Graphite), Demo (Eurorack). A field moves only as it is typed in, so every tile but Attention's is
+typed into by a Demo, each with names of its own.
+
+### As built (2026-12-01)
+
+- **A section of its own, `TextInput`**, on the Text input type only: six switches, the demo and the
+  Demo's words, in its editor's Motion section (`sections/TextInputEditor.svelte`).
+- **Drawn round the field** (`editor/TextInputMotion.svelte`): what is inside a native field is the
+  browser's, so the ring, the line, the floated name, the flashes and the count are an overlay. The field's
+  own handlers are composed, not replaced: CanvasControl notes focus, the keys struck and what a hand has
+  typed before it commits, and passes them on.
+- **The Demo types through the field's value**: CanvasControl puts `tiDemoText` in the field in place of the
+  committed value. Nothing is sent, since only a commit sends and the Demo commits nothing; focus takes it
+  over and gives the field its own value back, and two seconds after the field is left it types again. Its
+  typing is the Label's (`typeAt`), at the same pace.
+- **Under reduced motion** the transitions are off, not the marks: a hand's focus lights the ring at once.
+- **Refused:** what plays as a hand types on a field no hand can type in (no keyboard, not focusable), with
+  no Demo; Float name on a field with no placeholder.
+- **The ring and the name hang past the field**, and a control's content box clips: the first pictures
+  showed neither, though every check that measured them passed, since a box measured is not a box seen.
+  The content hangs while either is on, as a slider's labels already did; both checks now read the clip.
+- **The Demo has the keys while it has words in the field**, not the whole time it plays: lit from the
+  first letter, let go in the gap between words, so the ring and the line show the typing, not the Demo.
+- **Checked by** `test/textInputMotion.test.js` and `test/textInputPresets.test.js`;
+  `browser-checks/textInputShowcase.mjs` in Chromium (in runAll), nothing sent through a Demo, a hand typing
+  and taking over; and `webkitgtk/textInputMotion.js` in WebKitGTK (7 checks and the frame rates, a click
+  into a field by xdotool, run by hand through `meterButtonParts.py`): 59 to 62 frames a second.

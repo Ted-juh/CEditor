@@ -34,8 +34,39 @@ import { NUMPAD_DEMOS, NUMPAD_DEMO_LABELS } from '../utils/numpadMotion.js';
 import { PANIC_DEMOS, PANIC_DEMO_LABELS } from '../utils/panicMotion.js';
 import { LABEL_DEMOS, LABEL_DEMO_LABELS } from '../utils/labelMotion.js';
 import { COMBOBOX_DEMOS, COMBOBOX_DEMO_LABELS } from '../utils/comboboxMotion.js';
+import { LISTBOX_DEMOS, LISTBOX_DEMO_LABELS } from '../utils/listboxMotion.js';
+import { TEXT_INPUT_DEMOS, TEXT_INPUT_DEMO_LABELS } from '../utils/textInputMotion.js';
 
 // The Panic's motion (utils/panicMotion.js), drawn in Preview and the player, never sent.
+// The Text input's motion (utils/textInputMotion.js), drawn in Preview and the player, never sent. The
+// Demo's words are the section editor's own (sections/TextInputEditor.svelte).
+export const TEXT_INPUT_MOTION_FIELDS = [
+  { key: 'focusRing', kind: 'toggle', label: 'Focus ring', span: 1, defaultOn: false, hint: 'A ring round the field while it has focus.' },
+  { key: 'focusLine', kind: 'toggle', label: 'Focus line', span: 1, defaultOn: false, hint: 'A line drawn on under the field while it has focus.' },
+  { key: 'floatLabel', kind: 'toggle', label: 'Float name', span: 1, defaultOn: false, hint: 'The field\'s name (its placeholder) floated above it while there are words in it, where the placeholder would be hidden.' },
+  { key: 'keyFlash', kind: 'toggle', label: 'Key flash', span: 1, defaultOn: false, hint: 'The field\'s edge flashing at each key.' },
+  { key: 'letterCount', kind: 'toggle', label: 'Count', span: 1, defaultOn: false, hint: 'The count of letters in the field, at its right end.' },
+  { key: 'commitFlash', kind: 'toggle', label: 'Commit flash', span: 1, defaultOn: false, hint: 'The field flashing as a commit (Enter, or leaving it) lands.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: TEXT_INPUT_DEMOS,
+    hint: 'In Preview only: words typed into the field a letter at a time (Type) or set one after another (Words), drawn, never sent, until you click into it; back a while after. Never in an exported plug-in.',
+    options: TEXT_INPUT_DEMOS.map((demo) => [demo, TEXT_INPUT_DEMO_LABELS[demo]]),
+  },
+];
+
+// The Listbox's motion (utils/listboxMotion.js), drawn in Preview and the player, never sent. Its hover and
+// selection animations are its own older settings, in its editor's Interaction and Selection.
+export const LISTBOX_MOTION_FIELDS = [
+  { key: 'pickFlash', kind: 'toggle', label: 'Pick flash', span: 1, defaultOn: false, hint: 'The picked row flashing as the pick lands.' },
+  { key: 'pickPulse', kind: 'toggle', label: 'Pick pulse', span: 1, defaultOn: false, hint: 'The picked row breathing while it is picked.' },
+  { key: 'cascade', kind: 'toggle', label: 'Cascade', span: 1, defaultOn: false, hint: 'The rows arriving one after another as the panel opens.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: LISTBOX_DEMOS,
+    hint: 'In Preview only: the highlight walked down the list and a row picked now and then (Browse), or any other row picked (Jump), drawn, never sent, until the pointer is over the list; back a while after. Never in an exported plug-in.',
+    options: LISTBOX_DEMOS.map((demo) => [demo, LISTBOX_DEMO_LABELS[demo]]),
+  },
+];
+
 // The Combobox's motion (utils/comboboxMotion.js), drawn in Preview and the player, never sent.
 export const COMBOBOX_MOTION_FIELDS = [
   { key: 'arrowTurn', kind: 'toggle', label: 'Arrow turn', span: 1, defaultOn: false, hint: 'The arrow turned over while the list is open.' },
@@ -839,6 +870,8 @@ export const FIELD_SETS = {
   Panic: PANIC_MOTION_FIELDS,
   Label: LABEL_MOTION_FIELDS,
   Combobox: COMBOBOX_MOTION_FIELDS,
+  Listbox: LISTBOX_MOTION_FIELDS,
+  TextInput: TEXT_INPUT_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

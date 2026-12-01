@@ -69,6 +69,8 @@ import { PANIC_PRESET_GROUPS, PANIC_PRESETS } from '../utils/panicPresets.js';
 import { STRIP_PRESET_GROUPS, STRIP_PRESETS } from '../utils/stripPresets.js';
 import { LABEL_PRESET_GROUPS, LABEL_PRESETS } from '../utils/labelPresets.js';
 import { COMBOBOX_PRESET_GROUPS, COMBOBOX_PRESETS } from '../utils/comboboxPresets.js';
+import { LISTBOX_PRESET_GROUPS, LISTBOX_PRESETS } from '../utils/listboxPresets.js';
+import { TEXT_INPUT_PRESET_GROUPS, TEXT_INPUT_PRESETS } from '../utils/textInputPresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -136,6 +138,8 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Touch strip', groups: byGroups(STRIP_PRESET_GROUPS, STRIP_PRESETS) },
   { component: 'Label', groups: byGroups(LABEL_PRESET_GROUPS, LABEL_PRESETS) },
   { component: 'Combobox', groups: byGroups(COMBOBOX_PRESET_GROUPS, COMBOBOX_PRESETS) },
+  { component: 'Listbox', groups: byGroups(LISTBOX_PRESET_GROUPS, LISTBOX_PRESETS) },
+  { component: 'Text input', groups: byGroups(TEXT_INPUT_PRESET_GROUPS, TEXT_INPUT_PRESETS) },
 ]);
 
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));

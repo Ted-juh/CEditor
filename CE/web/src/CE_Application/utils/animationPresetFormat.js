@@ -205,6 +205,23 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Text input's focus, typing and demo (utils/textInputMotion.js).
+const TEXT_INPUT_FIELD_WORDS = Object.freeze({
+  'TextInput.demo': ['off', 'type', 'words'],
+});
+const TEXT_INPUT_FIELD_SWITCHES = Object.freeze([
+  'TextInput.focusRing', 'TextInput.focusLine', 'TextInput.floatLabel', 'TextInput.keyFlash', 'TextInput.letterCount', 'TextInput.commitFlash',
+]);
+// The Listbox's hover, selection, rows and demo: its own older settings, and the showcase's
+// (utils/listboxMotion.js).
+const LISTBOX_FIELD_WORDS = Object.freeze({
+  'Listbox.hoverAnim': ['none', 'glow', 'slide', 'scale', 'icon'],
+  'Listbox.scrollMode': ['line', 'smooth'],
+  'Listbox.demo': ['off', 'browse', 'jump'],
+});
+const LISTBOX_FIELD_SWITCHES = Object.freeze([
+  'Listbox.selectionAnim', 'Listbox.fadeEdges', 'Listbox.pickFlash', 'Listbox.pickPulse', 'Listbox.cascade',
+]);
 // The Combobox's open, place and demo (utils/comboboxMotion.js).
 const COMBOBOX_FIELD_WORDS = Object.freeze({
   'Combobox.demo': ['off', 'step', 'jump'],
@@ -513,6 +530,12 @@ export function cleanPreset(raw) {
     // A Label's ink and demo.
     else if (LABEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (LABEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Text input's focus, typing and demo.
+    else if (TEXT_INPUT_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (TEXT_INPUT_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Listbox's hover, selection, rows and demo.
+    else if (LISTBOX_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (LISTBOX_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
     // A Combobox's open, place and demo.
     else if (COMBOBOX_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (COMBOBOX_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;

@@ -1044,6 +1044,11 @@ export const SECTION_DEFAULTS = {
     choiceSource: 'rows',         // rows | devicePresets | factoryCatalog
     recallOnSelect: false,        // fire the bound recall action on select/confirm
     nowPlaying: false,            // mark the live/recalled row distinct from selection
+    // --- The Components showcase's motion (utils/listboxMotion.js), drawn in Preview and the player ---
+    pickFlash: false,             // the picked row flashing as the pick lands
+    pickPulse: false,             // the picked row breathing while it is picked
+    cascade: false,               // the rows arriving one after another as the panel opens
+    demo: 'off',                  // off | browse | jump: in Preview only, never in a plug-in, never sent
   },
 
   /** Meter — a read-only, value-driven level meter (bar / vertical / arc). */
@@ -1967,6 +1972,20 @@ export const SECTION_DEFAULTS = {
     // Moved by itself in Preview: off | play | split. Drawn only, never sent, never in an exported plug-in;
     // a key down or a split point held takes it over.
     demo: 'off',
+  },
+
+  // A Text input's motion (utils/textInputMotion.js; the Components showcase's Text input), drawn round the
+  // field in Preview and the player, never sent: only a commit sends, and the Demo commits nothing.
+  TextInput: {
+    _type: 'TextInput',
+    focusRing: false,             // a ring round the field while it has focus
+    focusLine: false,             // a line drawn on under it while it has focus
+    floatLabel: false,            // its name (the placeholder) floated above it while there are words in it
+    keyFlash: false,              // the field's edge flashing at each key
+    letterCount: false,           // the count of letters in it
+    commitFlash: false,           // the field flashing as a commit lands
+    demo: 'off',                  // off | type | words: in Preview only, never in a plug-in
+    demoWords: '',                // the Demo's words, comma-separated; '' = a few patch names
   },
 
   // A Combobox's motion (utils/comboboxMotion.js; the Components showcase's Combobox), drawn over the box

@@ -69,6 +69,8 @@
   import ListboxRenderer from './ListboxRenderer.svelte';
   import LabelMotion from './LabelMotion.svelte';
   import ComboboxMotion from './ComboboxMotion.svelte';
+  import TextInputMotion from './TextInputMotion.svelte';
+  import { textInputMotionOf, textInputMoves } from '../utils/textInputMotion.js';
   import { comboboxMotionOf, comboboxMoves } from '../utils/comboboxMotion.js';
   import { labelMotionOf, labelMoves } from '../utils/labelMotion.js';
   import { listboxDefaultSelectedValues } from '../utils/listboxLayout.js';
@@ -351,6 +353,16 @@
     return fallback;
   }
   let tiValue = $derived(String(previewTextField?.value ?? control?._children?.Behavior?.defaultValue ?? ''));
+  // The Text input's motion (utils/textInputMotion.js; editor/TextInputMotion.svelte), in Preview and the
+  // plug-in only. Its Demo types into the field in place of the value (drawn: only a commit sends, and it
+  // commits nothing), in Preview only (`__testSignals`); a hand in the field takes it over.
+  let tiSection = $derived(isTextInput ? (renderControl?._children?.TextInput ?? null) : null);
+  let tiMotion = $derived(tiSection ? textInputMotionOf(tiSection) : null);
+  let tiLive = $derived(!!tiMotion && textInputMoves(tiMotion) && previewSessionOverride != null);
+  let tiDemoText = $state(null);
+  let tiFocused = $state(false);
+  let tiTyped = $state(null);
+  let tiKeys = $state(0);
   let tiPlaceholder = $derived(String(previewTextField?.placeholder ?? control?._children?.Text?.content ?? ''));
   let tiStyle = $derived.by(() => {
     const font = control?._children?.Text?._children?.Font ?? null;
@@ -3816,7 +3828,7 @@
       <BackgroundRenderer {background} width={displayW} height={displayH} reducedMotion={patternsStill} patternAnimations={activeKeyframes?.patterns ?? null} patternTiming={activeTransitions?.rootTransitions?.get?.('colour') ?? null} {imageMoves} />
     </div>
   {/if}
-  <div bind:this={controlContentElement} class="control-content" class:labels-hang={labelsHang} class:absorbs-fill={!hasAnatomy && !!absorbedFillCSS} class:absorbs-gradient={!hasAnatomy && absorbedGradient} style="{filterCSS} {hasAnatomy ? '' : (absorbedFillCSS ?? '')}">
+  <div bind:this={controlContentElement} class="control-content" class:labels-hang={labelsHang || (tiLive && (tiMotion.focusRing || tiMotion.floatLabel))} class:absorbs-fill={!hasAnatomy && !!absorbedFillCSS} class:absorbs-gradient={!hasAnatomy && absorbedGradient} style="{filterCSS} {hasAnatomy ? '' : (absorbedFillCSS ?? '')}">
     {#if hasAnatomy}
       <ControlAnatomy control={renderControl} runtime={interactionRuntime} {drawnValue} width={displayW} height={displayH} checked={interactionRuntime ? lampLit : behavior?.defaultValue === true} label={rawTextContent} captionShown={captionShownByLabel} partTexts={activeKeyframes?.texts ?? null}
         partAnimations={activeKeyframes?.parts ?? null} partColours={keyframeColours} partTransitions={activeTransitions?.partTransitions ?? null} />
@@ -3962,6 +3974,7 @@
         scrollTop={previewSession?.listboxScrollTop ?? 0}
         hoveredIndex={previewSession?.listboxHoverIndex ?? -1}
         filterText={previewListboxFilter?.value ?? ''}
+        live={previewSessionOverride != null}
       />
       {#if previewListboxFilter?.visible && previewInteractive}
         <input
@@ -3983,17 +3996,32 @@
         class="canvas-text-input"
         type="text"
         style={tiStyle}
-        value={tiValue}
+        value={tiLive && tiDemoText != null ? tiDemoText : tiValue}
         placeholder={tiPlaceholder}
         disabled={previewTextField?.disabled === true}
         readonly={!previewInteractive || previewTextField?.readOnly === true}
         tabindex={previewInteractive ? (previewTextField?.tabIndex ?? 0) : -1}
-        oninput={previewInteractive ? onpreviewtextinput : undefined}
+        oninput={previewInteractive ? (event) => { tiTyped = event.currentTarget.value; tiKeys += 1; onpreviewtextinput?.(event); } : undefined}
         onkeydown={previewInteractive ? onpreviewtextkeydown : undefined}
-        onfocus={previewInteractive ? onpreviewtextfocus : undefined}
-        onblur={previewInteractive ? onpreviewtextblur : undefined}
+        onfocus={previewInteractive ? (event) => { tiFocused = true; onpreviewtextfocus?.(event); } : undefined}
+        onblur={previewInteractive ? (event) => { tiFocused = false; tiTyped = null; onpreviewtextblur?.(event); } : undefined}
         onpointerdown={previewInteractive ? (event) => event.stopPropagation() : undefined}
       />
+      {#if tiLive}
+        <TextInputMotion
+          motion={tiMotion}
+          value={tiValue}
+          typed={tiTyped}
+          keys={tiKeys}
+          focused={tiFocused}
+          placeholder={tiPlaceholder}
+          fxLive={!$systemReducedMotion}
+          demoAllowed={tiSection?.__testSignals !== false}
+          ink={cssColor(textFill?.colour ?? 'FFFFFFFF')}
+          accent={cssColor(renderControl?._children?.Background?._children?.Border?.colour ?? 'FF5B9BD5')}
+          bind:demoText={tiDemoText}
+        />
+      {/if}
     {/if}
 
     {#if isSliderControl && !hasAnatomy}
@@ -4914,7 +4942,8 @@
     pointer-events: none;
   }
   /* A knob's or slider's readout and thrown words hang past its box (SliderFamilyRenderer clips its
-     drawing to the box itself instead). */
+     drawing to the box itself instead); so do a Text input's focus ring and floated name
+     (TextInputMotion.svelte). */
   .control-content.labels-hang { overflow: visible; }
 
   /* Words a button threw: up from the key by --ce-emit-y, growing a little, and fading after they

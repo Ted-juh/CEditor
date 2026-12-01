@@ -191,6 +191,8 @@
   import { panicMotionOf, panicMoves } from '../utils/panicMotion.js';
   import { labelMotionOf, labelMoves } from '../utils/labelMotion.js';
   import { comboboxMotionOf, comboboxMoves, rowDelay } from '../utils/comboboxMotion.js';
+  import { listboxMotionOf, listboxMoves } from '../utils/listboxMotion.js';
+  import { textInputMotionOf, textInputMoves } from '../utils/textInputMotion.js';
   import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
@@ -874,11 +876,29 @@
     // objects (interactionRuntime.js, reshareUnchanged), not a copy each for as long as it is drawn;
     // the value sources below copy what they change.
     const resolved = applyKeyboardValueSource(control, resolveInteractiveControl(control, previewOverrides, { shareUnchanged: true }));
-    return applyComboboxMotionSource(control, applyLabelMotionSource(control, applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved)))))))))))))))))))))))))))))))));
+    return applyTextInputMotionSource(control, applyListboxMotionSource(control, applyComboboxMotionSource(control, applyLabelMotionSource(control, applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved)))))))))))))))))))))))))))))))))));
   }
 
   // A Label that shows something of a control (utils/labelShows.js): its words, from that control's
   // live value as this surface resolves it, written into its text before it is drawn.
+  // A Text input with motion (utils/textInputMotion.js; the Components showcase's Text input) is told whether
+  // its Demo may type here (`testSignals`: never in an exported plug-in). Drawn only: a commit sends.
+  function applyTextInputMotionSource(control, resolved) {
+    const base = resolved?.control ?? control;
+    const ti = base?._children?.TextInput;
+    if (!ti || !isTextInputControl(base) || !textInputMoves(textInputMotionOf(ti))) return resolved;
+    return { ...resolved, control: { ...base, _children: { ...base._children, TextInput: { ...ti, __testSignals: testSignals } } } };
+  }
+
+  // A Listbox with motion (utils/listboxMotion.js; the Components showcase's Listbox) is told whether its Demo
+  // may browse here (`testSignals`: never in an exported plug-in). Drawn only: a pick a hand makes is sent.
+  function applyListboxMotionSource(control, resolved) {
+    const base = resolved?.control ?? control;
+    const lb = base?._children?.Listbox;
+    if (!lb || String(base?._children?.Behavior?.buttonType ?? '') !== 'listbox' || !listboxMoves(listboxMotionOf(lb))) return resolved;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Listbox: { ...lb, __testSignals: testSignals } } } };
+  }
+
   // A Combobox with motion (utils/comboboxMotion.js; the Components showcase's Combobox) is told whether its
   // Demo may choose here (`testSignals`: never in an exported plug-in). Drawn only: what it sends is its own.
   function applyComboboxMotionSource(control, resolved) {

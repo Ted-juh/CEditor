@@ -46,6 +46,8 @@ import { PANIC_PRESETS } from '../src/CE_Application/utils/panicPresets.js';
 import { STRIP_PRESETS } from '../src/CE_Application/utils/stripPresets.js';
 import { LABEL_PRESETS } from '../src/CE_Application/utils/labelPresets.js';
 import { COMBOBOX_PRESETS } from '../src/CE_Application/utils/comboboxPresets.js';
+import { LISTBOX_PRESETS } from '../src/CE_Application/utils/listboxPresets.js';
+import { TEXT_INPUT_PRESETS } from '../src/CE_Application/utils/textInputPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3378,4 +3380,83 @@ export const COMBOBOX_PANELS = [
   ['combobox-open', () => comboboxPanel('open', 'Open', 'the list opening. Click one to open its list; Pick flash is chosen by a Demo.', (e) => comboboxChooses(e, 'open'))],
   ['combobox-place', () => comboboxPanel('place', 'Place', 'where the choice is among the options. Each is chosen by a Demo in Preview.', (e) => comboboxChooses(e, 'place'))],
   ['combobox-demo', () => comboboxPanel('demo', 'Demo', 'an option chosen in Preview, never sent, never in a plug-in. Open the list to take over.', (e) => comboboxChooses(e, 'demo'))],
+];
+
+// --- The Listbox (docs/design/component-presets.md, The Listbox) -----------------------------------------
+// Five panels, four tiles to a row, each tile a list of a synth's patches, longer than it shows. What plays
+// under the pointer or as a pick lands is shown by a Demo browsing (drawn, never sent); the Cascade plays as
+// the panel opens.
+// Frost draws its rows as cards with the pick in a colour near theirs, so it shows the whole list, not a pick.
+const LISTBOX_LOOKS = {
+  attention: { set: 'frost', bg: 'FF1A2330', ink: 'FFEAF2FA', how: 'FF9CD3FF', what: 'FFA9B8C8' },
+  hover: { set: 'neon', bg: 'FF10161F', ink: 'FFEAF7F8', how: 'FFB6FFFA', what: 'FFB9C6CE' },
+  select: { set: 'graphite-studio', bg: 'FF16181B', ink: 'FFE8EAED', how: 'FF5AB4FF', what: 'FF9AA3AD' },
+  rows: { set: 'ivory', bg: 'FFF1ECE2', ink: 'FF1E1B17', how: 'FF7A3E10', what: 'FF4B453D' },
+  demo: { set: 'phosphor', bg: 'FF0B0D0B', ink: 'FFD6FFE3', how: 'FF39FF7A', what: 'FF9CC7AA' },
+};
+/** Each tile's patches: a bank of ten, a glyph each for the Icon reveal. */
+const LISTBOX_PATCHES = [
+  ['Warm Pad', 'Glass Bell', 'Acid Bass', 'Soft Strings', 'Brass Stab', 'Wire Lead', 'Choir Air', 'Sub Drone', 'Pluck Echo', 'Night Keys'],
+  ['Analog Brass', 'Sync Lead', 'Fat Bass', 'Pulse Pad', 'Hollow Keys', 'Noise Sweep', 'Bell Tree', 'Saw Stack', 'Rubber Bass', 'Moon Pad'],
+  ['Init Patch', 'Detuned Saw', 'PWM Strings', 'FM Piano', 'Vox Pad', 'Square Lead', 'Clav Funk', 'Organ 16\'', 'Drift Pad', 'Zap Kick'],
+];
+const LISTBOX_GLYPHS = ['♪', '◆', '●', '▲', '■', '✦', '◐', '♫', '✶', '◇'];
+const listboxPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'listbox', title: 'Listbox', type: 'Listbox', presets: LISTBOX_PRESETS, looks: LISTBOX_LOOKS,
+  group, label, note, size: [190, 150], tileW: 236, columns: 4, above: 16, script,
+  tile: (c, entry, i) => {
+    const patches = LISTBOX_PATCHES[i % LISTBOX_PATCHES.length];
+    const template = c._children.Value.rows[0];
+    const rows = patches.map((words, k) => ({ ...template, id: `p${k + 1}`, displayText: words, internalValue: `p${k + 1}`, sendValue: k, selectedByDefault: k === 0, icon: LISTBOX_GLYPHS[k] }));
+    c._children.Value = { ...c._children.Value, rows };
+    c._children.Behavior = { ...c._children.Behavior, defaultValue: rows[0].internalValue };
+    Object.assign(c._children.Listbox, tile(entry));
+  },
+});
+/** Browsed by a Demo where something plays under the pointer or as a pick lands. */
+const LISTBOX_STILL = new Set(['cascade', 'fade-edges']);
+const listboxBrowses = (entry, group) => {
+  if (group === 'demo') return { demo: entry.slug };
+  if (group === 'attention' || LISTBOX_STILL.has(entry.slug)) return { demo: 'off' };
+  return { demo: 'browse' };
+};
+
+export const LISTBOX_PANELS = [
+  ['listbox-attention', () => listboxPanel('attention', 'Attention', 'the whole list. Look here plays from a script; Beat pulse waits for the transport: press Play.', (e) => listboxBrowses(e, 'attention'), lookHereScript('list'))],
+  ['listbox-hover', () => listboxPanel('hover', 'Hover', 'the row under the pointer. Each is browsed by a Demo in Preview; point at one yourself and it waits for you.', (e) => listboxBrowses(e, 'hover'))],
+  ['listbox-select', () => listboxPanel('select', 'Select', 'the picked row, and getting to it. Each is browsed by a Demo in Preview; nothing is sent.', (e) => listboxBrowses(e, 'select'))],
+  ['listbox-rows', () => listboxPanel('rows', 'Rows', 'the rows arriving as the panel opens (start Preview again to see it), and the list going on.', (e) => listboxBrowses(e, 'rows'))],
+  ['listbox-demo', () => listboxPanel('demo', 'Demo', 'the list browsed in Preview, never sent, never in a plug-in. Point at it to take over.', (e) => listboxBrowses(e, 'demo'))],
+];
+
+// --- The Text input (docs/design/component-presets.md, The Text input) -----------------------------------
+// Four panels, four tiles to a row, each tile a field for a patch's name. A field moves only as a hand types:
+// every tile but Attention's is typed into by a Demo (drawn, never sent); click one to type yourself.
+const TEXT_INPUT_LOOKS = {
+  attention: { set: 'pop', bg: 'FFF3EEE4', ink: 'FF1D1A16', how: 'FF9A3412', what: 'FF4A443C' },
+  focus: { set: 'blueprint', bg: 'FF141A22', ink: 'FFE6EEF6', how: 'FF8EC5FF', what: 'FF9FB0C2' },
+  type: { set: 'graphite', bg: 'FF17191C', ink: 'FFE8EAED', how: 'FF7FB8FF', what: 'FF9AA3AD' },
+  demo: { set: 'eurorack', bg: 'FF151515', ink: 'FFEDEDED', how: 'FFFFC857', what: 'FFA3A3A3' },
+};
+const TEXT_INPUT_WORDS = ['Bright Pad, Bass 02, Glass Lead', 'Night Keys, Wire Lead', 'Init, Sub Drone, Pluck Echo', 'Moon Pad, Acid Bass'];
+const textInputPanel = (group, label, note, tile, script = null) => tiledPanel({
+  prefix: 'textinput', title: 'Text input', type: 'TextInput', presets: TEXT_INPUT_PRESETS, looks: TEXT_INPUT_LOOKS,
+  group, label, note, size: [184, 32], tileW: 236, columns: 4, above: 24, script,
+  tile: (c, entry, i) => {
+    c._children.Text = { ...c._children.Text, content: 'Patch name' };
+    Object.assign(c._children.TextInput, { demoWords: TEXT_INPUT_WORDS[i % TEXT_INPUT_WORDS.length], ...tile(entry) });
+  },
+});
+/** Typed into by a Demo everywhere but Attention: a field moves only as it is typed in. */
+const textInputTypes = (entry, group) => {
+  if (group === 'demo') return { demo: entry.slug };
+  if (group === 'attention') return { demo: 'off' };
+  return { demo: entry.slug === 'commit-flash' ? 'words' : 'type' };
+};
+
+export const TEXT_INPUT_PANELS = [
+  ['textinput-attention', () => textInputPanel('attention', 'Attention', 'the whole field. Look here plays from a script; Beat pulse waits for the transport: press Play.', (e) => textInputTypes(e, 'attention'), lookHereScript('field'))],
+  ['textinput-focus', () => textInputPanel('focus', 'Focus', 'the field while it has the keys. Each is typed into by a Demo in Preview; click one to type yourself.', (e) => textInputTypes(e, 'focus'))],
+  ['textinput-type', () => textInputPanel('type', 'Type', 'the keys, the letters and the commit. Each is typed into by a Demo in Preview; nothing is sent.', (e) => textInputTypes(e, 'type'))],
+  ['textinput-demo', () => textInputPanel('demo', 'Demo', 'words typed in Preview, never sent, never in a plug-in. Click into one to take over.', (e) => textInputTypes(e, 'demo'))],
 ];

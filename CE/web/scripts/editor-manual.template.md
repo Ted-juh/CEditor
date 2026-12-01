@@ -1226,6 +1226,34 @@ two seconds after it closes it chooses again. All of it plays in Preview and the
 the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves, and the dots
 and the count still say where the choice is.
 
+### Listbox motion
+
+A **Listbox** already has motion of its own: under **Interaction**, **Hover anim** plays on the row under the
+pointer (**Glow**, **Slide**, **Scale**, or each row's icon shown only there, **Icon reveal**); under
+**Selection**, **Animate** glides the bar to the new pick; under **Scroll & navigation**, a **Smooth**
+**Scroll** glides to the pick rather than jumping; and the **Fade edges** flag under **Rows** fades the rows
+where the list goes on. Under **Motion** it can also flash the picked row as the pick lands (**Pick flash**), keep the
+picked row breathing while it is picked (**Pick pulse**), and bring its rows in one after another as the
+panel opens (**Cascade**). **Demo** browses it by itself in Preview: the highlight walked down the list, a
+row picked now and then, the list scrolled with it (**Browse**), or any other row picked now and then
+(**Jump**): drawn only, nothing sent. Point at the list and it waits for you, two seconds after the pointer
+leaves it browses again. All of it plays in Preview and the exported plug-in, never on the canvas while you
+edit, and the Demo never in a plug-in; under reduced motion nothing moves, and the pick still shows.
+
+### Text input motion
+
+A **Text input** is a field the browser draws, so its motion is drawn round it. Under **Motion** it can
+show that it has the keys: a ring round it (**Focus ring**) and a line drawn on under it (**Focus line**),
+and its name (the placeholder, which hides once there are words in the field) floated above it while there
+are (**Float name**). It can show the typing: its edge flashing at each key (**Key flash**), the count of
+letters at its right end (**Count**), and the field flashing as Enter commits it (**Commit flash**).
+**Demo** types into it by itself in Preview, a letter at a time and taken back (**Type**), or sets one name
+after another (**Words**), from **Demo words** or a few patch names: drawn only, nothing sent, since only a
+commit sends. Click into the field and it waits for you, two seconds after you leave it it types again.
+All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the Demo never
+in a plug-in; under reduced motion nothing flashes or moves, and the ring, the line, the name and the count
+show at once.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -2042,6 +2070,13 @@ shows a control's words.
 swapped as the choice changes; **Open** (Arrow turn, Drop, Glide, Pick flash), **Place** (Dots, Count) and
 **Demo** (Step, Jump), settings. The dots are refused on more than twelve options, and a Demo on fewer than
 two.
+**Listbox** has **Attention**, the whole list; **Hover** (Glow, Slide, Scale, Icon), **Select** (Glide,
+Smooth scroll, Pick flash, Pick pulse), **Rows** (Cascade, Fade edges) and **Demo** (Browse, Jump), all
+settings, most of them its own older ones. What plays under the pointer is refused on a list with **Hover**
+off, the Icon on rows with no icons, and the Glide and a Demo on a list that picks several.
+**Text input** has **Attention**, the whole field; **Focus** (Focus ring, Focus line, Float name), **Type**
+(Key flash, Count, Commit flash) and **Demo** (Type, Words), settings. What plays as a hand types is refused
+on a field no hand can type in (with no Demo), and Float name on a field with no placeholder.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2290,7 +2325,9 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   **Panic Attention**, **Alarm**, **Fire** and **Demo**. **Touch strip** is the thirty-fifth: **Touch strip
   Attention**, **Touch**, **Light**, **Readout** and **Demo**. **Label** is the thirty-sixth, the first of
   the layout and text controls: **Label Attention**, **Arrive**, **Change**, **Ink** and **Demo**. **Combobox** is
-  the thirty-seventh: **Combobox Attention**, **Choose**, **Open**, **Place** and **Demo**.
+  the thirty-seventh: **Combobox Attention**, **Choose**, **Open**, **Place** and **Demo**. **Listbox** is the
+  thirty-eighth: **Listbox Attention**, **Hover**, **Select**, **Rows** and **Demo**. **Text input** is the
+  thirty-ninth: **Text input Attention**, **Focus**, **Type** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2395,6 +2432,12 @@ Most of them play by themselves. A few wait for you:
   On the **Combobox** panels each box is chosen by a Demo where something plays as the choice changes, and
   nothing is sent; in **Combobox Open** click a box to open its list (Arrow turn, Drop, Glide), and opening
   one makes its Demo wait for you. **Combobox Attention**'s Look here runs a small script.
+  On the **Listbox Hover** and **Select** panels each list is browsed by a Demo, and nothing is sent; point
+  at one and it waits for you. **Listbox Rows**' Cascade plays as the panel opens: stop Preview and start it
+  again to see it. **Listbox Attention**'s Look here runs a small script.
+  A **Text input** moves only as it is typed in, so on its **Focus** and **Type** panels each field is typed
+  into by a Demo, and nothing is sent; click into one to type yourself (Enter commits, and that is sent).
+  **Text input Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**
