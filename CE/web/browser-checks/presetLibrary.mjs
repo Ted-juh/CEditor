@@ -10,6 +10,8 @@
  *   - Each row says, before Apply, whether it goes on the control as its set draws it: a Tab container
  *     with one page shows the Strip presets dimmed with the reason (add a page), Apply off; with a second
  *     page they fit.
+ *   - A preset of settings alone that fits shows on the control itself, moving, under its row: a copy
+ *     with the preset laid in, ids of its own, no pointer reaching it.
  *
  *   node browser-checks/presetLibrary.mjs [screenshot-dir]
  */
@@ -124,6 +126,31 @@ try {
       assert.equal(row.applyOff, false, row.id);
     }
   });
+  // A preset of settings alone has no effect for a stand-in to show: its ▶ shows it on the control.
+  const flashRow = '[data-builtin-preset="ce:tab-container:flash"]';
+  await page.locator(`${flashRow} [data-settings-preview-toggle]`).click();
+  await kit.settle(1200);
+  const preview = await page.evaluate((row) => {
+    const box = document.querySelector(`${row} [data-settings-preview]`);
+    return box ? {
+      copies: [...box.querySelectorAll('[data-control-id]')].map((el) => el.dataset.controlId),
+      moving: !!box.querySelector('[data-tab-shown]'),
+      handled: getComputedStyle(box.querySelector('.board')).pointerEvents,
+    } : null;
+  }, flashRow);
+  const refusedToggles = await page.locator('[data-builtin-preset] [data-refused]').locator('xpath=..').locator('[data-settings-preview-toggle]').count();
+  await shot('library-settings-preview');
+  check('a preset of settings alone shows on the control itself, moving, from a copy no pointer reaches', () => {
+    assert.ok(preview, 'the preview is under its row');
+    assert.ok(preview.copies.length > 0 && preview.copies.every((id) => id.endsWith('__presetPreview')), 'drawn from a copy with ids of its own');
+    assert.ok(!preview.copies.includes(ids.tabs), 'never the control itself');
+    assert.equal(preview.moving, true, 'its motion is drawn');
+    assert.equal(preview.handled, 'none');
+    assert.equal(refusedToggles, 0, 'a refused preset offers no preview');
+  });
+  await page.locator(`${flashRow} [data-settings-preview-toggle]`).click();
+  await kit.settle(300);
+  assert.equal(await page.locator('[data-settings-preview]').count(), 0, 'pressed again, it closes');
   console.log('presetLibrary: all checks passed');
 } finally {
   await kit.close();

@@ -8,7 +8,8 @@
    * group or its component, in every component. Each row shown says whether the preset goes on the
    * control as its set draws it, and why not where it will not (animationPresetModel.js presetRefusal,
    * the reason Apply would give): dimmed, not hidden, since a refusal is often one setting away (add a
-   * page, show the tab strip). Apply is the caller's (`onapply`): each surface reports in its own
+   * page, show the tab strip). A preset of settings alone has no effect to preview on a stand-in: its
+   * ▶ shows it on the control itself, live, under its row (SettingsPreview.svelte). Apply is the caller's (`onapply`): each surface reports in its own
    * place and keeps its own undo.
    */
   import {
@@ -19,6 +20,7 @@
   import { resolveControlForSet } from '../../models/controlSetFamilies.js';
   import { effectFromPreset } from '../../utils/sceneModel.js';
   import EffectPreview from './EffectPreview.svelte';
+  import SettingsPreview from './SettingsPreview.svelte';
 
   let {
     // The control the presets are judged against, and the one whose component opens.
@@ -42,6 +44,11 @@
     onfocusin: () => { previewId = id; },
     onfocusout: () => { if (previewId === id) previewId = ''; },
   });
+
+  // The preset of settings alone shown on the control, under its row: one at a time, for this control.
+  let previewingFor = $state({ controlId: '', id: '' });
+  let previewing = $derived(previewingFor.controlId === controlId ? previewingFor.id : '');
+  const togglePreview = (id) => { previewingFor = { controlId, id: previewing === id ? '' : id }; };
 
   let ownComponent = $derived(presetComponentOf(control));
   let components = $derived(ownComponent
@@ -101,8 +108,14 @@
             {@const carried = panelById.get(entry.id)}
             {@const shown = effectFromPreset(entry.preset)}
             {@const refused = refusalOf(entry.preset)}
+          {@const settingsOnly = !shown && Object.keys(entry.preset.fields ?? {}).length > 0}
             <div class="row" class:compact class:refused={!!refused} data-builtin-preset={entry.id} {...previewOn(`builtin:${entry.id}`)}>
-              {#if shown}<EffectPreview entry={shown} small={compact} active={previewId === `builtin:${entry.id}`} />{:else}<span class="nopv" aria-hidden="true"></span>{/if}
+              {#if shown}<EffectPreview entry={shown} small={compact} active={previewId === `builtin:${entry.id}`} />
+            {:else if settingsOnly && control && !refused}
+              <button type="button" class="pvbtn" class:on={previewing === entry.id} aria-pressed={previewing === entry.id}
+                      aria-label={`Show ${entry.name} on ${control?._children?.Core?.name ?? 'this control'}`} title="Show it on this control, moving"
+                      data-settings-preview-toggle onclick={() => togglePreview(entry.id)}>{previewing === entry.id ? '■' : '▶'}</button>
+            {:else}<span class="nopv" aria-hidden="true"></span>{/if}
               <span class="nm">{entry.name} <i>{entry.how}</i></span>
               {#if refused}
                 <span class="meta why" data-refused title={refused}>{refused}</span>
@@ -115,6 +128,9 @@
                 {/if}
                 <button type="button" class="tb" disabled={!targets.length || (!!refused && onlyThisControl)} title={refused && onlyThisControl ? refused : ''} onclick={() => onapply(entry.preset)}>Apply</button>
               </span>
+              {#if previewing === entry.id}
+                <div class="live"><SettingsPreview {control} preset={entry.preset} width={compact ? 196 : 300} height={compact ? 112 : 160} /></div>
+              {/if}
             </div>
           {/each}
         {/each}
@@ -148,6 +164,10 @@
   .tb { height: 24px; padding: 0 8px; border: 1px solid #3A434D; border-radius: 5px; background: #1E2328; color: #E8EEF3; font: 400 12px/1 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
   .tb:hover:not(:disabled) { border-color: #5B6670; }
   .tb:disabled { opacity: 0.4; cursor: default; }
+  .pvbtn { grid-column: 1; grid-row: 1 / span 2; align-self: center; width: 46px; height: 32px; padding: 0; border: 1px solid #3A434D; border-radius: 5px; background: #12161A; color: #7FC4B8; font: 400 12px/1 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer; }
+  .pvbtn:hover, .pvbtn.on { border-color: #7FC4B8; }
+  .compact .pvbtn { width: 26px; height: 22px; font-size: 10px; }
+  .live { grid-column: 1 / -1; grid-row: 3; margin-top: 6px; }
   .row.compact { grid-template-columns: 26px minmax(0, 1fr) auto; column-gap: 6px; padding: 4px 5px; }
   .row.refused { opacity: 0.55; }
   .row.refused .why { color: #F0C27B; white-space: normal; }

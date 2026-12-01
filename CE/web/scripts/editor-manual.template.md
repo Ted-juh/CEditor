@@ -2004,7 +2004,9 @@ There are 955 built-in presets, described below, so the library opens on the kin
 control is, first and open, the others closed under their names; the search above them
 finds a preset in every kind by its name, how it plays or what it does ("glide", "demo"). A preset that
 will not go on the control, as its set draws it, is dimmed with the reason, and its **Apply** is off:
-a Tab container with one page refuses what plays as the page changes until it has another.
+a Tab container with one page refuses what plays as the page changes until it has another. A preset
+that only sets the control's own settings has a ▶ where the others have their preview: it shows the
+control itself under the row, the preset laid on a copy of it, moving as it would in Preview.
 
 Below them are the presets each kind of control comes with, under its name: **Knob**, by group —
 **Numbers**, **Ticks**, **Touch**, **Turning**, **Attention**, **Gestures** and **Words** — and
