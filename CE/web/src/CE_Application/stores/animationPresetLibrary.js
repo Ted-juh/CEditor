@@ -73,6 +73,7 @@ import { LISTBOX_PRESET_GROUPS, LISTBOX_PRESETS } from '../utils/listboxPresets.
 import { TEXT_INPUT_PRESET_GROUPS, TEXT_INPUT_PRESETS } from '../utils/textInputPresets.js';
 import { NUMBER_PRESET_GROUPS, NUMBER_PRESETS, RANGE_PRESET_GROUPS, RANGE_PRESETS } from '../utils/spinnerPresets.js';
 import { PROGRESS_PRESET_GROUPS, PROGRESS_PRESETS } from '../utils/progressPresets.js';
+import { SHAPE_PRESET_GROUPS, SHAPE_PRESETS } from '../utils/shapePresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -145,6 +146,7 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Number', groups: byGroups(NUMBER_PRESET_GROUPS, NUMBER_PRESETS) },
   { component: 'Range', groups: byGroups(RANGE_PRESET_GROUPS, RANGE_PRESETS) },
   { component: 'Progress bar', groups: byGroups(PROGRESS_PRESET_GROUPS, PROGRESS_PRESETS) },
+  { component: 'Shape', groups: byGroups(SHAPE_PRESET_GROUPS, SHAPE_PRESETS) },
 ]);
 
 const BUILT_IN_BY_ID = new Map(COMPONENT_PRESETS.flatMap(({ groups }) => groups.flatMap((group) => group.entries.map((entry) => [entry.id, entry.preset]))));

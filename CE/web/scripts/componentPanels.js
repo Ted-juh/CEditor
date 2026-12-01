@@ -50,6 +50,7 @@ import { LISTBOX_PRESETS } from '../src/CE_Application/utils/listboxPresets.js';
 import { TEXT_INPUT_PRESETS } from '../src/CE_Application/utils/textInputPresets.js';
 import { NUMBER_PRESETS, RANGE_PRESETS } from '../src/CE_Application/utils/spinnerPresets.js';
 import { PROGRESS_PRESETS } from '../src/CE_Application/utils/progressPresets.js';
+import { SHAPE_PRESETS } from '../src/CE_Application/utils/shapePresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3545,4 +3546,34 @@ export const PROGRESS_PANELS = [
   ['progress-fill', () => progressPanel('fill', 'Fill', 'the fill, busy while it goes. Each is filled by a Demo in Preview.', (e) => progressFills(e, 'fill'))],
   ['progress-done', () => progressPanel('done', 'Done', 'how far it has got. Each is filled by a Demo in Preview.', (e) => progressFills(e, 'done'))],
   ['progress-demo', () => progressPanel('demo', 'Demo', 'the bar filled in Preview, as a test signal, never in a plug-in. A value given to it takes over.', (e) => progressFills(e, 'demo'))],
+];
+
+// --- The Shape (docs/design/component-presets.md, The Shape) ---------------------------------------------
+// Four panels, four tiles to a row, each tile a shape of its own kind and colours: a ring, a hexagon, a
+// star, a plate. Each plays by itself; the Morph is the Demo's.
+const SHAPE_LOOKS = {
+  attention: { set: 'graphite-studio', bg: 'FF16181B', ink: 'FFE8EAED', how: 'FF5AB4FF', what: 'FF9AA3AD' },
+  line: { set: 'blueprint', bg: 'FF141A22', ink: 'FFE6EEF6', how: 'FF8EC5FF', what: 'FF9FB0C2' },
+  body: { set: 'neon', bg: 'FF10161F', ink: 'FFEAF7F8', how: 'FFB6FFFA', what: 'FFB9C6CE' },
+  demo: { set: 'atelier', bg: 'FFE9E4DA', ink: 'FF1F1C18', how: 'FF8A3A12', what: 'FF4A443C' },
+};
+/** Each tile's shape: its kind, fill and stroke. */
+const SHAPE_TILES = [
+  { kind: 'ellipse', fillColour: '00000000', strokeColour: 'FF5AB4FF', strokeWidth: 3, fillEnabled: false },
+  { kind: 'hexagon', fillColour: '332AC3A6', strokeColour: 'FF2AC3A6', strokeWidth: 2 },
+  { kind: 'star', fillColour: 'FFFFC24D', strokeColour: 'FFB8860B', strokeWidth: 1.5 },
+  { kind: 'rectangle', cornerRadius: 10, fillColour: '33E5484D', strokeColour: 'FFE5484D', strokeWidth: 2 },
+  { kind: 'triangle', fillColour: '33A78BFA', strokeColour: 'FFA78BFA', strokeWidth: 2 },
+];
+const shapePanel = (group, label, note, script = null) => tiledPanel({
+  prefix: 'shape', title: 'Shape', type: 'Shape', presets: SHAPE_PRESETS, looks: SHAPE_LOOKS,
+  group, label, note, size: [96, 80], tileW: 236, columns: 4, above: 24, script,
+  tile: (c, entry, i) => { Object.assign(c._children.Shape, SHAPE_TILES[i % SHAPE_TILES.length]); },
+});
+
+export const SHAPE_PANELS = [
+  ['shape-attention', () => shapePanel('attention', 'Attention', 'the whole shape. Look here plays from a script; Beat pulse waits for the transport: press Play.', lookHereScript('shape'))],
+  ['shape-line', () => shapePanel('line', 'Line', 'its outline. Draw on plays as the panel opens: start Preview again to see it.')],
+  ['shape-body', () => shapePanel('body', 'Body', 'the whole shape, turning, spreading and glowing.')],
+  ['shape-demo', () => shapePanel('demo', 'Demo', 'other kinds in turn, in Preview only, never in a plug-in. Changing the shape takes over.')],
 ];

@@ -26,6 +26,7 @@ import { COMPONENT_TYPES } from '../models/componentTypes.js';
 import { getControlCore } from './controlOrder.js';
 import { hasPatterns } from './patternLayers.js';
 import { labelMotionOf, labelMoves } from './labelMotion.js';
+import { shapeMotionOf, shapeMoves } from './shapeMotion.js';
 
 /**
  * Sections whose presence means a control can change, be driven, or be touched.
@@ -100,6 +101,9 @@ export function isScenery(control) {
   // marquee, a Demo saying other words) moves in Preview and the player: never folded either. Its section
   // at its defaults is as inert as Text, which is why `Label` is not a dynamic section. 2026-12-01.
   if (control?._children?.Label && labelMoves(labelMotionOf(control._children.Label))) return false;
+  // So is a Shape with motion (utils/shapeMotion.js): the fields that move it sit in its own Shape section,
+  // inert at their defaults.
+  if (String(getControlCore(control)?.controlType ?? '') === 'Shape' && shapeMoves(shapeMotionOf(control?._children?.Shape ?? {}))) return false;
   // A pattern (utils/patternLayers.js) moves on its own, and the ground is a still picture; one that
   // does not move is rare enough to keep live rather than teach the ground to draw it. 2026-11-24.
   if (hasPatterns(control?._children?.Background)) return false;

@@ -1281,6 +1281,17 @@ given to the bar takes it over. All of it plays in Preview and the exported plug
 while you edit, and the Demo never in a plug-in; under reduced motion the stripes stand still and nothing
 flashes or sweeps, and the marks and the percentage still say how far it has got.
 
+### Shape motion
+
+A **Shape**'s **Motion** section moves it by itself: its outline drawn on as the panel opens (**Draw
+on**), dashes marching round it (**March**), a bright trace running along it (**Trace**), turning slowly
+about its centre (**Spin**), rings of its outline spreading from it (**Ripple**), and a glow breathing
+about it (**Glow**). **Demo** takes it through other kinds in Preview, a circle, a triangle, a hexagon and
+a star, and back to its own (**Morph**); a change written to the shape takes it over. A Shape with any of it
+on is drawn live rather than folded into the panel's still background. All of it plays in Preview and the
+exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+nothing moves and the outline is whole.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -2111,6 +2122,8 @@ refused on a spinner with no room between Min and Max.
 Percent) and **Demo** (Load, Stages), settings. What draws on the fill is refused where a set draws the bar
 as a device (choose Original parts), Percent on a bar that stands up, and a Demo on a bar that shows a
 control's value.
+**Shape** has **Attention**, the whole shape; **Line** (Draw on, March, Trace), **Body** (Spin, Ripple, Glow)
+and **Demo** (Morph), settings. Ripple, Glow and Morph are refused on a line, which has no outline.
 Each row
 says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
 the selected controls, linked, as one of yours. A few need something the control may not show: a
@@ -2363,7 +2376,8 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   thirty-eighth: **Listbox Attention**, **Hover**, **Select**, **Rows** and **Demo**. **Text input** is the
   thirty-ninth: **Text input Attention**, **Focus**, **Type** and **Demo**. **Number** and **Range**
   are the fortieth and forty-first: **Number Attention**, **Count**, **Step** and **Demo**, and the same four for
-  **Range**. **Progress bar** is the forty-second: **Progress bar Attention**, **Fill**, **Done** and **Demo**.
+  **Range**. **Progress bar** is the forty-second: **Progress bar Attention**, **Fill**, **Done** and **Demo**. **Shape** is the
+  forty-third: **Shape Attention**, **Line**, **Body** and **Demo**.
 
 Most of them play by themselves. A few wait for you:
 
@@ -2479,6 +2493,8 @@ Most of them play by themselves. A few wait for you:
   small script.
   On the **Progress bar** panels each bar but Attention's is filled by a Demo; **Progress bar Attention**'s
   Look here runs a small script.
+  The **Shape** panels play by themselves; **Shape Line**'s Draw on plays as Preview starts, and **Shape
+  Attention**'s Look here runs a small script.
   **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
   **Attention** run a small script each (a synth sending new values; a "look here"), as do
   **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**

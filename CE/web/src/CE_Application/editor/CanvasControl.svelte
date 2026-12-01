@@ -3878,7 +3878,7 @@
       <MeterRenderer control={renderControl} width={displayW} height={displayH} {drawnValue}
         partAnimations={activeKeyframes?.parts ?? null} partColours={keyframeColours} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Shape'}
-      <ShapeRenderer control={renderControl} width={displayW} height={displayH} />
+      <ShapeRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Keyboard'}
       <KeyboardRenderer
         control={renderControl}

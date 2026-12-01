@@ -205,6 +205,13 @@ const TRANSPORT_FIELD_SWITCHES = Object.freeze([
   'Transport.beatFlash', 'Transport.beatLamps', 'Transport.pendulum', 'Transport.downbeatRing', 'Transport.barOdometer',
   'Transport.barProgress', 'Transport.loopSweep', 'Transport.countInThrown', 'Transport.tempoPulse', 'Transport.swingLean',
 ]);
+// The Shape's line, body and demo (utils/shapeMotion.js).
+const SHAPE_FIELD_WORDS = Object.freeze({
+  'Shape.demo': ['off', 'morph'],
+});
+const SHAPE_FIELD_SWITCHES = Object.freeze([
+  'Shape.drawOn', 'Shape.dashMarch', 'Shape.trace', 'Shape.spin', 'Shape.ripple', 'Shape.glow',
+]);
 // The Progress bar's fill, done and demo (utils/progressMotion.js).
 const PROGRESS_FIELD_WORDS = Object.freeze({
   'Progress.demo': ['off', 'load', 'stages'],
@@ -544,6 +551,9 @@ export function cleanPreset(raw) {
     // A Label's ink and demo.
     else if (LABEL_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (LABEL_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
+    // A Shape's line, body and demo.
+    else if (SHAPE_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
+    else if (SHAPE_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;
     // A Progress bar's fill, done and demo.
     else if (PROGRESS_FIELD_WORDS[path]?.includes(value)) fields[path] = value;
     else if (PROGRESS_FIELD_SWITCHES.includes(path) && typeof value === 'boolean') fields[path] = value;

@@ -38,8 +38,24 @@ import { LISTBOX_DEMOS, LISTBOX_DEMO_LABELS } from '../utils/listboxMotion.js';
 import { TEXT_INPUT_DEMOS, TEXT_INPUT_DEMO_LABELS } from '../utils/textInputMotion.js';
 import { SPINNER_DEMOS, SPINNER_DEMO_LABELS } from '../utils/spinnerMotion.js';
 import { PROGRESS_DEMOS, PROGRESS_DEMO_LABELS } from '../utils/progressMotion.js';
+import { SHAPE_DEMOS, SHAPE_DEMO_LABELS } from '../utils/shapeMotion.js';
 
 // The Panic's motion (utils/panicMotion.js), drawn in Preview and the player, never sent.
+// The Shape's motion (utils/shapeMotion.js), drawn in Preview and the player. A Shape sends nothing.
+export const SHAPE_MOTION_FIELDS = [
+  { key: 'drawOn', kind: 'toggle', label: 'Draw on', span: 1, defaultOn: false, hint: 'The outline drawn on as the panel opens.' },
+  { key: 'dashMarch', kind: 'toggle', label: 'March', span: 1, defaultOn: false, hint: 'Dashes marching round the outline.' },
+  { key: 'trace', kind: 'toggle', label: 'Trace', span: 1, defaultOn: false, hint: 'A bright trace running along the outline.' },
+  { key: 'spin', kind: 'toggle', label: 'Spin', span: 1, defaultOn: false, hint: 'Turning slowly about its centre.' },
+  { key: 'ripple', kind: 'toggle', label: 'Ripple', span: 1, defaultOn: false, hint: 'Rings of its outline spreading from it now and then.' },
+  { key: 'glow', kind: 'toggle', label: 'Glow', span: 1, defaultOn: false, hint: 'A glow breathing about it.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: SHAPE_DEMOS,
+    hint: 'In Preview only: the shape going through other kinds and back to its own (Morph). Changes written to it take it over; back a while after. Never in an exported plug-in.',
+    options: SHAPE_DEMOS.map((demo) => [demo, SHAPE_DEMO_LABELS[demo]]),
+  },
+];
+
 // The Progress bar's motion (utils/progressMotion.js), drawn in Preview and the player. A bar sends nothing.
 export const PROGRESS_MOTION_FIELDS = [
   { key: 'stripes', kind: 'toggle', label: 'Stripes', span: 1, defaultOn: false, hint: 'Stripes running along the fill.' },
@@ -905,6 +921,7 @@ export const FIELD_SETS = {
   TextInput: TEXT_INPUT_MOTION_FIELDS,
   Spinner: SPINNER_MOTION_FIELDS,
   Progress: PROGRESS_MOTION_FIELDS,
+  Shape: SHAPE_MOTION_FIELDS,
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };

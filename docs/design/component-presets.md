@@ -3318,3 +3318,43 @@ The forty-second component, the first of the last group of layout controls.
   `browser-checks/progressShowcase.mjs` in Chromium (in runAll); and `webkitgtk/progressMotion.js` in
   WebKitGTK (4 checks and the frame rates, run by hand through `meterButtonParts.py`): 58 to 62 frames a
   second.
+
+## The Shape (2026-12-01)
+
+The forty-third component.
+
+### What it is
+
+- **What it draws** (`editor/ShapeRenderer.svelte`, `utils/shapePrimitives.js`). One SVG path in the
+  control's box: a rectangle, an ellipse, a line corner to corner, or a polygon, filled and stroked.
+- **What moves already.** The whole box (the animation engine). It is scenery: folded into the panel's
+  still ground, since its type declares nothing that can change.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Pop in, Beat pulse: the whole shape |
+| Line | 2 | Draw on (as the panel opens), March (dashes round it), Trace (a bright run along it) |
+| Body | 2 | Spin, Ripple (rings of its outline), Glow |
+| Demo | 2 | Morph (a circle, a triangle, a hexagon, a star, and back to its own) |
+
+**Panels**, four, four tiles to a row, each a shape of its own kind and colours (a ring, a hexagon, a star,
+a rounded plate, a triangle): Attention (Graphite Studio), Line (Blueprint), Body (Neon), Demo (Atelier).
+
+### As built (2026-12-01)
+
+- **In the Shape section itself**: six switches and the demo beside its kind and colours, the editor's new
+  Motion section; no section of its own was needed.
+- **CSS on copies of the one path**, measured one long (`pathLength`), so the dashes, the draw-on and the
+  trace are fractions of the outline whatever its size; the spin is the `rotate` property on the group,
+  which composes with its rotation attribute, and the rings a scale about the view box's centre. The only
+  clock is the Morph's.
+- **A Shape with motion is not scenery**: `isScenery` keeps it live, as the Label's rule does; at its
+  defaults it folds as before.
+- **The Morph holds for a write**: a Shape takes no hand, so a change written to it (its kind, its colours)
+  holds the Demo two seconds after the last.
+- **Refused:** Ripple, Glow and Morph on a line, which has no outline.
+- **Checked by** `test/shapeMotion.test.js` (the numbers, the catalogue, the refusal, the scenery rule, the
+  panels); `browser-checks/shapeShowcase.mjs` in Chromium (in runAll); and `webkitgtk/shapeMotion.js` in
+  WebKitGTK (5 checks and the frame rates): 60 to 62 frames a second.

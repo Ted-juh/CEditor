@@ -31,7 +31,8 @@ test('the catalogue: four groups in order, 12 presets under Progress bar, each s
     assert.ok(entry.what.length <= 60, entry.slug);
     if (entry.group !== 'attention') assert.ok(Object.keys(entry.preset.fields).every((k) => k.startsWith('Progress.')), entry.slug);
   }
-  assert.deepEqual(COMPONENT_PRESETS.slice(-2).map((c) => c.component), ['Range', 'Progress bar']);
+  const at = COMPONENT_PRESETS.findIndex((c) => c.component === 'Range');
+  assert.deepEqual(COMPONENT_PRESETS.slice(at, at + 2).map((c) => c.component), ['Range', 'Progress bar']);
 });
 
 test('a preset file keeps the bar\'s own words and switches', () => {

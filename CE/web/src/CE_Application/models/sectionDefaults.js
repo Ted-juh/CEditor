@@ -2782,6 +2782,14 @@ export const SECTION_DEFAULTS = {
     strokeWidth: 1,
     strokeStyle: 'solid',    // solid | dashed | dotted
     strokeDash: 6,
+    // Its motion (utils/shapeMotion.js; the Components showcase's Shape), drawn in Preview and the player.
+    drawOn: false,           // the outline drawn on as the panel opens
+    dashMarch: false,        // dashes marching round the outline
+    trace: false,            // a bright trace running along the outline
+    spin: false,             // turning slowly about its centre
+    ripple: false,           // rings of its outline spreading from it
+    glow: false,             // a glow breathing about it
+    demo: 'off',             // off | morph: in Preview only, never in a plug-in
   },
 
   /** Bindings — value-driven mappings into root or part properties. */
