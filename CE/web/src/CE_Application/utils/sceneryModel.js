@@ -25,6 +25,7 @@
 import { COMPONENT_TYPES } from '../models/componentTypes.js';
 import { getControlCore } from './controlOrder.js';
 import { hasPatterns } from './patternLayers.js';
+import { labelMotionOf, labelMoves } from './labelMotion.js';
 
 /**
  * Sections whose presence means a control can change, be driven, or be touched.
@@ -95,6 +96,10 @@ export function isScenery(control) {
   // A Label that shows something of a control (utils/labelShows.js) reads that control's value as
   // it moves: never folded into the still picture.
   if (String(control?._children?.Text?.shows ?? '')) return false;
+  // A Label with motion (utils/labelMotion.js; the Components showcase's Label: an underline drawn on, a
+  // marquee, a Demo saying other words) moves in Preview and the player: never folded either. Its section
+  // at its defaults is as inert as Text, which is why `Label` is not a dynamic section. 2026-12-01.
+  if (control?._children?.Label && labelMoves(labelMotionOf(control._children.Label))) return false;
   // A pattern (utils/patternLayers.js) moves on its own, and the ground is a still picture; one that
   // does not move is rare enough to keep live rather than teach the ground to draw it. 2026-11-24.
   if (hasPatterns(control?._children?.Background)) return false;

@@ -136,6 +136,7 @@ inline constexpr ColourField kColourFields[] = {
     { "Kinetic", "labelcolour", false, true, false },
     { "Kinetic", "trailcolour", false, true, false },
     { "Kinetic", "wallcolour", false, true, false },
+    { "Label", "markercolour", false, true, false },
     { "Listbox", "accentcolour", true, true, false },
     { "Looper", "gridcolour", false, true, false },
     { "Looper", "labelcolour", false, true, false },
@@ -326,6 +327,8 @@ inline constexpr const char* kSectionTemplates =
     "\"Harmoniser\":{\"_type\":\"Harmoniser\",\"shape\":[0,0,0],\"degreeChords\":{}},"
     "\"Recorder\":{\"_type\":\"Recorder\",\"slots\":[],\"chain\":[],\"take\":{\"events\":[],\"pending\":{}}},"
     "\"SplitZone\":{\"_type\":\"SplitZone\",\"zones\":[{\"ccList\":[]},{\"ccList\":[]}]},"
+    "\"Combobox\":{\"_type\":\"Combobox\"},"
+    "\"Label\":{\"_type\":\"Label\"},"
     "\"Panic\":{\"_type\":\"Panic\"},"
     "\"Transport\":{\"_type\":\"Transport\"},"
     "\"Constraint\":{\"_type\":\"Constraint\",\"members\":[{},{},{}]},"

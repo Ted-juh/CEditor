@@ -116,7 +116,7 @@ test('a script cannot give a folded label a section its type does not have', () 
     api.set('lbl.DeviceBindings.cutoff', { parameterId: 'x' });
 
     assert.deepEqual(Object.keys(live().controls[0]._children),
-      ['Core', 'Transform', 'Background', 'Text', 'Icon', 'Effects', 'ContentLayout'],
+      ['Core', 'Transform', 'Background', 'Text', 'Icon', 'Effects', 'ContentLayout', 'Label'],
       'a script added a section to a Label, which would make a folded control dynamic');
     assert.equal(isScenery(live().controls[0]), true);
     assert.equal(planSceneryFold(live().controls).ground.length, 1);

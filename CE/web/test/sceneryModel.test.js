@@ -48,7 +48,20 @@ test('the sections a scenery type may declare are all inert', () => {
   // `Shape` is classified INERT: it holds a primitive kind, colours and a stroke — appearance and
   // nothing else. A Shape carries no value, cannot be bound, clicked or scripted, and there is
   // no path by which one changes at runtime.
-  assert.deepEqual([...declared].sort(), ['Background', 'ContentLayout', 'Effects', 'Icon', 'Shape', 'Text']);
+  // `Label` is classified INERT AS A SECTION (2026-12-01): its motion, the Components showcase's, is off
+  // by default, and a Label with any of it on is kept out of the fold by isScenery, per control, as one
+  // that shows a value is — the test below.
+  assert.deepEqual([...declared].sort(), ['Background', 'ContentLayout', 'Effects', 'Icon', 'Label', 'Shape', 'Text']);
+});
+
+test('a Label whose motion is on is never folded into the still scenery; one at its defaults is', () => {
+  const made = createControl('Label');
+  assert.equal(isScenery(made), true);
+  for (const [key, value] of [['inkUnderline', true], ['marker', true], ['caret', true], ['marquee', true], ['demo', 'words']]) {
+    const moving = structuredClone(made);
+    moving._children.Label[key] = value;
+    assert.equal(isScenery(moving), false, key);
+  }
 });
 
 test('nothing that can be bound, clicked, valued or scripted is scenery', () => {

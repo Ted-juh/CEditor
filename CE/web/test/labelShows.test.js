@@ -77,5 +77,5 @@ test('the Label\'s Text tab offers Shows and Attached to, and the surfaces work 
   const canvas = readFileSync(new URL('../src/CE_Application/editor/CanvasControl.svelte', import.meta.url), 'utf8');
   assert.match(canvas, /authoredShownText\(renderControl, panelControls\)/);
   const surface = readFileSync(new URL('../src/CE_Application/editor/PanelPreviewSurface.svelte', import.meta.url), 'utf8');
-  assert.match(surface, /return applyLabelShowsSource\(control, applySetlistValueSource/);
+  assert.match(surface, /applyLabelShowsSource\(control, applySetlistValueSource/);
 });
