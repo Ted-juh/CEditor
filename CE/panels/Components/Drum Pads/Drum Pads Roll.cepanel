@@ -159,7 +159,7 @@
         "Core": {"name":"RollStrobe","id":"ctrl_1706514439002","description":"Roll strobe: each restrike of a roll strobes the pad.","controlType":"DrumPads"},
         "Transform": {"x":310,"y":96,"width":226,"height":240},
         "DrumPads": {"pads":[{},{},{},{},{},{},{"roll":true}],"rollStrobe":true,"demo":"breakbeat"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:roll-strobe":{"revision":1,"fields":{"DrumPads.rollStrobe":true}}}}
+        "Animations": {"presetSettings":{"ce:drumpads:roll-strobe":{"revision":1,"fields":{"DrumPads.rollStrobe":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Flam","id":"ctrl_1706514439006","description":"Flam: the grace note a ghost of the pad, just before the hit.","controlType":"DrumPads"},
         "Transform": {"x":572,"y":96,"width":226,"height":240},
         "DrumPads": {"zones":true,"cornerBottomLeft":"flam","flamFlash":true,"demo":"rock"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:flam":{"revision":1,"fields":{"DrumPads.flamFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:drumpads:flam":{"revision":1,"fields":{"DrumPads.flamFlash":true}}}}
       },
       "_type": "Control"
     },

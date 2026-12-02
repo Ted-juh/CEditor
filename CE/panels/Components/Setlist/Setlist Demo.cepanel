@@ -192,7 +192,7 @@
         "Core": {"name":"Step","id":"ctrl_1714151505002","description":"Step: a foot on the pedal steps the set; drawn.","controlType":"Setlist"},
         "Transform": {"x":309,"y":112,"width":240},
         "Setlist": {"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"demo":"step"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:setlist:step":{"revision":1,"fields":{"Setlist.demo":"step"}}}}
+        "Animations": {"presetSettings":{"ce:setlist:step":{"revision":1,"fields":{"Setlist.demo":"step"}}}}
       },
       "_type": "Control"
     },
@@ -228,7 +228,7 @@
         "Core": {"name":"Jump","id":"ctrl_1714151505006","description":"Jump: a hand picks scenes here and there; drawn.","controlType":"Setlist"},
         "Transform": {"x":575,"y":112,"width":240},
         "Setlist": {"index":2,"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"demo":"jump"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:setlist:jump":{"revision":1,"fields":{"Setlist.demo":"jump"}}}}
+        "Animations": {"presetSettings":{"ce:setlist:jump":{"revision":1,"fields":{"Setlist.demo":"jump"}}}}
       },
       "_type": "Control"
     },

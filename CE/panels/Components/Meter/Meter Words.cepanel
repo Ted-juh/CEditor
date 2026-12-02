@@ -159,7 +159,7 @@
         "Core": {"name":"TypeOn","id":"ctrl_1704078052002","description":"Type on: its legend types itself in as the panel opens.","controlType":"Meter"},
         "Transform": {"x":86,"y":96,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"program"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"typeOn":{"_type":"Animation","name":"typeOn","enabled":true,"kind":"text","effect":"typewriter","way":"in","delay":400,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":110,"duration":260,"trigger":{"type":"always"},"targets":[{"path":"Parts.legend"}],"preset":{"id":"ce:meter:type-on","revision":1,"from":"typeOn"}}}}
+        "Animations": {"_children":{"typeOn":{"_type":"Animation","name":"typeOn","enabled":true,"kind":"text","effect":"typewriter","way":"in","delay":400,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":110,"duration":260,"trigger":{"type":"always"},"targets":[{"path":"Parts.legend"}],"preset":{"id":"ce:meter:type-on","revision":1,"from":"typeOn"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Shimmer","id":"ctrl_1704078052006","description":"Shimmer: a light runs along its legend, over and over.","controlType":"Meter"},
         "Transform": {"x":406,"y":96,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"program"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"shimmer":{"_type":"Animation","name":"shimmer","enabled":true,"kind":"text","effect":"shimmer","way":"in","delay":0,"easing":"outQuad","iterations":"infinite","split":"letter","order":"forward","stagger":90,"duration":700,"colour":"FFFFD27A","trigger":{"type":"always"},"targets":[{"path":"Parts.legend"}],"preset":{"id":"ce:meter:shimmer","revision":1,"from":"shimmer"}}}}
+        "Animations": {"_children":{"shimmer":{"_type":"Animation","name":"shimmer","enabled":true,"kind":"text","effect":"shimmer","way":"in","delay":0,"easing":"outQuad","iterations":"infinite","split":"letter","order":"forward","stagger":90,"duration":700,"colour":"FFFFD27A","trigger":{"type":"always"},"targets":[{"path":"Parts.legend"}],"preset":{"id":"ce:meter:shimmer","revision":1,"from":"shimmer"}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Shatter","id":"ctrl_1704078052010","description":"Shatter: its legend bursts apart and gathers again as the level clips.","controlType":"Meter"},
         "Transform": {"x":726,"y":96,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"bursts"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"shatter":{"_type":"Animation","name":"shatter","enabled":true,"kind":"text","effect":"explode","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"random","stagger":25,"duration":560,"scatter":30,"scale":2.2,"trigger":{"type":"clip"},"targets":[{"path":"Parts.legend"}],"preset":{"id":"ce:meter:shatter","revision":1,"from":"shatter"}}}}
+        "Animations": {"_children":{"shatter":{"_type":"Animation","name":"shatter","enabled":true,"kind":"text","effect":"explode","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"random","stagger":25,"duration":560,"scatter":30,"scale":2.2,"trigger":{"type":"clip"},"targets":[{"path":"Parts.legend"}],"preset":{"id":"ce:meter:shatter","revision":1,"from":"shatter"}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"RollCall","id":"ctrl_1704078052014","description":"Roll call: its legend rolls up a letter at a time as the level climbs past 70%.","controlType":"Meter"},
         "Transform": {"x":86,"y":330,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"program"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"rollCall":{"_type":"Animation","name":"rollCall","enabled":true,"kind":"text","effect":"roll","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":60,"duration":260,"direction":"up","trigger":{"type":"level","at":0.7,"way":"up"},"targets":[{"path":"Parts.legend"}],"preset":{"id":"ce:meter:roll-call","revision":1,"from":"rollCall"}}}}
+        "Animations": {"_children":{"rollCall":{"_type":"Animation","name":"rollCall","enabled":true,"kind":"text","effect":"roll","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":60,"duration":260,"direction":"up","trigger":{"type":"level","at":0.7,"way":"up"},"targets":[{"path":"Parts.legend"}],"preset":{"id":"ce:meter:roll-call","revision":1,"from":"rollCall"}}}}
       },
       "_type": "Control"
     },
@@ -308,7 +308,7 @@
             "scale": {"numerals":true}
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"numbersInTurn":{"_type":"Animation","name":"numbersInTurn","enabled":true,"kind":"text","effect":"typewriter","way":"in","delay":300,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":90,"duration":260,"trigger":{"type":"always"},"targets":[{"path":"Parts.scale"}],"preset":{"id":"ce:meter:numbers-in-turn","revision":1,"from":"numbersInTurn"}}},"presetSettings":{"ce:meter:numbers-in-turn":{"revision":1,"fields":{"Parts.scale.numerals":true}}}}
+        "Animations": {"_children":{"numbersInTurn":{"_type":"Animation","name":"numbersInTurn","enabled":true,"kind":"text","effect":"typewriter","way":"in","delay":300,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":90,"duration":260,"trigger":{"type":"always"},"targets":[{"path":"Parts.scale"}],"preset":{"id":"ce:meter:numbers-in-turn","revision":1,"from":"numbersInTurn"}}},"presetSettings":{"ce:meter:numbers-in-turn":{"revision":1,"fields":{"Parts.scale.numerals":true}}}}
       },
       "_type": "Control"
     },

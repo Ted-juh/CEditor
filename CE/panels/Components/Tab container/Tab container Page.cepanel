@@ -548,6 +548,7 @@
         "Core": {"name":"SlideIn","id":"ctrl_1786261660002","description":"Slide in: the page sliding in from the side it went.","controlType":"TabContainer"},
         "Transform": {"x":43,"y":112,"width":236,"height":128},
         "TabContainer": {"stripSize":24,"pages":[{"id":"osc","label":"OSC"},{"id":"filter","label":"FILTER"},{"id":"amp","label":"AMP"}],"pageSlide":true,"demo":"tour"},
+        "Animations": {"presetSettings":{"ce:tab-container:slide-in":{"revision":1,"fields":{"TabContainer.pageSlide":true}}}},
         "Children": {
           "_children": {
             "ctrl_1786261660003": {
@@ -607,8 +608,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:slide-in":{"revision":1,"fields":{"TabContainer.pageSlide":true}}}}
+        }
       },
       "_type": "Control"
     },
@@ -644,6 +644,7 @@
         "Core": {"name":"FadeIn","id":"ctrl_1786261660013","description":"Fade in: the page fading in.","controlType":"TabContainer"},
         "Transform": {"x":305,"y":112,"width":236,"height":128},
         "TabContainer": {"stripSize":24,"pages":[{"id":"osc","label":"OSC"},{"id":"filter","label":"FILTER"},{"id":"amp","label":"AMP"}],"pageFade":true,"demo":"tour"},
+        "Animations": {"presetSettings":{"ce:tab-container:fade-in":{"revision":1,"fields":{"TabContainer.pageFade":true}}}},
         "Children": {
           "_children": {
             "ctrl_1786261660014": {
@@ -703,8 +704,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:fade-in":{"revision":1,"fields":{"TabContainer.pageFade":true}}}}
+        }
       },
       "_type": "Control"
     },
@@ -740,6 +740,7 @@
         "Core": {"name":"Name","id":"ctrl_1786261660024","description":"Name: the page's name thrown up over it.","controlType":"TabContainer"},
         "Transform": {"x":567,"y":112,"width":236,"height":128},
         "TabContainer": {"stripSize":24,"pages":[{"id":"osc","label":"OSC"},{"id":"filter","label":"FILTER"},{"id":"amp","label":"AMP"}],"nameThrown":true,"demo":"tour"},
+        "Animations": {"presetSettings":{"ce:tab-container:name":{"revision":1,"fields":{"TabContainer.nameThrown":true}}}},
         "Children": {
           "_children": {
             "ctrl_1786261660025": {
@@ -799,8 +800,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:name":{"revision":1,"fields":{"TabContainer.nameThrown":true}}}}
+        }
       },
       "_type": "Control"
     },
@@ -836,6 +836,7 @@
         "Core": {"name":"Dots","id":"ctrl_1786261660035","description":"Dots: a dot per page along its foot, the one showing drawn long.","controlType":"TabContainer"},
         "Transform": {"x":829,"y":112,"width":236,"height":128},
         "TabContainer": {"stripSize":24,"pages":[{"id":"osc","label":"OSC"},{"id":"filter","label":"FILTER"},{"id":"amp","label":"AMP"}],"pageDots":true,"demo":"tour"},
+        "Animations": {"presetSettings":{"ce:tab-container:dots":{"revision":1,"fields":{"TabContainer.pageDots":true}}}},
         "Children": {
           "_children": {
             "ctrl_1786261660036": {
@@ -895,8 +896,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:dots":{"revision":1,"fields":{"TabContainer.pageDots":true}}}}
+        }
       },
       "_type": "Control"
     },

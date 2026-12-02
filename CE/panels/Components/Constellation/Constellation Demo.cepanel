@@ -224,7 +224,7 @@
         "Core": {"name":"Drift","id":"ctrl_1779162604002","description":"Drift: the probe drifts over the map; never sent.","controlType":"Constellation"},
         "Transform": {"x":305,"y":112,"width":236,"height":160},
         "Constellation": {"wanderRate":0.05,"demo":"drift"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:drift":{"revision":1,"fields":{"Constellation.demo":"drift"}}}}
+        "Animations": {"presetSettings":{"ce:constellation:drift":{"revision":1,"fields":{"Constellation.demo":"drift"}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"Tour","id":"ctrl_1779162604006","description":"Tour: a hand carries the probe star to star.","controlType":"Constellation"},
         "Transform": {"x":567,"y":112,"width":236,"height":160},
         "Constellation": {"wanderRate":0.062,"demo":"tour"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:tour":{"revision":1,"fields":{"Constellation.demo":"tour"}}}}
+        "Animations": {"presetSettings":{"ce:constellation:tour":{"revision":1,"fields":{"Constellation.demo":"tour"}}}}
       },
       "_type": "Control"
     },

@@ -161,7 +161,7 @@
         "Background": {"_children":{"Fill":{"colour":"14EAF7F8"},"Border":{"enabled":false},"Corners":{"radius":6}}},
         "Text": {"content":"Filter Cutoff","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
         "Label": {"demoWords":"Resonance, Drive, Key Track"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"typeIn":{"_type":"Animation","name":"typeIn","enabled":true,"kind":"text","effect":"typewriter","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":60,"duration":300,"trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:typewriter","revision":1,"from":"typeIn"}}}}
+        "Animations": {"_children":{"typeIn":{"_type":"Animation","name":"typeIn","enabled":true,"kind":"text","effect":"typewriter","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":60,"duration":300,"trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:typewriter","revision":1,"from":"typeIn"}}}}
       },
       "_type": "Control"
     },
@@ -199,7 +199,7 @@
         "Background": {"_children":{"Fill":{"colour":"14EAF7F8"},"Border":{"enabled":false},"Corners":{"radius":6}}},
         "Text": {"content":"Oscillator 1","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
         "Label": {"demoWords":"Oscillator 2, Sub, Noise"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"explodeIn":{"_type":"Animation","name":"explodeIn","enabled":true,"kind":"text","effect":"explode","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"letter","order":"random","stagger":22,"duration":640,"scatter":40,"scale":2.6,"trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:explode","revision":1,"from":"explodeIn"}}}}
+        "Animations": {"_children":{"explodeIn":{"_type":"Animation","name":"explodeIn","enabled":true,"kind":"text","effect":"explode","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"letter","order":"random","stagger":22,"duration":640,"scatter":40,"scale":2.6,"trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:explode","revision":1,"from":"explodeIn"}}}}
       },
       "_type": "Control"
     },
@@ -237,7 +237,7 @@
         "Background": {"_children":{"Fill":{"colour":"14EAF7F8"},"Border":{"enabled":false},"Corners":{"radius":6}}},
         "Text": {"content":"Envelope","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
         "Label": {"demoWords":"Attack, Decay, Release"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"reelIn":{"_type":"Animation","name":"reelIn","enabled":true,"kind":"text","effect":"reel","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":70,"duration":900,"spins":6,"trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:reel","revision":1,"from":"reelIn"}}}}
+        "Animations": {"_children":{"reelIn":{"_type":"Animation","name":"reelIn","enabled":true,"kind":"text","effect":"reel","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":70,"duration":900,"spins":6,"trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:reel","revision":1,"from":"reelIn"}}}}
       },
       "_type": "Control"
     },
@@ -275,7 +275,7 @@
         "Background": {"_children":{"Fill":{"colour":"14EAF7F8"},"Border":{"enabled":false},"Corners":{"radius":6}}},
         "Text": {"content":"LFO Rate","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
         "Label": {"demoWords":"LFO Depth, Sync, Fade"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"partIn":{"_type":"Animation","name":"partIn","enabled":true,"kind":"text","effect":"part","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":0,"duration":900,"trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:part","revision":1,"from":"partIn"}}}}
+        "Animations": {"_children":{"partIn":{"_type":"Animation","name":"partIn","enabled":true,"kind":"text","effect":"part","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":0,"duration":900,"trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:part","revision":1,"from":"partIn"}}}}
       },
       "_type": "Control"
     },
@@ -313,7 +313,7 @@
         "Background": {"_children":{"Fill":{"colour":"14EAF7F8"},"Border":{"enabled":false},"Corners":{"radius":6}}},
         "Text": {"content":"Chorus","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
         "Label": {"demoWords":"Phaser, Flanger, Delay"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"wipeIn":{"_type":"Animation","name":"wipeIn","enabled":true,"kind":"text","effect":"wipe","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":700,"direction":"right","trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:wipe","revision":1,"from":"wipeIn"}}}}
+        "Animations": {"_children":{"wipeIn":{"_type":"Animation","name":"wipeIn","enabled":true,"kind":"text","effect":"wipe","way":"in","delay":250,"easing":"outQuad","iterations":1,"split":"whole","order":"forward","stagger":0,"duration":700,"direction":"right","trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:wipe","revision":1,"from":"wipeIn"}}}}
       },
       "_type": "Control"
     },
@@ -351,7 +351,7 @@
         "Background": {"_children":{"Fill":{"colour":"14EAF7F8"},"Border":{"enabled":false},"Corners":{"radius":6}}},
         "Text": {"content":"Patch 042","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
         "Label": {"demoWords":"Patch 043, Patch 044, Patch 045"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"shimmer":{"_type":"Animation","name":"shimmer","enabled":true,"kind":"text","effect":"shimmer","way":"in","delay":0,"easing":"outQuad","iterations":"infinite","split":"letter","order":"forward","stagger":70,"duration":900,"colour":"FFFFFFFF","trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:shimmer","revision":1,"from":"shimmer"}}}}
+        "Animations": {"_children":{"shimmer":{"_type":"Animation","name":"shimmer","enabled":true,"kind":"text","effect":"shimmer","way":"in","delay":0,"easing":"outQuad","iterations":"infinite","split":"letter","order":"forward","stagger":70,"duration":900,"colour":"FFFFFFFF","trigger":{"type":"always"},"targets":[{"path":"Text"}],"preset":{"id":"ce:label:shimmer","revision":1,"from":"shimmer"}}}}
       },
       "_type": "Control"
     },

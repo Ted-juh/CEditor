@@ -224,7 +224,7 @@
         "Core": {"name":"TargetBars","id":"ctrl_1733794576002","description":"Target bars: a bar for each target along the foot.","controlType":"Constellation"},
         "Transform": {"x":305,"y":112,"width":236,"height":160},
         "Constellation": {"running":true,"wanderRate":0.05,"targetBars":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:target-bars":{"revision":1,"fields":{"Constellation.targetBars":true}}}}
+        "Animations": {"presetSettings":{"ce:constellation:target-bars":{"revision":1,"fields":{"Constellation.targetBars":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"LinkPulse","id":"ctrl_1733794576006","description":"Link pulse: light travelling the links between stars.","controlType":"Constellation"},
         "Transform": {"x":567,"y":112,"width":236,"height":160},
         "Constellation": {"running":true,"wanderRate":0.062,"linkPulse":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:link-pulse":{"revision":1,"fields":{"Constellation.linkPulse":true}}}}
+        "Animations": {"presetSettings":{"ce:constellation:link-pulse":{"revision":1,"fields":{"Constellation.linkPulse":true}}}}
       },
       "_type": "Control"
     },

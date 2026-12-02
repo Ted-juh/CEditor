@@ -159,7 +159,7 @@
         "Core": {"name":"Drill","id":"ctrl_1767272996002","description":"Drill: a hand presses it now and then; never sent.","controlType":"Panic"},
         "Transform": {"x":402,"y":112,"width":200,"height":76},
         "Panic": {"demo":"drill"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:panic:drill":{"revision":1,"fields":{"Panic.demo":"drill"}}}}
+        "Animations": {"presetSettings":{"ce:panic:drill":{"revision":1,"fields":{"Panic.demo":"drill"}}}}
       },
       "_type": "Control"
     },

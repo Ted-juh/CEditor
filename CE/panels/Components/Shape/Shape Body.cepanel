@@ -159,7 +159,7 @@
         "Core": {"name":"Spin","id":"ctrl_1781733837002","description":"Spin: turning slowly about its centre.","controlType":"Shape"},
         "Transform": {"x":218,"y":120,"width":96,"height":80},
         "Shape": {"kind":"ellipse","fillEnabled":false,"fillColour":"00000000","strokeColour":"FF5AB4FF","strokeWidth":3,"spin":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:shape:spin":{"revision":1,"fields":{"Shape.spin":true}}}}
+        "Animations": {"presetSettings":{"ce:shape:spin":{"revision":1,"fields":{"Shape.spin":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Ripple","id":"ctrl_1781733837006","description":"Ripple: rings of its outline spreading from it.","controlType":"Shape"},
         "Transform": {"x":454,"y":120,"width":96,"height":80},
         "Shape": {"kind":"hexagon","fillColour":"332AC3A6","strokeColour":"FF2AC3A6","strokeWidth":2,"ripple":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:shape:ripple":{"revision":1,"fields":{"Shape.ripple":true}}}}
+        "Animations": {"presetSettings":{"ce:shape:ripple":{"revision":1,"fields":{"Shape.ripple":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Glow","id":"ctrl_1781733837010","description":"Glow: a glow breathing about it.","controlType":"Shape"},
         "Transform": {"x":690,"y":120,"width":96,"height":80},
         "Shape": {"kind":"star","fillColour":"FFFFC24D","strokeColour":"FFB8860B","strokeWidth":1.5,"glow":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:shape:glow":{"revision":1,"fields":{"Shape.glow":true}}}}
+        "Animations": {"presetSettings":{"ce:shape:glow":{"revision":1,"fields":{"Shape.glow":true}}}}
       },
       "_type": "Control"
     },

@@ -416,7 +416,7 @@
         "Core": {"name":"Contour","id":"ctrl_1727680736002","description":"Contour: a line through the melody, in time.","controlType":"Phrase"},
         "Transform": {"x":43,"y":112,"width":260,"height":150},
         "Phrase": {"rate":5,"contour":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:phrase:contour":{"revision":1,"fields":{"Phrase.contour":true}}}}
+        "Animations": {"presetSettings":{"ce:phrase:contour":{"revision":1,"fields":{"Phrase.contour":true}}}}
       },
       "_type": "Control"
     },
@@ -452,7 +452,7 @@
         "Core": {"name":"RowLight","id":"ctrl_1727680736006","description":"Row light: the gutter's label lit for each row sounding.","controlType":"Phrase"},
         "Transform": {"x":329,"y":112,"width":260,"height":150},
         "Phrase": {"rate":6.2,"rowLight":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:phrase:row-light":{"revision":1,"fields":{"Phrase.rowLight":true}}}}
+        "Animations": {"presetSettings":{"ce:phrase:row-light":{"revision":1,"fields":{"Phrase.rowLight":true}}}}
       },
       "_type": "Control"
     },
@@ -488,7 +488,7 @@
         "Core": {"name":"BarFlash","id":"ctrl_1727680736010","description":"Bar flash: the bar line flashing as the head crosses it.","controlType":"Phrase"},
         "Transform": {"x":615,"y":112,"width":260,"height":150},
         "Phrase": {"rate":7.4,"barFlash":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:phrase:bar-flash":{"revision":1,"fields":{"Phrase.barFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:phrase:bar-flash":{"revision":1,"fields":{"Phrase.barFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -524,7 +524,7 @@
         "Core": {"name":"Velocity","id":"ctrl_1727680736014","description":"Velocity: each note's velocity drawn in its cell.","controlType":"Phrase"},
         "Transform": {"x":901,"y":112,"width":260,"height":150},
         "Phrase": {"rate":8.6,"velocityBars":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:phrase:velocity":{"revision":1,"fields":{"Phrase.velocityBars":true}}}}
+        "Animations": {"presetSettings":{"ce:phrase:velocity":{"revision":1,"fields":{"Phrase.velocityBars":true}}}}
       },
       "_type": "Control"
     },

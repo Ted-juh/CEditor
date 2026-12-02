@@ -257,6 +257,7 @@
         "Core": {"name":"Tour","id":"ctrl_1785547212002","description":"Tour: the pages in turn, drawn, never sent.","controlType":"TabContainer"},
         "Transform": {"x":436,"y":112,"width":236,"height":128},
         "TabContainer": {"stripSize":24,"pages":[{"id":"osc","label":"OSC"},{"id":"filter","label":"FILTER"},{"id":"amp","label":"AMP"}],"demo":"tour"},
+        "Animations": {"presetSettings":{"ce:tab-container:tour":{"revision":1,"fields":{"TabContainer.demo":"tour"}}}},
         "Children": {
           "_children": {
             "ctrl_1785547212003": {
@@ -316,8 +317,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:tour":{"revision":1,"fields":{"TabContainer.demo":"tour"}}}}
+        }
       },
       "_type": "Control"
     },

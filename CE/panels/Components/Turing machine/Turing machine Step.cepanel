@@ -416,7 +416,7 @@
         "Core": {"name":"HeadGlow","id":"ctrl_1729125907002","description":"Head glow: a glow round the step playing.","controlType":"Turing"},
         "Transform": {"x":43,"y":120,"width":236,"height":112},
         "Turing": {"rate":3,"randomness":0.15,"headGlow":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:head-glow":{"revision":1,"fields":{"Turing.headGlow":true}}}}
+        "Animations": {"presetSettings":{"ce:turing:head-glow":{"revision":1,"fields":{"Turing.headGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -452,7 +452,7 @@
         "Core": {"name":"StepFlash","id":"ctrl_1729125907006","description":"Step flash: each step flashes as the head reaches it.","controlType":"Turing"},
         "Transform": {"x":305,"y":120,"width":236,"height":112},
         "Turing": {"rate":3,"randomness":0.15,"stepFlash":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:step-flash":{"revision":1,"fields":{"Turing.stepFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:turing:step-flash":{"revision":1,"fields":{"Turing.stepFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -488,7 +488,7 @@
         "Core": {"name":"Trail","id":"ctrl_1729125907010","description":"Trail: the steps just played lit behind the head.","controlType":"Turing"},
         "Transform": {"x":567,"y":120,"width":236,"height":112},
         "Turing": {"rate":3,"randomness":0.15,"headTrail":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:trail":{"revision":1,"fields":{"Turing.headTrail":true}}}}
+        "Animations": {"presetSettings":{"ce:turing:trail":{"revision":1,"fields":{"Turing.headTrail":true}}}}
       },
       "_type": "Control"
     },
@@ -524,7 +524,7 @@
         "Core": {"name":"ValueThrown","id":"ctrl_1729125907014","description":"Value thrown: each step's value thrown up as it plays.","controlType":"Turing"},
         "Transform": {"x":829,"y":120,"width":236,"height":112},
         "Turing": {"rate":3,"randomness":0.15,"valueThrown":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:turing:value-thrown":{"revision":1,"fields":{"Turing.valueThrown":true}}}}
+        "Animations": {"presetSettings":{"ce:turing:value-thrown":{"revision":1,"fields":{"Turing.valueThrown":true}}}}
       },
       "_type": "Control"
     },

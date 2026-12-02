@@ -159,7 +159,7 @@
         "Core": {"name":"Velocity","id":"ctrl_1728593043002","description":"Velocity: a stalk under each note, as hard as it was hit.","controlType":"Recorder"},
         "Transform": {"x":45,"y":116,"width":320,"height":128},
         "Recorder": {"seconds":3,"velocityStalks":true,"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:velocity":{"revision":1,"fields":{"Recorder.velocityStalks":true}}}}
+        "Animations": {"presetSettings":{"ce:recorder:velocity":{"revision":1,"fields":{"Recorder.velocityStalks":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Contour","id":"ctrl_1728593043006","description":"Contour: the melody's line through its notes.","controlType":"Recorder"},
         "Transform": {"x":395,"y":116,"width":320,"height":128},
         "Recorder": {"seconds":3,"contour":true,"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:contour":{"revision":1,"fields":{"Recorder.contour":true}}}}
+        "Animations": {"presetSettings":{"ce:recorder:contour":{"revision":1,"fields":{"Recorder.contour":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"LoopSeam","id":"ctrl_1728593043010","description":"Loop seam: the roll flashes as the playhead comes round.","controlType":"Recorder"},
         "Transform": {"x":745,"y":116,"width":320,"height":128},
         "Recorder": {"seconds":3,"seamFlash":true,"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:loop-seam":{"revision":1,"fields":{"Recorder.seamFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:recorder:loop-seam":{"revision":1,"fields":{"Recorder.seamFlash":true}}}}
       },
       "_type": "Control"
     },

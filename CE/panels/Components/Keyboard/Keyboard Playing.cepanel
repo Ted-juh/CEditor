@@ -165,7 +165,7 @@
         "Transform": {"x":50,"y":96,"width":340,"height":96},
         "Keyboard": {"latch":true,"key":2,"scale":"minor"},
         "Text": {"_children":{"Fill":{"colour":"FFF4F4F4"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:latch-chords":{"revision":1,"fields":{"Keyboard.latch":true}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:latch-chords":{"revision":1,"fields":{"Keyboard.latch":true}}}}
       },
       "_type": "Control"
     },
@@ -202,7 +202,7 @@
         "Transform": {"x":430,"y":96,"width":340,"height":96},
         "Keyboard": {"followPanelKey":true,"key":2,"scale":"minor"},
         "Text": {"_children":{"Fill":{"colour":"FFF4F4F4"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:scale-guide":{"revision":1,"fields":{"Keyboard.followPanelKey":true,"Keyboard.scaleLock":"off"}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:scale-guide":{"revision":1,"fields":{"Keyboard.followPanelKey":true,"Keyboard.scaleLock":"off"}}}}
       },
       "_type": "Control"
     },
@@ -239,7 +239,7 @@
         "Transform": {"x":50,"y":290,"width":340,"height":96},
         "Keyboard": {"scaleLock":"quantize","followPanelKey":true,"key":2,"scale":"minor"},
         "Text": {"_children":{"Fill":{"colour":"FFF4F4F4"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:snap-to-key":{"revision":1,"fields":{"Keyboard.followPanelKey":true,"Keyboard.scaleLock":"quantize"}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:snap-to-key":{"revision":1,"fields":{"Keyboard.followPanelKey":true,"Keyboard.scaleLock":"quantize"}}}}
       },
       "_type": "Control"
     },
@@ -276,7 +276,7 @@
         "Transform": {"x":430,"y":290,"width":340,"height":96},
         "Keyboard": {"scaleLock":"refuse","followPanelKey":true,"key":2,"scale":"minor"},
         "Text": {"_children":{"Fill":{"colour":"FFF4F4F4"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:only-in-key":{"revision":1,"fields":{"Keyboard.followPanelKey":true,"Keyboard.scaleLock":"refuse"}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:only-in-key":{"revision":1,"fields":{"Keyboard.followPanelKey":true,"Keyboard.scaleLock":"refuse"}}}}
       },
       "_type": "Control"
     },

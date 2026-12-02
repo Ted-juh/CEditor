@@ -28,6 +28,7 @@
 // The cache is keyed by a digest of exactly what was drawn.
 
 import { MOTION_AT_REST } from './motionSources.js';
+import { animationsPlay } from './sceneryModel.js';
 import { boxElement, svgToDataUrl, whyBackgroundNotDrawable } from './partsToSvg.js';
 import { anchoredPositions, fitSettings, fitsAnyAxis, fittedSizeDeep } from './containerFit.js';
 import { getChildControls, contentOrigin } from './containment.js';
@@ -123,6 +124,12 @@ export function whyControlNotScenery(control) {
   }
 
   for (const name of Object.keys(children)) {
+    // Every type an animation can go on starts with an Animations section (2026-12-02): empty, or
+    // holding only animations switched off, it draws nothing and is passed over like Text.
+    if (name === 'Animations') {
+      if (animationsPlay(control)) return 'it has an animation that plays';
+      continue;
+    }
     if (MOTION_AT_REST[name]) {
       if (!MOTION_AT_REST[name](children[name])) return `its ${name} section moves`;
       continue;

@@ -224,7 +224,7 @@
         "Core": {"name":"BeatFlash","id":"ctrl_1786626019002","description":"Beat flash: the face flashes on each beat, harder on the one.","controlType":"Transport"},
         "Transform": {"x":43,"y":126,"width":236,"height":72},
         "Transport": {"bpm":100,"beatFlash":true,"demo":"run"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:transport:beat-flash":{"revision":1,"fields":{"Transport.beatFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:transport:beat-flash":{"revision":1,"fields":{"Transport.beatFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"BeatLamps","id":"ctrl_1786626019006","description":"Beat lamps: a lamp for each beat of the bar, the one it is on lit.","controlType":"Transport"},
         "Transform": {"x":305,"y":126,"width":236,"height":72},
         "Transport": {"beatLamps":true,"demo":"run"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:transport:beat-lamps":{"revision":1,"fields":{"Transport.beatLamps":true}}}}
+        "Animations": {"presetSettings":{"ce:transport:beat-lamps":{"revision":1,"fields":{"Transport.beatLamps":true}}}}
       },
       "_type": "Control"
     },
@@ -296,7 +296,7 @@
         "Core": {"name":"Pendulum","id":"ctrl_1786626019010","description":"Pendulum: a metronome's needle swinging beat to beat.","controlType":"Transport"},
         "Transform": {"x":567,"y":126,"width":236,"height":72},
         "Transport": {"bpm":90,"pendulum":true,"demo":"run"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:transport:pendulum":{"revision":1,"fields":{"Transport.pendulum":true}}}}
+        "Animations": {"presetSettings":{"ce:transport:pendulum":{"revision":1,"fields":{"Transport.pendulum":true}}}}
       },
       "_type": "Control"
     },
@@ -332,7 +332,7 @@
         "Core": {"name":"DownbeatRing","id":"ctrl_1786626019014","description":"Downbeat ring: a ring from the play button as each bar begins.","controlType":"Transport"},
         "Transform": {"x":829,"y":126,"width":236,"height":72},
         "Transport": {"downbeatRing":true,"demo":"run"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:transport:downbeat-ring":{"revision":1,"fields":{"Transport.downbeatRing":true}}}}
+        "Animations": {"presetSettings":{"ce:transport:downbeat-ring":{"revision":1,"fields":{"Transport.downbeatRing":true}}}}
       },
       "_type": "Control"
     },

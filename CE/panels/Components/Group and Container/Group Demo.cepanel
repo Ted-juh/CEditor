@@ -203,6 +203,7 @@
         "Transform": {"x":444,"y":112,"width":220,"height":130},
         "Text": {"content":"OSC","_children":{"Position":{"justification":"top"}}},
         "Frame": {"accentColour":"FF5CD3FF","demo":"spotlight"},
+        "Animations": {"presetSettings":{"ce:group:spotlight":{"revision":1,"fields":{"Frame.demo":"spotlight"}}}},
         "Children": {
           "_children": {
             "ctrl_1748943118003": {
@@ -238,8 +239,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:group:spotlight":{"revision":1,"fields":{"Frame.demo":"spotlight"}}}}
+        }
       },
       "_type": "Control"
     },

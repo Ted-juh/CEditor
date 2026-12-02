@@ -105,12 +105,14 @@ test('Glide, Snap and Spring take the place of the knob\'s own glide, linked, in
       assert.equal(node.duration, byId(slug).preset.animations[name].duration);
     }
   }
-  // A Spring after a Glide takes the Glide's place; the same preset again adds a copy, as any does.
+  // A Spring after a Glide takes the Glide's place; the same preset again, its copies unchanged, is not
+  // doubled (2026-12-02): they are put back in their places (animationPresetModel.js applyPresetPatch).
   const turned = applied(applied(createControl('Knob'), byId('glide').preset), byId('spring').preset);
   assert.deepEqual(Object.keys(turned._children.Animations._children).sort(), ['pointerSlide', 'rangeSlide']);
   assert.equal(presetLink(turned._children.Animations._children.pointerSlide).id, byId('spring').id);
   const twice = applied(applied(createControl('Knob'), byId('glide').preset), byId('glide').preset);
-  assert.deepEqual(Object.keys(twice._children.Animations._children).sort(), ['pointerSlide', 'pointerSlide2', 'rangeSlide', 'rangeSlide2']);
+  assert.deepEqual(Object.keys(twice._children.Animations._children).sort(), ['pointerSlide', 'rangeSlide']);
+  assert.equal(presetLink(twice._children.Animations._children.pointerSlide).id, byId('glide').id);
   // Something that eases other things on the same change is not taken over.
   const knob = createControl('Knob');
   const other = { ...byId('glide').preset, id: 'ce:knob:test-other', animations: { onlyFill: { ...byId('glide').preset.animations.rangeSlide, name: 'onlyFill', targets: [{ path: 'Parts.bodyTrackFill.Layout.width', properties: ['size'] }] } } };

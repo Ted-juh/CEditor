@@ -166,7 +166,7 @@
         "Core": {"name":"ValueThrown","id":"ctrl_1718941770002","description":"Value thrown: the amount thrown up as a hand lets go of a cell.","controlType":"Matrix"},
         "Transform": {"x":174,"y":112,"width":236,"height":150},
         "Matrix": {"valueThrown":true,"demo":"patch"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:matrix:value-thrown":{"revision":1,"fields":{"Matrix.valueThrown":true}}}}
+        "Animations": {"presetSettings":{"ce:matrix:value-thrown":{"revision":1,"fields":{"Matrix.valueThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -202,7 +202,7 @@
         "Core": {"name":"ActiveHalo","id":"ctrl_1718941770006","description":"Active halo: the cell held, its row and its column lit.","controlType":"Matrix"},
         "Transform": {"x":436,"y":112,"width":236,"height":150},
         "Matrix": {"activeHalo":true,"demo":"patch"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:matrix:active-halo":{"revision":1,"fields":{"Matrix.activeHalo":true}}}}
+        "Animations": {"presetSettings":{"ce:matrix:active-halo":{"revision":1,"fields":{"Matrix.activeHalo":true}}}}
       },
       "_type": "Control"
     },
@@ -238,7 +238,7 @@
         "Core": {"name":"ChangeFlash","id":"ctrl_1718941770010","description":"Change flash: a cell set by a script or the synth flashes.","controlType":"Matrix"},
         "Transform": {"x":698,"y":112,"width":236,"height":150},
         "Matrix": {"amounts":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"changeFlash":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:matrix:change-flash":{"revision":1,"fields":{"Matrix.changeFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:matrix:change-flash":{"revision":1,"fields":{"Matrix.changeFlash":true}}}}
       },
       "_type": "Control"
     },

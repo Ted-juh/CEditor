@@ -166,7 +166,7 @@
         "Core": {"name":"Morph","id":"ctrl_1732290739002","description":"Morph: a new shape is eased into, not jumped to.","controlType":"Envelope"},
         "Transform": {"x":50,"y":96,"height":150},
         "Envelope": {"points":[{"id":"morph0","x":0,"y":0,"curve":"linear","tension":0},{"id":"morph1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"morph2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"morph3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"morphMs":280},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:morph":{"revision":1,"fields":{"Envelope.morphMs":280}}}}
+        "Animations": {"presetSettings":{"ce:envelope:morph":{"revision":1,"fields":{"Envelope.morphMs":280}}}}
       },
       "_type": "Control"
     },
@@ -202,7 +202,7 @@
         "Core": {"name":"Ghost","id":"ctrl_1732290739006","description":"Ghost: the old shape stays faintly, then fades.","controlType":"Envelope"},
         "Transform": {"x":370,"y":96,"height":150},
         "Envelope": {"points":[{"id":"ghost0","x":0,"y":0,"curve":"linear","tension":0},{"id":"ghost1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"ghost2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"ghost3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"ghost":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:ghost":{"revision":1,"fields":{"Envelope.ghost":true}}}}
+        "Animations": {"presetSettings":{"ce:envelope:ghost":{"revision":1,"fields":{"Envelope.ghost":true}}}}
       },
       "_type": "Control"
     },
@@ -238,7 +238,7 @@
         "Core": {"name":"DrawOn","id":"ctrl_1732290739010","description":"Draw on: the curve draws itself left to right, the fill coming up under it.","controlType":"Envelope"},
         "Transform": {"x":690,"y":96,"height":150},
         "Envelope": {"points":[{"id":"drawon0","x":0,"y":0,"curve":"linear","tension":0},{"id":"drawon1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"drawon2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"drawon3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"drawOn":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:draw-on":{"revision":1,"fields":{"Envelope.drawOn":true}}}}
+        "Animations": {"presetSettings":{"ce:envelope:draw-on":{"revision":1,"fields":{"Envelope.drawOn":true}}}}
       },
       "_type": "Control"
     },
@@ -274,7 +274,7 @@
         "Core": {"name":"PointsIn","id":"ctrl_1732290739014","description":"Points in: its points pop in one after another.","controlType":"Envelope"},
         "Transform": {"x":50,"y":350,"height":150},
         "Envelope": {"points":[{"id":"pointsin0","x":0,"y":0,"curve":"linear","tension":0},{"id":"pointsin1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"pointsin2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"pointsin3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"pointsIn":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:points-in":{"revision":1,"fields":{"Envelope.pointsIn":true}}}}
+        "Animations": {"presetSettings":{"ce:envelope:points-in":{"revision":1,"fields":{"Envelope.pointsIn":true}}}}
       },
       "_type": "Control"
     },

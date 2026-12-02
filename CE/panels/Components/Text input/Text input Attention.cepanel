@@ -167,7 +167,7 @@
         "Transform": {"x":56,"y":120,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"demoWords":"Bright Pad, Bass 02, Glass Lead"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"pulse":{"_type":"Animation","name":"pulse","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.5,"scale":1.05},{"at":1,"scale":1}],"duration":1600,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:textinput:pulse","revision":1,"from":"pulse"}}}}
+        "Animations": {"_children":{"pulse":{"_type":"Animation","name":"pulse","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.5,"scale":1.05},{"at":1,"scale":1}],"duration":1600,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:textinput:pulse","revision":1,"from":"pulse"}}}}
       },
       "_type": "Control"
     },
@@ -204,7 +204,7 @@
         "Transform": {"x":292,"y":120,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"demoWords":"Night Keys, Wire Lead"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"breathe":{"_type":"Animation","name":"breathe","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"opacity":1},{"at":0.5,"opacity":0.6},{"at":1,"opacity":1}],"duration":2400,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:textinput:breathe","revision":1,"from":"breathe"}}}}
+        "Animations": {"_children":{"breathe":{"_type":"Animation","name":"breathe","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"opacity":1},{"at":0.5,"opacity":0.6},{"at":1,"opacity":1}],"duration":2400,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:textinput:breathe","revision":1,"from":"breathe"}}}}
       },
       "_type": "Control"
     },
@@ -241,7 +241,7 @@
         "Transform": {"x":528,"y":120,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"demoWords":"Init, Sub Drone, Pluck Echo"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"lookHere":{"_type":"Animation","name":"lookHere","enabled":true,"kind":"keyframes","trigger":{"type":"script","from":["*"],"to":[]},"targets":[{"path":"Transform"}],"frames":[{"at":0,"y":0},{"at":0.3,"y":-10},{"at":0.55,"y":0},{"at":0.75,"y":-3},{"at":1,"y":0}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:textinput:look-here","revision":1,"from":"lookHere"}}}}
+        "Animations": {"_children":{"lookHere":{"_type":"Animation","name":"lookHere","enabled":true,"kind":"keyframes","trigger":{"type":"script","from":["*"],"to":[]},"targets":[{"path":"Transform"}],"frames":[{"at":0,"y":0},{"at":0.3,"y":-10},{"at":0.55,"y":0},{"at":0.75,"y":-3},{"at":1,"y":0}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:textinput:look-here","revision":1,"from":"lookHere"}}}}
       },
       "_type": "Control"
     },
@@ -278,7 +278,7 @@
         "Transform": {"x":764,"y":120,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"demoWords":"Moon Pad, Acid Bass"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"popIn":{"_type":"Animation","name":"popIn","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":0.2,"opacity":0},{"at":0.6,"scale":1.05,"opacity":1},{"at":1,"scale":1,"opacity":1}],"duration":560,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:textinput:pop-in","revision":1,"from":"popIn"}}}}
+        "Animations": {"_children":{"popIn":{"_type":"Animation","name":"popIn","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":0.2,"opacity":0},{"at":0.6,"scale":1.05,"opacity":1},{"at":1,"scale":1,"opacity":1}],"duration":560,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:textinput:pop-in","revision":1,"from":"popIn"}}}}
       },
       "_type": "Control"
     },
@@ -315,7 +315,7 @@
         "Transform": {"x":56,"y":280,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"demoWords":"Bright Pad, Bass 02, Glass Lead"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"beatPulse":{"_type":"Animation","name":"beatPulse","enabled":true,"kind":"keyframes","trigger":{"type":"beat","every":1},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.2,"scale":1.05},{"at":1,"scale":1}],"duration":280,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:textinput:beat-pulse","revision":1,"from":"beatPulse"}}}}
+        "Animations": {"_children":{"beatPulse":{"_type":"Animation","name":"beatPulse","enabled":true,"kind":"keyframes","trigger":{"type":"beat","every":1},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.2,"scale":1.05},{"at":1,"scale":1}],"duration":280,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:textinput:beat-pulse","revision":1,"from":"beatPulse"}}}}
       },
       "_type": "Control"
     },

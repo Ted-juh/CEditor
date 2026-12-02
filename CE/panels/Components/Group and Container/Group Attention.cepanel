@@ -378,6 +378,7 @@
         "Transform": {"x":51,"y":112,"width":220,"height":130},
         "Text": {"content":"OSC","_children":{"Position":{"justification":"top"}}},
         "Frame": {"accentColour":"FFF0B060"},
+        "Animations": {"_children":{"pulse":{"_type":"Animation","name":"pulse","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.5,"scale":1.03},{"at":1,"scale":1}],"duration":1600,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:group:pulse","revision":1,"from":"pulse"}}}},
         "Children": {
           "_children": {
             "ctrl_1705341115003": {
@@ -413,8 +414,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"pulse":{"_type":"Animation","name":"pulse","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.5,"scale":1.03},{"at":1,"scale":1}],"duration":1600,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:group:pulse","revision":1,"from":"pulse"}}}}
+        }
       },
       "_type": "Control"
     },
@@ -451,6 +451,7 @@
         "Transform": {"x":313,"y":112,"width":220,"height":130},
         "Text": {"content":"FILTER","_children":{"Position":{"justification":"top"}}},
         "Frame": {"accentColour":"FFF0B060"},
+        "Animations": {"_children":{"breathe":{"_type":"Animation","name":"breathe","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"opacity":1},{"at":0.5,"opacity":0.6},{"at":1,"opacity":1}],"duration":2400,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:group:breathe","revision":1,"from":"breathe"}}}},
         "Children": {
           "_children": {
             "ctrl_1705341115011": {
@@ -486,8 +487,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"breathe":{"_type":"Animation","name":"breathe","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"opacity":1},{"at":0.5,"opacity":0.6},{"at":1,"opacity":1}],"duration":2400,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:group:breathe","revision":1,"from":"breathe"}}}}
+        }
       },
       "_type": "Control"
     },
@@ -524,6 +524,7 @@
         "Transform": {"x":575,"y":112,"width":220,"height":130},
         "Text": {"content":"AMP","_children":{"Position":{"justification":"top"}}},
         "Frame": {"accentColour":"FFF0B060"},
+        "Animations": {"_children":{"lookHere":{"_type":"Animation","name":"lookHere","enabled":true,"kind":"keyframes","trigger":{"type":"script","from":["*"],"to":[]},"targets":[{"path":"Transform"}],"frames":[{"at":0,"y":0},{"at":0.3,"y":-6},{"at":0.55,"y":0},{"at":0.75,"y":-2},{"at":1,"y":0}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:group:look-here","revision":1,"from":"lookHere"}}}},
         "Children": {
           "_children": {
             "ctrl_1705341115019": {
@@ -559,8 +560,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"lookHere":{"_type":"Animation","name":"lookHere","enabled":true,"kind":"keyframes","trigger":{"type":"script","from":["*"],"to":[]},"targets":[{"path":"Transform"}],"frames":[{"at":0,"y":0},{"at":0.3,"y":-6},{"at":0.55,"y":0},{"at":0.75,"y":-2},{"at":1,"y":0}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:group:look-here","revision":1,"from":"lookHere"}}}}
+        }
       },
       "_type": "Control"
     },
@@ -597,6 +597,7 @@
         "Transform": {"x":837,"y":112,"width":220,"height":130},
         "Text": {"content":"LFO","_children":{"Position":{"justification":"top"}}},
         "Frame": {"accentColour":"FFF0B060"},
+        "Animations": {"_children":{"popIn":{"_type":"Animation","name":"popIn","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":0.6,"opacity":0},{"at":0.6,"scale":1.02,"opacity":1},{"at":1,"scale":1,"opacity":1}],"duration":560,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:group:pop-in","revision":1,"from":"popIn"}}}},
         "Children": {
           "_children": {
             "ctrl_1705341115027": {
@@ -632,8 +633,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"popIn":{"_type":"Animation","name":"popIn","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":0.6,"opacity":0},{"at":0.6,"scale":1.02,"opacity":1},{"at":1,"scale":1,"opacity":1}],"duration":560,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:group:pop-in","revision":1,"from":"popIn"}}}}
+        }
       },
       "_type": "Control"
     },
@@ -670,6 +670,7 @@
         "Transform": {"x":51,"y":362,"width":220,"height":130},
         "Text": {"content":"FX","_children":{"Position":{"justification":"top"}}},
         "Frame": {"accentColour":"FFF0B060"},
+        "Animations": {"_children":{"beatPulse":{"_type":"Animation","name":"beatPulse","enabled":true,"kind":"keyframes","trigger":{"type":"beat","every":1},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.2,"scale":1.03},{"at":1,"scale":1}],"duration":280,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:group:beat-pulse","revision":1,"from":"beatPulse"}}}},
         "Children": {
           "_children": {
             "ctrl_1705341115035": {
@@ -705,8 +706,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"beatPulse":{"_type":"Animation","name":"beatPulse","enabled":true,"kind":"keyframes","trigger":{"type":"beat","every":1},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.2,"scale":1.03},{"at":1,"scale":1}],"duration":280,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:group:beat-pulse","revision":1,"from":"beatPulse"}}}}
+        }
       },
       "_type": "Control"
     },

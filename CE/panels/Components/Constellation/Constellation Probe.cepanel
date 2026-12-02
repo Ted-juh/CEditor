@@ -288,7 +288,7 @@
         "Core": {"name":"Trail","id":"ctrl_1775464325002","description":"Trail: the probe's path left behind it, fading.","controlType":"Constellation"},
         "Transform": {"x":43,"y":112,"width":236,"height":160},
         "Constellation": {"running":true,"wanderRate":0.05,"probeTrail":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:trail":{"revision":1,"fields":{"Constellation.probeTrail":true}}}}
+        "Animations": {"presetSettings":{"ce:constellation:trail":{"revision":1,"fields":{"Constellation.probeTrail":true}}}}
       },
       "_type": "Control"
     },
@@ -324,7 +324,7 @@
         "Core": {"name":"Ripple","id":"ctrl_1775464325006","description":"Ripple: ripples from the probe as it travels.","controlType":"Constellation"},
         "Transform": {"x":305,"y":112,"width":236,"height":160},
         "Constellation": {"running":true,"wanderRate":0.062,"probeRipple":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:ripple":{"revision":1,"fields":{"Constellation.probeRipple":true}}}}
+        "Animations": {"presetSettings":{"ce:constellation:ripple":{"revision":1,"fields":{"Constellation.probeRipple":true}}}}
       },
       "_type": "Control"
     },
@@ -360,7 +360,7 @@
         "Core": {"name":"Weights","id":"ctrl_1775464325010","description":"Weights: a line to each star, as heavy as it weighs.","controlType":"Constellation"},
         "Transform": {"x":567,"y":112,"width":236,"height":160},
         "Constellation": {"running":true,"wanderRate":0.07400000000000001,"blendLines":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:weights":{"revision":1,"fields":{"Constellation.blendLines":true}}}}
+        "Animations": {"presetSettings":{"ce:constellation:weights":{"revision":1,"fields":{"Constellation.blendLines":true}}}}
       },
       "_type": "Control"
     },
@@ -396,7 +396,7 @@
         "Core": {"name":"RecallFlash","id":"ctrl_1775464325014","description":"Recall flash: the star it recalls flashes as it changes.","controlType":"Constellation"},
         "Transform": {"x":829,"y":112,"width":236,"height":160},
         "Constellation": {"running":true,"wanderRate":0.08600000000000001,"recallFlash":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:recall-flash":{"revision":1,"fields":{"Constellation.recallFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:constellation:recall-flash":{"revision":1,"fields":{"Constellation.recallFlash":true}}}}
       },
       "_type": "Control"
     },

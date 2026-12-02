@@ -327,7 +327,7 @@
         "Core": {"name":"Pulse","id":"ctrl_1751195441002","description":"Pulse: swells and settles, again and again.","controlType":"StepSequencer"},
         "Transform": {"x":45,"y":96,"width":440},
         "StepSequencer": {"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"pulse":{"_type":"Animation","name":"pulse","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.5,"scale":1.03},{"at":1,"scale":1}],"duration":1600,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:stepseq:pulse","revision":1,"from":"pulse"}}}}
+        "Animations": {"_children":{"pulse":{"_type":"Animation","name":"pulse","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.5,"scale":1.03},{"at":1,"scale":1}],"duration":1600,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:stepseq:pulse","revision":1,"from":"pulse"}}}}
       },
       "_type": "Control"
     },
@@ -363,7 +363,7 @@
         "Core": {"name":"Breathe","id":"ctrl_1751195441006","description":"Breathe: fades a little and back, slowly.","controlType":"StepSequencer"},
         "Transform": {"x":515,"y":96,"width":440},
         "StepSequencer": {"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"breathe":{"_type":"Animation","name":"breathe","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"opacity":1},{"at":0.5,"opacity":0.6},{"at":1,"opacity":1}],"duration":2400,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:stepseq:breathe","revision":1,"from":"breathe"}}}}
+        "Animations": {"_children":{"breathe":{"_type":"Animation","name":"breathe","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"opacity":1},{"at":0.5,"opacity":0.6},{"at":1,"opacity":1}],"duration":2400,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:stepseq:breathe","revision":1,"from":"breathe"}}}}
       },
       "_type": "Control"
     },
@@ -399,7 +399,7 @@
         "Core": {"name":"LookHere","id":"ctrl_1751195441010","description":"Look here: jumps, as a panel says \"play this\".","controlType":"StepSequencer"},
         "Transform": {"x":45,"y":330,"width":440},
         "StepSequencer": {"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"lookHere":{"_type":"Animation","name":"lookHere","enabled":true,"kind":"keyframes","trigger":{"type":"script","from":["*"],"to":[]},"targets":[{"path":"Transform"}],"frames":[{"at":0,"y":0},{"at":0.3,"y":-10},{"at":0.55,"y":0},{"at":0.75,"y":-3},{"at":1,"y":0}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:stepseq:look-here","revision":1,"from":"lookHere"}}}}
+        "Animations": {"_children":{"lookHere":{"_type":"Animation","name":"lookHere","enabled":true,"kind":"keyframes","trigger":{"type":"script","from":["*"],"to":[]},"targets":[{"path":"Transform"}],"frames":[{"at":0,"y":0},{"at":0.3,"y":-10},{"at":0.55,"y":0},{"at":0.75,"y":-3},{"at":1,"y":0}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:stepseq:look-here","revision":1,"from":"lookHere"}}}}
       },
       "_type": "Control"
     },
@@ -435,7 +435,7 @@
         "Core": {"name":"PopIn","id":"ctrl_1751195441014","description":"Pop in: grows in from nothing as the panel opens.","controlType":"StepSequencer"},
         "Transform": {"x":515,"y":330,"width":440},
         "StepSequencer": {"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"popIn":{"_type":"Animation","name":"popIn","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":0.2,"opacity":0},{"at":0.6,"scale":1.04,"opacity":1},{"at":1,"scale":1,"opacity":1}],"duration":560,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:stepseq:pop-in","revision":1,"from":"popIn"}}}}
+        "Animations": {"_children":{"popIn":{"_type":"Animation","name":"popIn","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":0.2,"opacity":0},{"at":0.6,"scale":1.04,"opacity":1},{"at":1,"scale":1,"opacity":1}],"duration":560,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:stepseq:pop-in","revision":1,"from":"popIn"}}}}
       },
       "_type": "Control"
     },
@@ -471,7 +471,7 @@
         "Core": {"name":"BeatPulse","id":"ctrl_1751195441018","description":"Beat pulse: pulses on each beat while the transport plays.","controlType":"StepSequencer"},
         "Transform": {"x":45,"y":564,"width":440},
         "StepSequencer": {"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"beatPulse":{"_type":"Animation","name":"beatPulse","enabled":true,"kind":"keyframes","trigger":{"type":"beat","every":1},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.2,"scale":1.04},{"at":1,"scale":1}],"duration":280,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:stepseq:beat-pulse","revision":1,"from":"beatPulse"}}}}
+        "Animations": {"_children":{"beatPulse":{"_type":"Animation","name":"beatPulse","enabled":true,"kind":"keyframes","trigger":{"type":"beat","every":1},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.2,"scale":1.04},{"at":1,"scale":1}],"duration":280,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:stepseq:beat-pulse","revision":1,"from":"beatPulse"}}}}
       },
       "_type": "Control"
     },

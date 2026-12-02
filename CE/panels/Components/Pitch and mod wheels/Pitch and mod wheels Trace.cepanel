@@ -256,7 +256,7 @@
         "Core": {"name":"BendArcPitch","id":"ctrl_1775388608002","description":"Bend arc: an arc beside it from rest to where it is.","controlType":"PitchWheel"},
         "Transform": {"x":79,"y":96,"width":56,"height":200},
         "Ribbon": {"bendArc":true,"demo":"vibrato"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:bend-arc":{"revision":1,"fields":{"Ribbon.bendArc":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:bend-arc":{"revision":1,"fields":{"Ribbon.bendArc":true}}}}
       },
       "_type": "Control"
     },
@@ -265,7 +265,7 @@
         "Core": {"name":"BendArcMod","id":"ctrl_1775388608003","description":"Bend arc: an arc beside it from rest to where it is.","controlType":"ModWheel"},
         "Transform": {"x":155,"y":96,"width":56,"height":200},
         "Ribbon": {"bendArc":true,"demo":"swell"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:bend-arc":{"revision":1,"fields":{"Ribbon.bendArc":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:bend-arc":{"revision":1,"fields":{"Ribbon.bendArc":true}}}}
       },
       "_type": "Control"
     },
@@ -301,7 +301,7 @@
         "Core": {"name":"EchoPitch","id":"ctrl_1775388608007","description":"Echo: ghosts of the notch where it just was.","controlType":"PitchWheel"},
         "Transform": {"x":309,"y":96,"width":56,"height":200},
         "Ribbon": {"echo":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:echo":{"revision":1,"fields":{"Ribbon.echo":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:echo":{"revision":1,"fields":{"Ribbon.echo":true}}}}
       },
       "_type": "Control"
     },
@@ -310,7 +310,7 @@
         "Core": {"name":"EchoMod","id":"ctrl_1775388608008","description":"Echo: ghosts of the notch where it just was.","controlType":"ModWheel"},
         "Transform": {"x":385,"y":96,"width":56,"height":200},
         "Ribbon": {"echo":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:echo":{"revision":1,"fields":{"Ribbon.echo":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:echo":{"revision":1,"fields":{"Ribbon.echo":true}}}}
       },
       "_type": "Control"
     },
@@ -346,7 +346,7 @@
         "Core": {"name":"TicksPitch","id":"ctrl_1775388608012","description":"Ticks: marks along the slot, a semitone apart, the nearest lit.","controlType":"PitchWheel"},
         "Transform": {"x":539,"y":96,"width":56,"height":200},
         "Ribbon": {"ticks":true,"demo":"vibrato"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:ticks":{"revision":1,"fields":{"Ribbon.ticks":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:ticks":{"revision":1,"fields":{"Ribbon.ticks":true}}}}
       },
       "_type": "Control"
     },
@@ -355,7 +355,7 @@
         "Core": {"name":"TicksMod","id":"ctrl_1775388608013","description":"Ticks: marks along the slot, a semitone apart, the nearest lit.","controlType":"ModWheel"},
         "Transform": {"x":615,"y":96,"width":56,"height":200},
         "Ribbon": {"ticks":true,"demo":"swell"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:ticks":{"revision":1,"fields":{"Ribbon.ticks":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:ticks":{"revision":1,"fields":{"Ribbon.ticks":true}}}}
       },
       "_type": "Control"
     },

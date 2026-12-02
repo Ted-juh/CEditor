@@ -256,7 +256,7 @@
         "Core": {"name":"Twinkle","id":"ctrl_1778606920002","description":"Twinkle: the stars twinkle, each at a pace of its own.","controlType":"Constellation"},
         "Transform": {"x":174,"y":112,"width":236,"height":160},
         "Constellation": {"running":true,"wanderRate":0.05,"twinkle":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:twinkle":{"revision":1,"fields":{"Constellation.twinkle":true}}}}
+        "Animations": {"presetSettings":{"ce:constellation:twinkle":{"revision":1,"fields":{"Constellation.twinkle":true}}}}
       },
       "_type": "Control"
     },
@@ -292,7 +292,7 @@
         "Core": {"name":"Halo","id":"ctrl_1778606920006","description":"Halo: each star's halo as big as its share.","controlType":"Constellation"},
         "Transform": {"x":436,"y":112,"width":236,"height":160},
         "Constellation": {"running":true,"wanderRate":0.062,"weightHalo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:halo":{"revision":1,"fields":{"Constellation.weightHalo":true}}}}
+        "Animations": {"presetSettings":{"ce:constellation:halo":{"revision":1,"fields":{"Constellation.weightHalo":true}}}}
       },
       "_type": "Control"
     },
@@ -328,7 +328,7 @@
         "Core": {"name":"NameThrown","id":"ctrl_1778606920010","description":"Name thrown: the recalled star's name thrown up.","controlType":"Constellation"},
         "Transform": {"x":698,"y":112,"width":236,"height":160},
         "Constellation": {"running":true,"wanderRate":0.07400000000000001,"nameThrown":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constellation:name-thrown":{"revision":1,"fields":{"Constellation.nameThrown":true}}}}
+        "Animations": {"presetSettings":{"ce:constellation:name-thrown":{"revision":1,"fields":{"Constellation.nameThrown":true}}}}
       },
       "_type": "Control"
     },

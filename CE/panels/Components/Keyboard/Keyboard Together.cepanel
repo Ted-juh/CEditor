@@ -164,7 +164,7 @@
         "Core": {"name":"PowerOnSweep","id":"ctrl_1725307437002","description":"Power-on sweep: every key lights in turn, low to high, as the panel opens.","controlType":"Keyboard"},
         "Transform": {"x":50,"y":96,"width":340,"height":96},
         "Text": {"_children":{"Fill":{"colour":"FF1E1B18"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"powerOnSweep":{"_type":"Animation","name":"powerOnSweep","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Parts.pianoKey"}],"frames":[{"at":0},{"at":0.35,"fill":"FFFFC24D"},{"at":1}],"duration":420,"delay":250,"easing":"outQuad","iterations":1,"direction":"normal","optionStagger":22,"optionOrder":"forward","preset":{"id":"ce:keyboard:power-on-sweep","revision":1,"from":"powerOnSweep"}}}}
+        "Animations": {"_children":{"powerOnSweep":{"_type":"Animation","name":"powerOnSweep","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Parts.pianoKey"}],"frames":[{"at":0},{"at":0.35,"fill":"FFFFC24D"},{"at":1}],"duration":420,"delay":250,"easing":"outQuad","iterations":1,"direction":"normal","optionStagger":22,"optionOrder":"forward","preset":{"id":"ce:keyboard:power-on-sweep","revision":1,"from":"powerOnSweep"}}}}
       },
       "_type": "Control"
     },
@@ -201,7 +201,7 @@
         "Transform": {"x":430,"y":96,"width":340,"height":96},
         "Keyboard": {"followPanelKey":true,"key":9,"scale":"minor"},
         "Text": {"_children":{"Fill":{"colour":"FF1E1B18"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"scaleReveal":{"_type":"Animation","name":"scaleReveal","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Parts.scaleKey"}],"frames":[{"at":0},{"at":0.4,"fill":"FFFFC24D"},{"at":1}],"duration":520,"delay":300,"easing":"outQuad","iterations":1,"direction":"normal","optionStagger":45,"optionOrder":"forward","preset":{"id":"ce:keyboard:scale-reveal","revision":1,"from":"scaleReveal"}}},"presetSettings":{"ce:keyboard:scale-reveal":{"revision":1,"fields":{"Keyboard.followPanelKey":true}}}}
+        "Animations": {"_children":{"scaleReveal":{"_type":"Animation","name":"scaleReveal","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Parts.scaleKey"}],"frames":[{"at":0},{"at":0.4,"fill":"FFFFC24D"},{"at":1}],"duration":520,"delay":300,"easing":"outQuad","iterations":1,"direction":"normal","optionStagger":45,"optionOrder":"forward","preset":{"id":"ce:keyboard:scale-reveal","revision":1,"from":"scaleReveal"}}},"presetSettings":{"ce:keyboard:scale-reveal":{"revision":1,"fields":{"Keyboard.followPanelKey":true}}}}
       },
       "_type": "Control"
     },
@@ -238,7 +238,7 @@
         "Transform": {"x":50,"y":290,"width":340,"height":96},
         "Keyboard": {"keyGlow":0.5,"afterglowMs":1400},
         "Text": {"_children":{"Fill":{"colour":"FF1E1B18"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:glissando-trail":{"revision":1,"fields":{"Keyboard.afterglowMs":1400,"Keyboard.keyGlow":0.5}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:glissando-trail":{"revision":1,"fields":{"Keyboard.afterglowMs":1400,"Keyboard.keyGlow":0.5}}}}
       },
       "_type": "Control"
     },
@@ -275,7 +275,7 @@
         "Transform": {"x":430,"y":290,"width":340,"height":96},
         "Keyboard": {"demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FF1E1B18"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"ripple":{"_type":"Animation","name":"ripple","enabled":true,"kind":"keyframes","trigger":{"type":"noteOn"},"targets":[{"path":"Parts.pianoKey"}],"frames":[{"at":0,"y":0},{"at":0.35,"y":2.5,"fill":"FFFFC24D"},{"at":1,"y":0}],"duration":380,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","optionStagger":26,"optionOrder":"fromChosen","preset":{"id":"ce:keyboard:ripple","revision":1,"from":"ripple"}}}}
+        "Animations": {"_children":{"ripple":{"_type":"Animation","name":"ripple","enabled":true,"kind":"keyframes","trigger":{"type":"noteOn"},"targets":[{"path":"Parts.pianoKey"}],"frames":[{"at":0,"y":0},{"at":0.35,"y":2.5,"fill":"FFFFC24D"},{"at":1,"y":0}],"duration":380,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","optionStagger":26,"optionOrder":"fromChosen","preset":{"id":"ce:keyboard:ripple","revision":1,"from":"ripple"}}}}
       },
       "_type": "Control"
     },

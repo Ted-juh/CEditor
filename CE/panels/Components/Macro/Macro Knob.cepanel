@@ -224,7 +224,7 @@
         "Core": {"name":"RingGlow","id":"ctrl_1705343816002","description":"Ring glow: a glow along the ring, brighter the further round.","controlType":"Macro"},
         "Transform": {"x":220,"y":112,"height":124},
         "Macro": {"ringGlow":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:ring-glow":{"revision":1,"fields":{"Macro.ringGlow":true}}}}
+        "Animations": {"presetSettings":{"ce:macro:ring-glow":{"revision":1,"fields":{"Macro.ringGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"RingTicks","id":"ctrl_1705343816006","description":"Ring ticks: ticks round the ring, lit as the turn passes.","controlType":"Macro"},
         "Transform": {"x":570,"y":112,"height":124},
         "Macro": {"ringTicks":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:ring-ticks":{"revision":1,"fields":{"Macro.ringTicks":true}}}}
+        "Animations": {"presetSettings":{"ce:macro:ring-ticks":{"revision":1,"fields":{"Macro.ringTicks":true}}}}
       },
       "_type": "Control"
     },
@@ -296,7 +296,7 @@
         "Core": {"name":"Trail","id":"ctrl_1705343816010","description":"Trail: a trail behind the pointer, fading.","controlType":"Macro"},
         "Transform": {"x":220,"y":348,"height":124},
         "Macro": {"turnTrail":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:trail":{"revision":1,"fields":{"Macro.turnTrail":true}}}}
+        "Animations": {"presetSettings":{"ce:macro:trail":{"revision":1,"fields":{"Macro.turnTrail":true}}}}
       },
       "_type": "Control"
     },
@@ -332,7 +332,7 @@
         "Core": {"name":"ValueThrown","id":"ctrl_1705343816014","description":"Value thrown: the value thrown up as a hand lets go.","controlType":"Macro"},
         "Transform": {"x":570,"y":348,"height":124},
         "Macro": {"valueThrown":true,"demo":"recall"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:value-thrown":{"revision":1,"fields":{"Macro.valueThrown":true}}}}
+        "Animations": {"presetSettings":{"ce:macro:value-thrown":{"revision":1,"fields":{"Macro.valueThrown":true}}}}
       },
       "_type": "Control"
     },

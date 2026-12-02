@@ -234,7 +234,7 @@
         "Core": {"name":"RollDigits","id":"ctrl_1740208479002","description":"Roll digits: only the characters that changed roll in their cells.","controlType":"LcdDisplay"},
         "Transform": {"x":60,"y":96,"height":92},
         "Display": {"lines":["TEMPO","{value} BPM"],"litColour":"FF2BE86A","unlitColour":"242BE86A","screenColour":"FF06371C","backlightColour":"FF0E5A2E","changeEffect":"roll","valueSourceId":"ctrl_1740208479003"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:roll-digits":{"revision":1,"fields":{"Display.changeEffect":"roll"}}}}
+        "Animations": {"presetSettings":{"ce:lcd:roll-digits":{"revision":1,"fields":{"Display.changeEffect":"roll"}}}}
       },
       "_type": "Control"
     },
@@ -278,7 +278,7 @@
         "Core": {"name":"FlashField","id":"ctrl_1740208479007","description":"Flash field: what changed lights inverse a moment.","controlType":"LcdDisplay"},
         "Transform": {"x":380,"y":96,"height":92},
         "Display": {"palette":"amber","lines":["CUTOFF","{value}"],"litColour":"FFFFB000","unlitColour":"26FFB000","screenColour":"FF241400","backlightColour":"FF4A2A00","changeEffect":"flash","valueSourceId":"ctrl_1740208479008"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:flash-field":{"revision":1,"fields":{"Display.changeEffect":"flash"}}}}
+        "Animations": {"presetSettings":{"ce:lcd:flash-field":{"revision":1,"fields":{"Display.changeEffect":"flash"}}}}
       },
       "_type": "Control"
     },
@@ -322,7 +322,7 @@
         "Core": {"name":"TypeOver","id":"ctrl_1740208479012","description":"Type over: what changed is typed again, left to right.","controlType":"LcdDisplay"},
         "Transform": {"x":700,"y":96,"height":92},
         "Display": {"palette":"blueWhite","lines":["PROGRAM","P-{value}"],"litColour":"FFEAF6FF","unlitColour":"2AEAF6FF","screenColour":"FF0A2A5A","backlightColour":"FF17408A","changeEffect":"type","valueSourceId":"ctrl_1740208479013"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:type-over":{"revision":1,"fields":{"Display.changeEffect":"type"}}}}
+        "Animations": {"presetSettings":{"ce:lcd:type-over":{"revision":1,"fields":{"Display.changeEffect":"type"}}}}
       },
       "_type": "Control"
     },
@@ -366,7 +366,7 @@
         "Core": {"name":"Ghosting","id":"ctrl_1740208479017","description":"Ghosting: the old characters fade away, as a slow LCD's do.","controlType":"LcdDisplay"},
         "Transform": {"x":60,"y":342,"height":92},
         "Display": {"palette":"blackGrey","lines":["RESONANCE","{value} %"],"litColour":"FF101010","unlitColour":"22101010","screenColour":"FFB9C4A8","backlightColour":"FFC9D4B8","changeEffect":"ghost","valueSourceId":"ctrl_1740208479018"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:ghosting":{"revision":1,"fields":{"Display.changeEffect":"ghost"}}}}
+        "Animations": {"presetSettings":{"ce:lcd:ghosting":{"revision":1,"fields":{"Display.changeEffect":"ghost"}}}}
       },
       "_type": "Control"
     },
@@ -410,7 +410,7 @@
         "Core": {"name":"Decode","id":"ctrl_1740208479022","description":"Decode: what changed flickers through other glyphs and settles.","controlType":"LcdDisplay"},
         "Transform": {"x":380,"y":342,"height":92},
         "Display": {"palette":"vfdCyan","lines":["SEED","{value}"],"litColour":"FF3FF0E0","unlitColour":"223FF0E0","screenColour":"FF001014","backlightColour":"FF00343E","changeEffect":"decode","valueSourceId":"ctrl_1740208479023"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:decode":{"revision":1,"fields":{"Display.changeEffect":"decode"}}}}
+        "Animations": {"presetSettings":{"ce:lcd:decode":{"revision":1,"fields":{"Display.changeEffect":"decode"}}}}
       },
       "_type": "Control"
     },

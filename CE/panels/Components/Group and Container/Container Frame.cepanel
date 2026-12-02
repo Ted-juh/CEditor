@@ -286,6 +286,7 @@
         "Core": {"name":"Trace","id":"ctrl_1743093328002","description":"Trace: a light running round the border.","controlType":"Container"},
         "Transform": {"x":182,"y":112,"width":220,"height":130},
         "Frame": {"accentColour":"FF6FD0FF","trace":true},
+        "Animations": {"presetSettings":{"ce:group:trace":{"revision":1,"fields":{"Frame.trace":true}}}},
         "Children": {
           "_children": {
             "ctrl_1743093328003": {
@@ -321,8 +322,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:group:trace":{"revision":1,"fields":{"Frame.trace":true}}}}
+        }
       },
       "_type": "Control"
     },
@@ -358,6 +358,7 @@
         "Core": {"name":"Brackets","id":"ctrl_1743093328010","description":"Brackets: brackets drawn in at the corners.","controlType":"Container"},
         "Transform": {"x":444,"y":112,"width":220,"height":130},
         "Frame": {"accentColour":"FF6FD0FF","brackets":true},
+        "Animations": {"presetSettings":{"ce:group:brackets":{"revision":1,"fields":{"Frame.brackets":true}}}},
         "Children": {
           "_children": {
             "ctrl_1743093328011": {
@@ -393,8 +394,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:group:brackets":{"revision":1,"fields":{"Frame.brackets":true}}}}
+        }
       },
       "_type": "Control"
     },
@@ -430,6 +430,7 @@
         "Core": {"name":"Glow","id":"ctrl_1743093328018","description":"Glow: the border glowing, breathing.","controlType":"Container"},
         "Transform": {"x":706,"y":112,"width":220,"height":130},
         "Frame": {"accentColour":"FF6FD0FF","glow":true},
+        "Animations": {"presetSettings":{"ce:group:glow":{"revision":1,"fields":{"Frame.glow":true}}}},
         "Children": {
           "_children": {
             "ctrl_1743093328019": {
@@ -465,8 +466,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:group:glow":{"revision":1,"fields":{"Frame.glow":true}}}}
+        }
       },
       "_type": "Control"
     },

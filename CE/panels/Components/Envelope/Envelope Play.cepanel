@@ -159,7 +159,7 @@
         "Core": {"name":"RunOnNotes","id":"ctrl_1733343800002","description":"Run on notes: runs to sustain, waits there while the note is held, releases as it ends.","controlType":"Envelope"},
         "Transform": {"x":50,"y":96,"height":150},
         "Envelope": {"points":[{"id":"runonnotes0","x":0,"y":0,"curve":"linear","tension":0},{"id":"runonnotes1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"runonnotes2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"runonnotes3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"showPlayhead":true,"playOn":"notes","demo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:run-on-notes":{"revision":1,"fields":{"Envelope.playOn":"notes","Envelope.showPlayhead":true}}}}
+        "Animations": {"presetSettings":{"ce:envelope:run-on-notes":{"revision":1,"fields":{"Envelope.playOn":"notes","Envelope.showPlayhead":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Demo","id":"ctrl_1733343800006","description":"Demo: plays notes of its own, a long one and a short one; never in a plug-in.","controlType":"Envelope"},
         "Transform": {"x":370,"y":96,"height":150},
         "Envelope": {"points":[{"id":"demo0","x":0,"y":0,"curve":"linear","tension":0},{"id":"demo1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"demo2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"demo3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"showPlayhead":true,"demo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:demo":{"revision":1,"fields":{"Envelope.demo":true,"Envelope.showPlayhead":true}}}}
+        "Animations": {"presetSettings":{"ce:envelope:demo":{"revision":1,"fields":{"Envelope.demo":true,"Envelope.showPlayhead":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"LoopWhileHeld","id":"ctrl_1733343800010","description":"Loop while held: while a note is held the playhead loops its stretch of the curve, then releases.","controlType":"Envelope"},
         "Transform": {"x":690,"y":96,"height":150},
         "Envelope": {"points":[{"id":"loopwhileheld0","x":0,"y":0,"curve":"linear","tension":0},{"id":"loopwhileheld1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"loopwhileheld2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"loopwhileheld3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"showPlayhead":true,"playOn":"notes","demo":true,"holdMode":"loop"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:loop-while-held":{"revision":1,"fields":{"Envelope.playOn":"notes","Envelope.holdMode":"loop","Envelope.showPlayhead":true}}}}
+        "Animations": {"presetSettings":{"ce:envelope:loop-while-held":{"revision":1,"fields":{"Envelope.playOn":"notes","Envelope.holdMode":"loop","Envelope.showPlayhead":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"Legato","id":"ctrl_1733343800014","description":"Legato: a note played while another is held carries on rather than starting again.","controlType":"Envelope"},
         "Transform": {"x":50,"y":350,"height":150},
         "Envelope": {"points":[{"id":"legato0","x":0,"y":0,"curve":"linear","tension":0},{"id":"legato1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"legato2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"legato3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"showPlayhead":true,"playOn":"notes","demo":true,"legato":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:legato":{"revision":1,"fields":{"Envelope.playOn":"notes","Envelope.legato":true,"Envelope.showPlayhead":true}}}}
+        "Animations": {"presetSettings":{"ce:envelope:legato":{"revision":1,"fields":{"Envelope.playOn":"notes","Envelope.legato":true,"Envelope.showPlayhead":true}}}}
       },
       "_type": "Control"
     },

@@ -288,7 +288,7 @@
         "Core": {"name":"Line","id":"ctrl_1730258539002","description":"Line: a thin line marks the step, in place of the column.","controlType":"StepSequencer"},
         "Transform": {"x":45,"y":96,"width":440},
         "StepSequencer": {"bpm":104,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"playheadStyle":"line","demo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:stepseq:line":{"revision":1,"fields":{"StepSequencer.playheadStyle":"line"}}}}
+        "Animations": {"presetSettings":{"ce:stepseq:line":{"revision":1,"fields":{"StepSequencer.playheadStyle":"line"}}}}
       },
       "_type": "Control"
     },
@@ -324,7 +324,7 @@
         "Core": {"name":"Glide","id":"ctrl_1730258539006","description":"Glide: the playhead slides to the next step instead of jumping.","controlType":"StepSequencer"},
         "Transform": {"x":515,"y":96,"width":440},
         "StepSequencer": {"bpm":112,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"glide":true,"demo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:stepseq:glide":{"revision":1,"fields":{"StepSequencer.glide":true}}}}
+        "Animations": {"presetSettings":{"ce:stepseq:glide":{"revision":1,"fields":{"StepSequencer.glide":true}}}}
       },
       "_type": "Control"
     },
@@ -360,7 +360,7 @@
         "Core": {"name":"Comet","id":"ctrl_1730258539010","description":"Comet: the steps just played fade out behind the playhead.","controlType":"StepSequencer"},
         "Transform": {"x":45,"y":330,"width":440},
         "StepSequencer": {"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"comet":true,"demo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:stepseq:comet":{"revision":1,"fields":{"StepSequencer.comet":true}}}}
+        "Animations": {"presetSettings":{"ce:stepseq:comet":{"revision":1,"fields":{"StepSequencer.comet":true}}}}
       },
       "_type": "Control"
     },
@@ -396,7 +396,7 @@
         "Core": {"name":"Ring","id":"ctrl_1730258539014","description":"Ring: an outline round each cell of the step it is on.","controlType":"StepSequencer"},
         "Transform": {"x":515,"y":330,"width":440},
         "StepSequencer": {"bpm":96,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"playheadStyle":"ring","demo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:stepseq:ring":{"revision":1,"fields":{"StepSequencer.playheadStyle":"ring"}}}}
+        "Animations": {"presetSettings":{"ce:stepseq:ring":{"revision":1,"fields":{"StepSequencer.playheadStyle":"ring"}}}}
       },
       "_type": "Control"
     },

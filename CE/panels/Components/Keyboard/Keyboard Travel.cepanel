@@ -160,7 +160,7 @@
         "Transform": {"x":50,"y":96,"width":340,"height":96},
         "Keyboard": {"keyTravel":"dip","demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF4F6FA"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:dip":{"revision":1,"fields":{"Keyboard.keyTravel":"dip","Keyboard.pressMs":40,"Keyboard.releaseMs":90,"Keyboard.spring":0}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:dip":{"revision":1,"fields":{"Keyboard.keyTravel":"dip","Keyboard.pressMs":40,"Keyboard.releaseMs":90,"Keyboard.spring":0}}}}
       },
       "_type": "Control"
     },
@@ -197,7 +197,7 @@
         "Transform": {"x":430,"y":96,"width":340,"height":96},
         "Keyboard": {"keyTravel":"dip","pressMs":35,"releaseMs":340,"spring":0.55,"demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF4F6FA"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:spring-back":{"revision":1,"fields":{"Keyboard.keyTravel":"dip","Keyboard.pressMs":35,"Keyboard.releaseMs":340,"Keyboard.spring":0.55}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:spring-back":{"revision":1,"fields":{"Keyboard.keyTravel":"dip","Keyboard.pressMs":35,"Keyboard.releaseMs":340,"Keyboard.spring":0.55}}}}
       },
       "_type": "Control"
     },
@@ -234,7 +234,7 @@
         "Transform": {"x":50,"y":290,"width":340,"height":96},
         "Keyboard": {"keyTravel":"dip","pressMs":130,"releaseMs":260,"demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF4F6FA"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:heavy-action":{"revision":1,"fields":{"Keyboard.keyTravel":"dip","Keyboard.pressMs":130,"Keyboard.releaseMs":260,"Keyboard.spring":0}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:heavy-action":{"revision":1,"fields":{"Keyboard.keyTravel":"dip","Keyboard.pressMs":130,"Keyboard.releaseMs":260,"Keyboard.spring":0}}}}
       },
       "_type": "Control"
     },
@@ -271,7 +271,7 @@
         "Transform": {"x":430,"y":290,"width":340,"height":96},
         "Keyboard": {"keyTravel":"dip","pressMs":12,"releaseMs":40,"demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF4F6FA"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:feather":{"revision":1,"fields":{"Keyboard.keyTravel":"dip","Keyboard.pressMs":12,"Keyboard.releaseMs":40,"Keyboard.spring":0}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:feather":{"revision":1,"fields":{"Keyboard.keyTravel":"dip","Keyboard.pressMs":12,"Keyboard.releaseMs":40,"Keyboard.spring":0}}}}
       },
       "_type": "Control"
     },

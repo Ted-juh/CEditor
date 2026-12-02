@@ -158,7 +158,8 @@ test('the swap recipe makes a Label the owner\'s example: four text effects, eac
   const { animationsPatch } = await import('../src/CE_Application/utils/animationModel.js');
   const { nameValueSwapPatch } = await import('../src/CE_Application/utils/textEffects.js');
   const label = createControl('Label');
-  assert.equal(label._children.Animations, undefined, 'a Label starts with no Animations section');
+  // Every type an animation can go on starts with the section, empty (2026-12-02); the recipe fills it.
+  assert.deepEqual(label._children.Animations._children, {}, 'a Label starts with an empty Animations section');
   const { patch, names } = nameValueSwapPatch(label, animationsPatch);
   for (const [path, value] of Object.entries(patch)) assert.ok(setNestedValue(label, path, value), `wrote ${path}`);
   assert.equal(label._children.Text.shows, 'nameValue');

@@ -208,7 +208,7 @@
         "Core": {"name":"Sweep","id":"ctrl_1723395387002","description":"Sweep: all the way over and back; never in a plug-in.","controlType":"Crossfader"},
         "Transform": {"x":179,"y":130,"width":226,"height":54},
         "Crossfader": {"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:sweep":{"revision":1,"fields":{"Crossfader.demo":"sweep"}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:sweep":{"revision":1,"fields":{"Crossfader.demo":"sweep"}}}}
       },
       "_type": "Control"
     },
@@ -244,7 +244,7 @@
         "Core": {"name":"Cuts","id":"ctrl_1723395387006","description":"Cuts: cut in time between the ends; never in a plug-in.","controlType":"Crossfader"},
         "Transform": {"x":441,"y":130,"width":226,"height":54},
         "Crossfader": {"demo":"cuts"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:cuts":{"revision":1,"fields":{"Crossfader.demo":"cuts"}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:cuts":{"revision":1,"fields":{"Crossfader.demo":"cuts"}}}}
       },
       "_type": "Control"
     },
@@ -280,7 +280,7 @@
         "Core": {"name":"Drift","id":"ctrl_1723395387010","description":"Drift: a slow wander about the centre; never in a plug-in.","controlType":"Crossfader"},
         "Transform": {"x":703,"y":130,"width":226,"height":54},
         "Crossfader": {"demo":"drift"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:drift":{"revision":1,"fields":{"Crossfader.demo":"drift"}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:drift":{"revision":1,"fields":{"Crossfader.demo":"drift"}}}}
       },
       "_type": "Control"
     },

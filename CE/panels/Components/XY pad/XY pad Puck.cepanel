@@ -320,7 +320,7 @@
         "Core": {"name":"GrowUnderHand","id":"ctrl_1761276037002","description":"Grow under hand: the puck grows under the pointer, and stays grown while it is dragged.","controlType":"VectorJoystick"},
         "Transform": {"x":90,"y":96,"width":200,"height":170},
         "Joystick": {"growHand":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:grow-under-hand":{"revision":1,"fields":{"Joystick.growHand":true}}}}
+        "Animations": {"presetSettings":{"ce:joystick:grow-under-hand":{"revision":1,"fields":{"Joystick.growHand":true}}}}
       },
       "_type": "Control"
     },
@@ -356,7 +356,7 @@
         "Core": {"name":"TouchRipple","id":"ctrl_1761276037006","description":"Touch ripple: a ring spreads from where the pad is touched.","controlType":"VectorJoystick"},
         "Transform": {"x":410,"y":96,"width":200,"height":170},
         "Joystick": {"touchRipple":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:touch-ripple":{"revision":1,"fields":{"Joystick.touchRipple":true}}}}
+        "Animations": {"presetSettings":{"ce:joystick:touch-ripple":{"revision":1,"fields":{"Joystick.touchRipple":true}}}}
       },
       "_type": "Control"
     },
@@ -392,7 +392,7 @@
         "Core": {"name":"HeldGlow","id":"ctrl_1761276037010","description":"Held glow: the puck glows, breathing slowly, for as long as it is held.","controlType":"VectorJoystick"},
         "Transform": {"x":730,"y":96,"width":200,"height":170},
         "Joystick": {"heldGlow":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:held-glow":{"revision":1,"fields":{"Joystick.heldGlow":true}}}}
+        "Animations": {"presetSettings":{"ce:joystick:held-glow":{"revision":1,"fields":{"Joystick.heldGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -428,7 +428,7 @@
         "Core": {"name":"Stretch","id":"ctrl_1761276037014","description":"Stretch: the puck stretches along its way as it moves fast, round again when it stops.","controlType":"VectorJoystick"},
         "Transform": {"x":90,"y":370,"width":200,"height":170},
         "Joystick": {"stretch":true,"demo":"scribble"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:stretch":{"revision":1,"fields":{"Joystick.stretch":true}}}}
+        "Animations": {"presetSettings":{"ce:joystick:stretch":{"revision":1,"fields":{"Joystick.stretch":true}}}}
       },
       "_type": "Control"
     },
@@ -464,7 +464,7 @@
         "Core": {"name":"Settle","id":"ctrl_1761276037018","description":"Settle: a small bounce as the puck comes to rest.","controlType":"VectorJoystick"},
         "Transform": {"x":410,"y":370,"width":200,"height":170},
         "Joystick": {"returnMode":"center","returnTime":450,"returnCurve":"exp","settle":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:settle":{"revision":1,"fields":{"Joystick.settle":true}}}}
+        "Animations": {"presetSettings":{"ce:joystick:settle":{"revision":1,"fields":{"Joystick.settle":true}}}}
       },
       "_type": "Control"
     },

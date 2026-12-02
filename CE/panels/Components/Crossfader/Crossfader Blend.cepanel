@@ -224,7 +224,7 @@
         "Core": {"name":"SideGlow","id":"ctrl_1735227577002","description":"Side glow: each end lit by how much of its side is heard.","controlType":"Crossfader"},
         "Transform": {"x":48,"y":130,"width":226,"height":54},
         "Crossfader": {"sideGlow":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:side-glow":{"revision":1,"fields":{"Crossfader.sideGlow":true}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:side-glow":{"revision":1,"fields":{"Crossfader.sideGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"GainMeters","id":"ctrl_1735227577006","description":"Gain meters: a bar for each side's gain under the curve.","controlType":"Crossfader"},
         "Transform": {"x":310,"y":130,"width":226,"height":54},
         "Crossfader": {"showGains":true,"demo":"drift"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:gain-meters":{"revision":1,"fields":{"Crossfader.showGains":true}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:gain-meters":{"revision":1,"fields":{"Crossfader.showGains":true}}}}
       },
       "_type": "Control"
     },
@@ -296,7 +296,7 @@
         "Core": {"name":"BlendWash","id":"ctrl_1735227577010","description":"Blend wash: the two sides' colours across it, as they mix.","controlType":"Crossfader"},
         "Transform": {"x":572,"y":130,"width":226,"height":54},
         "Crossfader": {"blendWash":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:blend-wash":{"revision":1,"fields":{"Crossfader.blendWash":true}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:blend-wash":{"revision":1,"fields":{"Crossfader.blendWash":true}}}}
       },
       "_type": "Control"
     },
@@ -332,7 +332,7 @@
         "Core": {"name":"CutFlash","id":"ctrl_1735227577014","description":"Cut flash: a flash at an end as the handle slams into it.","controlType":"Crossfader"},
         "Transform": {"x":834,"y":130,"width":226,"height":54},
         "Crossfader": {"cutFlash":true,"demo":"cuts"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:cut-flash":{"revision":1,"fields":{"Crossfader.cutFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:cut-flash":{"revision":1,"fields":{"Crossfader.cutFlash":true}}}}
       },
       "_type": "Control"
     },

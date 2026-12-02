@@ -159,7 +159,7 @@
         "Core": {"name":"RecPulse","id":"ctrl_1713450501002","description":"Rec pulse: the face rimmed in red; it blinks while armed.","controlType":"Recorder"},
         "Transform": {"x":220,"y":116,"width":320,"height":128},
         "Recorder": {"seconds":3,"recPulse":true,"demo":"record"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:rec-pulse":{"revision":1,"fields":{"Recorder.recPulse":true}}}}
+        "Animations": {"presetSettings":{"ce:recorder:rec-pulse":{"revision":1,"fields":{"Recorder.recPulse":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Ink","id":"ctrl_1713450501006","description":"Ink: a note being played in, a bright tip on it.","controlType":"Recorder"},
         "Transform": {"x":570,"y":116,"width":320,"height":128},
         "Recorder": {"seconds":3,"inkTip":true,"demo":"record"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:ink":{"revision":1,"fields":{"Recorder.inkTip":true}}}}
+        "Animations": {"presetSettings":{"ce:recorder:ink":{"revision":1,"fields":{"Recorder.inkTip":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Layers","id":"ctrl_1713450501010","description":"Layers: older passes fading back under the newest.","controlType":"Recorder"},
         "Transform": {"x":220,"y":368,"width":320,"height":128},
         "Recorder": {"seconds":3,"passFade":true,"demo":"record"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:layers":{"revision":1,"fields":{"Recorder.passFade":true}}}}
+        "Animations": {"presetSettings":{"ce:recorder:layers":{"revision":1,"fields":{"Recorder.passFade":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"CountIn","id":"ctrl_1713450501014","description":"Count-in: the count-in's beats, large across the roll.","controlType":"Recorder"},
         "Transform": {"x":570,"y":368,"width":320,"height":128},
         "Recorder": {"seconds":3,"countInBig":true,"demo":"record"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:count-in":{"revision":1,"fields":{"Recorder.countInBig":true}}}}
+        "Animations": {"presetSettings":{"ce:recorder:count-in":{"revision":1,"fields":{"Recorder.countInBig":true}}}}
       },
       "_type": "Control"
     },

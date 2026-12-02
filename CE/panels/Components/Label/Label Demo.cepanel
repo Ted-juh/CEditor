@@ -161,7 +161,7 @@
         "Background": {"_children":{"Fill":{"colour":"14D6FFE3"},"Border":{"enabled":false},"Corners":{"radius":6}}},
         "Text": {"content":"Filter Cutoff","_children":{"Fill":{"colour":"FFD6FFE3"},"Font":{"family":"JetBrains Mono","weight":"Bold","weightValue":700,"size":20}}},
         "Label": {"demo":"words","demoWords":"Resonance, Drive, Key Track"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:label:words":{"revision":1,"fields":{"Label.demo":"words"}}}}
+        "Animations": {"presetSettings":{"ce:label:words":{"revision":1,"fields":{"Label.demo":"words"}}}}
       },
       "_type": "Control"
     },
@@ -199,7 +199,7 @@
         "Background": {"_children":{"Fill":{"colour":"14D6FFE3"},"Border":{"enabled":false},"Corners":{"radius":6}}},
         "Text": {"content":"Oscillator 1","_children":{"Fill":{"colour":"FFD6FFE3"},"Font":{"family":"JetBrains Mono","weight":"Bold","weightValue":700,"size":20}}},
         "Label": {"caret":true,"demo":"type","demoWords":"Oscillator 2, Sub, Noise"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:label:type":{"revision":1,"fields":{"Label.demo":"type","Label.caret":true}}}}
+        "Animations": {"presetSettings":{"ce:label:type":{"revision":1,"fields":{"Label.demo":"type","Label.caret":true}}}}
       },
       "_type": "Control"
     },

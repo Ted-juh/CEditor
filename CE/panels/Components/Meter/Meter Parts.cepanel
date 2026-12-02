@@ -164,7 +164,7 @@
             "lamp": {"visible":true,"_children":{"Layout":{"x":73,"y":20,"width":5,"height":8}}}
           }
         },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"lampFlash":{"_type":"Animation","name":"lampFlash","enabled":true,"kind":"keyframes","trigger":{"type":"clip"},"targets":[{"path":"Parts.lamp"}],"frames":[{"at":0,"scale":1},{"at":0.15,"scale":1.6,"fill":"FFFFF4DC"},{"at":0.45,"scale":1.15,"fill":"FFFF3B30"},{"at":1,"scale":1}],"duration":650,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:lamp-flash","revision":1,"from":"lampFlash"}}},"presetSettings":{"ce:meter:lamp-flash":{"revision":1,"fields":{"Parts.lamp.visible":true}}}}
+        "Animations": {"_children":{"lampFlash":{"_type":"Animation","name":"lampFlash","enabled":true,"kind":"keyframes","trigger":{"type":"clip"},"targets":[{"path":"Parts.lamp"}],"frames":[{"at":0,"scale":1},{"at":0.15,"scale":1.6,"fill":"FFFFF4DC"},{"at":0.45,"scale":1.15,"fill":"FFFF3B30"},{"at":1,"scale":1}],"duration":650,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:lamp-flash","revision":1,"from":"lampFlash"}}},"presetSettings":{"ce:meter:lamp-flash":{"revision":1,"fields":{"Parts.lamp.visible":true}}}}
       },
       "_type": "Control"
     },
@@ -200,7 +200,7 @@
         "Core": {"name":"FaceGlow","id":"ctrl_1781681405006","description":"Face glow: the dial face warms as the level climbs past 70%.","controlType":"Meter"},
         "Transform": {"x":406,"y":96,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"program"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"faceGlow":{"_type":"Animation","name":"faceGlow","enabled":true,"kind":"keyframes","trigger":{"type":"level","at":0.7,"way":"up"},"targets":[{"path":"Parts.face"}],"frames":[{"at":0.3,"fill":"FFFFE2A0"}],"duration":1400,"delay":0,"easing":"inOutSine","iterations":1,"direction":"normal","preset":{"id":"ce:meter:face-glow","revision":1,"from":"faceGlow"}}}}
+        "Animations": {"_children":{"faceGlow":{"_type":"Animation","name":"faceGlow","enabled":true,"kind":"keyframes","trigger":{"type":"level","at":0.7,"way":"up"},"targets":[{"path":"Parts.face"}],"frames":[{"at":0.3,"fill":"FFFFE2A0"}],"duration":1400,"delay":0,"easing":"inOutSine","iterations":1,"direction":"normal","preset":{"id":"ce:meter:face-glow","revision":1,"from":"faceGlow"}}}}
       },
       "_type": "Control"
     },
@@ -236,7 +236,7 @@
         "Core": {"name":"NeedleGlow","id":"ctrl_1781681405010","description":"Needle glow: the needle burns red-hot as the level goes past 85%.","controlType":"Meter"},
         "Transform": {"x":726,"y":96,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"program"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"needleGlow":{"_type":"Animation","name":"needleGlow","enabled":true,"kind":"keyframes","trigger":{"type":"level","at":0.85,"way":"up"},"targets":[{"path":"Parts.indicator"}],"frames":[{"at":0.2,"fill":"FFFF1F1F"}],"duration":900,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:needle-glow","revision":1,"from":"needleGlow"}}}}
+        "Animations": {"_children":{"needleGlow":{"_type":"Animation","name":"needleGlow","enabled":true,"kind":"keyframes","trigger":{"type":"level","at":0.85,"way":"up"},"targets":[{"path":"Parts.indicator"}],"frames":[{"at":0.2,"fill":"FFFF1F1F"}],"duration":900,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:needle-glow","revision":1,"from":"needleGlow"}}}}
       },
       "_type": "Control"
     },
@@ -272,7 +272,7 @@
         "Core": {"name":"CoverGlint","id":"ctrl_1781681405014","description":"Cover glint: a tap, and its cover (a needle's hub, a glass) catches the light.","controlType":"Meter"},
         "Transform": {"x":86,"y":330,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"program"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"coverGlint":{"_type":"Animation","name":"coverGlint","enabled":true,"kind":"keyframes","trigger":{"type":"event","event":"click"},"targets":[{"path":"Parts.cover"}],"frames":[{"at":0,"opacity":1},{"at":0.3,"fill":"FFFFFFFF","opacity":0.85},{"at":1,"opacity":1}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:cover-glint","revision":1,"from":"coverGlint"}}}}
+        "Animations": {"_children":{"coverGlint":{"_type":"Animation","name":"coverGlint","enabled":true,"kind":"keyframes","trigger":{"type":"event","event":"click"},"targets":[{"path":"Parts.cover"}],"frames":[{"at":0,"opacity":1},{"at":0.3,"fill":"FFFFFFFF","opacity":0.85},{"at":1,"opacity":1}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:cover-glint","revision":1,"from":"coverGlint"}}}}
       },
       "_type": "Control"
     },
@@ -308,7 +308,7 @@
         "Core": {"name":"ScaleLightUp","id":"ctrl_1781681405018","description":"Scale light-up: its marks and numbers light up as the panel opens, then settle.","controlType":"Meter"},
         "Transform": {"x":406,"y":330,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"program"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"scaleLightUp":{"_type":"Animation","name":"scaleLightUp","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Parts.scale"}],"frames":[{"at":0.3,"fill":"FFFFC24D"}],"duration":1600,"delay":300,"easing":"inOutSine","iterations":1,"direction":"normal","preset":{"id":"ce:meter:scale-light-up","revision":1,"from":"scaleLightUp"}}}}
+        "Animations": {"_children":{"scaleLightUp":{"_type":"Animation","name":"scaleLightUp","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Parts.scale"}],"frames":[{"at":0.3,"fill":"FFFFC24D"}],"duration":1600,"delay":300,"easing":"inOutSine","iterations":1,"direction":"normal","preset":{"id":"ce:meter:scale-light-up","revision":1,"from":"scaleLightUp"}}}}
       },
       "_type": "Control"
     },

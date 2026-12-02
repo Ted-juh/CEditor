@@ -159,7 +159,7 @@
         "Core": {"name":"Hazard","id":"ctrl_1751517972002","description":"Hazard: hazard stripes running round the border.","controlType":"Panic"},
         "Transform": {"x":166,"y":112,"width":200,"height":76},
         "Panic": {"hazard":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:panic:hazard":{"revision":1,"fields":{"Panic.hazard":true}}}}
+        "Animations": {"presetSettings":{"ce:panic:hazard":{"revision":1,"fields":{"Panic.hazard":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Beacon","id":"ctrl_1751517972006","description":"Beacon: a beacon glowing slowly, armed.","controlType":"Panic"},
         "Transform": {"x":402,"y":112,"width":200,"height":76},
         "Panic": {"beacon":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:panic:beacon":{"revision":1,"fields":{"Panic.beacon":true}}}}
+        "Animations": {"presetSettings":{"ce:panic:beacon":{"revision":1,"fields":{"Panic.beacon":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"ScopeTicks","id":"ctrl_1751517972010","description":"Scope ticks: a tick for each channel it will silence.","controlType":"Panic"},
         "Transform": {"x":638,"y":112,"width":200,"height":76},
         "Panic": {"label":"DRUMS OFF","scope":"channel","channel":10,"scopeTicks":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:panic:scope-ticks":{"revision":1,"fields":{"Panic.scopeTicks":true}}}}
+        "Animations": {"presetSettings":{"ce:panic:scope-ticks":{"revision":1,"fields":{"Panic.scopeTicks":true}}}}
       },
       "_type": "Control"
     },

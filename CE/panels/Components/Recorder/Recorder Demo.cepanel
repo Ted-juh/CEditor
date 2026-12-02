@@ -159,7 +159,7 @@
         "Core": {"name":"Play","id":"ctrl_1728013899002","description":"Play: a take played by itself; no note sent.","controlType":"Recorder"},
         "Transform": {"x":220,"y":116,"width":320,"height":128},
         "Recorder": {"seconds":3,"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:play":{"revision":1,"fields":{"Recorder.demo":"play"}}}}
+        "Animations": {"presetSettings":{"ce:recorder:play":{"revision":1,"fields":{"Recorder.demo":"play"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Record","id":"ctrl_1728013899006","description":"Record: counted in, recorded, overdubbed, by itself.","controlType":"Recorder"},
         "Transform": {"x":570,"y":116,"width":320,"height":128},
         "Recorder": {"seconds":3,"demo":"record"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:record":{"revision":1,"fields":{"Recorder.demo":"record"}}}}
+        "Animations": {"presetSettings":{"ce:recorder:record":{"revision":1,"fields":{"Recorder.demo":"record"}}}}
       },
       "_type": "Control"
     },

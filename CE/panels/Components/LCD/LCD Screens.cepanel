@@ -156,7 +156,7 @@
         "Core": {"name":"Wave","id":"ctrl_1756009126002","description":"Wave: a wave rolls across the dots.","controlType":"LcdDisplay"},
         "Transform": {"x":60,"y":96,"height":92},
         "Display": {"panelType":"graphic","animMode":"preset","lines":["",""],"litColour":"FF2BE86A","unlitColour":"242BE86A","screenColour":"FF06371C","backlightColour":"FF0E5A2E"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:wave":{"revision":1,"fields":{"Display.panelType":"graphic","Display.animMode":"preset","Display.animPreset":"wave","Display.animSpeed":1}}}}
+        "Animations": {"presetSettings":{"ce:lcd:wave":{"revision":1,"fields":{"Display.panelType":"graphic","Display.animMode":"preset","Display.animPreset":"wave","Display.animSpeed":1}}}}
       },
       "_type": "Control"
     },
@@ -192,7 +192,7 @@
         "Core": {"name":"Scanner","id":"ctrl_1756009126006","description":"Scanner: a bar sweeps back and forth.","controlType":"LcdDisplay"},
         "Transform": {"x":380,"y":96,"height":92},
         "Display": {"panelType":"graphic","animMode":"preset","animPreset":"scanner","palette":"redLed","lines":["",""],"litColour":"FFFF3B30","unlitColour":"22FF3B30","screenColour":"FF160000","backlightColour":"FF3A0000"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:scanner":{"revision":1,"fields":{"Display.panelType":"graphic","Display.animMode":"preset","Display.animPreset":"scanner","Display.animSpeed":1}}}}
+        "Animations": {"presetSettings":{"ce:lcd:scanner":{"revision":1,"fields":{"Display.panelType":"graphic","Display.animMode":"preset","Display.animPreset":"scanner","Display.animSpeed":1}}}}
       },
       "_type": "Control"
     },
@@ -228,7 +228,7 @@
         "Core": {"name":"Rain","id":"ctrl_1756009126010","description":"Rain: dots fall down the screen.","controlType":"LcdDisplay"},
         "Transform": {"x":700,"y":96,"height":92},
         "Display": {"panelType":"graphic","animMode":"preset","animPreset":"rain","palette":"vfdCyan","lines":["",""],"litColour":"FF3FF0E0","unlitColour":"223FF0E0","screenColour":"FF001014","backlightColour":"FF00343E"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:rain":{"revision":1,"fields":{"Display.panelType":"graphic","Display.animMode":"preset","Display.animPreset":"rain","Display.animSpeed":1}}}}
+        "Animations": {"presetSettings":{"ce:lcd:rain":{"revision":1,"fields":{"Display.panelType":"graphic","Display.animMode":"preset","Display.animPreset":"rain","Display.animSpeed":1}}}}
       },
       "_type": "Control"
     },
@@ -264,7 +264,7 @@
         "Core": {"name":"Starfield","id":"ctrl_1756009126014","description":"Starfield: stars stream out from the middle.","controlType":"LcdDisplay"},
         "Transform": {"x":60,"y":292,"height":92},
         "Display": {"panelType":"graphic","animMode":"preset","animPreset":"starfield","palette":"blueWhite","lines":["",""],"litColour":"FFEAF6FF","unlitColour":"2AEAF6FF","screenColour":"FF0A2A5A","backlightColour":"FF17408A"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:starfield":{"revision":1,"fields":{"Display.panelType":"graphic","Display.animMode":"preset","Display.animPreset":"starfield","Display.animSpeed":1}}}}
+        "Animations": {"presetSettings":{"ce:lcd:starfield":{"revision":1,"fields":{"Display.panelType":"graphic","Display.animMode":"preset","Display.animPreset":"starfield","Display.animSpeed":1}}}}
       },
       "_type": "Control"
     },
@@ -300,7 +300,7 @@
         "Core": {"name":"Spinner","id":"ctrl_1756009126018","description":"Spinner: a spinner turns, as a screen does while it waits.","controlType":"LcdDisplay"},
         "Transform": {"x":380,"y":292,"height":92},
         "Display": {"panelType":"graphic","animMode":"preset","animPreset":"spinner","palette":"amber","lines":["",""],"litColour":"FFFFB000","unlitColour":"26FFB000","screenColour":"FF241400","backlightColour":"FF4A2A00"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:spinner":{"revision":1,"fields":{"Display.panelType":"graphic","Display.animMode":"preset","Display.animPreset":"spinner","Display.animSpeed":1}}}}
+        "Animations": {"presetSettings":{"ce:lcd:spinner":{"revision":1,"fields":{"Display.panelType":"graphic","Display.animMode":"preset","Display.animPreset":"spinner","Display.animSpeed":1}}}}
       },
       "_type": "Control"
     },
@@ -336,7 +336,7 @@
         "Core": {"name":"Plasma","id":"ctrl_1756009126022","description":"Plasma: a plasma pattern swirls.","controlType":"LcdDisplay"},
         "Transform": {"x":700,"y":292,"height":92},
         "Display": {"panelType":"graphic","animMode":"preset","animPreset":"plasma","palette":"oledWhite","lines":["",""],"litColour":"FFF2F2F2","unlitColour":"14FFFFFF","screenColour":"FF000000","backlightColour":"00000000"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:plasma":{"revision":1,"fields":{"Display.panelType":"graphic","Display.animMode":"preset","Display.animPreset":"plasma","Display.animSpeed":1}}}}
+        "Animations": {"presetSettings":{"ce:lcd:plasma":{"revision":1,"fields":{"Display.panelType":"graphic","Display.animMode":"preset","Display.animPreset":"plasma","Display.animSpeed":1}}}}
       },
       "_type": "Control"
     },

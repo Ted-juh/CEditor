@@ -161,7 +161,7 @@
         "Background": {"_children":{"Fill":{"colour":"141F1C18"},"Border":{"enabled":false},"Corners":{"radius":6}}},
         "Text": {"content":"Filter Cutoff","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
         "Label": {"inkUnderline":true,"demo":"words","demoWords":"Resonance, Drive, Key Track"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:label:underline":{"revision":1,"fields":{"Label.inkUnderline":true}}}}
+        "Animations": {"presetSettings":{"ce:label:underline":{"revision":1,"fields":{"Label.inkUnderline":true}}}}
       },
       "_type": "Control"
     },
@@ -199,7 +199,7 @@
         "Background": {"_children":{"Fill":{"colour":"141F1C18"},"Border":{"enabled":false},"Corners":{"radius":6}}},
         "Text": {"content":"Oscillator 1","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
         "Label": {"marker":true,"demo":"words","demoWords":"Oscillator 2, Sub, Noise"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:label:marker":{"revision":1,"fields":{"Label.marker":true}}}}
+        "Animations": {"presetSettings":{"ce:label:marker":{"revision":1,"fields":{"Label.marker":true}}}}
       },
       "_type": "Control"
     },
@@ -237,7 +237,7 @@
         "Background": {"_children":{"Fill":{"colour":"141F1C18"},"Border":{"enabled":false},"Corners":{"radius":6}}},
         "Text": {"content":"Envelope","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20}}},
         "Label": {"caret":true,"demo":"type","demoWords":"Attack, Decay, Release"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:label:caret":{"revision":1,"fields":{"Label.caret":true}}}}
+        "Animations": {"presetSettings":{"ce:label:caret":{"revision":1,"fields":{"Label.caret":true}}}}
       },
       "_type": "Control"
     },
@@ -275,7 +275,7 @@
         "Background": {"_children":{"Fill":{"colour":"141F1C18"},"Border":{"enabled":false},"Corners":{"radius":6}}},
         "Text": {"content":"Filter envelope amount, velocity to cutoff","_children":{"Fill":{"colour":"FF1F1C18"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":20},"Multiline":{"wrapMode":"none"}}},
         "Label": {"marquee":true,"demoWords":"LFO Depth, Sync, Fade"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:label:marquee":{"revision":1,"fields":{"Label.marquee":true,"Text.Multiline.wrapMode":"none"}}}}
+        "Animations": {"presetSettings":{"ce:label:marquee":{"revision":1,"fields":{"Label.marquee":true,"Text.Multiline.wrapMode":"none"}}}}
       },
       "_type": "Control"
     },

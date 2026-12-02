@@ -159,7 +159,7 @@
         "Core": {"name":"DrawOn","id":"ctrl_1781119315002","description":"Draw on: its outline drawn on, as by a pen.","controlType":"Shape"},
         "Transform": {"x":218,"y":120,"width":96,"height":80},
         "Shape": {"kind":"ellipse","fillEnabled":false,"fillColour":"00000000","strokeColour":"FF5AB4FF","strokeWidth":3,"drawOn":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:shape:draw-on":{"revision":1,"fields":{"Shape.drawOn":true}}}}
+        "Animations": {"presetSettings":{"ce:shape:draw-on":{"revision":1,"fields":{"Shape.drawOn":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"March","id":"ctrl_1781119315006","description":"March: dashes marching round its outline.","controlType":"Shape"},
         "Transform": {"x":454,"y":120,"width":96,"height":80},
         "Shape": {"kind":"hexagon","fillColour":"332AC3A6","strokeColour":"FF2AC3A6","strokeWidth":2,"dashMarch":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:shape:march":{"revision":1,"fields":{"Shape.dashMarch":true}}}}
+        "Animations": {"presetSettings":{"ce:shape:march":{"revision":1,"fields":{"Shape.dashMarch":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Trace","id":"ctrl_1781119315010","description":"Trace: a bright trace running along its outline.","controlType":"Shape"},
         "Transform": {"x":690,"y":120,"width":96,"height":80},
         "Shape": {"kind":"star","fillColour":"FFFFC24D","strokeColour":"FFB8860B","strokeWidth":1.5,"trace":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:shape:trace":{"revision":1,"fields":{"Shape.trace":true}}}}
+        "Animations": {"presetSettings":{"ce:shape:trace":{"revision":1,"fields":{"Shape.trace":true}}}}
       },
       "_type": "Control"
     },

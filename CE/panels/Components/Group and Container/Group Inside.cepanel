@@ -245,6 +245,7 @@
         "Transform": {"x":313,"y":112,"width":220,"height":130},
         "Text": {"content":"OSC","_children":{"Position":{"justification":"top"}}},
         "Frame": {"accentColour":"FFFFB56B","lit":true},
+        "Animations": {"presetSettings":{"ce:group:lit":{"revision":1,"fields":{"Frame.lit":true}}}},
         "Children": {
           "_children": {
             "ctrl_1728813809003": {
@@ -280,8 +281,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:group:lit":{"revision":1,"fields":{"Frame.lit":true}}}}
+        }
       },
       "_type": "Control"
     },
@@ -318,6 +318,7 @@
         "Transform": {"x":575,"y":112,"width":220,"height":130},
         "Text": {"content":"FILTER","_children":{"Position":{"justification":"top"}}},
         "Frame": {"accentColour":"FFFFB56B","cascade":true},
+        "Animations": {"presetSettings":{"ce:group:cascade":{"revision":1,"fields":{"Frame.cascade":true}}}},
         "Children": {
           "_children": {
             "ctrl_1728813809011": {
@@ -353,8 +354,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:group:cascade":{"revision":1,"fields":{"Frame.cascade":true}}}}
+        }
       },
       "_type": "Control"
     },

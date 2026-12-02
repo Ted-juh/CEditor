@@ -159,7 +159,7 @@
         "Core": {"name":"NoteFlash","id":"ctrl_1752900519002","description":"Note flash: each note lit as the playhead plays it.","controlType":"Recorder"},
         "Transform": {"x":220,"y":116,"width":320,"height":128},
         "Recorder": {"seconds":3,"noteFlash":true,"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:note-flash":{"revision":1,"fields":{"Recorder.noteFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:recorder:note-flash":{"revision":1,"fields":{"Recorder.noteFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"HeadGlow","id":"ctrl_1752900519006","description":"Head glow: a glow along the playhead.","controlType":"Recorder"},
         "Transform": {"x":570,"y":116,"width":320,"height":128},
         "Recorder": {"seconds":3,"headGlow":true,"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:head-glow":{"revision":1,"fields":{"Recorder.headGlow":true}}}}
+        "Animations": {"presetSettings":{"ce:recorder:head-glow":{"revision":1,"fields":{"Recorder.headGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"NoteThrown","id":"ctrl_1752900519010","description":"Note thrown: each note's name thrown up as it starts.","controlType":"Recorder"},
         "Transform": {"x":220,"y":368,"width":320,"height":128},
         "Recorder": {"seconds":3,"noteThrown":true,"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:note-thrown":{"revision":1,"fields":{"Recorder.noteThrown":true}}}}
+        "Animations": {"presetSettings":{"ce:recorder:note-thrown":{"revision":1,"fields":{"Recorder.noteThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"RowLight","id":"ctrl_1752900519014","description":"Row light: the row of each note sounding lit, its name too.","controlType":"Recorder"},
         "Transform": {"x":570,"y":368,"width":320,"height":128},
         "Recorder": {"seconds":3,"rowLight":true,"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:recorder:row-light":{"revision":1,"fields":{"Recorder.rowLight":true}}}}
+        "Animations": {"presetSettings":{"ce:recorder:row-light":{"revision":1,"fields":{"Recorder.rowLight":true}}}}
       },
       "_type": "Control"
     },

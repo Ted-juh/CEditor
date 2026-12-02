@@ -159,7 +159,7 @@
         "Core": {"name":"NoteThrown","id":"ctrl_1766326395002","description":"Note thrown: each note's name thrown up off its zone.","controlType":"NoteRibbon"},
         "Transform": {"x":43,"y":96,"width":236,"height":110},
         "NoteRibbon": {"noteThrown":true,"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:note-thrown":{"revision":1,"fields":{"NoteRibbon.noteThrown":true}}}}
+        "Animations": {"presetSettings":{"ce:noteribbon:note-thrown":{"revision":1,"fields":{"NoteRibbon.noteThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"ScaleDegrees","id":"ctrl_1766326395006","description":"Scale degrees: the scale's degrees on its zones, the one played lit.","controlType":"NoteRibbon"},
         "Transform": {"x":305,"y":96,"width":236,"height":110},
         "NoteRibbon": {"scaleDegrees":true,"demo":"arpeggio"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:scale-degrees":{"revision":1,"fields":{"NoteRibbon.scaleDegrees":true}}}}
+        "Animations": {"presetSettings":{"ce:noteribbon:scale-degrees":{"revision":1,"fields":{"NoteRibbon.scaleDegrees":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Interval","id":"ctrl_1766326395010","description":"Interval: the step from the note before, as \"M3 ↑\".","controlType":"NoteRibbon"},
         "Transform": {"x":567,"y":96,"width":236,"height":110},
         "NoteRibbon": {"interval":true,"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:interval":{"revision":1,"fields":{"NoteRibbon.interval":true}}}}
+        "Animations": {"presetSettings":{"ce:noteribbon:interval":{"revision":1,"fields":{"NoteRibbon.interval":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"Afterglow","id":"ctrl_1766326395014","description":"Afterglow: the zones just played glow, fading.","controlType":"NoteRibbon"},
         "Transform": {"x":829,"y":96,"width":236,"height":110},
         "NoteRibbon": {"afterglow":true,"demo":"arpeggio"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:noteribbon:afterglow":{"revision":1,"fields":{"NoteRibbon.afterglow":true}}}}
+        "Animations": {"presetSettings":{"ce:noteribbon:afterglow":{"revision":1,"fields":{"NoteRibbon.afterglow":true}}}}
       },
       "_type": "Control"
     },

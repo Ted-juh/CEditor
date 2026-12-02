@@ -745,7 +745,9 @@ function walkKnown(node, base, path, pattern, found) {
     }
     // A map a section may carry beside its fields that no default has, its keys free: the presets
     // whose settings a control follows (utils/presetSettings.js SETTINGS_LINK_KEY), on its Animations.
-    if (OPEN_MAPS[node?._type]?.has(key) && isPlainObject(value)) continue;
+    // The section's type from the default when the saved copy has none: saving strips what equals the
+    // default, `_type` among it, once the type starts with the section (2026-12-02: every type does).
+    if (OPEN_MAPS[node?._type ?? base?._type]?.has(key) && isPlainObject(value)) continue;
     if (!isPlainObject(base) || !Object.hasOwn(base, key)) {
       note(key);
       continue;

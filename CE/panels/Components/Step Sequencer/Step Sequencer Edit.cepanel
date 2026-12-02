@@ -224,7 +224,7 @@
         "Core": {"name":"StepPop","id":"ctrl_1725012603002","description":"Step pop: a step pops as you switch it on, and shrinks away as you switch it off.","controlType":"StepSequencer"},
         "Transform": {"x":45,"y":96,"width":440},
         "StepSequencer": {"bpm":92,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"stepPop":true,"demo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:stepseq:step-pop":{"revision":1,"fields":{"StepSequencer.stepPop":true}}}}
+        "Animations": {"presetSettings":{"ce:stepseq:step-pop":{"revision":1,"fields":{"StepSequencer.stepPop":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"PaintTrail","id":"ctrl_1725012603006","description":"Paint trail: the steps you paint across stay outlined a moment.","controlType":"StepSequencer"},
         "Transform": {"x":515,"y":96,"width":440},
         "StepSequencer": {"bpm":92,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"paintTrail":true,"demo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:stepseq:paint-trail":{"revision":1,"fields":{"StepSequencer.paintTrail":true}}}}
+        "Animations": {"presetSettings":{"ce:stepseq:paint-trail":{"revision":1,"fields":{"StepSequencer.paintTrail":true}}}}
       },
       "_type": "Control"
     },

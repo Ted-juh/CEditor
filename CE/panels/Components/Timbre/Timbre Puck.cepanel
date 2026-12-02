@@ -288,7 +288,7 @@
         "Core": {"name":"Trail","id":"ctrl_1755736986002","description":"Trail: the puck's path left behind it, fading.","controlType":"Timbre"},
         "Transform": {"x":43,"y":112,"width":300,"height":170},
         "Timbre": {"x":0.28,"y":0.32,"puckTrail":true,"demo":"wander"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:timbre:trail":{"revision":1,"fields":{"Timbre.puckTrail":true}}}}
+        "Animations": {"presetSettings":{"ce:timbre:trail":{"revision":1,"fields":{"Timbre.puckTrail":true}}}}
       },
       "_type": "Control"
     },
@@ -324,7 +324,7 @@
         "Core": {"name":"Ripple","id":"ctrl_1755736986006","description":"Ripple: ripples from the puck as it travels.","controlType":"Timbre"},
         "Transform": {"x":369,"y":112,"width":300,"height":170},
         "Timbre": {"x":0.39,"y":0.5900000000000001,"puckRipple":true,"demo":"wander"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:timbre:ripple":{"revision":1,"fields":{"Timbre.puckRipple":true}}}}
+        "Animations": {"presetSettings":{"ce:timbre:ripple":{"revision":1,"fields":{"Timbre.puckRipple":true}}}}
       },
       "_type": "Control"
     },
@@ -360,7 +360,7 @@
         "Core": {"name":"Tint","id":"ctrl_1755736986010","description":"Tint: the puck's glow in the colours it blends.","controlType":"Timbre"},
         "Transform": {"x":695,"y":112,"width":300,"height":170},
         "Timbre": {"y":0.41000000000000003,"puckTint":true,"demo":"wander"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:timbre:tint":{"revision":1,"fields":{"Timbre.puckTint":true}}}}
+        "Animations": {"presetSettings":{"ce:timbre:tint":{"revision":1,"fields":{"Timbre.puckTint":true}}}}
       },
       "_type": "Control"
     },
@@ -396,7 +396,7 @@
         "Core": {"name":"Crosshair","id":"ctrl_1755736986014","description":"Crosshair: lines to the axes, with where it reads.","controlType":"Timbre"},
         "Transform": {"x":1021,"y":112,"width":300,"height":170},
         "Timbre": {"x":0.6100000000000001,"y":0.6799999999999999,"crosshair":true,"demo":"wander"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:timbre:crosshair":{"revision":1,"fields":{"Timbre.crosshair":true}}}}
+        "Animations": {"presetSettings":{"ce:timbre:crosshair":{"revision":1,"fields":{"Timbre.crosshair":true}}}}
       },
       "_type": "Control"
     },

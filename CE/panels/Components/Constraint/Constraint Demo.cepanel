@@ -159,7 +159,7 @@
         "Core": {"name":"Drag","id":"ctrl_1708567092002","description":"Drag: a hand swings the first bar; the rule answers.","controlType":"Constraint"},
         "Transform": {"x":289,"y":112,"width":220,"height":150},
         "Constraint": {"demo":"drag"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constraint:drag":{"revision":1,"fields":{"Constraint.demo":"drag"}}}}
+        "Animations": {"presetSettings":{"ce:constraint:drag":{"revision":1,"fields":{"Constraint.demo":"drag"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Cycle","id":"ctrl_1708567092006","description":"Cycle: a hand takes each bar in turn; never sent.","controlType":"Constraint"},
         "Transform": {"x":535,"y":112,"width":220,"height":150},
         "Constraint": {"mode":"order","demo":"cycle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constraint:cycle":{"revision":1,"fields":{"Constraint.demo":"cycle"}}}}
+        "Animations": {"presetSettings":{"ce:constraint:cycle":{"revision":1,"fields":{"Constraint.demo":"cycle"}}}}
       },
       "_type": "Control"
     },

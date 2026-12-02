@@ -536,6 +536,7 @@ export function nameValueSwapPatch(label, writeAnimations) {
     nodes[name] = { ...node, name };
   }
   // The writer of animations (animationModel.animationsPatch) is passed in: that module imports this
-  // one, and a Label has no Animations section to write into until one is made.
+  // one. It makes the Animations section where a control has none (a Label starts with one since
+  // 2026-12-02, but one whose section was removed has not).
   return { patch: { 'Text.shows': 'nameValue', ...writeAnimations(label, nodes) }, names: Object.keys(nodes) };
 }

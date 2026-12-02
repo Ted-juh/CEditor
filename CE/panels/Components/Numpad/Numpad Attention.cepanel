@@ -247,7 +247,7 @@
         "Core": {"name":"Pulse","id":"ctrl_1752734663002","description":"Pulse: swells and settles, again and again.","controlType":"Numpad"},
         "Transform": {"x":61,"y":112,"width":150,"height":190},
         "Numpad": {"max":255},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"pulse":{"_type":"Animation","name":"pulse","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.5,"scale":1.04},{"at":1,"scale":1}],"duration":1600,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:numpad:pulse","revision":1,"from":"pulse"}}}}
+        "Animations": {"_children":{"pulse":{"_type":"Animation","name":"pulse","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.5,"scale":1.04},{"at":1,"scale":1}],"duration":1600,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:numpad:pulse","revision":1,"from":"pulse"}}}}
       },
       "_type": "Control"
     },
@@ -282,7 +282,7 @@
       "_children": {
         "Core": {"name":"Breathe","id":"ctrl_1752734663006","description":"Breathe: fades a little and back, slowly.","controlType":"Numpad"},
         "Transform": {"x":273,"y":112,"width":150,"height":190},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"breathe":{"_type":"Animation","name":"breathe","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"opacity":1},{"at":0.5,"opacity":0.6},{"at":1,"opacity":1}],"duration":2400,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:numpad:breathe","revision":1,"from":"breathe"}}}}
+        "Animations": {"_children":{"breathe":{"_type":"Animation","name":"breathe","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"opacity":1},{"at":0.5,"opacity":0.6},{"at":1,"opacity":1}],"duration":2400,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:numpad:breathe","revision":1,"from":"breathe"}}}}
       },
       "_type": "Control"
     },
@@ -318,7 +318,7 @@
         "Core": {"name":"LookHere","id":"ctrl_1752734663010","description":"Look here: jumps, as a panel says \"type the patch here\".","controlType":"Numpad"},
         "Transform": {"x":485,"y":112,"width":150,"height":190},
         "Numpad": {"max":199},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"lookHere":{"_type":"Animation","name":"lookHere","enabled":true,"kind":"keyframes","trigger":{"type":"script","from":["*"],"to":[]},"targets":[{"path":"Transform"}],"frames":[{"at":0,"y":0},{"at":0.3,"y":-10},{"at":0.55,"y":0},{"at":0.75,"y":-3},{"at":1,"y":0}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:numpad:look-here","revision":1,"from":"lookHere"}}}}
+        "Animations": {"_children":{"lookHere":{"_type":"Animation","name":"lookHere","enabled":true,"kind":"keyframes","trigger":{"type":"script","from":["*"],"to":[]},"targets":[{"path":"Transform"}],"frames":[{"at":0,"y":0},{"at":0.3,"y":-10},{"at":0.55,"y":0},{"at":0.75,"y":-3},{"at":1,"y":0}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:numpad:look-here","revision":1,"from":"lookHere"}}}}
       },
       "_type": "Control"
     },
@@ -354,7 +354,7 @@
         "Core": {"name":"PopIn","id":"ctrl_1752734663014","description":"Pop in: grows in from nothing as the panel opens.","controlType":"Numpad"},
         "Transform": {"x":697,"y":112,"width":150,"height":190},
         "Numpad": {"max":511},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"popIn":{"_type":"Animation","name":"popIn","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":0.2,"opacity":0},{"at":0.6,"scale":1.05,"opacity":1},{"at":1,"scale":1,"opacity":1}],"duration":560,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:numpad:pop-in","revision":1,"from":"popIn"}}}}
+        "Animations": {"_children":{"popIn":{"_type":"Animation","name":"popIn","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":0.2,"opacity":0},{"at":0.6,"scale":1.05,"opacity":1},{"at":1,"scale":1,"opacity":1}],"duration":560,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:numpad:pop-in","revision":1,"from":"popIn"}}}}
       },
       "_type": "Control"
     },
@@ -390,7 +390,7 @@
         "Core": {"name":"BeatPulse","id":"ctrl_1752734663018","description":"Beat pulse: pulses on each beat while the transport plays.","controlType":"Numpad"},
         "Transform": {"x":909,"y":112,"width":150,"height":190},
         "Numpad": {"max":999},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"beatPulse":{"_type":"Animation","name":"beatPulse","enabled":true,"kind":"keyframes","trigger":{"type":"beat","every":1},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.2,"scale":1.04},{"at":1,"scale":1}],"duration":280,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:numpad:beat-pulse","revision":1,"from":"beatPulse"}}}}
+        "Animations": {"_children":{"beatPulse":{"_type":"Animation","name":"beatPulse","enabled":true,"kind":"keyframes","trigger":{"type":"beat","every":1},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.2,"scale":1.04},{"at":1,"scale":1}],"duration":280,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:numpad:beat-pulse","revision":1,"from":"beatPulse"}}}}
       },
       "_type": "Control"
     },

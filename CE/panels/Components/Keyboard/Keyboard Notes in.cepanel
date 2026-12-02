@@ -160,7 +160,7 @@
         "Transform": {"x":50,"y":96,"width":340,"height":96},
         "Keyboard": {"echo":true},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:echo-midi-in":{"revision":1,"fields":{"Keyboard.echo":true}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:echo-midi-in":{"revision":1,"fields":{"Keyboard.echo":true}}}}
       },
       "_type": "Control"
     },
@@ -197,7 +197,7 @@
         "Transform": {"x":430,"y":96,"width":340,"height":96},
         "Keyboard": {"demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:demo-phrase":{"revision":1,"fields":{"Keyboard.demo":"phrase"}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:demo-phrase":{"revision":1,"fields":{"Keyboard.demo":"phrase"}}}}
       },
       "_type": "Control"
     },
@@ -234,7 +234,7 @@
         "Transform": {"x":50,"y":290,"width":340,"height":96},
         "Keyboard": {"demo":"chords"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:demo-chords":{"revision":1,"fields":{"Keyboard.demo":"chords"}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:demo-chords":{"revision":1,"fields":{"Keyboard.demo":"chords"}}}}
       },
       "_type": "Control"
     },

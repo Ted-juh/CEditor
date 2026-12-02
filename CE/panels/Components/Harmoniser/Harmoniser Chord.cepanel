@@ -159,7 +159,7 @@
         "Core": {"name":"Bloom","id":"ctrl_1772200954002","description":"Bloom: the added notes blooming out from the played one.","controlType":"Harmoniser"},
         "Transform": {"x":43,"y":112,"width":260,"height":140},
         "Harmoniser": {"bloom":true,"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:harmoniser:bloom":{"revision":1,"fields":{"Harmoniser.bloom":true}}}}
+        "Animations": {"presetSettings":{"ce:harmoniser:bloom":{"revision":1,"fields":{"Harmoniser.bloom":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Arcs","id":"ctrl_1772200954006","description":"Arcs: arcs from the played key to each added one.","controlType":"Harmoniser"},
         "Transform": {"x":329,"y":112,"width":260,"height":140},
         "Harmoniser": {"key":7,"arcs":true,"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:harmoniser:arcs":{"revision":1,"fields":{"Harmoniser.arcs":true}}}}
+        "Animations": {"presetSettings":{"ce:harmoniser:arcs":{"revision":1,"fields":{"Harmoniser.arcs":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"NameThrown","id":"ctrl_1772200954010","description":"Name thrown: the chord's name thrown up as it changes.","controlType":"Harmoniser"},
         "Transform": {"x":615,"y":112,"width":260,"height":140},
         "Harmoniser": {"key":2,"nameThrown":true,"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:harmoniser:name-thrown":{"revision":1,"fields":{"Harmoniser.nameThrown":true}}}}
+        "Animations": {"presetSettings":{"ce:harmoniser:name-thrown":{"revision":1,"fields":{"Harmoniser.nameThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"Intervals","id":"ctrl_1772200954014","description":"Intervals: each added key marked with its interval.","controlType":"Harmoniser"},
         "Transform": {"x":901,"y":112,"width":260,"height":140},
         "Harmoniser": {"key":9,"intervals":true,"demo":"melody"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:harmoniser:intervals":{"revision":1,"fields":{"Harmoniser.intervals":true}}}}
+        "Animations": {"presetSettings":{"ce:harmoniser:intervals":{"revision":1,"fields":{"Harmoniser.intervals":true}}}}
       },
       "_type": "Control"
     },

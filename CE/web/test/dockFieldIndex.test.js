@@ -67,15 +67,19 @@ test('a search only offers tabs that have something to say about this control', 
 test('the Designer tab answers from its own registry, not from a section name', () => {
   assert.deepEqual(findDockFields('pattern', sequencer()).map((h) => h.tab), ['designer']);
   assert.deepEqual(findDockFields('pattern', label()).map((h) => h.tab), [], 'a Label has no designer');
-  // Envelope has one; Phrase does not yet, even though it has a pattern.
-  assert.deepEqual(findDockFields('curve', createControl('Envelope')).map((h) => h.tab), ['designer']);
-  assert.deepEqual(findDockFields('curve', createControl('Phrase')).map((h) => h.tab), []);
+  // Envelope has one; Phrase does not yet, even though it has a pattern. Both can hold animations
+  // (2026-12-02), whose curves the Animation tab edits, so "curve" finds that tab on both.
+  assert.deepEqual(findDockFields('curve', createControl('Envelope')).map((h) => h.tab), ['animation', 'designer']);
+  assert.deepEqual(findDockFields('curve', createControl('Phrase')).map((h) => h.tab), ['animation']);
 });
 
 test('an animation property is offered on a control that can hold animations', () => {
   assert.deepEqual(findDockFields('easing', custom()).map((h) => h.tab), ['animation']);
-  assert.equal(label()._children.Animations, undefined, 'a Label has no Animations section');
-  assert.deepEqual(findDockFields('easing', label()).map((h) => h.tab), []);
+  // Every type an animation can go on starts with the section (2026-12-02), a Label among them; only
+  // the internal TestBox has none.
+  assert.ok(label()._children.Animations, 'a Label can hold animations');
+  assert.deepEqual(findDockFields('easing', label()).map((h) => h.tab), ['animation']);
+  assert.deepEqual(findDockFields('easing', createControl('TestBox')).map((h) => h.tab), []);
 });
 
 test('the Library applies to everything, because it edits the library rather than a control', () => {

@@ -272,7 +272,7 @@
         "Core": {"name":"BendLightPitch","id":"ctrl_1766011423002","description":"Bend light: the wheel lights the further it is moved from rest.","controlType":"PitchWheel"},
         "Transform": {"x":79,"y":96,"width":56,"height":200},
         "Ribbon": {"bendLight":true,"demo":"vibrato"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:bend-light":{"revision":1,"fields":{"Ribbon.bendLight":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:bend-light":{"revision":1,"fields":{"Ribbon.bendLight":true}}}}
       },
       "_type": "Control"
     },
@@ -281,7 +281,7 @@
         "Core": {"name":"BendLightMod","id":"ctrl_1766011423003","description":"Bend light: the wheel lights the further it is moved from rest.","controlType":"ModWheel"},
         "Transform": {"x":155,"y":96,"width":56,"height":200},
         "Ribbon": {"bendLight":true,"demo":"swell"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:bend-light":{"revision":1,"fields":{"Ribbon.bendLight":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:bend-light":{"revision":1,"fields":{"Ribbon.bendLight":true}}}}
       },
       "_type": "Control"
     },
@@ -317,7 +317,7 @@
         "Core": {"name":"FillRailPitch","id":"ctrl_1766011423007","description":"Fill rail: a light in the slot beside it, filled to the value.","controlType":"PitchWheel"},
         "Transform": {"x":309,"y":96,"width":56,"height":200},
         "Ribbon": {"fillRail":true,"demo":"vibrato"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:fill-rail":{"revision":1,"fields":{"Ribbon.fillRail":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:fill-rail":{"revision":1,"fields":{"Ribbon.fillRail":true}}}}
       },
       "_type": "Control"
     },
@@ -326,7 +326,7 @@
         "Core": {"name":"FillRailMod","id":"ctrl_1766011423008","description":"Fill rail: a light in the slot beside it, filled to the value.","controlType":"ModWheel"},
         "Transform": {"x":385,"y":96,"width":56,"height":200},
         "Ribbon": {"fillRail":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:fill-rail":{"revision":1,"fields":{"Ribbon.fillRail":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:fill-rail":{"revision":1,"fields":{"Ribbon.fillRail":true}}}}
       },
       "_type": "Control"
     },
@@ -362,7 +362,7 @@
         "Core": {"name":"CentreLampPitch","id":"ctrl_1766011423012","description":"Centre lamp: a lamp at the centre, lit while the wheel rests there.","controlType":"PitchWheel"},
         "Transform": {"x":577,"y":96,"width":56,"height":200},
         "Ribbon": {"centreLamp":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:centre-lamp":{"revision":1,"fields":{"Ribbon.centreLamp":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:centre-lamp":{"revision":1,"fields":{"Ribbon.centreLamp":true}}}}
       },
       "_type": "Control"
     },
@@ -398,7 +398,7 @@
         "Core": {"name":"LedLadderPitch","id":"ctrl_1766011423016","description":"LED ladder: a column of LEDs lit to the value.","controlType":"PitchWheel"},
         "Transform": {"x":769,"y":96,"width":56,"height":200},
         "Ribbon": {"ledLadder":true,"demo":"vibrato"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:led-ladder":{"revision":1,"fields":{"Ribbon.ledLadder":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:led-ladder":{"revision":1,"fields":{"Ribbon.ledLadder":true}}}}
       },
       "_type": "Control"
     },
@@ -407,7 +407,7 @@
         "Core": {"name":"LedLadderMod","id":"ctrl_1766011423017","description":"LED ladder: a column of LEDs lit to the value.","controlType":"ModWheel"},
         "Transform": {"x":845,"y":96,"width":56,"height":200},
         "Ribbon": {"ledLadder":true,"demo":"swell"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:led-ladder":{"revision":1,"fields":{"Ribbon.ledLadder":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:led-ladder":{"revision":1,"fields":{"Ribbon.ledLadder":true}}}}
       },
       "_type": "Control"
     },

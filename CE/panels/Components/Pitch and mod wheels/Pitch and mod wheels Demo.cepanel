@@ -256,7 +256,7 @@
         "Core": {"name":"VibratoPitch","id":"ctrl_1784439106002","description":"Vibrato: a wobble that swells in and out; never in a plug-in.","controlType":"PitchWheel"},
         "Transform": {"x":79,"y":96,"width":56,"height":200},
         "Ribbon": {"demo":"vibrato"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:vibrato":{"revision":1,"fields":{"Ribbon.demo":"vibrato"}}}}
+        "Animations": {"presetSettings":{"ce:wheel:vibrato":{"revision":1,"fields":{"Ribbon.demo":"vibrato"}}}}
       },
       "_type": "Control"
     },
@@ -265,7 +265,7 @@
         "Core": {"name":"VibratoMod","id":"ctrl_1784439106003","description":"Vibrato: a wobble that swells in and out; never in a plug-in.","controlType":"ModWheel"},
         "Transform": {"x":155,"y":96,"width":56,"height":200},
         "Ribbon": {"demo":"vibrato"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:vibrato":{"revision":1,"fields":{"Ribbon.demo":"vibrato"}}}}
+        "Animations": {"presetSettings":{"ce:wheel:vibrato":{"revision":1,"fields":{"Ribbon.demo":"vibrato"}}}}
       },
       "_type": "Control"
     },
@@ -301,7 +301,7 @@
         "Core": {"name":"SwellPitch","id":"ctrl_1784439106007","description":"Swell: a slow rise and fall; never in a plug-in.","controlType":"PitchWheel"},
         "Transform": {"x":309,"y":96,"width":56,"height":200},
         "Ribbon": {"demo":"swell"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:swell":{"revision":1,"fields":{"Ribbon.demo":"swell"}}}}
+        "Animations": {"presetSettings":{"ce:wheel:swell":{"revision":1,"fields":{"Ribbon.demo":"swell"}}}}
       },
       "_type": "Control"
     },
@@ -310,7 +310,7 @@
         "Core": {"name":"SwellMod","id":"ctrl_1784439106008","description":"Swell: a slow rise and fall; never in a plug-in.","controlType":"ModWheel"},
         "Transform": {"x":385,"y":96,"width":56,"height":200},
         "Ribbon": {"demo":"swell"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:swell":{"revision":1,"fields":{"Ribbon.demo":"swell"}}}}
+        "Animations": {"presetSettings":{"ce:wheel:swell":{"revision":1,"fields":{"Ribbon.demo":"swell"}}}}
       },
       "_type": "Control"
     },
@@ -346,7 +346,7 @@
         "Core": {"name":"SweepPitch","id":"ctrl_1784439106012","description":"Sweep: all the way up and back down; never in a plug-in.","controlType":"PitchWheel"},
         "Transform": {"x":539,"y":96,"width":56,"height":200},
         "Ribbon": {"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:sweep":{"revision":1,"fields":{"Ribbon.demo":"sweep"}}}}
+        "Animations": {"presetSettings":{"ce:wheel:sweep":{"revision":1,"fields":{"Ribbon.demo":"sweep"}}}}
       },
       "_type": "Control"
     },
@@ -355,7 +355,7 @@
         "Core": {"name":"SweepMod","id":"ctrl_1784439106013","description":"Sweep: all the way up and back down; never in a plug-in.","controlType":"ModWheel"},
         "Transform": {"x":615,"y":96,"width":56,"height":200},
         "Ribbon": {"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:sweep":{"revision":1,"fields":{"Ribbon.demo":"sweep"}}}}
+        "Animations": {"presetSettings":{"ce:wheel:sweep":{"revision":1,"fields":{"Ribbon.demo":"sweep"}}}}
       },
       "_type": "Control"
     },

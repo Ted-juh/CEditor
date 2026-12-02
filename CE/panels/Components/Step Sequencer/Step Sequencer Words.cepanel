@@ -256,7 +256,7 @@
         "Core": {"name":"StepCount","id":"ctrl_1722734298002","description":"Step count: the step it is on, of how many, above the names.","controlType":"StepSequencer"},
         "Transform": {"x":45,"y":96,"width":440},
         "StepSequencer": {"bpm":108,"channel":1,"tracks":[{"id":"t0","label":"Root","note":36,"channel":1,"colour":"FF5B9BD5","muted":false},{"id":"t1","label":"Fifth","note":43,"channel":1,"colour":"FFF2C94C","muted":false},{"id":"t2","label":"Octave","note":48,"channel":1,"colour":"FF39D98A","muted":false}],"pattern":{"t0:0":{"on":true,"velocity":110},"t0:3":{"on":true,"velocity":90},"t1:6":{"on":true,"velocity":100},"t0:8":{"on":true,"velocity":110},"t2:10":{"on":true,"velocity":95},"t1:12":{"on":true,"velocity":100},"t2:14":{"on":true,"velocity":90},"t1:15":{"on":true,"velocity":70}},"stepCount":true,"demo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:stepseq:step-count":{"revision":1,"fields":{"StepSequencer.stepCount":true}}}}
+        "Animations": {"presetSettings":{"ce:stepseq:step-count":{"revision":1,"fields":{"StepSequencer.stepCount":true}}}}
       },
       "_type": "Control"
     },
@@ -292,7 +292,7 @@
         "Core": {"name":"NotesThrown","id":"ctrl_1722734298006","description":"Notes thrown: the notes it plays thrown up from their cells.","controlType":"StepSequencer"},
         "Transform": {"x":515,"y":96,"width":440},
         "StepSequencer": {"bpm":96,"channel":1,"tracks":[{"id":"t0","label":"Root","note":36,"channel":1,"colour":"FF5B9BD5","muted":false},{"id":"t1","label":"Fifth","note":43,"channel":1,"colour":"FFF2C94C","muted":false},{"id":"t2","label":"Octave","note":48,"channel":1,"colour":"FF39D98A","muted":false}],"pattern":{"t0:0":{"on":true,"velocity":110},"t0:3":{"on":true,"velocity":90},"t1:6":{"on":true,"velocity":100},"t0:8":{"on":true,"velocity":110},"t2:10":{"on":true,"velocity":95},"t1:12":{"on":true,"velocity":100},"t2:14":{"on":true,"velocity":90},"t1:15":{"on":true,"velocity":70}},"notesThrown":true,"demo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:stepseq:notes-thrown":{"revision":1,"fields":{"StepSequencer.notesThrown":true}}}}
+        "Animations": {"presetSettings":{"ce:stepseq:notes-thrown":{"revision":1,"fields":{"StepSequencer.notesThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -328,7 +328,7 @@
         "Core": {"name":"BarAndBeat","id":"ctrl_1722734298010","description":"Bar and beat: bar, beat and step, as a DAW counts them.","controlType":"StepSequencer"},
         "Transform": {"x":45,"y":330,"width":440},
         "StepSequencer": {"bpm":108,"channel":1,"tracks":[{"id":"t0","label":"Root","note":36,"channel":1,"colour":"FF5B9BD5","muted":false},{"id":"t1","label":"Fifth","note":43,"channel":1,"colour":"FFF2C94C","muted":false},{"id":"t2","label":"Octave","note":48,"channel":1,"colour":"FF39D98A","muted":false}],"pattern":{"t0:0":{"on":true,"velocity":110},"t0:3":{"on":true,"velocity":90},"t1:6":{"on":true,"velocity":100},"t0:8":{"on":true,"velocity":110},"t2:10":{"on":true,"velocity":95},"t1:12":{"on":true,"velocity":100},"t2:14":{"on":true,"velocity":90},"t1:15":{"on":true,"velocity":70}},"barBeat":true,"demo":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:stepseq:bar-and-beat":{"revision":1,"fields":{"StepSequencer.barBeat":true}}}}
+        "Animations": {"presetSettings":{"ce:stepseq:bar-and-beat":{"revision":1,"fields":{"StepSequencer.barBeat":true}}}}
       },
       "_type": "Control"
     },

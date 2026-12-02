@@ -160,7 +160,7 @@
         "Transform": {"x":292,"y":120,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"demo":"type","demoWords":"Bright Pad, Bass 02, Glass Lead"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:textinput:type":{"revision":1,"fields":{"TextInput.demo":"type"}}}}
+        "Animations": {"presetSettings":{"ce:textinput:type":{"revision":1,"fields":{"TextInput.demo":"type"}}}}
       },
       "_type": "Control"
     },
@@ -197,7 +197,7 @@
         "Transform": {"x":528,"y":120,"width":184},
         "Text": {"content":"Patch name"},
         "TextInput": {"demo":"words","demoWords":"Night Keys, Wire Lead"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:textinput:words":{"revision":1,"fields":{"TextInput.demo":"words"}}}}
+        "Animations": {"presetSettings":{"ce:textinput:words":{"revision":1,"fields":{"TextInput.demo":"words"}}}}
       },
       "_type": "Control"
     },

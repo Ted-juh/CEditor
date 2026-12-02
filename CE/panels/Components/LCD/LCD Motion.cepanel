@@ -156,7 +156,7 @@
         "Core": {"name":"Marquee","id":"ctrl_1766725479002","description":"Marquee: a line longer than the screen scrolls across it, round and round.","controlType":"LcdDisplay"},
         "Transform": {"x":60,"y":96,"height":92},
         "Display": {"lines":["NOW PLAYING: MIDNIGHT DRIVE","BANK A   P07"],"litColour":"FF2BE86A","unlitColour":"242BE86A","screenColour":"FF06371C","backlightColour":"FF0E5A2E","scroll":"left"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:marquee":{"revision":1,"fields":{"Display.scroll":"left","Display.scrollMode":"loop","Display.scrollSpeed":4,"Display.scrollRepeat":0}}}}
+        "Animations": {"presetSettings":{"ce:lcd:marquee":{"revision":1,"fields":{"Display.scroll":"left","Display.scrollMode":"loop","Display.scrollSpeed":4,"Display.scrollRepeat":0}}}}
       },
       "_type": "Control"
     },
@@ -192,7 +192,7 @@
         "Core": {"name":"PingPong","id":"ctrl_1766725479006","description":"Ping-pong: a long line slides to its end and back.","controlType":"LcdDisplay"},
         "Transform": {"x":380,"y":96,"height":92},
         "Display": {"palette":"amber","lines":["FILTER ENVELOPE AMOUNT","ENV 2    +32"],"litColour":"FFFFB000","unlitColour":"26FFB000","screenColour":"FF241400","backlightColour":"FF4A2A00","scroll":"left","scrollSpeed":3,"scrollMode":"bounce"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:ping-pong":{"revision":1,"fields":{"Display.scroll":"left","Display.scrollMode":"bounce","Display.scrollSpeed":3,"Display.scrollRepeat":0}}}}
+        "Animations": {"presetSettings":{"ce:lcd:ping-pong":{"revision":1,"fields":{"Display.scroll":"left","Display.scrollMode":"bounce","Display.scrollSpeed":3,"Display.scrollRepeat":0}}}}
       },
       "_type": "Control"
     },
@@ -228,7 +228,7 @@
         "Core": {"name":"TickerOnce","id":"ctrl_1766725479010","description":"Ticker once: a long line runs across twice, then rests on its start.","controlType":"LcdDisplay"},
         "Transform": {"x":700,"y":96,"height":92},
         "Display": {"palette":"blueWhite","lines":["WELCOME TO THE CE-1 POLYSYNTH","READY"],"litColour":"FFEAF6FF","unlitColour":"2AEAF6FF","screenColour":"FF0A2A5A","backlightColour":"FF17408A","scroll":"left","scrollSpeed":5,"scrollRepeat":2},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:ticker-once":{"revision":1,"fields":{"Display.scroll":"left","Display.scrollMode":"loop","Display.scrollSpeed":5,"Display.scrollRepeat":2}}}}
+        "Animations": {"presetSettings":{"ce:lcd:ticker-once":{"revision":1,"fields":{"Display.scroll":"left","Display.scrollMode":"loop","Display.scrollSpeed":5,"Display.scrollRepeat":2}}}}
       },
       "_type": "Control"
     },
@@ -264,7 +264,7 @@
         "Core": {"name":"Blink","id":"ctrl_1766725479014","description":"Blink: its words blink, as an alarm does.","controlType":"LcdDisplay"},
         "Transform": {"x":60,"y":292,"height":92},
         "Display": {"palette":"redLed","lines":["** CLIPPING **","INPUT 1  -0.1 DB"],"litColour":"FFFF3B30","unlitColour":"22FF3B30","screenColour":"FF160000","backlightColour":"FF3A0000","blink":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:blink":{"revision":1,"fields":{"Display.blink":true,"Display.blinkRate":500}}}}
+        "Animations": {"presetSettings":{"ce:lcd:blink":{"revision":1,"fields":{"Display.blink":true,"Display.blinkRate":500}}}}
       },
       "_type": "Control"
     },
@@ -300,7 +300,7 @@
         "Core": {"name":"Cursor","id":"ctrl_1766725479018","description":"Cursor: a block cursor blinks, waiting for an edit.","controlType":"LcdDisplay"},
         "Transform": {"x":380,"y":292,"height":92},
         "Display": {"palette":"vfdCyan","lines":["NAME: INIT VOICE","TURN TO EDIT"],"litColour":"FF3FF0E0","unlitColour":"223FF0E0","screenColour":"FF001014","backlightColour":"FF00343E","cursor":"block","cursorCol":6},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:cursor":{"revision":1,"fields":{"Display.cursor":"block","Display.cursorBlink":true}}}}
+        "Animations": {"presetSettings":{"ce:lcd:cursor":{"revision":1,"fields":{"Display.cursor":"block","Display.cursorBlink":true}}}}
       },
       "_type": "Control"
     },

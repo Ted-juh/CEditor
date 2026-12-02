@@ -159,7 +159,7 @@
         "Core": {"name":"History","id":"ctrl_1763331311002","description":"History: the input's last two seconds across its bar.","controlType":"Router"},
         "Transform": {"x":206,"y":112,"width":300,"height":150},
         "Router": {"testInput":0.12,"inputHistory":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:router:history":{"revision":1,"fields":{"Router.inputHistory":true}}}}
+        "Animations": {"presetSettings":{"ce:router:history":{"revision":1,"fields":{"Router.inputHistory":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Lamp","id":"ctrl_1763331311006","description":"Lamp: the source's lamp flaring as the input moves.","controlType":"Router"},
         "Transform": {"x":532,"y":112,"width":300,"height":150},
         "Router": {"testInput":0.29000000000000004,"sourceLamp":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:router:lamp":{"revision":1,"fields":{"Router.sourceLamp":true}}}}
+        "Animations": {"presetSettings":{"ce:router:lamp":{"revision":1,"fields":{"Router.sourceLamp":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Value","id":"ctrl_1763331311010","description":"Value: the input as the controller sends it, 0 to 127.","controlType":"Router"},
         "Transform": {"x":858,"y":112,"width":300,"height":150},
         "Router": {"testInput":0.46,"inputValue":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:router:value":{"revision":1,"fields":{"Router.inputValue":true}}}}
+        "Animations": {"presetSettings":{"ce:router:value":{"revision":1,"fields":{"Router.inputValue":true}}}}
       },
       "_type": "Control"
     },

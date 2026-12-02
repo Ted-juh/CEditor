@@ -208,7 +208,7 @@
         "Core": {"name":"Percent","id":"ctrl_1719444421002","description":"Percent: how much of each side, out of a hundred.","controlType":"Crossfader"},
         "Transform": {"x":179,"y":130,"width":226,"height":54},
         "Crossfader": {"readout":"percent","demo":"drift"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:percent":{"revision":1,"fields":{"Crossfader.readout":"percent"}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:percent":{"revision":1,"fields":{"Crossfader.readout":"percent"}}}}
       },
       "_type": "Control"
     },
@@ -244,7 +244,7 @@
         "Core": {"name":"Decibels","id":"ctrl_1719444421006","description":"Decibels: each side's gain in decibels, under its curve.","controlType":"Crossfader"},
         "Transform": {"x":441,"y":130,"width":226,"height":54},
         "Crossfader": {"readout":"decibels","demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:decibels":{"revision":1,"fields":{"Crossfader.readout":"decibels"}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:decibels":{"revision":1,"fields":{"Crossfader.readout":"decibels"}}}}
       },
       "_type": "Control"
     },
@@ -280,7 +280,7 @@
         "Core": {"name":"SideThrown","id":"ctrl_1719444421010","description":"Side thrown: a side's name thrown up as it is cut to.","controlType":"Crossfader"},
         "Transform": {"x":703,"y":130,"width":226,"height":54},
         "Crossfader": {"sideThrown":true,"demo":"cuts"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:side-thrown":{"revision":1,"fields":{"Crossfader.sideThrown":true}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:side-thrown":{"revision":1,"fields":{"Crossfader.sideThrown":true}}}}
       },
       "_type": "Control"
     },

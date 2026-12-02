@@ -159,7 +159,7 @@
         "Core": {"name":"Rock","id":"ctrl_1707446393002","description":"Rock: a rock beat with a fill; drawn, never in a plug-in.","controlType":"DrumPads"},
         "Transform": {"x":179,"y":96,"width":226,"height":240},
         "DrumPads": {"demo":"rock"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:rock":{"revision":1,"fields":{"DrumPads.demo":"rock"}}}}
+        "Animations": {"presetSettings":{"ce:drumpads:rock":{"revision":1,"fields":{"DrumPads.demo":"rock"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Breakbeat","id":"ctrl_1707446393006","description":"Breakbeat: a broken beat with ghost notes; never in a plug-in.","controlType":"DrumPads"},
         "Transform": {"x":441,"y":96,"width":226,"height":240},
         "DrumPads": {"demo":"breakbeat"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:breakbeat":{"revision":1,"fields":{"DrumPads.demo":"breakbeat"}}}}
+        "Animations": {"presetSettings":{"ce:drumpads:breakbeat":{"revision":1,"fields":{"DrumPads.demo":"breakbeat"}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"FourOnTheFloor","id":"ctrl_1707446393010","description":"Four on the floor: a kick on every beat, hats between; never in a plug-in.","controlType":"DrumPads"},
         "Transform": {"x":703,"y":96,"width":226,"height":240},
         "DrumPads": {"demo":"four"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:drumpads:four-on-the-floor":{"revision":1,"fields":{"DrumPads.demo":"four"}}}}
+        "Animations": {"presetSettings":{"ce:drumpads:four-on-the-floor":{"revision":1,"fields":{"DrumPads.demo":"four"}}}}
       },
       "_type": "Control"
     },

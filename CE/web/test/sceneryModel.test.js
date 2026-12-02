@@ -53,7 +53,9 @@ test('the sections a scenery type may declare are all inert', () => {
   // that shows a value is — the test below.
   // `Image` likewise (2026-12-01): the Image's motion, off by default; an Image with any of it on is kept out
   // of the fold by isScenery (test/imageMotion.test.js).
-  assert.deepEqual([...declared].sort(), ['Background', 'ContentLayout', 'Effects', 'Icon', 'Image', 'Label', 'Shape', 'Text']);
+  // `Animations` likewise (2026-12-02): every type an animation can go on starts with the section, empty;
+  // a control holding an animation that plays is kept out of the fold by isScenery (the test below).
+  assert.deepEqual([...declared].sort(), ['Animations', 'Background', 'ContentLayout', 'Effects', 'Icon', 'Image', 'Label', 'Shape', 'Text']);
 });
 
 test('a Label whose motion is on is never folded into the still scenery; one at its defaults is', () => {
@@ -81,6 +83,19 @@ test('an unknown type is not scenery', () => {
   // A panel from a newer version, or a hand-edited one. Nothing is known about it, so it stays live.
   assert.equal(isSceneryType('SomethingFromTheFuture'), false);
   assert.equal(isSceneryType(undefined), false);
+});
+
+test('a Label with an animation that plays is never folded; its empty section, or one switched off, folds', () => {
+  const label = createControl('Label', { Core: { id: 'l' } });
+  assert.ok(label._children.Animations, 'a Label starts with the section');
+  assert.equal(isScenery(label), true, 'empty, it folds');
+  label._children.Animations._children.pulse = { _type: 'Animation', name: 'pulse', kind: 'keyframes', trigger: { type: 'always' }, frames: [{ at: 0, scale: 1 }] };
+  assert.equal(isScenery(label), false, 'an animation that plays');
+  label._children.Animations._children.pulse.enabled = false;
+  assert.equal(isScenery(label), true, 'the animation switched off');
+  label._children.Animations._children.pulse.enabled = true;
+  label._children.Animations.enabled = false;
+  assert.equal(isScenery(label), true, 'the section switched off');
 });
 
 test('a control that grew a section its type never declared is not scenery', () => {

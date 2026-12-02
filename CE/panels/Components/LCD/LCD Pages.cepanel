@@ -163,7 +163,7 @@
         "Core": {"name":"Wipe","id":"ctrl_1724574201002","description":"Wipe: the new page comes in a column at a time.","controlType":"LcdDisplay"},
         "Transform": {"x":60,"y":96,"height":92},
         "Display": {"litColour":"FF2BE86A","unlitColour":"242BE86A","screenColour":"FF06371C","backlightColour":"FF0E5A2E","pageEffect":"wipe","layouts":[{"id":"main","name":"Main","lines":["MAIN       P01","OSC FILTER AMP"],"zones":[{"id":"next","name":"next","row":1,"colStart":16,"colEnd":16,"show":"static","text":">","press":{"layout":"osc"}}]},{"id":"osc","name":"Osc","lines":["OSC 1      SAW","PITCH +0 DET 4"],"zones":[{"id":"next","name":"next","row":1,"colStart":16,"colEnd":16,"show":"static","text":">","press":{"layout":"filter"}}]},{"id":"filter","name":"Filter","lines":["FILTER    LP24","CUT 64  RES 12"],"zones":[{"id":"next","name":"next","row":1,"colStart":16,"colEnd":16,"show":"static","text":">","press":{"layout":"main"}}]}],"pages":{"defaultLayoutId":"main"}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:wipe":{"revision":1,"fields":{"Display.pageEffect":"wipe"}}}}
+        "Animations": {"presetSettings":{"ce:lcd:wipe":{"revision":1,"fields":{"Display.pageEffect":"wipe"}}}}
       },
       "_type": "Control"
     },
@@ -199,7 +199,7 @@
         "Core": {"name":"Slide","id":"ctrl_1724574201006","description":"Slide: the new page slides in, pushing the old one off.","controlType":"LcdDisplay"},
         "Transform": {"x":380,"y":96,"height":92},
         "Display": {"palette":"oledWhite","litColour":"FFF2F2F2","unlitColour":"14FFFFFF","screenColour":"FF000000","backlightColour":"00000000","pageEffect":"slide","layouts":[{"id":"main","name":"Main","lines":["MAIN       P01","OSC FILTER AMP"],"zones":[{"id":"next","name":"next","row":1,"colStart":16,"colEnd":16,"show":"static","text":">","press":{"layout":"osc"}}]},{"id":"osc","name":"Osc","lines":["OSC 1      SAW","PITCH +0 DET 4"],"zones":[{"id":"next","name":"next","row":1,"colStart":16,"colEnd":16,"show":"static","text":">","press":{"layout":"filter"}}]},{"id":"filter","name":"Filter","lines":["FILTER    LP24","CUT 64  RES 12"],"zones":[{"id":"next","name":"next","row":1,"colStart":16,"colEnd":16,"show":"static","text":">","press":{"layout":"main"}}]}],"pages":{"defaultLayoutId":"main"}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:slide":{"revision":1,"fields":{"Display.pageEffect":"slide"}}}}
+        "Animations": {"presetSettings":{"ce:lcd:slide":{"revision":1,"fields":{"Display.pageEffect":"slide"}}}}
       },
       "_type": "Control"
     },
@@ -235,7 +235,7 @@
         "Core": {"name":"Blank","id":"ctrl_1724574201010","description":"Blank: a moment's blank between pages, as a clear.","controlType":"LcdDisplay"},
         "Transform": {"x":700,"y":96,"height":92},
         "Display": {"palette":"amber","litColour":"FFFFB000","unlitColour":"26FFB000","screenColour":"FF241400","backlightColour":"FF4A2A00","pageEffect":"blank","layouts":[{"id":"main","name":"Main","lines":["MAIN       P01","OSC FILTER AMP"],"zones":[{"id":"next","name":"next","row":1,"colStart":16,"colEnd":16,"show":"static","text":">","press":{"layout":"osc"}}]},{"id":"osc","name":"Osc","lines":["OSC 1      SAW","PITCH +0 DET 4"],"zones":[{"id":"next","name":"next","row":1,"colStart":16,"colEnd":16,"show":"static","text":">","press":{"layout":"filter"}}]},{"id":"filter","name":"Filter","lines":["FILTER    LP24","CUT 64  RES 12"],"zones":[{"id":"next","name":"next","row":1,"colStart":16,"colEnd":16,"show":"static","text":">","press":{"layout":"main"}}]}],"pages":{"defaultLayoutId":"main"}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:blank":{"revision":1,"fields":{"Display.pageEffect":"blank"}}}}
+        "Animations": {"presetSettings":{"ce:lcd:blank":{"revision":1,"fields":{"Display.pageEffect":"blank"}}}}
       },
       "_type": "Control"
     },
@@ -271,7 +271,7 @@
         "Core": {"name":"Dissolve","id":"ctrl_1724574201014","description":"Dissolve: the cells change in a scattered order.","controlType":"LcdDisplay"},
         "Transform": {"x":60,"y":292,"height":92},
         "Display": {"palette":"vfdCyan","litColour":"FF3FF0E0","unlitColour":"223FF0E0","screenColour":"FF001014","backlightColour":"FF00343E","pageEffect":"dissolve","layouts":[{"id":"main","name":"Main","lines":["MAIN       P01","OSC FILTER AMP"],"zones":[{"id":"next","name":"next","row":1,"colStart":16,"colEnd":16,"show":"static","text":">","press":{"layout":"osc"}}]},{"id":"osc","name":"Osc","lines":["OSC 1      SAW","PITCH +0 DET 4"],"zones":[{"id":"next","name":"next","row":1,"colStart":16,"colEnd":16,"show":"static","text":">","press":{"layout":"filter"}}]},{"id":"filter","name":"Filter","lines":["FILTER    LP24","CUT 64  RES 12"],"zones":[{"id":"next","name":"next","row":1,"colStart":16,"colEnd":16,"show":"static","text":">","press":{"layout":"main"}}]}],"pages":{"defaultLayoutId":"main"}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:lcd:dissolve":{"revision":1,"fields":{"Display.pageEffect":"dissolve"}}}}
+        "Animations": {"presetSettings":{"ce:lcd:dissolve":{"revision":1,"fields":{"Display.pageEffect":"dissolve"}}}}
       },
       "_type": "Control"
     },

@@ -37,8 +37,10 @@ import { movesByItself } from './motionSources.js';
  * to inert, which is the wrong direction, so it is asserted against the real registry in
  * sceneryModel.test.js — a type that gains behaviour must gain it here too.
  */
+// Not 'Animations' (2026-12-02): every control type an animation can go on now starts with the section,
+// empty, so a Label or a Background carries it as it carries Text. An empty section is as inert as Text;
+// one holding an animation that plays keeps its control out of the fold, per control (isScenery).
 const DYNAMIC_SECTIONS = new Set([
-  'Animations',
   'Assets',
   'Behavior',
   'Behaviors',
@@ -74,6 +76,13 @@ export function isSceneryType(controlType) {
   return !sections.some((name) => DYNAMIC_SECTIONS.has(name));
 }
 
+/** Whether a control's Animations section holds an animation that can play. */
+export function animationsPlay(control) {
+  const section = control?._children?.Animations;
+  if (!section || section.enabled === false) return false;
+  return Object.values(section._children ?? {}).some((node) => node && typeof node === 'object' && node.enabled !== false);
+}
+
 /** Every type in the registry that qualifies, for tests and for reporting. */
 export function sceneryTypes() {
   return Object.keys(COMPONENT_TYPES).filter(isSceneryType).sort();
@@ -93,6 +102,9 @@ export function isScenery(control) {
   for (const name of Object.keys(control?._children ?? {})) {
     if (DYNAMIC_SECTIONS.has(name)) return false;
   }
+  // An animation of its own that plays (any kind, on any trigger): never folded. The section empty,
+  // switched off, or holding only animations switched off, it is as still as Text.
+  if (animationsPlay(control)) return false;
   // A Label that shows something of a control (utils/labelShows.js) reads that control's value as
   // it moves: never folded into the still picture.
   if (String(control?._children?.Text?.shows ?? '')) return false;

@@ -160,7 +160,7 @@
         "Transform": {"x":50,"y":130,"width":340,"height":96},
         "Keyboard": {"demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"noteNames":{"_type":"Animation","name":"noteNames","enabled":true,"kind":"emit","trigger":{"type":"noteOn"},"targets":[],"shows":"note","from":"centre","direction":"up","travel":30,"size":12,"duration":900,"delay":0,"easing":"outCubic","iterations":1,"preset":{"id":"ce:keyboard:note-names","revision":1,"from":"noteNames"}}}}
+        "Animations": {"_children":{"noteNames":{"_type":"Animation","name":"noteNames","enabled":true,"kind":"emit","trigger":{"type":"noteOn"},"targets":[],"shows":"note","from":"centre","direction":"up","travel":30,"size":12,"duration":900,"delay":0,"easing":"outCubic","iterations":1,"preset":{"id":"ce:keyboard:note-names","revision":1,"from":"noteNames"}}}}
       },
       "_type": "Control"
     },
@@ -197,7 +197,7 @@
         "Transform": {"x":430,"y":130,"width":340,"height":96},
         "Keyboard": {"demo":"chords"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"chordNames":{"_type":"Animation","name":"chordNames","enabled":true,"kind":"emit","trigger":{"type":"chord"},"targets":[],"shows":"chord","from":"tip","direction":"up","travel":26,"size":16,"duration":1400,"delay":0,"easing":"outCubic","iterations":1,"preset":{"id":"ce:keyboard:chord-names","revision":1,"from":"chordNames"}}}}
+        "Animations": {"_children":{"chordNames":{"_type":"Animation","name":"chordNames","enabled":true,"kind":"emit","trigger":{"type":"chord"},"targets":[],"shows":"chord","from":"tip","direction":"up","travel":26,"size":16,"duration":1400,"delay":0,"easing":"outCubic","iterations":1,"preset":{"id":"ce:keyboard:chord-names","revision":1,"from":"chordNames"}}}}
       },
       "_type": "Control"
     },

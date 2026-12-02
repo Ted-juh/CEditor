@@ -256,7 +256,7 @@
         "Core": {"name":"RollingRidgesPitch","id":"ctrl_1775204498002","description":"Rolling ridges: its surface turns as it moves, as a real wheel's does.","controlType":"PitchWheel"},
         "Transform": {"x":79,"y":96,"width":56,"height":200},
         "Ribbon": {"rollRidges":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:rolling-ridges":{"revision":1,"fields":{"Ribbon.rollRidges":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:rolling-ridges":{"revision":1,"fields":{"Ribbon.rollRidges":true}}}}
       },
       "_type": "Control"
     },
@@ -265,7 +265,7 @@
         "Core": {"name":"RollingRidgesMod","id":"ctrl_1775204498003","description":"Rolling ridges: its surface turns as it moves, as a real wheel's does.","controlType":"ModWheel"},
         "Transform": {"x":155,"y":96,"width":56,"height":200},
         "Ribbon": {"rollRidges":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:rolling-ridges":{"revision":1,"fields":{"Ribbon.rollRidges":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:rolling-ridges":{"revision":1,"fields":{"Ribbon.rollRidges":true}}}}
       },
       "_type": "Control"
     },
@@ -301,7 +301,7 @@
         "Core": {"name":"SettlePitch","id":"ctrl_1775204498007","description":"Settle: the wheel shudders as it snaps back to rest.","controlType":"PitchWheel"},
         "Transform": {"x":347,"y":96,"width":56,"height":200},
         "Ribbon": {"settle":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:settle":{"revision":1,"fields":{"Ribbon.settle":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:settle":{"revision":1,"fields":{"Ribbon.settle":true}}}}
       },
       "_type": "Control"
     },
@@ -337,7 +337,7 @@
         "Core": {"name":"LiftPitch","id":"ctrl_1775204498011","description":"Lift: the wheel rises a little while it is held.","controlType":"PitchWheel"},
         "Transform": {"x":539,"y":96,"width":56,"height":200},
         "Ribbon": {"lift":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:lift":{"revision":1,"fields":{"Ribbon.lift":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:lift":{"revision":1,"fields":{"Ribbon.lift":true}}}}
       },
       "_type": "Control"
     },
@@ -346,7 +346,7 @@
         "Core": {"name":"LiftMod","id":"ctrl_1775204498012","description":"Lift: the wheel rises a little while it is held.","controlType":"ModWheel"},
         "Transform": {"x":615,"y":96,"width":56,"height":200},
         "Ribbon": {"lift":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:lift":{"revision":1,"fields":{"Ribbon.lift":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:lift":{"revision":1,"fields":{"Ribbon.lift":true}}}}
       },
       "_type": "Control"
     },
@@ -382,7 +382,7 @@
         "Core": {"name":"DetentTickPitch","id":"ctrl_1775204498016","description":"Detent tick: a tick of light as it passes the centre.","controlType":"PitchWheel"},
         "Transform": {"x":807,"y":96,"width":56,"height":200},
         "Ribbon": {"detentTick":true,"demo":"vibrato"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:wheel:detent-tick":{"revision":1,"fields":{"Ribbon.detentTick":true}}}}
+        "Animations": {"presetSettings":{"ce:wheel:detent-tick":{"revision":1,"fields":{"Ribbon.detentTick":true}}}}
       },
       "_type": "Control"
     },

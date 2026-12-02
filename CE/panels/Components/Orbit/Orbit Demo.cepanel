@@ -192,7 +192,7 @@
         "Core": {"name":"Drag","id":"ctrl_1783010931002","description":"Drag: a hand moves a satellite to a new orbit at a time.","controlType":"Orbit"},
         "Transform": {"x":305,"y":112,"width":236,"height":150},
         "Orbit": {"rate":0.3,"demo":"drag"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:orbit:drag":{"revision":1,"fields":{"Orbit.demo":"drag"}}}}
+        "Animations": {"presetSettings":{"ce:orbit:drag":{"revision":1,"fields":{"Orbit.demo":"drag"}}}}
       },
       "_type": "Control"
     },
@@ -228,7 +228,7 @@
         "Core": {"name":"Speed","id":"ctrl_1783010931006","description":"Speed: the orbit speeds up and slows; never sent.","controlType":"Orbit"},
         "Transform": {"x":567,"y":112,"width":236,"height":150},
         "Orbit": {"rate":0.3,"demo":"speed"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:orbit:speed":{"revision":1,"fields":{"Orbit.demo":"speed"}}}}
+        "Animations": {"presetSettings":{"ce:orbit:speed":{"revision":1,"fields":{"Orbit.demo":"speed"}}}}
       },
       "_type": "Control"
     },

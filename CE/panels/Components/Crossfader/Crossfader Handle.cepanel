@@ -224,7 +224,7 @@
         "Core": {"name":"Lift","id":"ctrl_1759211346002","description":"Lift: the handle grows a little while it is held.","controlType":"Crossfader"},
         "Transform": {"x":48,"y":130,"width":226,"height":54},
         "Crossfader": {"lift":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:lift":{"revision":1,"fields":{"Crossfader.lift":true}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:lift":{"revision":1,"fields":{"Crossfader.lift":true}}}}
       },
       "_type": "Control"
     },
@@ -260,7 +260,7 @@
         "Core": {"name":"DetentSnap","id":"ctrl_1759211346006","description":"Detent snap: a tick of light as it passes the centre detent.","controlType":"Crossfader"},
         "Transform": {"x":310,"y":130,"width":226,"height":54},
         "Crossfader": {"detentSnap":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:detent-snap":{"revision":1,"fields":{"Crossfader.detentSnap":true}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:detent-snap":{"revision":1,"fields":{"Crossfader.detentSnap":true}}}}
       },
       "_type": "Control"
     },
@@ -296,7 +296,7 @@
         "Core": {"name":"Settle","id":"ctrl_1759211346010","description":"Settle: the handle shudders as it springs back to rest.","controlType":"Crossfader"},
         "Transform": {"x":572,"y":130,"width":226,"height":54},
         "Crossfader": {"returnMode":"center","returnTime":220,"returnCurve":"ease","settle":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:settle":{"revision":1,"fields":{"Crossfader.settle":true}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:settle":{"revision":1,"fields":{"Crossfader.settle":true}}}}
       },
       "_type": "Control"
     },
@@ -332,7 +332,7 @@
         "Core": {"name":"ScratchTrail","id":"ctrl_1759211346014","description":"Scratch trail: ghosts of the handle where it just was.","controlType":"Crossfader"},
         "Transform": {"x":834,"y":130,"width":226,"height":54},
         "Crossfader": {"scratchTrail":true,"demo":"cuts"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:crossfader:scratch-trail":{"revision":1,"fields":{"Crossfader.scratchTrail":true}}}}
+        "Animations": {"presetSettings":{"ce:crossfader:scratch-trail":{"revision":1,"fields":{"Crossfader.scratchTrail":true}}}}
       },
       "_type": "Control"
     },

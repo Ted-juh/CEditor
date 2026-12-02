@@ -159,6 +159,7 @@
         "Core": {"name":"Glide","id":"ctrl_1720873836002","description":"Glide: the content gliding where the wheel takes it.","controlType":"ScrollArea"},
         "Transform": {"x":182,"y":112,"width":220,"height":132},
         "ScrollArea": {"scrollbarSize":8,"glide":true,"demo":"browse"},
+        "Animations": {"presetSettings":{"ce:scroll-area:glide":{"revision":1,"fields":{"ScrollArea.glide":true}}}},
         "Children": {
           "_children": {
             "ctrl_1720873836003": {
@@ -270,8 +271,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:scroll-area:glide":{"revision":1,"fields":{"ScrollArea.glide":true}}}}
+        }
       },
       "_type": "Control"
     },
@@ -307,6 +307,7 @@
         "Core": {"name":"Spring","id":"ctrl_1720873836018","description":"Spring: giving a little past an end, and springing back.","controlType":"ScrollArea"},
         "Transform": {"x":444,"y":112,"width":220,"height":132},
         "ScrollArea": {"scrollbarSize":8,"bounce":true,"demo":"browse"},
+        "Animations": {"presetSettings":{"ce:scroll-area:spring":{"revision":1,"fields":{"ScrollArea.bounce":true}}}},
         "Children": {
           "_children": {
             "ctrl_1720873836019": {
@@ -418,8 +419,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:scroll-area:spring":{"revision":1,"fields":{"ScrollArea.bounce":true}}}}
+        }
       },
       "_type": "Control"
     },
@@ -455,6 +455,7 @@
         "Core": {"name":"Fade","id":"ctrl_1720873836034","description":"Fade: the content fading at an edge with more past it.","controlType":"ScrollArea"},
         "Transform": {"x":706,"y":112,"width":220,"height":132},
         "ScrollArea": {"scrollbarSize":8,"edgeFade":true,"demo":"browse"},
+        "Animations": {"presetSettings":{"ce:scroll-area:fade":{"revision":1,"fields":{"ScrollArea.edgeFade":true}}}},
         "Children": {
           "_children": {
             "ctrl_1720873836035": {
@@ -566,8 +567,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:scroll-area:fade":{"revision":1,"fields":{"ScrollArea.edgeFade":true}}}}
+        }
       },
       "_type": "Control"
     },

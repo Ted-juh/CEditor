@@ -159,7 +159,7 @@
         "Core": {"name":"SelfTest","id":"ctrl_1715202106002","description":"Self-test: sweeps to full scale and back, as a meter does at power-on.","controlType":"Meter"},
         "Transform": {"x":85,"y":96,"width":210,"height":118},
         "Meter": {"value":0.55},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"selfTest":{"_type":"Animation","name":"selfTest","enabled":true,"kind":"value","trigger":{"type":"always"},"targets":[{"path":"Value"}],"frames":[{"at":0,"value":0},{"at":0.5,"value":1},{"at":1}],"duration":1600,"delay":300,"easing":"inOutCubic","iterations":1,"preset":{"id":"ce:meter:self-test","revision":1,"from":"selfTest"}}}}
+        "Animations": {"_children":{"selfTest":{"_type":"Animation","name":"selfTest","enabled":true,"kind":"value","trigger":{"type":"always"},"targets":[{"path":"Value"}],"frames":[{"at":0,"value":0},{"at":0.5,"value":1},{"at":1}],"duration":1600,"delay":300,"easing":"inOutCubic","iterations":1,"preset":{"id":"ce:meter:self-test","revision":1,"from":"selfTest"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"WakeUp","id":"ctrl_1715202106006","description":"Wake up: rises from nothing to the level.","controlType":"Meter"},
         "Transform": {"x":405,"y":96,"width":210,"height":118},
         "Meter": {"value":0.7},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"wakeUp":{"_type":"Animation","name":"wakeUp","enabled":true,"kind":"value","trigger":{"type":"always"},"targets":[{"path":"Value"}],"frames":[{"at":0,"value":0},{"at":1}],"duration":1200,"delay":300,"easing":"outCubic","iterations":1,"preset":{"id":"ce:meter:wake-up","revision":1,"from":"wakeUp"}}}}
+        "Animations": {"_children":{"wakeUp":{"_type":"Animation","name":"wakeUp","enabled":true,"kind":"value","trigger":{"type":"always"},"targets":[{"path":"Value"}],"frames":[{"at":0,"value":0},{"at":1}],"duration":1200,"delay":300,"easing":"outCubic","iterations":1,"preset":{"id":"ce:meter:wake-up","revision":1,"from":"wakeUp"}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"BeatKick","id":"ctrl_1715202106010","description":"Beat kick: kicks up on each beat and falls back to the level.","controlType":"Meter"},
         "Transform": {"x":725,"y":96,"width":210,"height":118},
         "Meter": {"value":0.45},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"beatKick":{"_type":"Animation","name":"beatKick","enabled":true,"kind":"value","trigger":{"type":"beat","every":1},"targets":[{"path":"Value"}],"frames":[{"at":0},{"at":0.12,"by":0.22},{"at":1}],"duration":460,"delay":0,"easing":"outQuad","iterations":1,"preset":{"id":"ce:meter:beat-kick","revision":1,"from":"beatKick"}}}}
+        "Animations": {"_children":{"beatKick":{"_type":"Animation","name":"beatKick","enabled":true,"kind":"value","trigger":{"type":"beat","every":1},"targets":[{"path":"Value"}],"frames":[{"at":0},{"at":0.12,"by":0.22},{"at":1}],"duration":460,"delay":0,"easing":"outQuad","iterations":1,"preset":{"id":"ce:meter:beat-kick","revision":1,"from":"beatKick"}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"TapSweep","id":"ctrl_1715202106014","description":"Tap sweep: a click sweeps it to full and back.","controlType":"Meter"},
         "Transform": {"x":85,"y":318,"width":210,"height":118},
         "Meter": {"value":0.4},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"tapSweep":{"_type":"Animation","name":"tapSweep","enabled":true,"kind":"value","trigger":{"type":"event","event":"click"},"targets":[{"path":"Value"}],"frames":[{"at":0},{"at":0.45,"value":1},{"at":1}],"duration":900,"delay":0,"easing":"inOutSine","iterations":1,"preset":{"id":"ce:meter:tap-sweep","revision":1,"from":"tapSweep"}}}}
+        "Animations": {"_children":{"tapSweep":{"_type":"Animation","name":"tapSweep","enabled":true,"kind":"value","trigger":{"type":"event","event":"click"},"targets":[{"path":"Value"}],"frames":[{"at":0},{"at":0.45,"value":1},{"at":1}],"duration":900,"delay":0,"easing":"inOutSine","iterations":1,"preset":{"id":"ce:meter:tap-sweep","revision":1,"from":"tapSweep"}}}}
       },
       "_type": "Control"
     },
@@ -303,7 +303,7 @@
         "Core": {"name":"Shiver","id":"ctrl_1715202106018","description":"Shiver: trembles about the level, as a live needle does.","controlType":"Meter"},
         "Transform": {"x":405,"y":318,"width":210,"height":118},
         "Meter": {"value":0.62},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"shiver":{"_type":"Animation","name":"shiver","enabled":true,"kind":"value","trigger":{"type":"always"},"targets":[{"path":"Value"}],"frames":[{"at":0},{"at":0.2,"by":0.03},{"at":0.4,"by":-0.02},{"at":0.6,"by":0.025},{"at":0.8,"by":-0.03},{"at":1}],"duration":900,"delay":0,"easing":"inOutSine","iterations":"infinite","preset":{"id":"ce:meter:shiver","revision":1,"from":"shiver"}}}}
+        "Animations": {"_children":{"shiver":{"_type":"Animation","name":"shiver","enabled":true,"kind":"value","trigger":{"type":"always"},"targets":[{"path":"Value"}],"frames":[{"at":0},{"at":0.2,"by":0.03},{"at":0.4,"by":-0.02},{"at":0.6,"by":0.025},{"at":0.8,"by":-0.03},{"at":1}],"duration":900,"delay":0,"easing":"inOutSine","iterations":"infinite","preset":{"id":"ce:meter:shiver","revision":1,"from":"shiver"}}}}
       },
       "_type": "Control"
     },
@@ -339,7 +339,7 @@
         "Core": {"name":"DropOut","id":"ctrl_1715202106022","description":"Drop out: falls to nothing and climbs back to the level.","controlType":"Meter"},
         "Transform": {"x":725,"y":318,"width":210,"height":118},
         "Meter": {"value":0.66},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"dropOut":{"_type":"Animation","name":"dropOut","enabled":true,"kind":"value","trigger":{"type":"event","event":"doubleClick"},"targets":[{"path":"Value"}],"frames":[{"at":0},{"at":0.3,"value":0},{"at":1}],"duration":1100,"delay":0,"easing":"inOutCubic","iterations":1,"preset":{"id":"ce:meter:drop-out","revision":1,"from":"dropOut"}}}}
+        "Animations": {"_children":{"dropOut":{"_type":"Animation","name":"dropOut","enabled":true,"kind":"value","trigger":{"type":"event","event":"doubleClick"},"targets":[{"path":"Value"}],"frames":[{"at":0},{"at":0.3,"value":0},{"at":1}],"duration":1100,"delay":0,"easing":"inOutCubic","iterations":1,"preset":{"id":"ce:meter:drop-out","revision":1,"from":"dropOut"}}}}
       },
       "_type": "Control"
     },

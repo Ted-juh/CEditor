@@ -160,7 +160,7 @@
         "Transform": {"x":50,"y":96,"width":340,"height":96},
         "Keyboard": {"keyGlow":0.8,"demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:held-glow":{"revision":1,"fields":{"Keyboard.keyGlow":0.8}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:held-glow":{"revision":1,"fields":{"Keyboard.keyGlow":0.8}}}}
       },
       "_type": "Control"
     },
@@ -197,7 +197,7 @@
         "Transform": {"x":430,"y":96,"width":340,"height":96},
         "Keyboard": {"colourBy":"velocity","demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:velocity-colour":{"revision":1,"fields":{"Keyboard.colourBy":"velocity"}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:velocity-colour":{"revision":1,"fields":{"Keyboard.colourBy":"velocity"}}}}
       },
       "_type": "Control"
     },
@@ -234,7 +234,7 @@
         "Transform": {"x":50,"y":290,"width":340,"height":96},
         "Keyboard": {"afterglowMs":900,"demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:afterglow":{"revision":1,"fields":{"Keyboard.afterglowMs":900}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:afterglow":{"revision":1,"fields":{"Keyboard.afterglowMs":900}}}}
       },
       "_type": "Control"
     },
@@ -271,7 +271,7 @@
         "Transform": {"x":430,"y":290,"width":340,"height":96},
         "Keyboard": {"afterglowMs":250,"lightGuide":true,"demo":"phrase"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:light-guide":{"revision":1,"fields":{"Keyboard.lightGuide":true,"Keyboard.afterglowMs":250}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:light-guide":{"revision":1,"fields":{"Keyboard.lightGuide":true,"Keyboard.afterglowMs":250}}}}
       },
       "_type": "Control"
     },
@@ -308,7 +308,7 @@
         "Transform": {"x":50,"y":484,"width":340,"height":96},
         "Keyboard": {"colourBy":"pitch","demo":"chords"},
         "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:keyboard:rainbow":{"revision":1,"fields":{"Keyboard.colourBy":"pitch"}}}}
+        "Animations": {"presetSettings":{"ce:keyboard:rainbow":{"revision":1,"fields":{"Keyboard.colourBy":"pitch"}}}}
       },
       "_type": "Control"
     },

@@ -304,7 +304,7 @@
         "Core": {"name":"Crosshair","id":"ctrl_1778208314002","description":"Crosshair: lines to the edges, where x and y are read.","controlType":"Kinetic"},
         "Transform": {"x":174,"y":112,"width":236,"height":150},
         "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.25,"y":0.3,"vx":0.4662074762029983,"vy":0.5874951822206126},"crosshair":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:kinetic:crosshair":{"revision":1,"fields":{"Kinetic.crosshair":true}}}}
+        "Animations": {"presetSettings":{"ce:kinetic:crosshair":{"revision":1,"fields":{"Kinetic.crosshair":true}}}}
       },
       "_type": "Control"
     },
@@ -340,7 +340,7 @@
         "Core": {"name":"SpeedMeter","id":"ctrl_1778208314006","description":"Speed meter: a meter of how fast it goes, what it sends.","controlType":"Kinetic"},
         "Transform": {"x":436,"y":112,"width":236,"height":150},
         "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.4,"y":0.42,"vx":-0.44137583794150936,"vy":0.6063723028646926},"speedMeter":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:kinetic:speed-meter":{"revision":1,"fields":{"Kinetic.speedMeter":true}}}}
+        "Animations": {"presetSettings":{"ce:kinetic:speed-meter":{"revision":1,"fields":{"Kinetic.speedMeter":true}}}}
       },
       "_type": "Control"
     },
@@ -376,7 +376,7 @@
         "Core": {"name":"GateLamp","id":"ctrl_1778208314010","description":"Gate lamp: a lamp lit as the bounce gate fires.","controlType":"Kinetic"},
         "Transform": {"x":698,"y":112,"width":236,"height":150},
         "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.55,"y":0.54,"vx":-0.7023425154680972,"vy":-0.26308742076721486},"gateLamp":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:kinetic:gate-lamp":{"revision":1,"fields":{"Kinetic.gateLamp":true}}}}
+        "Animations": {"presetSettings":{"ce:kinetic:gate-lamp":{"revision":1,"fields":{"Kinetic.gateLamp":true}}}}
       },
       "_type": "Control"
     },

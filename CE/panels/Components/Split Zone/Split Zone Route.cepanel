@@ -159,7 +159,7 @@
         "Core": {"name":"Lines","id":"ctrl_1768474119002","description":"Lines: a line from each key up to the zone it is in.","controlType":"SplitZone"},
         "Transform": {"x":226,"y":112,"width":340,"height":130},
         "SplitZone": {"zones":[{"id":"z0","label":"Bass","lowNote":36,"highNote":57,"channel":1,"transpose":-12,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF5B9BD5"},{"id":"z1","label":"Lead","lowNote":58,"highNote":96,"channel":2,"transpose":0,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF39D98A"}],"routeLines":true,"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:splitzone:lines":{"revision":1,"fields":{"SplitZone.routeLines":true}}}}
+        "Animations": {"presetSettings":{"ce:splitzone:lines":{"revision":1,"fields":{"SplitZone.routeLines":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"BandFlash","id":"ctrl_1768474119006","description":"Band flash: the zone's band flashing as it takes a note.","controlType":"SplitZone"},
         "Transform": {"x":592,"y":112,"width":340,"height":130},
         "SplitZone": {"zones":[{"id":"z0","label":"Bass","lowNote":36,"highNote":58,"channel":1,"transpose":-12,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF5B9BD5"},{"id":"z1","label":"Lead","lowNote":59,"highNote":96,"channel":2,"transpose":0,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF39D98A"}],"bandFlash":true,"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:splitzone:band-flash":{"revision":1,"fields":{"SplitZone.bandFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:splitzone:band-flash":{"revision":1,"fields":{"SplitZone.bandFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"ChannelThrown","id":"ctrl_1768474119010","description":"Channel thrown: the zone's channel and shift thrown up.","controlType":"SplitZone"},
         "Transform": {"x":226,"y":362,"width":340,"height":130},
         "SplitZone": {"channelThrown":true,"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:splitzone:channel-thrown":{"revision":1,"fields":{"SplitZone.channelThrown":true}}}}
+        "Animations": {"presetSettings":{"ce:splitzone:channel-thrown":{"revision":1,"fields":{"SplitZone.channelThrown":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"Landing","id":"ctrl_1768474119014","description":"Landing: the key a transposed note lands on, ringed.","controlType":"SplitZone"},
         "Transform": {"x":592,"y":362,"width":340,"height":130},
         "SplitZone": {"zones":[{"id":"z0","label":"Bass","lowNote":36,"highNote":60,"channel":1,"transpose":-12,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF5B9BD5"},{"id":"z1","label":"Lead","lowNote":61,"highNote":96,"channel":2,"transpose":0,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF39D98A"}],"landing":true,"demo":"play"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:splitzone:landing":{"revision":1,"fields":{"SplitZone.landing":true}}}}
+        "Animations": {"presetSettings":{"ce:splitzone:landing":{"revision":1,"fields":{"SplitZone.landing":true}}}}
       },
       "_type": "Control"
     },

@@ -159,7 +159,7 @@
         "Core": {"name":"Wave","id":"ctrl_1759664133002","description":"Wave: a wave rolls across the dots.","controlType":"PixelDisplay"},
         "Transform": {"x":60,"y":96,"height":136},
         "Pixel": {"animMode":"preset"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:wave":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"wave","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
+        "Animations": {"presetSettings":{"ce:pixel:wave":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"wave","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Scanner","id":"ctrl_1759664133006","description":"Scanner: a bar sweeps back and forth.","controlType":"PixelDisplay"},
         "Transform": {"x":380,"y":96,"height":136},
         "Pixel": {"animMode":"preset","animPreset":"scanner"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:scanner":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"scanner","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
+        "Animations": {"presetSettings":{"ce:pixel:scanner":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"scanner","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Rain","id":"ctrl_1759664133010","description":"Rain: dots fall down the screen.","controlType":"PixelDisplay"},
         "Transform": {"x":700,"y":96,"height":136},
         "Pixel": {"animMode":"preset","animPreset":"rain"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:rain":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"rain","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
+        "Animations": {"presetSettings":{"ce:pixel:rain":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"rain","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"Starfield","id":"ctrl_1759664133014","description":"Starfield: stars stream past.","controlType":"PixelDisplay"},
         "Transform": {"x":60,"y":336,"height":136},
         "Pixel": {"animMode":"preset","animPreset":"starfield"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:starfield":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"starfield","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
+        "Animations": {"presetSettings":{"ce:pixel:starfield":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"starfield","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
       },
       "_type": "Control"
     },
@@ -303,7 +303,7 @@
         "Core": {"name":"Spinner","id":"ctrl_1759664133018","description":"Spinner: a spinner turns, as a screen does while it waits.","controlType":"PixelDisplay"},
         "Transform": {"x":380,"y":336,"height":136},
         "Pixel": {"animMode":"preset","animPreset":"spinner"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:spinner":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"spinner","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
+        "Animations": {"presetSettings":{"ce:pixel:spinner":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"spinner","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
       },
       "_type": "Control"
     },
@@ -339,7 +339,7 @@
         "Core": {"name":"Plasma","id":"ctrl_1759664133022","description":"Plasma: a plasma pattern swirls.","controlType":"PixelDisplay"},
         "Transform": {"x":700,"y":336,"height":136},
         "Pixel": {"animMode":"preset","animPreset":"plasma"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:plasma":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"plasma","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
+        "Animations": {"presetSettings":{"ce:pixel:plasma":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"plasma","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
       },
       "_type": "Control"
     },
@@ -375,7 +375,7 @@
         "Core": {"name":"ColourPlasma","id":"ctrl_1759664133026","description":"Colour plasma: the plasma, its colour turning through the hues.","controlType":"PixelDisplay"},
         "Transform": {"x":60,"y":576,"height":136},
         "Pixel": {"animColour":true,"animMode":"preset","animPreset":"plasma"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:pixel:colour-plasma":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"plasma","Pixel.animSpeed":1,"Pixel.animColour":true}}}}
+        "Animations": {"presetSettings":{"ce:pixel:colour-plasma":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"plasma","Pixel.animSpeed":1,"Pixel.animColour":true}}}}
       },
       "_type": "Control"
     },

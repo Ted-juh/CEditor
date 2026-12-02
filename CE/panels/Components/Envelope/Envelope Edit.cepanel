@@ -159,7 +159,7 @@
         "Core": {"name":"GrowUnderHand","id":"ctrl_1733758400002","description":"Grow under hand: the point under the pointer grows, and more while it is dragged.","controlType":"Envelope"},
         "Transform": {"x":50,"y":96,"height":150},
         "Envelope": {"points":[{"id":"growunderhand0","x":0,"y":0,"curve":"linear","tension":0},{"id":"growunderhand1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"growunderhand2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"growunderhand3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"growHand":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:grow-under-hand":{"revision":1,"fields":{"Envelope.growHand":true}}}}
+        "Animations": {"presetSettings":{"ce:envelope:grow-under-hand":{"revision":1,"fields":{"Envelope.growHand":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"DragReadout","id":"ctrl_1733758400006","description":"Drag readout: its time and level beside it as it moves.","controlType":"Envelope"},
         "Transform": {"x":370,"y":96,"height":150},
         "Envelope": {"points":[{"id":"dragreadout0","x":0,"y":0,"curve":"linear","tension":0},{"id":"dragreadout1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"dragreadout2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"dragreadout3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"dragReadout":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:drag-readout":{"revision":1,"fields":{"Envelope.dragReadout":true}}}}
+        "Animations": {"presetSettings":{"ce:envelope:drag-readout":{"revision":1,"fields":{"Envelope.dragReadout":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"Guides","id":"ctrl_1733758400010","description":"Guides: lines from it to both axes as it moves.","controlType":"Envelope"},
         "Transform": {"x":690,"y":96,"height":150},
         "Envelope": {"points":[{"id":"guides0","x":0,"y":0,"curve":"linear","tension":0},{"id":"guides1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"guides2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"guides3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"dragGuides":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:envelope:guides":{"revision":1,"fields":{"Envelope.dragGuides":true}}}}
+        "Animations": {"presetSettings":{"ce:envelope:guides":{"revision":1,"fields":{"Envelope.dragGuides":true}}}}
       },
       "_type": "Control"
     },

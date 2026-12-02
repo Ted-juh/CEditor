@@ -192,7 +192,7 @@
         "Core": {"name":"TempoPulse","id":"ctrl_1776639794002","description":"Tempo pulse: the tempo's numbers pulse on each beat.","controlType":"Transport"},
         "Transform": {"x":305,"y":126,"width":236,"height":72},
         "Transport": {"bpm":112,"tempoPulse":true,"demo":"run"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:transport:tempo-pulse":{"revision":1,"fields":{"Transport.tempoPulse":true}}}}
+        "Animations": {"presetSettings":{"ce:transport:tempo-pulse":{"revision":1,"fields":{"Transport.tempoPulse":true}}}}
       },
       "_type": "Control"
     },
@@ -228,7 +228,7 @@
         "Core": {"name":"SwingLean","id":"ctrl_1776639794006","description":"Swing lean: the off-beats drawn as late as the swing plays them.","controlType":"Transport"},
         "Transform": {"x":567,"y":126,"width":236,"height":72},
         "Transport": {"bpm":96,"swing":0.6,"swingLean":true,"demo":"run"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:transport:swing-lean":{"revision":1,"fields":{"Transport.swingLean":true}}}}
+        "Animations": {"presetSettings":{"ce:transport:swing-lean":{"revision":1,"fields":{"Transport.swingLean":true}}}}
       },
       "_type": "Control"
     },

@@ -159,7 +159,7 @@
         "Core": {"name":"Push","id":"ctrl_1707933465002","description":"Push: an arrow on each bar the rule pushed.","controlType":"Constraint"},
         "Transform": {"x":43,"y":112,"width":220,"height":150},
         "Constraint": {"pushArrows":true,"demo":"cycle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constraint:push":{"revision":1,"fields":{"Constraint.pushArrows":true}}}}
+        "Animations": {"presetSettings":{"ce:constraint:push":{"revision":1,"fields":{"Constraint.pushArrows":true}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"Stack","id":"ctrl_1707933465006","description":"Stack: a sum's members stacked to their total.","controlType":"Constraint"},
         "Transform": {"x":289,"y":112,"width":220,"height":150},
         "Constraint": {"sumStack":true,"demo":"cycle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constraint:stack":{"revision":1,"fields":{"Constraint.sumStack":true}}}}
+        "Animations": {"presetSettings":{"ce:constraint:stack":{"revision":1,"fields":{"Constraint.sumStack":true}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"ChainPulse","id":"ctrl_1707933465010","description":"Chain pulse: light along the chain from the bar moved.","controlType":"Constraint"},
         "Transform": {"x":535,"y":112,"width":220,"height":150},
         "Constraint": {"mode":"ratio","chainPulse":true,"demo":"cycle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constraint:chain-pulse":{"revision":1,"fields":{"Constraint.chainPulse":true}}}}
+        "Animations": {"presetSettings":{"ce:constraint:chain-pulse":{"revision":1,"fields":{"Constraint.chainPulse":true}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"BadgeFlash","id":"ctrl_1707933465014","description":"Badge flash: the rule's badge flashing as it acts.","controlType":"Constraint"},
         "Transform": {"x":781,"y":112,"width":220,"height":150},
         "Constraint": {"mode":"mirror","badgeFlash":true,"demo":"cycle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:constraint:badge-flash":{"revision":1,"fields":{"Constraint.badgeFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:constraint:badge-flash":{"revision":1,"fields":{"Constraint.badgeFlash":true}}}}
       },
       "_type": "Control"
     },

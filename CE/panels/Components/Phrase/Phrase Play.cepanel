@@ -416,7 +416,7 @@
         "Core": {"name":"ColumnGlow","id":"ctrl_1700704843002","description":"Column glow: the playing column lit and outlined.","controlType":"Phrase"},
         "Transform": {"x":43,"y":112,"width":260,"height":150},
         "Phrase": {"rate":5,"columnGlow":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:phrase:column-glow":{"revision":1,"fields":{"Phrase.columnGlow":true}}}}
+        "Animations": {"presetSettings":{"ce:phrase:column-glow":{"revision":1,"fields":{"Phrase.columnGlow":true}}}}
       },
       "_type": "Control"
     },
@@ -452,7 +452,7 @@
         "Core": {"name":"NoteFlash","id":"ctrl_1700704843006","description":"Note flash: each note flashing as it plays.","controlType":"Phrase"},
         "Transform": {"x":329,"y":112,"width":260,"height":150},
         "Phrase": {"rate":6.2,"noteFlash":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:phrase:note-flash":{"revision":1,"fields":{"Phrase.noteFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:phrase:note-flash":{"revision":1,"fields":{"Phrase.noteFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -488,7 +488,7 @@
         "Core": {"name":"Trail","id":"ctrl_1700704843010","description":"Trail: the columns just played lit behind the head.","controlType":"Phrase"},
         "Transform": {"x":615,"y":112,"width":260,"height":150},
         "Phrase": {"rate":7.4,"headTrail":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:phrase:trail":{"revision":1,"fields":{"Phrase.headTrail":true}}}}
+        "Animations": {"presetSettings":{"ce:phrase:trail":{"revision":1,"fields":{"Phrase.headTrail":true}}}}
       },
       "_type": "Control"
     },
@@ -524,7 +524,7 @@
         "Core": {"name":"NoteThrown","id":"ctrl_1700704843014","description":"Note thrown: each note's name thrown up as it plays.","controlType":"Phrase"},
         "Transform": {"x":901,"y":112,"width":260,"height":150},
         "Phrase": {"rate":8.6,"noteThrown":true},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:phrase:note-thrown":{"revision":1,"fields":{"Phrase.noteThrown":true}}}}
+        "Animations": {"presetSettings":{"ce:phrase:note-thrown":{"revision":1,"fields":{"Phrase.noteThrown":true}}}}
       },
       "_type": "Control"
     },

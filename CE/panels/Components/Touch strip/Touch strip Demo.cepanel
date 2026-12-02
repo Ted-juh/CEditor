@@ -192,7 +192,7 @@
         "Core": {"name":"Tap","id":"ctrl_1750077309002","description":"Tap: a finger lands at one place after another.","controlType":"Ribbon"},
         "Transform": {"x":305,"y":112,"width":236,"height":48},
         "Ribbon": {"orientation":"horizontal","demo":"tap"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:strip:tap":{"revision":1,"fields":{"Ribbon.demo":"tap"}}}}
+        "Animations": {"presetSettings":{"ce:strip:tap":{"revision":1,"fields":{"Ribbon.demo":"tap"}}}}
       },
       "_type": "Control"
     },
@@ -228,7 +228,7 @@
         "Core": {"name":"Sweep","id":"ctrl_1750077309006","description":"Sweep: a finger slides all the way up and back.","controlType":"Ribbon"},
         "Transform": {"x":567,"y":112,"width":236,"height":48},
         "Ribbon": {"orientation":"horizontal","demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:strip:sweep":{"revision":1,"fields":{"Ribbon.demo":"sweep"}}}}
+        "Animations": {"presetSettings":{"ce:strip:sweep":{"revision":1,"fields":{"Ribbon.demo":"sweep"}}}}
       },
       "_type": "Control"
     },

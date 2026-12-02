@@ -37,7 +37,8 @@ const sections = () => page.evaluate(() => [...document.querySelectorAll('[data-
   })),
 })));
 async function openLibrary() {
-  // A new Scroll area or Tab container has no Animations section yet: the tab offers to give it one.
+  // Every type an animation can go on starts with an Animations section (2026-12-02); a control whose
+  // section was removed is offered one again, which this would take.
   const give = page.locator('[data-give-animations]');
   if (await give.count()) { await give.first().click(); await kit.settle(500); }
   // The tab keeps the library open across controls; Library… toggles it.

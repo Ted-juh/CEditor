@@ -451,6 +451,7 @@
         "Core": {"name":"Slide","id":"ctrl_1715474307002","description":"Slide: a bar sliding along the strip to the tab showing.","controlType":"TabContainer"},
         "Transform": {"x":174,"y":112,"width":236,"height":128},
         "TabContainer": {"stripSize":24,"pages":[{"id":"osc","label":"OSC"},{"id":"filter","label":"FILTER"},{"id":"amp","label":"AMP"}],"indicator":true,"demo":"tour"},
+        "Animations": {"presetSettings":{"ce:tab-container:slide":{"revision":1,"fields":{"TabContainer.indicator":true}}}},
         "Children": {
           "_children": {
             "ctrl_1715474307003": {
@@ -510,8 +511,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:slide":{"revision":1,"fields":{"TabContainer.indicator":true}}}}
+        }
       },
       "_type": "Control"
     },
@@ -547,6 +547,7 @@
         "Core": {"name":"Flash","id":"ctrl_1715474307013","description":"Flash: the new tab flashing.","controlType":"TabContainer"},
         "Transform": {"x":436,"y":112,"width":236,"height":128},
         "TabContainer": {"stripSize":24,"pages":[{"id":"osc","label":"OSC"},{"id":"filter","label":"FILTER"},{"id":"amp","label":"AMP"}],"tabFlash":true,"demo":"tour"},
+        "Animations": {"presetSettings":{"ce:tab-container:flash":{"revision":1,"fields":{"TabContainer.tabFlash":true}}}},
         "Children": {
           "_children": {
             "ctrl_1715474307014": {
@@ -606,8 +607,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:flash":{"revision":1,"fields":{"TabContainer.tabFlash":true}}}}
+        }
       },
       "_type": "Control"
     },
@@ -643,6 +643,7 @@
         "Core": {"name":"Ring","id":"ctrl_1715474307024","description":"Ring: a ring spreading from the new tab.","controlType":"TabContainer"},
         "Transform": {"x":698,"y":112,"width":236,"height":128},
         "TabContainer": {"stripSize":24,"pages":[{"id":"osc","label":"OSC"},{"id":"filter","label":"FILTER"},{"id":"amp","label":"AMP"}],"tabRipple":true,"demo":"tour"},
+        "Animations": {"presetSettings":{"ce:tab-container:ring":{"revision":1,"fields":{"TabContainer.tabRipple":true}}}},
         "Children": {
           "_children": {
             "ctrl_1715474307025": {
@@ -702,8 +703,7 @@
               "_type": "Control"
             }
           }
-        },
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:tab-container:ring":{"revision":1,"fields":{"TabContainer.tabRipple":true}}}}
+        }
       },
       "_type": "Control"
     },

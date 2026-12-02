@@ -208,7 +208,7 @@
         "Core": {"name":"Wires","id":"ctrl_1735506803002","description":"Wires: a wire from the knob to each lane, lit as it moves.","controlType":"Macro"},
         "Transform": {"x":45,"y":112,"height":124},
         "Macro": {"wires":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:wires":{"revision":1,"fields":{"Macro.wires":true}}}}
+        "Animations": {"presetSettings":{"ce:macro:wires":{"revision":1,"fields":{"Macro.wires":true}}}}
       },
       "_type": "Control"
     },
@@ -244,7 +244,7 @@
         "Core": {"name":"EndFlash","id":"ctrl_1735506803006","description":"End flash: a lane flashes as it reaches the end of its reach.","controlType":"Macro"},
         "Transform": {"x":395,"y":112,"height":124},
         "Macro": {"endFlash":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:end-flash":{"revision":1,"fields":{"Macro.endFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:macro:end-flash":{"revision":1,"fields":{"Macro.endFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -280,7 +280,7 @@
         "Core": {"name":"ReverseMarks","id":"ctrl_1735506803010","description":"Reverse marks: chevrons run back along a lane going the other way.","controlType":"Macro"},
         "Transform": {"x":745,"y":112,"height":124},
         "Macro": {"slots":[{"id":"m0","label":"Filter Cutoff","depth":1,"curve":"linear","min":0,"max":1,"enabled":true,"colour":"FF39D98A"},{"id":"m1","label":"Reverb Mix","depth":-0.8,"curve":"linear","min":0,"max":1,"enabled":true,"colour":"FF5B9BD5"},{"id":"m2","label":"Osc Detune","depth":-0.4,"curve":"linear","min":0,"max":1,"enabled":true,"colour":"FFF2C94C"},{"id":"m3","label":"Drive","depth":-1,"curve":"exp","min":0,"max":1,"enabled":true,"colour":"FFF2994A"}],"reverseMarks":true,"demo":"sweep"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:macro:reverse-marks":{"revision":1,"fields":{"Macro.reverseMarks":true}}}}
+        "Animations": {"presetSettings":{"ce:macro:reverse-marks":{"revision":1,"fields":{"Macro.reverseMarks":true}}}}
       },
       "_type": "Control"
     },

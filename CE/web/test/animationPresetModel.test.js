@@ -89,7 +89,7 @@ test('the name/value swap saved from a Label is a recipe that brings the Label s
   assert.equal(preset.size, 'recipe');
   assert.deepEqual(preset.fields, { 'Text.shows': 'nameValue' });
   assert.deepEqual(presetNeeds(preset).sections, ['Animations', 'Text']);
-  // And it goes on a plain Label, which has no Animations section until it is given one.
+  // And it goes on a plain Label (which starts with an empty Animations section since 2026-12-02).
   const other = createControl('Label');
   assert.equal(presetDoesNotFit(preset, other), '');
   const applied = applyPresetPatch(other, preset);

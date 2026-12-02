@@ -256,7 +256,7 @@
         "Core": {"name":"Circle","id":"ctrl_1760853451002","description":"Circle: the puck goes round in a circle by itself; never in a plug-in.","controlType":"VectorJoystick"},
         "Transform": {"x":90,"y":96,"width":200,"height":170},
         "Joystick": {"demo":"circle"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:circle":{"revision":1,"fields":{"Joystick.demo":"circle"}}}}
+        "Animations": {"presetSettings":{"ce:joystick:circle":{"revision":1,"fields":{"Joystick.demo":"circle"}}}}
       },
       "_type": "Control"
     },
@@ -292,7 +292,7 @@
         "Core": {"name":"FigureEight","id":"ctrl_1760853451006","description":"Figure eight: the puck draws a figure eight; never in a plug-in.","controlType":"VectorJoystick"},
         "Transform": {"x":410,"y":96,"width":200,"height":170},
         "Joystick": {"demo":"figure8"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:figure-eight":{"revision":1,"fields":{"Joystick.demo":"figure8"}}}}
+        "Animations": {"presetSettings":{"ce:joystick:figure-eight":{"revision":1,"fields":{"Joystick.demo":"figure8"}}}}
       },
       "_type": "Control"
     },
@@ -328,7 +328,7 @@
         "Core": {"name":"Scribble","id":"ctrl_1760853451010","description":"Scribble: the puck wanders and never repeats; never in a plug-in.","controlType":"VectorJoystick"},
         "Transform": {"x":730,"y":96,"width":200,"height":170},
         "Joystick": {"demo":"scribble"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:joystick:scribble":{"revision":1,"fields":{"Joystick.demo":"scribble"}}}}
+        "Animations": {"presetSettings":{"ce:joystick:scribble":{"revision":1,"fields":{"Joystick.demo":"scribble"}}}}
       },
       "_type": "Control"
     },

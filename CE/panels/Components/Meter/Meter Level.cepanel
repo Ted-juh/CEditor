@@ -159,7 +159,7 @@
         "Core": {"name":"ClipFlash","id":"ctrl_1705738447002","description":"Clip flash: its lamps flash white-hot as the level clips.","controlType":"Meter"},
         "Transform": {"x":86,"y":96,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"bursts"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"clipFlash":{"_type":"Animation","name":"clipFlash","enabled":true,"kind":"keyframes","trigger":{"type":"clip"},"targets":[{"path":"Parts.indicator"}],"frames":[{"at":0.12,"fill":"FFFFF4DC"}],"duration":500,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:clip-flash","revision":1,"from":"clipFlash"}}}}
+        "Animations": {"_children":{"clipFlash":{"_type":"Animation","name":"clipFlash","enabled":true,"kind":"keyframes","trigger":{"type":"clip"},"targets":[{"path":"Parts.indicator"}],"frames":[{"at":0.12,"fill":"FFFFF4DC"}],"duration":500,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:clip-flash","revision":1,"from":"clipFlash"}}}}
       },
       "_type": "Control"
     },
@@ -195,7 +195,7 @@
         "Core": {"name":"ClipShake","id":"ctrl_1705738447006","description":"Clip shake: the meter shudders as the level clips.","controlType":"Meter"},
         "Transform": {"x":406,"y":96,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"bursts"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"clipShake":{"_type":"Animation","name":"clipShake","enabled":true,"kind":"keyframes","trigger":{"type":"clip"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"x":0},{"at":0.15,"x":-4},{"at":0.35,"x":4},{"at":0.55,"x":-3},{"at":0.75,"x":2},{"at":1,"x":0}],"duration":420,"delay":0,"easing":"linear","iterations":1,"direction":"normal","preset":{"id":"ce:meter:clip-shake","revision":1,"from":"clipShake"}}}}
+        "Animations": {"_children":{"clipShake":{"_type":"Animation","name":"clipShake","enabled":true,"kind":"keyframes","trigger":{"type":"clip"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"x":0},{"at":0.15,"x":-4},{"at":0.35,"x":4},{"at":0.55,"x":-3},{"at":0.75,"x":2},{"at":1,"x":0}],"duration":420,"delay":0,"easing":"linear","iterations":1,"direction":"normal","preset":{"id":"ce:meter:clip-shake","revision":1,"from":"clipShake"}}}}
       },
       "_type": "Control"
     },
@@ -231,7 +231,7 @@
         "Core": {"name":"RedWash","id":"ctrl_1705738447010","description":"Red wash: its case washes red and fades back.","controlType":"Meter"},
         "Transform": {"x":726,"y":96,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"bursts"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"redWash":{"_type":"Animation","name":"redWash","enabled":true,"kind":"keyframes","trigger":{"type":"clip"},"targets":[{"path":"Parts.housing"}],"frames":[{"at":0.15,"fill":"FFB3261E"}],"duration":1000,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:red-wash","revision":1,"from":"redWash"}}}}
+        "Animations": {"_children":{"redWash":{"_type":"Animation","name":"redWash","enabled":true,"kind":"keyframes","trigger":{"type":"clip"},"targets":[{"path":"Parts.housing"}],"frames":[{"at":0.15,"fill":"FFB3261E"}],"duration":1000,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:red-wash","revision":1,"from":"redWash"}}}}
       },
       "_type": "Control"
     },
@@ -267,7 +267,7 @@
         "Core": {"name":"PeakFlare","id":"ctrl_1705738447014","description":"Peak flare: the meter swells as the level goes past 80%.","controlType":"Meter"},
         "Transform": {"x":86,"y":330,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"bursts"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"peakFlare":{"_type":"Animation","name":"peakFlare","enabled":true,"kind":"keyframes","trigger":{"type":"level","at":0.8,"way":"up"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.25,"scale":1.06},{"at":1,"scale":1}],"duration":520,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:peak-flare","revision":1,"from":"peakFlare"}}}}
+        "Animations": {"_children":{"peakFlare":{"_type":"Animation","name":"peakFlare","enabled":true,"kind":"keyframes","trigger":{"type":"level","at":0.8,"way":"up"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.25,"scale":1.06},{"at":1,"scale":1}],"duration":520,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:peak-flare","revision":1,"from":"peakFlare"}}}}
       },
       "_type": "Control"
     },
@@ -303,7 +303,7 @@
         "Core": {"name":"OverThrown","id":"ctrl_1705738447018","description":"\"OVER\" thrown: \"OVER\" rises from the meter as the level clips.","controlType":"Meter"},
         "Transform": {"x":406,"y":330,"width":208,"height":130},
         "Meter": {"value":0.6,"testSignal":"bursts"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{"over":{"_type":"Animation","name":"over","enabled":true,"kind":"emit","trigger":{"type":"clip"},"targets":[],"shows":"words","from":"centre","direction":"up","travel":34,"size":14,"duration":900,"delay":0,"easing":"outCubic","iterations":1,"words":"OVER","colour":"FFFF6A5E","preset":{"id":"ce:meter:over-thrown","revision":1,"from":"over"}}}}
+        "Animations": {"_children":{"over":{"_type":"Animation","name":"over","enabled":true,"kind":"emit","trigger":{"type":"clip"},"targets":[],"shows":"words","from":"centre","direction":"up","travel":34,"size":14,"duration":900,"delay":0,"easing":"outCubic","iterations":1,"words":"OVER","colour":"FFFF6A5E","preset":{"id":"ce:meter:over-thrown","revision":1,"from":"over"}}}}
       },
       "_type": "Control"
     },

@@ -416,7 +416,7 @@
         "Core": {"name":"Glide","id":"ctrl_1789786162002","description":"Glide: the head slides to the next step.","controlType":"Arp"},
         "Transform": {"x":43,"y":178,"width":236,"height":86},
         "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"glide":true,"demo":"walk"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:glide":{"revision":1,"fields":{"Arp.glide":true}}}}
+        "Animations": {"presetSettings":{"ce:chordarp:glide":{"revision":1,"fields":{"Arp.glide":true}}}}
       },
       "_type": "Control"
     },
@@ -452,7 +452,7 @@
         "Core": {"name":"Comet","id":"ctrl_1789786162006","description":"Comet: the steps just played fade out behind it.","controlType":"Arp"},
         "Transform": {"x":305,"y":178,"width":236,"height":86},
         "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"comet":true,"demo":"walk"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:comet":{"revision":1,"fields":{"Arp.comet":true}}}}
+        "Animations": {"presetSettings":{"ce:chordarp:comet":{"revision":1,"fields":{"Arp.comet":true}}}}
       },
       "_type": "Control"
     },
@@ -488,7 +488,7 @@
         "Core": {"name":"StepPop","id":"ctrl_1789786162010","description":"Step pop: each step's cell pops as it plays.","controlType":"Arp"},
         "Transform": {"x":567,"y":178,"width":236,"height":86},
         "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"stepPop":true,"demo":"walk"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:step-pop":{"revision":1,"fields":{"Arp.stepPop":true}}}}
+        "Animations": {"presetSettings":{"ce:chordarp:step-pop":{"revision":1,"fields":{"Arp.stepPop":true}}}}
       },
       "_type": "Control"
     },
@@ -524,7 +524,7 @@
         "Core": {"name":"GateLight","id":"ctrl_1789786162014","description":"Gate light: a note lit for as long as its gate holds.","controlType":"Arp"},
         "Transform": {"x":829,"y":178,"width":236,"height":86},
         "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"gateLight":true,"demo":"walk"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:chordarp:gate-light":{"revision":1,"fields":{"Arp.gateLight":true}}}}
+        "Animations": {"presetSettings":{"ce:chordarp:gate-light":{"revision":1,"fields":{"Arp.gateLight":true}}}}
       },
       "_type": "Control"
     },

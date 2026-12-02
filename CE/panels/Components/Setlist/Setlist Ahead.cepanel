@@ -208,7 +208,7 @@
         "Core": {"name":"UpNext","id":"ctrl_1716677627002","description":"Up next: the scene after this one lit, pulsing.","controlType":"Setlist"},
         "Transform": {"x":176,"y":112,"width":240},
         "Setlist": {"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"upNext":true,"demo":"step"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:setlist:up-next":{"revision":1,"fields":{"Setlist.upNext":true}}}}
+        "Animations": {"presetSettings":{"ce:setlist:up-next":{"revision":1,"fields":{"Setlist.upNext":true}}}}
       },
       "_type": "Control"
     },
@@ -244,7 +244,7 @@
         "Core": {"name":"Progress","id":"ctrl_1716677627006","description":"Progress: a bar of how far through the set.","controlType":"Setlist"},
         "Transform": {"x":442,"y":112,"width":240},
         "Setlist": {"index":2,"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"progress":true,"demo":"step"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:setlist:progress":{"revision":1,"fields":{"Setlist.progress":true}}}}
+        "Animations": {"presetSettings":{"ce:setlist:progress":{"revision":1,"fields":{"Setlist.progress":true}}}}
       },
       "_type": "Control"
     },
@@ -280,7 +280,7 @@
         "Core": {"name":"TempoPulse","id":"ctrl_1716677627010","description":"Tempo pulse: a dot beating at the scene's tempo.","controlType":"Setlist"},
         "Transform": {"x":708,"y":112,"width":240},
         "Setlist": {"index":4,"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"tempoPulse":true,"demo":"step"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:setlist:tempo-pulse":{"revision":1,"fields":{"Setlist.tempoPulse":true}}}}
+        "Animations": {"presetSettings":{"ce:setlist:tempo-pulse":{"revision":1,"fields":{"Setlist.tempoPulse":true}}}}
       },
       "_type": "Control"
     },

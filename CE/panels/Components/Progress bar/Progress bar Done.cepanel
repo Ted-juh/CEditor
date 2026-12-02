@@ -156,7 +156,7 @@
         "Core": {"name":"DoneFlash","controlForm":"original","id":"ctrl_1787272079002","description":"Done flash: the bar flashes as it fills.","controlType":"ProgressBar"},
         "Transform": {"x":166,"y":112,"width":200,"height":22},
         "Progress": {"doneFlash":true,"demo":"load"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:progress:done-flash":{"revision":1,"fields":{"Progress.doneFlash":true}}}}
+        "Animations": {"presetSettings":{"ce:progress:done-flash":{"revision":1,"fields":{"Progress.doneFlash":true}}}}
       },
       "_type": "Control"
     },
@@ -192,7 +192,7 @@
         "Core": {"name":"Marks","controlForm":"original","id":"ctrl_1787272079006","description":"Marks: a mark at each quarter, lit as the fill passes.","controlType":"ProgressBar"},
         "Transform": {"x":402,"y":112,"width":200,"height":22},
         "Progress": {"milestones":true,"demo":"stages"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:progress:marks":{"revision":1,"fields":{"Progress.milestones":true}}}}
+        "Animations": {"presetSettings":{"ce:progress:marks":{"revision":1,"fields":{"Progress.milestones":true}}}}
       },
       "_type": "Control"
     },
@@ -228,7 +228,7 @@
         "Core": {"name":"Percent","controlForm":"original","id":"ctrl_1787272079010","description":"Percent: the percentage riding at the fill's end.","controlType":"ProgressBar"},
         "Transform": {"x":638,"y":112,"width":200,"height":22},
         "Progress": {"percent":true,"demo":"load"},
-        "Animations": {"_type":"Animations","enabled":true,"debug":false,"_children":{},"presetSettings":{"ce:progress:percent":{"revision":1,"fields":{"Progress.percent":true}}}}
+        "Animations": {"presetSettings":{"ce:progress:percent":{"revision":1,"fields":{"Progress.percent":true}}}}
       },
       "_type": "Control"
     },
