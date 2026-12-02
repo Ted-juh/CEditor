@@ -16,7 +16,9 @@
  * WHAT PLAYING IS. Each clip is the CSS animation its control already plays (sceneModel.js,
  * sceneControlOutput), so the runtime only says which scenes run and in which phase: starting a
  * scene flips its phase between 'a' and 'b', which restarts every one of its animations — a trigger
- * that comes again while it plays starts it again, from the top. A looping scene starts again each
+ * that comes again while it plays starts it again, from the top, unless the scene says otherwise
+ * (`again`, sceneFormat.js SCENE_AGAIN): it lets the play finish, or plays once more when it ends. A
+ * script's ce.anim.play asks for it by name and always starts it. A looping scene starts again each
  * time its length has passed. A scene that ends is held at its last frame (`at` = its length: every
  * clip posed there and paused, so nothing keeps running), until a trigger starts it again. With
  * reduced motion on, a started scene goes straight to that last frame. These are the defaults put to
@@ -115,6 +117,7 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
   const beatSlots = new Map();  // sceneId -> floor(beats / every), or null while stopped
   const dones = new Map();      // sceneId -> done(completed), from a script
   const started = new Map();    // sceneId -> when it last started, as a count: what draws on top
+  const queued = new Set();     // sceneIds whose trigger came again while they played: once more at the end
   let starts = 0;
   const markStarted = (id) => { starts += 1; started.set(id, starts); };
 
@@ -185,6 +188,8 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
       else {
         plays.set(current.id, { ...(plays.get(current.id) ?? { phase }), at: current.length, ended: true });
         finish(current.id, true);
+        // Its trigger came again while it played: once more, from the top.
+        if (queued.delete(current.id)) run(current);
       }
       onChange();
     }, scene.length));
@@ -199,7 +204,18 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
   }
 
   function drop(id) {
-    plays.delete(id); stopTimer(id); beatSlots.delete(id); finish(id, false); clocks.delete(id); started.delete(id);
+    plays.delete(id); stopTimer(id); beatSlots.delete(id); finish(id, false); clocks.delete(id); started.delete(id); queued.delete(id);
+  }
+
+  /** Its trigger came: started, by the scene's `again` when it is still playing. True when it starts now. */
+  function setOff(scene) {
+    const playing = plays.get(scene.id);
+    const busy = !!playing && playing.at === null && !playing.held;
+    if (busy && scene.again === 'finish') return false;
+    if (busy && scene.again === 'queue') { queued.add(scene.id); return false; }
+    queued.delete(scene.id);
+    run(scene);
+    return true;
   }
 
   const clockOf = (scene) => {
@@ -246,8 +262,7 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
       const started = [];
       for (const scene of scenes) {
         if (!sceneWaitsFor(scene, trigger)) continue;
-        run(scene);
-        started.push(scene.id);
+        if (setOff(scene)) started.push(scene.id);
       }
       if (started.length) onChange();
       return started;
@@ -340,10 +355,7 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
         beatSlots.set(scene.id, slot);
         // On a change of slot, never on the first look: a transport already running when the panel
         // opens does not set off every beat scene at once.
-        if (slot !== null && before !== undefined && before !== null && slot !== before) {
-          run(scene);
-          started.push(scene.id);
-        }
+        if (slot !== null && before !== undefined && before !== null && slot !== before && setOff(scene)) started.push(scene.id);
       }
       if (started.length) onChange();
       return started;

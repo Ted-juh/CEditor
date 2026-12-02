@@ -211,11 +211,26 @@ await page.selectOption('[data-trigger-note]', '36');
 await wait(150);
 const midiScene = (await d('saved'))[0];
 const midiRow = await page.evaluate((id) => document.querySelector(`[data-scene="${id}"] .st`)?.textContent ?? '', saved[0].id);
+// What it does when its trigger comes again while it plays (sceneFormat.js SCENE_AGAIN).
+const againOffered = await page.evaluate(() => [...document.querySelectorAll('[data-scene-again] option')].map((option) => option.textContent.trim()));
+await page.selectOption('[data-scene-again]', 'queue');
+await wait(150);
+const queuedScene = (await d('saved'))[0];
+await page.selectOption('[data-scene-again]', 'restart');
+await wait(150);
+const restartScene = (await d('saved'))[0];
 await page.selectOption('[aria-label="Scene trigger"]', 'panelOpen');
 await wait(100);
+const againOnOpen = await page.locator('[data-scene-again]').count();
 check('a scene can wait for MIDI in: a note, any channel, and the scene list names it', () => {
   assert.deepEqual(midiScene.trigger, { type: 'midi', message: 'note', channel: 0, note: 36 });
   assert.equal(midiRow, 'Note C2');
+});
+check('a scene says what it does when its trigger comes again while it plays; the default is not written, and opening the panel does not ask', () => {
+  assert.deepEqual(againOffered, ['Start over', 'Let it finish', 'Finish, then once more']);
+  assert.equal(queuedScene.again, 'queue');
+  assert.equal('again' in restartScene, false);
+  assert.equal(againOnOpen, 0);
 });
 
 // Step 6: a value effect on what the knob's value draws, in a scene of its own.

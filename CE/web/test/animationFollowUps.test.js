@@ -21,6 +21,7 @@ import { describeAnimation } from '../src/CE_Application/utils/animationModel.js
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { resolveInteractiveControl } from '../src/CE_Application/utils/interactionRuntime.js';
 import { disposeKeyframePlayer, keyframePlayerFor, syncKeyframePlayer, useAnime, useFrames } from '../src/CE_Application/utils/keyframePlayer.js';
+import { cleanScene } from '../src/CE_Application/utils/sceneFormat.js';
 import { keyframeOverlays } from '../src/CE_Application/stores/keyframeOverlays.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -401,4 +402,119 @@ test('a sequence fired again while it plays: let finish, or once more at its end
   assert.ok(two, 'played once more when the first ended');
   assert.equal(two.queued, false, 'once more, not twice');
   disposeKeyframePlayer('q');
+});
+
+// --- Text effects, a value's motion, words thrown --------------------------------------------------
+
+test('a text effect, a value\'s motion and words thrown are asked what they can answer', () => {
+  const row = (animation) => describeAnimation('a', animation);
+  assert.deepEqual(againChoices(row({ kind: 'text', trigger: { type: 'event', event: 'click' } })), ['restart', 'finish', 'queue'], 'no one pose to carry on from');
+  assert.deepEqual(againChoices(row({ kind: 'text', trigger: { type: 'textChange' } })), [], 'played as the words change, not as a run');
+  assert.deepEqual(releaseChoices(row({ kind: 'text', iterations: 'infinite', trigger: { type: 'stateChange', to: ['hover'] } })), ['stop', 'round']);
+  assert.deepEqual(againChoices(row({ kind: 'value', iterations: 1, trigger: { type: 'valueChange' } })), ['restart', 'finish', 'queue']);
+  assert.deepEqual(releaseChoices(row({ kind: 'value', iterations: 'infinite', trigger: { type: 'stateChange', to: ['hover'] } })), ['stop', 'round']);
+  assert.deepEqual(againChoices(row({ kind: 'emit', trigger: { type: 'stateChange', to: ['pressed'] } })), ['restart', 'finish', 'queue'], 'words are thrown once each time');
+  assert.deepEqual(releaseChoices(row({ kind: 'emit', trigger: { type: 'stateChange', to: ['pressed'] } })), []);
+});
+
+test('words thrown while the last are in the air: thrown each time by default, held back, or once more as they land', () => {
+  const plus = (again) => ({ _type: 'Animation', name: 'plus', enabled: true, kind: 'emit', shows: 'words', words: '+1', duration: 500, delay: 0,
+    trigger: { type: 'event', event: 'click' }, ...(again ? { again } : {}) });
+  const thrown = (again) => {
+    const at = cssPlayer(knobWith({ plus: plus(again) }));
+    at(0);
+    at(100, {}, { plus: 1 });
+    const second = at(200, {}, { plus: 2 });
+    const landed = at(650, {}, { plus: 2 });
+    return { second: second.emits.length, landed: landed.emits.length, wake: second.wakeAt };
+  };
+  assert.deepEqual(thrown(undefined), { second: 2, landed: 2, wake: null }, 'two in the air');
+  assert.deepEqual(thrown('finish'), { second: 1, landed: 1, wake: null }, 'the second held back');
+  // Once more: thrown when the first has flown its 500 ms, at 600.
+  assert.deepEqual(thrown('queue'), { second: 1, landed: 2, wake: 600 });
+});
+
+test('a text effect and a value\'s motion that loop while hovered finish their round when the pointer leaves', () => {
+  const label = createControl('Button');   // a button has a Hover state, and words of its own
+  label._children.Animations = { _type: 'Animations', enabled: true, _children: {
+    shine: { _type: 'Animation', name: 'shine', enabled: true, kind: 'text', effect: 'shimmer', way: 'in', duration: 600, stagger: 40,
+      iterations: 'infinite', release: 'round', trigger: { type: 'stateChange', from: ['*'], to: ['hover'] }, targets: [{ path: 'Text' }] },
+  } };
+  const text = cssPlayer(label);
+  text(0);
+  const looping = text(100, { hover: true }).texts.get('')[0];
+  assert.equal(looping.effect.iterations, 'infinite');
+  const finishing = text(1000, { hover: false }).texts.get('')[0];
+  assert.equal(finishing.phase, looping.phase, 'the same run: the browser goes on with each piece');
+  assert.equal(finishing.effect.iterations, 2, '900 ms in: the second round');
+
+  const knob = knobWith({ sway: { _type: 'Animation', name: 'sway', enabled: true, kind: 'value', duration: 400, delay: 0, iterations: 'infinite',
+    release: 'round', trigger: { type: 'stateChange', from: ['*'], to: ['hover'] }, targets: [{ path: 'Value' }],
+    frames: [{ at: 0 }, { at: 0.5, by: 0.1 }, { at: 1 }] } });
+  const value = cssPlayer(knob);
+  value(0);
+  assert.equal(value(100, { hover: true }).values[0].iterations, 'infinite');
+  const ending = value(1000, { hover: false });
+  assert.equal(ending.values[0].iterations, 3, '900 ms in: the third round');
+  assert.deepEqual(value(1400, { hover: false }).values, [], 'over at 1300');
+});
+
+// --- A colour the pose cannot say ----------------------------------------------------------------
+
+test('a colour on its way to or from the element\'s own plays on as it was going, so it never jumps', () => {
+  // The fill is red only in the middle: before and after, it runs to and from the control's own.
+  const flash = pop({ again: 'carry', frames: [{ at: 0, scale: 1 }, { at: 0.5, scale: 1.2, fill: 'FFFF0000' }, { at: 1, scale: 1 }] });
+  const at = cssPlayer(knobWith({ pop: flash }));
+  at(0);
+  at(100, {}, { pop: 1 });
+  const carried = at(200, {}, { pop: 2 });
+  assert.match(carried.rules, /\{0%\{scale:1\.1\}50%\{scale:1\.2\}100%\{scale:1\}\}/, 'the scale carries on from its pose');
+  const paint = carried.colours.get('').paint;
+  assert.equal(paint.length, 1);
+  assert.match(paint[0], / 400ms linear -100ms 1 normal none$/, 'the fill goes on from 100 ms into the run it was in');
+
+  const glowing = glow({ release: 'glide', frames: [{ at: 0, opacity: 1 }, { at: 0.5, opacity: 0.6, fill: 'FFFF0000' }, { at: 1, opacity: 1 }] });
+  const glide = cssPlayer(knobWith({ glow: glowing }));
+  glide(0);
+  glide(100, { hover: true });
+  const left = glide(1400, { hover: false });
+  // 1300 ms in: the second round, on its way back, between the red and the control's own; the fill
+  // finishes the round, back at its own.
+  assert.match(left.colours.get('').paint[0], / 800ms linear -1300ms 2 alternate none$/);
+  assert.doesNotMatch(left.rules.split('\n').find((rule) => /\{0%\{opacity/.test(rule)) ?? '', /fill|background/, 'the glide itself leaves the fill alone');
+});
+
+// --- A sequence glides back to what the states still in force say -------------------------------
+
+test('a sequence that glides back out of Pressed while still hovered lands on Hover\'s value', async () => {
+  const advance = fakeFrames();
+  try {
+    const control = sequenceControl({ turn: sequence({ release: 'glide', releaseMs: 200, trigger: { type: 'stateChange', from: ['*'], to: ['pressed'] } }) });
+    control._children.States = { _children: { Hover: { patches: { parts: { face: { 'Layout.rotation': 30 } } } } } };
+    useAnime(anime);
+    syncKeyframePlayer('p', control, { activeStates: ['hover'], valueNormalized: 0 });
+    syncKeyframePlayer('p', control, { activeStates: ['hover', 'pressed'], valueNormalized: 0 });
+    await sleep(20);
+    const run = keyframePlayerFor('p').runs.get('turn');
+    run.built.timeline.pause();
+    run.built.timeline.seek(250, true);
+    run.overlay = run.built.overlay();
+    syncKeyframePlayer('p', control, { activeStates: ['hover'], valueNormalized: 0 });
+    advance(195);
+    assert.ok(Math.abs(rotationNow('p') - 30) < 1, `to Hover's 30°, not the face's own 10°: ${rotationNow('p')}`);
+    disposeKeyframePlayer('p');
+  } finally {
+    useFrames(null);
+  }
+});
+
+// --- Scenes ---------------------------------------------------------------------------------------
+
+test('a scene keeps what its trigger does while it plays only when it is not the default, so an older scene reads as it did', () => {
+  const raw = { id: 'pulse', name: 'Pulse', trigger: { type: 'event', controlId: 'pad', event: 'click' }, length: 1000, clips: [] };
+  assert.equal(cleanScene({ ...raw, again: 'finish' }).again, 'finish');
+  assert.equal(cleanScene({ ...raw, again: 'queue' }).again, 'queue');
+  assert.equal('again' in cleanScene({ ...raw, again: 'restart' }), false, 'the default is not written');
+  assert.equal('again' in cleanScene({ ...raw, again: 'carry' }), false, 'a scene has no pose to carry on from');
+  assert.equal('again' in cleanScene(raw), false);
 });

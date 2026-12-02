@@ -44,6 +44,7 @@ import { easingToCss } from './easing.js';
 // readKeyframes from there, each only when called — never while either module is loading.
 import { readKeyframes, readValueAnimation, readEmit } from './keyframeAnimation.js';
 import { readTextEffect } from './textEffects.js';
+import { followUpsOf } from './animationFollowUps.js';
 
 function getNodeChild(node, key) {
   return node?._children?.[key];
@@ -706,6 +707,8 @@ function buildKeyframeCatalog(control, previewSession) {
     // one, its wait for the next click): its own duration is not asked for. A text effect or a word
     // keeps its own.
     if (entry.trigger?.type === 'hold' && entry.frames?.length) Object.assign(entry, holdTiming(control, entry, previewSession?.animationTimeScale));
+    // Set off again while it plays, and its state ending, whatever its kind (utils/animationFollowUps.js).
+    Object.assign(entry, followUpsOf(animation, { timeScale: previewSession?.animationTimeScale }));
     entries.push(entry);
   }
   return { enabled: true, reducedMotion, entries };

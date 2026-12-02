@@ -73,6 +73,38 @@ test('a trigger that comes again while it plays starts it again, from the top', 
   assert.deepEqual(brief(runtime), [['pulse', 'b', 1000]]);
 });
 
+test('a scene told to let it finish ignores its trigger while it plays; told to play once more, it does so at its end', () => {
+  const click = { type: 'event', controlId: 'pad', event: 'click' };
+  const finishTimers = fakeTimers();
+  const held = createSceneRuntime({ timers: finishTimers });
+  held.setScenes([scene('pulse', click, { again: 'finish' })]);
+  assert.deepEqual(held.fire(click), ['pulse']);
+  finishTimers.advance(600);
+  assert.deepEqual(held.fire(click), [], 'still playing: not started again');
+  assert.deepEqual(brief(held), [['pulse', 'a', null]]);
+  finishTimers.advance(400);
+  assert.deepEqual(brief(held), [['pulse', 'a', 1000]], 'it ends when the first run does');
+  assert.deepEqual(held.fire(click), ['pulse'], 'ended, it starts again');
+
+  const queueTimers = fakeTimers();
+  const queued = createSceneRuntime({ timers: queueTimers });
+  queued.setScenes([scene('pulse', click, { again: 'queue' })]);
+  queued.fire(click);
+  queueTimers.advance(300);
+  assert.deepEqual(queued.fire(click), []);
+  queueTimers.advance(200);
+  queued.fire(click);
+  assert.deepEqual(brief(queued), [['pulse', 'a', null]], 'the first run goes on');
+  queueTimers.advance(500);
+  assert.deepEqual(brief(queued), [['pulse', 'b', null]], 'at its end, once more from the top');
+  queueTimers.advance(1000);
+  assert.deepEqual(brief(queued), [['pulse', 'b', 1000]], 'once, however often it came');
+  // A script asks for it by name: it starts, whatever the scene says of its trigger.
+  queued.fire(click);
+  assert.equal(queued.start('pulse'), true);
+  assert.deepEqual(brief(queued), [['pulse', 'b', null]], 'started again while it played');
+});
+
 test('a looping scene starts again each time its length has passed', () => {
   const timers = fakeTimers();
   const runtime = createSceneRuntime({ timers });

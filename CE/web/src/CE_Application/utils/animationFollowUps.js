@@ -22,9 +22,11 @@
  * plug-in moves differently for having been saved before these existed. Proposed with their options
  * to the owner on 2026-12-02 and built in three steps (docs/design/animation-follow-ups.md).
  *
- * Read by the two players: utils/keyframeAnimation.js (keyframes, played by CSS) and
- * utils/keyframePlayer.js (sequences, played by anime.js). A setting that does not apply to an
- * animation is not offered for it (`againChoices`, `releaseChoices`) and is read as its default.
+ * Read by the two players: utils/keyframeAnimation.js (keyframes, text effects, a value's motion and
+ * words thrown, played by CSS and the canvas) and utils/keyframePlayer.js (sequences, played by
+ * anime.js); a panel's scene answers `again` itself (utils/sceneRuntime.js, sceneFormat.js
+ * SCENE_AGAIN). A setting that does not apply to an animation is not offered for it (`againChoices`,
+ * `releaseChoices`) and is read as its default.
  */
 
 export const AGAIN_CHOICES = Object.freeze(['restart', 'finish', 'carry', 'queue']);
@@ -87,25 +89,43 @@ export function readReleaseMs(animation, { timeScale = 1 } = {}) {
   return ms * (Number(timeScale) > 0 ? Number(timeScale) : 1);
 }
 
-// The keyframe triggers with no "again": all the time, and a hold, which plays while held.
-const NO_AGAIN_TRIGGERS = ['always', 'hold'];
+/**
+ * The four, as an entry the keyframe player plays carries them: `againSet` says the animation chose,
+ * which a play request (a gesture, a script) follows; unchosen, a request starts it over as it always
+ * did (utils/keyframeAnimation.js).
+ */
+export function followUpsOf(animation, { timeScale = 1 } = {}) {
+  return {
+    again: readAgain(animation),
+    againSet: AGAIN_CHOICES.includes(String(animation?.again ?? '')),
+    release: readRelease(animation),
+    releaseMs: readReleaseMs(animation, { timeScale }),
+  };
+}
+
+// The triggers with no "again": all the time, a hold, which plays while held, and words changing,
+// which a text effect plays on as they change rather than as a run the player starts.
+const NO_AGAIN_TRIGGERS = ['always', 'hold', 'textChange'];
+// What has no one pose to carry on from: words in pieces, a value's drawn place, words thrown.
+const NO_POSE_KINDS = ['text', 'value', 'emit'];
 const isAny = (list) => !Array.isArray(list) || !list.length || list.includes('*');
 
 /**
  * The answers the tab offers to "If it's set off again while still playing", for one animation as
- * the tab reads it (animationModel.js describeAnimation): a keyframe animation that plays once each
- * time (not a loop while in a state, not all the time, not a hold), and a sequence a state starts
- * that does not loop. Empty where the question does not arise.
+ * the tab reads it (animationModel.js describeAnimation): a keyframe animation, a text effect, a
+ * value's motion or words thrown that play once each time (not a loop while in a state, not all the
+ * time, not a hold), and a sequence a state starts that does not loop. Carry on from here only where
+ * there is one pose to carry on from. Empty where the question does not arise.
  */
 export function againChoices(row) {
   const kind = String(row?.kind ?? 'transition');
   const type = String(row?.triggerType ?? row?.trigger?.type ?? 'stateChange');
-  if (kind === 'keyframes') {
+  if (kind === 'keyframes' || NO_POSE_KINDS.includes(kind)) {
     if (NO_AGAIN_TRIGGERS.includes(type)) return [];
-    if (type === 'stateChange' && row?.iterations === 'infinite') return [];
+    if (type === 'stateChange' && row?.iterations === 'infinite' && kind !== 'emit') return [];
     // Staggered over a choice group's options, each option is somewhere else in it: no one pose.
     const staggered = Number(row?.animation?.optionStagger) > 0;
-    return AGAIN_CHOICES.filter((choice) => choice !== 'carry' || !staggered);
+    return AGAIN_CHOICES.filter((choice) => choice !== 'carry' || (kind === 'keyframes' && !staggered));
   }
   if (kind === 'sequence') {
     if (type !== 'stateChange' || row?.loop === true) return [];
@@ -115,9 +135,9 @@ export function againChoices(row) {
 }
 
 /**
- * The answers the tab offers to "When its state ends": a keyframe animation that loops while in a
- * state, and a sequence a named state starts (one on any change plays through, and has no state to
- * end). Empty where the question does not arise.
+ * The answers the tab offers to "When its state ends": a keyframe animation, a text effect or a
+ * value's motion that loops while in a state, and a sequence a named state starts (one on any change
+ * plays through, and has no state to end). Empty where the question does not arise.
  */
 export function releaseChoices(row) {
   const kind = String(row?.kind ?? 'transition');
@@ -128,6 +148,9 @@ export function releaseChoices(row) {
     const staggered = Number(row?.animation?.optionStagger) > 0;
     return ['stop', 'round', ...(staggered ? [] : ['glide'])];
   }
+  // A text effect or a value's motion that loops while in a state finishes its round; neither has a
+  // pose to glide from.
+  if (kind === 'text' || kind === 'value') return row?.iterations === 'infinite' ? ['stop', 'round'] : [];
   if (kind === 'sequence') {
     if (isAny(row?.to ?? row?.trigger?.to)) return [];
     return [...RELEASE_CHOICES];

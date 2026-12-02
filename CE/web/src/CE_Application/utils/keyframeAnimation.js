@@ -59,7 +59,7 @@ import { textEffectRules } from './textEffects.js';
 import { GRADIENT_VARS } from './gradientPaint.js';
 import { cleanValueFrames } from './sceneFormat.js';
 import { readOptionStagger, staggeredDelay } from './optionStagger.js';
-import { AGAIN_CHOICES, GLIDE_EASING, defaultAgain, readAgain, readRelease, readReleaseMs } from './animationFollowUps.js';
+import { AGAIN_CHOICES, GLIDE_EASING, defaultAgain, followUpsOf } from './animationFollowUps.js';
 import { carriedFrames, glideFrames, runPoseAt } from './keyframePose.js';
 
 // `event`: a gesture on the control — click, double-click, long press, flick, a wheel turn — played
@@ -315,10 +315,7 @@ export function readKeyframes(animation, key = '', { timeScale = 1 } = {}) {
     span: iterations === 'infinite' ? Infinity : delay + duration * iterations,
     // Set off again while it plays, and its state ending (utils/animationFollowUps.js). `againSet`:
     // chosen, rather than the trigger's default, which a play request (a click, a script) follows.
-    again: readAgain(animation),
-    againSet: AGAIN_CHOICES.includes(String(animation.again ?? '')),
-    release: readRelease(animation),
-    releaseMs: readReleaseMs(animation, { timeScale: scale }),
+    ...followUpsOf(animation, { timeScale: scale }),
   };
 }
 
@@ -586,15 +583,40 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
     }];
   };
 
-  // Where a run has got to at t, as runPoseAt says: null before it moves or after it ends.
-  const poseOfRun = (entry, run, t) => {
+  // The piece of a run playing at t, with how long the run has gone: null before its first.
+  const pieceAt = (entry, run, t) => {
     const elapsed = t - run.startedAt;
     const pieces = piecesOf(entry, run);
     for (let index = pieces.length - 1; index >= 0; index -= 1) {
-      if (elapsed >= pieces[index].delay) return runPoseAt(pieces[index], elapsed);
+      if (elapsed >= pieces[index].delay) return { piece: pieces[index], elapsed };
     }
     return null;
   };
+
+  // Where a run has got to at t, as runPoseAt says (the piece playing, the iteration it is in): null
+  // before it moves or after it ends.
+  const poseOfRun = (entry, run, t) => {
+    const live = pieceAt(entry, run, t);
+    const at = live ? runPoseAt(live.piece, live.elapsed) : null;
+    return at ? { ...at, ...live } : null;
+  };
+
+  /**
+   * A colour the pose could not say, because it is on its way to or from the element's own colour,
+   * which only the renderer knows (keyframePose.js): its frames as the run plays them, from where
+   * the run has got to (a delay as far back as the run has gone), for `iterations`. Started with a
+   * new run, it goes on exactly as it was going, so it never jumps. Null when every colour is known.
+   */
+  const colourOnward = (at, iterations) => {
+    const keys = FRAME_COLOURS.filter((key) => at.pose[key] === undefined && at.piece.frames.some((frame) => frame[key] !== undefined));
+    if (!keys.length) return null;
+    const frames = at.piece.frames
+      .filter((frame) => keys.some((key) => frame[key] !== undefined))
+      .map((frame) => ({ at: frame.at, ...Object.fromEntries(keys.filter((key) => frame[key] !== undefined).map((key) => [key, frame[key]])) }));
+    return { keys, piece: { ...at.piece, frames, delay: at.piece.delay - at.elapsed, iterations } };
+  };
+  // Frames without the colours another piece plays.
+  const without = (frames, keys) => frames.map((frame) => Object.fromEntries(Object.entries(frame).filter(([key]) => !keys.includes(key))));
 
   // Still playing: begun and not past its end. A release is not the animation playing.
   const busyAt = (run, t) => !!run && !run.release && t < run.startedAt + (run.span ?? 0);
@@ -607,14 +629,18 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
     if (!at) return null;
     const base = entry.followTurn && (turn ?? run.turn ?? 1) < 0 ? mirroredEntry(entry).frames : entry.frames;
     const count = entry.iterations === 'infinite' ? 1 : Math.max(1, entry.iterations);
-    const pieces = [{ frames: carriedFrames(base, at.pose), duration: entry.duration, delay: 0, iterations: 1, direction: 'normal', easing: entry.easing }];
+    // A colour the pose cannot say plays on as it was going, to the end of the run it was in.
+    const onward = colourOnward(at, at.piece.iterations);
+    const keys = onward?.keys ?? [];
+    const pieces = [{ frames: without(carriedFrames(base, at.pose), keys), duration: entry.duration, delay: 0, iterations: 1, direction: 'normal', easing: entry.easing }];
     if (count > 1) {
       // The rest of its count: the second iteration onwards, which goes back first when it alternates.
       pieces.push({
-        frames: base, duration: entry.duration, delay: entry.duration, iterations: count - 1,
+        frames: without(base, keys), duration: entry.duration, delay: entry.duration, iterations: count - 1,
         direction: entry.direction === 'alternate' ? 'alternate-reverse' : entry.direction, easing: entry.easing,
       });
     }
+    if (onward) pieces.push(onward.piece);
     return { pieces, span: entry.duration * count };
   };
 
@@ -640,21 +666,33 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
 
   // A loop's state has ended: it stops at once, finishes the round it is in, or glides back to rest.
   const releaseLoop = (entry, run, t) => {
-    if (entry.text || entry.value || !(entry.duration > 0)) return;
-    const elapsed = t - run.startedAt - entry.delay;
+    // A text effect's own timing, piece by piece; anything else's is the entry's.
+    const duration = entry.text ? entry.text.duration : entry.duration;
+    const delay = entry.text ? entry.text.delay : entry.delay;
+    if (!(duration > 0)) return;
+    const elapsed = t - run.startedAt - delay;
     if (!(elapsed > 0)) return;   // not moving yet: nothing to finish, nothing to glide from
     if (entry.release === 'round') {
-      // The rounds it has begun; back and forth, the pair, so it ends where it began.
-      let rounds = Math.floor(elapsed / entry.duration) + 1;
+      // The rounds it has begun; back and forth, the pair, so it ends where it began. A text effect's
+      // pieces start one after another: the last of them ends that much later.
+      let rounds = Math.floor(elapsed / duration) + 1;
       if (entry.direction === 'alternate' && rounds % 2 === 1) rounds += 1;
-      runs.set(entry.name, { ...run, release: 'round', rounds, until: run.startedAt + entry.delay + rounds * entry.duration });
+      const tail = entry.text ? (entry.text.stagger ?? 0) * 64 : 0;
+      runs.set(entry.name, { ...run, release: 'round', rounds, until: run.startedAt + delay + rounds * duration + tail });
       return;
     }
-    if (entry.release === 'glide' && !entry.optionStagger) {
+    if (entry.release === 'glide' && !entry.optionStagger && !entry.text && !entry.value && entry.frames?.length) {
       const at = poseOfRun(entry, run, t);
       if (!at) return;
-      const pieces = [{ frames: glideFrames(at.pose), duration: entry.releaseMs, delay: 0, iterations: 1, direction: 'normal', easing: GLIDE_CSS }];
-      flip(entry.name, t, null, { pieces, release: 'glide', until: t + entry.releaseMs, span: entry.releaseMs });
+      // A colour the pose cannot say finishes the round it is in, back to the element's own.
+      const onward = colourOnward(at, at.iteration + 1);
+      const pieces = [{ frames: without(glideFrames(at.pose), onward?.keys ?? []), duration: entry.releaseMs, delay: 0, iterations: 1, direction: 'normal', easing: GLIDE_CSS }];
+      let until = t + entry.releaseMs;
+      if (onward) {
+        pieces.push(onward.piece);
+        until = Math.max(until, t + onward.piece.delay + onward.piece.duration * onward.piece.iterations);
+      }
+      flip(entry.name, t, null, { pieces, release: 'glide', until, span: until - t });
     }
   };
 
@@ -819,8 +857,10 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
         if (entry.value) {
           // What the value draws (step 6): no CSS; CanvasControl works it out from when the run began.
           const startedAt = runs.get(entry.name)?.startedAt ?? t;
-          values.push({ name: entry.name, effect: entry.value, phase, startedAt, delay: entry.delay, duration: entry.duration, iterations: entry.iterations });
-          keyParts.push(`v:${entry.name}:${phase}:${startedAt}`);
+          // A loop finishing its round counts to the rounds it has begun.
+          const rounds = runs.get(entry.name)?.rounds;
+          values.push({ name: entry.name, effect: entry.value, phase, startedAt, delay: entry.delay, duration: entry.duration, iterations: rounds ?? entry.iterations });
+          keyParts.push(`v:${entry.name}:${phase}:${startedAt}:${rounds ?? ''}`);
           continue;
         }
         if (entry.text) {
@@ -831,13 +871,17 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
           const list = texts.get(entry.part) ?? [];
           // When it started: a part with several effects plays them one at a time (an out, then the
           // in that brings the words back), and the renderer needs to know whose turn it is.
-          list.push({ name: entry.name, effect, phase, trigger: entry.trigger, startedAt: runs.get(entry.name)?.startedAt ?? t });
+          // A loop finishing its round counts to the rounds it has begun: the same animation names
+          // (textEffectHash leaves the count out), so the browser goes on with each piece's.
+          const rounds = runs.get(entry.name)?.rounds;
+          const played = rounds ? { ...effect, iterations: rounds } : effect;
+          list.push({ name: entry.name, effect: played, phase, trigger: entry.trigger, startedAt: runs.get(entry.name)?.startedAt ?? t });
           texts.set(entry.part, list);
           rules.push(textEffectRules(effect, { phase }));
           // Words a part draws in SVG (a meter's legend, a key's) colour by their fill, inherited from
           // the part's paint and its colour frames, so the effect's own colour is played on the fill.
           if (entry.part) rules.push(textEffectRules(effect, { phase, colourProperty: 'fill' }));
-          keyParts.push(`${entry.part}:tx:${entry.name}:${phase}:${effect.direction}`);
+          keyParts.push(`${entry.part}:tx:${entry.name}:${phase}:${effect.direction}:${rounds ?? ''}`);
           continue;
         }
         // Its pieces (piecesOf): the entry as it is, mirrored on a step back, or what a follow-up

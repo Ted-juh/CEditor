@@ -30,6 +30,7 @@
 import { setKeyframeOverlay } from '../stores/keyframeOverlays.js';
 import { buildKeyframeTimeline, keyframeAnimations, keyframesDuration, normalizeKeyframes, triggerFires, triggerHeld } from './keyframeModel.js';
 import { baseValueAt } from './animationModel.js';
+import { statesInPrecedence } from './interactionRuntime.js';
 import { GLIDE_EASING, readAgain, readRelease, readReleaseMs } from './animationFollowUps.js';
 
 let animeModule = null;
@@ -167,6 +168,27 @@ function fireRun(player, name, animation) {
   startRun(player, name, animation, run.overlay ? { from: run.overlay } : {});
 }
 
+/**
+ * Where a track rests once the overlay lets go of it: the control's own value, with the patches of
+ * the states it is still in laid over it, in the order the runtime lays them (statesInPrecedence), so
+ * a glide out of Pressed while still hovered lands on Hover's value, not under it.
+ */
+function restValueAt(control, path, activeStates) {
+  let value = baseValueAt(control, path);
+  const active = new Set((activeStates ?? []).map((state) => String(state).trim().toLowerCase()).filter(Boolean));
+  if (!active.size) return value;
+  const [head, part, ...inner] = path.split('.');
+  const onPart = head === 'Parts' && part;
+  const key = onPart ? inner.join('.') : path;
+  for (const [stateName, state] of statesInPrecedence(control?._children?.States)) {
+    if (!active.has(String(stateName).trim().toLowerCase())) continue;
+    const patches = onPart ? state?.patches?.parts?.[part] : state?.patches?.component;
+    const patched = patches?.[key];
+    if (patched !== undefined && patched !== null && typeof patched !== 'object') value = patched;
+  }
+  return value;
+}
+
 /** Its state has ended: stopped, or played out to the end, back to the start, or glided to rest, by its `release`. */
 function releaseRun(player, name, animation, control) {
   const run = player.runs.get(name);
@@ -205,7 +227,7 @@ function releaseRun(player, name, animation, control) {
     const value = from[track.path];
     if (value === undefined) continue;
     const target = (animation.targets ?? []).find((candidate) => String(candidate?.path ?? '').trim() === track.path) ?? { path: track.path };
-    const rest = baseValueAt(control, track.path);
+    const rest = restValueAt(control, track.path, player.states);
     targets.push({
       ...target,
       keyframes: rest === undefined ? [{ time: 0, value }] : [{ time: 0, value }, { time: ms, value: rest, easing: GLIDE_EASING }],

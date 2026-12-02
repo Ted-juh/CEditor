@@ -1953,20 +1953,26 @@ There are four kinds, and two more for what a value draws:
 Two questions under **Runs when** say what an animation does when things come quickly, asked only
 of the animations they apply to:
 
-- **Set off again** — a keyframe animation that plays once each time, or a sequence a state starts,
-  set off again while it still plays: **Start over** (back to its first frame), **Let it finish**
-  (the second time is ignored), **Carry on from here** (it starts again from the pose it has
-  reached, so nothing jumps: a pop clicked twice grows on from where it was), or **Finish, then
-  once more** (it plays to its end, then once more if it was set off meanwhile, however often). A
-  value change lets it finish unless told otherwise, so a knob turned by MIDI does not restart its
-  pulse every frame; anything else starts over.
-- **State ends** — a keyframe animation that loops while in a state, or a sequence a state starts,
-  when the state ends: **Stop at once** (the control is its own self that moment, as it always
-  was), **Finish the round** (the cycle it is in plays out; one that goes back and forth ends back
-  where it began; a sequence that does not loop plays to its end), **Glide back** (from wherever it
-  is to the control at rest, over the **Glide** time), or, for a sequence, **Play backwards** (it
-  runs back from where it is to its start). A hover pulse that should not snap off when the pointer
-  leaves finishes its round. Back in the state before the round is over, it simply goes on.
+- **Set off again** — anything that plays once each time (keyframes, a text effect, a value's
+  motion, words thrown), or a sequence a state starts, set off again while it still plays: **Start
+  over** (back to its first frame), **Let it finish** (the second time is ignored; words are not
+  thrown while the last are in the air), **Carry on from here** (keyframes and sequences: it starts
+  again from the pose it has reached, so nothing jumps: a pop clicked twice grows on from where it
+  was), or **Finish, then once more** (it plays to its end, then once more if it was set off
+  meanwhile, however often). A value change lets it finish unless told otherwise, so a knob turned
+  by MIDI does not restart its pulse every frame; anything else starts over.
+- **State ends** — a keyframe animation, a text effect or a value's motion that loops while in a
+  state, or a sequence a state starts, when the state ends: **Stop at once** (the control is its
+  own self that moment, as it always was), **Finish the round** (the cycle it is in plays out; one
+  that goes back and forth ends back where it began; a text effect's last letter finishes too; a
+  sequence that does not loop plays to its end), **Glide back** (keyframes and sequences: from
+  wherever it is to the control at rest, over the **Glide** time; a sequence glides to what the
+  states the control is still in say, so out of Pressed while still hovered it lands on Hover's
+  look), or, for a sequence, **Play backwards** (it runs back from where it is to its start). A
+  hover pulse that should not snap off when the pointer leaves finishes its round. Back in the
+  state before the round is over, it simply goes on. A colour on its way to or from the control's
+  own colour, which only the control knows, plays on from where it was rather than starting again,
+  so it never jumps.
 
 A transition needs neither: interrupted, it carries on from wherever it has got to.
 
@@ -2306,6 +2312,10 @@ There is one Designer per panel, and it closes with its panel.
     it out, so it stays lit as long as the key is held. It hears what the panel's MIDI input
     brings, in Preview and in the plugin;
   - **A script asks**: `ce.anim.play("Intro")` from a script.
+
+  A scene that does not loop says what it does when its trigger comes again while it still plays,
+  in the list beside **Loop**: **Start over** (from the top, as it always did), **Let it finish**,
+  or **Finish, then once more**. A script's `ce.anim.play` always starts it.
 
   **Driven by** can hand the scene's playhead to a control instead of time. The scene then sits
   at its start until the control moves it, and never starts or loops by itself:

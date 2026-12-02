@@ -17,6 +17,9 @@
  *                   | { type: 'script' },                  // only when ce.anim.play asks
  *            length,                                      // ms: where the timeline ends
  *            loop,                                        // plays again from the start
+ *            again?,                                      // its trigger again while it plays:
+ *                                                         //   'finish' ignores it, 'queue' plays once
+ *                                                         //   more at the end; absent, it starts over
  *            clips: [{ id, controlId, target, start, length, effect, label? }],
  *            markers?: [{ id, at, action }] }                // ms; calls a script's ce.core.action
  *
@@ -62,6 +65,12 @@ const VALUE_FRAMES_MAX = 16;
 
 /** The longest a scene or a clip may be, ms: past this, a typo. */
 export const SCENE_MAX_LENGTH = 600000;
+/**
+ * What a scene does when its trigger comes again while it plays (utils/animationFollowUps.js, the
+ * same question a control's own animation answers): start over, the default and never stored; let it
+ * finish; play once more at its end. A scene has no pose of its own to carry on from.
+ */
+export const SCENE_AGAIN = Object.freeze(['restart', 'finish', 'queue']);
 const LIMITS = { name: 60, clips: 400, scenes: 200, markers: 64, action: 64 };
 
 const deepCopy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
@@ -214,6 +223,8 @@ export function cleanScene(raw) {
     trigger: cleanTrigger(raw.trigger),
     length,
     loop: raw.loop === true,
+    // Only when it is not the default, so a scene saved before this existed reads as it did.
+    ...(SCENE_AGAIN.includes(raw.again) && raw.again !== 'restart' ? { again: raw.again } : {}),
     clips,
     ...(cleanClock(raw.clock) ? { clock: cleanClock(raw.clock) } : {}),
     ...(markers.length ? { markers } : {}),

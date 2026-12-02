@@ -42,7 +42,8 @@
   import { displayTabRequest } from '../../stores/displayTab.js';
   import { fileCache } from '../../stores/fileCache.js';
   import { SCENE_STAGE } from '../../stores/sceneStage.js';
-  import { cleanSceneList, cleanClock, cleanMarkers, newSceneId, patternPlace, SCENE_TRIGGER_TYPES, CLOCK_SOURCES, CLOCK_FOLLOWS, CLOCK_RELEASES, DRAG_DIRECTIONS } from '../../utils/sceneFormat.js';
+  import { cleanSceneList, cleanClock, cleanMarkers, newSceneId, patternPlace, SCENE_AGAIN, SCENE_TRIGGER_TYPES, CLOCK_SOURCES, CLOCK_FOLLOWS, CLOCK_RELEASES, DRAG_DIRECTIONS } from '../../utils/sceneFormat.js';
+  import { AGAIN_LABELS } from '../../utils/animationFollowUps.js';
   import { MOTION_EVENTS } from '../../utils/stateMotion.js';
   import { isRangeBehavior } from '../../utils/rangeBehavior.js';
   import { controlDrawsValue } from '../../utils/valueDrawn.js';
@@ -798,6 +799,14 @@
           <span class="srowtools">
             {#if scene.clock}<span></span>{:else}
             <label class="chk"><input type="checkbox" checked={scene.loop} onchange={(event) => changeScene({ ...scene, loop: event.currentTarget.checked }, 'scene:loop')} /> Loop</label>
+            {#if !scene.own && !scene.loop && !['script', 'panelOpen'].includes(scene.trigger?.type)}
+              <!-- Its trigger again while it plays (sceneFormat.js SCENE_AGAIN): a script's play always starts it. -->
+              <select class="txt" value={scene.again ?? 'restart'} aria-label="If its trigger comes again while it plays" data-scene-again
+                      title="What it does when its trigger comes again while it still plays"
+                      onchange={(event) => { const { again: _again, ...rest } = scene; const value = event.currentTarget.value; changeScene(value === 'restart' ? rest : { ...rest, again: value }, 'scene:again'); }}>
+                {#each SCENE_AGAIN as value (value)}<option {value}>{AGAIN_LABELS[value]}</option>{/each}
+              </select>
+            {/if}
             {/if}
             {#if !scene.own}
               <button type="button" class="tb" data-add-marker onclick={addMarker}

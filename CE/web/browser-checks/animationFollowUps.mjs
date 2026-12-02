@@ -54,7 +54,9 @@ const wait = (ms) => page.waitForTimeout(ms);
 try {
   await kit.fresh();
   const id = await kit.make('Knob', { 'Transform.x': 300, 'Transform.y': 260, 'Transform.width': 160, 'Transform.height': 160 });
-  await kit.set(id, { 'Animations.enabled': true, 'Animations.glow': glow('round'), 'Animations.pop': pop('carry') });
+  await kit.set(id, { 'Animations.enabled': true, 'Animations.glow': glow('round'), 'Animations.pop': pop('carry'),
+    'Animations.plus': { _type: 'Animation', name: 'plus', enabled: true, kind: 'emit', shows: 'words', words: '+1', duration: 500, delay: 0,
+      trigger: { type: 'event', event: 'doubleClick' } } });
 
   // --- The tab ---------------------------------------------------------------------------------
   await page.evaluate(async (id) => { (await window.__ceImport('/src/CE_Application/stores/panels.js')).selectComponent(id); }, id);
@@ -89,6 +91,8 @@ try {
   const glideStored = (await stored('glow')).release;
   await page.selectOption('[data-release] select', 'round');
   await kit.settle(300);
+  await pick('plus');
+  const wordsAsked = { again: await options('data-again'), release: await options('data-release') };
   await pick('pop');
   const popAsked = { again: await options('data-again'), release: await options('data-release'), value: await chosen('data-again') };
   await page.selectOption('[data-again] select', 'queue');
@@ -102,6 +106,7 @@ try {
     assert.equal(glideStored, 'glide');
     assert.deepEqual(popAsked, { again: ['Start over', 'Let it finish', 'Carry on from here', 'Finish, then once more'], release: [], value: 'carry' });
     assert.equal(queueStored, 'queue');
+    assert.deepEqual(wordsAsked, { again: ['Start over', 'Let it finish', 'Finish, then once more'], release: [] }, 'words thrown have no pose to carry on from');
   });
   await page.keyboard.press('Escape');
 
@@ -193,6 +198,43 @@ try {
     assert.equal(two.length, 1, `then: ${JSON.stringify(two)}`);
     assert.notEqual(two[0].name, one[0].name, 'once more, a run of its own');
     assert.ok(two[0].time < POP_MS, 'begun when the first ended');
+  });
+
+  // A colour on its way to or from the control's own, carried on: it plays on from where it was. On a
+  // Button, whose box paints its fill (a knob draws its own and takes no fill frames on the control).
+  await kit.preview(false);
+  const button = await kit.make('Button', { 'Transform.x': 40, 'Transform.y': 40, 'Transform.width': 160, 'Transform.height': 60 });
+  await kit.set(button, { 'Animations.enabled': true,
+    'Animations.pop': { ...pop('carry'), frames: [{ at: 0, scale: 1 }, { at: 0.5, scale: 1.2, fill: 'FFFF3040' }, { at: 1, scale: 1 }] } });
+  await kit.preview(true);
+  await kit.settle(600);
+  const buttonBox = await page.locator(`[data-control-id="${button}"]`).first().boundingBox();
+  await page.mouse.move(buttonBox.x + buttonBox.width / 2, buttonBox.y + buttonBox.height / 2);
+  await wait(200);
+  const paintRuns = () => page.evaluate(() => document.getAnimations()
+    .filter((animation) => /^ce-kf-(paint|shape|stroke)-/.test(String(animation.animationName ?? '')) && animation.playState === 'running')
+    // Where it is in its run: its clock less its delay, which is negative for one that starts partway.
+    .map((animation) => ({ name: animation.animationName, time: Number(animation.currentTime) - Number(animation.effect.getTiming().delay) })));
+  await page.mouse.down(); await page.mouse.up();
+  await wait(150);
+  const paintBefore = await paintRuns();
+  // Past its middle, so the fill is on its way back from red to the Button's own colour.
+  await wait(100);
+  const late = ofLength(await running(), POP_MS).filter((animation) => !/^ce-kf-(paint|shape|stroke|text|gradient|image)-/.test(animation.name));
+  await page.mouse.down(); await page.mouse.up();
+  await wait(30);
+  const paintAfter = await paintRuns();
+  const scaleAfter = ofLength(await running(), POP_MS);
+  check('Carry on from here, with a colour on its way back to the control\'s own: the scale starts from its pose, the colour plays on from where it was', () => {
+    assert.ok(paintBefore.length >= 1, `the fill is playing: ${JSON.stringify(paintBefore)}`);
+    assert.equal(late.length, 1, 'the first pop still going');
+    assert.ok(late[0].time > POP_MS / 2, `past its middle: ${late[0].time}`);
+    assert.ok(paintAfter.length >= 1, `and plays on: ${JSON.stringify(paintAfter)}`);
+    assert.ok(paintAfter.every((animation) => animation.time > POP_MS / 2), `from where it was, not from 0: ${JSON.stringify(paintAfter)}`);
+    const carried = scaleAfter.find((animation) => animation.scale !== null);
+    assert.ok(carried && carried.time < POP_MS / 2, `the scale's own run started at the click, the old one was past its middle: ${JSON.stringify(scaleAfter)}`);
+    const from = Number(carried.scale);
+    assert.ok(from > 1 && from < 1.2, `from its pose, on its way back down: ${carried.scale}`);
   });
 
   assert.deepEqual(kit.failures, [], 'no page errors');
