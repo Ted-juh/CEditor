@@ -87,3 +87,33 @@ test('the Designer lists off the timeline what has no place on it: transitions a
   assert.deepEqual(byName.Pages.motion, ['Slide']);
   assert.equal(byName.Still, undefined, 'a control with neither is not listed');
 });
+
+test('a preset put on again is not doubled: an unchanged linked copy is put back in its place; a changed one keeps its change beside a fresh copy', () => {
+  const glow = COMPONENT_PRESETS.find((entry) => entry.component === 'Knob').groups
+    .flatMap((group) => group.entries).find((entry) => entry.id === 'ce:knob:glow').preset;
+  const knob = createControl('Knob');
+  const linked = (control) => Object.entries(control._children.Animations._children).filter(([, node]) => node?.preset?.id === glow.id).map(([name]) => name);
+  const put = (control) => {
+    const result = applyPresetPatch(control, glow, { drawn: control });
+    assert.ok(result.patch, result.reason);
+    const next = JSON.parse(JSON.stringify(control));
+    Object.assign(next._children.Animations._children, result.patch['Animations']?._children ?? {});
+    for (const [path, value] of Object.entries(result.patch)) {
+      if (path.startsWith('Animations.')) next._children.Animations._children[path.split('.')[1]] = value;
+    }
+    return { next, result };
+  };
+  const once = put(knob);
+  assert.deepEqual(once.result.worn, []);
+  const names = linked(once.next);
+  assert.ok(names.length >= 1);
+  const twice = put(once.next);
+  assert.deepEqual(twice.result.worn.sort(), [...names].sort(), 'put back where it was');
+  assert.deepEqual(linked(twice.next).sort(), [...names].sort(), 'not doubled');
+  // Changed here: kept, and a fresh copy goes beside it.
+  const changed = JSON.parse(JSON.stringify(twice.next));
+  changed._children.Animations._children[names[0]].duration = 4321;
+  const third = put(changed);
+  assert.equal(third.next._children.Animations._children[names[0]].duration, 4321, 'the change is kept');
+  assert.equal(linked(third.next).length, names.length + 1, 'and a fresh copy is beside it');
+});

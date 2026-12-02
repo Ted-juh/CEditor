@@ -61,8 +61,12 @@
   function apply(preset) {
     const { applied, refused } = applyAnimationPreset(targets, preset.id);
     const parts = [];
-    // Linked whether it adds animations or only sets settings (utils/presetSettings.js).
-    if (applied.length) parts.push(`${preset.name} on ${plural(applied.length, 'control')}, linked`);
+    // Linked whether it adds animations or only sets settings (utils/presetSettings.js). A control
+    // already wearing it, unchanged, is not given it twice (animationPresetModel.js applyPresetPatch).
+    const already = applied.filter((entry) => entry.names.length && entry.worn.length === entry.names.length);
+    const added = applied.length - already.length;
+    if (added) parts.push(`${preset.name} on ${plural(added, 'control')}, linked`);
+    if (already.length) parts.push(`${added ? 'already on' : `${preset.name} was already on`} ${plural(already.length, 'control')}: brought up to date, not doubled`);
     if (refused.length) parts.push(`not on ${refused.length}: ${refused[0].reason}`);
     onreport(parts.join('; ') || 'Nothing to put it on.');
   }

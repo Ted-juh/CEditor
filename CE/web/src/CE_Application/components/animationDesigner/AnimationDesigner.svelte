@@ -403,7 +403,10 @@
     // One undo step of its own (stores/animationPresetLibrary.js), here in the Designer's history.
     // On this panel by its id: with the Designer in front it is not the active panel.
     const { applied, refused } = applyAnimationPreset([pickedId], preset.id, { panelId });
-    note = applied.length ? `${preset.name} on ${picked?._children?.Core?.name ?? pickedId}, linked.` : `Not on ${picked?._children?.Core?.name ?? pickedId}: ${refused[0]?.reason ?? 'it does not fit.'}`;
+    const name = picked?._children?.Core?.name ?? pickedId;
+    const already = applied[0] && applied[0].names.length && applied[0].worn.length === applied[0].names.length;
+    note = !applied.length ? `Not on ${name}: ${refused[0]?.reason ?? 'it does not fit.'}`
+      : already ? `${preset.name} was already on ${name}: brought up to date, not doubled.` : `${preset.name} on ${name}, linked.`;
   }
 
   /** The panel, and its dock's Animation tab on this control: where transitions and motion are edited. */

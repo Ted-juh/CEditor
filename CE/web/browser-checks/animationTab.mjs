@@ -827,12 +827,22 @@ assert.equal((await ev(() => window.__anim.storedAnimation('pressEcho'))).durati
 
 await ev(() => window.__anim.openLibrary());
 await settle();
-check('the library lists it in Mine and in This panel, and Apply puts a linked copy on the control', async () => {});
+check('the library lists it in Mine and in This panel; Apply on a control already wearing it unchanged does not double it, and on one changed here adds a linked copy beside it', async () => {});
 assert.deepEqual(await ev(() => window.__anim.libraryRows()), { mine: ['Echo press'], panel: ['Echo press'] });
+// pressEcho follows Echo press, as the preset has it: put on again, it is put back in its place.
+await ev((id) => window.__anim.libraryButton(id, 'Apply'), savedPreset.id);
+await settle();
+assert.equal(await ev(() => window.__anim.storedAnimation('pressEcho2')), null, 'not doubled');
+assert.equal((await ev(() => window.__anim.storedAnimation('pressEcho'))).preset.id, savedPreset.id);
+assert.match(await ev(() => window.__anim.presetReport()), /Echo press was already on 1 control: brought up to date, not doubled/);
+// Changed here, it keeps its change, and Apply adds a fresh linked copy beside it.
+await ev(() => window.__anim.editByHand('pressEcho', 'duration', 333));
+await settle();
 await ev((id) => window.__anim.libraryButton(id, 'Apply'), savedPreset.id);
 await settle();
 const copy = await ev(() => window.__anim.storedAnimation('pressEcho2'));
 assert.equal(copy.preset.id, savedPreset.id);
+assert.equal((await ev(() => window.__anim.storedAnimation('pressEcho'))).duration, 333, 'the change is kept');
 assert.match(await ev(() => window.__anim.presetReport()), /on 1 control, linked/);
 
 check('each component\'s built-in presets are listed under it, by group, in the showcase\'s order; one applies linked, one that needs a cap says it is refused before Apply', async () => {});

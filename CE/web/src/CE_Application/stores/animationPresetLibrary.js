@@ -296,7 +296,8 @@ export function applyAnimationPreset(controlIds, presetId, { link = true, panelI
       if (!result.patch) { refused.push({ controlId, reason: result.reason }); continue; }
       if (panelId != null) applyControlPatchesById(new Map([[controlId, result.patch]]), panelId);
       else applyControlPatch(controlId, result.patch);
-      applied.push({ controlId, names: result.names });
+      // `worn`: the names it was already wearing, unchanged, and is put back in place of.
+      applied.push({ controlId, names: result.names, worn: result.worn ?? [] });
     }
     // What follows it, an animation or the settings it set (utils/presetSettings.js), follows the
     // panel's copy: the panel carries it.

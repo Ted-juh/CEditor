@@ -1234,6 +1234,15 @@ const pathSet = (node) => [...new Set((node?.targets ?? []).map((target) => Stri
  * Glide's place the same way. Applying a preset a second time to a control that follows it still
  * adds a copy, and an animation of another name is never taken. Null when there is none.
  */
+/** The name of this control's linked copy of `from` in this preset, still as the preset has it, or null. */
+function wornCopy(control, presetId, from, node, taken) {
+  const own = control?._children?.Animations?._children ?? {};
+  return Object.keys(own).find((key) => {
+    const link = presetLink(own[key]);
+    return !taken.has(key) && link?.id === presetId && link.from === from && presetOverrides(own[key], node).length === 0;
+  }) ?? null;
+}
+
 function replacedBy(control, from, node, presetId, taken) {
   if (String(node?.kind ?? 'transition') !== 'transition') return null;
   const own = control?._children?.Animations?._children?.[from];
@@ -1300,9 +1309,16 @@ export function applyPresetPatch(control, preset, { link = true, drawn = null } 
   const nodes = {};
   const names = [];
   const replaced = new Set();
+  // Already wearing it (`worn`): put on again, a linked copy of the same animation of the same preset,
+  // unchanged, is put back in its own place, brought up to date, rather than doubled: two copies would
+  // play the same thing at once. A copy changed here keeps its changes, and a fresh one goes beside it.
+  // Found by the exploratory run, 2026-12-02; decided by the owner.
+  const worn = [];
   for (const [from, node] of Object.entries(preset.animations)) {
-    const instead = replacedBy(control, from, node, preset.id, replaced);
+    const again = link ? wornCopy(control, preset.id, from, node, replaced) : null;
+    const instead = again ?? replacedBy(control, from, node, preset.id, replaced);
     if (instead) replaced.add(instead);
+    if (again) worn.push(again);
     const name = instead ?? uniqueAnimationName([...taken, ...names], from);
     names.push(name);
     nodes[name] = { ...deepCopy(node), _type: 'Animation', name, ...(link ? { [LINK_KEY]: { id: preset.id, revision: preset.revision, from } } : {}) };
@@ -1344,7 +1360,7 @@ export function applyPresetPatch(control, preset, { link = true, drawn = null } 
   for (const [path, value] of Object.entries(preset.fields ?? {})) patch[path] = value;
   // Settings have no node to carry a link, so the control records which preset set them, beside its
   // animations (utils/presetSettings.js): what Remove, Revert and a newer revision work from.
-  return { patch: link ? withSettingsLink(control, patch, preset) : patch, names };
+  return { patch: link ? withSettingsLink(control, patch, preset) : patch, names, worn };
 }
 
 /**
