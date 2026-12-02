@@ -59,6 +59,8 @@ import { textEffectRules } from './textEffects.js';
 import { GRADIENT_VARS } from './gradientPaint.js';
 import { cleanValueFrames } from './sceneFormat.js';
 import { readOptionStagger, staggeredDelay } from './optionStagger.js';
+import { AGAIN_CHOICES, GLIDE_EASING, defaultAgain, readAgain, readRelease, readReleaseMs } from './animationFollowUps.js';
+import { carriedFrames, glideFrames, runPoseAt } from './keyframePose.js';
 
 // `event`: a gesture on the control — click, double-click, long press, flick, a wheel turn — played
 // on request from where the gesture is recognised, as `script` is from ce.anim.play. Its id is in
@@ -311,6 +313,12 @@ export function readKeyframes(animation, key = '', { timeScale = 1 } = {}) {
     optionStagger: readOptionStagger(animation, scale),
     // How long one firing runs. Infinity for a loop, which never finishes on its own.
     span: iterations === 'infinite' ? Infinity : delay + duration * iterations,
+    // Set off again while it plays, and its state ending (utils/animationFollowUps.js). `againSet`:
+    // chosen, rather than the trigger's default, which a play request (a click, a script) follows.
+    again: readAgain(animation),
+    againSet: AGAIN_CHOICES.includes(String(animation.again ?? '')),
+    release: readRelease(animation),
+    releaseMs: readReleaseMs(animation, { timeScale: scale }),
   };
 }
 
@@ -534,7 +542,7 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
     if (before === undefined || side === before) return false;
     return way === 'both' || (way === 'up' ? side > 0 : side < 0);
   };
-  let last = { parts: new Map(), colours: new Map(), texts: new Map(), values: [], emits: [], rules: '', fired: [], key: '' };
+  let last = { parts: new Map(), colours: new Map(), texts: new Map(), values: [], emits: [], rules: '', fired: [], wakeAt: null, key: '' };
 
   // A word thrown: the value now and the value at the last word, for a delta.
   // A word of its own or a count needs no value: a button has none.
@@ -550,9 +558,104 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
     emitted.push({ id: (emitSeq += 1), name: entry.name, emit: entry.emit, at: t, value, from, turn, count });
   };
 
-  const flip = (name, t, turn = null) => {
+  // A run starts afresh in the other phase, which restarts its CSS animation. `extra` is what it plays
+  // besides its own frames (`pieces`: a carried run, a glide back), how long it runs (`span`), and a
+  // release under way.
+  const flip = (name, t, turn = null, extra = {}) => {
     const run = runs.get(name);
-    runs.set(name, { phase: run?.phase === 'a' ? 'b' : 'a', startedAt: t, turn: turn ?? run?.turn ?? 1 });
+    runs.set(name, { phase: run?.phase === 'a' ? 'b' : 'a', startedAt: t, turn: turn ?? run?.turn ?? 1, ...extra });
+  };
+
+  // --- Set off again, and a state ending (utils/animationFollowUps.js) ---------------------------
+  //
+  // A run plays its PIECES, one after the next: the entry itself as a rule has always played it
+  // (mirrored on a step back; a loop finishing its round plays as many rounds as it has begun), or
+  // what a follow-up gave it instead: a carried run's pose-to-end, then the rest of its count; a
+  // glide back from the pose to rest. Each piece is an `animation` of its own on the element, its
+  // `delay` counted from the run's start.
+
+  const againOf = (entry) => (AGAIN_CHOICES.includes(entry.again) ? entry.again : defaultAgain(entry.trigger?.type));
+  const GLIDE_CSS = easingToCss({ easing: GLIDE_EASING });
+
+  const piecesOf = (entry, run) => {
+    if (run?.pieces) return run.pieces;
+    const moving = entry.followTurn && (run?.turn ?? 1) < 0 ? mirroredEntry(entry) : entry;
+    return [{
+      frames: moving.frames, duration: entry.duration, delay: entry.delay,
+      iterations: run?.rounds ?? entry.iterations, direction: entry.direction, easing: entry.easing,
+    }];
+  };
+
+  // Where a run has got to at t, as runPoseAt says: null before it moves or after it ends.
+  const poseOfRun = (entry, run, t) => {
+    const elapsed = t - run.startedAt;
+    const pieces = piecesOf(entry, run);
+    for (let index = pieces.length - 1; index >= 0; index -= 1) {
+      if (elapsed >= pieces[index].delay) return runPoseAt(pieces[index], elapsed);
+    }
+    return null;
+  };
+
+  // Still playing: begun and not past its end. A release is not the animation playing.
+  const busyAt = (run, t) => !!run && !run.release && t < run.startedAt + (run.span ?? 0);
+
+  // Carry on from here: the pose it has reached, then the rest of its frames, then the rest of its
+  // count as it would have played them. Null where there is no one pose to start from.
+  const carriedRun = (entry, run, t, turn) => {
+    if (entry.text || entry.value || entry.optionStagger || !entry.frames?.length) return null;
+    const at = poseOfRun(entry, run, t);
+    if (!at) return null;
+    const base = entry.followTurn && (turn ?? run.turn ?? 1) < 0 ? mirroredEntry(entry).frames : entry.frames;
+    const count = entry.iterations === 'infinite' ? 1 : Math.max(1, entry.iterations);
+    const pieces = [{ frames: carriedFrames(base, at.pose), duration: entry.duration, delay: 0, iterations: 1, direction: 'normal', easing: entry.easing }];
+    if (count > 1) {
+      // The rest of its count: the second iteration onwards, which goes back first when it alternates.
+      pieces.push({
+        frames: base, duration: entry.duration, delay: entry.duration, iterations: count - 1,
+        direction: entry.direction === 'alternate' ? 'alternate-reverse' : entry.direction, easing: entry.easing,
+      });
+    }
+    return { pieces, span: entry.duration * count };
+  };
+
+  /**
+   * Set a one-shot off, by its `again`: started over, ignored while it plays, carried on from the pose
+   * it has reached, or remembered and played once more when it ends. True when it starts now.
+   */
+  const setOff = (entry, t, turn = null) => {
+    const run = runs.get(entry.name);
+    const again = againOf(entry);
+    if (!busyAt(run, t) || again === 'restart') {
+      flip(entry.name, t, turn, { span: entry.span });
+      return true;
+    }
+    if (again === 'finish') return false;
+    if (again === 'queue') {
+      runs.set(entry.name, { ...run, queued: { turn } });
+      return false;
+    }
+    flip(entry.name, t, turn, carriedRun(entry, run, t, turn) ?? { span: entry.span });
+    return true;
+  };
+
+  // A loop's state has ended: it stops at once, finishes the round it is in, or glides back to rest.
+  const releaseLoop = (entry, run, t) => {
+    if (entry.text || entry.value || !(entry.duration > 0)) return;
+    const elapsed = t - run.startedAt - entry.delay;
+    if (!(elapsed > 0)) return;   // not moving yet: nothing to finish, nothing to glide from
+    if (entry.release === 'round') {
+      // The rounds it has begun; back and forth, the pair, so it ends where it began.
+      let rounds = Math.floor(elapsed / entry.duration) + 1;
+      if (entry.direction === 'alternate' && rounds % 2 === 1) rounds += 1;
+      runs.set(entry.name, { ...run, release: 'round', rounds, until: run.startedAt + entry.delay + rounds * entry.duration });
+      return;
+    }
+    if (entry.release === 'glide' && !entry.optionStagger) {
+      const at = poseOfRun(entry, run, t);
+      if (!at) return;
+      const pieces = [{ frames: glideFrames(at.pose), duration: entry.releaseMs, delay: 0, iterations: 1, direction: 'normal', easing: GLIDE_CSS }];
+      flip(entry.name, t, null, { pieces, release: 'glide', until: t + entry.releaseMs, span: entry.releaseMs });
+    }
   };
 
   return {
@@ -568,8 +671,23 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
 
       for (const entry of entries) {
         const trigger = entry.trigger;
+        // Finish, then once more: set off while it played, it plays again now it has ended.
+        const waiting = runs.get(entry.name);
+        if (waiting?.queued && t >= waiting.startedAt + (waiting.span ?? 0)) {
+          flip(entry.name, t, waiting.queued.turn, { span: entry.span });
+          fired.push(entry.name);
+          if (entry.emit) throwWord(entry, t, Number(frame.signals?.valueNormalized), waiting.queued.turn ?? 1);
+        }
         const requested = plays?.[entry.name] !== undefined && plays[entry.name] !== previousPlays?.[entry.name];
-        if (requested) { flip(entry.name, t); fired.push(entry.name); }
+        // A request (a gesture, ce.anim.play, the stage's Play) starts it over, as it always did, unless
+        // the animation says what being set off again does: then a one-shot follows that. A loop, a hold
+        // and an animation that plays all the time are not set off again.
+        const looping = trigger.type === 'always' || trigger.type === 'hold' || (trigger.type === 'stateChange' && entry.iterations === 'infinite');
+        let startedNow = false;
+        if (requested) {
+          if (looping || !entry.againSet) { flip(entry.name, t, null, { span: entry.span }); startedNow = true; } else startedNow = setOff(entry, t);
+          if (startedNow) fired.push(entry.name);
+        }
 
         if (trigger.type === 'always') {
           if (!runs.has(entry.name)) runs.set(entry.name, { phase: 'a', startedAt: t });
@@ -596,8 +714,21 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
           const holds = stateHolds(trigger, frame.activeStates);
           const held = heldBefore.get(entry.name) === true;
           heldBefore.set(entry.name, holds);
-          if (holds && !held && !requested) { flip(entry.name, t); if (!change.first) fired.push(entry.name); }
-          if (holds) playing.set(entry.name, runs.get(entry.name).phase);
+          const run = runs.get(entry.name);
+          if (holds && !held && !requested) {
+            if (run?.release === 'round' && t < run.until) {
+              // Back before its round was over: it never stopped, so it goes on as it was.
+              const { release: _release, rounds: _rounds, until: _until, ...going } = run;
+              runs.set(entry.name, going);
+            } else {
+              flip(entry.name, t, null, { span: entry.span });
+              if (!change.first) fired.push(entry.name);
+            }
+          } else if (!holds && held && run && !run.release && !change.first) {
+            releaseLoop(entry, run, t);
+          }
+          const now = runs.get(entry.name);
+          if (holds || (now?.release && t < now.until)) playing.set(entry.name, now.phase);
           continue;
         }
 
@@ -606,12 +737,11 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
           // A finite state animation plays once on the way in, by the transition rules' forward match.
           fire = !change.first && matchStrength({ trigger: { ...trigger, reverse: false } }, change, frame.signals) >= 3;
         } else if (trigger.type === 'valueChange') {
-          // Once per change — but not again while the last run is still going, or a knob turned by
-          // MIDI would restart its pulse every frame and never get past the first one. Never during a
+          // Once per change. While the last run is still going, what it does is its `again`, which on
+          // a value change is to let it finish unless told otherwise: a knob turned by MIDI would
+          // otherwise restart its pulse every frame and never get past the first one. Never during a
           // drag, by the same reasoning as the transitions.
-          const run = runs.get(entry.name);
-          const busy = run && t < run.startedAt + entry.span;
-          fire = !change.first && frame.signals?.dragging !== true && !busy
+          fire = !change.first && frame.signals?.dragging !== true
             && matchStrength({ trigger }, change, frame.signals) > 0;
         } else if (trigger.type === 'valueStep') {
           // Once a step, during a drag too: the step the value is on, rounded, so a knob of four
@@ -622,9 +752,11 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
           previousStepSlot.set(entry.name, slot);
           if (Number.isFinite(v) && !previousEmitValue.has(entry.name)) previousEmitValue.set(entry.name, v);
           if (slot !== null && before !== undefined && before !== null && slot !== before && !requested) {
-            flip(entry.name, t, slot > before ? 1 : -1);
-            fired.push(entry.name);
-            if (entry.emit) throwWord(entry, t, v, slot > before ? 1 : -1);
+            const turn = slot > before ? 1 : -1;
+            if (setOff(entry, t, turn)) {
+              fired.push(entry.name);
+              if (entry.emit) throwWord(entry, t, v, turn);
+            }
           }
           if (runs.has(entry.name)) playing.set(entry.name, runs.get(entry.name).phase);
           continue;
@@ -650,7 +782,10 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
             fire = trigger.type === 'noteOn' ? down.length > 0
               : trigger.type === 'noteOff' ? up.length > 0
                 : changed && held.length >= 3;
-            if (fire && !requested && entry.emit) { flip(entry.name, t); fired.push(entry.name); throwWord(entry, t, word, 1); fire = false; }
+            if (fire && !requested && entry.emit) {
+              if (setOff(entry, t)) { fired.push(entry.name); throwWord(entry, t, word, 1); }
+              fire = false;
+            }
           }
         } else if (trigger.type === 'beat') {
           const every = Math.max(1, trigger.every || 1);
@@ -659,12 +794,12 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
           fire = slot !== null && before !== undefined && before !== null && slot !== before;
           previousBeatSlot.set(entry.name, slot);
         }
-        if (fire && !requested) { flip(entry.name, t); fired.push(entry.name); }
+        if (fire && !requested && setOff(entry, t)) { fired.push(entry.name); startedNow = true; }
         // A word thrown on any other trigger (a click, a script): the value as it is now.
         if (entry.emit) {
           const v = Number(frame.signals?.valueNormalized);
           if (Number.isFinite(v) && !previousEmitValue.has(entry.name)) previousEmitValue.set(entry.name, v);
-          if ((fire && !requested) || requested) throwWord(entry, t, v, 1);
+          if (startedNow) throwWord(entry, t, v, 1);
         }
         // A one-shot stays applied after it ends (fill mode none leaves the element as it was), so a
         // re-render never restarts it; only a flip of its name does.
@@ -705,35 +840,47 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
           keyParts.push(`${entry.part}:tx:${entry.name}:${phase}:${effect.direction}`);
           continue;
         }
-        if (entry.moves) {
-          // Following the turn, a step back plays it mirrored.
-          const moving = entry.followTurn && (runs.get(entry.name)?.turn ?? 1) < 0 ? mirroredEntry(entry) : entry;
-          const list = parts.get(entry.part) ?? [];
-          list.push(animationValue(moving, phase));
-          parts.set(entry.part, list);
-          rules.push(keyframesRule(moving, phase));
-          keyParts.push(`${entry.part}:${animationValue(moving, phase)}`);
-        }
-        for (const channel of CHANNEL_NAMES) {
-          if (!channelFrames(entry, channel).length) continue;
-          const lists = colours.get(entry.part) ?? emptyChannels();
-          lists[channel].push(colourAnimationValue(entry, channel, phase));
-          colours.set(entry.part, lists);
-          rules.push(colourKeyframesRule(entry, channel, phase));
-          keyParts.push(`${entry.part}:${colourAnimationValue(entry, channel, phase)}`);
+        // Its pieces (piecesOf): the entry as it is, mirrored on a step back, or what a follow-up
+        // gave the run instead.
+        for (const piece of piecesOf(entry, runs.get(entry.name))) {
+          const drawn = { ...entry, ...piece };
+          if (piece.frames.some((frame) => FRAME_PROPERTIES.some((property) => frame[property] !== undefined))) {
+            const list = parts.get(entry.part) ?? [];
+            list.push(animationValue(drawn, phase));
+            parts.set(entry.part, list);
+            rules.push(keyframesRule(drawn, phase));
+            keyParts.push(`${entry.part}:${animationValue(drawn, phase)}`);
+          }
+          for (const channel of CHANNEL_NAMES) {
+            if (!channelFrames(drawn, channel).length) continue;
+            const lists = colours.get(entry.part) ?? emptyChannels();
+            lists[channel].push(colourAnimationValue(drawn, channel, phase));
+            colours.set(entry.part, lists);
+            rules.push(colourKeyframesRule(drawn, channel, phase));
+            keyParts.push(`${entry.part}:${colourAnimationValue(drawn, channel, phase)}`);
+          }
         }
       }
       // The words still in the air; the rest have faded.
       emitted = entries.length ? emitted.filter((word) => t < word.at + word.emit.delay + word.emit.duration + 200) : [];
       for (const word of emitted) keyParts.push(`w:${word.id}`);
+      // When a run set off while it played ends, so it can play once more: the player only runs when
+      // its control is drawn again, and nothing else may draw it then (CanvasControl wakes it).
+      let wakeAt = null;
+      for (const entry of entries) {
+        const run = runs.get(entry.name);
+        if (!run?.queued) continue;
+        const at = run.startedAt + (run.span ?? 0);
+        if (wakeAt === null || at < wakeAt) wakeAt = at;
+      }
       const key = keyParts.join('|');
       if (key === last.key) {
         // Nothing to restyle: hand back the same objects, so a beat tick or a re-render of a control
         // whose animations did not change touches nothing downstream.
-        last = { ...last, fired };
+        last = { ...last, fired, wakeAt };
         return last;
       }
-      last = { parts, colours, texts, values, emits: emitted, rules: [...new Set(rules)].join('\n'), fired, key };
+      last = { parts, colours, texts, values, emits: emitted, rules: [...new Set(rules)].join('\n'), fired, wakeAt, key };
       return last;
     },
     reset() {
@@ -746,7 +893,7 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
       previousPlays = {};
       heldBefore.clear();
       runs.clear();
-      last = { parts: new Map(), colours: new Map(), texts: new Map(), values: [], emits: [], rules: '', fired: [], key: '' };
+      last = { parts: new Map(), colours: new Map(), texts: new Map(), values: [], emits: [], rules: '', fired: [], wakeAt: null, key: '' };
     },
   };
 }

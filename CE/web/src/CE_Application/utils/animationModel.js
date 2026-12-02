@@ -29,6 +29,7 @@ import {
 } from './interactionRuntime.js';
 import { OVERSHOOTING_EASINGS, CUSTOM_EASING, SPRING_EASING, SPRING_DEFAULTS, CUSTOM_DEFAULT, readEasing, easeAt, cleanBezier } from './easing.js';
 import { TEXT_TRIGGER_TYPES, newTextEffectShape } from './textEffects.js';
+import { readAgain, readRelease, readReleaseMs } from './animationFollowUps.js';
 import { patternEntries, patternLabel } from './patternLayers.js';
 import { cleanValueFrames, VALUE_TARGET } from './sceneFormat.js';
 import { controlDrawsValue } from './valueDrawn.js';
@@ -285,6 +286,11 @@ export function describeAnimation(name, animation) {
     frames: kind === 'keyframes' ? cleanFrames(animation?.frames) : [],
     // Value animations only: where the value is drawn, frame by frame (sceneFormat.js).
     valueFrames: kind === VALUE_KIND ? (cleanValueFrames(animation?.frames) ?? []) : [],
+    // Set off again while it plays, and its state ending, as the players read them
+    // (utils/animationFollowUps.js): the setting, or what it is when unset.
+    again: readAgain(animation),
+    release: readRelease(animation),
+    releaseMs: readReleaseMs(animation),
     animation,
   };
 }

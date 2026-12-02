@@ -55,6 +55,9 @@
   import { attachmentsOf } from '../utils/attachedLabels.js';
   import { flattenTargets, targetSteps, targetTree } from '../utils/targetPaths.js';
   import { FLICK_DIRECTIONS, LONG_PRESS_MS, MOTION_EVENTS } from '../utils/stateMotion.js';
+  import {
+    AGAIN_LABELS, AGAIN_TITLES, GLIDE_LIMITS, RELEASE_TITLES, againChoices, releaseChoices, releaseLabel,
+  } from '../utils/animationFollowUps.js';
   import EasingCurve from './animation/EasingCurve.svelte';
   import StateChips from './animation/StateChips.svelte';
   import AnimationStage from './animation/AnimationStage.svelte';
@@ -212,6 +215,12 @@
   let selectedClashes = $derived(selected ? clashesFor(selected.name, clashes) : []);
 
   let keyframes = $derived(selected?.kind === 'keyframes');
+  // Set off again while it plays, and its state ending (utils/animationFollowUps.js): asked only of an
+  // animation they apply to, each answer shown as it plays (the setting, or what it is when unset).
+  let againOffered = $derived(selected ? againChoices(selected) : []);
+  let releaseOffered = $derived(selected ? releaseChoices(selected) : []);
+  let againShown = $derived(againOffered.includes(selected?.again) ? selected.again : (againOffered[0] ?? 'restart'));
+  let releaseShown = $derived(releaseOffered.includes(selected?.release) ? selected.release : 'stop');
   let textKind = $derived(selected?.kind === 'text');
   // What a knob's or slider's value draws (step 6): offered on a control that draws one.
   let valueKind = $derived(selected?.kind === VALUE_KIND);
@@ -977,7 +986,7 @@ onMount(() => {
                     </div>
                   {/if}
                   <p class="hint">{selected.iterations === 'infinite'
-                    ? 'Loops while the control is in one of these states, and stops when it leaves.'
+                    ? 'Loops while the control is in one of these states.'
                     : 'Plays once each time the control enters one of these states.'}</p>
                   {#if unknownStates.length}
                     <p class="warn unknownwarn">
@@ -998,7 +1007,7 @@ onMount(() => {
                                value={selected.origin} ariaLabel="Origin"
                                onchange={(value) => setProp('trigger.origin', value)} />
                   </div>
-                  <p class="hint">Plays once per change — not again while it is still playing, and never during a drag.</p>
+                  <p class="hint">Plays once per change, and never during a drag.</p>
                 {:else if selected.triggerType === 'beat'}
                   <div class="r">
                     <span class="lab">Every</span>
@@ -1090,7 +1099,7 @@ onMount(() => {
                                 onchange={(next) => setProp('trigger.to', next)} />
                   </div>
                   {#if sequence}
-                    <p class="hint">Plays from the start each time the control enters a To state.</p>
+                    <p class="hint">Plays each time the control enters a To state.</p>
                   {:else if leavingTrigger}
                     <p class="hint">Plays when the control leaves a From state, for a To state (* is any).</p>
                   {:else}
@@ -1125,6 +1134,33 @@ onMount(() => {
                     </div>
                   {/if}
                 {/if}
+              {/if}
+              {#if againOffered.length}
+                <!-- Set off again while it still plays (utils/animationFollowUps.js `again`). -->
+                <div class="r" data-again>
+                  <span class="lab" title="What it does when it is set off again while it still plays">Set off again</span>
+                  <PropertySelect options={againOffered.map((value) => ({ value, label: AGAIN_LABELS[value] }))}
+                                  value={againShown} ariaLabel="If set off again while still playing"
+                                  onchange={(value) => setProp('again', value)} />
+                </div>
+                <p class="hint" data-again-hint>{AGAIN_TITLES[againShown]}.</p>
+              {/if}
+              {#if releaseOffered.length}
+                <!-- When the state that holds it ends (`release`), and how long a glide back takes. -->
+                <div class="r" data-release>
+                  <span class="lab" title="What it does when the state that holds it ends">State ends</span>
+                  <PropertySelect options={releaseOffered.map((value) => ({ value, label: releaseLabel(value, selected) }))}
+                                  value={releaseShown} ariaLabel="When its state ends"
+                                  onchange={(value) => setProp('release', value)} />
+                </div>
+                {#if releaseShown === 'glide'}
+                  <div class="r">
+                    <span class="lab">Glide</span>
+                    <div class="cell"><NumberCell label="ms" value={selected.releaseMs} min={GLIDE_LIMITS[0]} max={GLIDE_LIMITS[1]} step={10}
+                      onchange={(value) => setProp('releaseMs', Math.max(GLIDE_LIMITS[0], Math.min(GLIDE_LIMITS[1], Math.round(value))))} /></div>
+                  </div>
+                {/if}
+                <p class="hint" data-release-hint>{releaseShown === 'round' && sequence && !selected.loop ? 'Plays on to its end, then stops' : RELEASE_TITLES[releaseShown]}.</p>
               {/if}
               {#each selectedClashes as clash (clash.other + clash.role)}
                 <p class="warn clashwarn" class:wins={clash.role === 'wins'}>{clash.text}</p>

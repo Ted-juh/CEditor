@@ -1948,8 +1948,18 @@
     if (!METER_DEVICE_TYPES.has(type)) return interactionRuntime;
     return { ...interactionRuntime, signals: { ...(interactionRuntime.signals ?? {}), ...meterLevelSignals(renderControl) } };
   });
+  // A run set off again while it played, to play once more when it ends (an animation's `again:
+  // 'queue'`, utils/animationFollowUps.js): the player says when, and is asked again then, since
+  // nothing else need draw this control at that moment.
+  let keyframeWake = $state(0);
   let playerKeyframes = $derived(keyframePlayer.next(previewSessionOverride != null ? keyframeRuntime : null,
-    { reducedMotion: $systemReducedMotion, beats: beatsNow, plays: choiceListPlays ? { ...playsNow, ...choiceListPlays } : playsNow }));
+    { reducedMotion: $systemReducedMotion, beats: beatsNow, plays: choiceListPlays ? { ...playsNow, ...choiceListPlays } : playsNow, wake: keyframeWake }));
+  $effect(() => {
+    const at = playerKeyframes?.wakeAt;
+    if (!Number.isFinite(at)) return;
+    const timer = setTimeout(() => { keyframeWake += 1; }, Math.max(1, at - performance.now()));
+    return () => clearTimeout(timer);
+  });
   // The Animation Designer's stage (stores/sceneStage.js): the scene it shows, posed at its playhead
   // or playing, joins this control's own animations. Anywhere else there is no stage, and nothing.
   // In Preview and the plug-in (step 5b) the surface's scene runtime gives every scene playing, each

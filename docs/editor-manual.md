@@ -1950,6 +1950,26 @@ There are four kinds, and two more for what a value draws:
   as its readout does: give it room round the dial. A button has no value to throw, so it throws
   words or a count, rising from **The key** or from **Above it**, past its box.
 
+Two questions under **Runs when** say what an animation does when things come quickly, asked only
+of the animations they apply to:
+
+- **Set off again** — a keyframe animation that plays once each time, or a sequence a state starts,
+  set off again while it still plays: **Start over** (back to its first frame), **Let it finish**
+  (the second time is ignored), **Carry on from here** (it starts again from the pose it has
+  reached, so nothing jumps: a pop clicked twice grows on from where it was), or **Finish, then
+  once more** (it plays to its end, then once more if it was set off meanwhile, however often). A
+  value change lets it finish unless told otherwise, so a knob turned by MIDI does not restart its
+  pulse every frame; anything else starts over.
+- **State ends** — a keyframe animation that loops while in a state, or a sequence a state starts,
+  when the state ends: **Stop at once** (the control is its own self that moment, as it always
+  was), **Finish the round** (the cycle it is in plays out; one that goes back and forth ends back
+  where it began; a sequence that does not loop plays to its end), **Glide back** (from wherever it
+  is to the control at rest, over the **Glide** time), or, for a sequence, **Play backwards** (it
+  runs back from where it is to its start). A hover pulse that should not snap off when the pointer
+  leaves finishes its round. Back in the state before the round is over, it simply goes on.
+
+A transition needs neither: interrupted, it carries on from wherever it has got to.
+
 What an animation changes is picked as a path — **Knob01 › Body › Cap › Scale** — by stepping through
 the levels, typing (`text col`), or **Browse**, which shows them side by side.
 
