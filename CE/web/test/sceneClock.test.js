@@ -173,6 +173,28 @@ test('the runtime: a driven scene is always on show, posed where its clock is, a
   runtime.destroy();
 });
 
+test('a move of the hand is drawn once, by the frame it wakes, not also as it comes', () => {
+  // Each publish redraws every control on the scene; a drag on the Night Drive's road (Showpieces)
+  // ran at half the frame rate while each move was published twice.
+  const frames = fakeFrames();
+  let changes = 0;
+  const runtime = createSceneRuntime({ frames, onChange: () => { changes += 1; } });
+  runtime.setScenes([driven('f', { source: 'drag', controlId: 'pad', follow: 'exact', span: 100 })]);
+  runtime.input('pad', 'press');
+  const before = changes;
+  assert.deepEqual(runtime.input('pad', 'drag', { dx: 0, dy: -30 }), ['f']);
+  assert.equal(changes, before, 'nothing published as the move comes');
+  assert.equal(runtime.plays()[0].at, 300, 'though the runtime already knows where the scene is');
+  assert.ok(frames.tick());
+  assert.equal(changes, before + 1, 'the frame publishes it');
+  runtime.input('pad', 'drag', { dx: 0, dy: -40 });
+  runtime.input('pad', 'drag', { dx: 0, dy: -50 });
+  while (frames.tick()) { /* until it settles */ }
+  assert.equal(changes, before + 2, 'two moves in one frame: drawn once');
+  assert.equal(runtime.plays()[0].at, 500);
+  runtime.destroy();
+});
+
 test('the runtime lists which controls each kind of input is wanted from', () => {
   const listeners = sceneListeners([
     driven('a', { source: 'value', controlId: 'k1' }),

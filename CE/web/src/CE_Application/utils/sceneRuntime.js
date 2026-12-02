@@ -341,7 +341,9 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
         if (clockInput(state, scene.clock, kind, payload, { reducedMotion })) { moved.push(scene.id); markStarted(scene.id); }
         crossMarkers(scene, before, state.shown);
       }
-      if (moved.length) { onChange(); wake(); }
+      // Shown by the frame this wakes, which publishes before the next paint: publishing here too drew
+      // every control on the scene twice for each move of a hand or the pointer.
+      if (moved.length) wake();
       return moved;
     },
     /** The transport's position in beats while it runs, null while it does not. */

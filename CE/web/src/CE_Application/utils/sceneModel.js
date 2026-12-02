@@ -346,6 +346,58 @@ export function textSwitchTimes(scene, controlId) {
   return [...times].sort((a, b) => a - b);
 }
 
+// What a clip draws that does not depend on the moment, read once per clip. A scene a hand or a clock
+// drives is posed again on every frame it moves, and each control on it asks for its clips again:
+// reading and cleaning every clip's frames and writing its rules each time held a drag on the Night
+// Drive's road (forty clips of up to a hundred frames, Showpieces) to 13 frames a second. A clip is
+// never changed in place: cleanClip copies what it reads, and the Designer and scripts write new lists.
+const clipReads = new WeakMap();
+function readClip(clip) {
+  let read = clipReads.get(clip);
+  if (read) return read;
+  const node = clipAnimation(clip);
+  const pattern = patternPlace(clip.target);
+  read = { node, pattern, part: partOf(clip.target), text: null, entry: null, moves: null, channels: [], rules: new Map() };
+  if (!pattern && clip.effect?.kind === 'text') read.text = readTextEffect(node, clip.id);
+  else {
+    read.entry = readKeyframes(node, clip.id);
+    if (read.entry) {
+      read.moves = movedBy(read.entry.frames, MOVED);
+      if (!pattern) {
+        read.channels = CHANNELS
+          .filter((channel) => channelFrames(read.entry, channel).length)
+          .map((channel) => ({ channel, moves: channelMoves(read.entry, channel) }));
+      }
+    }
+  }
+  clipReads.set(clip, read);
+  return read;
+}
+/** One of a read clip's rules, written the first time it is asked for. */
+function ruleOf(read, key, write) {
+  if (!read.rules.has(key)) read.rules.set(key, write());
+  return read.rules.get(key);
+}
+// A scene's clips on each control, in the order they start (the panel's order between equals), once
+// per scene: every control asks on every frame a driven scene moves.
+const sceneClips = new WeakMap();
+function clipsOn(scene, controlId) {
+  if (!scene || typeof scene !== 'object') return [];
+  let byControl = sceneClips.get(scene);
+  if (!byControl) {
+    byControl = new Map();
+    const ordered = (Array.isArray(scene.clips) ? scene.clips : [])
+      .map((clip, index) => [clip, index])
+      .sort((a, b) => ((Number(a[0].start) || 0) - (Number(b[0].start) || 0)) || a[1] - b[1]);
+    for (const [clip] of ordered) {
+      if (!byControl.has(clip.controlId)) byControl.set(clip.controlId, []);
+      byControl.get(clip.controlId).push(clip);
+    }
+    sceneClips.set(scene, byControl);
+  }
+  return byControl.get(controlId) ?? [];
+}
+
 /**
  * What one control draws of a scene: `{ parts, colours, texts, patterns, partPatterns, rules }` as the
  * keyframe player gives the first four (patterns by name; a part's, by part and then name), or null
@@ -357,11 +409,7 @@ export function textSwitchTimes(scene, controlId) {
  */
 export function sceneControlOutput(scene, controlId, { at = null, phase = 'a', elapsed = null } = {}) {
   // In the order they start: on one element, the later clip is laid over the earlier.
-  const clips = (scene?.clips ?? [])
-    .map((clip, index) => [clip, index])
-    .filter(([clip]) => clip.controlId === controlId)
-    .sort((a, b) => ((Number(a[0].start) || 0) - (Number(b[0].start) || 0)) || a[1] - b[1])
-    .map(([clip]) => clip);
+  const clips = clipsOn(scene, controlId);
   if (!clips.length) return null;
   const seen = new Map();
   const parts = new Map();
@@ -370,59 +418,55 @@ export function sceneControlOutput(scene, controlId, { at = null, phase = 'a', e
   const patterns = new Map();         // pattern name -> animation values, for PatternLayers
   const partPatterns = new Map();     // part -> pattern name -> animation values: a part's patterns
   const moved = new Map();            // element key -> what each of its animation values moves, in order
-  const noteMoved = (key, set) => moved.set(key, [...(moved.get(key) ?? []), set]);
+  const noteMoved = (key, set) => moved.set(key, [...(moved.get(key) ?? []), new Set(set)]);
   const rules = [];
   const options = { at: Number.isFinite(at) ? at : null, fill: 'both' };
   for (const clip of clips) {
     // What the value draws is not CSS: valueDrawn.js works it out a frame at a time.
     if (clip.effect.kind === 'value') continue;
-    const pattern = patternPlace(clip.target);
+    const read = readClip(clip);
+    const { pattern, part, entry } = read;
     if (pattern) {
       // A pattern moves and fades as a whole; it has no colours of its own to animate here.
-      const entry = readKeyframes(clipAnimation(clip), clip.id);
       if (!entry?.moves) continue;
       if (pattern.part && !partPatterns.has(pattern.part)) partPatterns.set(pattern.part, new Map());
       const byName = pattern.part ? partPatterns.get(pattern.part) : patterns;
       const list = byName.get(pattern.name) ?? [];
       const key = `pattern:${pattern.part ?? ''}:${pattern.name}`;
-      const fill = fillAfter(seen, key, movedBy(entry.frames, MOVED));
+      const fill = fillAfter(seen, key, read.moves);
       list.push(animationValue(entry, phase, { ...options, fill }));
-      noteMoved(key, movedBy(entry.frames, MOVED));
+      noteMoved(key, read.moves);
       byName.set(pattern.name, list);
-      rules.push(keyframesRule(entry, phase));
+      rules.push(ruleOf(read, `motion:${phase}`, () => keyframesRule(entry, phase)));
       continue;
     }
-    const node = clipAnimation(clip);
-    const part = partOf(clip.target);
     if (clip.effect.kind === 'text') {
-      const effect = readTextEffect(node, clip.id);
+      const effect = read.text;
       if (!effect) continue;
       const list = texts.get(part) ?? [];
-      list.push({ name: clip.id, effect, phase, trigger: node.trigger, at: options.at, start: Number(clip.start) || 0 });
+      list.push({ name: clip.id, effect, phase, trigger: read.node.trigger, at: options.at, start: Number(clip.start) || 0 });
       texts.set(part, list);
-      rules.push(textEffectRules(effect, { phase }));
+      rules.push(ruleOf(read, `text:${phase}`, () => textEffectRules(effect, { phase })));
       // On a part's SVG words, the effect's colour plays on their fill (utils/svgWords.js).
-      if (part) rules.push(textEffectRules(effect, { phase, colourProperty: 'fill' }));
+      if (part) rules.push(ruleOf(read, `fill:${phase}`, () => textEffectRules(effect, { phase, colourProperty: 'fill' })));
       continue;
     }
-    const entry = readKeyframes(node, clip.id);
     if (!entry) continue;
     if (entry.moves) {
       const list = parts.get(part) ?? [];
-      const fill = fillAfter(seen, `moves:${part}`, movedBy(entry.frames, MOVED));
+      const fill = fillAfter(seen, `moves:${part}`, read.moves);
       list.push(animationValue(entry, phase, { ...options, fill }));
-      noteMoved(`moves:${part}`, movedBy(entry.frames, MOVED));
+      noteMoved(`moves:${part}`, read.moves);
       parts.set(part, list);
-      rules.push(keyframesRule(entry, phase));
+      rules.push(ruleOf(read, `motion:${phase}`, () => keyframesRule(entry, phase)));
     }
-    for (const channel of CHANNELS) {
-      if (!channelFrames(entry, channel).length) continue;
+    for (const { channel, moves } of read.channels) {
       const lists = colours.get(part) ?? { paint: [], shape: [], stroke: [], text: [], gradient: [], image: [] };
-      const fill = fillAfter(seen, `${channel}:${part}`, channelMoves(entry, channel));
+      const fill = fillAfter(seen, `${channel}:${part}`, moves);
       lists[channel].push(colourAnimationValue(entry, channel, phase, { ...options, fill }));
-      noteMoved(`${channel}:${part}`, channelMoves(entry, channel));
+      noteMoved(`${channel}:${part}`, moves);
       colours.set(part, lists);
-      rules.push(colourKeyframesRule(entry, channel, phase));
+      rules.push(ruleOf(read, `${channel}:${phase}`, () => colourKeyframesRule(entry, channel, phase)));
     }
   }
   // Words draw one text effect at a time: the clip that has started, else the first, which holds its

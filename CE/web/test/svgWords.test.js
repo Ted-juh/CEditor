@@ -92,7 +92,8 @@ test('the pieces colour by their fill, the part\'s paint inherited, and an effec
   assert.doesNotMatch(src('editor/MeterDeviceParts.svelte'), /fill="currentColor"/);
   assert.match(src('editor/ButtonDeviceParts.svelte'), /<g style=\{paint\(item\.colour\)\} clip-path=/);
   assert.match(src('utils/keyframeAnimation.js'), /if \(entry\.part\) rules\.push\(textEffectRules\(effect, \{ phase, colourProperty: 'fill' \}\)\);/);
-  assert.match(src('utils/sceneModel.js'), /if \(part\) rules\.push\(textEffectRules\(effect, \{ phase, colourProperty: 'fill' \}\)\);/);
+  // A scene writes a clip's rules once per phase (sceneModel.js ruleOf), the fill's among them.
+  assert.match(src('utils/sceneModel.js'), /if \(part\) rules\.push\(ruleOf\(read, `fill:\$\{phase\}`, \(\) => textEffectRules\(effect, \{ phase, colourProperty: 'fill' \}\)\)\);/);
 });
 
 test('a reel spins each piece through other glyphs: a column, itself on top, a line each, in its own window', () => {

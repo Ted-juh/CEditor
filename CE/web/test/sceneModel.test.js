@@ -110,6 +110,35 @@ test('a control\'s own animations are scenes too: one animation, two views', () 
   assert.deepEqual(ownClipPatch(own, { ...own.clips[0], start: 300, length: 600 }), { 'Animations.blink.delay': 300, 'Animations.blink.duration': 600 });
 });
 
+test('posed frame after frame, a scene changes only its timing; an edited clip is read again', () => {
+  // A scene a hand or a clock drives is posed on every frame it moves, each control asking again
+  // (sceneRuntime.js plays(), CanvasControl's sceneKeyframes). Each clip is read once, by its object.
+  const scene = intro();
+  const early = sceneControlOutput(scene, 'cutoff', { at: 100 });
+  const late = sceneControlOutput(scene, 'cutoff', { at: 1300 });
+  assert.equal(early.rules, late.rules, 'the same @keyframes whatever the moment');
+  const names = (output) => output.parts.get('').map((value) => value.split(' ')[0]);
+  assert.deepEqual(names(early), names(late));
+  assert.notDeepEqual(early.parts.get(''), late.parts.get(''), 'only where each is posed differs');
+
+  // What an output says it moves is its own: changing it changes nothing the next pose sees.
+  const before = early.moved.get('moves:').map((set) => [...set].sort());
+  early.moved.get('moves:')[0].add('rotate');
+  assert.deepEqual(sceneControlOutput(scene, 'cutoff', { at: 100 }).moved.get('moves:').map((set) => [...set].sort()), before);
+
+  // Edited, a clip is a new object (setClipEffect, moveClip), and what it draws is read again.
+  const edited = setClipEffect(scene, 'cl_pulse', { frames: [{ at: 0, scale: 1 }, { at: 1, scale: 2.5 }] });
+  const redrawn = sceneControlOutput(edited, 'cutoff', { at: 1300 });
+  assert.match(redrawn.rules, /scale:2\.5/);
+  assert.notEqual(redrawn.rules, late.rules);
+  assert.equal(sceneControlOutput(scene, 'cutoff', { at: 1300 }).rules, late.rules, 'the scene as it was draws as it did');
+  // And the order on a control comes from the scene it is asked of: moved after the pulse, the fade
+  // is laid over it.
+  const reordered = sceneControlOutput(moveClip(scene, 'cl_fade', 2000), 'cutoff', { at: 0 });
+  assert.match(reordered.parts.get('')[0], /^ce-kf-\S+ 400ms /, 'the pulse first');
+  assert.match(reordered.parts.get('')[1], /^ce-kf-\S+ 500ms /, 'then the fade');
+});
+
 test('a clip plays as an animation the players read, its start its delay; posed, it is paused there', () => {
   const scene = intro();
   const node = clipAnimation(scene.clips.find((clip) => clip.id === 'cl_pulse'));

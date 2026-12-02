@@ -371,6 +371,17 @@ export function framesHash(frames) {
   return h.toString(36);
 }
 
+// The hash of a read entry's frames, worked out once per list. A scene a hand or a clock drives
+// poses every clip again on each frame it moves, and the name of a clip's @keyframes is in every
+// pose; hashing a clip of a hundred frames each time was most of what dragging such a scene cost.
+// Frames read for playing (cleanFrames, mirroredEntry, channelFramesOf) are new lists, never changed.
+const hashes = new WeakMap();
+function hashOf(frames) {
+  let hash = hashes.get(frames);
+  if (hash === undefined) { hash = framesHash(frames); hashes.set(frames, hash); }
+  return hash;
+}
+
 /**
  * An entry that follows the turn (`followTurn`, on Each step) as it plays when the value stepped back:
  * its frames mirrored side for side, every sideways move and turn the other way, so a lean toward
@@ -398,7 +409,7 @@ export function keyframesRule(entry, phase = 'a') {
   const body = entry.frames
     .map((frame) => `${number(frame.at * 100)}%{${frameDeclarations(frame)}}`)
     .join('');
-  return `@keyframes ce-kf-${framesHash(entry.frames)}-${phase}{${body}}`;
+  return `@keyframes ce-kf-${hashOf(entry.frames)}-${phase}{${body}}`;
 }
 
 /**
@@ -425,7 +436,7 @@ export function animationValue(entry, phase = 'a', options = {}) {
   // Staggered over a choice group's options, each holds its first frame until its turn: an option
   // that cascades in is not there before it does.
   const fill = options.fill ?? (entry.optionStagger ? 'backwards' : 'none');
-  return `ce-kf-${framesHash(entry.frames)}-${phase} ${timing(entry, { ...options, fill })}`;
+  return `ce-kf-${hashOf(entry.frames)}-${phase} ${timing(entry, { ...options, fill })}`;
 }
 
 /**
@@ -451,13 +462,23 @@ export function channelFrames(entry, channel) {
   return key ? entry.frames.filter((frame) => frame[key] !== undefined).map((frame) => ({ at: frame.at, colour: frame[key] })) : [];
 }
 
+// A channel's frames of a read entry, once per entry and channel: the rule and the value below ask for
+// them on every pose. Kept here, never handed out, so nothing else can change a list that is hashed.
+const channelLists = new WeakMap();
+function channelFramesOf(entry, channel) {
+  let lists = channelLists.get(entry);
+  if (!lists) { lists = new Map(); channelLists.set(entry, lists); }
+  if (!lists.has(channel)) lists.set(channel, channelFrames(entry, channel));
+  return lists.get(channel);
+}
+
 /**
  * One channel's @keyframes. Colour values are AARRGGBB by the time they get here (cleanFrames), so
  * like the motion rule this is numbers, hex and a hash — nothing to escape. A frame that leaves the
  * colour out is not in this rule at all, and the colour eases through it from the frames either side.
  */
 export function colourKeyframesRule(entry, channel, phase = 'a') {
-  const frames = channelFrames(entry, channel);
+  const frames = channelFramesOf(entry, channel);
   if (channel === IMAGE_CHANNEL) {
     // A frame that pans writes both axes (a pan along one is none along the other); one that only
     // zooms or spins leaves translate out, so the pan eases through it from the frames either side.
@@ -468,7 +489,7 @@ export function colourKeyframesRule(entry, channel, phase = 'a') {
       if (frame.spin !== undefined) declarations.push(`rotate:${number(frame.spin)}deg`);
       return `${number(frame.at * 100)}%{${declarations.join(';')}}`;
     }).join('');
-    return `@keyframes ce-kf-${channel}-${framesHash(frames)}-${phase}{${body}}`;
+    return `@keyframes ce-kf-${channel}-${hashOf(frames)}-${phase}{${body}}`;
   }
   if (channel === GRADIENT_CHANNEL) {
     const body = frames.map((frame) => {
@@ -477,16 +498,16 @@ export function colourKeyframesRule(entry, channel, phase = 'a') {
       if (frame.shift !== undefined) declarations.push(`${GRADIENT_VARS.shift}:${number(frame.shift)}%`);
       return `${number(frame.at * 100)}%{${declarations.join(';')}}`;
     }).join('');
-    return `@keyframes ce-kf-${channel}-${framesHash(frames)}-${phase}{${body}}`;
+    return `@keyframes ce-kf-${channel}-${hashOf(frames)}-${phase}{${body}}`;
   }
   const { property } = COLOUR_CHANNELS[channel];
   const body = frames.map((frame) => `${number(frame.at * 100)}%{${property}:${colourCss(frame.colour)}}`).join('');
-  return `@keyframes ce-kf-${channel}-${framesHash(frames)}-${phase}{${body}}`;
+  return `@keyframes ce-kf-${channel}-${hashOf(frames)}-${phase}{${body}}`;
 }
 
 /** A channel's `animation` value, on the same clock as the entry's motion: same timing, same phase. */
 export function colourAnimationValue(entry, channel, phase = 'a', options = {}) {
-  return `ce-kf-${channel}-${framesHash(channelFrames(entry, channel))}-${phase} ${timing(entry, options)}`;
+  return `ce-kf-${channel}-${hashOf(channelFramesOf(entry, channel))}-${phase} ${timing(entry, options)}`;
 }
 
 /**
