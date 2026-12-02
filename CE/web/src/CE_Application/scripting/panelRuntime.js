@@ -7831,7 +7831,11 @@ const DEFINE_SPECS = {
       'shows', 'from', 'travel', 'size', 'words',
       // A keyframe animation on Each step mirrored on a step back (keyframeAnimation.js mirroredEntry);
       // on a choice group's every option, each a little after the last (optionStagger.js).
-      'followTurn', 'optionStagger', 'optionOrder'],
+      'followTurn', 'optionStagger', 'optionOrder',
+      // What it does when set off again while it plays, and when its state ends, with the glide's
+      // length (utils/animationFollowUps.js followUpsOf). The Animation tab writes them when chosen;
+      // the Showpieces' Reactor carries two.
+      'again', 'release', 'releaseMs'],
   },
   Bindings: {
     templates: [ENTRY_BASELINES.Bindings],
