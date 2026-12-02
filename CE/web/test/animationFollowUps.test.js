@@ -518,3 +518,31 @@ test('a scene keeps what its trigger does while it plays only when it is not the
   assert.equal('again' in cleanScene({ ...raw, again: 'carry' }), false, 'a scene has no pose to carry on from');
   assert.equal('again' in cleanScene(raw), false);
 });
+
+// --- Found by the exploratory run, 2026-12-02 -------------------------------------------------------
+
+test('a round under way ends if the animation stops being drawn (reduced motion), and is not replayed when it is drawn again', () => {
+  // The pointer left 1100 ms into the loop: finishing the pair, it ends at 1600. Reduced motion came on
+  // at 1180 and went off at 1380; drawn again, the browser would start the same animation from its top
+  // and play both rounds, long after the pointer had gone.
+  const knob = knobWith({ glow: glow({ release: 'round' }) });
+  let clock = 0;
+  const player = createKeyframePlayer({ now: () => clock });
+  const at = (ms, hover, reducedMotion = false) => {
+    clock = ms;
+    const out = player.next(resolveInteractiveControl(knob, { animationsEnabled: true, hover }).runtime, { reducedMotion });
+    return [...out.parts.values()].flat();
+  };
+  at(0, false);
+  at(100, true);
+  assert.equal(at(1200, false).length, 1, 'finishing its round');
+  assert.deepEqual(at(1280, false, true), [], 'reduced motion: nothing drawn');
+  assert.deepEqual(at(1480, false), [], 'lifted before the round would have ended: still nothing, not the round again from its top');
+  // A play waiting for its end is dropped the same way.
+  const queued = cssPlayer(knobWith({ pop: pop({ again: 'queue' }) }));
+  queued(0);
+  queued(100, {}, { pop: 1 });
+  assert.equal(queued(200, {}, { pop: 2 }).wakeAt, 500);
+  assert.equal(queued(300, { animationsEnabled: false }, { pop: 2 }).wakeAt, null, 'switched off: the once-more is forgotten');
+  assert.deepEqual(queued(600, {}, { pop: 2 }).fired, [], 'and not played when switched back on');
+});

@@ -121,6 +121,12 @@ count changes. `browser-checks/webkitgtk/animationCount.py` measures it in a Web
 WebKitGTK 2.52.6 the clock went on across the change (1064 ms, then 1113 ms) and the animation ended
 at the end of the pair, as in Chromium.
 
+**Not drawn for a moment.** An exploratory run in the editor (2026-12-02) switched reduced motion on
+and off while a hover loop was finishing its round: drawn again, the same animation name started from
+its top, and the loop played both rounds over, long after the pointer had gone. When an animation is
+not drawn (reduced motion, its section or itself switched off), a release under way and a play
+waiting for its end are now over; `animationFollowUps.test.js` holds it.
+
 ## What it does not cover
 
 - **Script moves** (`ce.anim.to`) already carry on from the current value when replaced, and are not

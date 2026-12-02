@@ -706,6 +706,14 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
       const fired = [];
       const entries = catalog?.enabled && !catalog.reducedMotion && !reducedMotion ? (catalog.entries ?? []) : [];
       const playing = new Map();          // name -> phase
+      // Not drawn this frame (reduced motion, the section or the animation switched off): a release
+      // under way and a play waiting for its end are over. Drawn again later, the same animation name
+      // would start from its top, and a loop finishing its round would play its rounds afresh long
+      // after the pointer had gone (found by the exploratory run, 2026-12-02).
+      const drawn = new Set(entries.map((entry) => entry.name));
+      for (const [name, run] of runs) {
+        if (!drawn.has(name) && (run.release || run.queued)) runs.delete(name);
+      }
 
       for (const entry of entries) {
         const trigger = entry.trigger;
