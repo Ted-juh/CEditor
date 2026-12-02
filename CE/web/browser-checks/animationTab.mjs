@@ -832,7 +832,7 @@ assert.deepEqual(await ev(() => window.__anim.libraryRows()), { mine: ['Echo pre
 // pressEcho follows Echo press, as the preset has it: put on again, it is put back in its place.
 await ev((id) => window.__anim.libraryButton(id, 'Apply'), savedPreset.id);
 await settle();
-assert.equal(await ev(() => window.__anim.storedAnimation('pressEcho2')), null, 'not doubled');
+assert.ok(!(await ev(() => window.__anim.storedNames())).includes('pressEcho2'), 'not doubled');
 assert.equal((await ev(() => window.__anim.storedAnimation('pressEcho'))).preset.id, savedPreset.id);
 assert.match(await ev(() => window.__anim.presetReport()), /Echo press was already on 1 control: brought up to date, not doubled/);
 // Changed here, it keeps its change, and Apply adds a fresh linked copy beside it.
