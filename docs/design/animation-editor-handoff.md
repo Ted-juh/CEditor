@@ -493,7 +493,7 @@ Read CLAUDE.md, then docs/design/animation-editor-handoff.md, "Where it stands" 
 the branch claude/new-session-9v4p0l, not on the default branch: fetch it and start your branch from
 it (git fetch origin claude/new-session-9v4p0l && git checkout -B <your branch> FETCH_HEAD).
 Items 0 to 5 are done; "Where it stands" ends on what stays per component by design and what a new
-component still writes. Start from what I ask for next.
+component still writes. The next assignment is docs/design/hover-for-every-control.md: start there.
 Look at the editor in the running app as "How to look at it" shows, before and after.
 Verify locally before pushing (npm run test:all, npm run build, npm run test:browser,
 npm run test:component-behavior; rerun a failed browser check alone before reading it as real),
