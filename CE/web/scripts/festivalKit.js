@@ -25,6 +25,7 @@ export const MECHANISM_KIND = Object.freeze({ seed: 'ceditor-mechanism', script:
 export const GALLERY_KIND = Object.freeze({ seed: 'ceditor-gallery', script: 'gallery', guid: '9a11-4e7b-b3c0' });
 export const SYNTH_KIND = Object.freeze({ seed: 'ceditor-synth', script: 'synth', guid: '5e17-4a0c-b6d2' });
 export const COMPONENT_KIND = Object.freeze({ seed: 'ceditor-component', script: 'component', guid: 'c0b5-4e1a-9f3d' });
+export const SHOWPIECE_KIND = Object.freeze({ seed: 'ceditor-showpiece', script: 'showpiece', guid: '5a0e-4c3b-a7d1' });
 
 /**
  * One panel of a collection, its controls numbered from a hash of its id. `clip` puts a clip on the

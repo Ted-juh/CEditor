@@ -1,14 +1,15 @@
 // showcaseCollections.js — the showcase collections, each a folder of demo panels under CE/panels/
 // generated from its script: the Film Festival, the Song Book, Mechanisms, the Gallery, the
-// Animated Synths and Components (a folder a component, under Components/). Where each goes and
-// exactly what each file holds; export-showcases.mjs writes them, and the tests hold the committed
-// files to this.
+// Animated Synths, the Showpieces and Components (a folder a component, under Components/). Where
+// each goes and exactly what each file holds; export-showcases.mjs writes them, and the tests hold
+// the committed files to this.
 import { join } from 'node:path';
 import { FILMS } from './filmFestivalPanels.js';
 import { SONGS } from './songBookPanels.js';
 import { MECHANISMS } from './mechanismsPanels.js';
 import { GALLERY } from './galleryPanels.js';
 import { SYNTHS } from './synthPanels.js';
+import { SHOWPIECES } from './showpiecePanels.js';
 import { KNOB_PANELS, SLIDER_PANELS, BUTTON_PANELS, CHOICE_PANELS, METER_PANELS, LCD_PANELS, KEYBOARD_PANELS, PIXEL_PANELS, ENVELOPE_PANELS, JOYSTICK_PANELS, STEP_SEQUENCER_PANELS, WHEEL_PANELS, DRUM_PAD_PANELS, CROSSFADER_PANELS, CHORD_ARP_PANELS, NOTE_RIBBON_PANELS, TRANSPORT_PANELS, MATRIX_PANELS, LOOPER_PANELS, MACRO_PANELS, TURING_PANELS, RECORDER_PANELS, ORBIT_PANELS, KINETIC_PANELS, CONSTELLATION_PANELS, TIMBRE_PANELS, ROUTER_PANELS, PHRASE_PANELS, SETLIST_PANELS, HARMONISER_PANELS, SPLIT_ZONE_PANELS, CONSTRAINT_PANELS, NUMPAD_PANELS, PANIC_PANELS, STRIP_PANELS, LABEL_PANELS, COMBOBOX_PANELS, LISTBOX_PANELS, TEXT_INPUT_PANELS, NUMBER_PANELS, RANGE_PANELS, PROGRESS_PANELS, SHAPE_PANELS, TAB_PANELS, SCROLL_PANELS, IMAGE_PANELS, FRAME_PANELS } from './componentPanels.js';
 import { serializePanel } from '../src/CE_Application/stores/panelModel.js';
 
@@ -20,6 +21,8 @@ export const COLLECTIONS = Object.freeze({
   mechanisms: { folder: 'Mechanisms', list: MECHANISMS },
   gallery: { folder: 'Gallery', list: GALLERY },
   synths: { folder: 'Animated Synths', list: SYNTHS },
+  // Showpieces: every engine of the animation editor at work at once, on panels played as instruments.
+  showpieces: { folder: 'Showpieces', list: SHOWPIECES },
   // Components: a folder a component, a panel a group of its built-in animation presets.
   knob: { folder: 'Components/Knob', list: KNOB_PANELS },
   slider: { folder: 'Components/Slider', list: SLIDER_PANELS },

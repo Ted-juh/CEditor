@@ -2400,7 +2400,7 @@ The scripting manual has the details.
 
 #### Showcases
 
-CEditor installs six folders of example panels next to the **Control set starters**, in
+CEditor installs seven folders of example panels next to the **Control set starters**, in
 `CE/panels/`. Each panel shows off something the Designer can do. Open one with **File › Open**,
 then choose **Preview** to play it, or open the **Animation Designer** to see how it is made.
 
@@ -2414,6 +2414,14 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   lights its keys and steps out each note's echoes, the minilogue's screen names what you touched,
   and the YC61 draws the wave its drawbars make and turns its rotary speaker at the speeds it is set
   to, ramping between slow and fast.
+- **Showpieces:** two panels that put the whole animation editor to work at once, as instruments.
+  **Reactor** is a fusion console whose core knob drives everything: its rings turn faster and
+  glow hotter as you turn it up, and past 80% it reads CRITICAL. Hold **IGNITE** to fire it, with
+  shockwaves and a shudder through the panel; press **SCRAM** to cool it down. **Night Drive** is a
+  road at sunset that you drive by hand: pull the road toward you and it moves, flick it and let go
+  and it coasts to a stop. As you go the sun sets, night falls and a city rises at the end, while
+  the speedometer, the trip computer and the clock follow your driving. Move the pointer across the
+  sky to look around, switch on the **LIGHTS**, and tune the radio.
 - **Components:** a folder for each kind of control, with a panel for each group of the presets it
   comes with. Every control wears one preset, captioned with its name, what plays it and what it
   does, and each panel is in a control set of its own. **Knob** is the first: **Knob Numbers**,
@@ -2495,6 +2503,9 @@ Most of them play by themselves. A few wait for you:
   panel opened from a file runs no script until you trust it, so choose **Enable scripts for this
   session** in the bar at the foot of the window. Until then, a marker that calls one of the
   scripts' actions says so in the script console.
+- The **Showpieces** run scripts of their own (trust them as above): the Reactor's script spins the
+  core up and down, and the Night Drive's works out your speed and keeps the trip computer and the
+  radio. Without it, Reactor still turns with its knob and the road still moves under your hand.
 - The **Animated Synths** answer MIDI from the synth or a keyboard, and the minilogue's step lamps
   and the JU-06A's beat lamp follow the transport.
 - Most of the **Components** knobs, faders, buttons and choice groups wait for your hand: hover,

@@ -2092,6 +2092,76 @@ Verified locally: `test/textEffects.test.js` holds both ends of every wipe, eigh
 each, before and after Preview made their sessions. Both fail on the code as it was. Seen in Preview:
 the Words panel's Wipe reveals its caption a letter at a time, and Breathe while on goes off and on.
 
+## As built: the Showpieces (2026-12-02)
+
+The owner asked for animations that show what the editor can do, without holding back. Two panels,
+each an instrument that uses most of the engines at once (`scripts/showpiecePanels.js`, written to
+`CE/panels/Showpieces/` by `export-showcases.mjs`; `test/showpieces.test.js`):
+
+- **Reactor.** A scene on the Core knob's value is the panel: rings that turn faster and hot rings
+  over cold ones as it rises, the heart from blue to white-hot, CRITICAL past 80%. The boot's last
+  marker calls the script, which moves the core with `ce.anim.to`, so the value, and the scene with
+  it, moves by itself. IGNITE is a hold-to-confirm key whose Executed state starts a scene of
+  shockwaves, a flash and a shudder that reaches each control in turn by its distance from the core;
+  its markers have the script take the core to the edge and back. SCRAM does the same downwards.
+  Built-in presets on every control: numbers thrown off the core, detents, odometers, a lamp that
+  fills over the hold, an alarm, meter ballistics; a hover loop that finishes its round and a pop
+  that carries on from where it is.
+- **Night Drive.** A scene whose playhead is a drag on the road, released to carry on: pulled, the
+  dashes, the grid's cross-lines, the posts and the palms come down the road; flicked, it coasts to
+  a stop. Each of those is one clip over the whole scene whose frames are worked out from its depth
+  (`approach`: depth falls evenly with the road, drawn `F / z` below the horizon at `1 / z` of its
+  size, a thing standing at the side scaled about its middle, which comes down less than its feet),
+  a pass at a time, jumping back to the horizon in a ten-thousandth of the scene under the
+  dashboard. Along the same scene the sun sinks behind the hills, night falls, the moon and stars come
+  out, shooting stars cross and the city rises. Fifty markers along it call the script, which turns
+  how soon each follows the last into a speed for the speedometer (the meter's own ballistics carry
+  the needle, and a timer drops it when they stop coming) and a distance and a time of day for the
+  trip computer. The pointer across the sky is the playhead of the hills' parallax, on a spring,
+  seeked to the middle by the script until the pointer arrives; the LIGHTS switch's value is the
+  playhead of the headlights catching and flickering on; a script watching the TUNE knob names the
+  station.
+
+Found filming them, and changed here:
+
+- **A driven scene was read again from scratch on every frame it moved.** Each frame a hand or a
+  clock moves a scene, every control on it asks again what the scene draws on it
+  (`CanvasControl` → `sceneControlOutput`), and each clip's frames were copied, cleaned, hashed and
+  written into `@keyframes` every time, though only where the clips are posed changes. Dragging the
+  Night Drive's road (about forty clips of up to a hundred frames) ran at 13 frames a second, the
+  pointer over its sky at 14 (headless Chromium, software rendering, 1600 by 1000, the panel at 70%).
+  Now a clip is read once, by its object (`sceneModel.js` `readClip`; a clip is never changed in
+  place, the editors write new ones), a scene's clips are sorted onto their controls once, and a
+  read entry's frame hash is kept with its frames (`keyframeAnimation.js` `hashOf`): 23 and 38.
+- **And each move was published twice.** `input` published the scene's new place to every control
+  and then woke a frame that published it again. The frame alone does it now, before the next paint
+  (`sceneRuntime.js`; `sceneClock.test.js` holds it): dragging the road, 30 to 35 frames a second,
+  60 at rest.
+
+Found building them, and not changed here:
+
+- **A meter a set draws as a device keeps the device's proportions.** In Carbon Pro (and the other
+  sets whose meter is a housing and a bar), a meter 54 by 300 drew as a small horizontal strip in the
+  middle of its box: the anatomy is fitted into the box whole. Laying its parts out upright did not
+  help, for the same reason. A plain meter (Graphite) fills its box, so the Reactor's columns are
+  drawn in Graphite, with presets that fit it.
+- **`ce.anim.to` on a Meter moves nothing you can see.** It moves the control's value, and a meter
+  shows `Meter.value` (or what is routed to it). `ce.components.meter.value` does move it, and the
+  Night Drive uses that.
+- **Two engines, one element.** Every control is played by one scene only, or by scenes that move
+  different properties of it and never at once; whether two scenes moving the same control's
+  translate at the same time compose was not tried.
+
+- **Flicking for a film.** A release carries on at the speed of the last 100 ms of movement
+  (`gestureEvents.js`). Playwright's own moves reach a page this heavy 100 ms and more apart here, so
+  a scripted flick measures nothing and the road stops dead; a person's pointer reports every 8 to
+  16 ms. The films send their flicks through CDP's `Input.dispatchMouseEvent` with the event times a
+  hand's would have.
+
+Verified: Preview in Chromium, driven by the mouse (the Reactor through boot, a turn to CRITICAL and
+back, the hold and SCRAM; the Night Drive from sunset to "00:00 ARRIVED" at 20.0 km in about ten
+flicks, the lights on at dusk and the radio retuned), filmed, with no page errors.
+
 ## Open
 
 Nothing for the owner at present.
