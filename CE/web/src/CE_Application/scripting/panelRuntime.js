@@ -13111,6 +13111,19 @@ setKeysPanelResolver(() => {
   try { return String(livePanel()?.id ?? live.activePanelId ?? ''); } catch { return ''; }
 });
 
+/**
+ * Whether a loaded script hears `eventName` ('onWheel') on this control: a handler for the event that
+ * names the control or any, or an on(…) listener that does, and the control raising it at all. The
+ * Preview hands a wheel nothing on a control uses on to the control under it.
+ */
+export function scriptsHearOn(eventName, controlId) {
+  if (!live.enabledGlobal) return false;
+  if (!behaviorEmits(controlByRuntimeId(controlId), eventName)) return false;
+  const name = controlNameById(controlId);
+  return activeScripts().some((s) => s.enabled !== false && s.event === eventName && scriptMatchesControl(s, name))
+    || listeners.some((l) => l.event === eventName && listenerMatches(l, name));
+}
+
 /** Whether any loaded script hears `eventName` ('onKeyDown'): only then is a key held back for it. */
 export function scriptsHear(eventName) {
   if (!live.enabledGlobal) return false;

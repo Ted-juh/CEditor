@@ -199,6 +199,28 @@ try {
     assert.equal(padLetGo.delay, padHalf.delay);
   });
 
+  // The wheel drives a scene on Space, one notch a quarter of it, through a knob that does not use
+  // the wheel (its Wheel off) and not through one that does: the Deep Zoom's knob over its dive.
+  const spaceAt = async () => kf(await s('box', 'space'))[0];
+  const spaceStart = await spaceAt();
+  const notchOver = async (id, dx = 0.5) => {
+    const r = await s('rect', id);
+    await page.mouse.move(r.x + r.w * dx, r.y + r.h / 2);
+    await page.mouse.wheel(0, -100);
+    await page.waitForTimeout(150);
+    return spaceAt();
+  };
+  const overSpace = await notchOver('space', 0.5);
+  const overLid = await notchOver('lid');
+  const overTurn = await notchOver('turn');
+  check('the wheel moves the scene it drives, and reaches it through a control that does not use the wheel', () => {
+    assert.equal(spaceStart?.state, 'paused', JSON.stringify(spaceStart));
+    assert.match(spaceStart.delay, /^0s$/, `held at its start: ${spaceStart.delay}`);
+    assert.match(overSpace?.delay ?? '', /^-0\.25s$/, `a notch on the space itself, a quarter: ${overSpace?.delay}`);
+    assert.match(overLid?.delay ?? '', /^-0\.5s$/, `a notch over the knob with its Wheel off goes through to the space: ${overLid?.delay}`);
+    assert.match(overTurn?.delay ?? '', /^-0\.5s$/, `a notch over the knob with its Wheel on is the knob's: ${overTurn?.delay}`);
+  });
+
   // A value drives a scene: the Level knob's, turned up by dragging it up and to the right.
   const gaugeAt = async () => kf(await s('box', 'gauge'))[0];
   const gaugeStart = await gaugeAt();

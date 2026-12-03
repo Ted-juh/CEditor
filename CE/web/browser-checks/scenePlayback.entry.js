@@ -108,9 +108,17 @@ function panel(prefix) {
   const under = place(createControl('Label', { Text: { content: 'UNDER', _children: { Font: { size: 28 }, Fill: { colour: 'FFFFFFFF' } } } }), `${prefix}under`, 'Under', 250, 470, 120, 40);
   const over = place(createControl('Label', { Text: { content: '' } }), `${prefix}over`, 'Over', 250, 470, 120, 40);
   over._children.Background._children.Fill = { ...over._children.Background._children.Fill, colour: 'FFA03030' };
+  // The wheel drives a scene on Space; two knobs lie over it. Lid's Wheel is off, so it uses nothing
+  // of the wheel and hands it on to Space under it; Turn's is on, so it keeps it (the Deep Zoom's knob).
+  const space = place(createControl('Label'), `${prefix}space`, 'Space', 220, 345, 220, 50);
+  space._children.Text.content = '';
+  const lid = place(createControl('Knob'), `${prefix}lid`, 'Lid', 250, 350, 40, 40);
+  lid._children.Behavior.wheelEnabled = false;
+  const turn = place(createControl('Knob'), `${prefix}turn`, 'Turn', 380, 350, 40, 40);
+  turn._children.Behavior.wheelEnabled = true;
   const exactly = (source, controlId, more = {}) => ({ source, controlId, follow: 'exact', ...more });
   return {
-    id: `${prefix}p`, name: 'Scenes', width: 620, height: 560, bgColour: 'FF1E1E1E', controls: [wave, cutoff, start, lamp, pad, level, gauge, dial, fader, macro, vu, kick, pedal, knock, glow, photo, scale, strip, sign, doors, code, under, over],
+    id: `${prefix}p`, name: 'Scenes', width: 620, height: 560, bgColour: 'FF1E1E1E', controls: [wave, cutoff, start, lamp, pad, level, gauge, dial, fader, macro, vu, kick, pedal, knock, glow, photo, scale, strip, sign, doors, code, under, over, space, lid, turn],
     scripting: { modules: ['ce.core', 'ce.anim'] },
     animationScenes: [
       { id: 'sc_open', name: 'Intro', trigger: { type: 'panelOpen' }, length: 900, loop: false,
@@ -127,6 +135,9 @@ function panel(prefix) {
       { id: 'sc_value', name: 'Follow', trigger: { type: 'script' }, length: 1000, loop: false,
         clock: exactly('value', `${prefix}level`),
         clips: [clip('c7', `${prefix}gauge`, 'Transform', 0, 1000, fade)] },
+      { id: 'sc_wheel', name: 'Dive', trigger: { type: 'script' }, length: 1000, loop: false,
+        clock: exactly('wheel', `${prefix}space`, { span: 4 }),
+        clips: [clip('c30', `${prefix}space`, 'Transform', 0, 1000, fade)] },
       { id: 'sc_kick', name: 'Kick', trigger: { type: 'midi', message: 'note', note: 36, channel: 0 }, length: 400, loop: false,
         clips: [clip('c14', `${prefix}kick`, 'Transform', 0, 400, pop)] },
       { id: 'sc_pedal', name: 'Pedal', trigger: { type: 'midi', message: 'cc', cc: 64, above: 63, channel: 0 }, length: 400, loop: false,
@@ -190,7 +201,7 @@ mount(SceneStageHost, { target: document.getElementById('still'), props: { panel
 
 const root = (id) => document.querySelector(`.canvas-control[data-control-id="${id}"]`);
 window.__scenes = {
-  ready: () => ['wave', 'cutoff', 'start', 'lamp', 'pad', 'level', 'gauge', 'dial', 'fader', 'macro', 'vu', 'kick', 'pedal', 'knock', 'glow', 'photo', 'scale', 'strip', 'sign', 'doors', 'code', 'still_wave'].every((id) => root(id)),
+  ready: () => ['wave', 'cutoff', 'start', 'lamp', 'pad', 'level', 'gauge', 'dial', 'fader', 'macro', 'vu', 'kick', 'pedal', 'knock', 'glow', 'photo', 'scale', 'strip', 'sign', 'doors', 'code', 'space', 'lid', 'turn', 'still_wave'].every((id) => root(id)),
   /** Every animation drawn on a control's box: name, delay, state. */
   box: (id) => {
     const el = root(id);

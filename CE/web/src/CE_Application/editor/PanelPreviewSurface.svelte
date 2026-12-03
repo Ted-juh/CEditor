@@ -368,7 +368,7 @@
     sliderControlWheelValue,
   } from '../utils/sliderControlPart.js';
   import { floating } from '../utils/floatingUi.js';
-  import { dispatchInteraction, dispatchKeyEvent, scriptsHear, runMarkerAction } from '../scripting/panelRuntime.js';
+  import { dispatchInteraction, dispatchKeyEvent, scriptsHear, scriptsHearOn, runMarkerAction } from '../scripting/panelRuntime.js';
   import { playGesture, watchGesture } from '../utils/gestureEvents.js';
   import {
     registerKeysSurface, isLiveSurface, keysCapture, keysBubble, keysUp, letGo as keysLetGo,
@@ -8524,11 +8524,16 @@
     return { x: Math.round((event.clientX - rect.left) / s), y: Math.round((event.clientY - rect.top) / s) };
   }
 
+  /**
+   * The wheel on one control. Returns whether the control used it: took it as a value, a scroll or an
+   * edit, or has a script, an animation or a scene that hears it. One that did not used nothing, and
+   * `wheelThrough` hands the wheel on to the control under it.
+   */
   function handleRangeWheel(control, event) {
     // A display does not scroll to a new value. The script dispatch below is skipped with it: a
     // read-only control that still fired onWheel would let a script do what the wheel may not.
-    if (isReadOnly(control)) return;
-    if (isDisabled(control)) return;
+    if (isReadOnly(control)) return false;
+    if (isDisabled(control)) return false;
     if (control?._children?.Core?.controlType === 'ScrollArea') {
       event.preventDefault(); event.stopPropagation();
       const t = control._children.Transform;
@@ -8541,21 +8546,27 @@
       }, t.width, t.height, control);
       patchControlSession(getControlId(control), { scrollOffset: next });
       emitDeviceBindingsForPatch(control, { scrollX: next.x, scrollY: next.y });
-      return;
+      return true;
     }
     // Fire onWheel for ANY control (before the range-only built-in below returns), so a script can
     // react to the wheel even on non-range controls. delta = +1 up / -1 down; raw deltas included.
-    dispatchInteraction(getControlId(control), 'onWheel', {
+    const wheelId = getControlId(control);
+    const wheelGesture = event.deltaY < 0 ? 'wheelUp' : 'wheelDown';
+    const heard = scriptsHearOn('onWheel', wheelId);
+    dispatchInteraction(wheelId, 'onWheel', {
       ...controlLocalPoint(event),
       delta: event.deltaY < 0 ? 1 : -1,
       deltaX: event.deltaX,
       deltaY: event.deltaY,
     });
-    playGesture(control, event.deltaY < 0 ? 'wheelUp' : 'wheelDown');
-    sceneGesture(control, event.deltaY < 0 ? 'wheelUp' : 'wheelDown');
+    const played = playGesture(control, wheelGesture).length > 0;
+    const awaited = !!sceneRun?.waits({ type: 'event', controlId: wheelId, event: wheelGesture });
+    sceneGesture(control, wheelGesture);
     // A scene the wheel drives on this control takes the wheel there, so the page does not scroll
     // under it; the value still turns only where the control's own Wheel switch says.
-    if (sceneInput(control, 'wheel', { notches: event.deltaY < 0 ? 1 : -1 }, controlLocalPoint(event))) event.preventDefault();
+    const driven = sceneInput(control, 'wheel', { notches: event.deltaY < 0 ? 1 : -1 }, controlLocalPoint(event));
+    if (driven) event.preventDefault();
+    const used = heard || played || awaited || driven;
     // Hardware style: while an LCD edit zone is active, the wheel acts as a data
     // knob — cycling the char under the caret (text) or the option (choice).
     if (lcdEdit.active && lcdEdit.id === getControlId(control)) {
@@ -8563,7 +8574,7 @@
       const dir = event.deltaY < 0 ? 1 : -1;
       if (lcdEdit.kind === 'choice') lcdCycleChoice(control, lcdEdit.sourceId, dir);
       else lcdApplyEdit(control, 'cycle', dir);
-      return;
+      return true;
     }
     // Listbox: wheel scrolls the row viewport (one row per notch).
     if (isListboxControl(control)) {
@@ -8572,7 +8583,7 @@
       const rect = event.currentTarget?.getBoundingClientRect?.();
       const viewH = numberOr(control?._children?.Transform?.height, rect ? rect.height / (scale || 1) : 0);
       const max = listboxMaxScroll(control, viewH, lbFilter(control));
-      if (max <= 0) return;
+      if (max <= 0) return used;
       event.preventDefault();
       event.stopPropagation();
       const cur = numberOr(sessionFor(control)?.listboxScrollTop, 0);
@@ -8583,10 +8594,10 @@
         : listboxRowStride(control) * (event.deltaY > 0 ? 1 : -1);
       const next = Math.max(0, Math.min(max, cur + step));
       if (next !== cur) patchControlSession(getControlId(control), { listboxScrollTop: next });
-      return;
+      return true;
     }
     if (isCustomComponent(control)) {
-      if (isDisabled(control)) return;
+      if (isDisabled(control)) return used;
       // A component carrying panel knobs (Create Component from Selection) wheels the way those
       // knobs did on the panel: only the knob under the pointer, only if it took the wheel, one step
       // a notch. Over its artwork, nothing — the panel's plate never moved a knob.
@@ -8596,10 +8607,10 @@
         const hit = resolveCustomHitZoneAtPoint(resolvedPreview?.control ?? control, rect, event.clientX, event.clientY, sessionFor(control)?.customValues ?? {});
         const knob = hit ? sliderControlForZone(control, hit.zone) : null;
         const channel = knob ? getCustomValueChannels(control)?.[knob.channelName] : null;
-        if (!knob || !channel) return;
+        if (!knob || !channel) return used;
         const values = customSessionValues(control);
         const next = sliderControlWheelValue(knob.snapshot, values?.[knob.channelName] ?? channel.defaultValue, event.deltaY < 0 ? 1 : -1);
-        if (next == null) return;
+        if (next == null) return used;
         event.preventDefault();
         event.stopPropagation();
         patchControlSession(getControlId(control), {
@@ -8609,26 +8620,26 @@
           focused: true,
           hover: true,
         });
-        return;
+        return true;
       }
       // Wheel off (the default): the wheel is the page's, and scrolls it.
-      if (!behaviorTakesInput(customMainBehaviorModule(control), 'wheel')) return;
+      if (!behaviorTakesInput(customMainBehaviorModule(control), 'wheel')) return used;
       event.preventDefault();
       event.stopPropagation();
       const baseDirection = event.deltaY < 0 ? 1 : -1;
       adjustCustomMainValue(control, baseDirection * (isCustomMouseDirectionReversed(customMainBehaviorModule(control)) ? -1 : 1));
-      return;
+      return true;
     }
 
     const behavior = getBehavior(control);
-    if (!isRangeControl(control) || behavior?.wheelEnabled !== true) return;
+    if (!isRangeControl(control) || behavior?.wheelEnabled !== true) return used;
 
     event.preventDefault();
     event.stopPropagation();
     const direction = resolveMouseDirection(behavior, event.deltaY < 0 ? 1 : -1);
     if (isTwoValueSpinner(control)) {
       adjustSpinnerActiveHandle(control, direction);
-      return;
+      return true;
     }
     if (isSliderControl(control)) {
       const role = currentSliderActiveHandle(control);
@@ -8636,13 +8647,57 @@
         hover: true,
         focused: true,
       });
-      return;
+      return true;
     }
 
     setRangeValue(control, adjustRangeValue(behavior, currentRangeValue(control), direction), {
       hover: true,
       focused: true,
     });
+    return true;
+  }
+
+  /**
+   * The wheel as it lands on a control's element: that control first, then, where it used nothing of
+   * it, each control under the pointer in turn, down to the first that does. A control that does not
+   * use the wheel no longer hides what is under it from it: the Deep Zoom's knob over the space it
+   * dives through, with its own Wheel off, lets the wheel through to the dive.
+   *
+   * Only the control the wheel landed on walks the stack: the same event reaches the controls it sits
+   * in as it bubbles, and they are in the stack already, in their place. One taken from the stack and
+   * used stops the event there, so a container it sits in does not take it again.
+   */
+  function wheelThrough(control, event) {
+    if (handleRangeWheel(control, event)) return;
+    const landed = event.currentTarget;
+    if (!landed || landed.closest?.('[data-control-id]') !== landed) return;
+    if (event.target?.closest?.('[data-control-id]') !== landed) return;
+    if (typeof document === 'undefined' || !surfaceRef) return;
+    const stack = document.elementsFromPoint?.(event.clientX, event.clientY) ?? [];
+    let below = false;
+    for (const element of stack) {
+      if (element === landed) { below = true; continue; }
+      if (!below || !surfaceRef.contains(element)) continue;
+      const id = element.getAttribute?.('data-control-id');
+      if (!id || landed.contains(element)) continue;
+      const under = controlById(id);
+      if (!under) continue;
+      const handed = {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        deltaMode: event.deltaMode,
+        currentTarget: element,
+        target: element,
+        preventDefault: () => event.preventDefault(),
+        stopPropagation: () => event.stopPropagation(),
+      };
+      if (handleRangeWheel(under, handed)) {
+        event.stopPropagation();
+        return;
+      }
+    }
   }
 
   function handleRangePointerClick(control, event) {
@@ -10157,7 +10212,7 @@
       onpreviewpointerleave: () => handlePointerLeave(control),
       onpreviewpointermove: (event) => handlePointerMove(control, event),
       onpreviewpointerdown: (event) => handlePointerDown(control, event),
-      onpreviewwheel: (event) => handleRangeWheel(control, event),
+      onpreviewwheel: (event) => wheelThrough(control, event),
       onpreviewfocus: () => handleFocus(control),
       onpreviewblur: (event) => handleBlur(control, event),
       onpreviewkeydown: (event) => handleKeyDown(control, event),

@@ -18,7 +18,7 @@
  * too, and there nothing plays by itself.
  */
 import { writable } from 'svelte/store';
-import { createSceneRuntime, sceneListeners, clockParts } from '../utils/sceneRuntime.js';
+import { createSceneRuntime, sceneListeners, clockParts, sceneWaitsFor } from '../utils/sceneRuntime.js';
 import { createMidiTriggerReader } from '../utils/sceneMidi.js';
 
 export const SCENE_STAGE = 'ce.sceneStage';
@@ -56,6 +56,8 @@ export function createSceneRunStore({ timers, frames, onMarker } = {}) {
     setReducedMotion: (flag) => runtime.setReducedMotion(flag),
     open: () => runtime.open(),
     fire: (trigger) => runtime.fire(trigger),
+    /** Whether some scene waits for this trigger, running or not: what `fire` would start. */
+    waits: (trigger) => current.some((scene) => sceneWaitsFor(scene, trigger)),
     beat: (beats) => runtime.beat(beats),
     start: (idOrName, options) => runtime.start(idOrName, options),
     seek: (idOrName, position) => runtime.seek(idOrName, position),

@@ -450,7 +450,13 @@ as one element (one SVG, or a canvas, that the sheet's clip moves) instead of a 
 
 - **The panel moves 27 px down when its scripts are trusted.** The bar asking to enable scripts
   appears above the surface after Preview starts, so the panel shifts under the pointer. A film had
-  to measure the panel's place after the click.
+  to measure the panel's place after the click. *Why, 2026-12-03:* the bar is a row of the window's
+  layout above the status bar (`ScriptTrustBanner.svelte`, deliberately not a layer over the window,
+  which hid the Behavior Designer's Save), about 54 px high with its two lines, and the canvas centres the
+  panel in what is left (`EditorCanvas.svelte`), so the panel moves half the bar each time it comes
+  and goes. Not changed: each way out is a choice about the editor's layout (keep the bar's row while
+  Preview runs, raising it as a panel with untrusted code opens, or the canvas holding the panel's
+  place as its height changes), and is the owner's.
 - **A label wraps in WebKitGTK that fits in Chromium.** The Reactor's hint line ("turn CORE · hold
   IGNITE · press SCRAM", 330 px wide) breaks onto a second line and overlaps what is below it in WebKitGTK; font metrics
   differ, and a label sized to fit exactly in Chromium does not fit there.

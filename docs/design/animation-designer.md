@@ -2220,7 +2220,7 @@ Found building it, and not changed here, for repair. Each says how to see it aga
    a Transform clip holds its last frame. Not met here once the clips filled the dive, but the two
    kinds of clip disagree. *Repair:* decide whether a value clip in a scene a gesture drives holds
    like the rest.
-3. **The wheel reaches only the control under the pointer.** Preview hands the wheel to the control
+3. *Repaired, 2026-12-03.* **The wheel reaches only the control under the pointer.** Preview hands the wheel to the control
    the event lands on (`PanelPreviewSurface` `sceneInput`), and a control under it never hears it. A
    knob on the wheel surface takes the wheel over itself (its Wheel switch is on by default, and with
    it off nothing hands the wheel on to what is under it). So the Deep Zoom's knob sits right of the middle, never over
@@ -2452,9 +2452,17 @@ clip holds like the rest.
    (`valueDrawn.js` `sceneDrawnValue`): when nothing on the value is playing, the clip that ended
    last draws its last frame. A scene that plays and ends still hands the value back, as decided at
    the time of the Deep Zoom. `valueDrawn.test.js`.
-3. Not repaired; it is a change to how Preview hands input on. It waited for the performance work's
-   per-control view, which the repair of what a write wakes has since made unnecessary (the
-   [performance record](animation-performance.md), item 2); it is the next to be taken.
+3. **The wheel goes through a control that does not use it** (`PanelPreviewSurface` `wheelThrough`).
+   The control the wheel lands on now says whether it used it: took it as a value, a scroll or an
+   edit, or has a script (`onWheel`, `scriptsHearOn`), an animation or a scene that hears it. One that
+   used none of it hands the wheel to each control under the pointer in turn, down to the first that
+   does, and the event stops there, so a container it sits in does not take it again. So a knob with
+   its Wheel off, a label or a picture over the Deep Zoom's space lets the dive through; a knob with
+   Wheel on keeps the wheel, as before. Held by `scenePlayback`: a notch over a Wheel-off knob moves
+   the scene under it a quarter, over a Wheel-on knob not at all (and with the hand-on taken out, the
+   first fails). A press is not handed on: the repair named it too, but nearly every control uses a
+   press, and no Showpiece needed one through. The Deep Zoom is left as built: its knob turns by the
+   wheel, by design.
 4. **A marker can fire going back as well** (`sceneRuntime.js` `crossMarkers`). A marker with
    **Going back too** ticked (`back: true`, offered only on a scene a clock drives) is called as the
    hand takes the scene back past it, latest first, and every marker's action is handed which way:
@@ -2497,7 +2505,7 @@ clip holds like the rest.
     the last version drew each in the top half of a box twice its height. In Preview, swept both
     ways, the pines' boxes keep their foot to the pixel (632, 632, 631) from +4.8° to −2.9°.
 
-Left for later: 3 (the wheel through a control), and 9 and 10, which are the
+Left for later: 9 and 10 (3, the wheel through a control, is repaired above), which are the
 [performance record's](animation-performance.md) item 2 and its item 10. Repaired next, there: what
 a write wakes (9), which eased 10; what is left of both is the written control's own cost.
 

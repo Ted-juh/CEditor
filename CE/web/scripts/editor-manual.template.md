@@ -2342,6 +2342,11 @@ There is one Designer per panel, and it closes with its panel.
   button's key: a press on its margin then moves nothing, and the pointer is measured across that
   part alone.
 
+  The wheel reaches the control it is heard on through any control lying over it that uses none of
+  it: a label, a picture, a knob with its **Wheel** off. One that uses it keeps it: a knob with
+  Wheel on turns, a list scrolls, and so does a control with a script, an animation or a scene of
+  its own on the wheel.
+
   **Follows** says how closely: **Exactly**, **Smoothly** (a little behind), **On a spring**, or
   **Fluidly**, for a hand that travels through the scene a notch or a flick at a time: the scene
   keeps a steady speed while the hand does, instead of easing into each notch, and comes to rest
@@ -2794,7 +2799,7 @@ the **Input** chips beside it on the Interact tab (and under **Interaction** in 
 **Behaviors (flat list)**): **Pointer** (drag and click), **Keyboard** (arrow keys, Home and End),
 **Wheel** and **Snap** (values land on the channel's steps). They apply on the panel, in the designer's Preview and in an exported
 plug-in. A new slider or dial starts with Wheel on, a button, toggle or pad with it off; turn it
-off on a control that should leave the wheel to scrolling the page.
+off on a control that should leave the wheel to scrolling the page, or to what lies under it.
 
 A grab area's **momentaryValue** action holds its channel on while it is pressed, by the pointer or
 by Space or Enter, and turns it off again when it is let go, as a momentary button does;
