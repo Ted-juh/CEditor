@@ -29,11 +29,22 @@
 //               value a third's (the headlights catch, flicker and hold); the radio names the
 //               station the dial is near (a script watching the knob).
 //
+//   Deep Zoom   a dive of a million times, on the wheel. Six worlds, each a picture the size of the
+//               panel and each the last one's middle tenth: a galaxy, a star and its planets, the
+//               planet, a city at night from above, a studio under a lit skylight, the synth on its
+//               desk; and at the bottom one real knob. A scene whose playhead is the wheel grows each
+//               ten times a world, about the middle (frames along an exponential, a few to a tenfold),
+//               turns the camera a little as it falls, names each world as it arrives (letters played
+//               by the wheel, backwards on the way up) and fills a depth gauge. The knob's value is
+//               another scene's playhead: each world's pattern of lights comes up in turn, from the
+//               synth to the galaxy, and the script names on the screen under it how far the light
+//               has climbed.
+//
 // Everything here is the library's presets, frames and effects written out; the drawings are made
 // for these panels.
 
 import {
-  svg, frames, text, fx, panelMaker, SHOWPIECE_KIND, pattern, gradient, radial, picture, glow, RING, seeded, starTile,
+  svg, frames, text, fx, panelMaker, SHOWPIECE_KIND, pattern, patternNames, gradient, radial, picture, glow, RING, seeded, starTile,
 } from './festivalKit.js';
 import { COMPONENT_PRESETS } from '../src/CE_Application/stores/animationPresetLibrary.js';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -42,7 +53,8 @@ import { getControlSet } from '../src/CE_Application/models/controlSets.js';
 import { resolveControlForSet } from '../src/CE_Application/models/controlSetFamilies.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 
-const showpiece = (id, name, options = {}) => panelMaker(id, name, { ...options, kind: SHOWPIECE_KIND });
+// No grid: in Preview a panel's grid is drawn over its background, and the Deep Zoom's space is see-through.
+const showpiece = (id, name, options = {}) => panelMaker(id, name, { ...options, kind: SHOWPIECE_KIND, fields: { gridEnabled: false } });
 
 const PRESET_BY_ID = new Map(COMPONENT_PRESETS.flatMap((component) => component.groups.flatMap((group) => group.entries)).map((entry) => [entry.id, entry]));
 
@@ -629,7 +641,438 @@ function nightDrive() {
   return panel;
 }
 
+// --- Deep Zoom ------------------------------------------------------------------------------------
+
+const DW = 1000;
+const DH = 640;
+const DSET = 'machined';
+/** Where every world is drawn about: the panel's middle. A world is the last one's middle tenth. */
+const DC = [DW / 2, DH / 2];
+/** Each world is ten times the last, and the dive passes six of them: a million times closer. */
+const LEVELS = 6;
+const STEP = 10;
+/** The scene's length: a thousand ms a world, and the wheel's notches for the whole of it. */
+const DIVE = 1000 * LEVELS;
+const NOTCHES = 8 * LEVELS;
+/** The camera turns as it falls, a few degrees a world, and is upright at the bottom. */
+const ROLL = 7;
+/** Frames a world: an exponential scale drawn as straight lines between this many a tenfold. */
+const PER_DECADE = 8;
+/** Where the knob ends, and its size there: to the right of the middle, so that on the way down it
+ *  never covers the middle (it is always further from it than its own radius), where a hand scrolls. */
+const KNOB_AT = [720, 320];
+const KNOB_SIZE = 300;
+
+export const DIVE_SHAPE = Object.freeze({ DW, DH, DC, LEVELS, STEP, DIVE, NOTCHES, ROLL, KNOB_AT, KNOB_SIZE });
+
+/** The middle tenth of a world, where the next is: what the dive looks into. */
+const INNER = [DC[0] - DW / STEP / 2, DC[1] - DH / STEP / 2, DW / STEP, DH / STEP];
+
+const gaussian = (next) => () => { let s = 0; for (let i = 0; i < 4; i += 1) s += next(); return s / 2 - 1; };
+const away = ([x, y], [cx, cy], r) => Math.hypot(x - cx, y - cy) >= r;
+const inInner = ([x, y], pad = 0) => x > INNER[0] - pad && x < INNER[0] + INNER[2] + pad && y > INNER[1] - pad && y < INNER[1] + INNER[3] + pad;
+/** A picture the size of the panel for a pattern's mask: a pattern's source may not hold ( ) or '. */
+const tile = (body) => svg(body, DW, DH).replace(/[()']/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+const dot = (x, y, r, extra = '') => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${Number(r.toFixed(2))}"${extra}/>`;
+const starfield = (seed, count, keepOut = () => false, w = DW, h = DH) => {
+  const next = seeded(seed);
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    const p = [next() * w, next() * h];
+    const r = 0.35 + next() * 0.9;
+    const o = 0.3 + next() * 0.6;
+    if (!keepOut(p)) out.push(dot(p[0], p[1], r, ` fill-opacity="${o.toFixed(2)}"`));
+  }
+  return `<g fill="#fff">${out.join('')}</g>`;
+};
+/** A closed blob about a point, its edge wandering by `wobble` of its radius: a continent, a rug. */
+const blob = (cx, cy, r, seed, wobble = 0.35, points = 11) => {
+  const next = seeded(seed);
+  const pts = Array.from({ length: points }, (_, i) => {
+    const a = (i / points) * Math.PI * 2;
+    const rr = r * (1 - wobble / 2 + next() * wobble);
+    return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.8];
+  });
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  let d = `M${f1(mid(pts[points - 1], pts[0])[0])} ${f1(mid(pts[points - 1], pts[0])[1])}`;
+  for (let i = 0; i < points; i += 1) {
+    const m = mid(pts[i], pts[(i + 1) % points]);
+    d += ` Q${f1(pts[i][0])} ${f1(pts[i][1])} ${f1(m[0])} ${f1(m[1])}`;
+  }
+  return `${d}Z`;
+};
+
+// The galaxy, face on, its core up and to the left; the dive falls into a quiet gap between its arms.
+const GALAXY_CORE = [300, 240];
+function galaxyArms(seed, count, keep) {
+  const next = seeded(seed);
+  const g = gaussian(next);
+  const out = [];
+  for (let arm = 0; arm < 2; arm += 1) {
+    for (let i = 0; i < count; i += 1) {
+      const t = i / count;
+      const a = t * 3.1 * Math.PI + arm * Math.PI;
+      const r = 26 + t * 470;
+      const p = [GALAXY_CORE[0] + Math.cos(a) * r + g() * (8 + t * 30), GALAXY_CORE[1] + Math.sin(a) * r * 0.62 + g() * (6 + t * 20)];
+      if (keep(p, t, next)) out.push([p, t, next()]);
+    }
+  }
+  return out;
+}
+const galaxyKeep = (p) => away(p, DC, 70) && p[0] > -10 && p[0] < DW + 10 && p[1] > -10 && p[1] < DH + 10;
+function galaxy() {
+  const arms = galaxyArms(31, 300, galaxyKeep);
+  const dots = arms.map(([p, t, k]) => dot(p[0], p[1], 0.5 + k * 1.5 * (1 - t * 0.5), ` fill="${t < 0.25 ? '#fff1d0' : k > 0.7 ? '#bcd3ff' : '#e6ecff'}" fill-opacity="${(0.45 + k * 0.5).toFixed(2)}"`)).join('');
+  return svg('<defs><radialGradient id="c"><stop offset="0" stop-color="#fff6e0"/><stop offset="0.18" stop-color="#ffd9a0" stop-opacity="0.65"/>'
+    + '<stop offset="0.5" stop-color="#7c64ff" stop-opacity="0.16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>'
+    + '<radialGradient id="h"><stop offset="0" stop-color="#4a4aa8" stop-opacity="0.32"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>'
+    + starfield(32, 160, (p) => !away(p, DC, 60))
+    + `<ellipse cx="${GALAXY_CORE[0]}" cy="${GALAXY_CORE[1]}" rx="520" ry="330" fill="url(#h)"/>`
+    + `<circle cx="${GALAXY_CORE[0]}" cy="${GALAXY_CORE[1]}" r="190" fill="url(#c)"/>${dots}`, DW, DH);
+}
+/** What the galaxy lights when the knob reaches it: its star-forming knots, pink along the arms. */
+const galaxyLights = () => tile(`<g fill="#fff">${galaxyArms(33, 60, (p, t) => galaxyKeep(p) && t > 0.2).map(([p, , k]) => dot(p[0], p[1], 1.6 + k * 2.6)).join('')}</g>`);
+
+// A star and its planets, from above; the dive falls onto the third, in the middle (the planet itself is
+// the next world's, drawn there a tenth of its size).
+const SUN = [230, 360];
+const ORBIT = Math.hypot(DC[0] - SUN[0], DC[1] - SUN[1]);
+function system() {
+  const next = seeded(41);
+  const belt = [];
+  for (let i = 0; i < 160; i += 1) {
+    const a = next() * Math.PI * 2;
+    const r = ORBIT + 55 + next() * 40;
+    const p = [SUN[0] + Math.cos(a) * r, SUN[1] + Math.sin(a) * r];
+    if (away(p, DC, 45)) belt.push(dot(p[0], p[1], 0.5 + next() * 0.8));
+  }
+  const orbits = [80, 150, ORBIT, 420, 560, 700].map((r, i) => `<circle cx="${SUN[0]}" cy="${SUN[1]}" r="${f1(r)}" fill="none" stroke="#7d93d6" stroke-opacity="${i === 2 ? 0.55 : 0.28}" stroke-width="${i === 2 ? 1.2 : 0.9}"${i > 3 ? ' stroke-dasharray="3 6"' : ''}/>`).join('');
+  const planet = (r, deg, size, fill, ring = '') => { const [x, y] = on(SUN[0], SUN[1], r, deg); return `${ring ? `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${size * 2.2}" ry="${size * 0.7}" fill="none" stroke="${ring}" stroke-width="1.2"/>` : ''}${dot(x, y, size, ` fill="${fill}"`)}`; };
+  return svg('<defs><radialGradient id="s"><stop offset="0" stop-color="#fff8e1"/><stop offset="0.2" stop-color="#ffd36b" stop-opacity="0.7"/>'
+    + '<stop offset="0.5" stop-color="#ff8a2a" stop-opacity="0.22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>'
+    + starfield(42, 130, (p) => !away(p, DC, 50))
+    + `${orbits}<g fill="#a2968a" fill-opacity="0.7">${belt.join('')}</g>`
+    + planet(80, 205, 3, '#c9a27a') + planet(150, 35, 5, '#e0c48a') + planet(420, 140, 10, '#d8b38a', '#e8d2a8') + planet(560, 20, 7, '#8fb6d8') + planet(700, 100, 6, '#b9c7e8')
+    + `<circle cx="${SUN[0]}" cy="${SUN[1]}" r="190" fill="url(#s)"/><circle cx="${SUN[0]}" cy="${SUN[1]}" r="36" fill="#fff6d8"/>`, DW, DH);
+}
+/** The star flares when the knob reaches it: a corona, and the planet's orbit lit. */
+const systemLights = () => tile(`<g fill="#fff">${Array.from({ length: 18 }, (_, i) => {
+  const a = (i / 18) * 360;
+  const [x1, y1] = on(SUN[0], SUN[1], 40, a - 4);
+  const [x2, y2] = on(SUN[0], SUN[1], 40, a + 4);
+  const [x3, y3] = on(SUN[0], SUN[1], i % 2 ? 120 : 170, a);
+  return `<path d="M${f1(x1)} ${f1(y1)} L${f1(x3)} ${f1(y3)} L${f1(x2)} ${f1(y2)}Z"/>`;
+}).join('')}</g><circle cx="${SUN[0]}" cy="${SUN[1]}" r="${f1(ORBIT)}" fill="none" stroke="#fff" stroke-width="2.4"/>`);
+
+// The planet, lit from its star on the left; the dive falls on a city on its night side.
+const PLANET_R = 260;
+const CONTINENTS = [[500, 330, 150, 51], [330, 210, 95, 52], [640, 480, 85, 53], [700, 190, 60, 54], [310, 450, 55, 55]];
+function cityLights(seed, count) {
+  const next = seeded(seed);
+  const g = gaussian(next);
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    const [cx, cy, r] = CONTINENTS[i % CONTINENTS.length];
+    const p = i % 3 === 0 ? [DC[0] + g() * 60, DC[1] + g() * 45] : [cx + g() * r * 0.5, cy + g() * r * 0.4];
+    if (Math.hypot(p[0] - DC[0], p[1] - DC[1]) < PLANET_R - 12 && !inInner(p, 2) && p[0] > 330) out.push(dot(p[0], p[1], 0.6 + next() * 0.9));
+  }
+  return out.join('');
+}
+function planet() {
+  const [cx, cy] = DC;
+  return svg(`<defs><clipPath id="p"><circle cx="${cx}" cy="${cy}" r="${PLANET_R}"/></clipPath>`
+    + `<linearGradient id="d" x1="${cx - PLANET_R}" y1="0" x2="${cx + PLANET_R}" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7fb4e6"/><stop offset="0.16" stop-color="#2d6296"/>`
+    + '<stop offset="0.3" stop-color="#11294b"/><stop offset="0.42" stop-color="#091630"/><stop offset="1" stop-color="#050b18"/></linearGradient>'
+    + '<filter id="b"><feGaussianBlur stdDeviation="5"/></filter></defs>'
+    + starfield(61, 90, (p) => Math.hypot(p[0] - cx, p[1] - cy) < PLANET_R + 6)
+    + `<circle cx="${cx}" cy="${cy}" r="${PLANET_R + 4}" fill="none" stroke="#6fb6ff" stroke-width="8" stroke-opacity="0.45" filter="url(#b)"/>`
+    + `<circle cx="${cx}" cy="${cy}" r="${PLANET_R}" fill="url(#d)"/>`
+    + `<g clip-path="url(#p)"><g fill="#16261d" fill-opacity="0.7">${CONTINENTS.map(([x, y, r, s]) => `<path d="${blob(x, y, r, s)}"/>`).join('')}</g>`
+    + `<path d="M${cx - 250} ${cy - 120} q120 -40 200 10 t200 0" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="14"/>`
+    + `<g fill="#ffb54d" fill-opacity="0.85">${cityLights(62, 260)}</g></g>`, DW, DH);
+}
+/** The planet answers: every city on it lit, and an aurora over its pole. */
+const planetLights = () => tile(`<g fill="#fff">${cityLights(63, 420)}</g><path d="M${DC[0] - 150} ${DC[1] - 205} q150 -60 300 0" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>`);
+
+// A city at night, from above: streets lit, roofs dark, a river and a park; in the middle a roof with a
+// lit skylight, which is the next world, the room under it.
+function cityBlocks(seed, each) {
+  const next = seeded(seed);
+  const out = [];
+  for (let x = 0; x < DW; x += 90) {
+    for (let y = 0; y < DH; y += 70) {
+      const cell = [x + 9, y + 9, 72, 52];
+      if (cell[0] < INNER[0] + INNER[2] + 70 && cell[0] + cell[2] > INNER[0] - 70 && cell[1] < INNER[1] + INNER[3] + 50 && cell[1] + cell[3] > INNER[1] - 50) continue;
+      each(cell, next, out);
+    }
+  }
+  return out.join('');
+}
+function city() {
+  const roofs = cityBlocks(71, ([x, y, w, h], next, out) => {
+    const n = 1 + Math.floor(next() * 3);
+    for (let i = 0; i < n; i += 1) {
+      const bw = w * (0.35 + next() * 0.6);
+      const bh = h * (0.35 + next() * 0.6);
+      const bx = x + next() * (w - bw);
+      const by = y + next() * (h - bh);
+      const shade = ['#141b2e', '#19223a', '#10172a', '#1d2640'][Math.floor(next() * 4)];
+      out.push(`<rect x="${f1(bx)}" y="${f1(by)}" width="${f1(bw)}" height="${f1(bh)}" fill="${shade}" stroke="#0a0f1d"/>`);
+      if (next() > 0.55) out.push(dot(bx + bw / 2, by + bh / 2, 1.2, ' fill="#ffd27a"'));
+    }
+  });
+  const streets = [];
+  for (let x = 0; x <= DW; x += 90) streets.push(`M${x} 0V${DH}`);
+  for (let y = 0; y <= DH; y += 70) streets.push(`M0 ${y}H${DW}`);
+  const [ix, iy, iw, ih] = INNER;
+  return svg('<defs><filter id="f" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"/></filter>'
+    + `<mask id="m"><rect x="34" y="34" width="${DW - 68}" height="${DH - 68}" fill="#fff" filter="url(#f)"/></mask></defs>`
+    + `<g mask="url(#m)"><rect width="${DW}" height="${DH}" fill="#070b18"/>`
+    + `<path d="${streets.join('')}" stroke="#1a2238" stroke-width="12"/>`
+    + `<path d="M-20 120 C200 60 320 210 520 140 S860 40 1020 110" fill="none" stroke="#0b1a33" stroke-width="46"/>`
+    + '<rect x="729" y="429" width="162" height="122" fill="#0d1d16"/>'
+    + `<path d="${streets.join('')}" stroke="#ffb347" stroke-width="1.6" stroke-dasharray="2 9" stroke-opacity="0.9"/>${roofs}`
+    + `<rect x="${ix - 60}" y="${iy - 45}" width="${iw + 120}" height="${ih + 90}" fill="#1c2238" stroke="#2b3550" stroke-width="5"/>`
+    + `<rect x="${ix - 5}" y="${iy - 5}" width="${iw + 10}" height="${ih + 10}" fill="#0d0f15"/>`
+    + `<rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="#ffcf8a"/></g>`, DW, DH);
+}
+/** The city answers: every window lit, and the avenues full of cars. */
+const cityLightsLayer = () => tile(`<g fill="#fff">${cityBlocks(72, ([x, y, w, h], next, out) => {
+  for (let i = 0; i < 5; i += 1) out.push(`<rect x="${f1(x + next() * (w - 4))}" y="${f1(y + next() * (h - 3))}" width="3" height="2"/>`);
+})}</g><path d="${[180, 360, 630, 810].map((x) => `M${x} 0V${DH}`).join('')}" stroke="#fff" stroke-width="3" stroke-dasharray="4 14"/>`);
+
+// A studio from above, through the skylight: a desk, a synth on it whose face is the middle tenth (the
+// next world), speakers, a laptop, a lamp, a mug, headphones, a plant.
+function room() {
+  const [ix, iy, iw, ih] = INNER;
+  const planks = Array.from({ length: 26 }, (_, i) => `M${i * 40} 0V${DH}`).join('');
+  const next = seeded(81);
+  const ends = Array.from({ length: 60 }, () => { const x = Math.floor(next() * 25) * 40; const y = next() * DH; return `M${x} ${f1(y)}h40`; }).join('');
+  return svg('<defs><radialGradient id="l"><stop offset="0" stop-color="#ffe6b0" stop-opacity="0.55"/><stop offset="1" stop-color="#ffe6b0" stop-opacity="0"/></radialGradient></defs>'
+    + `<rect width="${DW}" height="${DH}" fill="#3b2416"/><path d="${planks}${ends}" stroke="#2c1a10" stroke-width="1.5"/>`
+    + `<path d="${blob(500, 330, 330, 82, 0.12, 16)}" fill="#4a1f2e"/><path d="${blob(500, 330, 300, 82, 0.12, 16)}" fill="none" stroke="#7a3a52" stroke-width="6"/>`
+    + '<rect x="290" y="215" width="420" height="200" rx="8" fill="#6b4a2f" stroke="#4a321f" stroke-width="3"/>'
+    + `<path d="M300 240 h400 M300 300 h400 M300 372 h400" stroke="#5c3f27" stroke-width="1.4"/>`
+    + '<rect x="300" y="236" width="88" height="128" rx="6" fill="#17171a"/><circle cx="344" cy="275" r="15" fill="#2a2a2e" stroke="#444" stroke-width="2"/><circle cx="344" cy="330" r="24" fill="#2a2a2e" stroke="#444" stroke-width="2"/>'
+    + '<rect x="612" y="236" width="88" height="128" rx="6" fill="#17171a"/><circle cx="656" cy="275" r="15" fill="#2a2a2e" stroke="#444" stroke-width="2"/><circle cx="656" cy="330" r="24" fill="#2a2a2e" stroke="#444" stroke-width="2"/>'
+    + `<rect x="${ix + 5}" y="228" width="${iw - 10}" height="40" rx="3" fill="#202228"/><rect x="${ix + 11}" y="233" width="${iw - 22}" height="30" fill="#3a6c9a"/>`
+    + `<path d="M${ix + iw / 2} 268 C${ix + 70} 270 ${ix + 80} ${iy - 6} ${ix + 60} ${iy - 6}" fill="none" stroke="#111" stroke-width="2"/>`
+    + `<rect x="${ix - 14}" y="${iy - 12}" width="14" height="${ih + 24}" rx="2" fill="#8a5a32"/><rect x="${ix + iw}" y="${iy - 12}" width="14" height="${ih + 24}" rx="2" fill="#8a5a32"/>`
+    + `<rect x="${ix}" y="${iy - 12}" width="${iw}" height="12" fill="#2a2b30"/><rect x="${ix}" y="${iy + ih}" width="${iw}" height="12" fill="#2a2b30"/>`
+    + `<rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="#1c1d21"/>`
+    + `<g fill="#55585f">${Array.from({ length: 18 }, (_, i) => dot(ix + 10 + (i % 9) * 10, iy + 12 + Math.floor(i / 9) * 14, 2.2)).join('')}</g>`
+    + `<rect x="${ix + 4}" y="${iy + ih - 18}" width="${iw - 8}" height="14" fill="#e9e6df"/>`
+    + '<circle cx="652" cy="392" r="15" fill="#d8d2c8"/><circle cx="652" cy="392" r="10" fill="#3a2414"/>'
+    + '<path d="M330 390 a30 30 0 0 1 60 0" fill="none" stroke="#111" stroke-width="7"/><rect x="322" y="386" width="14" height="20" rx="5" fill="#222"/><rect x="384" y="386" width="14" height="20" rx="5" fill="#222"/>'
+    + '<rect x="450" y="430" width="100" height="84" rx="16" fill="#26262b"/>'
+    + '<circle cx="770" cy="205" r="80" fill="url(#l)"/><circle cx="770" cy="205" r="22" fill="#e6d9b8" stroke="#bba878" stroke-width="3"/>'
+    + `<g fill="#2f5a2a">${[[840, 120, 26], [866, 150, 20], [820, 160, 22], [850, 100, 16]].map(([x, y, r]) => dot(x, y, r)).join('')}</g>`, DW, DH);
+}
+/** The room answers: the lamp up, a strip of light round the desk, the speakers' rings. */
+const roomLights = () => tile('<g fill="none" stroke="#fff"><rect x="284" y="209" width="432" height="212" rx="12" stroke-width="5"/>'
+  + '<circle cx="344" cy="330" r="30" stroke-width="3"/><circle cx="656" cy="330" r="30" stroke-width="3"/></g>'
+  + '<circle cx="770" cy="205" r="60" fill="#fff" fill-opacity="0.6"/>');
+
+// The synth's face, from above: sections of small knobs, faders, keys with lamps, a screen, the keyboard
+// along the bottom, and in the middle tenth the master knob's socket, its scale and its name, printed
+// small enough to be read only from close by.
+const MASTER = [DC[0] + (KNOB_AT[0] - DC[0]) / STEP, DC[1] + (KNOB_AT[1] - DC[1]) / STEP];
+const SYNTH_KNOBS = [
+  ['OSC 1', 40, 40, [['WAVE', 0.2], ['TUNE', 0.5], ['PW', 0.7], ['LEVEL', 0.8]]],
+  ['OSC 2', 40, 190, [['WAVE', 0.6], ['TUNE', 0.45], ['DETUNE', 0.55], ['LEVEL', 0.6]]],
+  ['FILTER', 600, 40, [['CUTOFF', 0.65], ['RES', 0.3], ['ENV', 0.5], ['KEY', 0.2]]],
+  ['ENVELOPE', 600, 190, [['ATTACK', 0.1], ['DECAY', 0.4], ['SUSTAIN', 0.7], ['RELEASE', 0.35]]],
+];
+/** The keys with lamps along the front, left of the master section. */
+const SYNTH_KEYS = [40, 110, 180, 250, 320];
+const synthKnob = (x, y, r, v) => {
+  const [px, py] = on(x, y, r * 0.75, -135 + v * 270);
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="#2a2b31" stroke="#55585f" stroke-width="1.4"/><path d="M${x} ${y}L${f1(px)} ${f1(py)}" stroke="#eee" stroke-width="1.6"/>`
+    + `<path d="${arc(x, y, r + 4, -135, 135)}" fill="none" stroke="#6b6f78" stroke-width="0.8"/>`;
+};
+function synth() {
+  const sections = SYNTH_KNOBS.map(([name, x, y, knobs]) => `<rect x="${x}" y="${y}" width="360" height="130" rx="6" fill="none" stroke="#33363e" stroke-width="1.5"/>`
+    + `<text x="${x + 12}" y="${y + 18}" font-family="monospace" font-size="11" letter-spacing="2" fill="#9aa0aa">${name}</text>`
+    + knobs.map(([label, v], i) => synthKnob(x + 50 + i * 86, y + 66, 20, v) + `<text x="${x + 50 + i * 86}" y="${y + 112}" font-family="monospace" font-size="9" text-anchor="middle" fill="#8a909a">${label}</text>`).join('')).join('');
+  const faders = Array.from({ length: 4 }, (_, i) => { const x = 446 + i * 36; const v = [0.3, 0.7, 0.5, 0.85][i]; return `<rect x="${x - 2}" y="50" width="4" height="150" fill="#0c0d10"/><rect x="${x - 10}" y="${f1(50 + (1 - v) * 140)}" width="20" height="12" rx="2" fill="#c9ccd3"/>`; }).join('');
+  const keys = SYNTH_KEYS.map((x) => `<rect x="${x}" y="362" width="50" height="26" rx="3" fill="#2a2b31" stroke="#45484f"/><circle cx="${x + 25}" cy="352" r="3" fill="#3a0f12"/>`).join('');
+  const whites = Array.from({ length: 36 }, (_, i) => `<rect x="${f1(i * (DW / 36))}" y="430" width="${f1(DW / 36 - 1.5)}" height="210" fill="#eceae4"/>`).join('');
+  const blacks = Array.from({ length: 36 }, (_, i) => ([0, 1, 3, 4, 5].includes(i % 7) && i < 35 ? `<rect x="${f1((i + 1) * (DW / 36) - 9)}" y="430" width="18" height="130" fill="#141414"/>` : '')).join('');
+  const [mx, my] = MASTER;
+  const ticks = Array.from({ length: 11 }, (_, i) => {
+    const a = -135 + i * 27;
+    const [x1, y1] = on(mx, my, 18, a);
+    const [x2, y2] = on(mx, my, i % 5 === 0 ? 21.5 : 20.5, a);
+    const [tx, ty] = on(mx, my, 24.5, a);
+    return `<path d="M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}"/><text x="${f1(tx)}" y="${f1(ty + 0.9)}" stroke="none" fill="#c9ccd3" font-size="2.6" text-anchor="middle" font-family="monospace">${i}</text>`;
+  }).join('');
+  const [ix, iy, iw, ih] = INNER;
+  return svg('<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#202127"/><stop offset="1" stop-color="#15161a"/></linearGradient></defs>'
+    + `<rect width="${DW}" height="${DH}" fill="url(#g)"/>${sections}${faders}${keys}`
+    + `<rect x="${ix - 12}" y="${iy - 26}" width="${iw + 24}" height="${ih + 38}" rx="6" fill="none" stroke="#33363e" stroke-width="1.5"/>`
+    + `<text x="${DC[0]}" y="${iy - 12}" font-family="monospace" font-size="11" letter-spacing="2" text-anchor="middle" fill="#9aa0aa">MASTER</text>`
+    + `<rect x="610" y="340" width="220" height="60" rx="4" fill="#0b1c14" stroke="#33363e"/><text x="720" y="376" font-family="monospace" font-size="14" letter-spacing="2" text-anchor="middle" fill="#3f8f5a">PATCH 042</text>`
+    + `${whites}${blacks}<rect x="0" y="424" width="${DW}" height="8" fill="#0c0d10"/>`
+    + `<text x="${ix + 7}" y="${my + 1.4}" font-family="monospace" font-size="4.2" letter-spacing="0.6" fill="#c9ccd3">OUTPUT</text>`
+    + `<circle cx="${f1(mx)}" cy="${my}" r="16.5" fill="#0d0d0f" stroke="#5a5d66" stroke-width="0.6"/>`
+    + `<g stroke="#c9ccd3" stroke-width="0.45">${ticks}</g>`, DW, DH);
+}
+/** The synth answers first: its lamps, its screen, the keys backlit. */
+const synthLights = () => tile(`<g fill="#fff">${SYNTH_KEYS.map((x) => dot(x + 25, 352, 4)).join('')}`
+  + '<rect x="614" y="344" width="212" height="52" rx="3" fill-opacity="0.5"/>'
+  + `${SYNTH_KNOBS.map(([, x, y]) => `<rect x="${x}" y="${y}" width="360" height="3"/>`).join('')}</g>`);
+
+const WORLDS = [
+  ['Galaxy', 'A GALAXY', galaxy, galaxyLights, 'FFFF8AD8', 'x 1'],
+  ['System', 'A STAR', system, systemLights, 'FFFFC94D', 'x 10'],
+  ['Planet', 'A WORLD', planet, planetLights, 'FFFFD27A', 'x 100'],
+  ['City', 'A CITY', city, cityLightsLayer, 'FFFFF0C8', 'x 1,000'],
+  ['Room', 'A ROOM', room, roomLights, 'FFFF5FD2', 'x 10,000'],
+  ['Synth', 'AN INSTRUMENT', synth, synthLights, 'FFFF3B3B', 'x 100,000'],
+];
+const NAME_EFFECTS = ['fan', 'typewriter', 'wipe', 'reel', 'typewriter', 'wipe', 'fan'];
+
+/**
+ * A world's frames over the whole dive: `at` is how far down (0 to 1), `p` the same in worlds. The
+ * world `k` is as drawn at `p = k`, ten times smaller a world before, ten times larger a world after;
+ * it shows from a hundredth of its size (fading in over the first part of that), and once the next world
+ * fills the panel it is gone. The camera's roll turns every world alike, about the middle; a control
+ * whose middle is not the panel's (the knob) also moves, as a point of its world would.
+ */
+export function diveFrames(k, { centre = DC, last = false } = {}) {
+  const from = Math.max(0, k - 2);
+  const until = Math.min(LEVELS, k + 1);
+  const out = [];
+  const pose = (p) => {
+    const s = STEP ** (p - k);
+    const roll = ROLL * (LEVELS - p);
+    const a = (roll * Math.PI) / 180;
+    const [dx, dy] = [centre[0] - DC[0], centre[1] - DC[1]];
+    const x = DC[0] + s * (dx * Math.cos(a) - dy * Math.sin(a)) - centre[0];
+    const y = DC[1] + s * (dx * Math.sin(a) + dy * Math.cos(a)) - centre[1];
+    const fade = Math.min(1, Math.max(0, (p - (k - 2)) / 0.25));
+    return { scale: r5(s), rotate: r3(roll), ...(dx || dy ? { x: r1(x), y: r1(y) } : {}), opacity: k < 2 ? 1 : r3(fade) };
+  };
+  if (from > 0) out.push({ at: 0, ...pose(from), opacity: 0 });
+  for (let i = Math.round(from * PER_DECADE); i <= Math.round(until * PER_DECADE); i += 1) {
+    const p = i / PER_DECADE;
+    out.push({ at: r5(p / LEVELS), ...pose(p) });
+  }
+  if (!last && until < LEVELS) out.push({ at: r5(until / LEVELS + 0.0005), ...pose(until), opacity: 0 }, { at: 1, ...pose(until), opacity: 0 });
+  return out;
+}
+
+export const DEEP_SCRIPT = `// The answer: how far up the knob reaches. Its scene (a scene on its value) lights each world in
+// turn, from the synth it sits on to the galaxy; this names, on the screen under it, the furthest.
+var REACH = [[0.06, 'SYNTH WAKES'], [0.2, 'ROOM ANSWERS'], [0.36, 'CITY ANSWERS'], [0.52, 'WORLD ANSWERS'], [0.68, 'STAR ANSWERS'], [0.84, 'GALAXY ANSWERS'], [0.98, 'ALL OF IT']];
+var said = '';
+function say(words) { if (words !== said) { said = words; ce.components.lcd.text('Answer', 2, words); } }
+watch('Knob', function (v) {
+  var words = 'TURN ME';
+  for (var i = 0; i < REACH.length; i += 1) if (v >= REACH[i][0]) words = REACH[i][1];
+  say(words);
+});
+// At the bottom of the dive (the scene's last marker, passed going down).
+defineAction('bottom', function () { if (!said || said === 'TURN ME') say('TURN ME'); });
+say('TURN ME');
+`;
+
+function deepZoom() {
+  const f = showpiece('deep-zoom', 'Deep Zoom', { bg: 'FF02030A', width: DW, height: DH, set: DSET });
+  const carried = new Map();
+
+  // The worlds, outermost first: each a picture the size of the panel, with what lights it when the
+  // knob reaches it as a pattern over it (a pattern's opacity is a place a scene can move apart from
+  // the control's, so the dive and the answer never share one).
+  for (const [name, , draw, lights, tint] of WORLDS) {
+    const world = picture(f.label(name, '', 0, 0, DW, DH), draw(), 'fill');
+    pattern(world, { src: lights(), tint, opacity: 100, repeat: 'both', scale: 1, speed: 0 });
+  }
+
+  // What is written over the view: the world's name at the top, the magnification and a depth gauge
+  // at the bottom left, the title as it opens.
+  WORLDS.forEach(([name, words]) => f.label(`${name}Name`, words, 250, 22, 500, 40, { size: 26, colour: 'FFE9F0FF', spacing: 9 }));
+  f.label('KnobName', 'ONE KNOB', 250, 22, 500, 40, { size: 26, colour: 'FFE9F0FF', spacing: 9 });
+  WORLDS.forEach(([name, , , , , mag]) => f.label(`${name}Mag`, mag, 58, 590, 240, 28, { size: 20, colour: 'FF9FE6FF', family: 'JetBrains Mono', weight: 600, align: 'left' }));
+  f.label('KnobMag', 'x 1,000,000', 58, 590, 240, 28, { size: 20, colour: 'FF9FE6FF', family: 'JetBrains Mono', weight: 600, align: 'left' });
+  f.label('DepthName', 'MAGNIFIED', 58, 570, 200, 16, { size: 10, colour: 'FF5F8FA8', family: 'JetBrains Mono', weight: 600, spacing: 3, align: 'left' });
+  const depth = f.add('Meter', 'Depth', 24, 400, 22, 214);
+  depth._children.Core.controlSetId = 'graphite';
+  Object.assign(depth._children.Meter, { orientation: 'vertical', value: 0, segments: 24, segmentGap: 2, trackColour: 'FF0B1320',
+    zones: [{ from: 0, colour: 'FF3FD2FF' }, { from: 0.5, colour: 'FFB48CFF' }, { from: 0.83, colour: 'FFFF5FD2' }] });
+  glow(f.label('Title', 'DEEP ZOOM', 0, 250, DW, 90, { size: 72, colour: 'FFF2F6FF', spacing: 22 }), 'FF6F8CFF', 24);
+  f.label('Subtitle', 'ONE MILLION TIMES CLOSER', 0, 336, DW, 24, { size: 14, colour: 'FF9FB4E6', family: 'JetBrains Mono', weight: 500, spacing: 6 });
+  f.label('Hint', 'SCROLL UP TO DIVE  ·  TURN WHAT YOU FIND', 0, 380, DW, 20, { size: 12, colour: 'FF7F8FB8', family: 'JetBrains Mono', weight: 500, spacing: 3 });
+  const bottomHint = f.label('BottomHint', 'turn it  ·  scroll beside it to rise', 58, 470, 420, 18, { size: 12, colour: 'FFA8B0C0', family: 'JetBrains Mono', weight: 400, align: 'left' });
+  bottomHint._children.Transform.opacity = 0;
+  const answer = f.add('LcdDisplay', 'Answer', 592, 566, 256, 60);
+  onPalette(answer, 'amber');
+  Object.assign(answer._children.Display, { rows: 2, cols: 16, lines: ['OUTPUT {value}', 'TURN ME'], valuePrecision: 2, changeEffect: 'roll' });
+  answer._children.Transform.opacity = 0;
+  // Black over everything as it opens, under the wheel's surface and the knob; clear on the canvas.
+  f.label('Curtain', '', 0, 0, DW, DH, { fill: 'FF000000' })._children.Transform.opacity = 0;
+
+  // Where the wheel is heard: the whole panel, under the knob only, which takes the wheel itself.
+  f.label('WheelTouch', '', 0, 0, DW, DH);
+  const knob = f.add('Knob', 'Knob', KNOB_AT[0] - KNOB_SIZE / 2, KNOB_AT[1] - KNOB_SIZE / 2, KNOB_SIZE, KNOB_SIZE,
+    { Behavior: { min: 0, max: 1, step: 0.01, precision: 2, defaultValue: 0, defaultCurrentValue: 0 }, Mouse: { dragMode: 'vertical' } });
+  answer._children.Display.valueSourceId = knob._children.Core.id;
+  wear(knob, ['ce:knob:number-stream', 'ce:knob:glow'], carried, DSET);
+
+  // --- Scene 1, Opening: as it opens ------------------------------------------------------------------
+  f.clip('Curtain', 'Transform', 0, frames([{ at: 0, opacity: 1 }, { at: 1, opacity: 0 }], { easing: 'inOutQuad' }), 1400);
+  f.clip('Title', 'Text', 400, text('fan', 'in', { stagger: 80, duration: 560 }), 1200);
+  f.clip('Title', 'Text', 1700, text('shimmer', 'in', { colour: 'FFFFFFFF', stagger: 50, duration: 420 }), 900);
+  f.clip('Subtitle', 'Text', 1200, text('typewriter', 'in', { stagger: 30, duration: 120 }), 900);
+  f.clip('Hint', 'Text', 2000, text('wipe', 'in', { stagger: 16, duration: 240 }), 900);
+
+  // --- Scene 2, Dive: the wheel is its playhead ----------------------------------------------------------
+  const dive = 1;
+  const along = (name, list) => f.clip(name, 'Transform', 0, frames(list), DIVE, dive);
+  const at = (p) => r5(p / LEVELS);
+  WORLDS.forEach(([name], k) => along(name, diveFrames(k, { last: k === LEVELS - 1 })));
+  along('Knob', diveFrames(LEVELS, { centre: KNOB_AT, last: true }));
+  // Each world's name as it arrives (its letters played by the wheel too, backwards on the way up), and
+  // its magnification; the last stay.
+  [...WORLDS.map(([name]) => name), 'Knob'].forEach((name, k) => {
+    const end = k === LEVELS;
+    along(`${name}Name`, [{ at: 0, opacity: 0 }, { at: at(Math.max(0.001, k - 0.3)), opacity: 0 }, { at: at(Math.max(0.002, k - 0.05)), opacity: 1 },
+      ...(end ? [{ at: 1, opacity: 1 }] : [{ at: at(k + 0.55), opacity: 1 }, { at: at(k + 0.75), opacity: 0 }, { at: 1, opacity: 0 }])]);
+    // Inside the dive: a clip past its end stretches the scene, and then the wheel's end is past the gauge's.
+    const from = Math.round(Math.max(0, k - 0.3) * 1000);
+    f.clip(`${name}Name`, 'Text', from, text(NAME_EFFECTS[k], 'in', { stagger: 40, duration: 220 }), Math.min(350, DIVE - from), dive);
+    along(`${name}Mag`, [{ at: 0, opacity: k === 0 ? 1 : 0 }, ...(k === 0 ? [] : [{ at: at(k - 0.5), opacity: 0 }, { at: at(k - 0.4), opacity: 1 }]),
+      ...(end ? [{ at: 1, opacity: 1 }] : [{ at: at(k + 0.4), opacity: 1 }, { at: at(k + 0.5), opacity: 0 }, { at: 1, opacity: 0 }])]);
+  });
+  // The gauge fills over the dive, and stays full at the bottom, where the wheel holds the scene at its end.
+  f.clip('Depth', 'Value', 0, { kind: 'value', easing: 'linear', frames: [{ at: 0, value: 0 }, { at: 1, value: 1 }] }, DIVE, dive);
+  along('Title', [{ at: 0, opacity: 1, scale: 1 }, { at: at(0.35), opacity: 0, scale: 1.6 }, { at: 1, opacity: 0, scale: 1.6 }]);
+  along('Subtitle', [{ at: 0, opacity: 1, y: 0 }, { at: at(0.25), opacity: 0, y: 30 }, { at: 1, opacity: 0, y: 30 }]);
+  along('Hint', [{ at: 0, opacity: 1, y: 0 }, { at: at(0.2), opacity: 0, y: 40 }, { at: 1, opacity: 0, y: 40 }]);
+  along('BottomHint', [{ at: 0, opacity: 0 }, { at: at(5.8), opacity: 0 }, { at: 1, opacity: 1 }]);
+  along('Answer', [{ at: 0, opacity: 0, y: 20 }, { at: at(5.5), opacity: 0, y: 20 }, { at: at(5.9), opacity: 1, y: 0 }, { at: 1, opacity: 1, y: 0 }]);
+
+  // --- Scene 3, Answer: the knob's value is its playhead; the light climbs, world by world -------------
+  const reply = 2;
+  [...WORLDS].reverse().forEach(([name], i) => {
+    const from = 0.06 + i * 0.155;
+    f.clip(name, `Patterns.${patternNames(f.controlById(f.ids[name]))[0]}`, 0,
+      frames([{ at: 0, opacity: 0 }, { at: r3(from), opacity: 0 }, { at: r3(Math.min(1, from + 0.16)), opacity: 1 }, { at: 1, opacity: 1 }]), 1000, reply);
+  });
+
+  f.script('DeepZoom', DEEP_SCRIPT);
+  const panel = f.scenes([
+    { name: 'Opening', length: 3000, loop: false },
+    { name: 'Dive', length: DIVE, trigger: { type: 'script' }, loop: false, clock: { source: 'wheel', control: 'WheelTouch', span: NOTCHES, follow: 'smooth' },
+      markers: [{ at: DIVE, action: 'bottom' }] },
+    { name: 'Answer', length: 1000, trigger: { type: 'script' }, loop: false, clock: { source: 'value', control: 'Knob', follow: 'smooth' } },
+  ]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+
 export const SHOWPIECES = [
   ['reactor', reactor],
   ['night-drive', nightDrive],
+  ['deep-zoom', deepZoom],
 ];

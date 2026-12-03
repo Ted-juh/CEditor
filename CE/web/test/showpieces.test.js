@@ -3,13 +3,17 @@
 // showcaseCollections.test.js's). What each shows is what it says: the Reactor's scene follows its
 // core's value and its script answers every marker within the core's range; the Night Drive's
 // journey is a drag on the road that carries on when let go, its script turns the markers into a
-// speed and a trip, and everything that comes down the road does so in perspective.
+// speed and a trip, and everything that comes down the road does so in perspective. The Deep Zoom's
+// worlds are each ten times the last, drawn about the middle, so that each fills the panel as the one
+// before it is ten times its size; the wheel is the dive and the knob at the bottom lights them all.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { collectionPanel } from '../scripts/showcaseCollections.js';
-import { REACTOR_SCRIPT, NIGHT_SCRIPT, ROAD } from '../scripts/showpiecePanels.js';
+import { REACTOR_SCRIPT, NIGHT_SCRIPT, ROAD, DEEP_SCRIPT, DIVE_SHAPE } from '../scripts/showpiecePanels.js';
+import { patternNames } from '../scripts/festivalKit.js';
+import { drawnValueFor } from '../src/CE_Application/utils/valueDrawn.js';
 
 const named = (panel, name) => panel.controls.find((control) => control._children.Core.name === name);
 const idOf = (panel, name) => named(panel, name)._children.Core.id;
@@ -148,4 +152,102 @@ test('the Night Drive\'s road: everything that comes down it does so in perspect
     }
     assert.ok(jumps >= 4, `${name} comes down the road again and again`);
   }
+});
+
+const WORLD_NAMES = ['Galaxy', 'System', 'Planet', 'City', 'Room', 'Synth'];
+/** A world's frame at `p` worlds down: the frame there, or between the two about it. */
+function poseAt(frames, p) {
+  const at = p / DIVE_SHAPE.LEVELS;
+  const exact = frames.find((frame) => Math.abs(frame.at - at) < 1e-5);
+  assert.ok(exact, `a frame at ${p} worlds down`);
+  return exact;
+}
+
+test('the Deep Zoom: each world is ten times the last, about the middle, and fills the panel as the one before is ten times its size', () => {
+  const panel = collectionPanel('showpieces', 'deep-zoom');
+  const dive = sceneNamed(panel, 'Dive');
+  const { LEVELS, STEP, DIVE, ROLL, DW, DH } = DIVE_SHAPE;
+  const framesOf = (name) => {
+    const clips = dive.clips.filter((clip) => clip.controlId === idOf(panel, name) && clip.target === 'Transform');
+    assert.equal(clips.length, 1, `${name} has one move in the dive`);
+    assert.deepEqual([clips[0].start, clips[0].length], [0, DIVE], `${name} goes the whole way down`);
+    return clips[0].effect.frames;
+  };
+  WORLD_NAMES.forEach((name, k) => {
+    const t = named(panel, name)._children.Transform;
+    assert.deepEqual([t.x, t.y, t.width, t.height], [0, 0, DW, DH], `${name} is the panel's size, so it turns and grows about the middle`);
+    const frames = framesOf(name);
+    for (let i = 1; i < frames.length; i += 1) assert.ok(frames[i].at > frames[i - 1].at, `${name}: its frames are in order`);
+    for (const frame of frames) assert.ok(frame.scale >= 0 && frame.scale <= 10, `${name}: ${frame.scale} is a scale a frame can hold`);
+    const here = poseAt(frames, k);
+    assert.deepEqual([here.scale, here.opacity, here.rotate], [1, 1, ROLL * (LEVELS - k)], `${name} is as drawn when the dive reaches it`);
+    if (k + 1 <= LEVELS) {
+      assert.equal(poseAt(frames, k + 1).scale, STEP, `${name} is ten times its size a world further down`);
+      if (k < WORLD_NAMES.length - 1) {
+        const next = poseAt(framesOf(WORLD_NAMES[k + 1]), k + 1);
+        assert.deepEqual([next.scale, next.opacity, next.rotate], [1, 1, poseAt(frames, k + 1).rotate], `${WORLD_NAMES[k + 1]} fills the panel then, turned alike`);
+        assert.equal(frames.at(-1).opacity, 0, `${name} is gone once the next fills the panel`);
+      }
+    }
+  });
+  // The last world stays, ten times its size, behind the knob.
+  assert.deepEqual([framesOf('Synth').at(-1).scale, framesOf('Synth').at(-1).opacity], [STEP, 1]);
+});
+
+test('the Deep Zoom\'s knob is a point of the synth\'s world, and never covers the middle on the way down', () => {
+  const panel = collectionPanel('showpieces', 'deep-zoom');
+  const dive = sceneNamed(panel, 'Dive');
+  const { DC, KNOB_AT, KNOB_SIZE, LEVELS } = DIVE_SHAPE;
+  const t = named(panel, 'Knob')._children.Transform;
+  assert.deepEqual([t.x + t.width / 2, t.y + t.height / 2, t.width], [...KNOB_AT, KNOB_SIZE]);
+  const frames = dive.clips.find((clip) => clip.controlId === idOf(panel, 'Knob')).effect.frames;
+  for (const frame of frames.filter((f) => f.opacity > 0)) {
+    const middle = [KNOB_AT[0] + (frame.x ?? 0), KNOB_AT[1] + (frame.y ?? 0)];
+    const from = Math.hypot(middle[0] - DC[0], middle[1] - DC[1]);
+    // Where the synth's world puts that point: as far from the middle as the scale says.
+    assert.ok(Math.abs(from - frame.scale * Math.hypot(KNOB_AT[0] - DC[0], KNOB_AT[1] - DC[1])) < 1, `at ${frame.at}: ${from}`);
+    assert.ok(from > (frame.scale * KNOB_SIZE) / 2, `at ${frame.at} the middle, where a hand scrolls, is clear of it`);
+  }
+  assert.deepEqual([poseAt(frames, LEVELS).scale, poseAt(frames, LEVELS).rotate, poseAt(frames, LEVELS).x, poseAt(frames, LEVELS).y], [1, 0, 0, 0], 'upright and as drawn at the bottom');
+  // The wheel is heard on a surface over everything but the knob, which turns with it there.
+  const order = panel.controls.map((control) => control._children.Core.name);
+  assert.deepEqual(order.slice(-2), ['WheelTouch', 'Knob']);
+  assert.equal(named(panel, 'Knob')._children.Behavior.wheelEnabled ?? true, true);
+});
+
+test('the Deep Zoom: the wheel is the dive, the knob\'s value the answer, which lights the worlds from the synth outwards, as its script says', () => {
+  const panel = collectionPanel('showpieces', 'deep-zoom');
+  const dive = sceneNamed(panel, 'Dive');
+  const answer = sceneNamed(panel, 'Answer');
+  assert.deepEqual([dive.clock.source, dive.clock.controlId, dive.clock.span], ['wheel', idOf(panel, 'WheelTouch'), DIVE_SHAPE.NOTCHES]);
+  assert.deepEqual([answer.clock.source, answer.clock.controlId], ['value', idOf(panel, 'Knob')]);
+  // Each world's light is its pattern, a place apart from the one the dive moves.
+  const rises = [...WORLD_NAMES].reverse().map((name) => {
+    const control = named(panel, name);
+    const clip = answer.clips.find((c) => c.controlId === control._children.Core.id);
+    assert.equal(clip.target, `Patterns.${patternNames(control)[0]}`, `${name}: the answer lights its pattern`);
+    assert.equal(clip.effect.frames[0].opacity, 0, `${name} is dark with the knob at nought`);
+    assert.equal(clip.effect.frames.at(-1).opacity, 1, `${name} is lit with it full`);
+    return clip.effect.frames.find((frame) => frame.opacity > 0 && frame.opacity < 1)?.at ?? clip.effect.frames.findLast((frame) => frame.opacity === 0).at;
+  });
+  for (let i = 1; i < rises.length; i += 1) assert.ok(rises[i] > rises[i - 1], 'each lights after the one below it');
+  // The screen under the knob names the furthest lit, at the same turns.
+  const { calls, actions, watches } = runScript(DEEP_SCRIPT);
+  assert.deepEqual(calls.at(-1), ['text', 'Answer', 2, 'TURN ME']);
+  for (const action of markerActions(panel)) assert.ok(actions.has(action), `the script defines ${action}`);
+  const said = (v) => { watches.get('Knob')(v); return calls.at(-1)[3]; };
+  assert.equal(said(0.01), 'TURN ME');
+  const first = answer.clips.find((c) => c.controlId === idOf(panel, 'Synth')).effect.frames[1].at;
+  assert.equal(said(first + 0.01), 'SYNTH WAKES');
+  const last = answer.clips.find((c) => c.controlId === idOf(panel, 'Galaxy')).effect.frames[1].at;
+  assert.equal(said(last + 0.01), 'GALAXY ANSWERS');
+  assert.equal(said(1), 'ALL OF IT');
+  assert.equal(named(panel, 'Answer')._children.Display.valueSourceId, idOf(panel, 'Knob'));
+  // The gauge reads full at the very bottom, where the wheel holds the scene at its end (a value clip
+  // once let go of the value there: valueDrawn.test.js).
+  const gauge = dive.clips.find((clip) => clip.controlId === idOf(panel, 'Depth'));
+  assert.equal(gauge.start + gauge.length, dive.length);
+  assert.equal(dive.length, DIVE_SHAPE.DIVE, 'no clip runs past the dive and stretches it (the ONE KNOB title\'s once did)');
+  assert.equal(drawnValueFor([{ scene: dive, at: dive.length, driven: true }], idOf(panel, 'Depth'), 0).value, 1);
+  assert.equal(drawnValueFor([{ scene: dive, at: dive.length / 2, driven: true }], idOf(panel, 'Depth'), 0).value, 0.5);
 });

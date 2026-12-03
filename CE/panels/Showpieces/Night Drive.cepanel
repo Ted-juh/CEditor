@@ -95,7 +95,7 @@
   "bgTextureBrightness": 100,
   "bgTextureContrast": 100,
   "bgTextureTileScale": 1,
-  "gridEnabled": true,
+  "gridEnabled": false,
   "gridSize": 10,
   "gridColour": "33FFFFFF",
   "gridLineWidth": 1,

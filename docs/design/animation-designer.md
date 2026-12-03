@@ -2158,9 +2158,102 @@ Found building them, and not changed here:
   16 ms. The films send their flicks through CDP's `Input.dispatchMouseEvent` with the event times a
   hand's would have.
 
+What still holds them below sixty frames a second, above all in WebKitGTK, is measured in [the
+performance record](animation-performance.md), each cause as a repair item.
+
 Verified: Preview in Chromium, driven by the mouse (the Reactor through boot, a turn to CRITICAL and
 back, the hold and SCRAM; the Night Drive from sunset to "00:00 ARRIVED" at 20.0 km in about ten
 flicks, the lights on at dusk and the radio retuned), filmed, with no page errors.
+
+## As built: Deep Zoom (2026-12-03)
+
+The owner asked for two more Showpieces that push the editor to its limit, and for what it could not
+do to be written down for repair. The first is **Deep Zoom** (`showpiecePanels.js` `deepZoom`,
+`CE/panels/Showpieces/Deep Zoom.cepanel`, `test/showpieces.test.js`): the mouse wheel dives a
+million times closer, through a galaxy, a star and its planets, a world at night, a city, a room, the
+synth on its desk and, on the synth's OUTPUT socket, one knob. Turn the knob, and each world lights
+in turn from the synth outward; scroll beside it, and you rise back through them, lit.
+
+- **The dive is one scene on the wheel** (a wheel clock on a surface the size of the panel, 48
+  notches from top to bottom, followed smoothly). Each world is a picture the size of the panel, and
+  each has a clip over the whole scene that scales it ten times a decade about the middle, from a
+  hundredth to ten times, with a roll of seven degrees a world, and hides it outside its three decades
+  (`diveFrames`). Each world is drawn so that the next is exactly its middle tenth: the galaxy's star
+  at the middle, the star's orbit through it, the planet's city, the city's lit skylight, the room's
+  synth, the synth's socket. So the worlds hand over without a seam.
+- **The knob is a point of the synth world** that grows with it to 300 pixels at the bottom, right
+  of the middle (why: the third item below), and upright when it arrives. A second scene, on its
+  value, lights the worlds one after another, the synth's LEDs first and the galaxy's knots last.
+  Each world's lights are a pattern over its picture, and a scene moves a pattern's opacity at a place
+  of its own (`Patterns.<name>`), so the dive and the answer never move the same thing.
+- **The words follow the wheel both ways**: each world's name (a text effect a world, played by the
+  wheel and so backwards on the way up) and its magnification, faded in and out by the dive; a depth
+  gauge fills as you go. The script names, on an LCD under the knob, the furthest world it reaches
+  ("CITY ANSWERS" … "ALL OF IT").
+
+Found building it, and changed here:
+
+- **A value clip let go of the value at its very end.** `sceneDrawnValue` read a clip as over at its
+  end, so a scene a gesture holds at its end (a wheel turned all the way, a knob at its top) handed
+  the value back: the depth gauge emptied exactly at the bottom of the dive. In a scene a gesture
+  drives (`sceneRuntime.js` marks its play `driven`) a clip now draws its last frame there. Every
+  other play still hands back at the end. A first try made that the rule for every play posed at an
+  end, and the browser checks caught it: a scene that has run out, or that a script holds at its end,
+  stays posed there, a preset's last frame is the value itself, and drawn as a frame it covered a
+  meter's own needle animation (`scenePlayback`). `valueDrawn.test.js` holds both.
+- **The Showpieces turn the panel's grid off**, as the Components panels do (the seventh item below).
+
+Found building it, and not changed here, for repair. Each says how to see it again.
+
+1. **A scene stretches, without a word, to its longest clip** (`sceneFormat.js`, the scene's length is
+   the larger of its own and its clips' span). For a scene a gesture drives that moves where
+   everything lands, since the clock runs over the stretched length. A 350 ms text effect on the last
+   name, starting 300 ms before the dive's end, made the dive 6,050 ms long; the wheel's last notch
+   then posed every clip 50 ms past its end, which is how the gauge kept emptying after the fix
+   above. *To see it:* a 1,000 ms scene on a knob's value with a clip from 900 ms for 300 ms saves as
+   1,200 ms, and the knob at its top poses 1,200. *Repair:* the Designer shows a scene stretched by a
+   clip (or refuses a clip past the end of a scene a gesture drives), or a clock maps onto the length
+   the scene was given. `showpieces.test.js` holds the dive at its length.
+2. **A value clip lets go of the value after its end.** By design, for a scene that plays and ends;
+   for a scene a gesture drives that is a clip shorter than the scene going blank past its end, where
+   a Transform clip holds its last frame. Not met here once the clips filled the dive, but the two
+   kinds of clip disagree. *Repair:* decide whether a value clip in a scene a gesture drives holds
+   like the rest.
+3. **The wheel reaches only the control under the pointer.** Preview hands the wheel to the control
+   the event lands on (`PanelPreviewSurface` `sceneInput`), and a control under it never hears it. A
+   knob on the wheel surface takes the wheel over itself (its Wheel switch is on by default, and with
+   it off nothing hands the wheel on to what is under it). So the Deep Zoom's knob sits right of the middle, never over
+   it, and its hint says to scroll beside it. *To see it:* the wheel over the knob at the bottom turns
+   the knob instead of rising. *Repair:* a scene clock on the panel itself, or a control that lets what
+   it does not use (the wheel, a press) through to what is under it.
+4. **A marker fires only going forward** (`sceneRuntime.js`, a clock's markers). Rising back up the
+   dive, the script hears nothing, so it cannot say which world you are in. The names and
+   magnifications are therefore fourteen labels the scene fades, not two the script rewrites, and
+   the script hears only the bottom. *Repair:* a marker that fires going back as well, telling its
+   action which way.
+5. **A transform's scale stops at ten** (`FRAME_LIMITS`). A million times is six decades, so each
+   world is its own clip. That suits this panel (the clip a world is also what fades it), but nothing
+   can be zoomed past ten times by one clip. *Repair, if wanted:* a higher limit; it guards against a
+   slip of the keyboard, and a hundred still would.
+6. **A pattern's source refuses `(`, `)` and `'`** (`patternLayers.js`, `DATA_IMAGE`), which
+   `encodeURIComponent` leaves as they are, so an SVG tile with `rgba(…)` or `url(#…)` encoded the
+   usual way is not drawn, and nothing says so. A picture fill takes the same text and draws it. The
+   refusal guards the `url("…")` the source goes into. *Repair:* percent-encode the three on the way in
+   (in a data URL they mean the same), or say in the inspector that the source was refused. The Deep
+   Zoom's tiles escape them (`tile`).
+7. **The panel's grid is drawn in Preview and in the exported player**, and is on for a new panel
+   (`panelDefaults.js` `gridEnabled: true`; `EditorCanvas` hands the grid to `PanelPreviewSurface`;
+   `Player.svelte` draws it too). Behind the Deep Zoom's space it turned the dark into graph paper. An
+   owner's call: the grid as an aid to editing, which Preview and the player leave out, or as part of
+   the panel's look, off for a new panel and apart from snapping.
+
+What it costs to draw is in [the performance record](animation-performance.md) (item 9: each new
+scale of a picture is rasterised again; the dive 36 to 40 frames a second in Chromium, 9 to 10 in
+WebKitGTK).
+
+Verified: Preview in Chromium, driven by the mouse (the wheel 48 notches down, the knob turned to "ALL
+OF IT", the wheel back up to the galaxy, lit), filmed, with no page errors; WebKitGTK through
+xdotool, measured, the gauge full at the bottom in both.
 
 ## Open
 
