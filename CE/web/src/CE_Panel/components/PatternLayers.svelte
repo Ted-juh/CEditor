@@ -30,6 +30,26 @@
   function steadyScroll(node, params) {
     let duration = Number(params?.duration) || 0;
     let frame = 0;
+    // The scroll's animation and the control's colour timing, kept between updates: a script that
+    // sets the speed on every pointer move (Storm's wind) asked the element for its animations, and
+    // its computed style, on every one, 160 ms of every 4.6 s under a hand. The animation is asked for
+    // again once it has gone (a new name restarts it as another); the timing after a second.
+    let scroll = null;
+    let timingRead = null;
+    let timingAt = -Infinity;
+    const scrollAnimation = () => {
+      // Not `playState`: on a CSS animation it brings the element's style up to date first, which is
+      // what asking again cost. A cancelled one has no current time.
+      if (scroll && scroll.currentTime !== null && scroll.effect?.target === node) return scroll;
+      scroll = node.getAnimations?.()?.find((entry) => entry.animationName) ?? null;
+      return scroll;
+    };
+    const colourTiming = (now) => {
+      if (timingRead && now - timingAt < 1000) return timingRead;
+      timingRead = parseTiming(getComputedStyle(node).getPropertyValue('--ce-colour-timing').trim()) ?? { duration: 0, delay: 0, ease: (t) => t };
+      timingAt = now;
+      return timingRead;
+    };
     const stop = () => { if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame); frame = 0; };
     return {
       update(next) {
@@ -38,7 +58,7 @@
         duration = after;
         if (!before || !after || before === after) return;
         // The scroll itself: not the size's transition, which is an animation of the mover too.
-        const animation = node.getAnimations?.()?.find((entry) => entry.animationName);
+        const animation = scrollAnimation();
         if (!animation || animation.currentTime === null || animation.currentTime === undefined) return;
         const place = (Number(animation.currentTime) % before) / before;
         animation.currentTime = place * after;
@@ -52,7 +72,7 @@
         if (typeof requestAnimationFrame !== 'function') { animation.playbackRate = 1; return; }
         let timing = next?.timing ? parseTiming(next.timing) : null;
         const step = (now) => {
-          timing ??= parseTiming(getComputedStyle(node).getPropertyValue('--ce-colour-timing').trim()) ?? { duration: 0, delay: 0, ease: (t) => t };
+          timing ??= colourTiming(now);
           const t = timing.duration > 0 ? Math.min(1, Math.max(0, (now - started - timing.delay) / timing.duration)) : 1;
           animation.playbackRate = from + (1 - from) * timing.ease(t);
           frame = t < 1 ? requestAnimationFrame(step) : 0;

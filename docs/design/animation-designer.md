@@ -2393,7 +2393,7 @@ Found building it, and changed here:
 
 Found building it, and not changed here, for repair (numbered on from the Fluidly section):
 
-9. **A write to any control still wakes every control.** Each control is handed the panel's list
+9. *Repaired, 2026-12-03, for what wakes; the written control's own cost left.* **A write to any control still wakes every control.** Each control is handed the panel's list
    of controls and reads its props through the surface's spread, so a write to one control (a meter's
    reading, the knob the wind turns) marks every control's reactions dirty, Svelte checks each of
    them, and the surface resolves each control's preview again (`resolveInteractiveControl`, a deep
@@ -2403,8 +2403,10 @@ Found building it, and not changed here, for repair (numbered on from the Fluidl
    the control and its session (another control's value for a label or a meter showing it, held
    peaks, thirty value sources). *To see it:* Storm at any number of drops, the pointer swept across
    the sky, against the same at rest. *Repair:* the [performance record's](animation-performance.md)
-   item 2, which this is the rest of.
-10. **A value a script moves is a write to the panel every frame.** `ce.anim.to` on a control's
+   item 2, which this is the rest of. Done there: a write to the WIND knob now visits 32,357
+   reactions where it visited 43,357, 26,738 of them the knob's own and 620 the other seventy
+   controls' together, and the hand on the sky draws 28 to 29 frames a second where it drew 21 to 23.
+10. *Eased, 2026-12-03, by item 9's repair (rolling in, 32 to 34 frames a second); the design still open.* **A value a script moves is a write to the panel every frame.** `ce.anim.to` on a control's
     value writes the document each frame it runs, and so pays item 9 every frame: Storm rolling in
     by itself (the fader eased to 0.6 over eight seconds) draws 27 frames a second with no rain at
     all, where the same storm standing draws 60. *Repair:* with item 9; or a value a script
@@ -2450,8 +2452,9 @@ clip holds like the rest.
    (`valueDrawn.js` `sceneDrawnValue`): when nothing on the value is playing, the clip that ended
    last draws its last frame. A scene that plays and ends still hands the value back, as decided at
    the time of the Deep Zoom. `valueDrawn.test.js`.
-3. Not repaired; it is a change to how Preview hands input on, and it waits for the performance
-   work's per-control view (below).
+3. Not repaired; it is a change to how Preview hands input on. It waited for the performance work's
+   per-control view, which the repair of what a write wakes has since made unnecessary (the
+   [performance record](animation-performance.md), item 2); it is the next to be taken.
 4. **A marker can fire going back as well** (`sceneRuntime.js` `crossMarkers`). A marker with
    **Going back too** ticked (`back: true`, offered only on a scene a clock drives) is called as the
    hand takes the scene back past it, latest first, and every marker's action is handed which way:
@@ -2495,7 +2498,8 @@ clip holds like the rest.
     ways, the pines' boxes keep their foot to the pixel (632, 632, 631) from +4.8° to −2.9°.
 
 Left for later: 3 (the wheel through a control), and 9 and 10, which are the
-[performance record's](animation-performance.md) item 2 and its item 10.
+[performance record's](animation-performance.md) item 2 and its item 10. Repaired next, there: what
+a write wakes (9), which eased 10; what is left of both is the written control's own cost.
 
 ## Open
 

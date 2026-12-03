@@ -10,6 +10,7 @@
   import { activeControlSet } from '../stores/controlSets.js';
   import { animationDeclaration, colourVariables } from '../utils/keyframeAnimation.js';
   import { resolveSliderSemanticParts } from '../utils/sliderEntityFactory.js';
+  import { samePlain } from '../utils/keptIfSame.js';
   import { splitText, textEffectClips, textPieceStyles, odometerChanged, effectInTurn, wordsHistory } from '../utils/textEffects.js';
   import { markClipBox, markPieceStyles } from '../utils/anatomyWords.js';
   import { numberOr, clamp } from '../utils/primitives.js';
@@ -233,7 +234,24 @@
   }
 
   let behavior = $derived(control?._children?.Behavior ?? null);
-  let parts = $derived(resolveSliderSemanticParts(control?._children?.Parts ?? null));
+  // Worked out again only when the control's Parts say something else. A value written to the knob is
+  // a new control, its Parts a new object with the same contents (its control set is applied to it
+  // afresh), and resolving them afresh was a deep copy of every part, and a new `parts`, so everything
+  // drawn from them was worked out again, on every write: under a hand on Storm's sky, 200 ms of every
+  // 4.6 s. Comparing them is cheaper than the copy, and far cheaper than what hangs off it. Kept here,
+  // by this renderer alone: other callers may change what they are given.
+  let partsSource = null;
+  let partsResolved = null;
+  let parts = $derived.by(() => {
+    const source = control?._children?.Parts ?? null;
+    if (partsResolved && (source === partsSource || samePlain(source, partsSource))) {
+      partsSource = source;
+      return partsResolved;
+    }
+    partsSource = source;
+    partsResolved = resolveSliderSemanticParts(source);
+    return partsResolved;
+  });
   // The sizes it is drawn with and, for a knob, the circle it is drawn round: worked out in one
   // place (utils/knobTrack.js), which Preview's and the Test Bench's hit tests and Create Component
   // from Selection's layers ask too, so all four agree.

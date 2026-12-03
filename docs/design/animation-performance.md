@@ -90,6 +90,15 @@ set back on at once), or both count and the page reads 120. `page.mouse` is fine
 `document.getAnimations()` say what changes at rest. The scripts used are not kept in the tree;
 each is a page of the above.
 
+**What a write wakes** is counted, not profiled: one line in `mark_reactions`, in the Svelte chunk
+the server has prebundled (`<cache>/deps/chunk-*.js`, the one that defines it), tallies each reaction
+visited into a page global, by `reaction.fn` (its source says which derived or effect it is) and by
+`reaction.ctx`, the component that owns it, whose `s` is its props (a `CanvasControl`'s `control`
+names the control). Restart the server after patching it, and put the chunk back after. A write made
+through `applyControlPatchesById` and two frames awaited is one write's flush. The profiles taken on
+that server also show esbuild's `__accessCheck` under Svelte's runtime, its private fields as the
+prebundle lowers them; `npm run build`'s bundle has none, so that time is the server's, not the app's.
+
 ## Storm (2026-12-03)
 
 Storm ([its record](animation-designer.md#as-built-storm-2026-12-03)) is the Showpiece made to find
@@ -214,7 +223,8 @@ unusable in the Linux app.
 
 ### 2. A write to any control wakes every control (both engines)
 
-*Half repaired, 2026-12-03 (Storm).* Chromium's profile of the Reactor's turn, production build, 40
+*Half repaired, 2026-12-03 (Storm); the waking repaired the same day, the written control's own cost
+left (below, "Repaired after Storm").* Chromium's profile of the Reactor's turn, production build, 40
 moves (3.2 s sampled; 1.3 s of it native: style, paint and the browser's own work):
 
 | Where | ms |
@@ -247,6 +257,61 @@ label or a meter that shows it, held peaks, thirty value sources, each reading w
 **Repair:** give each control a view of its own, its control by id from a keyed store and the
 controls it reads by name as dependencies it declares, so a write marks only the controls that read
 what was written; then resolve a control's preview only when one of those changes.
+
+**Repaired after Storm (2026-12-03): what a write wakes.** Counted with a probe in Svelte's
+`mark_reactions` (production build; each visit tallied by the reaction and by the component that owns
+it), one write to Storm's WIND knob at no drops visited **43,357** reactions, and the flush took 265
+to 320 ms. Most of it was not work but marking. Four values every control reads were worked out from
+the panel: its control set, the sets a control may name, the captions, the prefix of its drawings'
+ids. A derived marks whatever reads it as maybe changed before it knows its own value is the same,
+and every control's props are one spread that is read for each prop, so each of the four marked
+every prop of every control at every write. They are now pinned (`utils/pinned.svelte.js`): state,
+set by one effect only when what it is worked out to is not the same, so a write that leaves them as
+they were marks nothing past that effect.
+
+The same write now visits **32,357** reactions and flushes in 100 to 190 ms (four runs). By the
+component that owns them: the knob itself 26,738; three meters (Barometer, Anemometer, Gauge),
+1,500 to 1,800 each, which do not name the knob, so what they read that a write changes is not
+traced; and 620 for the other seventy controls together. At 300 drops, 32,997: the drops cost a write
+nothing. So the repair above is no longer needed for what wakes: a write reaches the control written,
+three more, and next to nothing else, without a store per control.
+
+Work a write did again for controls it had not changed, kept per control object since (a document
+is immutable, so a control not written is the same object): the slider's parts, compared before
+being resolved and deep-copied again (`SliderFamilyRenderer`, 200 ms of every 4.6 s under a hand on
+the sky); the LCD's watched signature; the preview sessions the editor syncs at every write
+(`syncPanelPreviewSessions`, 37 ms; `previewSessionSync.test.js`); each control's loops for the
+status bar, whose summary is now told again only when it says something else (`loopBudgetStore.js`).
+And a pattern whose speed a script sets at every move (Storm's wind on the sea) asked its element for
+its animations and its computed style each time (`PatternLayers` `steadyScroll`, 160 ms of 4.6 s);
+it keeps both.
+
+Chromium, production, 2300 by 1100, frames a second, the commit before (`11480b57`) → now, two runs
+of each, alternated:
+
+| Scenario | Before | After |
+|---|---|---|
+| Storm, no drops, rolling in | 22.9, 25.8 | 33.5, 31.9 |
+| Storm, no drops, a hand on the sky | 21.1, 23.2 | 29.2, 28.4 |
+| Storm, no drops, standing; three strikes | 60; 54, 52 | 60; 53, 51 |
+| Storm, 300 drops, rolling in | 6.8, 7.6 | 9.4, 9.4 |
+| Storm, 300 drops, a hand on the sky | 6.9, 8.1 | 9.7, 9.5 |
+| Storm, 300 drops, standing; three strikes | 18, 22; 11, 15 | 20, 19; 12, 12 |
+| Reactor, the core turned (1600 by 1000) | 42.7, 44.6 | 42.3, 44.0 |
+| Night Drive, the road pulled | 52, 53 | 56, 49 |
+| Deep Zoom, down the dive | 37.1, 33.3 | 34.8, 36.3 |
+
+Under a hand on Storm and as it rolls in, a third more. The other three Showpieces do not move: the
+Reactor's turn writes a value that re-poses most of the panel through its scene, so most of what it
+wakes it has to; the road and the dive are drawing (item 9).
+
+**What is left** is the written control's own cost: 26,738 visits for one knob turned. Its preview
+is resolved again (`resolveInteractiveControl`, its copy and comparison, about 0.6 ms), its family
+patched for its set, and from the new control every part of its drawing worked out again, most of
+which a value does not change (its parts' fills, their shapes, their text). **Repair:** inside the
+slider's renderer, keep what the value does not reach apart from what it does, so a turn reworks the
+pointer, the arc and the readout and not the face; and a copy-on-write resolver, so a written control
+is not deep-copied to find out what changed.
 
 ### 3. The XY pad's comet trail rewrites every segment every frame
 
@@ -360,6 +425,11 @@ WebKit draws a picture scaled ten times only where it is visible was not measure
 
 ### 10. A value a script eases is written to the panel every frame
 
+*Eased, 2026-12-03, by item 2's repair; the design is still open.* Each write now wakes the control
+written and little else, so Storm rolling in went from 23 to 26 frames a second to 32 to 34 with no
+drops, and from 7 or 8 to 9 with 300. Each frame of the ease is still a write to the document, and
+pays what is left of item 2: the eased control resolved again, its drawing reworked.
+
 `ce.anim.to` on a control's value writes the document on each frame it runs, and each write pays
 item 2. Storm rolling in by itself (its fader eased to 0.6 over eight seconds) draws 27 frames a
 second with no rain at all, where the same panel standing draws 60; the wind the script blows into
@@ -384,10 +454,13 @@ as one element (one SVG, or a canvas, that the sheet's clip moves) instead of a 
 - **A label wraps in WebKitGTK that fits in Chromium.** The Reactor's hint line ("turn CORE · hold
   IGNITE · press SCRAM", 330 px wide) breaks onto a second line and overlaps what is below it in WebKitGTK; font metrics
   differ, and a label sized to fit exactly in Chromium does not fit there.
-- **The editor's tab strip measures itself during a Preview drag.** `TabBar.svelte`
+- *Repaired, 2026-12-03.* **The editor's tab strip measures itself during a Preview drag.** `TabBar.svelte`
   `measureOverflow` (reading `scrollWidth`) ran during the road drag in Chromium: small (17 ms over
-  30 moves) but it should not run at all; its `ResizeObserver` or scroll fired while only a value
-  changed. Not traced.
+  30 moves) but it should not run at all. It was not the `ResizeObserver`: the effect that measures
+  read the tab list's length, and the list is a new array at every write to an open panel (it is
+  made from the panels, for each tab's name and modified flag), so the effect ran again at each of a
+  drag's writes. It now reads the count, a number a write leaves as it was; the effect that scrolls
+  the active tab into view reads the tab's key in the same way.
 - *Repaired, 2026-12-03.* **Storm's status bar reads "333 loops · 10 is the budget".** Each clip of the looping `Rain`
   scene (a drop each, 300, and 24 splashes on the sea) counts one (`utils/loopBudget.js`), and
   rightly: the standing numbers above are what three hundred loops cost, and the warning is the editor

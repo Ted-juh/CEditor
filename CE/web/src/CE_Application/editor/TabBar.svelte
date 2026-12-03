@@ -120,10 +120,14 @@
     });
   }
 
+  // How many tabs there are, as a number: the list is a new array at every write to an open panel
+  // (its tab's modified flag, its name), and an effect reading the list's length ran again for each,
+  // measuring the strip while Preview played (animation-performance.md, "observed while measuring").
+  let tabCount = $derived(orderedTabs.length);
   $effect(() => {
     // Re-measure when the tab list changes as well as when the window does — closing a tab can
     // end the overflow, and a chevron left pointing at nothing is worse than none.
-    void orderedTabs.length;
+    void tabCount;
     if (!stripEl) return;
     measureOverflow();
     if (typeof ResizeObserver === 'undefined') return;
@@ -138,11 +142,13 @@
 
   let tabEls = $state({});
 
+  // Which tab is active, as text: the tab itself is a new object at every write to its panel, and
+  // scrolling it into view is for when another tab is activated, not when this one is written to.
+  let activeTabKey = $derived(activeTab ? `${activeTab.type}:${activeTab.id}` : '');
   $effect(() => {
     // A tab activated from anywhere else — the menu, a shortcut, opening a file — must not stay
     // scrolled out of sight.
-    const key = activeTab ? `${activeTab.type}:${activeTab.id}` : '';
-    tabEls[key]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    tabEls[activeTabKey]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   });
 
   // --- Per-tab context menu (D8) --------------------------------------------------------------

@@ -371,6 +371,12 @@ export function setPreviewInspectedControlId(controlId = '') {
   previewInspectedControlId.set(nextId);
 }
 
+// The session each control object was left with by the last sync. The editor syncs at every write to
+// the panel in Preview (EditorCanvas), and a control that was not written is the same object, its
+// session the one the sync left: merging and comparing it again found nothing, for every control on
+// the panel at every value a script wrote (37 ms of every 4.6 s under a hand on Storm's sky).
+const syncedSessions = new WeakMap();
+
 export function syncPanelPreviewSessions(controls = []) {
   const controlList = allControls(controls);
 
@@ -383,12 +389,17 @@ export function syncPanelPreviewSessions(controls = []) {
     if (!controlId) continue;
 
     const previousSession = current?.[controlId];
+    if (previousSession && control && typeof control === 'object' && syncedSessions.get(control) === previousSession) {
+      next[controlId] = previousSession;
+      continue;
+    }
     const nextSession = previousSession
       ? { ...createInteractionPreviewSession(control), ...previousSession }
       : createInteractionPreviewSession(control);
 
     const unchanged = previousSession && shallowEqualSession(previousSession, nextSession);
     next[controlId] = unchanged ? previousSession : nextSession;
+    if (control && typeof control === 'object') syncedSessions.set(control, next[controlId]);
     if (!unchanged) {
       changed = true;
     }

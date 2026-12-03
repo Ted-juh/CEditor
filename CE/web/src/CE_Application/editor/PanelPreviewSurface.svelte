@@ -9,6 +9,7 @@
   import { choiceKeyIndex } from '../utils/choiceKeyboard.js';
   import { CONTROL_SET_CONTEXT_KEY, CONTROL_SET_LAMP_CONTEXT_KEY, CONTROL_SET_SOURCES_CONTEXT_KEY, controlSetForPanel } from '../models/controlSets.js';
   import { keptIfSame, samePlain } from '../utils/keptIfSame.js';
+  import { pinned } from '../utils/pinned.svelte.js';
   const NO_SETS = Object.freeze([]);
   import { PANEL_SURFACE_CONTEXT_KEY } from '../utils/linearEdges.js';
   import { resolveControlFamily, resolveControlForSet } from '../models/controlSetFamilies.js';
@@ -402,12 +403,15 @@
   // than the editor's store because the Player renders a document the editor's panel list has
   // never seen — CanvasControl prefers this when present (stores/controlSets.js).
   //
-  // Read through deriveds, here and in every control's props, never from `panel` directly: a write
-  // to any control replaces the panel, and whatever reads the panel for its set works itself out
-  // again for every control on it. Through a derived the set is the same object, so nothing does.
-  let panelControlSet = $derived(controlSetForPanel(panel));
-  let panelSetList = $derived(panel?.controlSets ?? NO_SETS);
-  let panelSetSourcesNow = $derived({ document: panelSetList });
+  // Read through pinned values (utils/pinned.svelte.js), here and in every control's props, never
+  // from `panel` directly: a write to any control replaces the panel, and whatever reads the panel
+  // for its set works itself out again for every control on it. Through a derived the set came out the
+  // same object, so nothing was worked out again, but every control was still marked as possibly
+  // changed and checked; pinned, a write that leaves the set as it was marks nothing.
+  const panelControlSetPin = pinned(() => controlSetForPanel(panel));
+  let panelControlSet = $derived(panelControlSetPin());
+  const panelSetSourcesPin = pinned(() => ({ document: panel?.controlSets ?? NO_SETS }), (a, b) => a.document === b.document);
+  let panelSetSourcesNow = $derived(panelSetSourcesPin());
   setContext(CONTROL_SET_CONTEXT_KEY, () => panelControlSet);
   setContext(PANEL_SURFACE_CONTEXT_KEY, () => panel);
   // A set pinned to one control is looked up among the panel's own sets too (the Player has no
@@ -566,12 +570,8 @@
   // calls the control when its author wrote no Screen-reader text (utils/accessibilityCheck.js).
   // Kept while it says the same: a new Map for every write to the panel was a new spoken name to
   // work out for every control on it (and their props with it).
-  let lastCaptions = null;
-  let spokenCaptions = $derived.by(() => {
-    const next = captionsByOwner(panel?.controls ?? []);
-    if (!lastCaptions || !samePlain(lastCaptions, next)) lastCaptions = next;
-    return lastCaptions;
-  });
+  const spokenCaptionsPin = pinned(() => captionsByOwner(panel?.controls ?? []), samePlain);
+  let spokenCaptions = $derived(spokenCaptionsPin());
   let allRenderItems = $derived.by(() => {
     if (groundHolds.size === 0) return previewPlan.items;
     const out = [];
@@ -628,7 +628,8 @@
    */
   let controlsById = $derived(new Map(flatControls(panel?.controls ?? []).map((c) => [getControlId(c), c])));
   const controlById = (id) => controlsById.get(String(id ?? '')) ?? null;
-  let previewRenderIdNamespace = $derived(`panel-preview-${panel?.id ?? 'panel'}`);
+  const renderIdNamespacePin = pinned(() => `panel-preview-${panel?.id ?? 'panel'}`);
+  let previewRenderIdNamespace = $derived(renderIdNamespacePin());
 
   let pointerActiveControlId = $state('');
   let pointerActiveElement = $state(null);
@@ -1783,8 +1784,13 @@
     }
   }
 
+  // What each control's reading was, by the control object and its session: a control neither written
+  // nor touched reads as it did, and working out every control's reading at every value written
+  // anywhere was the panel's size in work for each write. Not for a device's sync feedback, which
+  // reads another control.
+  const lcdSigMemo = new WeakMap();
   $effect(() => {
-    void $panelPreviewSessions; // re-run when any preview value changes
+    const sessionsNow = $panelPreviewSessions; // re-run when any preview value changes
     const now = Date.now();
     let changed = false;
     // untrack the self-read so writing lcdChangeAt below doesn't re-trigger us.
@@ -1793,8 +1799,15 @@
     for (const control of orderedControls) {
       const id = getControlId(control);
       if (!id) continue;
-      const info = lcdSourceInfo(control);
-      const sig = info ? `${info.value}|${info.selector}|${info.on}` : '';
+      const session = sessionsNow?.[id];
+      const memo = lcdSigMemo.get(control);
+      let sig;
+      if (memo && memo.session === session) sig = memo.sig;
+      else {
+        const info = lcdSourceInfo(control);
+        sig = info ? `${info.value}|${info.selector}|${info.on}` : '';
+        if (!control?._children?.Designer?.deviceSyncFeedback) lcdSigMemo.set(control, { session, sig });
+      }
       if (lcdPrevValue[id] !== undefined && lcdPrevValue[id] !== sig) { next[id] = now; changed = true; lastChangedId = id; }
       lcdPrevValue[id] = sig;
     }

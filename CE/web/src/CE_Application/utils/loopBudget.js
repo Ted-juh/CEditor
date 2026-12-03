@@ -54,28 +54,38 @@ function movingPatterns(background, where) {
     .map(([name]) => ({ what: `${where}${patternLabel(name)}`, kind: 'pattern', pattern: name, weight: 1 }));
 }
 
+// What one control keeps moving, by the control object: a document is immutable, so a control that
+// was not written is the same object, and its loops are what they were. The status bar asks after
+// every write to the panel, and a script under a hand writes it sixty times a second.
+const loopsByControl = new WeakMap();
+function controlLoops(control) {
+  if (control && typeof control === 'object' && loopsByControl.has(control)) return loopsByControl.get(control);
+  const items = [];
+  const controlId = control?._children?.Core?.id ?? '';
+  const name = controlName(control);
+  const add = (entry) => items.push({ controlId, control: name, ...entry });
+  for (const entry of movingPatterns(control?._children?.Background, '')) add(entry);
+  for (const [partName, part] of Object.entries(control?._children?.Parts?._children ?? {})) {
+    for (const entry of movingPatterns(part?._children?.Background, `${partName} › `)) add(entry);
+  }
+  const section = control?._children?.Animations;
+  if (section && section.enabled !== false) {
+    for (const [key, node] of Object.entries(section._children ?? {})) {
+      const weight = animationLoopWeight(node);
+      if (weight) add({ what: key, kind: String(node.kind ?? 'transition'), animation: key, weight });
+    }
+  }
+  if (control && typeof control === 'object') loopsByControl.set(control, items);
+  return items;
+}
+
 /**
  * Everything a panel keeps moving: `{ count, over, items: [{ controlId, control, what, kind, weight,
  * animation?, pattern? }] }`, `count` weighted, `over` when it passes the budget.
  */
 export function panelLoops(controls, budget = LOOP_BUDGET, { scenes = [] } = {}) {
   const items = [];
-  for (const control of flatControls(controls ?? [])) {
-    const controlId = control?._children?.Core?.id ?? '';
-    const name = controlName(control);
-    const add = (entry) => items.push({ controlId, control: name, ...entry });
-    for (const entry of movingPatterns(control?._children?.Background, '')) add(entry);
-    for (const [partName, part] of Object.entries(control?._children?.Parts?._children ?? {})) {
-      for (const entry of movingPatterns(part?._children?.Background, `${partName} › `)) add(entry);
-    }
-    const section = control?._children?.Animations;
-    if (section && section.enabled !== false) {
-      for (const [key, node] of Object.entries(section._children ?? {})) {
-        const weight = animationLoopWeight(node);
-        if (weight) add({ what: key, kind: String(node.kind ?? 'transition'), animation: key, weight });
-      }
-    }
-  }
+  for (const control of flatControls(controls ?? [])) items.push(...controlLoops(control));
   const names = new Map(flatControls(controls ?? []).map((control) => [control?._children?.Core?.id, controlName(control)]));
   for (const scene of Array.isArray(scenes) ? scenes : []) {
     // A scene a gesture drives moves only while the hand does: it never loops (sceneClock.js).
