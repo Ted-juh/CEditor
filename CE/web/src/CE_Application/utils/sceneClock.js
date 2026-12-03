@@ -1,8 +1,18 @@
 /**
  * sceneClock.js — a scene whose playhead is a gesture, not time (step 5c; docs/design/animation-designer.md,
  * "Gestures that drive a scene"). The input sets where the scene should be, 0 to 1 (`target`); this
- * moves what is shown (`shown`) after it, exactly, smoothly or on a spring, and carries a released
- * drag on with its speed. Pure: the runtime (sceneRuntime.js) feeds it inputs and frame times.
+ * moves what is shown (`shown`) after it, exactly, smoothly, on a spring or fluidly, and carries a
+ * released drag on with its speed. Pure: the runtime (sceneRuntime.js) feeds it inputs and frame times.
+ *
+ * FLUIDLY is for a scene a hand travels through, a notch or a flick at a time. `smooth` eases into
+ * each new target, fast then slow, so a hand turning a wheel steadily (a notch every 200 ms) moved the
+ * scene in surges, from 12 notches a second down to 1.4 and back, five times a second: it slowed down
+ * after every notch (the Deep Zoom's dive, 2026-12-03). `fluid` follows critically damped: its speed
+ * rises and falls without a jump, so a steady hand moves it at a nearly steady speed (5 notches a
+ * second within a quarter, faster within 4 %), and it comes to rest where the hand left it about half
+ * a second after the hand stops, without passing it. A drag let go carries on longer, a new throw
+ * adds to what is still moving rather than stopping it dead, and holding the drag still brakes it:
+ * flicked again and again, a road keeps rolling (the Night Drive).
  *
  * With reduced motion a driven scene still follows the hand — it is the hand — but exactly, and a
  * drag let go does not carry on.
@@ -16,6 +26,12 @@ export const SMOOTH_MS = 90;
 export const SPRING = Object.freeze({ stiffness: 260, damping: 26 });
 /** A released drag's speed falls to about 37 % in this many milliseconds. */
 export const CARRY_MS = 300;
+/** `fluid`: critically damped at this many radians a second (rests about half a second after the hand). */
+export const FLUID_OMEGA = 7;
+/** `fluid`: a released drag's speed falls to about 37 % in this many milliseconds, */
+export const FLUID_CARRY_MS = 900;
+/** and while the drag is held again, in this many: a quick flick keeps most of it, a hold brakes. */
+export const FLUID_HOLD_MS = 250;
 
 const clamp01 = (value) => Math.max(0, Math.min(1, Number(value) || 0));
 
@@ -75,7 +91,8 @@ export function clockInput(state, clock, kind, payload = {}, { reducedMotion = f
       else return false;
       break;
     case 'drag':
-      if (kind === 'press') { state.startTarget = state.target; state.holding = true; state.carry = 0; return false; }
+      // Fluidly, what is still moving is kept, held back while the hand is on it (clockStep).
+      if (kind === 'press') { state.startTarget = state.target; state.holding = true; if (clock.follow !== 'fluid') state.carry = 0; return false; }
       if (kind === 'drag' && state.holding) {
         state.target = clamp01(state.startTarget + along(payload.dx, payload.dy, clock.direction) / clock.span);
         break;
@@ -83,7 +100,10 @@ export function clockInput(state, clock, kind, payload = {}, { reducedMotion = f
       if (kind === 'release' && state.holding) {
         state.holding = false;
         if (clock.release === 'back') state.target = 0;
-        else if (clock.release === 'carry' && !reducedMotion) state.carry = along(payload.vx, payload.vy, clock.direction) / clock.span;
+        else if (clock.release === 'carry' && !reducedMotion) {
+          // Fluidly, a throw adds to what is still moving: thrown again the same way it keeps going.
+          state.carry = (clock.follow === 'fluid' ? state.carry : 0) + along(payload.vx, payload.vy, clock.direction) / clock.span;
+        } else state.carry = 0;
         break;
       }
       return false;
@@ -101,14 +121,27 @@ export function clockInput(state, clock, kind, payload = {}, { reducedMotion = f
 /** Move a clock's state on by `dt` milliseconds. Returns whether it is still moving. */
 export function clockStep(state, clock, dt, { reducedMotion = false } = {}) {
   const ms = Math.max(0, Math.min(64, Number(dt) || 0));
+  const fluid = clock.follow === 'fluid' && !reducedMotion;
   if (state.carry) {
-    state.target = clamp01(state.target + state.carry * ms);
-    state.carry *= Math.exp(-ms / CARRY_MS);
-    if (Math.abs(state.carry) < 2e-5 || state.target === 0 || state.target === 1) state.carry = 0;
+    if (state.holding) state.carry *= Math.exp(-ms / FLUID_HOLD_MS);
+    else {
+      state.target = clamp01(state.target + state.carry * ms);
+      state.carry *= Math.exp(-ms / (fluid ? FLUID_CARRY_MS : CARRY_MS));
+    }
+    if (Math.abs(state.carry) < 2e-5 || (state.target === 0 && state.carry < 0) || (state.target === 1 && state.carry > 0)) state.carry = 0;
   }
   if (reducedMotion || clock.follow === 'exact') {
     state.shown = state.target;
     state.velocity = 0;
+  } else if (fluid) {
+    // Critically damped toward the target, solved exactly over the step: no jump in speed, no overshoot.
+    const t = ms / 1000;
+    const w = FLUID_OMEGA;
+    const c1 = state.shown - state.target;
+    const c2 = state.velocity + w * c1;
+    const decay = Math.exp(-w * t);
+    state.shown = state.target + (c1 + c2 * t) * decay;
+    state.velocity = (c2 - w * (c1 + c2 * t)) * decay;
   } else if (clock.follow === 'spring') {
     const s = ms / 1000;
     state.velocity += (SPRING.stiffness * (state.target - state.shown) - SPRING.damping * state.velocity) * s;

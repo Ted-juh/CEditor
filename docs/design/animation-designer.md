@@ -128,8 +128,8 @@ turn the mouse into a value, as now. Animation only listens to the states and ev
 A scene's clock is time by default. It can instead be the control's value (today's sequences already
 follow a value), the pointer's x or y over the control, a drag, or the wheel. The scene maps the
 input to its own length ("drag up 0 → 130 px moves the scene 0 → 100 %"), follows it exactly,
-smoothly or on a spring, and on letting go springs back, stays, or carries on with the drag's
-speed. The mockup's example is a cover dragged up to show the controls under it.
+smoothly, on a spring or fluidly, and on letting go springs back, stays, or carries on with the
+drag's speed. The mockup's example is a cover dragged up to show the controls under it.
 
 Rules:
 
@@ -771,13 +771,14 @@ above planned.
   - `controlId`: the control it listens to;
   - `span`: pixels for the whole scene for a drag (130 by default), notches for the wheel (10);
   - `direction`: up, down, left or right, for a drag;
-  - `follow`: exact, smooth or spring;
+  - `follow`: exact, smooth, spring or fluid;
   - `release`: what a drag does when let go (stay, back or carry on), and what the pointer clocks
     do when the pointer leaves (stay or back).
 - **The maths** is `utils/sceneClock.js`, pure. An input sets where the scene should be, 0 to 1;
   each frame moves what is shown towards it. Smooth closes about 63 % of the gap in 90 ms. The
   spring is damped a little under critical, so it overshoots by about 1 % and settles. A drag let go
-  with **carry** keeps its speed, which falls to about 37 % in 300 ms.
+  with **carry** keeps its speed, which falls to about 37 % in 300 ms. Fluid is critically damped
+  (it never passes the target) and carries for 900 ms; see "As built: Fluidly", below.
 - **The runtime** (`utils/sceneRuntime.js`) takes `input(controlId, kind, payload)`. A driven scene
   is always on show, posed at its clock's position. It is held at its start until the hand first
   moves it, and its value clock starts where the value already is. It never answers a trigger,
@@ -2254,6 +2255,67 @@ WebKitGTK).
 Verified: Preview in Chromium, driven by the mouse (the wheel 48 notches down, the knob turned to "ALL
 OF IT", the wheel back up to the galaxy, lit), filmed, with no page errors; WebKitGTK through
 xdotool, measured, the gauge full at the bottom in both.
+
+## As built: Fluidly, a hand that travels (2026-12-03)
+
+The owner, after the Deep Zoom and the Night Drive: zooming with the wheel and driving with a drag
+"feels very unnatural, makes it slow down every time". It did, and measurably. Both clocks followed
+**smoothly**, which closes 63 % of the gap to where the hand put the scene in 90 ms: fast at once,
+then slower and slower. Each notch is a new gap, so a hand turning the wheel steadily, a notch every
+200 ms, moved the dive in surges and brakes five times a second (in `sceneClock.js` itself, from 11.5
+notches a second down to 1.4 and back; in Chromium, 0.12 to 0.94 worlds a second between the tenth
+and ninetieth percentile, under a hand averaging about half a world a second). The road was worse: a flick carried on with
+its speed for only 300 ms, and the next press stopped what was still moving dead, so every flick was
+a jolt, a short glide and a stop.
+
+**A fourth follow, `fluid` ("Fluidly")**, for a scene a hand travels through a notch or a flick at a
+time (`sceneClock.js`, `FLUID_*`):
+
+- **Critically damped** toward the target (`FLUID_OMEGA` 7 a second), solved exactly over each frame.
+  The speed never jumps, so a new notch does not start a surge: it bends a speed that is already
+  there. Critical damping never passes the target, so a dive stops where the wheel put it, with
+  nothing to spring back from.
+- **A drag let go carries on for 900 ms** (to 37 %), not 300.
+- **A press keeps what is still moving**, braking it (to 37 % in 250 ms) while the hand is on it. A
+  quick flick keeps most of the speed and adds its own on release. A hand held still stops the road
+  as a hand would.
+- **Reduced motion is unchanged**: the scene follows the hand exactly and does not carry on.
+
+What it costs is lag: under a steady hand the scene runs about two-sevenths of a second behind it,
+and it comes to rest half a second to 0.7 s after the last notch (within an eighth of a notch;
+smoothly, a quarter of a second). For a hand travelling, that is the glide wanted. For a scene that
+must stay under the finger, such as a cover dragged open, `smooth` or `exact` still fits, so `fluid`
+is offered beside them, not in their place.
+
+Measured in Chromium (`fluid/feel.mjs` in the session's scratch, production-mode server, the Deep
+Zoom with its Dive set to each follow; speeds in worlds a second, eight notches a world, over 50 ms):
+
+| Wheel | Follow | 10th pct | median | 90th pct | Within 1/8 notch after the last |
+| --- | --- | --- | --- | --- | --- |
+| a notch / 200 ms | smooth | 0.12 | 0.38 | 0.94 | 249 ms |
+| a notch / 200 ms | fluid | 0.38 | 0.48 | 0.54 | 554 ms |
+| a notch / 120 ms | smooth | 0.28 | 0.66 | 1.22 | 227 ms |
+| a notch / 120 ms | fluid | 0.60 | 0.72 | 0.78 | 697 ms |
+
+The frame rate did not move (52 to 55 a second either way): following a target costs nothing next to
+drawing the worlds.
+
+**The Showpieces use it.** The Deep Zoom's Dive and the Night Drive's Journey follow fluidly. The
+road is longer, 4,000 pixels to the city instead of 3,000: fluidly, a flick (120 pixels in 150 ms)
+went a quarter of the way instead of an eighth, and a road over in four flicks is not a journey. At
+4,000 a flick is a fifth of it, and flicked steadily, every half second, the road holds its speed
+within about 10 % (smoothly it swung by three-quarters).
+
+Found doing it, for repair:
+
+8. **A clock's span stops at 4,000** (`cleanClock`, pixels for a drag and notches for the wheel
+   alike). The Night Drive wanted a longer road than that allows. A guard against a slip of the
+   keyboard; 4,000 notches is absurd, 4,000 pixels is about four screens. *Repair, if wanted:* a
+   higher limit for a drag.
+
+`sceneClock.test.js` holds it: the steady wheel's speed within a third under `fluid` and swinging more
+than fivefold under `smooth`, the rest exactly at the target and never past it, the throw that goes
+further and adds, the hold that brakes, and reduced motion.
 
 ## Open
 

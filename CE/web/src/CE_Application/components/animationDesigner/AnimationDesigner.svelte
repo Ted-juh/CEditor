@@ -283,7 +283,7 @@
 
   // What moves a scene's playhead (utils/sceneClock.js): time, from its trigger, or a hand on a control.
   const CLOCK_LABELS = { time: 'Time, from its trigger', value: 'A control\'s value', drag: 'A drag on a control', wheel: 'The wheel on a control', pointerX: 'The pointer across a control', pointerY: 'The pointer down a control' };
-  const FOLLOW_LABELS = { exact: 'Exactly', smooth: 'Smoothly', spring: 'On a spring' };
+  const FOLLOW_LABELS = { exact: 'Exactly', smooth: 'Smoothly', spring: 'On a spring', fluid: 'Fluidly' };
   const RELEASE_LABELS = { stay: 'Stays', back: 'Goes back', carry: 'Carries on' };
   const DIRECTION_LABELS = { up: 'Up', down: 'Down', left: 'Left', right: 'Right' };
   /** Set a scene's clock; back to time drops it. A new clock starts on the picked control. */

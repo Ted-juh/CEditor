@@ -2332,7 +2332,11 @@ There is one Designer per panel, and it closes with its panel.
   button's key: a press on its margin then moves nothing, and the pointer is measured across that
   part alone.
 
-  **Follows** says how closely: **Exactly**, **Smoothly** (a little behind), or **On a spring**.
+  **Follows** says how closely: **Exactly**, **Smoothly** (a little behind), **On a spring**, or
+  **Fluidly**, for a hand that travels through the scene a notch or a flick at a time: the scene
+  keeps a steady speed while the hand does, instead of easing into each notch, and comes to rest
+  about half a second after it. A drag let go glides on longer, a second flick adds to it, and
+  holding the control still brakes it.
   With "reduce motion" on, a driven scene follows exactly and does not carry on after you let go.
 
   **Save as preset** keeps the whole scene, to put on other controls or another panel. **Library ›

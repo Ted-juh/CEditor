@@ -123,14 +123,14 @@ export function cleanTrigger(raw) {
  *   controlId  the control it listens to;
  *   span       how far moves the whole scene: pixels for a drag, notches for the wheel;
  *   direction  the way a drag moves it forward: up, down, left, right;
- *   follow     'exact', 'smooth', or on a 'spring';
+ *   follow     'exact', 'smooth', on a 'spring', or 'fluid' (steady under a steady hand; sceneClock.js);
  *   part       the part a drag, the wheel or the pointer is heard on; absent: the whole control;
  *   release    when the hand lets go (a drag, the pointer leaving): 'stay', spring 'back' to the start,
  *              or 'carry' on with the drag's speed.
  * Time is the default and is stored as no clock at all.
  */
 export const CLOCK_SOURCES = Object.freeze(['time', 'value', 'drag', 'wheel', 'pointerX', 'pointerY']);
-export const CLOCK_FOLLOWS = Object.freeze(['exact', 'smooth', 'spring']);
+export const CLOCK_FOLLOWS = Object.freeze(['exact', 'smooth', 'spring', 'fluid']);
 export const CLOCK_RELEASES = Object.freeze(['stay', 'back', 'carry']);
 export const DRAG_DIRECTIONS = Object.freeze(['up', 'down', 'left', 'right']);
 

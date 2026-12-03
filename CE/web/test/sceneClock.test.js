@@ -103,6 +103,74 @@ test('smooth follows a little behind and settles; spring overshoots a touch and 
   assert.equal(reduced.shown, 0.5, 'with reduced motion it follows exactly');
 });
 
+// Fluidly: a hand travelling through a scene, a notch or a flick at a time. Smoothly eased into each
+// notch, fast then slow, so a steady hand moved the Deep Zoom's dive in surges (sceneClock.js).
+test('fluidly, a steady hand moves the scene at a steady speed, and it rests where the hand left it', () => {
+  const speedsUnder = (follow) => {
+    const c = clock({ source: 'wheel', follow, span: 48 });
+    const s = createClockState();
+    const speeds = [];
+    let last = 0;
+    let most = 0;
+    for (let t = 0; t <= 3200; t += 16) {
+      if (t % 208 === 0 && t < 2080) clockInput(s, c, 'wheel', { notches: 1 });
+      clockStep(s, c, 16);
+      if (t > 800 && t < 2080) speeds.push(s.shown - last);
+      last = s.shown;
+      most = Math.max(most, s.shown);
+    }
+    return { ratio: Math.max(...speeds) / Math.min(...speeds), s, most };
+  };
+  const smooth = speedsUnder('smooth');
+  const fluid = speedsUnder('fluid');
+  assert.ok(smooth.ratio > 5, `smoothly, it surges and brakes at every notch: ${smooth.ratio}`);
+  assert.ok(fluid.ratio < 1.35, `fluidly, nearly steady: ${fluid.ratio}`);
+  assert.equal(fluid.s.shown, 10 / 48, 'at rest where ten notches put it');
+  assert.ok(fluid.most <= 10 / 48 + 1e-9, 'never past it');
+  assert.equal(cleanClock({ source: 'wheel', controlId: 'w', follow: 'fluid' }).follow, 'fluid');
+
+  const reduced = createClockState();
+  clockInput(reduced, clock({ source: 'wheel', follow: 'fluid', span: 4 }), 'wheel', { notches: 2 }, { reducedMotion: true });
+  assert.equal(reduced.shown, 0.5, 'with reduced motion it follows exactly');
+});
+
+test('fluidly, a throw carries on longer and adds to what still moves; holding the drag brakes it', () => {
+  const throwOnce = (follow) => {
+    const c = clock({ release: 'carry', span: 1000, follow });
+    const s = createClockState();
+    clockInput(s, c, 'press');
+    clockInput(s, c, 'release', { vx: 0, vy: -0.5 });
+    run(s, c, 4000);
+    return s.target;
+  };
+  assert.ok(throwOnce('fluid') > throwOnce('smooth') * 2, `${throwOnce('fluid')} against ${throwOnce('smooth')}`);
+
+  const c = clock({ release: 'carry', span: 1000, follow: 'fluid' });
+  const s = createClockState();
+  clockInput(s, c, 'press');
+  clockInput(s, c, 'release', { vx: 0, vy: -0.5 });
+  run(s, c, 400);
+  const moving = s.carry;
+  clockInput(s, c, 'press');
+  assert.equal(s.carry, moving, 'a hand on it does not stop it dead');
+  run(s, c, 96);
+  clockInput(s, c, 'release', { vx: 0, vy: -0.5 });
+  assert.ok(s.carry > 0.5 / 1000, `flicked again, faster than the flick alone: ${s.carry}`);
+
+  clockInput(s, c, 'press');
+  run(s, c, 1500);
+  clockInput(s, c, 'release', { vx: 0, vy: 0 });
+  assert.ok(s.carry < 0.5 / 1000 * 0.01, `held still, it braked, and let go it stays: ${s.carry}`);
+
+  const smooth = clock({ release: 'carry', span: 1000, follow: 'smooth' });
+  const t = createClockState();
+  clockInput(t, smooth, 'press');
+  clockInput(t, smooth, 'release', { vx: 0, vy: -0.5 });
+  run(t, smooth, 100);
+  clockInput(t, smooth, 'press');
+  assert.equal(t.carry, 0, 'smoothly, a hand on it stops it, as before');
+});
+
 test('a value clock starts where the value is; the pointer drives one across or down', () => {
   const value = clock({ source: 'value', follow: 'smooth' });
   const v = createClockState();

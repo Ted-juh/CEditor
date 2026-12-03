@@ -7903,9 +7903,9 @@
       "clock": {
         "source": "drag",
         "controlId": "ctrl_1752465012041",
-        "span": 3000,
+        "span": 4000,
         "direction": "down",
-        "follow": "smooth",
+        "follow": "fluid",
         "release": "carry"
       },
       "markers": [

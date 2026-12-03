@@ -78,7 +78,8 @@ test('the Night Drive: the journey is a drag on the road, carried on when let go
   const panel = collectionPanel('showpieces', 'night-drive');
   const journey = sceneNamed(panel, 'Journey');
   assert.deepEqual([journey.clock.source, journey.clock.controlId, journey.clock.direction, journey.clock.release], ['drag', idOf(panel, 'RoadTouch'), 'down', 'carry']);
-  assert.equal(journey.clock.span, ROAD.SPAN);
+  assert.equal(journey.clock.span, ROAD.SPAN, 'the road as long as it says: a clock takes no more than 4000');
+  assert.equal(journey.clock.follow, 'fluid', 'flicks glide on and add up, without a surge and a brake each');
   assert.equal(journey.markers.filter((marker) => marker.action === 'mile').length, ROAD.MILES);
   const parallax = sceneNamed(panel, 'Parallax');
   assert.deepEqual([parallax.clock.source, parallax.clock.controlId], ['pointerX', idOf(panel, 'SkyTouch')]);
@@ -219,7 +220,7 @@ test('the Deep Zoom: the wheel is the dive, the knob\'s value the answer, which 
   const panel = collectionPanel('showpieces', 'deep-zoom');
   const dive = sceneNamed(panel, 'Dive');
   const answer = sceneNamed(panel, 'Answer');
-  assert.deepEqual([dive.clock.source, dive.clock.controlId, dive.clock.span], ['wheel', idOf(panel, 'WheelTouch'), DIVE_SHAPE.NOTCHES]);
+  assert.deepEqual([dive.clock.source, dive.clock.controlId, dive.clock.span, dive.clock.follow], ['wheel', idOf(panel, 'WheelTouch'), DIVE_SHAPE.NOTCHES, 'fluid']);
   assert.deepEqual([answer.clock.source, answer.clock.controlId], ['value', idOf(panel, 'Knob')]);
   // Each world's light is its pattern, a place apart from the one the dive moves.
   const rises = [...WORLD_NAMES].reverse().map((name) => {

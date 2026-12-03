@@ -333,8 +333,10 @@ const HORIZON = 300;
 const F = 300;
 const Z_FAR = 14;
 const Z_NEAR = 1.15;
-// The journey: this many pixels of road pulled toward you take it from sunset to the city.
-const SPAN = 3000;
+// The journey: this many pixels of road pulled toward you take it from sunset to the city. Fluidly,
+// a flick glides three times as far as it did smoothly, and flicks add up, so the road is longer
+// than the 3000 it was: a flick is a fifth of the way, not a quarter. 4000 is the most a clock takes.
+const SPAN = 4000;
 const JOURNEY = 20000;
 const MILES = 50;
 /** The road's perspective, for the tests. */
@@ -632,7 +634,7 @@ function nightDrive() {
   const panel = f.scenes([
     { name: 'Boot', length: 3000, loop: false },
     { name: 'Glow', length: 3600, loop: true },
-    { name: 'Journey', length: JOURNEY, trigger: { type: 'script' }, loop: false, clock: { source: 'drag', control: 'RoadTouch', span: SPAN, direction: 'down', follow: 'smooth', release: 'carry' },
+    { name: 'Journey', length: JOURNEY, trigger: { type: 'script' }, loop: false, clock: { source: 'drag', control: 'RoadTouch', span: SPAN, direction: 'down', follow: 'fluid', release: 'carry' },
       markers: [...miles, ...times].sort((a, b) => a.at - b.at) },
     { name: 'Parallax', length: 1000, trigger: { type: 'script' }, loop: false, clock: { source: 'pointerX', control: 'SkyTouch', follow: 'spring', release: 'stay' } },
     { name: 'Lights', length: 1000, trigger: { type: 'script' }, loop: false, clock: { source: 'value', control: 'Lights', follow: 'smooth' } },
@@ -1063,7 +1065,7 @@ function deepZoom() {
   f.script('DeepZoom', DEEP_SCRIPT);
   const panel = f.scenes([
     { name: 'Opening', length: 3000, loop: false },
-    { name: 'Dive', length: DIVE, trigger: { type: 'script' }, loop: false, clock: { source: 'wheel', control: 'WheelTouch', span: NOTCHES, follow: 'smooth' },
+    { name: 'Dive', length: DIVE, trigger: { type: 'script' }, loop: false, clock: { source: 'wheel', control: 'WheelTouch', span: NOTCHES, follow: 'fluid' },
       markers: [{ at: DIVE, action: 'bottom' }] },
     { name: 'Answer', length: 1000, trigger: { type: 'script' }, loop: false, clock: { source: 'value', control: 'Knob', follow: 'smooth' } },
   ]);
