@@ -19,6 +19,7 @@
   import { patternFrameCap } from '../../CE_Application/stores/patternFrameCap.js';
   import { knownTileSize, patternEntries, patternImageUrl, patternStyles, readPattern } from '../../CE_Application/utils/patternLayers.js';
   import { parseTiming } from '../../CE_Application/utils/easing.js';
+  import { repaintsWhatMoves, devicePixelRatioNow } from '../../CE_Application/utils/renderEngine.js';
 
   /**
    * A mover whose speed changes — a state that sets the pattern faster or slower — keeps its place
@@ -147,10 +148,13 @@
 
   let reduced = $derived(reducedMotion || $systemReducedMotion);
   let cap = $derived(fps > 0 ? fps : $patternFrameCap);
+  // Where each step repaints what lies over the pattern (WebKitGTK), a slow one steps a device pixel
+  // at a time and no oftener (utils/patternLayers.js patternLayout).
+  const pixelRatio = repaintsWhatMoves() ? devicePixelRatioNow() : 0;
   let drawn = $derived(patternEntries(background)
     .filter(([, node]) => readPattern(node).place === place)
     .map(([name, node]) => {
-      const styles = patternStyles(node, naturalSize(node?.src), { width, height }, { reduced, fps: cap });
+      const styles = patternStyles(node, naturalSize(node?.src), { width, height }, { reduced, fps: cap, pixelRatio });
       return styles ? { name, ...styles, durationX: Number(/animation-duration:(\d+)ms/.exec(styles.moveX ?? '')?.[1]) || 0, durationY: Number(/animation-duration:(\d+)ms/.exec(styles.moveY ?? '')?.[1]) || 0 } : null;
     })
     .filter(Boolean));

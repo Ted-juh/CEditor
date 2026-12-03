@@ -74,6 +74,7 @@ import { lcdReadAt, lcdWriteAt, lcdRows, lcdLayoutIndex, lcdShownLayout, lcdZone
 import { layoutShowing, showLayout } from '../stores/displayLayouts.js';
 import { phaseNow, seekPhase } from '../stores/componentPhases.js';
 import { contextForControl } from '../utils/panelKey.js';
+import { measuringContext } from '../utils/measuringContext.js';
 import { recallNoProfileWords } from './presetWords.js';
 import { addScriptTrace } from '../stores/scriptConsole.js';
 import { envelopeRefusal, envelopePointParts } from './animEnvelope.js';
@@ -6416,15 +6417,14 @@ function drawMeasureImpl(text, opts) {
     return { width: str.length ? str.length * PIXEL_ADVANCE * scale - scale : 0,
              height: PIXEL_FONT_H * scale, exact: true };
   }
-  const canvas = typeof document !== 'undefined' && typeof document.createElement === 'function'
-    ? document.createElement('canvas') : null;
-  const ctx = canvas?.getContext?.('2d');
+  // A context kept for the font, so a script measuring every frame does not work out the page's
+  // style at each call (utils/measuringContext.js).
+  const ctx = measuringContext(`${size}px ${opts?.family || 'sans-serif'}`);
   if (!ctx) {
     // 0.6em per character is the usual rule of thumb for a proportional face. Said to be an
     // estimate rather than returned as though it were a measurement.
     return { width: str.length * size * 0.6, height: size, exact: false };
   }
-  ctx.font = `${size}px ${opts?.family || 'sans-serif'}`;
   return { width: ctx.measureText(str).width, height: size, exact: true };
 }
 

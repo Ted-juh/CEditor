@@ -75,6 +75,25 @@ Each command the scenario sends is numbered. The runner hears a command as the w
 changing, and two wheel notches in a row were the same title twice, which WebKit does not report: the
 first run waited at the top of the dive until it timed out, its notes lost.
 
+**What WebKitGTK spends a frame on** (item 1) needs WebKit's own tools, since a page's timing sees
+only its script. Two work here, and one does not:
+
+- *JavaScriptCore's samples*, through WebKit's HTTP inspector: `WEBKIT_INSPECTOR_HTTP_SERVER=127.0.0.1:9222`
+  in the runner's environment, and `view.get_settings().set_enable_developer_extras(True)` on the
+  view. Without `GIO_USE_NETWORK_MONITOR=base GIO_USE_PROXY_RESOLVER=dummy GSETTINGS_BACKEND=memory`
+  as well, the server deadlocks the UI process (GLib's network monitor, through libproxy and D-Bus).
+  `http://127.0.0.1:9222/` lists the targets; a WebSocket client on `socket/1/1/WebPage` reaches the
+  page through `Target.sendMessageToTarget` to its "page" target, and replies come back in
+  `Target.dispatchMessageFromTarget`. `ScriptProfiler.startTracking` with `includeSamples` gives the
+  samples, stacks and source places, in `ScriptProfiler.trackingComplete` after the stop. The scenario
+  marks its windows with console messages the client listens for.
+- *Native stacks of the main thread*: `eu-stack -p <pid> -1 -m -n 40` (elfutils), about 35 ms a
+  sample, in a loop through the gesture; then each address symbolised offline with `nm -C` against
+  `libwebkit2gtk-4.1-0-dbgsym` from `ddebs.ubuntu.com` (the build's id must match the library's), at
+  the module's base from `/proc/<pid>/maps`.
+- *Not the Timeline*: in this build every record's time is 0, whatever is started first. Its CPU
+  usage by thread is right.
+
 The harness costs nothing to speak of: each xdotool move is a 22 ms round trip, and 32 moves over the
 status bar with the panel hidden ran at 51 frames a second, as the panel did at rest. Numbers vary by
 about a quarter from run to run (the Reactor at rest has read 15, 17, 18, 23 and 25); compare
@@ -188,22 +207,31 @@ first half shows in Chromium and not here, where a frame's time goes to drawing 
   `sceneRuntime.test.js`.
 - **The Display panel's Colors tab scanned the document 80 ms after every change** (Storm), so a
   running script kept it scanning. In Preview, a second.
+- **Measuring text worked out the whole page's style, in WebKitGTK** (item 1). Each layout set a font
+  on a new canvas, and WebKit brings the document's style up to date to set one: 13 ms a set,
+  mid-frame, four a move of the Reactor's core. Text is measured in a context kept for its font
+  (`utils/measuringContext.js`): 27 ms a move. Held by `measuringContext.test.js`.
+- **A slow pattern repainted the panel over it every frame, in WebKitGTK** (item 4). It steps a device
+  pixel at a time there and no oftener: the Reactor at rest from 14 or 15 frames a second to 17 to 22.
+  Held by `patternLayers.test.js`.
 
 ## Open, as repair items
 
-In the order I would take them: the first is the largest gap and still unexplained, the next three
-are known causes with a known shape of fix, the rest are smaller. Item 9, found on the Deep Zoom
+In the order I would take them: the first was the largest gap and is now explained (and a part of it
+repaired), the next three are known causes with a known shape of fix, the rest are smaller. Item 9, found on the Deep Zoom
 after the rest were written, belongs with 4 and 5: a known cause, its fixes still to be measured.
 Items 10 and 11 came from Storm: 10 goes with 2, and 11 wants measuring on Windows before anything is
 done about it.
 
-### 1. WebKitGTK: a move of the core costs 150 to 200 ms of main thread, unexplained
+### 1. WebKitGTK: a move of the core costs 150 to 200 ms of main thread
 
-The Reactor's core drives the panel's scene by its value, so each move re-poses most of the panel.
-What it is not, each measured in WebKitGTK during the same turn:
+*Found, 2026-12-03, and a part of it repaired: the rest is painting and style, item 4's kind.* The
+Reactor's core drives the panel's scene by its value, so each move re-poses most of the panel. What it
+was found not to be, each measured in WebKitGTK during the same turn:
 
-- **Not painting.** With every control but the core hidden (`visibility: hidden`), the turn still
-  ran at 10 to 12 frames a second, against 51 at rest.
+- **Not painting alone.** With every control but the core hidden (`visibility: hidden`), the turn still
+  ran at 10 to 12 frames a second, against 51 at rest. (Hidden, a control's style is still worked
+  out, and that is where the rest of the time went; below.)
 - **Not layout.** Every geometry read the turn makes (`getBoundingClientRect`, `offset*`,
   `client*`, `getBBox`, `getCTM` and the rest, wrapped and timed): 149 calls, 6 ms in all.
   Forcing style and layout right after each move's handlers took 0.1 ms; inside the frame, 1 ms.
@@ -214,12 +242,40 @@ What it is not, each measured in WebKitGTK during the same turn:
   over the Reactor's 37 controls ran 1.7 times slower than in Chromium, not five.
 
 Each xdotool move waits for the page, so a move's cost is its share of the turn: about 200 ms as
-drawn and 150 with the rest hidden. Chromium spends about 45 ms of script a move on the same turn
-(1.8 s of the 3.2 s sampled over 40 moves, what plays at rest included; item 2), and 1.7 times
-that is about 80. The other seventy or more is unattributed. **Next step:** profile the turn with WebKit's own inspector
-(`WEBKIT_INSPECTOR_SERVER=127.0.0.1:9222` and its timeline, or the GTK inspector in a non-headless
-run), which sees what a page's own timing cannot. Until it is found, a Showpiece's main gesture is
-unusable in the Linux app.
+drawn and 150 with the rest hidden. Chromium spends about 45 ms of script a move on the same turn,
+and 1.7 times that is about 80. The other seventy was what a page's own timing could not see.
+
+**What WebKit's own tools saw.** Its inspector (how, under "How to measure it again") sampled
+JavaScriptCore through the turn, and a sampler outside the process took the main thread's native
+stacks, symbolised against Ubuntu's debug symbols for WebKitGTK:
+
+- **A font set that worked out the page's style.** Text was laid out on a canvas made for the purpose,
+  a new one each time (`canvasControlTextLayout.js`, the LCD's and the text editor's measures, the
+  script API's `measure`), and its `font` set before measuring. WebKit's `setFont` brings the
+  document's style up to date first, to resolve a size like `larger`, and returns early only when the
+  same font is set again on the same context. In the middle of a frame whose style was not worked out
+  yet, each was the whole page's style, there and then: 53 font sets in twelve moves, 680 ms, 13 ms
+  each. In a benchmark with the style up to date the same set cost nothing, which is how it hid.
+- **Painting, 46% of the main thread's samples**: filling backgrounds (`BackgroundPainter`, with
+  Skia's `SkScan::AntiFillRect` and `rect_memset32` under it) and putting layers back together
+  (`SkCanvas::internalRestore`), all in software. Most of the panel moves at each move, and WebKitGTK
+  repaints what moved and what overlaps it.
+- **Style, 21%** (`Document::resolveStyle`): the re-posed controls' animations set again.
+- **Script, about a quarter**: item 2's kind, as in Chromium.
+
+**Repaired:** text is measured in a context kept for its font (`utils/measuringContext.js`), whose
+font is set once, so measuring no longer forces the page's style. Alternating the two in one run, a
+move went from 225 to 198 ms: about 27 ms a move, not all of the 57 the font sets took, since the
+style they forced is worked out once in the frame anyway. With item 4's repair as well, a move costs
+157 to 165 ms (about 200 to 225 before). `measuringContext.test.js`.
+
+**What is left** is the panel repainted and its style worked out at every move, in software, which is
+what WebKitGTK does with a panel that moves: no single cost to take away. **Repair**, if the Linux app
+is to bear a gesture that re-poses a whole panel: fewer things moved at each move (a scene whose clips
+are mostly still between moves); the controls a scene moves drawn as bitmaps (item 5's repair); or
+WebKitGTK's compositing, which the app turns off (`WEBKIT_DISABLE_COMPOSITING_MODE`) for reasons
+outside this record. Until then a Showpiece's main gesture is slow in the Linux app, though no longer
+unexplained.
 
 ### 2. A write to any control wakes every control (both engines)
 
@@ -340,19 +396,39 @@ none was changed; each would take `trailRibbons` the same way.
 
 ### 4. WebKitGTK: a pattern moving under the whole panel
 
-The Reactor's hull is a label the size of the panel with a pattern that drifts (`pattern-move-y`).
-In Chromium it is a composited layer and costs nothing; in WebKitGTK it repaints the hull, and
-everything drawn over it, every frame. Stopping it alone took the Reactor at rest from 18 to 36
-frames a second, the largest single gain. With the pattern, the field and the Scope all stopped, 45;
-with every animation paused as well, 52.
+*Repaired, 2026-12-03, as far as stepping goes.* The Reactor's hull is a label the size of the panel
+with a pattern that drifts (`pattern-move-y`, 12 px a second). In Chromium it is a composited layer
+and costs nothing; in WebKitGTK it repaints the hull, and everything drawn over it, every frame.
+Stopping it alone took the Reactor at rest from 18 to 36 frames a second, the largest single gain.
+With the pattern, the field and the Scope all stopped, 45; with every animation paused as well, 52.
 
-**Repair**, to be chosen: let a moving pattern step at a lower rate in WebKitGTK; draw it into a
-canvas once and move that (WebKitGTK still repaints what is over it, so this helps only if the
-pattern's own drawing is the cost, which is untested); or have the Animation tab warn that a loop on
-a control as large as the panel costs every frame in the Linux app, as the Effects tab warns of
-filters. Measuring a canvas-drawn pattern against the CSS one is the cheap first step.
+The native profile at rest says why: 82% of the main thread is painting, and of it the mask that
+places the pattern (`paintMask` 22%), putting layers back together (`internalRestore` 29%) and
+drawing the pattern's SVG tile (`drawPattern` 14%). It is the repaint the move sets off, not the
+pattern's own drawing: a PNG tile in place of the SVG drew the same (22 and 22 frames a second, the SVG
+20 and 22), so the canvas-drawn pattern the record proposed would not help. How often it moves does:
+the pattern capped at 30 steps a second drew the Reactor at rest at 15 or 16, at 12 at 17 to 19, at 6
+at 28 or 29, and with no pattern at 40.
+
+**Repaired:** where every step repaints what lies over the pattern (WebKitGTK,
+`utils/renderEngine.js` `repaintsWhatMoves`), a pattern slower than a device pixel a frame steps a
+device pixel at a time and no oftener (`patternLayers.js` `patternLayout`, `{ pixelRatio }`): the
+hull's 12 px a second is 12 steps, each a pixel, so it moves as smoothly as the screen can show it and
+repaints a fifth as often. The Reactor at rest went from 14 or 15 frames a second to 17 to 22 in the
+same session. Chromium is unchanged, and so is a pattern faster than a pixel a frame.
+`patternLayers.test.js`.
+
+**What is left:** a fast pattern under a large control still repaints it every frame, and the 17 to
+22 is still well short of 60, the rest being the field, the Scope and the panel's loops (items 3 and
+8). The Animation tab warning of a loop on a control as large as the panel in the Linux app, as the
+Effects tab warns of filters, is not built.
 
 ### 5. WebKitGTK: the road repaints its whole half of the panel, filters and shadows on top
+
+*Open.* Not taken with items 1 and 4: its repair is a new way of drawing a control (a bitmap a scene
+moves), which wants designing for every type a scene can move, and the profile of item 1 says it would
+serve that item as well. Item 4's repair does not reach it: the road's clips move faster than a pixel
+a frame.
 
 Pulling the Night Drive's road moves some forty clips (dashes, the grid's cross-lines, posts and
 palms) over the sky. In WebKitGTK that ran at 17 to 19 frames a second. Taking every filter off
@@ -382,6 +458,9 @@ breakpoint in `get_error` names the state and the writer) and write it once a fl
 against a production-mode server is now the rule for the record above.
 
 ### 7. WebKitGTK: the Night Drive's first paint takes four to five seconds
+
+*Open, and the least of them:* it is the canvas, once, as the panel opens, with nothing moving; its
+fifteen pictures are SVG drawn as label backgrounds (`Background.Fill.imageSrc`, data URIs).
 
 Opened on the canvas, it drew at 9 to 23 frames a second for its first four or five seconds, then
 at 62 with nothing playing. Chromium is at 60 throughout. It is the first paint of the sky's
@@ -422,6 +501,26 @@ into a bitmap once at the size it is drawn largest, where that is bounded (it is
 a panel is 10,000 pixels across, so a picture would need one bitmap per decade); and for WebKitGTK,
 nothing short of drawing fewer pixels a frame, since it repaints what moves regardless. Whether
 WebKit draws a picture scaled ten times only where it is visible was not measured.
+
+*Measured, 2026-12-03: `will-change` is not the repair.* Chromium, production, the same dive (48
+notches 100 ms apart, then 48 back up), two runs of each, alternated:
+
+| Variant | Down the dive | Back up |
+|---|---|---|
+| As it is | 40 (183 to 200 ms) | 40 to 41 (167 to 183 ms) |
+| `will-change: transform` on the six worlds throughout | **59** (33 to 50 ms) | 26 to 27 (817 to 850 ms) |
+| The same, set while a world's scale moves, dropped for a frame each time it doubles or halves (87 rasters), and when it stops | 40 to 41 | 40 to 42 |
+| The same, at each factor of four (39 rasters) | 40 | 41 |
+
+Held throughout, Chromium keeps each world's raster at the scale it had when the hint was set (the
+deeper worlds at a hundredth) and never draws it again: the dive is smooth and the Synth world at the
+bottom is a smear of blocks, and stays one once the wheel stops; back up, the raster of a world grown
+ten times is drawn at last, and the frames run to 850 ms. Raster at fewer scales, the ladder, buys
+nothing: each raster of a world at ten times is dear enough that 39 of them cost what drawing it
+afresh did (and the ladder reads each world's computed `scale` every frame). So nothing was changed.
+What is left is the second and third repairs above: fewer pixels a frame, or a picture that is not
+vector. The scene scales a control by the CSS `scale` property, not `transform`; a measurement
+reading `transform` reads 1 throughout.
 
 ### 10. A value a script eases is written to the panel every frame
 

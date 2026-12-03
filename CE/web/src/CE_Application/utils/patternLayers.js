@@ -214,13 +214,21 @@ const mod = (value, size) => ((value % size) + size) % size;
 const argbCss = (argb) => `#${argb.slice(2)}${argb.slice(0, 2)}`;
 // Longer than this and a loop is standing still to anyone watching; it is drawn still instead.
 const LONGEST_LOOP_MS = 600000;
+// What "every frame" is taken to be when a pixel's steps are weighed against it.
+const EVERY_FRAME = 60;
 
-/** One axis's mover: how long a tile takes to pass, which way, and whether the clock ticks. */
-function mover(distance, velocity, fps) {
+/**
+ * One axis's mover: how long a tile takes to pass, which way, and whether the clock ticks.
+ * `pixelRatio` (device pixels a px), where it is given, steps the slide a device pixel at a time
+ * when that is less often than `fps` (or every frame): see `patternLayout`.
+ */
+function mover(distance, velocity, fps, pixelRatio = 0) {
   if (!velocity) return null;
   const duration = (distance / Math.abs(velocity)) * 1000;
   if (!(duration > 0) || duration > LONGEST_LOOP_MS) return null;
-  const steps = fps > 0 ? Math.max(1, Math.round((duration / 1000) * fps)) : 0;
+  const perPixel = pixelRatio > 0 ? Math.abs(velocity) * pixelRatio : 0;
+  const rate = perPixel > 0 && perPixel < (fps > 0 ? fps : EVERY_FRAME) ? perPixel : fps;
+  const steps = rate > 0 ? Math.max(1, Math.round((duration / 1000) * rate)) : 0;
   return {
     duration: Math.max(1, Math.round(duration)),
     reverse: velocity < 0,
@@ -234,8 +242,14 @@ function mover(distance, velocity, fps) {
  * How one pattern is drawn in a box: the tile's size, the painted area, and a mover for each axis it
  * travels on (null for one it does not). `natural` is the image's own size in px.
  * `{ reduced }` draws it still; `{ fps }` caps how often it moves (0: every frame).
+ *
+ * `{ pixelRatio }`, given where every step of a pattern repaints what lies over it (WebKitGTK, which
+ * does not composite: utils/renderEngine.js), moves a slow pattern a device pixel a step and no
+ * oftener: 12 px a second at a ratio of 1 is 12 steps a second. The Reactor's hull is a label the size
+ * of the panel whose pattern drifts at that speed, and each step repainted the panel: 14 frames a
+ * second at rest, 40 with the pattern taken out (docs/design/animation-performance.md, item 4).
  */
-export function patternLayout(pattern, natural, box, { reduced = false, fps = 0 } = {}) {
+export function patternLayout(pattern, natural, box, { reduced = false, fps = 0, pixelRatio = 0 } = {}) {
   const tileW = Math.max(1, Number(natural?.width) * pattern.scale || 0);
   const tileH = Math.max(1, Number(natural?.height) * pattern.scale || 0);
   const width = Math.max(0, Number(box?.width) || 0);
@@ -258,8 +272,8 @@ export function patternLayout(pattern, natural, box, { reduced = false, fps = 0 
     tile: { width: tileW, height: tileH },
     area,
     position: { x: positionX, y: positionY },
-    moveX: mover(tileW, vx, fps),
-    moveY: mover(tileH, vy, fps),
+    moveX: mover(tileW, vx, fps, pixelRatio),
+    moveY: mover(tileH, vy, fps, pixelRatio),
   };
 }
 

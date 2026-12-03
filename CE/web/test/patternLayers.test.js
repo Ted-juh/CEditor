@@ -29,6 +29,7 @@ import {
   patternsMove,
   readPattern,
 } from '../src/CE_Application/utils/patternLayers.js';
+import { repaintsWhatMoves } from '../src/CE_Application/utils/renderEngine.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { setNestedValue } from '../src/CE_Application/stores/controlTreeUtils.js';
 import { isScenery } from '../src/CE_Application/utils/sceneryModel.js';
@@ -230,4 +231,31 @@ test('on the design canvas they are drawn still: the canvas never moves on its o
   const { body } = render(CanvasControl, { props: { control: waved, scale: 1, editorInteractionEnabled: true } });
   assert.equal((body.match(/class="pattern-layer/g) ?? []).length, 2, 'both drawn');
   assert.ok(!/pattern-move-[xy]/.test(body), 'neither moving');
+});
+
+test('where every step repaints, a slow pattern steps a device pixel at a time and no oftener', () => {
+  const tile = { width: 100, height: 50 };
+  const box = { width: 400, height: 200 };
+  // The Reactor's hull: 12 px a second down. A tile of 50 passes in 50/12 s, in 50 one-pixel steps.
+  const hull = patternLayout(readPattern({ speed: 12, direction: 90 }), tile, box, { pixelRatio: 1 });
+  assert.equal(hull.moveY.timing, 'steps(50, jump-end)');
+  assert.equal(hull.moveY.duration, Math.round((50 / 12) * 1000));
+  // Two device pixels a px: twice the steps, each one device pixel.
+  assert.equal(patternLayout(readPattern({ speed: 12, direction: 90 }), tile, box, { pixelRatio: 2 }).moveY.timing, 'steps(100, jump-end)');
+  // A pattern faster than a pixel a frame is left smooth, or to the page's cap.
+  assert.equal(patternLayout(readPattern({ speed: 200 }), tile, box, { pixelRatio: 1 }).moveX.timing, 'linear');
+  assert.equal(patternLayout(readPattern({ speed: 200 }), tile, box, { pixelRatio: 1, fps: 30 }).moveX.timing, 'steps(15, jump-end)');
+  // Under a cap it is the slower of the two: 12 pixels a second under 30, the cap's 30 under 40.
+  assert.equal(patternLayout(readPattern({ speed: 12 }), tile, box, { pixelRatio: 1, fps: 30 }).moveX.timing, 'steps(100, jump-end)');
+  assert.equal(patternLayout(readPattern({ speed: 40 }), tile, box, { pixelRatio: 1, fps: 30 }).moveX.timing, 'steps(75, jump-end)');
+  // Without a ratio (Chromium, which moves a layer without painting) nothing changes.
+  assert.equal(patternLayout(readPattern({ speed: 12, direction: 90 }), tile, box).moveY.timing, 'linear');
+});
+
+test('only WebKitGTK is taken to repaint what moves', () => {
+  assert.equal(repaintsWhatMoves('Mozilla/5.0 (X11; Ubuntu; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15'), true);
+  assert.equal(repaintsWhatMoves('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'), false);
+  assert.equal(repaintsWhatMoves('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0'), false);
+  assert.equal(repaintsWhatMoves('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'), false);
+  assert.equal(repaintsWhatMoves(''), false);
 });
