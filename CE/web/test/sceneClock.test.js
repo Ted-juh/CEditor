@@ -151,6 +151,7 @@ test('the runtime: a driven scene is always on show, posed where its clock is, a
   assert.equal(sceneWaitsFor(fader, { type: 'open' }), false);
   runtime.open();
   assert.deepEqual(runtime.plays().map((p) => [p.scene.id, p.phase, p.at]), [['f', 'a', 0]], 'at its start, posed');
+  assert.equal(runtime.plays()[0].driven, true, 'and marked as driven: a value clip holds its end there (valueDrawn.js)');
   assert.equal(runtime.start('f'), false, 'a driven scene is not played by time');
 
   assert.deepEqual(runtime.input('other', 'press'), []);

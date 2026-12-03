@@ -72,13 +72,25 @@ const clipEnd = (clip) => clip.start + clip.length * timesOf(clip);
  * clip playing then, in whichever of its runs; before the first starts, its first frame (a clip
  * holds its first frame before it starts, as every clip does); after the last ends, nothing: the
  * value is handed back.
+ *
+ * `driven`: the scene is one a gesture drives, posed where its clock is. At a clip's very end such a
+ * clip draws its last frame: a wheel turned all the way or a knob at its top holds the scene at its
+ * end, and a clip over the whole scene ends exactly there, so read as over it let go of the value just
+ * as the scene arrived (the Deep Zoom's depth gauge emptied at the bottom of the dive). Every other
+ * play hands back at the end, as it always did: a scene that has run out, or that a script holds at
+ * its end, stays posed there, and a preset's last frame is the value itself, which drawn as a frame
+ * would draw over the control's own value animations for ever (a meter's needle test, in
+ * browser-checks/scenePlayback.mjs). A clip that starts where another ends takes over there.
  */
-export function sceneDrawnValue(scene, controlId, elapsed, live) {
+export function sceneDrawnValue(scene, controlId, elapsed, live, { driven = false } = {}) {
   const clips = valueClipsOf(scene, controlId);
   if (!clips.length || !Number.isFinite(elapsed)) return null;
   let playing = null;
-  for (const clip of clips) if (elapsed >= clip.start && elapsed < clipEnd(clip)) playing = clip;
-  if (playing) return valueEffectAt(playing.effect, ((elapsed - playing.start) % playing.length) / playing.length, live);
+  for (const clip of clips) if (elapsed >= clip.start && (elapsed < clipEnd(clip) || (driven && elapsed === clipEnd(clip)))) playing = clip;
+  if (playing) {
+    const into = elapsed >= clipEnd(playing) ? 1 : ((elapsed - playing.start) % playing.length) / playing.length;
+    return valueEffectAt(playing.effect, into, live);
+  }
   if (elapsed < clips[0].start) return valueEffectAt(clips[0].effect, 0, live);
   return null;
 }
@@ -104,8 +116,9 @@ export function ownValuePlay(controlId, run) {
 
 /**
  * The drawn value for a control from every scene on it: `{ value, running }`. `value` is null when
- * the value is drawn as it is. Plays are `{ scene, at, … }`: posed at `at` (ms), or running, in which
- * case `elapsedOf(play)` says how far in. The last play that draws something wins, as the last
+ * the value is drawn as it is. Plays are `{ scene, at, driven?, … }`: posed at `at` (ms), `driven`
+ * by a gesture's clock (sceneRuntime.js), or running, in which case `elapsedOf(play)` says how far
+ * in. The last play that draws something wins, as the last
  * animation on a property does. `running` is whether one still has a value clip ahead of it, which
  * is how long the control keeps asking for frames.
  */
@@ -115,7 +128,7 @@ export function drawnValueFor(plays, controlId, live, { elapsedOf = () => 0, dra
   for (const play of plays ?? []) {
     const posed = Number.isFinite(play?.at);
     const elapsed = posed ? play.at : elapsedOf(play);
-    const drawn = sceneDrawnValue(play?.scene, controlId, elapsed, live);
+    const drawn = sceneDrawnValue(play?.scene, controlId, elapsed, live, { driven: posed && play.driven === true });
     if (drawn !== null) value = drawn;
     if (!posed && elapsed < valueClipsEnd(play?.scene, controlId)) running = true;
   }

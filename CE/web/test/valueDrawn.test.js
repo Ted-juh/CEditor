@@ -68,6 +68,30 @@ test('a scene draws its value clip while it plays, its first frame before it, an
   assert.equal(sceneControlOutput(scene, 'knob').parts.size, 0, 'and no CSS animation for it');
 });
 
+// A scene a gesture drives is held at its end when its clock is, and a clip over the whole scene ends
+// exactly where the clock stops. Found on the Deep Zoom: its depth gauge, a value clip from empty to
+// full over the dive, emptied at the bottom. Every other play still hands back there: one that ran
+// out, or that a script holds at its end, is posed there too, and a preset ends on the value itself,
+// which held as a frame drew over a meter's own needle animation (browser-checks/scenePlayback.mjs).
+test('a value clip at its very end: driven there, its last frame; posed there otherwise, the value', () => {
+  const fill = { kind: 'value', easing: 'linear', frames: [{ at: 0, value: 0 }, { at: 1, value: 1 }] };
+  const scene = { id: 'dive', length: 6000, clips: [clip({ controlId: 'gauge', length: 6000, effect: fill })] };
+  assert.equal(drawnValueFor([{ scene, at: 6000, driven: true }], 'gauge', 0).value, 1, 'a wheel at the bottom: full, not handed back');
+  assert.equal(drawnValueFor([{ scene, at: 3000, driven: true }], 'gauge', 0).value, 0.5);
+  assert.equal(drawnValueFor([{ scene, at: 6000 }], 'gauge', 0.25).value, null, 'run out, or held by a script: the value');
+  const own = { scene: { id: 'own', clips: [clip({ controlId: 'gauge', length: 1000, effect: fill })] }, at: null };
+  const swept = { id: 'swept', length: 1000, clips: [clip({ controlId: 'gauge' })] };
+  assert.equal(drawnValueFor([own, { scene: swept, at: 1000 }], 'gauge', 0.25, { elapsedOf: () => 500 }).value, 0.5,
+    'a sweep posed at its end does not draw over what still plays');
+  const twice = { id: 't', clips: [clip({ controlId: 'gauge', length: 1000, effect: fill, iterations: 2 })] };
+  assert.equal(sceneDrawnValue(twice, 'gauge', 2000, 0, { driven: true }), 1, 'the end of its last run, not the start of another');
+  assert.equal(sceneDrawnValue(twice, 'gauge', 1000, 0, { driven: true }), 0, 'between runs, the next begins');
+  const empty = { kind: 'value', easing: 'linear', frames: [{ at: 0, value: 0.7 }, { at: 1, value: 0 }] };
+  const relay = { id: 'r', clips: [clip({ controlId: 'gauge', length: 1000, effect: fill }), clip({ id: 'v2', controlId: 'gauge', start: 1000, length: 1000, effect: empty })] };
+  assert.equal(sceneDrawnValue(relay, 'gauge', 1000, 0, { driven: true }), 0.7, 'the next clip, from its first frame');
+  assert.equal(sceneDrawnValue(relay, 'gauge', 2000, 0.3, { driven: true }), 0, 'and the last held at its end');
+});
+
 test('plays: posed at a moment or running; the later one wins; the hand always wins', () => {
   const scene = { id: 's', clips: [clip()] };
   const posed = drawnValueFor([{ scene, at: 550 }], 'knob', 0.2);

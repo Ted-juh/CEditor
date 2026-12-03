@@ -24,8 +24,9 @@
  * reduced motion on, a started scene goes straight to that last frame. These are the defaults put to
  * the owner with step 5b's questions on 2026-11-24, to be changed here if the answers differ.
  *
- * `plays()` is `[{ scene, phase, at }]`, `at` null while it runs. The timers are injected, so it is
- * tested without a clock.
+ * `plays()` is `[{ scene, phase, at, driven? }]`, `at` null while it runs; `driven` on a scene a
+ * gesture drives, posed where its clock is, which a value clip holds at its very end
+ * (valueDrawn.js). The timers are injected, so it is tested without a clock.
  *
  * WHICH DRAWS ON TOP. Every scene that has played stays drawn, held at its end, and where two of
  * them move the same thing of the same control the one later in `plays()` wins. A scene that has
@@ -369,7 +370,7 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
         // A scene a gesture drives is always on show, held where its clock is: at its start until
         // the hand first moves it.
         if (scene.clock) {
-          out.push({ scene, phase: 'a', at: (clocks.get(scene.id)?.shown ?? 0) * scene.length });
+          out.push({ scene, phase: 'a', at: (clocks.get(scene.id)?.shown ?? 0) * scene.length, driven: true });
           if (started.has(scene.id)) live.add(scene.id);
           continue;
         }
