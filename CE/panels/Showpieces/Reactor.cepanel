@@ -245,7 +245,7 @@
       "_children": {
         "Core": {"name":"Heat","id":"ctrl_1764433557001","controlType":"Label"},
         "Transform": {"x":170,"y":-18,"width":660,"height":560,"opacity":0},
-        "Background": {"_children":{"Fill":{"colour":"00000000","solidEnabled":false,"gradientEnabled":true,"gradient":{"type":"radial","centerX":50,"centerY":50,"stops":[{"position":0,"color":"rgba(255,90,30,0.55)"},{"position":45,"color":"rgba(255,60,20,0.18)"},{"position":100,"color":"rgba(0,0,0,0)"}]}},"Border":{"enabled":false}}},
+        "Background": {"_children":{"Fill":{"colour":"00000000","solidEnabled":false,"gradientEnabled":true,"gradient":{"type":"radial","centerX":50,"centerY":50,"stops":[{"position":0,"color":"#8CFF5A1E"},{"position":45,"color":"#2EFF3C14"},{"position":100,"color":"#00000000"}]}},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
       },
       "_type": "Control"

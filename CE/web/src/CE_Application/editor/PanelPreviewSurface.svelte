@@ -8,6 +8,8 @@
   import { getContext, onDestroy, setContext, untrack, tick } from 'svelte';
   import { choiceKeyIndex } from '../utils/choiceKeyboard.js';
   import { CONTROL_SET_CONTEXT_KEY, CONTROL_SET_LAMP_CONTEXT_KEY, CONTROL_SET_SOURCES_CONTEXT_KEY, controlSetForPanel } from '../models/controlSets.js';
+  import { keptIfSame, samePlain } from '../utils/keptIfSame.js';
+  const NO_SETS = Object.freeze([]);
   import { PANEL_SURFACE_CONTEXT_KEY } from '../utils/linearEdges.js';
   import { resolveControlFamily, resolveControlForSet } from '../models/controlSetFamilies.js';
   import PanelSolidLayer from './PanelSolidLayer.svelte';
@@ -396,20 +398,26 @@
   // The set this panel's controls resolve their colour tokens against. Through context rather
   // than the editor's store because the Player renders a document the editor's panel list has
   // never seen — CanvasControl prefers this when present (stores/controlSets.js).
-  setContext(CONTROL_SET_CONTEXT_KEY, () => controlSetForPanel(panel));
+  //
+  // Read through deriveds, here and in every control's props, never from `panel` directly: a write
+  // to any control replaces the panel, and whatever reads the panel for its set works itself out
+  // again for every control on it. Through a derived the set is the same object, so nothing does.
+  let panelControlSet = $derived(controlSetForPanel(panel));
+  let panelSetList = $derived(panel?.controlSets ?? NO_SETS);
+  let panelSetSourcesNow = $derived({ document: panelSetList });
+  setContext(CONTROL_SET_CONTEXT_KEY, () => panelControlSet);
   setContext(PANEL_SURFACE_CONTEXT_KEY, () => panel);
   // A set pinned to one control is looked up among the panel's own sets too (the Player has no
   // library: a set the panel uses is carried in the document).
-  const panelSetSources = () => ({ document: panel?.controlSets ?? [] });
+  const panelSetSources = () => panelSetSourcesNow;
   setContext(CONTROL_SET_SOURCES_CONTEXT_KEY, panelSetSources);
   // The set's lamp, for every material filter on this panel; and the set's own material for the
   // panel behind the controls (a black tolex, a bead-blasted plate), lit by the same lamp
   // (PanelSolidLayer, which draws it once rather than under every repaint).
-  setContext(CONTROL_SET_LAMP_CONTEXT_KEY, () => controlSetForPanel(panel)?.lamp ?? null);
+  setContext(CONTROL_SET_LAMP_CONTEXT_KEY, () => panelControlSet?.lamp ?? null);
   // The zoom, for the materials beneath that draw their light once (EffectSurfaceActive): a new zoom
   // asks for it at the new density.
   setContext(SURFACE_SCALE_CONTEXT_KEY, () => scale);
-  let panelControlSet = $derived(controlSetForPanel(panel));
   // The panel's own, when the author kept a material while applying a set (utils/controlSetApply.js).
   let panelMaterial = $derived(panel?.surfaceMaterial ?? panelControlSet?.panel?.material ?? null);
 
@@ -553,7 +561,14 @@
   // ground and below every live control on the layer, which is where the fold guarantees they fit.
   // Each control's caption (a Label attached to it, printing its own words): what a screen reader
   // calls the control when its author wrote no Screen-reader text (utils/accessibilityCheck.js).
-  let spokenCaptions = $derived(captionsByOwner(panel?.controls ?? []));
+  // Kept while it says the same: a new Map for every write to the panel was a new spoken name to
+  // work out for every control on it (and their props with it).
+  let lastCaptions = null;
+  let spokenCaptions = $derived.by(() => {
+    const next = captionsByOwner(panel?.controls ?? []);
+    if (!lastCaptions || !samePlain(lastCaptions, next)) lastCaptions = next;
+    return lastCaptions;
+  });
   let allRenderItems = $derived.by(() => {
     if (groundHolds.size === 0) return previewPlan.items;
     const out = [];
@@ -870,7 +885,7 @@
     // replace a State — a toggle with a lamp keeps its body when checked — and a state that was
     // already applied to the document's control is a state the set can no longer change. Tokens
     // are resolved later, in CanvasControl, as they are for every control.
-    const control = applyDeviceSyncStatus(applySectionValues(resolveControlFamily(rawControl, controlSetForPanel(panel), panelSetSources()), previewOverrides?.sectionValues));
+    const control = applyDeviceSyncStatus(applySectionValues(resolveControlFamily(rawControl, panelControlSet, panelSetSources()), previewOverrides?.sectionValues));
     // shareUnchanged: what the resolution leaves as it was stays the control's own shared, frozen
     // objects (interactionRuntime.js, reshareUnchanged), not a copy each for as long as it is drawn;
     // the value sources below copy what they change.
@@ -4862,7 +4877,7 @@
     return String(control?._children?.Core?.controlType ?? '') === 'DrumPads';
   }
   function drumGeomFor(control) {
-    const drawing = resolveControlFamily(control, controlSetForPanel(panel), panelSetSources());
+    const drawing = resolveControlFamily(control, panelControlSet, panelSetSources());
     const t = drawing?._children?.Transform ?? {};
     const headerH = drumConfig(drawing).showHeader !== false ? 22 : 0;
     return drumGeometry(numberOr(t.width, 0), numberOr(t.height, 0),
@@ -6879,7 +6894,7 @@
   // listbox row/hit-test read should go through this so it matches the renderer.
   function lbControl(control) {
     // Match CanvasControl: control-set font/row styling changes list geometry.
-    const drawn = resolveControlForSet(resolvedPreviewFor(control)?.control ?? control, controlSetForPanel(panel), panelSetSources());
+    const drawn = resolveControlForSet(resolvedPreviewFor(control)?.control ?? control, panelControlSet, panelSetSources());
     return dependentControl(drawn, sessionFor(control)?.dependsParentValue);
   }
   function handleListboxFilterInput(control, event) {
@@ -10060,7 +10075,23 @@
   // All per-control preview props as one object, so the same set can be spread
   // onto top-level controls AND threaded to nested children (childPreviewPropsFor).
   // Called inside the template, so it stays reactive to the stores/state it reads.
+  //
+  // It runs again for every control whenever anything it reads changes, the panel among them,
+  // which a write to any one control replaces. A control whose props come out as they were is
+  // handed the very object it already has (utils/keptIfSame.js), so it does not work itself out
+  // again: without that, a meter written four times a second re-resolved and re-laid-out each of
+  // Storm's 380 controls on every write. Kept by the control object, so a control that changed
+  // never meets props made for what it was.
+  const lastPreviewProps = new WeakMap();
   function previewPropsFor(control) {
+    const next = previewPropsWorkedOut(control);
+    if (!control || typeof control !== 'object') return next;
+    const kept = keptIfSame(lastPreviewProps.get(control), next);
+    if (kept === next) lastPreviewProps.set(control, next);
+    return kept;
+  }
+
+  function previewPropsWorkedOut(control) {
     const resolvedPreview = resolvedPreviewFor(control);
     const behavior = getBehavior(control);
     const session = sessionFor(control);

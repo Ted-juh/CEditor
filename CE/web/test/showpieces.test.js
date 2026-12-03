@@ -6,14 +6,22 @@
 // speed and a trip, and everything that comes down the road does so in perspective. The Deep Zoom's
 // worlds are each ten times the last, drawn about the middle, so that each fills the panel as the one
 // before it is ten times its size; the wheel is the dive and the knob at the bottom lights them all.
+// The Storm's rain is as many drops as it is made with, each falling through a sheet the RAIN fader
+// lets in in turn and the WIND knob leans, each a whole loop of its scene so that it loops by itself;
+// its script turns the pointer's speed into wind and a click into lightning, and writes an
+// instrument only when its reading changes.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { collectionPanel } from '../scripts/showcaseCollections.js';
-import { REACTOR_SCRIPT, NIGHT_SCRIPT, ROAD, DEEP_SCRIPT, DIVE_SHAPE } from '../scripts/showpiecePanels.js';
-import { patternNames } from '../scripts/festivalKit.js';
+import {
+  REACTOR_SCRIPT, NIGHT_SCRIPT, ROAD, DEEP_SCRIPT, DIVE_SHAPE, STORM_SCRIPT, STORM_SHAPE, STORM_DROPS, stormPanel, fallFrames,
+} from '../scripts/showpiecePanels.js';
+import { patternNames, stopColour } from '../scripts/festivalKit.js';
+import { gradientStopCSS } from '../src/CE_Application/utils/gradientCSS.js';
 import { drawnValueFor } from '../src/CE_Application/utils/valueDrawn.js';
+import { sceneControlOutput } from '../src/CE_Application/utils/sceneModel.js';
 
 const named = (panel, name) => panel.controls.find((control) => control._children.Core.name === name);
 const idOf = (panel, name) => named(panel, name)._children.Core.id;
@@ -35,18 +43,23 @@ function runScript(source, now = () => 0) {
     anim: {
       to: (path, value, options) => calls.push(['to', path, value, options.duration]),
       seek: (scene, at) => calls.push(['seek', scene, at]),
+      play: (scene) => calls.push(['play', scene]),
+      pattern: (target, options) => calls.push(['pattern', target, options]),
     },
     time: { now },
   };
+  const listeners = new Map();
   const api = {
     ce,
     defineAction: (name, fn) => actions.set(name, fn),
     watch: (path, fn) => watches.set(path, fn),
     after: (ms, fn) => { nextTimer += 1; timers.set(`t${nextTimer}`, { ms, fn }); return `t${nextTimer}`; },
     stopTimer: (id) => timers.delete(id),
+    on: (target, event, fn) => listeners.set(`${target}.${event}`, fn),
+    set: (path, value) => calls.push(['set', path, value]),
   };
   new Function(...Object.keys(api), source)(...Object.values(api));
-  return { calls, actions, watches, timers };
+  return { calls, actions, watches, timers, listeners };
 }
 
 test('the Reactor: its Output scene\'s playhead is the core\'s value, and its script answers every marker inside the core\'s range', () => {
@@ -251,4 +264,161 @@ test('the Deep Zoom: the wheel is the dive, the knob\'s value the answer, which 
   assert.equal(dive.length, DIVE_SHAPE.DIVE, 'no clip runs past the dive and stretches it (the ONE KNOB title\'s once did)');
   assert.equal(drawnValueFor([{ scene: dive, at: dive.length, driven: true }], idOf(panel, 'Depth'), 0).value, 1);
   assert.equal(drawnValueFor([{ scene: dive, at: dive.length / 2, driven: true }], idOf(panel, 'Depth'), 0).value, 0.5);
+});
+
+/* --- Storm --------------------------------------------------------------------------------------- */
+
+const childrenOf = (control) => Object.values(control._children.Children?._children ?? {});
+const sheetsOf = (panel) => panel.controls.filter((control) => /^Rain\d+$/.test(control._children.Core.name));
+
+test('the Storm: as many drops as it is made with, dealt in turn to the sheets the RAIN fader lets in one after another', () => {
+  for (const drops of [50, STORM_DROPS]) {
+    const panel = stormPanel(drops);
+    const sheets = sheetsOf(panel);
+    assert.equal(sheets.length, STORM_SHAPE.SHEETS);
+    const counts = sheets.map((sheet) => childrenOf(sheet).length);
+    assert.equal(counts.reduce((a, b) => a + b, 0), drops, `${drops} drops in all`);
+    assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, 'dealt evenly');
+  }
+  const panel = collectionPanel('showpieces', 'storm');
+  const weather = sceneNamed(panel, 'Weather');
+  assert.deepEqual([weather.clock.source, weather.clock.controlId], ['value', idOf(panel, 'Rain')]);
+  // Each sheet comes in after the one before it, and the first while it is still only drizzle.
+  const arrivals = sheetsOf(panel).map((sheet) => {
+    const clip = weather.clips.find((c) => c.controlId === sheet._children.Core.id);
+    assert.equal(clip.effect.frames[0].opacity, 0, 'no rain at nought');
+    assert.equal(clip.effect.frames.at(-1).opacity, 1, 'all of it at full');
+    return clip.effect.frames.findLast((frame) => frame.opacity === 0).at;
+  });
+  assert.ok(arrivals[0] < 0.1);
+  for (let i = 1; i < arrivals.length; i += 1) assert.ok(arrivals[i] > arrivals[i - 1], `sheet ${i + 1} after sheet ${i}`);
+  // A sheet covers the view however far the wind leans it.
+  const { x, y, w, h, lean } = STORM_SHAPE.SHEET;
+  const r = (lean * Math.PI) / 180;
+  const halfW = (w * Math.cos(r) - h * Math.sin(r)) / 2;
+  assert.ok(x + w / 2 - halfW <= 0 && x + w / 2 + halfW >= STORM_SHAPE.SW, 'leaning, it still spans the panel');
+  assert.ok(y + h / 2 - (h * Math.cos(r) - w * Math.sin(r)) / 2 <= 0 || y <= -200, 'and its top is above the view');
+});
+
+test('the Storm\'s rain falls without a seam, and each drop is the whole of its looping scene, so it loops by itself', () => {
+  // Through the view and back to the top only where it is out of sight, at either end of the loop.
+  const frames = fallFrames(3, 0.37, -50, 910);
+  assert.equal(frames[0].y, frames.at(-1).y, 'it ends the loop where it began it');
+  for (let i = 1; i < frames.length; i += 1) {
+    if (frames[i].y < frames[i - 1].y) {
+      assert.equal(frames[i - 1].y, 910, 'it jumps back only from the bottom');
+      assert.equal(frames[i].y, -50, 'to the top');
+      assert.ok(frames[i].at - frames[i - 1].at < 0.001, 'at once');
+    }
+  }
+  assert.equal(frames.filter((frame, i) => i && frame.y < frames[i - 1].y).length, 3, 'three falls a loop');
+  const panel = collectionPanel('showpieces', 'storm');
+  const rain = sceneNamed(panel, 'Rain');
+  assert.equal(rain.loop, true);
+  assert.equal(rain.length, STORM_SHAPE.RAIN_LOOP);
+  const drop = childrenOf(sheetsOf(panel)[0])[0];
+  const clip = rain.clips.find((c) => c.controlId === drop._children.Core.id);
+  assert.deepEqual([clip.start, clip.length], [0, rain.length]);
+  const running = sceneControlOutput(rain, drop._children.Core.id, { phase: 'b', run: 'a' });
+  assert.match(running.parts.get('')[0], / infinite /, 'one CSS animation for as long as it rains');
+  assert.equal(sceneControlOutput(rain, drop._children.Core.id, { phase: 'a', run: 'a' }).parts.get('')[0], running.parts.get('')[0],
+    'going round again leaves it as it is');
+});
+
+test('the Storm\'s wind leans the rain both ways about the still air in the middle, and the pines about their feet', () => {
+  const panel = collectionPanel('showpieces', 'storm');
+  const gust = sceneNamed(panel, 'Gust');
+  assert.deepEqual([gust.clock.source, gust.clock.controlId], ['value', idOf(panel, 'Wind')]);
+  const wind = named(panel, 'Wind')._children.Behavior;
+  assert.equal(-wind.min, wind.max, 'as far one way as the other');
+  for (const sheet of sheetsOf(panel)) {
+    const frames = gust.clips.find((c) => c.controlId === sheet._children.Core.id).effect.frames;
+    assert.deepEqual(frames.map((frame) => frame.rotate), [STORM_SHAPE.SHEET.lean, 0, -STORM_SHAPE.SHEET.lean]);
+  }
+  const headland = named(panel, 'Headland')._children.Transform;
+  for (const name of ['Pine1', 'Pine2', 'Pine3']) {
+    const t = named(panel, name)._children.Transform;
+    const foot = t.y + t.height / 2;
+    assert.ok(gust.clips.some((c) => c.controlId === idOf(panel, name)), `${name} leans`);
+    assert.ok(foot > headland.y && foot < headland.y + headland.height / 2, `${name} stands on the headland, its foot the middle of its box`);
+  }
+});
+
+test('the Storm\'s script: the pointer\'s speed over the sky is the wind, a click there lightning, and each instrument is written only when its reading changes', () => {
+  const panel = collectionPanel('showpieces', 'storm');
+  let clock = 1000;
+  const { calls, actions, watches, timers, listeners } = runScript(STORM_SCRIPT, () => clock);
+  for (const action of markerActions(panel)) assert.ok(actions.has(action), `the script defines ${action}`);
+  for (const key of ['SkyTouch.onPointerMove', 'SkyTouch.onClick']) assert.ok(listeners.has(key), key);
+  // Played by name: every scene it asks for is on the panel, as is every control it moves.
+  const scenes = new Set(panel.animationScenes.map((scene) => scene.name));
+  const controls = new Set(panel.controls.map((control) => control._children.Core.name));
+  const sweep = listeners.get('SkyTouch.onPointerMove');
+  for (let i = 0; i < 6; i += 1) { sweep({ x: 100 + i * 60, y: 100 }); clock += 30; }
+  const gusts = calls.filter((call) => call[0] === 'to' && call[1] === 'Wind');
+  assert.ok(gusts.length && gusts.at(-1)[2] > 20, 'a fast sweep to the right blows to the right');
+  const before = new Set(timers.keys());
+  listeners.get('SkyTouch.onClick')({ x: 420, y: 120 });
+  const struck = calls.filter((call) => call[0] === 'play');
+  assert.ok(struck.length === 1 && scenes.has(struck[0][1]) && /^Strike\d$/.test(struck[0][1]));
+  const moved = calls.find((call) => call[0] === 'set');
+  assert.ok(controls.has(moved[1].split('.')[0]), `${moved[1]} is a bolt on the panel`);
+  assert.equal(moved[2], 420 - 70, 'the bolt is centred on the click');
+  // The click's own timer, not the four-a-second tick, which schedules the next one each time.
+  const thunder = [...timers].filter(([id]) => !before.has(id));
+  assert.equal(thunder.length, 1);
+  assert.ok(thunder[0][1].ms >= 240 && thunder[0][1].ms <= 2400, 'the thunder is 0.4 to 4 km behind it');
+  thunder[0][1].fn();
+  assert.ok(calls.some((call) => call[0] === 'play' && call[1] === 'Thunder' && scenes.has('Thunder')), 'and thunder after it');
+  for (const call of calls.filter((c) => c[0] === 'pattern')) assert.ok(controls.has(call[1]), `${call[1]} is a pattern layer on the panel`);
+  // The screen's second row reports the flash and its thunder, then names the rain again.
+  const row2 = () => calls.filter((call) => call[0] === 'text' && call[2] === 2).at(-1)?.[3];
+  const tick = () => [...timers].filter(([, t]) => t.ms === 250).forEach(([id, t]) => { timers.delete(id); t.fn(); });
+  assert.match(row2(), /^THUNDER \d\.\d KM$/);
+  watches.get('Rain')(0.9);
+  tick();
+  assert.match(row2(), /^THUNDER/, 'for a while after it');
+  clock += 4100;
+  tick();
+  assert.equal(row2(), 'DOWNPOUR');
+  watches.get('Rain')(0);
+  tick();
+  assert.equal(row2(), 'CLEAR NIGHT', 'and a clear night when it has passed');
+  // Every line it writes fits the screen it writes to: a four-figure pressure was cut to "1032HP".
+  const cols = named(panel, 'Log')._children.Display.cols;
+  const lines = calls.filter((call) => call[0] === 'text').map((call) => call[3]);
+  assert.ok(lines.some((line) => /1032HPA$/.test(line)) && lines.some((line) => / 980HPA$/.test(line)));
+  for (const line of [...lines, ...named(panel, 'Log')._children.Display.lines]) assert.ok(line.length <= cols, `"${line}" fits ${cols} columns`);
+  // The barometer follows the fader, and is not written again for the same reading.
+  const baro = () => calls.filter((call) => call[0] === 'meter' && call[1] === 'Barometer').map((call) => call[2]);
+  watches.get('Rain')(0.5);
+  watches.get('Rain')(0.501);
+  watches.get('Rain')(1);
+  assert.deepEqual(baro(), [980, 1032, 1003, 974], 'at 0.9, then nought, then a half and full');
+});
+
+test('every gradient stop in the showpieces is a colour the page can draw: an rgba() stop drew the whole gradient as nothing', () => {
+  assert.equal(stopColour('rgba(255, 0, 0, 0.5)'), '#80FF0000', 'alpha first, as a fill keeps it');
+  assert.equal(gradientStopCSS(stopColour('rgba(255, 0, 0, 0.5)')), '#FF000080');
+  assert.equal(stopColour('rgb(1,2,3)'), '#FF010203');
+  assert.equal(stopColour('#123456'), '#123456', 'one already a fill\'s, left alone');
+  const walk = (controls, out = []) => {
+    for (const control of controls) {
+      out.push(control);
+      walk(Object.values(control._children.Children?._children ?? {}), out);
+    }
+    return out;
+  };
+  for (const slug of ['reactor', 'night-drive', 'deep-zoom', 'storm']) {
+    let stops = 0;
+    for (const control of walk(collectionPanel('showpieces', slug).controls)) {
+      const fill = control._children.Background?._children?.Fill;
+      if (!fill?.gradientEnabled) continue;
+      for (const stop of fill.gradient.stops) {
+        stops += 1;
+        assert.match(gradientStopCSS(stop.color), /^#[0-9a-f]{6}([0-9a-f]{2})?$/i, `${slug}: ${control._children.Core.name}`);
+      }
+    }
+    if (slug !== 'deep-zoom') assert.ok(stops > 0, `${slug} has gradients`);
+  }
 });

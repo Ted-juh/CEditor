@@ -13,7 +13,9 @@
 // For each: the frame rate on the canvas as it opens and once it has settled (nothing plays; the first seconds
 // are its first paint), in Preview at rest (what loops by itself), and while the hand works it: the Reactor's core turned up and down; the Night Drive's road pulled slowly, then flicked
 // and left to coast, and the pointer moved across its sky; the Deep Zoom's wheel turned notch by notch all
-// the way down, its knob turned at the bottom, and the wheel back up. A frame
+// the way down, its knob turned at the bottom, and the wheel back up; the Storm, built here at each number of
+// drops (`?drops=50,150` on the URL; 50, 150, 300 and 500 by default), rolling in by itself, standing, a hand
+// sweeping its sky and three strikes. `?showpieces=storm` plays only those named. A frame
 // rate is noted with the longest gap between two frames, which is what a hand feels. The checks are only that each
 // panel opened and was played; the numbers are notes, to be read against the record.
 (async () => {
@@ -27,6 +29,9 @@
   const cmd = (c) => new Promise((resolve) => { window.__cmdDone = resolve; sent += 1; document.title = `CMD:${JSON.stringify({ ...c, n: sent })}`; });
   const log = (text) => cmd({ log: text });
   const imp = window.__ceImport;
+  const params = new URLSearchParams(location.search);
+  const only = params.get('showpieces')?.split(',');
+  const wanted = (key) => window.__PANELS[key] && (!only || only.includes(key));
   let error = '';
   try {
     for (let i = 0; i < 240 && !document.querySelector('.app'); i += 1) await wait(500);
@@ -80,7 +85,7 @@
       await cmd({ up: [x + dx, y + dy] });
     };
 
-    if (window.__PANELS.reactor) {
+    if (wanted('reactor')) {
       await log('reactor');
       const ids = await open('reactor');
       say('Reactor, on the canvas as it opens', await frames(null, 2000));
@@ -99,7 +104,7 @@
       }));
     }
 
-    if (window.__PANELS['night-drive']) {
+    if (wanted('night-drive')) {
       await log('night drive');
       const ids = await open('night-drive');
       say('Night Drive, on the canvas as it opens', await frames(null, 2000));
@@ -124,7 +129,7 @@
       }));
     }
 
-    if (window.__PANELS['deep-zoom']) {
+    if (wanted('deep-zoom')) {
       await log('deep zoom');
       const ids = await open('deep-zoom');
       say('Deep Zoom, on the canvas as it opens', await frames(null, 2000));
@@ -149,6 +154,43 @@
       say('Deep Zoom, the wheel turned down, all the way back up', await frames(async () => {
         for (let i = 0; i < 48; i += 1) await cmd({ scroll: 'down' });
       }));
+    }
+
+    if (wanted('storm')) {
+      // Built here at each number of drops, as the Showpieces build it (scripts/showpiecePanels.js).
+      const { stormPanel, STORM_DROPS } = await imp('/scripts/showpiecePanels.js');
+      const { serializePanel } = await imp('/src/CE_Application/stores/panelModel.js');
+      const counts = (params.get('drops') ?? '50,150,300,500').split(',').map(Number).filter((n) => Number.isFinite(n) && n >= 0);
+      for (const drops of counts) {
+        await log(`storm ${drops}`);
+        window.__PANELS[`storm-${drops}`] = serializePanel(stormPanel(drops));
+        const ids = await open(`storm-${drops}`);
+        setPreviewModeEnabled(true);
+        const trusted = await trust();
+        check(`Storm, ${drops} drops: opened and played in Preview, its script trusted`, elOf(ids.SkyTouch) && trusted, 'no sky, or no trust bar');
+        // The storm rolls in by itself 3.3 s after the script starts, over eight seconds.
+        await wait(3300);
+        say(`Storm, ${drops} drops, rolling in by itself`, await frames(null, 8000));
+        say(`Storm, ${drops} drops, standing`, await frames(null, 4000));
+        if (drops === STORM_DROPS) await cmd({ shot: 'perf-storm' });
+        const sky = elOf(ids.SkyTouch).getBoundingClientRect();
+        say(`Storm, ${drops} drops, a hand sweeping the sky`, await frames(async () => {
+          for (let pass = 0; pass < 2; pass += 1) {
+            for (let i = 0; i <= 20; i += 1) {
+              const f = pass ? 1 - i / 20 : i / 20;
+              await cmd({ move: [sky.x + 40 + (sky.width - 80) * f, sky.y + sky.height * 0.4] });
+            }
+          }
+        }));
+        say(`Storm, ${drops} drops, three strikes`, await frames(async () => {
+          for (const f of [0.25, 0.52, 0.78]) {
+            const at = [sky.x + sky.width * f, sky.y + sky.height * 0.3];
+            await cmd({ down: at });
+            await cmd({ up: at });
+            await wait(1500);
+          }
+        }));
+      }
     }
   } catch (e) {
     error = String(e?.stack ?? e);

@@ -128,15 +128,28 @@ export function pattern(control, fields) {
 /** The names of a control's background patterns, in the order they were laid: what a pattern clip's
  *  target names ('Patterns.<name>'). */
 export const patternNames = (control) => Object.keys(control._children.Background._children.Patterns?._children ?? {});
+/**
+ * A stop's colour as a fill stores it: '#RRGGBB', or '#AARRGGBB' with its alpha first. An `rgba()`
+ * is written that way. Left as it was, it reached the page as `#rgba(…)`, which is no colour, and
+ * the whole gradient was drawn as nothing, without a word (gradientCSS.js gradientStopCSS): the
+ * Reactor's heat and the Night Drive's sun glow, city glow and two lines were never drawn.
+ */
+export function stopColour(colour) {
+  const m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(String(colour).trim());
+  if (!m) return colour;
+  const hex = (n) => Math.round(Math.max(0, Math.min(255, Number(n)))).toString(16).padStart(2, '0').toUpperCase();
+  return `#${hex((m[4] === undefined ? 1 : Number(m[4])) * 255)}${hex(m[1])}${hex(m[2])}${hex(m[3])}`;
+}
+const stopsOf = (stops) => stops.map(([position, color]) => ({ position, color: stopColour(color) }));
 export const gradient = (control, angle, stops) => {
   Object.assign(control._children.Background._children.Fill, { solidEnabled: false, gradientEnabled: true,
-    gradient: { type: 'linear', angle, stops: stops.map(([position, color]) => ({ position, color })) } });
+    gradient: { type: 'linear', angle, stops: stopsOf(stops) } });
   return control;
 };
 /** A radial gradient, its centre where given (percent of the box). */
 export const radial = (control, stops, { centerX = 50, centerY = 50 } = {}) => {
   Object.assign(control._children.Background._children.Fill, { solidEnabled: false, gradientEnabled: true,
-    gradient: { type: 'radial', centerX, centerY, stops: stops.map(([position, color]) => ({ position, color })) } });
+    gradient: { type: 'radial', centerX, centerY, stops: stopsOf(stops) } });
   return control;
 };
 export const picture = (control, src, fit = 'cover') => {

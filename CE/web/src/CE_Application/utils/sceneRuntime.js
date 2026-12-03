@@ -24,7 +24,8 @@
  * reduced motion on, a started scene goes straight to that last frame. These are the defaults put to
  * the owner with step 5b's questions on 2026-11-24, to be changed here if the answers differ.
  *
- * `plays()` is `[{ scene, phase, at, driven? }]`, `at` null while it runs; `driven` on a scene a
+ * `plays()` is `[{ scene, phase, run, at, driven? }]`, `at` null while it runs (`run` flips only when it
+ * is started, `phase` on every lap of a loop too); `driven` on a scene a
  * gesture drives, posed where its clock is, which a value clip holds at its very end
  * (valueDrawn.js). The timers are injected, so it is tested without a clock.
  *
@@ -51,6 +52,9 @@ import { midiTriggerMatches } from './sceneMidi.js';
 const DEFAULT_TIMERS = {
   set: (fn, ms) => setTimeout(fn, ms),
   clear: (handle) => clearTimeout(handle),
+  // The clock the timers keep, for laps timed from a run's start; timers without one lap a scene's
+  // length after each lap fires.
+  now: () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
 };
 const DEFAULT_FRAMES = {
   request: (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(() => fn(Date.now()), 16)),
@@ -169,23 +173,35 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
     done(completed === true);
   };
 
-  function begin(scene) {
+  /**
+   * Start a scene, or (`lap`) take a looping one round again. Either way its phase flips, which
+   * restarts its animations; `run` flips only when it is started, not on a lap, so that a clip
+   * that is the whole of a looping scene can loop by itself (sceneModel.js, sceneControlOutput)
+   * and is not made afresh every time round. Laps are timed from the run's start, so that clip and
+   * the markers stay together however late each timer fires.
+   */
+  function begin(scene, { lap = false } = {}) {
     const before = plays.get(scene.id);
     const phase = before?.phase === 'a' ? 'b' : 'a';
+    const laps = lap ? (before?.laps ?? 0) + 1 : 0;
+    const runMark = lap ? (before?.run ?? 'a') : before?.run === 'a' ? 'b' : 'a';
+    const clock = typeof timers.now === 'function' ? timers.now() : null;
+    const since = lap && Number.isFinite(before?.since) ? before.since : clock;
     stopTimer(scene.id);
     scheduleMarkers(scene);
     if (reducedMotion) {
-      plays.set(scene.id, { phase, at: scene.length, ended: true });
+      plays.set(scene.id, { phase, run: runMark, at: scene.length, ended: true });
       // At its end at once; a script waiting on it hears so after this call has returned.
       if (dones.has(scene.id)) timers_.set(scene.id, timers.set(() => { timers_.delete(scene.id); finish(scene.id, true); }, 0));
       return;
     }
-    plays.set(scene.id, { phase, at: null });
+    plays.set(scene.id, { phase, run: runMark, laps, since, at: null });
+    const due = Number.isFinite(since) && Number.isFinite(clock) ? Math.max(0, since + (laps + 1) * scene.length - clock) : scene.length;
     timers_.set(scene.id, timers.set(() => {
       timers_.delete(scene.id);
       const current = sceneById(scene.id);
       if (!current) return;
-      if (current.loop) begin(current);
+      if (current.loop) begin(current, { lap: current.length === scene.length });
       else {
         plays.set(current.id, { ...(plays.get(current.id) ?? { phase }), at: current.length, ended: true });
         finish(current.id, true);
@@ -193,7 +209,7 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
         if (queued.delete(current.id)) run(current);
       }
       onChange();
-    }, scene.length));
+    }, due));
   }
 
   /** Start (or start again) a scene; a script's `done` hears how this run ends. */
@@ -306,7 +322,7 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
       // sought. A seek from a hold keeps it: paused since it was made, it has run no time of its own.
       const before = plays.get(scene.id);
       const phase = !before ? 'a' : before.held ? before.phase : before.phase === 'a' ? 'b' : 'a';
-      plays.set(scene.id, { phase, at: Math.max(0, Math.min(1, where)) * scene.length, held: true });
+      plays.set(scene.id, { phase, run: before?.run ?? 'a', at: Math.max(0, Math.min(1, where)) * scene.length, held: true });
       onChange();
       return true;
     },
@@ -376,7 +392,7 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
         }
         const play = plays.get(scene.id);
         if (!play) continue;
-        out.push({ scene, phase: play.phase, at: play.at });
+        out.push({ scene, phase: play.phase, run: play.run ?? play.phase, at: play.at });
         if (!play.ended) live.add(scene.id);
       }
       // Run out under the rest, then the order they last started in; a sort keeps the panel's order

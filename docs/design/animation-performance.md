@@ -1,9 +1,10 @@
 # Animation performance: what held the Showpieces below standard
 
-*Record, 2026-12-03; measured in Chromium and WebKitGTK, two causes fixed, the rest open as repair
-items.* The Showpieces (`CE/panels/Showpieces`, [the Animation Designer's
-record](animation-designer.md#as-built-the-showpieces-2026-12-02), and [the Deep
-Zoom's](animation-designer.md#as-built-deep-zoom-2026-12-03)) were built to use most of the
+*Record, 2026-12-03; measured in Chromium and WebKitGTK, the causes fixed so far below, the rest open
+as repair items.* The Showpieces (`CE/panels/Showpieces`, [the Animation Designer's
+record](animation-designer.md#as-built-the-showpieces-2026-12-02), [the Deep
+Zoom's](animation-designer.md#as-built-deep-zoom-2026-12-03) and [the
+Storm's](animation-designer.md#as-built-storm-2026-12-03)) were built to use most of the
 animation engines at once, under a hand. Filming them showed where the editor falls short of the
 standard; this is what was measured, what was fixed, and what is left, each with how to make it
 happen again.
@@ -43,7 +44,9 @@ third, the dive with hitches of a quarter of a second. In WebKitGTK the Reactor 
 rest, a hand on the Reactor's core gets a frame every quarter of a second, a hand on the road one
 every fifth, and the wheel on the Deep Zoom one every tenth. Run 2026-12-03 again in WebKitGTK, the
 first two panels read within a run's variance of the above (the Reactor at rest 17, its turn 7; the
-road 19, its coast 44, the sky 60).
+road 19, its coast 44, the sky 60). After Storm's changes (item 2's first half, below), Chromium with
+the same hand at 1600 by 1000: the Reactor's turn 43 (38 on the commit before, in the same run), the
+road pulled slowly 53 (51), the dive 38 (36).
 
 ### How to measure it again
 
@@ -59,7 +62,9 @@ NODE_ENV=production CEDITOR_VITE_CACHE_DIR=/tmp/vite-prod-cache npx vite --port 
 canvas as it opens and once settled, in Preview at rest, and under a real hand through xdotool (the
 core turned, the road pulled, flicked and coasting, the pointer across the sky, the wheel down the
 dive a notch at a time, the knob at the bottom, the wheel back up), and notes the frame rate with the
-longest frame. From the repository root, with Xvfb on `:97`:
+longest frame; and the Storm, built in the page at 50, 150, 300 and 500 drops, rolling in, standing,
+a hand across its sky and three strikes. `?showpieces=storm` on the URL plays only those named, and
+`?drops=300` only that many. From the repository root, with Xvfb on `:97`:
 
 ```bash
 DISPLAY=:97 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 \
@@ -85,6 +90,75 @@ set back on at once), or both count and the page reads 120. `page.mouse` is fine
 `document.getAnimations()` say what changes at rest. The scripts used are not kept in the tree;
 each is a page of the above.
 
+## Storm (2026-12-03)
+
+Storm ([its record](animation-designer.md#as-built-storm-2026-12-03)) is the Showpiece made to find
+what a control costs: about 80 controls of coast, sky and instruments, and rain as many drops as it
+is built with, each a Label with one looping clip, 300 in the panel as shipped. It was measured
+built with 0, 50, 150, 300 and 500 drops (`stormPanel(drops)`), each from the moment its script is
+trusted: the storm rolling in by itself (the fader eased to 0.6 over eight seconds), standing, a
+hand sweeping the sky four times (the wind), and three strikes.
+
+**Chromium**, headless with software rendering, 2300 by 1100, production mode. *Before* is the
+commit before Storm with only the three folding fixes added (without them the drops are folded into
+the still ground and never fall, which measures nothing); *after* is with everything in the record
+of the Storm. Frames a second, before → after:
+
+| Drops | Rolling in | Standing | A hand on the sky | Three strikes |
+|---|---|---|---|---|
+| 0 | 15.5 → 27.4 | 56.5 → 60 | 12.5 → 23.5 | 41 → 53 |
+| 50 | 7.0 → 15.9 | 37.5 → 38.7 | 7.7 → 16.4 | 20 → 31 |
+| 150 | 4.1 → 10.9 | 19.2 → 24.3 | 4.7 → 10.5 | 9 → 20 |
+| 300 | 2.8 → 6.9 | 11.5 → 20.8 | 3.8 → 7.9 | 5 → 13 |
+| 500 | 2.1 → 6.5 | 11.8 → 21.0 | 3.2 → 6.6 | 3 → 12 |
+
+The longest frame at 300 drops went from 350 to 133 ms standing and from 667 to 217 ms through the
+strikes. So the changes doubled it nearly everywhere, and it is still far from the standard: a
+quarter of it under a hand at 300 drops. Where the rest goes:
+
+- **Under a hand, it is item 2.** A sweep at 0 drops, profiled (6 s): 3.5 s of script, 3.2 s of
+  it Svelte's flush after each write, `is_dirty` and `mark_reactions` over every control's
+  reactions (1 s of self time) and the deriveds they re-run (1.7 s), with
+  `resolveInteractiveControl`'s copy and comparison 0.5 s. The script's own pointer handler, run in
+  the QuickJS sandbox, took 0.8 s over the hundred moves, 0.7 of it the writes it makes.
+- **Rolling in, it is item 10.** The fader eased by the script, profiled at 0 drops (5 s): 3.2 s of
+  script, 0.9 s of it the resolution's copy and comparison (`clonePlain` 0.54) and 0.5 s Svelte's
+  marking, after each of the fader's writes.
+- **Standing, past about 150 drops, it is not the main thread.** At 300 drops over 4 s: 2 s of
+  main-thread work (script 0.9, style 0.3, the rest native), idle the other half, and 21 frames a
+  second. So the frames are most likely lost in drawing, off the main thread: three hundred moving
+  layers composited in software (item 11).
+
+**Memory over a long storm** (300 drops, ten minutes, the rain at full so that it also strikes by
+itself, and a click and a sweep every five seconds, 94 in all; sampled every half minute after a
+garbage collection): the heap went from 114.9 MB to 118.4, about a third of a megabyte a minute.
+Everything else held where it started: 48,944 DOM nodes, 3,063 listeners, 387 or 388 animations
+running, 441 keyframes rules, 637 style elements. So nothing a strike, a gust or a scene leaves
+behind piles up; the heap's slow rise was not traced, and a longer run would say whether it levels
+off. The frame rate through it, at full rain and with a hand every five seconds, was 6 to 8.
+
+**WebKitGTK** (`showpiecePerf.js`, `?showpieces=storm`), the same window as the table at the top,
+after the changes only. Frames a second, the longest frame in brackets (ms):
+
+| Drops | Rolling in | Standing | A hand on the sky | Three strikes |
+|---|---|---|---|---|
+| 50 | 7 (266) | 15 (119) | 8 (182) | 7 (384) |
+| 150 | 6 (359) | 12 (154) | 7 (235) | 6 (432) |
+| 300 | 5 (315) | 11 (207) | 6 (339) | 5 (386) |
+| 500 | 5 (345) | 10 (185) | 6 (352) | 5 (584) |
+
+So WebKitGTK is where Storm is furthest from the standard: a quarter of it standing at 50 drops,
+an eighth under a hand or a strike, with a frame of a third of a second or more in every strike. And
+it depends little on the number of drops: from 50 to 500, standing goes from 15 to 10, where
+Chromium goes from 39 to 21. That fits how WebKitGTK draws (it repaints whatever overlaps what
+changed, items 4 and 5): fifty drops spread over the sky already change the whole of it every frame,
+so the four hundred and fifty after them add little to what is repainted. It was not profiled, so
+that is a reading, not a finding. The same run measured the other three Showpieces again after
+Storm's changes, and they read within a run's variance of the table at the top (the Reactor at rest
+13 and its turn 7; the road pulled 22, the sky 46; the dive 10, the knob 17, back up 9), with one
+exception not looked into: the road coasting after a flick, 29, against 39 and 44 before. Item 2's
+first half shows in Chromium and not here, where a frame's time goes to drawing first.
+
 ## Fixed
 
 - **A driven scene was read again from scratch on every frame it moved, and each move was
@@ -93,12 +167,26 @@ each is a page of the above.
   publishing a move only from the frame it wakes took it to 30 to 35 (dev build; 51 in production).
   The details are in [the Showpieces' record](animation-designer.md#as-built-the-showpieces-2026-12-02).
   Held by `sceneModel.test.js` and `sceneClock.test.js`.
+- **A control whose props had not changed was worked out again for a write to any control** (Storm).
+  The first half of item 2: the surface hands a control back the props it had when they are the same
+  (`utils/keptIfSame.js`), works the panel's set out once, and each control keeps its control resolved
+  for its set (`CanvasControl` `forSet`) and takes only the scenes that move it. Held by
+  `keptIfSame.test.js`.
+- **A looping scene restarted all its animations every lap** (Storm). Its 300 drops restarted together
+  every 2.4 s, a hitch each lap, standing at 300 drops 11.5 frames a second. A clip that is the whole
+  of a running loop is now one animation that loops by itself, kept across laps, and the laps are
+  timed from the run's start. Standing at 300 drops, 21. Held by `sceneModel.test.js` and
+  `sceneRuntime.test.js`.
+- **The Display panel's Colors tab scanned the document 80 ms after every change** (Storm), so a
+  running script kept it scanning. In Preview, a second.
 
 ## Open, as repair items
 
 In the order I would take them: the first is the largest gap and still unexplained, the next three
 are known causes with a known shape of fix, the rest are smaller. Item 9, found on the Deep Zoom
 after the rest were written, belongs with 4 and 5: a known cause, its fixes still to be measured.
+Items 10 and 11 came from Storm: 10 goes with 2, and 11 wants measuring on Windows before anything is
+done about it.
 
 ### 1. WebKitGTK: a move of the core costs 150 to 200 ms of main thread, unexplained
 
@@ -124,10 +212,10 @@ that is about 80. The other seventy or more is unattributed. **Next step:** prof
 run), which sees what a page's own timing cannot. Until it is found, a Showpiece's main gesture is
 unusable in the Linux app.
 
-### 2. Every control is resolved and cloned again on every move (both engines)
+### 2. A write to any control wakes every control (both engines)
 
-Chromium's profile of the Reactor's turn, production build, 40 moves (3.2 s sampled; 1.3 s of it
-native: style, paint and the browser's own work):
+*Half repaired, 2026-12-03 (Storm).* Chromium's profile of the Reactor's turn, production build, 40
+moves (3.2 s sampled; 1.3 s of it native: style, paint and the browser's own work):
 
 | Where | ms |
 |---|---|
@@ -137,14 +225,28 @@ native: style, paint and the browser's own work):
 | `SliderFamilyRenderer` (505, 510) → `sliderEntityFactory.js` `resolveSliderSemanticParts` → `deepClone` | 103 |
 | `sceneRuntime.js` `frame` → `sceneStage.js` `publish` | 45 |
 
-Only the core's value changed, but every control on the panel is resolved again: its preview props
+Only the core's value changed, but every control on the panel was resolved again: its preview props
 deep-cloned and then compared back to the old ones key by key (`reshareUnchanged`) to keep the
-unchanged parts shared, and its control-set family patched again. **Repair:** keep the resolved
-result per control object and session slice, and return it untouched when neither changed, so the
-clone and the comparison happen only for the control that moved; the same for the set's family
-resolution, which depends on the control and the set alone. The slider renderer's semantic parts
-likewise. On the Night Drive's road the same functions are a smaller share (about 70 ms of 1.7 s), because
-fewer controls are sliders and the scene does more of the work.
+unchanged parts shared, and its control-set family patched again, and from there everything drawn
+from it worked out again. Storm, with 380 controls, made it plain: one meter's reading cost 300 ms.
+
+**What is done.** The surface hands a control back the very props it had when nothing in them changed
+(`utils/keptIfSame.js`), and works the panel's set out once, not once a control; each control keeps
+its control resolved for its set per control object (`CanvasControl` `forSet`) and takes only the
+scenes that move it. So a control whose props did not change does no more work. The Reactor's turn
+went from 38 to 43 frames a second, the road from 51 to 53, the dive from 36 to 38, and Storm's
+numbers doubled (below).
+
+**What is left** is upstream of that. The surface still resolves every control's preview on every
+write (the clone and the comparison, now only to find it unchanged), and Svelte still marks and checks
+every control's reactions, because each control's props are one spread that reads the panel, and each
+is handed the panel's list of controls besides (`panelControls`, `allControls`). Under a hand on
+Storm's sky with no rain, that is 3.2 s of every 6. Keeping the resolution per control and session is
+not safe as it stands: `resolvedPreviewFor` reads more than the two (another control's value for a
+label or a meter that shows it, held peaks, thirty value sources, each reading what it likes).
+**Repair:** give each control a view of its own, its control by id from a keyed store and the
+controls it reads by name as dependencies it declares, so a write marks only the controls that read
+what was written; then resolve a control's preview only when one of those changes.
 
 ### 3. The XY pad's comet trail rewrites every segment every frame
 
@@ -235,6 +337,24 @@ a panel is 10,000 pixels across, so a picture would need one bitmap per decade);
 nothing short of drawing fewer pixels a frame, since it repaints what moves regardless. Whether
 WebKit draws a picture scaled ten times only where it is visible was not measured.
 
+### 10. A value a script eases is written to the panel every frame
+
+`ce.anim.to` on a control's value writes the document on each frame it runs, and each write pays
+item 2. Storm rolling in by itself (its fader eased to 0.6 over eight seconds) draws 27 frames a
+second with no rain at all, where the same panel standing draws 60; the wind the script blows into
+the WIND knob is the same. The Reactor's boot and SCRAM ease its core the same way. **Repair:** with
+item 2; or draw a value a script eases from the preview's session while it moves, and write it to
+the document once, where it lands.
+
+### 11. Hundreds of moving layers, composited in software
+
+Standing, Storm levels off at 21 to 24 frames a second from 150 drops up (11.5 before the lap fix,
+under Fixed), with the main thread idle about half the time. What is left is drawing: three hundred
+small layers, each moving, composited by Chromium headless on the CPU. WebView2 on Windows
+composites on the GPU, where that is cheap, so this may not be the app's cost at all, and it was not
+measured with a GPU. **Repair:** measure on Windows first. If it holds there, a sheet of rain drawn
+as one element (one SVG, or a canvas, that the sheet's clip moves) instead of a Label a drop.
+
 ## Observed while measuring, not performance
 
 - **The panel moves 27 px down when its scripts are trusted.** The bar asking to enable scripts
@@ -247,6 +367,12 @@ WebKit draws a picture scaled ten times only where it is visible was not measure
   `measureOverflow` (reading `scrollWidth`) ran during the road drag in Chromium: small (17 ms over
   30 moves) but it should not run at all; its `ResizeObserver` or scroll fired while only a value
   changed. Not traced.
+- **Storm's status bar reads "333 loops · 10 is the budget".** Each clip of the looping `Rain`
+  scene (a drop each, 300, and 24 splashes on the sea) counts one (`utils/loopBudget.js`), and
+  rightly: the standing numbers above are what three hundred loops cost, and the warning is the editor
+  saying so. What it offers to do about it is not built for a panel this far over: the tooltip lists
+  333 lines, and a click (or the Export tab's "Go to them") goes to one loop at a time. Grouped by
+  scene ("scene Rain › 324 clips"), it would be one line and one click.
 - **Synthetic input arrives slower than a hand.** Playwright's moves reach a page this heavy 100 to
   200 ms apart. Every number above under a hand is therefore pessimistic about how often a move
   arrives, not about what one costs.

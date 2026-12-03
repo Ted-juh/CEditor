@@ -9,8 +9,9 @@ import { cleanScene, cleanClip, cleanTrigger, cleanSceneList, newSceneId } from 
 import {
   SCENE_EFFECTS, sceneEffect, effectFromPreset, newScene, newClip, addClip, moveClip, resizeClip, removeClip,
   duplicateClip, setClipEffect, snapTime, tracksOf, controlScenes, ownClipPatch, clipAnimation, sceneControlOutput,
-  mergeKeyframeOutputs, targetLabel,
+  mergeKeyframeOutputs, targetLabel, sceneTouchesControl,
 } from '../src/CE_Application/utils/sceneModel.js';
+import { sceneControlIds } from '../src/CE_Application/utils/sceneFormat.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { textPieceStyles } from '../src/CE_Application/utils/textEffects.js';
 
@@ -157,6 +158,34 @@ test('a clip plays as an animation the players read, its start its delay; posed,
   assert.equal(item.at, 500);
   const styles = textPieceStyles(item.effect, [{ text: 'W', animated: true }, { text: 'a', animated: true }], { phase: 'a', at: item.at });
   assert.match(styles[0], /-100ms 1 normal backwards paused;$/, 'each letter posed at the playhead');
+});
+
+test('a clip that is the whole of a running loop loops by itself, as one animation for as long as the loop runs', () => {
+  let scene = { ...newScene('Rain', { type: 'panelOpen' }, { id: 'sc_rain' }), loop: true, length: 1000 };
+  scene = addClip(scene, newClip({ controlId: 'drop', target: 'Transform', start: 0, length: 1000, effect: sceneEffect('move:fadeIn').effect }, { id: 'cl_all' }));
+  scene = addClip(scene, newClip({ controlId: 'drop', target: 'Transform', start: 200, length: 400, effect: sceneEffect('move:fadeIn').effect }, { id: 'cl_part' }));
+  const names = (out) => out.parts.get('').map((part) => part.split(' ')[0]);
+  const lap1 = sceneControlOutput(scene, 'drop', { phase: 'a', run: 'a' });
+  const lap2 = sceneControlOutput(scene, 'drop', { phase: 'b', run: 'a' });
+  assert.match(lap1.parts.get('')[0], / 1000ms .* 0ms infinite normal both$/);
+  assert.match(names(lap1)[0], /-la$/, 'named for its run');
+  assert.equal(names(lap2)[0], names(lap1)[0], 'so going round leaves it running');
+  assert.match(lap1.parts.get('')[1], / 200ms 1 normal /, 'a clip of part of the loop plays once a lap');
+  assert.notEqual(names(lap2)[1], names(lap1)[1], 'and again each lap');
+  assert.notEqual(names(sceneControlOutput(scene, 'drop', { phase: 'b', run: 'b' }))[0], names(lap1)[0], 'a new run starts it afresh');
+  for (const [why, out] of [
+    ['posed', sceneControlOutput(scene, 'drop', { at: 300, run: 'a' })],
+    ['with no run to keep it by', sceneControlOutput(scene, 'drop', { phase: 'a' })],
+    ['in a scene that does not loop', sceneControlOutput({ ...scene, loop: false }, 'drop', { phase: 'a', run: 'a' })],
+  ]) assert.doesNotMatch(out.parts.get('')[0], /infinite/, why);
+});
+
+test('whether a scene moves a control, and which controls a panel\'s scenes need live: those moved, and the one a clock listens to', () => {
+  const scene = intro();
+  assert.ok(sceneTouchesControl(scene, 'cutoff'));
+  assert.ok(!sceneTouchesControl(scene, 'nobody'));
+  const dragged = { ...newScene('Drag', { type: 'panelOpen' }, { id: 'sc_drag' }), clock: { source: 'value', controlId: 'pad' } };
+  assert.deepEqual([...sceneControlIds([scene, dragged])].sort(), ['cutoff', 'pad', 'wave']);
 });
 
 test('a later scene takes over what it moves of an element, and leaves the rest to the earlier one', () => {

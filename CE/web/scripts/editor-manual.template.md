@@ -2418,7 +2418,7 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   lights its keys and steps out each note's echoes, the minilogue's screen names what you touched,
   and the YC61 draws the wave its drawbars make and turns its rotary speaker at the speeds it is set
   to, ramping between slow and fast.
-- **Showpieces:** three panels that put the whole animation editor to work at once, as instruments.
+- **Showpieces:** four panels that put the whole animation editor to work at once, as instruments.
   **Reactor** is a fusion console whose core knob drives everything: its rings turn faster and
   glow hotter as you turn it up, and past 80% it reads CRITICAL. Hold **IGNITE** to fire it, with
   shockwaves and a shudder through the panel; press **SCRAM** to cool it down. **Night Drive** is a
@@ -2429,6 +2429,11 @@ then choose **Preview** to play it, or open the **Animation Designer** to see ho
   million times: scroll up and you fall from a galaxy to a star, a planet, a city at night, a room
   under a skylight, the synth on its desk and, at the bottom, one knob. Turn it, and a light climbs
   back up through every world; scroll down beside the knob to rise and see each one answer.
+  **Storm** is a coast at night where you are the weather: the **RAIN** fader runs from a clear
+  night to a downpour of 300 drops, sweeping the pointer across the sky raises a wind that leans the
+  rain, bends the pines and drives the clouds and the waves, and a click on the sky strikes
+  lightning there, with thunder as late as the strike is far. A barometer, a rain gauge, a wind
+  meter and a screen read the storm, and it rolls in by itself as the panel opens.
 - **Components:** a folder for each kind of control, with a panel for each group of the presets it
   comes with. Every control wears one preset, captioned with its name, what plays it and what it
   does, and each panel is in a control set of its own. **Knob** is the first: **Knob Numbers**,
@@ -2512,9 +2517,10 @@ Most of them play by themselves. A few wait for you:
   scripts' actions says so in the script console.
 - The **Showpieces** run scripts of their own (trust them as above): the Reactor's script spins the
   core up and down, and the Night Drive's works out your speed and keeps the trip computer and the
-  radio, and the Deep Zoom's names on the screen under its knob how far up the knob reaches. Without
-  them, Reactor still turns with its knob, the road still moves under your hand and the dive still
-  follows the wheel.
+  radio, and the Deep Zoom's names on the screen under its knob how far up the knob reaches. The
+  Storm's script is its wind, its lightning and its instruments, and rolls the storm in. Without
+  them, Reactor still turns with its knob, the road still moves under your hand, the dive still
+  follows the wheel and the storm still follows the RAIN fader and the WIND knob.
 - The **Animated Synths** answer MIDI from the synth or a keyboard, and the minilogue's step lamps
   and the JU-06A's beat lamp follow the transport.
 - Most of the **Components** knobs, faders, buttons and choice groups wait for your hand: hover,

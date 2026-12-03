@@ -39,7 +39,13 @@ test('each opens as a panel, every clip of every scene on a control it has and i
       assert.equal((panel.animationScenes ?? []).length, authored.animationScenes.length, id);
       // The presets it wears (the Components showcase) come back with it, as it carries them.
       assert.deepEqual((panel.animationPresets ?? []).map((preset) => preset.id), (authored.animationPresets ?? []).map((preset) => preset.id), `${id}: presets kept`);
-      const ids = new Set(panel.controls.map((control) => control._children.Core.id));
+      // A control inside a container counts: Storm's drops fall inside the sheets that lean them.
+      const ids = new Set();
+      const walk = (list) => list.forEach((control) => {
+        ids.add(control._children.Core.id);
+        walk(Object.values(control._children.Children?._children ?? {}).filter((child) => child?._children?.Core));
+      });
+      walk(panel.controls);
       (panel.animationScenes ?? []).forEach((scene, i) => {
         assert.equal(cleanScene(scene).clips.length, authored.animationScenes[i].clips.length, `${id}: no clip dropped`);
         assert.deepEqual((scene.markers ?? []).map((m) => m.action), (authored.animationScenes[i].markers ?? []).map((m) => m.action), `${id}: markers kept`);

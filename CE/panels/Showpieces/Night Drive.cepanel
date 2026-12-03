@@ -231,7 +231,7 @@
       "_children": {
         "Core": {"name":"SunGlow","id":"ctrl_1752465012006","controlType":"Label"},
         "Transform": {"x":300,"y":30,"width":400,"height":400},
-        "Background": {"_children":{"Fill":{"colour":"00000000","solidEnabled":false,"gradientEnabled":true,"gradient":{"type":"radial","centerX":50,"centerY":50,"stops":[{"position":0,"color":"rgba(255,120,90,0.55)"},{"position":40,"color":"rgba(255,80,120,0.2)"},{"position":100,"color":"rgba(0,0,0,0)"}]}},"Border":{"enabled":false}}},
+        "Background": {"_children":{"Fill":{"colour":"00000000","solidEnabled":false,"gradientEnabled":true,"gradient":{"type":"radial","centerX":50,"centerY":50,"stops":[{"position":0,"color":"#8CFF785A"},{"position":40,"color":"#33FF5078"},{"position":100,"color":"#00000000"}]}},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
       },
       "_type": "Control"
@@ -258,7 +258,7 @@
       "_children": {
         "Core": {"name":"CityGlow","id":"ctrl_1752465012009","controlType":"Label"},
         "Transform": {"x":150,"y":110,"width":700,"height":240,"opacity":0},
-        "Background": {"_children":{"Fill":{"colour":"00000000","solidEnabled":false,"gradientEnabled":true,"gradient":{"type":"radial","centerX":50,"centerY":80,"stops":[{"position":0,"color":"rgba(255,43,214,0.5)"},{"position":45,"color":"rgba(255,60,160,0.18)"},{"position":100,"color":"rgba(0,0,0,0)"}]}},"Border":{"enabled":false}}},
+        "Background": {"_children":{"Fill":{"colour":"00000000","solidEnabled":false,"gradientEnabled":true,"gradient":{"type":"radial","centerX":50,"centerY":80,"stops":[{"position":0,"color":"#80FF2BD6"},{"position":45,"color":"#2EFF3CA0"},{"position":100,"color":"#00000000"}]}},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
       },
       "_type": "Control"
@@ -285,7 +285,7 @@
       "_children": {
         "Core": {"name":"HorizonGlow","id":"ctrl_1752465012012","controlType":"Label"},
         "Transform": {"y":297,"width":1000,"height":6},
-        "Background": {"_children":{"Fill":{"colour":"00000000","solidEnabled":false,"gradientEnabled":true,"gradient":{"type":"linear","angle":90,"stops":[{"position":0,"color":"rgba(255,43,214,0)"},{"position":50,"color":"rgba(255,170,90,1)"},{"position":100,"color":"rgba(255,43,214,0)"}]}},"Border":{"enabled":false}}},
+        "Background": {"_children":{"Fill":{"colour":"00000000","solidEnabled":false,"gradientEnabled":true,"gradient":{"type":"linear","angle":90,"stops":[{"position":0,"color":"#00FF2BD6"},{"position":50,"color":"#FFFFAA5A"},{"position":100,"color":"#00FF2BD6"}]}},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}},
         "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"outer-glow","offsetX":0,"offsetY":0,"blur":16,"spread":1,"colour":"FFFF2BD6"}]}}}
       },
@@ -578,7 +578,7 @@
       "_children": {
         "Core": {"name":"DashLine","id":"ctrl_1752465012043","controlType":"Label"},
         "Transform": {"y":468,"width":1000,"height":3},
-        "Background": {"_children":{"Fill":{"colour":"00000000","solidEnabled":false,"gradientEnabled":true,"gradient":{"type":"linear","angle":90,"stops":[{"position":0,"color":"rgba(63,224,255,0.1)"},{"position":35,"color":"rgba(63,224,255,1)"},{"position":50,"color":"rgba(255,43,214,1)"},{"position":65,"color":"rgba(63,224,255,1)"},{"position":100,"color":"rgba(63,224,255,0.1)"}]}},"Border":{"enabled":false}}},
+        "Background": {"_children":{"Fill":{"colour":"00000000","solidEnabled":false,"gradientEnabled":true,"gradient":{"type":"linear","angle":90,"stops":[{"position":0,"color":"#1A3FE0FF"},{"position":35,"color":"#FF3FE0FF"},{"position":50,"color":"#FFFF2BD6"},{"position":65,"color":"#FF3FE0FF"},{"position":100,"color":"#1A3FE0FF"}]}},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}},
         "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"outer-glow","offsetX":0,"offsetY":0,"blur":10,"spread":1,"colour":"FF3FE0FF"}]}}}
       },

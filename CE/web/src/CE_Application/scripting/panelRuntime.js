@@ -125,7 +125,7 @@ import {
   MODULES, MODULE_BY_ID, moduleMemberMap, MEMBER_MODULE, isValueMember, MEMBER_BY_ID,
   CE_API_VERSION, RUNTIME_ANY, panelModules, moduleGateMessage, modulesUsedBy, resolveModules,
   allModules, moduleById, memberMapFor, registeredExtensions, EVENT_BY_ID, optionChecks, memberPath,
-  andList, unknownOptionsMessage,
+  andList, unknownOptionsMessage, CONTROL_EVENTS,
 } from './panelApi.js';
 // Each section type's template: what get() checks a path against, and create's `<section>` keys.
 import { SECTION_DEFAULTS } from '../models/sectionDefaults.js';
@@ -4585,9 +4585,20 @@ function hookRefused(scriptId, verb, what, name, fn) {
   return Boolean(why);
 }
 
+/** What is done to a control on screen: a click, the pointer, the wheel. Only a live control hears it. */
+const CONTROL_EVENT_HANDLERS = new Set(CONTROL_EVENTS.map((event) => event.fn));
+
 function addListener(scriptId, target, event, fn) {
   if (hookRefused(scriptId, 'ce.core.on', 'event', event, fn)) return;
-  listeners.push({ scriptId, target: String(target ?? '*'), event: listenerEventName(event), fn });
+  const name = listenerEventName(event);
+  listeners.push({ scriptId, target: String(target ?? '*'), event: name, fn });
+  // A control listened to by name for something done to it keeps an element to be done to: folded
+  // into the still ground (stores/scriptTouchedControls.js) a Label has none, and the pointer over it,
+  // a click on it, never reach the script. Storm's sky heard nothing, 2026-12-03.
+  if (CONTROL_EVENT_HANDLERS.has(name) && String(target ?? '*') !== '*') {
+    const id = findControlByName(target)?._children?.Core?.id;
+    if (id != null) noteScriptTouchedControl(id);
+  }
 }
 
 /** off(target, event) — drop THIS script's listeners for that pair. Scoped to the caller so one

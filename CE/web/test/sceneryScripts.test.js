@@ -164,6 +164,19 @@ test('repeating the write does not churn the set', () => {
   });
 });
 
+test('a label a script listens to for a click or the pointer leaves the ground: folded, nothing reaches it', () => {
+  // Storm's sky is a bare Label the script hears the pointer over; folded, it heard nothing.
+  withPanel([label('sky'), label('other'), label('quiet')], (api) => {
+    api.on('*', 'onClick', () => {});
+    api.on('quiet', 'onTimer', () => {});
+    assert.equal(get(scriptTouchedControlIds).size, 0, 'a listener on every control, or not for a hand, keeps none');
+    api.on('sky', 'onPointerMove', () => {});
+    assert.deepEqual([...get(scriptTouchedControlIds)], ['sky']);
+    api.on('nobody', 'onClick', () => {});
+    assert.deepEqual([...get(scriptTouchedControlIds)], ['sky'], 'a name on no control is nothing to keep');
+  });
+});
+
 test('an untouched label on the same panel still folds', () => {
   // The point of doing this per control rather than per panel.
   withPanel([label('a'), label('b')], (api, live) => {

@@ -40,11 +40,24 @@
 //               synth to the galaxy, and the script names on the screen under it how far the light
 //               has climbed.
 //
+//   Storm       a coast at night, and you are the weather. The RAIN fader is the storm: a scene on its
+//               value brings the clouds over and darkens the sky, roughens the sea and lets the rain
+//               in a sheet at a time, eight sheets of drops (300 in all), each drop falling through
+//               its sheet on a loop of its own that never shows its seam (`fallFrames`). The pointer's
+//               speed across the sky is the wind: the script turns a sweep into the WIND knob's value,
+//               which is another scene's playhead (the sheets lean, the pines bend about their feet),
+//               and runs the clouds and the waves with it; it settles back to the storm's own when the
+//               sweeps stop. A click on the sky strikes lightning there, the panel lights and shakes,
+//               and the thunder comes as late as the strike is far. A barometer, a rain gauge, a wind
+//               meter and a screen read it, each written only when its reading changes; the storm
+//               rolls in by itself as the panel opens, and down to nothing it is a clear night with
+//               the lighthouse turning.
+//
 // Everything here is the library's presets, frames and effects written out; the drawings are made
 // for these panels.
 
 import {
-  svg, frames, text, fx, panelMaker, SHOWPIECE_KIND, pattern, patternNames, gradient, radial, picture, glow, RING, seeded, starTile,
+  svg, frames, text, fx, panelMaker, SHOWPIECE_KIND, pattern, patternNames, gradient, radial, picture, glow, RING, seeded, starTile, jitter,
 } from './festivalKit.js';
 import { COMPONENT_PRESETS } from '../src/CE_Application/stores/animationPresetLibrary.js';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -1073,8 +1086,403 @@ function deepZoom() {
   return panel;
 }
 
+// --- Storm ------------------------------------------------------------------------------------------
+
+const SW = 1000;
+const SH = 640;
+const SSET = 'graphite';
+const SEA = 300;
+const DASH_TOP = 470;
+/** The rain: this many drops by default, dealt in turn to eight sheets the RAIN fader lets in one by one. */
+export const STORM_DROPS = 300;
+const SHEETS = 8;
+/** A sheet is wider and taller than the view, so that leaning 18 degrees either way it still covers it. */
+const SHEET = Object.freeze({ x: -250, y: -250, w: 1500, h: 900, lean: 18 });
+/** One loop of the rain: a far drop falls twice in it, a near one four times. */
+const RAIN_LOOP = 2400;
+const SPLASHES = 24;
+/** The shapes of the storm, for the tests. */
+export const STORM_SHAPE = Object.freeze({ SW, SH, SEA, DASH_TOP, SHEETS, SHEET, RAIN_LOOP, SPLASHES });
+
+// A pattern's source refuses ( ) and ' (patternLayers.js DATA_IMAGE); escaped they mean the same.
+const patternTile = (body, w, h) => svg(body, w, h).replace(/[()']/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+const CLOUD_TILE = (seed, w, h, count, rmin, rmax) => {
+  const next = seeded(seed);
+  const blobs = Array.from({ length: count }, () => {
+    const cx = next() * w;
+    const cy = h * (0.35 + next() * 0.4);
+    const rx = rmin + next() * (rmax - rmin);
+    return `<ellipse cx="${f1(cx)}" cy="${f1(cy)}" rx="${f1(rx)}" ry="${f1(rx * (0.35 + next() * 0.2))}" fill-opacity="${(0.35 + next() * 0.45).toFixed(2)}"/>`;
+  });
+  // Each blob again a tile's width to each side, so the tile joins its neighbours without a seam.
+  const wrapped = blobs.map((b) => `${b}<g transform="translate(${-w} 0)">${b}</g><g transform="translate(${w} 0)">${b}</g>`).join('');
+  return patternTile(`<defs><filter id="b" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="${f1(rmin / 3)}"/></filter></defs><g fill="#fff" filter="url(#b)">${wrapped}</g>`, w, h);
+};
+const CREST_TILE = patternTile('<path d="M4 10 Q14 4 24 10 M40 18 Q48 13 56 18" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>', 64, 24);
+const FOAM_TILE = patternTile('<path d="M6 6 h10 M30 14 h7 M46 4 h12 M18 20 h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>', 64, 24);
+const CLIFFS = svg('<polygon points="0,170 40,120 70,128 96,80 150,72 180,40 260,34 300,58 340,52 380,70 380,170" fill="#06090d"/>'
+  + '<polyline points="0,170 40,120 70,128 96,80 150,72 180,40 260,34 300,58 340,52 380,70" fill="none" stroke="#1c2a36" stroke-width="2"/>', 380, 170);
+const TOWER = svg('<polygon points="16,100 22,18 38,18 44,100" fill="#d9dde3"/>'
+  + '<polygon points="19,74 41,74 42,86 18,86" fill="#a3262e"/><polygon points="20,44 40,44 41,56 19,56" fill="#a3262e"/>'
+  + '<rect x="18" y="6" width="24" height="12" fill="#ffe9a8"/><polygon points="14,6 30,-4 46,6" fill="#2a2f36"/><rect x="14" y="17" width="32" height="3" fill="#2a2f36"/>', 60, 100);
+const BEAM = svg('<defs><linearGradient id="g" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fff6c8" stop-opacity="0.75"/><stop offset="1" stop-color="#fff6c8" stop-opacity="0"/></linearGradient></defs>'
+  + '<polygon points="300,46 0,0 0,92" fill="url(#g)"/>', 600, 92);
+const HEADLAND = svg('<path d="M0 60 Q60 20 140 26 Q220 30 300 64 Q340 84 360 140 L0 140 Z" fill="#05080b"/>', 360, 140);
+/** A pine whose foot is the middle of its box, so that it turns about its foot. */
+const PINE = (h) => svg(`<rect x="27" y="${h - 14}" width="6" height="14" fill="#04070a"/>`
+  + [0, 1, 2, 3].map((k) => { const top = k * h * 0.2; const w = 12 + k * 7; return `<polygon points="30,${f1(top)} ${30 + w},${f1(top + h * 0.34)} ${30 - w},${f1(top + h * 0.34)}" fill="#04070a"/>`; }).join(''), 60, h * 2);
+const bolt = (seed) => {
+  const next = seeded(seed);
+  const points = [[70, 0]];
+  for (let y = 18; y < 270; y += 14 + next() * 14) points.push([f1(70 + (next() - 0.5) * 60), f1(y)]);
+  points.push([f1(70 + (next() - 0.5) * 30), 270]);
+  const fork = points.slice(4, 7).map(([x, y], i) => [f1(x + (i + 1) * (next() > 0.5 ? 16 : -16)), f1(y + i * 12)]);
+  const line = (list, w) => `<polyline points="${list.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#f4f8ff" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  return svg(line(points, 3) + line([points[3], ...fork], 1.6), 140, 270);
+};
+const SPLASH = svg('<ellipse cx="12" cy="4" rx="10" ry="3" fill="none" stroke="#cfe3f5" stroke-width="1.3"/>', 24, 8);
+
+/**
+ * Where a drop is down its fall over one loop of the rain: falling `cycles` times from `top` to
+ * `bottom`, `phase` of the way through its first at the loop's start, jumping back to the top where
+ * it reaches the bottom (it is off the view at both).
+ */
+export function fallFrames(cycles, phase, top, bottom) {
+  const at = (u) => r1(top + (bottom - top) * u);
+  const list = [{ at: 0, y: at(phase) }];
+  for (let k = 1; k <= cycles; k += 1) {
+    const wrap = (k - phase) / cycles;
+    if (wrap <= 0 || wrap >= 1) continue;
+    list.push({ at: r5(wrap), y: at(1) }, { at: r5(Math.min(0.99999, wrap + 0.0004)), y: at(0) });
+  }
+  list.push({ at: 1, y: at(phase) });
+  return list;
+}
+
+export const STORM_SCRIPT = `// The weather station. The RAIN fader is the storm: a scene on its value brings the clouds over,
+// darkens the sky, roughens the sea and lets the rain in a sheet at a time. This reads the rest.
+// The wind is the pointer's speed across the sky: a sweep turns the WIND knob, whose value is the
+// scene that leans the rain and the pines; when the sweeps stop, it eases back to the storm's own.
+// A click on the sky strikes lightning there; the thunder comes as late as the strike is far.
+var wind = 0;
+var lastX = null;
+var lastAt = 0;
+var settle = '';
+var rain = 0;
+var gauge = 0;
+var strikes = 0;
+var rolled = false;
+var BEAUFORT = [[1, 'CALM'], [12, 'LIGHT'], [29, 'BREEZE'], [50, 'STRONG'], [62, 'GALE'], [89, 'STORM'], [118, 'HURRICANE']];
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+// Each instrument is written only when what it shows changes: a write is a change to the panel,
+// and the fader moving sixty times a second need not be sixty of them.
+var shown = {};
+function show(name, value, write) { if (shown[name] === value) return; shown[name] = value; write(value); }
+function say(row, words) { show('Log' + row, words, function (w) { ce.components.lcd.text('Log', row, w); }); }
+function needle(name, value) { show(name, value, function (v) { ce.components.meter.value(name, v); }); }
+function own() { return (wind < 0 ? -1 : 1) * Math.round(8 + rain * 40); }
+function blow(to, ms) { wind = clamp(to, -100, 100); ce.anim.to('Wind', wind, { duration: ms, curve: 'outCubic' }); }
+
+on('SkyTouch', 'onPointerMove', function (m) {
+  var now = ce.time.now();
+  if (lastX !== null && now - lastAt < 250) {
+    var gust = clamp(((m.x - lastX) / Math.max(16, now - lastAt)) * 55, -100, 100);
+    if (Math.abs(gust) > 4) blow(wind + (gust - wind) * 0.4, 260);
+  }
+  lastX = m.x;
+  lastAt = now;
+  if (settle) stopTimer(settle);
+  settle = after(700, function () { settle = ''; blow(own(), 3200); });
+});
+
+function strike(x) {
+  strikes += 1;
+  var k = (strikes % 3) + 1;
+  set('Bolt' + k + '.Transform.x', Math.round(clamp(x, 60, 940) - 70));
+  ce.anim.play('Strike' + k);
+  var km = 0.4 + Math.random() * 3.6;
+  say(2, 'FLASH  ' + km.toFixed(1) + ' KM');
+  spoke = ce.time.now();
+  after(Math.round(km * 600), function () {
+    ce.anim.play('Thunder');
+    say(2, 'THUNDER ' + km.toFixed(1) + ' KM');
+    spoke = ce.time.now();
+  });
+}
+on('SkyTouch', 'onClick', function (m) { strike(m.x); });
+
+watch('Rain', function (r) {
+  rain = r;
+  needle('Barometer', Math.round(1032 - r * 58));
+});
+var pace = -1;
+watch('Wind', function (w) {
+  needle('Anemometer', Math.round(Math.abs(w) * 1.2));
+  // The clouds and the waves run with the wind; a pattern's speed is a write, so only on a change.
+  var next = Math.round(Math.abs(w) / 5) * (w < 0 ? -1 : 1);
+  if (next === pace) return;
+  pace = next;
+  var way = w < 0 ? 180 : 0;
+  ce.anim.pattern('CloudsFar', { speed: 3 + Math.abs(w) * 0.2, direction: way });
+  ce.anim.pattern('CloudsMid', { speed: 5 + Math.abs(w) * 0.4, direction: way });
+  ce.anim.pattern('CloudsNear', { speed: 8 + Math.abs(w) * 0.7, direction: way });
+  ce.anim.pattern('Crests', { speed: 6 + Math.abs(w) * 0.5, direction: way });
+});
+
+function status() {
+  var kmh = Math.abs(wind) * 1.2;
+  var name = BEAUFORT[0][1];
+  for (var i = 0; i < BEAUFORT.length; i += 1) if (kmh >= BEAUFORT[i][0]) name = BEAUFORT[i][1];
+  // Sixteen columns: the name in nine (HURRICANE is the longest), the pressure right-aligned in four.
+  var hpa = ('    ' + Math.round(1032 - rain * 58)).slice(-4);
+  return (name + '         ').slice(0, 9) + hpa + 'HPA';
+}
+// The second row names the rain, but for four seconds after a flash or its thunder, which it reports.
+var spoke = -1e9;
+function sky() {
+  if (rain < 0.04) return 'CLEAR NIGHT';
+  if (rain < 0.25) return 'DRIZZLE';
+  if (rain < 0.5) return 'RAIN';
+  if (rain < 0.8) return 'HEAVY RAIN';
+  return 'DOWNPOUR';
+}
+// Four times a second: the gauge fills with what falls (and is emptied when full), the screen
+// says the weather, and a heavy storm strikes by itself now and then.
+function tick() {
+  gauge += rain * rain * 0.6;
+  if (gauge > 50) gauge = 0;
+  needle('Gauge', Math.round(gauge * 2) / 2);
+  say(1, status());
+  if (ce.time.now() - spoke > 4000) say(2, sky());
+  if (rain > 0.7 && Math.random() < (rain - 0.65) * 0.12) strike(80 + Math.random() * 840);
+  after(250, tick);
+}
+
+// The storm rolls in by itself as the panel opens; from then on the fader is yours.
+function roll() {
+  if (rolled) return;
+  rolled = true;
+  ce.anim.to('Rain', 0.6, { duration: 8000, curve: 'inOutSine' });
+  blow(34, 6000);
+}
+defineAction('roll', roll);
+say(1, status());
+tick();
+after(3300, roll);
+`;
+
+/** Storm, with this many drops of rain (the measurements make it with 50, 150, 300 and 500). */
+export function stormPanel(drops = STORM_DROPS) {
+  const f = showpiece('storm', 'Storm', { bg: 'FF03060A', width: SW, height: SH, set: SSET });
+  const carried = new Map();
+  const next = seeded(1931);
+
+  // --- The sky, back to front ----------------------------------------------------------------------
+  gradient(f.label('SkyClear', '', 0, 0, SW, SEA + 2), 180, [[0, '#02040f'], [55, '#0b1736'], [100, '#1e3358']]);
+  picture(f.label('Stars', '', 0, 0, SW, 250), starTile(23, 160, 0.35, 1.3, SW, 250), 'cover');
+  const moon = picture(f.label('Moon', '', 150, 50, 70, 70), MOON, 'contain');
+  glow(moon, 'AADDE8FF', 22);
+  gradient(f.label('SkyStorm', '', 0, 0, SW, SEA + 2), 180, [[0, '#07090c'], [60, '#161c24'], [100, '#2a333d']])._children.Transform.opacity = 0;
+  const clouds = [['CloudsFar', 0, 170, 'FF3A4656', 41, 520, 170, 14, 40, 80, 0.8], ['CloudsMid', -10, 210, 'FF252F3B', 42, 640, 210, 12, 60, 110, 1], ['CloudsNear', -30, 240, 'FF10151B', 43, 760, 240, 10, 80, 150, 1.1]];
+  for (const [name, y, h, tint, seed, tw, th, count, rmin, rmax, scale] of clouds) {
+    const layer = f.label(name, '', -200, y, SW + 400, h);
+    pattern(layer, { src: CLOUD_TILE(seed, tw, th, count, rmin, rmax), tint, opacity: 100, repeat: 'x', align: 'start', scale, speed: 4, direction: 0 });
+    layer._children.Transform.opacity = 0;
+  }
+  const lit = f.label('CloudsLit', '', -200, -10, SW + 400, 250);
+  pattern(lit, { src: CLOUD_TILE(42, 640, 210, 12, 60, 110), tint: 'FFDCE8FF', opacity: 100, repeat: 'x', align: 'start', scale: 1.1, speed: 0 });
+  lit._children.Transform.opacity = 0;
+  const bolts = [1, 2, 3].map((k) => {
+    const b = glow(picture(f.label(`Bolt${k}`, '', 200 + k * 180, 30, 140, 270), bolt(70 + k), 'fill'), 'FF9CC8FF', 16);
+    b._children.Transform.opacity = 0;
+    return b;
+  });
+
+  // --- The sea and the coast -------------------------------------------------------------------------
+  gradient(f.label('Sea', '', 0, SEA, SW, DASH_TOP - SEA), 180, [[0, '#0e2236'], [100, '#030a12']]);
+  gradient(f.label('SeaStorm', '', 0, SEA, SW, DASH_TOP - SEA), 180, [[0, '#2b3a40'], [100, '#0a1013']])._children.Transform.opacity = 0;
+  const crests = f.label('Crests', '', 0, SEA + 4, SW, DASH_TOP - SEA - 4);
+  pattern(crests, { src: CREST_TILE, tint: 'FF7FA3C0', opacity: 30, repeat: 'both', scale: 1, speed: 6, direction: 0 });
+  pattern(crests, { src: FOAM_TILE, tint: 'FFE8F2FA', opacity: 0, repeat: 'both', scale: 1.3, speed: 0 });
+  const horizon = gradient(f.label('HorizonLine', '', 0, SEA - 1, SW, 3), 90, [[0, 'rgba(120,160,200,0)'], [50, 'rgba(160,200,235,0.6)'], [100, 'rgba(120,160,200,0)']]);
+  horizon._children.Transform.opacity = 1;
+  gradient(f.label('Mist', '', 0, SEA - 70, SW, 140), 180, [[0, 'rgba(120,135,150,0)'], [50, 'rgba(120,135,150,0.55)'], [100, 'rgba(120,135,150,0)']])._children.Transform.opacity = 0;
+  picture(f.label('Cliffs', '', 620, SEA - 60, 380, 170), CLIFFS, 'fill');
+  const beam = picture(f.label('Beam', '', 840 - 300, SEA - 129, 600, 92), BEAM, 'fill');
+  beam._children.Transform.opacity = 0.5;
+  picture(f.label('Tower', '', 810, SEA - 126, 60, 100), TOWER, 'contain');
+  glow(radial(f.label('Lamp', '', 815, SEA - 140, 50, 40), [[0, 'rgba(255,240,190,0.95)'], [60, 'rgba(255,220,150,0.3)'], [100, 'rgba(0,0,0,0)']]), 'AAFFE9A8', 14);
+  picture(f.label('Headland', '', 0, DASH_TOP - 140, 360, 140), HEADLAND, 'fill');
+  // Each pine's foot a little into the headland's outline where it stands (HEADLAND's curve at x),
+  // and the middle of its box, which it leans about.
+  const pines = [[60, 110, 36], [130, 86, 27], [196, 70, 33]].map(([x, h, ground], i) => picture(f.label(`Pine${i + 1}`, '', x - 30, DASH_TOP - 140 + ground + 4 - h, 60, h * 2), PINE(h), 'fill'));
+
+  // --- The rain: drops in sheets, the sheets in turn; splashes on the sea ----------------------------
+  const sheets = Array.from({ length: SHEETS }, (_, j) => {
+    const sheet = f.add('Container', `Rain${j + 1}`, SHEET.x, SHEET.y, SHEET.w, SHEET.h);
+    const bg = sheet._children.Background._children;
+    bg.Fill = { ...bg.Fill, colour: '00000000', solidEnabled: false };
+    bg.Border = { ...(bg.Border ?? {}), enabled: false };
+    sheet._children.Transform.opacity = 0;
+    return sheet;
+  });
+  const dropList = [];
+  for (let i = 0; i < drops; i += 1) {
+    const depth = next();
+    const cycles = depth < 0.35 ? 2 : depth < 0.75 ? 3 : 4;
+    const w = r1(1 + depth * 1.6);
+    const h = Math.round(12 + depth * 28);
+    const x = Math.round(150 + next() * (SHEET.w - 300));
+    const alpha = (0.22 + depth * 0.5).toFixed(2);
+    const drop = gradient(f.label(`Drop${i + 1}`, '', x, 0, w, h), 180, [[0, 'rgba(190,215,240,0)'], [100, `rgba(214,232,250,${alpha})`]]);
+    f.nest(sheets[i % SHEETS], drop);
+    dropList.push({ name: `Drop${i + 1}`, cycles, phase: next(), h });
+  }
+  const splashBox = f.add('Container', 'Splashes', 0, SEA, SW, DASH_TOP - SEA);
+  {
+    const bg = splashBox._children.Background._children;
+    bg.Fill = { ...bg.Fill, colour: '00000000', solidEnabled: false };
+    bg.Border = { ...(bg.Border ?? {}), enabled: false };
+    splashBox._children.Transform.opacity = 0;
+  }
+  const splashList = Array.from({ length: SPLASHES }, (_, i) => {
+    const y = Math.round(6 + next() * (DASH_TOP - SEA - 20));
+    const near = y / (DASH_TOP - SEA);
+    const size = 0.6 + near * 1.2;
+    const splash = picture(f.label(`Splash${i + 1}`, '', Math.round(next() * (SW - 30)), y, Math.round(24 * size), Math.round(8 * size)), SPLASH, 'fill');
+    f.nest(splashBox, splash);
+    return { name: `Splash${i + 1}`, cycles: 2 + (i % 3), phase: next() };
+  });
+
+  // --- Over the view -----------------------------------------------------------------------------------
+  const flash = f.label('Flash', '', 0, 0, SW, DASH_TOP, { fill: 'FFE6EEFF' });
+  flash._children.Transform.opacity = 0;
+  const title = glow(f.label('Title', 'STORM', 36, 22, 300, 56, { size: 46, colour: 'FFE8F1FA', spacing: 14, align: 'left' }), 'FF5C8BB8', 16);
+  const subtitle = f.label('Subtitle', 'A COAST AT NIGHT  ·  PLAY THE WEATHER', 40, 80, 460, 18, { size: 12, colour: 'FF9DB6CC', family: 'JetBrains Mono', weight: 500, spacing: 3, align: 'left' });
+  const hint = glow(f.label('SkyHint', 'SWEEP THE SKY FOR WIND  ·  CLICK IT FOR LIGHTNING', 220, 400, 560, 22, { size: 13, colour: 'FFE6F2FF', family: 'JetBrains Mono', weight: 600, spacing: 2 }), 'FF5C8BB8', 10);
+  const curtain = f.label('Curtain', '', 0, 0, SW, DASH_TOP, { fill: 'FF000000' });
+  curtain._children.Transform.opacity = 0;
+  // Where the hand goes: the sky, the pointer's speed across it and a click.
+  f.label('SkyTouch', '', 0, 0, SW, SEA + 60);
+
+  // --- The weather station ---------------------------------------------------------------------------
+  gradient(f.label('Dash', '', 0, DASH_TOP, SW, SH - DASH_TOP), 180, [[0, '#141a21'], [100, '#06080b']]);
+  gradient(f.label('DashLine', '', 0, DASH_TOP - 2, SW, 3), 90, [[0, 'rgba(92,139,184,0.1)'], [50, 'rgba(160,205,240,1)'], [100, 'rgba(92,139,184,0.1)']]);
+  const rainFader = f.add('Slider', 'Rain', 44, DASH_TOP + 16, 46, 124, { Behavior: { min: 0, max: 1, step: 0.01, precision: 2, defaultValue: 0, defaultCurrentValue: 0 } });
+  rainFader._children.Behavior.orientation = 'vertical';
+  wear(rainFader, ['ce:slider:glow'], carried, SSET);
+  f.label('RainName', 'RAIN', 27, SH - 24, 80, 16, { size: 11, colour: 'FF9DC3E6', family: 'JetBrains Mono', weight: 600, spacing: 3 });
+  const meter = (name, x, w, h, fields, presets) => {
+    const m = f.add('Meter', name, x, DASH_TOP + 18, w, h);
+    Object.assign(m._children.Meter, { value: fields.valueMin ?? 0, valuePrecision: 0, valueSuffix: '', segments: 24, segmentGap: 2, trackColour: 'FF12181F', showTicks: true, tickCount: 4, showScaleLabels: true, ...fields });
+    wear(m, presets, carried, SSET);
+    return m;
+  };
+  meter('Barometer', 120, 170, 124, { orientation: 'arc', valueMin: 960, valueMax: 1040, value: 1032, zones: [{ from: 0, colour: 'FFFF6A55' }, { from: 0.35, colour: 'FFFFC46B' }, { from: 0.65, colour: 'FF7FD1FF' }] }, ['ce:meter:lazy']);
+  f.label('BarometerName', 'HPA', 165, SH - 24, 80, 16, { size: 11, colour: 'FF9DC3E6', family: 'JetBrains Mono', weight: 600, spacing: 3 });
+  meter('Gauge', 312, 46, 124, { orientation: 'vertical', valueMin: 0, valueMax: 50, segments: 20, zones: [{ from: 0, colour: 'FF4FA3E0' }, { from: 0.7, colour: 'FF8FD3FF' }], showScaleLabels: false }, ['ce:meter:lazy']);
+  f.label('GaugeName', 'MM', 295, SH - 24, 80, 16, { size: 11, colour: 'FF9DC3E6', family: 'JetBrains Mono', weight: 600, spacing: 3 });
+  meter('Anemometer', 380, 170, 124, { orientation: 'arc', valueMin: 0, valueMax: 120, zones: [{ from: 0, colour: 'FF7FD1FF' }, { from: 0.52, colour: 'FFFFC46B' }, { from: 0.74, colour: 'FFFF6A55' }] }, ['ce:meter:bouncy', 'ce:meter:sticky-peak']);
+  f.label('AnemometerName', 'KM/H', 425, SH - 24, 80, 16, { size: 11, colour: 'FF9DC3E6', family: 'JetBrains Mono', weight: 600, spacing: 3 });
+  const log = f.add('LcdDisplay', 'Log', 575, DASH_TOP + 26, 300, 84);
+  onPalette(log, 'blueWhite');
+  Object.assign(log._children.Display, { rows: 2, cols: 16, lines: ['CALM     1032HPA', 'CLEAR NIGHT'], changeEffect: 'roll', splashText: 'STORM|WEATHER STATION' });
+  f.label('LogName', 'STATION', 665, SH - 24, 120, 16, { size: 11, colour: 'FF9DC3E6', family: 'JetBrains Mono', weight: 600, spacing: 3 });
+  const windKnob = f.add('Knob', 'Wind', 898, DASH_TOP + 26, 76, 76, { Behavior: { min: -100, max: 100, step: 1, precision: 0, defaultValue: 0, defaultCurrentValue: 0 }, Mouse: { dragMode: 'vertical' } });
+  wear(windKnob, ['ce:knob:glow'], carried, SSET);
+  f.label('WindName', 'WIND', 896, SH - 24, 80, 16, { size: 11, colour: 'FF9DC3E6', family: 'JetBrains Mono', weight: 600, spacing: 3 });
+
+  // --- Scene 1, Boot: as it opens ---------------------------------------------------------------------
+  f.clip('Curtain', 'Transform', 0, frames([{ at: 0, opacity: 1 }, { at: 1, opacity: 0 }], { easing: 'inOutQuad' }), 1400);
+  f.clip('Title', 'Text', 500, text('fan', 'in', { stagger: 90, duration: 560 }), 1100);
+  f.clip('Subtitle', 'Text', 1100, text('typewriter', 'in', { stagger: 22, duration: 110 }), 1100);
+  f.clip('SkyHint', 'Text', 2100, text('wipe', 'in', { stagger: 16, duration: 240 }), 900);
+  ['Rain', 'Barometer', 'Gauge', 'Anemometer', 'Log', 'Wind'].forEach((name, i) => f.clip(name, 'Transform', 800 + i * 110, frames([{ at: 0, opacity: 0, y: 28 }, { at: 0.7, opacity: 1, y: -3 }, { at: 1, opacity: 1, y: 0 }], { easing: 'outCubic' }), 600));
+  f.clip('DashLine', 'Transform', 700, fx('paint:sheen'), 1200);
+
+  // --- Scene 2, Rain: always, a loop --------------------------------------------------------------------
+  const fall = 1;
+  for (const { name, cycles, phase, h } of dropList) f.clip(name, 'Transform', 0, frames(fallFrames(cycles, phase, -h - 20, SHEET.h + 10)), RAIN_LOOP, fall);
+  for (const { name, cycles, phase } of splashList) {
+    const list = [];
+    for (let k = 0; k < cycles; k += 1) {
+      const t = (k + phase) / cycles;
+      const start = t - Math.floor(t);
+      const end = Math.min(0.99, start + 0.14);
+      list.push({ at: r5(start), opacity: 0, scale: 0.3 }, { at: r5(start + 0.005), opacity: 0.9, scale: 0.35 }, { at: r5(end), opacity: 0, scale: 1.5 });
+    }
+    list.sort((a, b) => a.at - b.at);
+    f.clip(name, 'Transform', 0, frames([{ at: 0, opacity: 0, scale: 0.3 }, ...list.filter((fr) => fr.at > 0 && fr.at < 1), { at: 1, opacity: 0, scale: 0.3 }]), RAIN_LOOP, fall);
+  }
+
+  // --- Scene 3, Beacon: the lighthouse sweeps, always ---------------------------------------------------
+  const beacon = 2;
+  f.clip('Beam', 'Transform', 0, frames([{ at: 0, rotate: -26 }, { at: 0.5, rotate: 24 }, { at: 1, rotate: -26 }], { easing: 'inOutSine' }), 7000, beacon);
+  f.clip('Lamp', 'Transform', 0, frames([{ at: 0, scale: 1 }, { at: 0.25, scale: 1.25 }, { at: 0.5, scale: 1 }, { at: 0.75, scale: 1.25 }, { at: 1, scale: 1 }], { easing: 'inOutSine' }), 7000, beacon);
+
+  // --- Scene 4, Weather: the RAIN fader's value is its playhead ------------------------------------------
+  const weather = 3;
+  const by = (name, list) => f.clip(name, 'Transform', 0, frames(list), 1000, weather);
+  by('SkyStorm', [{ at: 0, opacity: 0 }, { at: 0.45, opacity: 1 }, { at: 1, opacity: 1 }]);
+  by('Stars', [{ at: 0, opacity: 1 }, { at: 0.2, opacity: 0 }, { at: 1, opacity: 0 }]);
+  by('Moon', [{ at: 0, opacity: 1 }, { at: 0.28, opacity: 0 }, { at: 1, opacity: 0 }]);
+  by('CloudsFar', [{ at: 0, opacity: 0.12 }, { at: 0.3, opacity: 0.9 }, { at: 1, opacity: 1 }]);
+  by('CloudsMid', [{ at: 0, opacity: 0 }, { at: 0.15, opacity: 0 }, { at: 0.5, opacity: 0.95 }, { at: 1, opacity: 1 }]);
+  by('CloudsNear', [{ at: 0, opacity: 0 }, { at: 0.35, opacity: 0 }, { at: 0.75, opacity: 1 }, { at: 1, opacity: 1 }]);
+  by('SeaStorm', [{ at: 0, opacity: 0 }, { at: 0.6, opacity: 1 }, { at: 1, opacity: 1 }]);
+  by('Mist', [{ at: 0, opacity: 0 }, { at: 0.5, opacity: 0.35 }, { at: 1, opacity: 0.75 }]);
+  by('HorizonLine', [{ at: 0, opacity: 1 }, { at: 0.5, opacity: 0.2 }, { at: 1, opacity: 0.1 }]);
+  by('Beam', [{ at: 0, opacity: 0.45 }, { at: 1, opacity: 0.9 }]);
+  by('Splashes', [{ at: 0, opacity: 0 }, { at: 0.08, opacity: 0 }, { at: 0.45, opacity: 1 }, { at: 1, opacity: 1 }]);
+  // Still there once the storm has rolled in (to 0.6), and gone only in a downpour.
+  by('SkyHint', [{ at: 0, opacity: 1 }, { at: 0.7, opacity: 1 }, { at: 0.85, opacity: 0 }, { at: 1, opacity: 0 }]);
+  sheets.forEach((sheet, j) => {
+    const from = 0.03 + j * 0.115;
+    by(sheet._children.Core.name, [{ at: 0, opacity: 0 }, { at: r3(from), opacity: 0 }, { at: r3(from + 0.09), opacity: 1 }, { at: 1, opacity: 1 }]);
+  });
+  // The foam comes up on the waves: a pattern of their own, faded apart from the waves themselves.
+  f.clip('Crests', `Patterns.${patternNames(crests)[1]}`, 0, frames([{ at: 0, opacity: 0 }, { at: 0.4, opacity: 0 }, { at: 1, opacity: 1 }]), 1000, weather);
+
+  // --- Scene 5, Gust: the WIND knob's value is its playhead (the middle is still air) --------------------
+  const gust = 4;
+  const lean = (name, list) => f.clip(name, 'Transform', 0, frames(list, { easing: 'linear' }), 1000, gust);
+  for (const sheet of sheets) lean(sheet._children.Core.name, [{ at: 0, rotate: SHEET.lean }, { at: 0.5, rotate: 0 }, { at: 1, rotate: -SHEET.lean }]);
+  pines.forEach((pine, i) => lean(pine._children.Core.name, [{ at: 0, rotate: -(14 - i * 3) }, { at: 0.5, rotate: 0 }, { at: 1, rotate: 14 - i * 3 }]));
+  [['CloudsFar', 24], ['CloudsMid', 50], ['CloudsNear', 90], ['CloudsLit', 50]].forEach(([name, push]) => lean(name, [{ at: 0, x: -push }, { at: 1, x: push }]));
+
+  // --- Scenes 6 to 8, Strike: a bolt each, the sky lit, the clouds lit from inside ------------------------
+  for (const k of [1, 2, 3]) {
+    const at = 4 + k;
+    f.clip(`Bolt${k}`, 'Transform', 0, frames([{ at: 0, opacity: 0 }, { at: 0.03, opacity: 1 }, { at: 0.16, opacity: 0.15 }, { at: 0.24, opacity: 1 }, { at: 0.5, opacity: 0.5 }, { at: 1, opacity: 0 }]), 700, at);
+    f.clip('Flash', 'Transform', 0, frames([{ at: 0, opacity: 0 }, { at: 0.03, opacity: 0.55 }, { at: 0.12, opacity: 0.04 }, { at: 0.22, opacity: 0.35 }, { at: 0.45, opacity: 0 }, { at: 1, opacity: 0 }]), 700, at);
+    f.clip('CloudsLit', 'Transform', 0, frames([{ at: 0, opacity: 0 }, { at: 0.03, opacity: 0.85 }, { at: 0.16, opacity: 0.2 }, { at: 0.26, opacity: 0.75 }, { at: 1, opacity: 0 }]), 700, at);
+  }
+
+  // --- Scene 9, Thunder: the coast shakes ----------------------------------------------------------------
+  const thunder = 8;
+  ['Cliffs', 'Tower', 'Lamp', 'Headland', ...pines.map((p) => p._children.Core.name)].forEach((name, i) => f.clip(name, 'Transform', i * 15, jitter(4 - (i % 2)), 900, thunder));
+  f.clip('Flash', 'Transform', 0, frames([{ at: 0, opacity: 0 }, { at: 0.1, opacity: 0.06 }, { at: 1, opacity: 0 }]), 900, thunder);
+
+  f.script('Storm', STORM_SCRIPT);
+  const panel = f.scenes([
+    { name: 'Boot', length: 3200, loop: false, markers: [{ at: 3200, action: 'roll' }] },
+    { name: 'Rain', length: RAIN_LOOP, loop: true },
+    { name: 'Beacon', length: 7000, loop: true },
+    { name: 'Weather', length: 1000, trigger: { type: 'script' }, loop: false, clock: { source: 'value', control: 'Rain', follow: 'smooth' } },
+    { name: 'Gust', length: 1000, trigger: { type: 'script' }, loop: false, clock: { source: 'value', control: 'Wind', follow: 'smooth' } },
+    { name: 'Strike1', length: 700, trigger: { type: 'script' }, loop: false },
+    { name: 'Strike2', length: 700, trigger: { type: 'script' }, loop: false },
+    { name: 'Strike3', length: 700, trigger: { type: 'script' }, loop: false },
+    { name: 'Thunder', length: 900, trigger: { type: 'script' }, loop: false },
+  ]);
+  panel.animationPresets = [...carried.values()];
+  return panel;
+}
+const storm = () => stormPanel();
+
 export const SHOWPIECES = [
   ['reactor', reactor],
   ['night-drive', nightDrive],
   ['deep-zoom', deepZoom],
+  ['storm', storm],
 ];

@@ -398,16 +398,31 @@ function clipsOn(scene, controlId) {
   return byControl.get(controlId) ?? [];
 }
 
+/** Whether a scene has a clip on the control: a play of one that has none draws nothing there. */
+export function sceneTouchesControl(scene, controlId) {
+  return clipsOn(scene, controlId).length > 0;
+}
+
+/** Whether a clip of a running looping scene can loop by itself (sceneControlOutput). */
+function loopsAlone(scene, clip, entry, at, run) {
+  if (!entry || run == null || Number.isFinite(at) || scene?.loop !== true) return false;
+  const length = Number(scene.length) || 0;
+  return length > 0 && (Number(clip.start) || 0) === 0 && Math.round(entry.duration) === Math.round(length)
+    && (entry.delay ?? 0) === 0 && entry.iterations === 1 && entry.direction === 'normal' && !entry.optionStagger;
+}
+
 /**
  * What one control draws of a scene: `{ parts, colours, texts, patterns, partPatterns, rules }` as the
  * keyframe player gives the first four (patterns by name; a part's, by part and then name), or null
  * when the scene has nothing on it. `at` (ms) poses every clip at that moment, paused;
- * without it the clips play from the moment this is applied. `phase` restarts a played scene.
+ * without it the clips play from the moment this is applied. `phase` restarts a played scene (and
+ * each lap of a looping one); `run` only a scene started again, for the clips that loop by
+ * themselves (loopsAlone).
  * `moved` says, element by element ('moves:<part>', '<channel>:<part>', 'pattern:<part>:<name>'),
  * what each of its animation values moves, in their order: what mergeKeyframeOutputs needs to let a
  * later scene take a property over.
  */
-export function sceneControlOutput(scene, controlId, { at = null, phase = 'a', elapsed = null } = {}) {
+export function sceneControlOutput(scene, controlId, { at = null, phase: lapPhase = 'a', run = null, elapsed = null } = {}) {
   // In the order they start: on one element, the later clip is laid over the earlier.
   const clips = clipsOn(scene, controlId);
   if (!clips.length) return null;
@@ -425,7 +440,14 @@ export function sceneControlOutput(scene, controlId, { at = null, phase = 'a', e
     // What the value draws is not CSS: valueDrawn.js works it out a frame at a time.
     if (clip.effect.kind === 'value') continue;
     const read = readClip(clip);
-    const { pattern, part, entry } = read;
+    const { pattern, part } = read;
+    // A clip that is the whole of a looping scene, played once from its start with nothing else
+    // to its timing, loops by itself: named for the run rather than the lap, so going round again
+    // leaves it as it is instead of making every such animation afresh. Restarting Storm's 300
+    // drops together each lap was a stall in the rain every 2.4 seconds (2026-12-03).
+    const loops = loopsAlone(scene, clip, read.entry, at, run);
+    const entry = loops ? { ...read.entry, iterations: 'infinite' } : read.entry;
+    const phase = loops ? `l${run}` : lapPhase;
     if (pattern) {
       // A pattern moves and fades as a whole; it has no colours of its own to animate here.
       if (!entry?.moves) continue;

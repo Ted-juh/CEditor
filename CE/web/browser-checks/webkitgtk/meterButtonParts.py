@@ -55,6 +55,7 @@ PANELS = {key: open(os.path.join(PANELS_DIR, path), encoding='utf-8').read() for
     'reactor': '../Showpieces/Reactor.cepanel',
     'night-drive': '../Showpieces/Night Drive.cepanel',
     'deep-zoom': '../Showpieces/Deep Zoom.cepanel',
+    'storm': '../Showpieces/Storm.cepanel',
     'segments': 'Meter/Meter Segments.cepanel',
     'words': 'Meter/Meter Words.cepanel',
     'level': 'Meter/Meter Level.cepanel',

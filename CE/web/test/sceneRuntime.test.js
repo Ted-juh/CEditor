@@ -118,6 +118,39 @@ test('a looping scene starts again each time its length has passed', () => {
   assert.equal(timers.pending, 0);
 });
 
+test('a loop going round keeps its run, so an animation that loops by itself is not started again; a start is a new run', () => {
+  // A drop of Storm's rain is the whole of its looping scene and loops natively (sceneModel.js,
+  // loopsAlone); a new animation name every lap restarted 300 of them at once, a hitch each lap.
+  const timers = fakeTimers();
+  const runtime = createSceneRuntime({ timers });
+  runtime.setScenes([scene('rain', { type: 'panelOpen' }, { loop: true, length: 500 })]);
+  runtime.fire({ type: 'panelOpen' });
+  const laps = [];
+  for (let i = 0; i < 3; i += 1) { const [play] = runtime.plays(); laps.push([play.phase, play.run]); timers.advance(500); }
+  assert.deepEqual(laps, [['a', 'a'], ['b', 'a'], ['a', 'a']], 'the phase flips each lap, the run does not');
+  runtime.fire({ type: 'panelOpen' });
+  assert.notEqual(runtime.plays()[0].run, 'a', 'started again, it is a run of its own');
+  runtime.destroy();
+});
+
+test('the laps of a loop are timed from its start, so a timer that fires late is made up on the next', () => {
+  // A native loop keeps the browser's time; a lap that waited for each late timer fell behind it.
+  let clock = 0;
+  const due = [];
+  const timers = { set: (fn, ms) => { due.push({ fn, ms }); return due.length; }, clear: () => {}, now: () => clock };
+  const runtime = createSceneRuntime({ timers });
+  runtime.setScenes([scene('rain', { type: 'panelOpen' }, { loop: true, length: 500 })]);
+  runtime.fire({ type: 'panelOpen' });
+  assert.equal(due.at(-1).ms, 500);
+  clock = 530;
+  due.at(-1).fn();
+  assert.equal(due.at(-1).ms, 470, 'the second lap ends at 1000, not 1030');
+  clock = 1000;
+  due.at(-1).fn();
+  assert.equal(due.at(-1).ms, 500);
+  runtime.destroy();
+});
+
 test('with reduced motion a scene goes straight to its last frame', () => {
   const timers = fakeTimers();
   const runtime = createSceneRuntime({ timers });

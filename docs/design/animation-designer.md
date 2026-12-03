@@ -2317,6 +2317,121 @@ Found doing it, for repair:
 than fivefold under `smooth`, the rest exactly at the target and never past it, the throw that goes
 further and adds, the hold that brakes, and reduced motion.
 
+## As built: Storm (2026-12-03)
+
+The second of the two Showpieces that push the editor to its limit, and the one that pushes it
+widest: **Storm** (`showpiecePanels.js` `stormPanel`, `CE/panels/Showpieces/Storm.cepanel`,
+`test/showpieces.test.js`). A coast at night, and you are the weather. The RAIN fader runs from a clear
+night to a downpour of 300 drops; the pointer's speed across the sky is the wind, which leans the
+rain, bends the pines and drives the clouds and the waves; a click on the sky strikes lightning there,
+the panel lights up and shakes, and the thunder comes as late as the strike is far. A barometer, a rain
+gauge, a wind meter and a screen read the storm, and it rolls in by itself as the panel opens. Where
+the other Showpieces move a few dozen controls a lot, this one moves about 380 a little: what it
+measures is what a control costs.
+
+- **The rain is 300 Labels in eight sheets.** Each drop is a gradient streak with one clip, the whole
+  of a looping scene, that drops it through its sheet a few times a loop and jumps it back to the top
+  where it cannot be seen (`fallFrames`), each at a phase of its own (the kit's `seeded` random, so the
+  panel is the same every time it is built). A sheet is a Container a size larger than the view, so
+  that leaning eighteen degrees either way it still covers it.
+- **The storm is one scene on the fader's value** (`Weather`, followed smoothly): the clouds come over
+  and light up from below, the sky and the sea darken, the crests and the mist come up, and the eight
+  sheets come in one after another, the first while it is still a drizzle.
+- **The wind is the WIND knob's value, which is another scene's playhead** (`Gust`): the sheets lean
+  from eighteen degrees one way to eighteen the other, the pines with them. The script turns the
+  pointer's speed over the sky into the knob's value with `ce.anim.to`, settles it back to the storm's
+  own 700 ms after the last sweep, and runs the clouds' and the crests' patterns with it (a pattern's
+  speed and direction, written only when they change by a step).
+- **Lightning is three bolts and a scene each** (`Strike1` to `Strike3`, 700 ms): the script moves the
+  next bolt under the click, plays its scene (the bolt, a flash over the panel, the clouds lit from
+  inside, a shake), and plays `Thunder` 600 ms later for every kilometre away the strike is, at
+  random from 0.4 to 4. Above seven tenths of rain it strikes by itself now and then.
+- **The instruments are written only when what they show changes** (`show` in the script): a write is
+  a change to the panel, and the fader moving sixty times a second need not be sixty of them.
+
+Found building it, and changed here:
+
+- **Every control was worked out again whenever any control was written.** The preview surface works
+  out each control's props in its template (`previewPropsFor`), and that ran again for every control
+  on every change to the panel, making new objects each time; each control then took all of it as new
+  and resolved its control set again (`resolveControlForSet`, a copy of the control) because its
+  spread props read the whole panel. One meter's reading cost 300 ms with Storm's 380 controls, three
+  frames a second. Now the surface hands a control back the very props it had when nothing in them
+  changed (`utils/keptIfSame.js`), works out the panel's set once rather than once a control, and each
+  control keeps its resolved control per control object and set (`CanvasControl` `forSet`).
+  `keptIfSame.test.js`.
+- **Each control read the whole list of scenes playing**, so a strike starting anywhere re-worked every
+  control's animations. A control now takes only the plays of scenes that move it
+  (`sceneTouchesControl`), and keeps the same list while they do not change.
+- **A looping scene restarted every animation in it every lap.** A lap flipped the scene's phase, the
+  phase is in every animation's name, and a new name starts the animation again: 300 drops restarted at
+  once every 2.4 s, a hitch each time, and drifted against the browser's clock between. A play now
+  carries a `run` as well, which flips only when the scene is started. A clip that is the whole of a
+  running loop (from nought, the scene's length, once, forwards, no delay) is written as one animation
+  that loops by itself (`infinite`), named for the run, so a lap leaves it alone; a clip of part of a
+  loop still plays once a lap. The laps are timed from the run's start, so a timer that fires late is
+  made up on the next. `sceneModel.test.js`, `sceneRuntime.test.js`.
+- **Three ways a control a scene or a script needs was folded into the still ground** (the printed
+  matter of a panel is drawn as one picture, `sceneryModel.js`):
+  - a control inside a Container that a scene animates (the drops in their sheets);
+  - a Label whose value a scene's clock listens to (`sceneControlIds` now includes the clock's
+    control). The other Showpieces' touch surfaces had been kept live only because something that
+    moves was drawn under them;
+  - a Label a script listens to by name for the pointer or a click (`addListener` notes it), which is
+    what Storm's sky is: folded, it heard nothing. `sceneryScripts.test.js`.
+- **A gradient stop written as `rgba()` drew the whole gradient as nothing.** The kit wrote the
+  Showpieces' translucent stops that way; a stop is drawn as `#` and its text (`gradientCSS.js`), so it
+  reached the page as `#rgba(…)`, and the Reactor's heat, the Night Drive's sun glow, city glow and two
+  of its lines were never drawn. The kit now writes `#AARRGGBB` (`stopColour`), and
+  `showpieces.test.js` holds every stop of every Showpiece to a colour the page can draw. The editor
+  itself still accepts such a stop without a word (item 11).
+- **`onPointerMove` was documented as heard only while a button is held.** It is heard whenever the
+  pointer moves over the control, about 30 times a second; the manual now says so.
+- **The Display panel's Colors tab scanned the whole document 80 ms after every change to the
+  panel** (`DisplayPanel.svelte`, the document's colours), so a running script kept it scanning. In
+  Preview it now waits a second.
+
+Found building it, and not changed here, for repair (numbered on from the Fluidly section):
+
+9. **A write to any control still wakes every control.** Each control is handed the panel's list
+   of controls and reads its props through the surface's spread, so a write to one control (a meter's
+   reading, the knob the wind turns) marks every control's reactions dirty, Svelte checks each of
+   them, and the surface resolves each control's preview again (`resolveInteractiveControl`, a deep
+   copy compared back to the old) before the props are found unchanged and kept. Under a hand on
+   Storm's sky with no rain at all, 3.5 s of every 6 s was script, 3.2 of it that flush: about 23
+   frames a second. Keeping the resolution itself is not safe as things stand: it reads more than
+   the control and its session (another control's value for a label or a meter showing it, held
+   peaks, thirty value sources). *To see it:* Storm at any number of drops, the pointer swept across
+   the sky, against the same at rest. *Repair:* the [performance record's](animation-performance.md)
+   item 2, which this is the rest of.
+10. **A value a script moves is a write to the panel every frame.** `ce.anim.to` on a control's
+    value writes the document each frame it runs, and so pays item 9 every frame: Storm rolling in
+    by itself (the fader eased to 0.6 over eight seconds) draws 27 frames a second with no rain at
+    all, where the same storm standing draws 60. *Repair:* with item 9; or a value a script
+    animates drawn from the preview's session and written to the document once, where it settles.
+11. **The editor draws an `rgba()` gradient stop as nothing, and says nothing.** A stop is drawn as
+    `#` and its text unless it is six or eight hex digits (`gradientCSS.js` `gradientStopCSS`), so a
+    panel from a generator or another tool that writes `rgba()`, `hsl()` or a colour's name draws
+    the gradient as nothing, in Preview and in the player. The colour picker and a script's `set()`
+    write hex, so only a file meets it. *To see it:* a stop `rgba(255,0,0,0.5)` in a saved panel.
+    *Repair:* read the CSS forms in `gradientStopCSS`, or turn them into `#AARRGGBB` when the panel
+    is read.
+12. **A clip turns and scales a control only about its middle.** There is no origin to set
+    (`keyframeAnimation.js` writes none, CSS's default is the middle). A pine that bends in the wind
+    bends about its foot, so Storm draws each pine in the top half of a box twice its height
+    (`PINE`), its foot at the box's middle. *To see it:* a clip that rotates a tall, thin control
+    swings its foot as far as its top. *Repair:* an origin on a clip (or on the Transform section),
+    in fractions of the box, as the frames' editor would show it.
+
+What it costs to draw is in [the performance record](animation-performance.md#storm-2026-12-03): at
+300 drops, 7 frames a second rolling in, 21 standing, 8 under a hand on the sky and 13 through the
+strikes in Chromium (from 3, 12, 4 and 5 before the changes above).
+
+Verified: Preview in Chromium, driven by the mouse (the storm rolling in, the wind swept both ways,
+three strikes, the fader up to a downpour and down to a clear night), filmed, with no page errors;
+WebKitGTK through xdotool at 50, 150, 300 and 500 drops; ten minutes of storm with a strike and a
+sweep every five seconds.
+
 ## Open
 
 Nothing for the owner at present.

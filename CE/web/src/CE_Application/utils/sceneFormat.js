@@ -263,14 +263,18 @@ export function cleanSceneList(list) {
 }
 
 /**
- * The ids of every control a panel's scenes animate. Such a control is never folded into the still
- * ground a panel's printed matter is drawn as (sceneryModel.js): a Label a scene types in has to be
- * a Label that can be typed in, on the Designer's stage and in Preview and the plug-in alike.
+ * The ids of every control a panel's scenes animate, or listen to (a clock's control). Such a control
+ * is never folded into the still ground a panel's printed matter is drawn as (sceneryModel.js): a
+ * Label a scene types in has to be a Label that can be typed in, on the Designer's stage and in
+ * Preview and the plug-in alike, and a Label a drag or the wheel drives a scene through has to be
+ * there to be dragged. Folded, it is not: the Showpieces' touch surfaces were kept only by moving
+ * controls drawn under them, and Storm's, with nothing under it, drove nothing (2026-12-03).
  */
 export function sceneControlIds(scenes) {
   const ids = new Set();
   for (const scene of Array.isArray(scenes) ? scenes : []) {
     for (const clip of Array.isArray(scene?.clips) ? scene.clips : []) if (clip?.controlId) ids.add(String(clip.controlId));
+    if (scene?.clock?.controlId) ids.add(String(scene.clock.controlId));
   }
   return ids;
 }

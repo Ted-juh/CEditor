@@ -179,9 +179,9 @@
   import { sortControlsForHitTest } from '../utils/controlOrder.js';
   import { getContext, setContext, untrack } from 'svelte';
   import { SCENE_STAGE } from '../stores/sceneStage.js';
-  import { sceneControlOutput, mergeKeyframeOutputs, textSwitchTimes } from '../utils/sceneModel.js';
+  import { sceneControlOutput, mergeKeyframeOutputs, textSwitchTimes, sceneTouchesControl } from '../utils/sceneModel.js';
   import { drawnValueFor, ownValuePlay, liveDrawnValue } from '../utils/valueDrawn.js';
-  import { VALUE_TARGET } from '../utils/sceneFormat.js';
+  import { VALUE_TARGET, sceneControlIds, sceneMoveReach } from '../utils/sceneFormat.js';
   import { PANEL_SURFACE_CONTEXT_KEY, colourUnderControl, hasLinearEdges, linearEdgeSources, withEdgeSources } from '../utils/linearEdges.js';
   import { pictureColour, pictureColourSources, withColourFollows, withPictureColourSources } from '../utils/pictureRecolour.js';
   import { activeControlSet, controlSetSources, CONTROL_SET_CONTEXT_KEY, CONTROL_SET_SOURCES_CONTEXT_KEY } from '../stores/controlSets.js';
@@ -295,7 +295,23 @@
   // The set's family patch first (a knob gets its cap, a button its finish), then the tokens —
   // models/controlSetFamilies.js. The set's lamp goes into context for every material filter
   // drawn under this control, so all of them are lit from the panel's one light.
-  let control = $derived(resolveControlForSet(documentControl, controlSet));
+  // The same control under the same set comes out as the same object it did last time. This
+  // component reads its props through the surface's spread (`{...previewPropsFor(control)}`), so
+  // every derived here that reads one runs again whenever anything that spread reads changes, which
+  // is the panel, which a write to any control replaces. The set's family patch copies the control,
+  // so each of those runs made a new one and everything drawn from it was worked out again: every
+  // control on the panel, for one meter's value (Storm's 380, 3 frames a second, 2026-12-03). Kept
+  // per source object, so a control that changed is resolved afresh.
+  const resolvedForSet = new WeakMap();
+  function forSet(source, set) {
+    if (!source || typeof source !== 'object') return resolveControlForSet(source, set);
+    const kept = resolvedForSet.get(source);
+    if (kept && kept.set === set) return kept.out;
+    const out = resolveControlForSet(source, set);
+    resolvedForSet.set(source, { set, out });
+    return out;
+  }
+  let control = $derived(forSet(documentControl, controlSet));
   setContext(CONTROL_SET_LAMP_CONTEXT_KEY, () => controlSet?.lamp ?? null);
 
   // Editable value fields resolve per part role. `previewEditableFields` is a
@@ -437,8 +453,8 @@
   } : null);
   let spinnerResolved = $derived(spinnerDemoSession ? resolveInteractiveControl(control, spinnerDemoSession, { shareUnchanged: true }) : null);
   let renderControlBase = $derived(
-    (spinnerResolved ? resolveControlForSet(spinnerResolved.control, controlSet) : null)
-      ?? (resolvedControlOverride ? resolveControlForSet(resolvedControlOverride, controlSet) : null)
+    (spinnerResolved ? forSet(spinnerResolved.control, controlSet) : null)
+      ?? (resolvedControlOverride ? forSet(resolvedControlOverride, controlSet) : null)
       ?? resolveLinkedEnvelope(interactiveRenderingEnabled ? (resolvedInteractive?.control ?? control) : control, allControls)
   );
   // --- The Tab container's motion (utils/tabMotion.js; editor/TabMotion.svelte) ---------------------------
@@ -519,7 +535,7 @@
   let text = $derived(getSection(renderControl, 'Text'));
   // Radio items need the authored base/state tree, with the same set tokens resolved
   // as the main control. Raw tokens are not valid renderer colours.
-  let resolvedSourceControl = $derived(resolveControlForSet(sourceControl, controlSet));
+  let resolvedSourceControl = $derived(forSet(sourceControl, controlSet));
   let sourceBackground = $derived(getSection(resolvedSourceControl, 'Background') ?? background);
   let sourceText = $derived(getSection(resolvedSourceControl, 'Text') ?? text);
   let icon = $derived(getSection(renderControl, 'Icon'));
@@ -1047,7 +1063,12 @@
       const id = child?._children?.Core?.id;
       if (id != null && childPositions?.get(id)) stayLive.add(String(id));
     }
-    const plan = planSceneryFold(childControls, stayLive);
+    // And anything a scene moves or listens to, which covers everywhere the scene takes it, as at the
+    // top level (PanelPreviewSurface's neverFold): folded, a child a scene moved never moved, and a
+    // container's rain stood still in the sky (Storm, 2026-12-03).
+    const scenes = (typeof contextPanel === 'function' ? contextPanel() : null)?.animationScenes;
+    for (const id of sceneControlIds(scenes)) stayLive.add(id);
+    const plan = planSceneryFold(childControls, stayLive, sceneMoveReach(scenes));
     return plan.ground.length ? plan : null;
   });
   // A selected folded child is drawn live over its own ground — handles and a drag need a real
@@ -1966,8 +1987,22 @@
   // running or held at its end: they all draw here, one on top of the next.
   const sceneStage = getContext(SCENE_STAGE) ?? null;
   let stageFrame = $derived(sceneStage ? $sceneStage : null);
-  let stagePlays = $derived(stageFrame?.plays
+  let stagePlaysAll = $derived(stageFrame?.plays
     ?? (stageFrame?.scene ? [{ scene: stageFrame.scene, at: stageFrame.playing ? null : stageFrame.at, phase: stageFrame.phase ?? 'a' }] : []));
+  // Only the plays of scenes with a clip on this control, and the same list while they are as they
+  // were: the runtime gives every play afresh each frame a hand or a value moves any scene, and
+  // every control on the panel worked its scenes out again for it (Storm's 380, for its weather).
+  let lastStagePlays = [];
+  let stagePlays = $derived.by(() => {
+    const id = core?.id;
+    const own = id == null ? [] : stagePlaysAll.filter((play) => sceneTouchesControl(play.scene, id));
+    const same = own.length === lastStagePlays.length && own.every((play, i) => {
+      const was = lastStagePlays[i];
+      return play.scene === was.scene && play.phase === was.phase && play.run === was.run && play.at === was.at && play.driven === was.driven;
+    });
+    if (!same) lastStagePlays = own;
+    return lastStagePlays;
+  });
   // Words with more than one text clip in a running scene draw the one that started last
   // (sceneModel.js): as each later clip starts, this control moves the words on to it, counted from
   // then. Its clock starts when it first sees the play, as the play's CSS animations do; a posed play
@@ -2012,7 +2047,7 @@
   let sceneKeyframes = $derived(core?.id && stagePlays.length
     ? stagePlays.reduce((drawn, play) => {
       const elapsed = Number.isFinite(play.at) ? null : (textElapsed[textPlayKey(play)] ?? 0);
-      const output = sceneControlOutput(play.scene, core.id, { at: play.at, phase: play.phase, elapsed });
+      const output = sceneControlOutput(play.scene, core.id, { at: play.at, phase: play.phase, run: play.run, elapsed });
       return output ? mergeKeyframeOutputs(drawn, output) : drawn;
     }, null)
     : null);
