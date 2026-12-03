@@ -24,7 +24,9 @@ test('a clock is stored only when something other than time drives the scene', (
   assert.deepEqual(cleanClock({ source: 'drag', controlId: 'k' }),
     { source: 'drag', controlId: 'k', span: 130, direction: 'up', follow: 'smooth', release: 'stay' });
   assert.equal(cleanClock({ source: 'wheel', controlId: 'k' }).span, 10, 'ten notches end to end');
-  assert.equal(cleanClock({ source: 'drag', span: 99999 }).span, 4000);
+  assert.equal(cleanClock({ source: 'drag', span: 99999 }).span, 20000, 'a drag as long as twenty thousand pixels (the owner, 2026-12-03)');
+  assert.equal(cleanClock({ source: 'drag', span: 12000 }).span, 12000);
+  assert.equal(cleanClock({ source: 'wheel', span: 99999 }).span, 4000, 'the wheel still four thousand notches');
   assert.equal(cleanClock({ source: 'drag', span: -3 }).span, 130);
   const scene = cleanScene({ id: 's', name: 'S', length: 800, clips: [], clock: { source: 'value', controlId: 'k', follow: 'spring' } });
   assert.equal(scene.clock.source, 'value');
@@ -318,4 +320,20 @@ test('the runtime gives an input on a part to the clocks on that part, and the r
   runtime.input('b', 'drag', { dx: 0, dy: -30, part: 'key' });
   assert.equal(runtime.plays().find((p) => p.scene.id === 'k').at, 300, 'and one on the key moves the key\'s');
   runtime.destroy();
+});
+
+test('a scene the hand drives keeps the length it was given and cuts a clip past its end; one that plays by itself grows, and says so', async () => {
+  const { cleanScene, sceneFits } = await import('../src/CE_Application/utils/sceneFormat.js');
+  const clip = (id, start, length) => ({ id, controlId: 'k', target: 'Transform', start, length, effect: { kind: 'keyframes', frames: [{ at: 0, opacity: 0 }, { at: 1, opacity: 1 }] } });
+  const driven = { id: 's', name: 'Dive', trigger: { type: 'script' }, length: 1000, clips: [clip('a', 0, 1000), clip('b', 900, 300), clip('c', 1500, 200)],
+    clock: { source: 'value', controlId: 'k', follow: 'exact' } };
+  const read = cleanScene(driven);
+  assert.equal(read.length, 1000, 'not 1,200: the knob at its top poses the scene\'s end, not 200 ms past it');
+  assert.deepEqual(read.clips.map((c) => [c.id, c.start, c.length]), [['a', 0, 1000], ['b', 900, 100], ['c', 990, 10]]);
+  assert.deepEqual(sceneFits(driven), { stretched: 0, cut: ['b', 'c'] });
+  const timed = { ...driven, clock: undefined };
+  assert.equal(cleanScene(timed).length, 1700, 'a scene that plays by itself still runs to its last clip');
+  assert.deepEqual(sceneFits(timed), { stretched: 1700, cut: [] });
+  assert.deepEqual(sceneFits({ ...driven, clips: [clip('a', 0, 1000)] }), { stretched: 0, cut: [] }, 'nothing to say');
+  assert.deepEqual(cleanScene(read), read, 'read again, the same');
 });

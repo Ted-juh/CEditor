@@ -40,10 +40,13 @@
  * once a hover's pop on it has ended, rather than being held still by the pop's last frame; and a
  * script that holds one scene at a point while another still plays sees the one it holds.
  *
- * MARKERS (sceneFormat.js `markers`) call `onMarker(action, { scene, marker })` as a play passes
- * them: a timed play at each one's moment, a clock as it moves forward past one (the hand, the ease
- * after it, a script's seek), all at once under reduced motion, as the scene jumps to its end. A
- * scene held where a seek put it calls none, and a play cut short calls none of the rest.
+ * MARKERS (sceneFormat.js `markers`) call `onMarker(action, { scene, marker, direction })` as a
+ * play passes them: a timed play at each one's moment, a clock as it moves forward past one (the
+ * hand, the ease after it, a script's seek), all at once under reduced motion, as the scene jumps to
+ * its end. A scene held where a seek put it calls none, and a play cut short calls none of the rest.
+ * A marker set to go back too (`back`) is called as a clock moves back past it as well, with
+ * `direction` 'back'; every other call says 'forward'. Rising back up the Deep Zoom's dive, the
+ * script heard nothing, and could not say which world it was in.
  */
 
 import { createClockState, clockInput, clockStep } from './sceneClock.js';
@@ -140,9 +143,9 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
 
   // --- Markers: a moment of a scene that calls a script's action as a play passes it -----------
   /** Call a marker's action, if it has one; an action that throws does not stop the scene. */
-  function callMarker(scene, marker) {
+  function callMarker(scene, marker, direction = 'forward') {
     if (!marker?.action) return;
-    try { onMarker(marker.action, { scene, marker }); } catch { /* the script runtime reports its own errors */ }
+    try { onMarker(marker.action, { scene, marker, direction }); } catch { /* the script runtime reports its own errors */ }
   }
   /** A timed play's markers, each at its moment; under reduced motion all at once, in order. */
   function scheduleMarkers(scene) {
@@ -155,14 +158,27 @@ export function createSceneRuntime({ onChange = () => {}, onMarker = () => {}, t
     markerTimers.set(scene.id, handles);
   }
   /**
-   * A clock moved from `before` to `after` (0 to 1): the markers it passed going forward. Going back
-   * passes none, so a hand that rocks the scene to and fro does not call an action every time.
+   * A clock moved from `before` to `after` (0 to 1): the markers it passed. Going forward, every one
+   * from just past `before` to `after`, in time order. Going back, only those set to go back too
+   * (`back`), from `before` down to just past `after`, latest first, each told 'back': a marker is
+   * passed going back as the clock leaves it, so a hand that rocks across one calls it each way once.
+   * The rest stay quiet going back, so an action written for the way forward is not called the
+   * wrong way every time a hand rocks the scene to and fro.
    */
   function crossMarkers(scene, before, after) {
-    if (!(after > before) || !scene.markers?.length) return;
-    for (const marker of scene.markers) {
+    if (!scene.markers?.length || after === before) return;
+    if (after > before) {
+      for (const marker of scene.markers) {
+        const t = marker.at / scene.length;
+        if ((t > before || (t === 0 && before === 0)) && t <= after) callMarker(scene, marker, 'forward');
+      }
+      return;
+    }
+    for (let i = scene.markers.length - 1; i >= 0; i -= 1) {
+      const marker = scene.markers[i];
+      if (marker.back !== true) continue;
       const t = marker.at / scene.length;
-      if ((t > before || (t === 0 && before === 0)) && t <= after) callMarker(scene, marker);
+      if (t > after && t <= before) callMarker(scene, marker, 'back');
     }
   }
   /** A script's done(completed), once: true at the end, false when cut short (restarted, sought, gone). */

@@ -7,7 +7,7 @@ import { derived, get } from 'svelte/store';
 import { activePanel, openAnimationDesigner } from './panels.js';
 import { activateEditorTargetOnPanel } from './editorTarget.js';
 import { displayTabRequest } from './displayTab.js';
-import { panelLoops, loopLines } from '../utils/loopBudget.js';
+import { panelLoops, loopLines, loopStops } from '../utils/loopBudget.js';
 
 /** `{ count, over, budget, items }` for the open panel. */
 export const panelLoopSummary = derived(activePanel, ($panel) => panelLoops($panel?.controls ?? [], undefined, { scenes: $panel?.animationScenes ?? [] }));
@@ -19,7 +19,7 @@ let cursor = 0;
 
 /** Select the next looping control and open the Animation tab on it (on the loop, where it is one). */
 export function showNextLoop() {
-  const { items } = get(panelLoopSummary);
+  const items = loopStops(get(panelLoopSummary).items);
   const panel = get(activePanel);
   if (!items.length || !panel) return null;
   const item = items[cursor % items.length];

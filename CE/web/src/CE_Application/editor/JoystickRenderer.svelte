@@ -24,7 +24,7 @@
     joystickMotionOf, demoShown, trailWith, trailShown, trailAlpha, echoesOf, spacedBy, velocityOf, stretchOf, settleScale,
     rippleAt, glowPulse, gridGlow, quadrantOf, drawOnAt, popScale, cornerWeights, blendText, axisText,
     valuesText, thrownAt, axisNames, TRAIL_MS, RIPPLE_MS, GRID_RIPPLE_MS, SETTLE_MS, THROW_MS, DRAW_ON_MS,
-    REST_MS,
+    REST_MS, trailRibbons, trailSegmentLook,
   } from '../utils/joystickMotion.js';
 
   let { control = null, width = 0, height = 0, live = false } = $props();
@@ -270,6 +270,8 @@
     void now;
     return trailShown(trail, motion.trailStyle, performance.now()).map((p) => ({ ...joyToPx(p, geom), a: p.a }));
   });
+  let trailRuns = $derived(shownTrail.length > 1 ? trailRibbons(shownTrail, motion.trailStyle, puckR) : []);
+  let trailWidths = $derived(new Set(shownTrail.slice(1).map((p) => trailSegmentLook(motion.trailStyle, p.a, puckR).w.toFixed(2))).size);
   let echoes = $derived.by(() => {
     if (!fxLive || cfg.showTrail !== true || motion.trailStyle !== 'echo') return [];
     void now;
@@ -426,12 +428,11 @@
     <polyline points={lineTrail.map((p) => `${p.px.toFixed(1)},${p.py.toFixed(1)}`).join(' ')} fill="none" stroke={trailCss} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
   {/if}
   {#if shownTrail.length > 1 && (motion.trailStyle === 'comet' || motion.trailStyle === 'ribbon' || motion.trailStyle === 'ink')}
-    <g class={`trail trail-${motion.trailStyle}`}>
-      {#each shownTrail.slice(1) as p, i (i)}
-        {@const q = shownTrail[i]}
-        {@const w = motion.trailStyle === 'ribbon' ? Math.max(0.5, puckR * 1.6 * p.a) : motion.trailStyle === 'comet' ? 1 + 3 * p.a : 2.2}
-        {@const o = motion.trailStyle === 'ribbon' ? 0.35 + 0.5 * p.a : motion.trailStyle === 'comet' ? p.a : 0.9 * p.a}
-        <line x1={q.px.toFixed(1)} y1={q.py.toFixed(1)} x2={p.px.toFixed(1)} y2={p.py.toFixed(1)} stroke={withAlpha(trailCss, Math.max(alphaOf(trailCss), 0.7) * o)} stroke-width={w.toFixed(2)} stroke-linecap="round" />
+    <!-- An outline a level of opacity, not a line a segment (joystickMotion.js trailRibbons): one
+         `d` a level each frame. The segments and widths it spans are said for the browser checks. -->
+    <g class={`trail trail-${motion.trailStyle}`} data-segments={shownTrail.length - 1} data-widths={trailWidths}>
+      {#each trailRuns as run (run.level)}
+        <path d={run.d} fill={withAlpha(trailCss, Math.max(alphaOf(trailCss), 0.7) * run.opacity)} />
       {/each}
     </g>
   {/if}

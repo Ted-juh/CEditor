@@ -167,7 +167,12 @@ export const addClip = (scene, clip) => cleanScene({ ...scene, clips: [...scene.
 export const removeClip = (scene, clipId) => withClip(scene, clipId, () => null);
 export const moveClip = (scene, clipId, start, snap = 10) => withClip(scene, clipId, (clip) => ({ ...clip, start: snapTime(start, snap) }));
 export const resizeClip = (scene, clipId, length, snap = 10) => withClip(scene, clipId, (clip) => ({ ...clip, length: Math.max(10, snapTime(length, snap)) }));
-export const setClipEffect = (scene, clipId, patch) => withClip(scene, clipId, (clip) => ({ ...clip, effect: { ...clip.effect, ...patch } }));
+/** A clip's effect with `patch` laid over it; a key the patch sets to undefined is taken out. */
+export const setClipEffect = (scene, clipId, patch) => withClip(scene, clipId, (clip) => {
+  const effect = { ...clip.effect, ...patch };
+  for (const [key, value] of Object.entries(patch ?? {})) if (value === undefined) delete effect[key];
+  return { ...clip, effect };
+});
 export const setClipTarget = (scene, clipId, target) => withClip(scene, clipId, (clip) => ({ ...clip, target }));
 
 /** A copy of a clip, a moment later, with an id of its own: Alt+drag. */
@@ -433,6 +438,7 @@ export function sceneControlOutput(scene, controlId, { at = null, phase: lapPhas
   const patterns = new Map();         // pattern name -> animation values, for PatternLayers
   const partPatterns = new Map();     // part -> pattern name -> animation values: a part's patterns
   const moved = new Map();            // element key -> what each of its animation values moves, in order
+  const origins = new Map();          // part -> { x, y }: what the last clip to move it turns about
   const noteMoved = (key, set) => moved.set(key, [...(moved.get(key) ?? []), new Set(set)]);
   const rules = [];
   const options = { at: Number.isFinite(at) ? at : null, fill: 'both' };
@@ -480,6 +486,9 @@ export function sceneControlOutput(scene, controlId, { at = null, phase: lapPhas
       list.push(animationValue(entry, phase, { ...options, fill }));
       noteMoved(`moves:${part}`, read.moves);
       parts.set(part, list);
+      // An element has one origin: the last clip on it that names one sets it, and one that names none
+      // (a shake, which only moves) leaves it be, so thunder does not swing a pine about its middle.
+      if (entry.origin) origins.set(part, entry.origin);
       rules.push(ruleOf(read, `motion:${phase}`, () => keyframesRule(entry, phase)));
     }
     for (const { channel, moves } of read.channels) {
@@ -501,7 +510,7 @@ export function sceneControlOutput(scene, controlId, { at = null, phase: lapPhas
     if (current !== list[0] && !Number.isFinite(at)) current = { ...current, effect: { ...current.effect, delay: current.effect.delay - moment } };
     texts.set(part, [current]);
   }
-  return { parts, colours, texts, patterns, partPatterns, moved, rules: [...new Set(rules)].join('\n') };
+  return { parts, colours, texts, patterns, partPatterns, moved, origins, rules: [...new Set(rules)].join('\n') };
 }
 
 /**
@@ -554,6 +563,8 @@ export function mergeKeyframeOutputs(own, scene) {
     parts,
     colours,
     texts,
+    // One origin an element: the later output's where it names one, else the earlier's.
+    origins: new Map([...(own.origins ?? []), ...(scene.origins ?? [])]),
     patterns: patternsAt(scene.patterns, own.patterns, ''),
     partPatterns: new Map([...new Set([...(own.partPatterns?.keys() ?? []), ...(scene.partPatterns?.keys() ?? [])])]
       .map((part) => [part, patternsAt(scene.partPatterns?.get(part), own.partPatterns?.get(part), part)])),

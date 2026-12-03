@@ -84,7 +84,8 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         t: Math.round(performance.now() - t0),
         x: Number(svg.dataset.joyX), y: Number(svg.dataset.joyY), held: svg.dataset.joyHeld === '1',
         puck: puck?.getAttribute('transform') ?? '',
-        lines: all('.trail line').length, widths: new Set(all('.trail line').map((l) => l.getAttribute('stroke-width'))).size,
+        lines: Number(one('.trail[data-segments]')?.dataset.segments ?? 0), widths: Number(one('.trail[data-widths]')?.dataset.widths ?? 0),
+        runs: all('.trail[data-segments] path').length,
         dots: all('.trail-dots circle').length, echoes: all('.trail-echo circle').length,
         ripple: !!one('.touch-ripple'), glow: !!one('.held-glow'),
         lit: all('path[stroke-width="1.5"]').length, quadrant: one('.quadrant') ? `${one('.quadrant').getAttribute('x')},${one('.quadrant').getAttribute('y')}` : '',
@@ -196,6 +197,8 @@ try {
     check('Trail: a comet, a ribbon and ink are drawn behind the moving puck, thinning', () => {
       for (const run of [trail[0], trail[1], trail[4]]) assert.ok(most(run, 'lines') >= 6, `most ${most(run, 'lines')}`);
       for (const run of [trail[0], trail[1]]) assert.ok(most(run, 'widths') >= 3, `widths ${most(run, 'widths')}`);
+      // Drawn as an outline a level of opacity, not a line a segment: a few paths, never one a segment.
+      for (const run of [trail[0], trail[1], trail[4]]) assert.ok(most(run, 'runs') >= 2 && run.every((s) => s.runs <= 6), `runs ${most(run, 'runs')}`);
     });
     check('Trail: dots are dropped along its way, echoes of the puck where it just was', () => {
       assert.ok(most(trail[2], 'dots') >= 4, `dots ${most(trail[2], 'dots')}`);

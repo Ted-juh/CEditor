@@ -100,7 +100,44 @@ export function panelLoops(controls, budget = LOOP_BUDGET, { scenes = [] } = {})
   return { count, over: count > budget, budget, items };
 }
 
-/** One line per loop, for a tooltip: "Wave › Pattern 1", "Chrome › sheen (counts 2)". */
+/** A scene with more looping clips than this is one line of the list, not a line a clip. */
+export const SCENE_LINES_MAX = 5;
+
+/**
+ * One line per loop, for a tooltip: "Wave › Pattern 1", "Chrome › sheen (counts 2)". A scene with
+ * more than SCENE_LINES_MAX looping clips is one line, where its first clip was: "scene Rain › 324
+ * clips (counts 324)". Storm's rain listed 333 lines, which said less than one does.
+ */
 export function loopLines(items) {
-  return items.map((item) => `${item.control} › ${item.what}${item.weight > 1 ? ` (counts ${item.weight})` : ''}`);
+  const perScene = new Map();
+  for (const item of items) if (item.kind === 'scene') perScene.set(item.scene, [...(perScene.get(item.scene) ?? []), item]);
+  const lines = [];
+  const done = new Set();
+  for (const item of items) {
+    const clips = item.kind === 'scene' ? perScene.get(item.scene) : null;
+    if (clips && clips.length > SCENE_LINES_MAX) {
+      if (done.has(item.scene)) continue;
+      done.add(item.scene);
+      const weight = clips.reduce((sum, clip) => sum + clip.weight, 0);
+      lines.push(`${item.what.split(' › ')[0]} › ${clips.length} clips (counts ${weight})`);
+      continue;
+    }
+    lines.push(`${item.control} › ${item.what}${item.weight > 1 ? ` (counts ${item.weight})` : ''}`);
+  }
+  return lines;
+}
+
+/**
+ * The places "go to each in turn" stops at: every loop on a control, and each scene once, since
+ * every clip of a scene is shown in the same place (the Animation Designer, the scene on its
+ * timeline). Walking Storm's rain a clip a click was 324 clicks to the same view.
+ */
+export function loopStops(items) {
+  const seen = new Set();
+  return items.filter((item) => {
+    if (item.kind !== 'scene') return true;
+    if (seen.has(item.scene)) return false;
+    seen.add(item.scene);
+    return true;
+  });
 }

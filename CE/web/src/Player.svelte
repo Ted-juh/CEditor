@@ -19,7 +19,6 @@
     setDawInfo, setDawCommandSink, setDawParamSink, noteHostValue, raiseAutomationIn, raiseDawProgramIn, dawSpareMoved } from './CE_Application/scripting/panelRuntime.js';
   import { createInstanceStorage, createPlayerHost } from './CE_Application/scripting/playerScriptHost.js';
   import { buildSolidStyle, buildGradientStyle, buildLayerStyle } from './CE_Application/utils/backgroundCSS.js';
-  import { buildGridStyle } from './CE_Application/utils/gridCSS.js';
   import { choiceValueAt } from './CE_Application/utils/exportParameters.js';
   import { choiceParameterForControl, controlParamValue, hostValuePatch, hostParameterLeaf } from './CE_Application/utils/playerParameterSession.js';
   import { fileCache, loadFile } from './CE_Application/stores/fileCache.js';
@@ -618,15 +617,6 @@
       }
     : {});
 
-  let gridStyle = $derived(panel
-    ? buildGridStyle(panel, {
-        gridEnabled: panel?.gridEnabled ?? false,
-        gridSize: panel?.gridSize ?? 10,
-        gridColour: panel?.gridColour ?? '33FFFFFF',
-        gridLineWidth: panel?.gridLineWidth ?? 1,
-      })
-    : '');
-
   onMount(() => {
     initPanelRuntime();   // start the panel script runtime (Lua/JS) so the loaded panel's scripts run
     setInteractionPreviewPanelProvider(() => panel);
@@ -777,7 +767,7 @@
     {#if panel}
       <div class="player-stage" style="width: {panel.width * scale}px; height: {panel.height * scale}px;">
         {#key panelLoadGeneration}
-          <PanelPreviewSurface {panel} {scale} {bgLayers} {gridStyle} testSignals={false} />
+          <PanelPreviewSurface {panel} {scale} {bgLayers} testSignals={false} />
         {/key}
       </div>
     {:else}

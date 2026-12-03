@@ -203,3 +203,14 @@ test('a value effect saved as a preset goes on a knob or a slider, and back into
   assert.equal(entry.effect.kind, 'value');
   assert.ok(cleanClip({ id: 'c', controlId: 'k', target: entry.target, start: 0, length: entry.length, effect: entry.effect }), 'and it makes a clip');
 });
+
+// The owner's decision (2026-12-03): in a scene a gesture drives, a value clip holds its last frame
+// past its end, as a Transform clip does. A clip shorter than the scene used to go blank there.
+test('a value clip shorter than a driven scene holds its last frame past its end, until the next starts', () => {
+  const fill = { kind: 'value', easing: 'linear', frames: [{ at: 0, value: 0 }, { at: 1, value: 0.8 }] };
+  const empty = { kind: 'value', easing: 'linear', frames: [{ at: 0, value: 0.6 }, { at: 1, value: 0.1 }] };
+  const scene = { id: 'dive', length: 6000, clips: [clip({ controlId: 'gauge', length: 2000, effect: fill }), clip({ id: 'v2', controlId: 'gauge', start: 4000, length: 1000, effect: empty })] };
+  assert.equal(drawnValueFor([{ scene, at: 3000, driven: true }], 'gauge', 0.25).value, 0.8, 'between the two: the first held');
+  assert.equal(drawnValueFor([{ scene, at: 6000, driven: true }], 'gauge', 0.25).value, 0.1, 'past the last: the last held');
+  assert.equal(drawnValueFor([{ scene, at: 3000 }], 'gauge', 0.25).value, null, 'a play that is not driven still hands back');
+});

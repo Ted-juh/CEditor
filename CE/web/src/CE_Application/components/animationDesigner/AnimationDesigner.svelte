@@ -42,7 +42,7 @@
   import { displayTabRequest } from '../../stores/displayTab.js';
   import { fileCache } from '../../stores/fileCache.js';
   import { SCENE_STAGE } from '../../stores/sceneStage.js';
-  import { cleanSceneList, cleanClock, cleanMarkers, newSceneId, patternPlace, SCENE_AGAIN, SCENE_TRIGGER_TYPES, CLOCK_SOURCES, CLOCK_FOLLOWS, CLOCK_RELEASES, DRAG_DIRECTIONS } from '../../utils/sceneFormat.js';
+  import { cleanSceneList, cleanClock, cleanMarkers, sceneFits, DRAG_SPAN_MAX, newSceneId, patternPlace, SCENE_AGAIN, SCENE_TRIGGER_TYPES, CLOCK_SOURCES, CLOCK_FOLLOWS, CLOCK_RELEASES, DRAG_DIRECTIONS } from '../../utils/sceneFormat.js';
   import { AGAIN_LABELS } from '../../utils/animationFollowUps.js';
   import { MOTION_EVENTS } from '../../utils/stateMotion.js';
   import { isRangeBehavior } from '../../utils/rangeBehavior.js';
@@ -69,7 +69,6 @@
   } from '../../utils/sceneModel.js';
   import { flatControls, flatControlsWithPanelRects } from '../../utils/containment.js';
   import { buildSolidStyle, buildGradientStyle, buildLayerStyle } from '../../utils/backgroundCSS.js';
-  import { buildGridStyle } from '../../utils/gridCSS.js';
 
   let { panelId } = $props();
 
@@ -204,6 +203,13 @@
 
   function changeScene(next, tag) {
     if (!scene || !next) return;
+    // Say what reading the scene will do to it, rather than let it happen without a word: a scene that
+    // plays by itself grows to a clip past its end; one a gesture drives keeps its length and cuts it.
+    if (!scene.own) {
+      const fits = sceneFits(next);
+      if (fits.stretched && fits.stretched > scene.length) note = `A clip runs past the end, so the scene is now ${fits.stretched} ms long. Shorten the clip, or set the scene's length, to keep it as it was.`;
+      else if (fits.cut.length) note = `The hand drives this scene over its ${next.length} ms, so a clip past the end is cut there. Make the scene longer to keep all of it.`;
+    }
     if (scene.own) writeOwn(scene, next, tag);
     else writeScenes(panelScenes.map((entry) => (entry.id === next.id ? next : entry)), tag);
   }
@@ -496,7 +502,6 @@
     image: buildLayerStyle(panel, 'Image', panel.bgImage ? $fileCache[panel.bgImage] : null),
     texture: buildLayerStyle(panel, 'Texture', panel.bgTexture ? $fileCache[panel.bgTexture] : null),
   } : {});
-  let gridStyle = $derived(panel ? buildGridStyle(panel, { gridEnabled: false }) : '');
 
   /** The topmost control under a point on the stage, or null. */
   function controlAt(event) {
@@ -619,7 +624,7 @@
     <div class="stagebox" bind:this={stageBox}>
       {#if panel}
         <div class="board" style={`width:${panel.width * scale}px;height:${panel.height * scale}px`}>
-          <PanelPreviewSurface {panel} {scale} {bgLayers} {gridStyle} />
+          <PanelPreviewSurface {panel} {scale} {bgLayers} />
           <!-- Clicks pick, and a dropped effect lands on the control under it; the controls under
                this layer are never touched, so nothing is turned, pressed or sent. -->
           <div class="pick" class:drop={dropOver} role="button" tabindex="-1" aria-label="Pick a control"
@@ -653,6 +658,12 @@
           <input class="txt" type="text" list="ad-actions" value={marker.action} placeholder="An action's name" aria-label="The action it calls" data-marker-action
                  onchange={(event) => setMarker(marker.id, { action: event.currentTarget.value.trim() }, `marker:action:${marker.id}`)} /></label>
         <datalist id="ad-actions">{#each actionNames as name (name)}<option value={name}></option>{/each}</datalist>
+        {#if scene?.clock}
+          <label class="mkrow" title="Also call it as the hand moves the scene back past it. The action is told which way: its argument's direction is 'forward' or 'back'.">
+            <input type="checkbox" checked={marker.back === true} data-marker-back
+                   onchange={(event) => setMarker(marker.id, { back: event.currentTarget.checked }, `marker:back:${marker.id}`)} />
+            <span>Going back too</span></label>
+        {/if}
         <p class="hint">{actionNames.length
           ? `As a play passes it, in Preview and the plug-in, it calls the action a script registers with ce.core.action: ${actionNames.join(', ')}.`
           : 'As a play passes it, in Preview and the plug-in, it calls an action a script registers with ce.core.action("name", function). No script registers one yet.'}</p>
@@ -725,7 +736,7 @@
                         onchange={(event) => setClock({ direction: event.currentTarget.value })}>
                   {#each DRAG_DIRECTIONS as direction (direction)}<option value={direction}>{DIRECTION_LABELS[direction]}</option>{/each}
                 </select>
-                <input class="txt num" type="number" min="10" max="4000" step="10" value={scene.clock.span} aria-label="Pixels for the whole scene" data-clock-span
+                <input class="txt num" type="number" min="10" max={DRAG_SPAN_MAX} step="10" value={scene.clock.span} aria-label="Pixels for the whole scene" data-clock-span
                        onchange={(event) => setClock({ span: Number(event.currentTarget.value) })} />
                 px for the whole scene</label>
             {:else if scene.clock.source === 'wheel'}

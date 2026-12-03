@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 
-import { LOOP_BUDGET, animationLoopWeight, panelLoops, loopLines } from '../src/CE_Application/utils/loopBudget.js';
+import { LOOP_BUDGET, animationLoopWeight, panelLoops, loopLines, loopStops, SCENE_LINES_MAX } from '../src/CE_Application/utils/loopBudget.js';
 import { patternFrameCap, frameCapFor } from '../src/CE_Application/stores/patternFrameCap.js';
 import { addPatternPatch } from '../src/CE_Application/utils/patternLayers.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
@@ -123,4 +123,20 @@ test('a looping scene counts each of its clips; one that plays once counts nothi
   assert.deepEqual(loopLines(summary.items), ['Cutoff › scene Glow › Fade in', 'Cutoff › scene Glow › Transform (counts 2)']);
   assert.equal(summary.items[0].kind, 'scene');
   assert.equal(panelLoops([knob]).count, 0, 'and no scenes, no change');
+});
+
+test('a scene with many looping clips is one line and one stop: Storm\'s rain listed 333 lines, a click each', () => {
+  const drops = Array.from({ length: 300 }, (_, i) => ({ _type: 'Label', _children: { Core: { id: `d${i}`, name: `Drop${i}` } } }));
+  const fade = { kind: 'keyframes', frames: [{ at: 0, opacity: 0 }, { at: 1, opacity: 1 }] };
+  const clip = (i) => ({ id: `c${i}`, controlId: `d${i}`, target: 'Transform', start: 0, length: 400, effect: fade });
+  const knob = { _type: 'Knob', _children: { Core: { id: 'k', name: 'Wind' }, Animations: { _children: { spin: keyframes({ trigger: { type: 'always' } }) } } } };
+  const scenes = [
+    { id: 'rain', name: 'Rain', trigger: { type: 'panelOpen' }, loop: true, length: 800, clips: drops.map((_, i) => clip(i)) },
+    { id: 'glow', name: 'Glow', trigger: { type: 'panelOpen' }, loop: true, length: 800, clips: [clip(0), clip(1)] },
+  ];
+  const summary = panelLoops([...drops, knob], undefined, { scenes });
+  assert.equal(summary.count, 303, 'every clip still counts: the budget is what moves');
+  assert.deepEqual(loopLines(summary.items), ['Wind › spin', 'scene Rain › 300 clips (counts 300)', 'Drop0 › scene Glow › Transform', 'Drop1 › scene Glow › Transform'],
+    `more than ${SCENE_LINES_MAX} clips are one line; a few are named one by one`);
+  assert.deepEqual(loopStops(summary.items).map((item) => item.scene ?? item.what), ['spin', 'rain', 'glow'], 'each scene is one stop: its clips are all shown in the Designer');
 });

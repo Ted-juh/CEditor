@@ -348,7 +348,8 @@ const Z_FAR = 14;
 const Z_NEAR = 1.15;
 // The journey: this many pixels of road pulled toward you take it from sunset to the city. Fluidly,
 // a flick glides three times as far as it did smoothly, and flicks add up, so the road is longer
-// than the 3000 it was: a flick is a fifth of the way, not a quarter. 4000 is the most a clock takes.
+// than the 3000 it was: a flick is a fifth of the way, not a quarter. 4000 was the most a clock took
+// when it was made; a drag may now be 20,000 (sceneFormat.js DRAG_SPAN_MAX), and the road stays as filmed.
 const SPAN = 4000;
 const JOURNEY = 20000;
 const MILES = 50;
@@ -1128,9 +1129,13 @@ const TOWER = svg('<polygon points="16,100 22,18 38,18 44,100" fill="#d9dde3"/>'
 const BEAM = svg('<defs><linearGradient id="g" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fff6c8" stop-opacity="0.75"/><stop offset="1" stop-color="#fff6c8" stop-opacity="0"/></linearGradient></defs>'
   + '<polygon points="300,46 0,0 0,92" fill="url(#g)"/>', 600, 92);
 const HEADLAND = svg('<path d="M0 60 Q60 20 140 26 Q220 30 300 64 Q340 84 360 140 L0 140 Z" fill="#05080b"/>', 360, 140);
-/** A pine whose foot is the middle of its box, so that it turns about its foot. */
+/**
+ * A pine, its foot the foot of its box: the Gust's clip turns it about there (`origin`). Before a clip
+ * could name an origin, each pine was drawn in the top half of a box twice its height, so that its
+ * foot was the middle the clip turned it about.
+ */
 const PINE = (h) => svg(`<rect x="27" y="${h - 14}" width="6" height="14" fill="#04070a"/>`
-  + [0, 1, 2, 3].map((k) => { const top = k * h * 0.2; const w = 12 + k * 7; return `<polygon points="30,${f1(top)} ${30 + w},${f1(top + h * 0.34)} ${30 - w},${f1(top + h * 0.34)}" fill="#04070a"/>`; }).join(''), 60, h * 2);
+  + [0, 1, 2, 3].map((k) => { const top = k * h * 0.2; const w = 12 + k * 7; return `<polygon points="30,${f1(top)} ${30 + w},${f1(top + h * 0.34)} ${30 - w},${f1(top + h * 0.34)}" fill="#04070a"/>`; }).join(''), 60, h);
 const bolt = (seed) => {
   const next = seeded(seed);
   const points = [[70, 0]];
@@ -1315,7 +1320,7 @@ export function stormPanel(drops = STORM_DROPS) {
   picture(f.label('Headland', '', 0, DASH_TOP - 140, 360, 140), HEADLAND, 'fill');
   // Each pine's foot a little into the headland's outline where it stands (HEADLAND's curve at x),
   // and the middle of its box, which it leans about.
-  const pines = [[60, 110, 36], [130, 86, 27], [196, 70, 33]].map(([x, h, ground], i) => picture(f.label(`Pine${i + 1}`, '', x - 30, DASH_TOP - 140 + ground + 4 - h, 60, h * 2), PINE(h), 'fill'));
+  const pines = [[60, 110, 36], [130, 86, 27], [196, 70, 33]].map(([x, h, ground], i) => picture(f.label(`Pine${i + 1}`, '', x - 30, DASH_TOP - 140 + ground + 4 - h, 60, h), PINE(h), 'fill'));
 
   // --- The rain: drops in sheets, the sheets in turn; splashes on the sea ----------------------------
   const sheets = Array.from({ length: SHEETS }, (_, j) => {
@@ -1447,7 +1452,9 @@ export function stormPanel(drops = STORM_DROPS) {
   const gust = 4;
   const lean = (name, list) => f.clip(name, 'Transform', 0, frames(list, { easing: 'linear' }), 1000, gust);
   for (const sheet of sheets) lean(sheet._children.Core.name, [{ at: 0, rotate: SHEET.lean }, { at: 0.5, rotate: 0 }, { at: 1, rotate: -SHEET.lean }]);
-  pines.forEach((pine, i) => lean(pine._children.Core.name, [{ at: 0, rotate: -(14 - i * 3) }, { at: 0.5, rotate: 0 }, { at: 1, rotate: 14 - i * 3 }]));
+  // A pine bends about its foot (the clip's origin).
+  pines.forEach((pine, i) => f.clip(pine._children.Core.name, 'Transform', 0,
+    { ...frames([{ at: 0, rotate: -(14 - i * 3) }, { at: 0.5, rotate: 0 }, { at: 1, rotate: 14 - i * 3 }], { easing: 'linear' }), origin: { x: 0.5, y: 1 } }, 1000, gust));
   [['CloudsFar', 24], ['CloudsMid', 50], ['CloudsNear', 90], ['CloudsLit', 50]].forEach(([name, push]) => lean(name, [{ at: 0, x: -push }, { at: 1, x: push }]));
 
   // --- Scenes 6 to 8, Strike: a bolt each, the sky lit, the clouds lit from inside ------------------------

@@ -185,3 +185,22 @@ test('a sheen plays on the gradient channel, carried to the layer that paints th
   assert.match(out.rules, /@keyframes ce-kf-gradient-[a-z0-9]+-a\{0%\{--ce-g-shift:-100%\}100%\{--ce-g-turn:45deg;--ce-g-shift:100%\}\}/);
   assert.match(colourVariables(channels), /--ce-kf-gradient:ce-kf-gradient-[a-z0-9]+-a 2000ms linear 0ms infinite normal none;--ce-kf-image:none;$/);
 });
+
+test('a stop in one of CSS\'s own forms is drawn as that colour, not as "#" and its text (which drew the gradient as nothing)', async () => {
+  assert.equal(gradientStopCSS('rgba(255, 0, 0, 0.5)'), 'rgba(255, 0, 0, 0.5)');
+  assert.equal(gradientStopCSS('rgb(10 20 30)'), 'rgb(10, 20, 30)');
+  assert.equal(gradientStopCSS('hsl(120 100% 50% / 0.25)'), 'rgba(0, 255, 0, 0.25)');
+  assert.equal(gradientStopCSS('Teal'), 'rgb(0, 128, 128)');
+  assert.equal(gradientStopCSS('#f00'), 'rgb(255, 0, 0)');
+  assert.equal(gradientStopCSS('transparent'), 'rgba(0, 0, 0, 0)');
+  // The panel's own forms are read as they always were, and what no form reads is written as it was.
+  assert.equal(gradientStopCSS('80FF0000'), '#FF000080');
+  assert.equal(gradientStopCSS('#5B9BD5'), '#5B9BD5');
+  assert.equal(gradientStopCSS('nonsense'), '#nonsense');
+  // The colour picked between two such stops (the editor's stop-add) reads them too.
+  const { interpolateColor } = await import('../src/CE_Application/utils/gradientCSS.js');
+  assert.equal(interpolateColor([{ color: 'rgba(255, 0, 0, 0.5)', position: 0 }, { color: 'blue', position: 100 }], 50), '800080');
+  const css = gradientToCSS({ type: 'linear', angle: 90, stops: [{ color: 'rgba(255, 0, 0, 0.5)', position: 0 }, { color: 'hsl(240 100% 50%)', position: 100 }] });
+  assert.doesNotMatch(css, /#rgba|#hsl/);
+  assert.match(css, /rgba\(255, 0, 0, 0\.5\) 0%/);
+});

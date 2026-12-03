@@ -4859,7 +4859,12 @@ const pausedMarkersSaid = new Set();
  * calls one: an action a script registered with ce.core.action, or a function a script defines by
  * that name. One no script defines is said in the console in the scene's words, not run()'s.
  */
-export function runMarkerAction(action, { scene = '' } = {}) {
+/**
+ * A scene's marker calling its action as a play passes it. The action is handed `{ scene, direction }`:
+ * the scene's name, and 'forward', or 'back' for a marker set to go back too that a clock moved back
+ * past (sceneRuntime.js crossMarkers).
+ */
+export function runMarkerAction(action, { scene = '', direction = 'forward' } = {}) {
   const name = String(action ?? '').trim();
   if (!name) return undefined;
   const defined = actions.has(name.toLowerCase())
@@ -4880,7 +4885,7 @@ export function runMarkerAction(action, { scene = '' } = {}) {
     addScriptTrace('error', '', `Scene "${scene}": a marker calls "${name}", and no script defines that action${names.length ? `. The actions: ${names.join(', ')}` : ''}. Register one with ce.core.action("${name}", function).`);
     return undefined;
   }
-  return runAction(name);
+  return runAction(name, { scene, direction: direction === 'back' ? 'back' : 'forward' });
 }
 
 /** The actions scripts have registered, for the editor's binding UI. Names as declared. */

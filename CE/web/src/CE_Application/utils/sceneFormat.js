@@ -21,7 +21,7 @@
  *                                                         //   'finish' ignores it, 'queue' plays once
  *                                                         //   more at the end; absent, it starts over
  *            clips: [{ id, controlId, target, start, length, effect, label? }],
- *            markers?: [{ id, at, action }] }                // ms; calls a script's ce.core.action
+ *            markers?: [{ id, at, action, back? }] }         // ms; calls a script's ce.core.action
  *
  * A CLIP is an effect on one place of one control for a stretch of the scene's time. `target` is
  * where on the control, as a keyframe animation's target is: 'Transform' (the control), 'Text' (its
@@ -121,7 +121,8 @@ export function cleanTrigger(raw) {
  *   source     'value' (the control's value, 0 to 1), 'drag' (a drag on it), 'wheel' (its wheel),
  *              'pointerX' / 'pointerY' (where the pointer is across it);
  *   controlId  the control it listens to;
- *   span       how far moves the whole scene: pixels for a drag, notches for the wheel;
+ *   span       how far moves the whole scene: pixels for a drag (at most DRAG_SPAN_MAX), notches for
+ *              the wheel (at most WHEEL_SPAN_MAX), each anything else the hand moves over (at most 4000);
  *   direction  the way a drag moves it forward: up, down, left, right;
  *   follow     'exact', 'smooth', on a 'spring', or 'fluid' (steady under a steady hand; sceneClock.js);
  *   part       the part a drag, the wheel or the pointer is heard on; absent: the whole control;
@@ -134,6 +135,14 @@ export const CLOCK_FOLLOWS = Object.freeze(['exact', 'smooth', 'spring', 'fluid'
 export const CLOCK_RELEASES = Object.freeze(['stay', 'back', 'carry']);
 export const DRAG_DIRECTIONS = Object.freeze(['up', 'down', 'left', 'right']);
 
+/**
+ * The longest a clock's span may be. A drag's went from 4,000 pixels to 20,000 (the owner, 2026-12-03):
+ * 4,000 is about four screens, and the Night Drive wanted a longer road than that. The wheel's stays at
+ * 4,000 notches, which is already absurd. A guard against a slip of the keyboard, nothing more.
+ */
+export const DRAG_SPAN_MAX = 20000;
+export const WHEEL_SPAN_MAX = 4000;
+
 export function cleanClock(raw) {
   const source = CLOCK_SOURCES.includes(raw?.source) ? raw.source : 'time';
   if (source === 'time') return null;
@@ -142,7 +151,7 @@ export function cleanClock(raw) {
   return {
     source,
     controlId: id(raw?.controlId),
-    span: Number.isFinite(span) && span > 0 ? Math.min(4000, Math.round(span)) : fallbackSpan,
+    span: Number.isFinite(span) && span > 0 ? Math.min(source === 'drag' ? DRAG_SPAN_MAX : WHEEL_SPAN_MAX, Math.round(span)) : fallbackSpan,
     direction: DRAG_DIRECTIONS.includes(raw?.direction) ? raw.direction : 'up',
     follow: CLOCK_FOLLOWS.includes(raw?.follow) ? raw.follow : 'smooth',
     release: CLOCK_RELEASES.includes(raw?.release) ? raw.release : 'stay',
@@ -208,14 +217,45 @@ export function cleanClip(raw) {
   return { id: clipId, controlId, target, start: ms(raw.start, 0), length: ms(raw.length, 600, 10), effect, ...(label ? { label } : {}) };
 }
 
+/** A clip cut to end by `length`: its start kept inside, at least 10 ms of it left. */
+function fitClip(clip, length) {
+  const start = Math.min(clip.start, Math.max(0, length - 10));
+  const fitted = Math.max(10, Math.min(clip.length, length - start));
+  return start === clip.start && fitted === clip.length ? clip : { ...clip, start, length: fitted };
+}
+
+/**
+ * What reading a scene did to the length and clips it was written with, for the Designer to say:
+ * `{ stretched: ms | 0, cut: [clipId] }`. A scene that plays by itself is stretched to a clip past its
+ * end; one a gesture drives cuts the clip instead.
+ */
+export function sceneFits(raw) {
+  const clean = cleanScene(raw);
+  if (!clean) return { stretched: 0, cut: [] };
+  const given = ms(raw?.length, 2000, 100);
+  const byId = new Map((Array.isArray(raw?.clips) ? raw.clips : []).map((clip) => [clip?.id, clip]));
+  const cut = clean.clock
+    ? clean.clips.filter((clip) => { const was = byId.get(clip.id); return was && (ms(was.start, 0) !== clip.start || ms(was.length, 600, 10) !== clip.length); }).map((clip) => clip.id)
+    : [];
+  return { stretched: clean.length > given ? clean.length : 0, cut };
+}
+
 /** A scene read and checked, or null. Clips that do not read are dropped; the scene stays. */
 export function cleanScene(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const sceneId = id(raw.id);
   if (!sceneId) return null;
-  const clips = (Array.isArray(raw.clips) ? raw.clips : []).slice(0, LIMITS.clips).map(cleanClip).filter(Boolean);
+  const read = (Array.isArray(raw.clips) ? raw.clips : []).slice(0, LIMITS.clips).map(cleanClip).filter(Boolean);
+  const clock = cleanClock(raw.clock);
+  const given = ms(raw.length, 2000, 100);
+  // A scene that plays by itself is as long as its longest clip, if that runs past the length it was
+  // given (sceneFits says so in the Designer). A scene a gesture drives keeps the length it was given,
+  // and a clip past its end is cut there: its clock maps the hand onto that length, and stretched it
+  // moved where everything lands (the Deep Zoom's dive was 6,050 ms for a text effect 50 ms past
+  // its end, and every clip posed past its end at the bottom). Animation Designer record, item 1.
+  const clips = clock ? read.map((clip) => fitClip(clip, given)) : read;
   const span = clips.reduce((end, clip) => Math.max(end, clip.start + clip.length), 0);
-  const length = Math.max(ms(raw.length, 2000, 100), span);
+  const length = clock ? given : Math.max(given, span);
   const markers = cleanMarkers(raw.markers, length);
   return {
     id: sceneId,
@@ -226,7 +266,7 @@ export function cleanScene(raw) {
     // Only when it is not the default, so a scene saved before this existed reads as it did.
     ...(SCENE_AGAIN.includes(raw.again) && raw.again !== 'restart' ? { again: raw.again } : {}),
     clips,
-    ...(cleanClock(raw.clock) ? { clock: cleanClock(raw.clock) } : {}),
+    ...(clock ? { clock } : {}),
     ...(markers.length ? { markers } : {}),
   };
 }
@@ -235,7 +275,8 @@ export function cleanScene(raw) {
  * A scene's markers, read: each a moment of the timeline (`at`, ms, within the scene) and the name of
  * an action a script registers with ce.core.action, called as a play passes it (sceneRuntime.js). In
  * time order, ids unique, at most LIMITS.markers. One whose action is not written yet is kept, and
- * calls nothing: it is a marker someone is still naming.
+ * calls nothing: it is a marker someone is still naming. `back: true` (the Designer's "Going back
+ * too") has a clock call it going back past it as well, telling the action which way.
  */
 export function cleanMarkers(list, length = SCENE_MAX_LENGTH) {
   const seen = new Set();
@@ -244,7 +285,7 @@ export function cleanMarkers(list, length = SCENE_MAX_LENGTH) {
     const markerId = id(raw?.id);
     if (!markerId || seen.has(markerId)) continue;
     seen.add(markerId);
-    out.push({ id: markerId, at: Math.min(length, ms(raw.at, 0)), action: text(raw.action, LIMITS.action) });
+    out.push({ id: markerId, at: Math.min(length, ms(raw.at, 0)), action: text(raw.action, LIMITS.action), ...(raw.back === true ? { back: true } : {}) });
   }
   return out.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
 }

@@ -383,7 +383,10 @@
     panel,
     scale = 1,
     bgLayers = {},
-    gridStyle = '',
+    // The panel's grid is an aid to editing, drawn on the editor's canvas only: Preview, the Designer's
+    // stage and the exported player leave it out (the owner's decision, 2026-12-03). Behind the Deep
+    // Zoom's space it turned the dark into graph paper. Taken and not drawn, for callers that pass it.
+    gridStyle: _gridStyle = '',
     surfaceRef = $bindable(null),
     // A meter's test signal (utils/meterMotion.js) moves it with nothing connected: in the editor's
     // Preview and its stages, never in an exported plug-in (Player.svelte says false).
@@ -466,7 +469,7 @@
   // is this surface too and has a stage of its own: there a scene moves only under the playhead.
   const outerSceneStage = getContext(SCENE_STAGE) ?? null;
   // A scene's markers call the scripts' actions as it passes them (scripting/panelRuntime.js).
-  const sceneRun = outerSceneStage ? null : createSceneRunStore({ onMarker: (action, { scene }) => runMarkerAction(action, { scene: scene?.name ?? '' }) });
+  const sceneRun = outerSceneStage ? null : createSceneRunStore({ onMarker: (action, { scene, direction }) => runMarkerAction(action, { scene: scene?.name ?? '', direction }) });
   if (sceneRun) setContext(SCENE_STAGE, sceneRun);
   $effect(() => { sceneRun?.setScenes(panel?.animationScenes ?? []); });
   $effect(() => { sceneRun?.setReducedMotion($systemReducedMotion); });
@@ -10201,10 +10204,6 @@
       {/if}
     {/if}
   {/each}
-
-  {#if gridStyle}
-    <div class="grid-overlay" style={gridStyle}></div>
-  {/if}
 
   {#if $showGuides}
     <GuideLines {scale} panelWidth={panel.width} panelHeight={panel.height} />

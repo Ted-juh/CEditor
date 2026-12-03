@@ -72,9 +72,20 @@ test('the built-in tiles are pictures in the document, and each tiles: a line le
 
 test('only a picture reaches the mask: a built-in tile or an image data URL, never a path or text', () => {
   assert.equal(patternImageUrl('data:image/png;base64,iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
-  for (const bad of ['C:/art/wave.png', 'https://example.com/w.png', 'data:text/html,<b>', 'data:image/png;base64,abc")', "data:image/png;base64,a'b", '']) {
+  for (const bad of ['C:/art/wave.png', 'https://example.com/w.png', 'data:text/html,<b>', 'data:image/png;base64,abc")', '']) {
     assert.equal(patternImageUrl(bad), null, bad);
   }
+});
+
+test('an SVG tile encoded the usual way is drawn: its ( ) and \' are percent-encoded, not refused', () => {
+  // encodeURIComponent leaves ( ) ' as they are; a tile with rgba(…) or url(#…) was refused without a
+  // word, where a picture fill drew the same text (the Deep Zoom's tiles escaped them by hand).
+  const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8' fill='rgba(255,0,0,0.5)'/><circle r='2' fill='url(#g)'/></svg>";
+  const url = patternImageUrl(`data:image/svg+xml,${encodeURIComponent(svg)}`);
+  assert.ok(url, 'drawn');
+  assert.doesNotMatch(url, /[()'"]/, 'nothing in it can end the url("…") it goes into');
+  assert.equal(decodeURIComponent(url.slice('data:image/svg+xml,'.length)), svg, 'the same picture');
+  assert.equal(patternImageUrl("data:image/png;base64,a'b"), 'data:image/png;base64,a%27b');
 });
 
 test('a pattern is read with every field kept to what makes sense', () => {

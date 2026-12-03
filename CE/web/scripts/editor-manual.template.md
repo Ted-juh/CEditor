@@ -247,7 +247,8 @@ move it; right-click it to remove it. Guides are saved with the panel. The butto
 show or hide the rulers, the guides and the distance labels.
 
 **View → Grid** shows the grid and **View → Snap to Grid** makes controls snap to it; the panel's
-**Grid** tab sets its size and look.
+**Grid** tab sets its size and look. The grid is an aid to editing: it is drawn on the canvas only,
+never in Preview, on the Animation Designer's stage or in an exported plug-in.
 
 Zoom with **Ctrl++** and **Ctrl+-**, or **Ctrl+scroll wheel** to zoom where the pointer is. **Ctrl+0**
 fits the whole panel in the window. The scroll wheel scrolls; **Shift+wheel** scrolls sideways. Hold
@@ -2296,6 +2297,10 @@ There is one Designer per panel, and it closes with its panel.
   - **Start** and **Length**;
   - **Each piece**, for text effects;
   - **Easing**;
+  - **Turns about**, for a clip that moves the whole control: the point it scales and turns about,
+    **Its middle** (the default), an edge or a corner. A tree bending in the wind turns about
+    **Its foot**. When several clips move the same control at once, it turns about the point the
+    last of them names;
   - the effect itself, in the same editors the Animation tool uses.
 
   **Save as preset** keeps the effect in your library.
@@ -2321,12 +2326,17 @@ There is one Designer per panel, and it closes with its panel.
   at its start until the control moves it, and never starts or loops by itself:
   - **A control's value**: the scene is as far along as the value is, so a knob at half way holds
     it half way;
-  - **A drag on a control**: dragging the given number of pixels, in the given direction, plays the
-    whole scene. Let go, it **stays**, **goes back** to the start, or **carries on** with the drag's
+  - **A drag on a control**: dragging the given number of pixels (up to 20,000), in the given
+    direction, plays the whole scene. Let go, it **stays**, **goes back** to the start, or **carries on** with the drag's
     speed. Dragging a knob still turns it, and the scene follows along;
-  - **The wheel on a control**: the given number of notches plays the whole scene;
+  - **The wheel on a control**: the given number of notches (up to 4,000) plays the whole scene;
   - **The pointer across** or **down a control**: the scene follows the pointer over it. When the
     pointer leaves, the scene stays or goes back.
+
+  A driven scene keeps the length you give it, since the control is mapped onto that length: a
+  clip that would run past its end is cut there, and the Designer says so. Make the scene longer to
+  keep all of it. A scene that plays by itself grows instead to the end of its last clip, and the
+  Designer says that too.
 
   **Heard on** narrows a drag, the wheel or the pointer to one part of the control, such as a
   button's key: a press on its margin then moves nothing, and the pointer is measured across that
@@ -2371,8 +2381,10 @@ There is one Designer per panel, and it closes with its panel.
     flag to name the action under **Calls** (the actions your scripts register with
     `ce.core.action` are offered) or to change its time; drag the flag to move it; **Delete** takes
     it out. A loop calls it every time round, and a scene driven by a control calls it as the hand
-    moves the scene forward past it; with reduced motion the scene jumps to its end and calls them
-    all. A grey flag has no action yet.
+    moves the scene forward past it. On a driven scene, **Going back too** calls it as the hand
+    takes the scene back past it as well; the action is told which way (`direction` is `"forward"`
+    or `"back"`), so a script can say where the hand has got to either way. With reduced motion the
+    scene jumps to its end and calls them all. A grey flag has no action yet.
   - Drag a clip to move it, Alt+drag to copy it, or drag its right edge to make it longer.
   - The arrow keys nudge a clip, and Delete removes it.
   - **Snap** sets the grid.

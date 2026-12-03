@@ -130,7 +130,11 @@ export function tileDataUrl(tile) {
 export function patternImageUrl(src) {
   const tile = builtinTile(src);
   if (tile) return tileDataUrl(tile);
-  const text = String(src ?? '');
+  // `(`, `)` and `'` could end the url("…") the source goes into, so DATA_IMAGE has no room for them;
+  // but encodeURIComponent leaves all three as they are, so an SVG tile with rgba(…) or url(#…),
+  // encoded the usual way, was refused without a word while a picture fill drew the same text. In a
+  // data URL a character and its percent-encoding mean the same, so the three are encoded here.
+  const text = String(src ?? '').replace(/[()']/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   return DATA_IMAGE.test(text) ? text : null;
 }
 

@@ -13,6 +13,7 @@
   import { EASING_NAMES } from '../../utils/easing.js';
   import { resolvedPartsOf } from '../../utils/animationModel.js';
   import { targetLabel, patternPlacesOf, effectOnlyMoves } from '../../utils/sceneModel.js';
+  import { readOrigin } from '../../utils/keyframeAnimation.js';
 
   let {
     clip = null,
@@ -45,6 +46,21 @@
   let controlName = $derived(String(control?._children?.Core?.name || clip?.controlId || ''));
   let presetName = $state('');
   $effect(() => { presetName = clip ? `${controlName} ${isText ? (clip.effect.effect ?? 'text') : isValue ? (clip.label || 'value') : 'effect'}` : ''; });
+
+  // What a clip on the whole control turns and scales it about (keyframeAnimation.js readOrigin): the
+  // middle, an edge's middle or a corner. A pine bends about its foot.
+  const ORIGIN_POINTS = {
+    middle: null, foot: { x: 0.5, y: 1 }, top: { x: 0.5, y: 0 }, left: { x: 0, y: 0.5 }, right: { x: 1, y: 0.5 },
+    topLeft: { x: 0, y: 0 }, topRight: { x: 1, y: 0 }, bottomLeft: { x: 0, y: 1 }, bottomRight: { x: 1, y: 1 },
+  };
+  const ORIGIN_LABELS = { middle: 'Its middle', foot: 'Its foot', top: 'Its top', left: 'Its left edge', right: 'Its right edge',
+    topLeft: 'Top left corner', topRight: 'Top right corner', bottomLeft: 'Bottom left corner', bottomRight: 'Bottom right corner' };
+  let origin = $derived(readOrigin(clip?.effect));
+  let originKey = $derived(origin ? (Object.entries(ORIGIN_POINTS).find(([, p]) => p && p.x === origin.x && p.y === origin.y)?.[0] ?? 'custom') : 'middle');
+  let originOptions = $derived([
+    ...Object.entries(ORIGIN_LABELS).map(([value, label]) => ({ value, label })),
+    ...(originKey === 'custom' ? [{ value: 'custom', label: `${Math.round(origin.x * 100)}% across, ${Math.round(origin.y * 100)}% down` }] : []),
+  ]);
 
   /** The text effect editor writes animation fields; `targets` is this clip's place. */
   function textPatch(patch) {
@@ -87,6 +103,13 @@
       <PropertySelect ariaLabel="Easing" value={EASING_NAMES.includes(clip.effect.easing) ? clip.effect.easing : 'outCubic'}
                       options={EASING_NAMES.map((name) => ({ value: name, label: name }))} onchange={(value) => onpatch({ easing: value })} />
     </div>
+    {#if clip.target === 'Transform' && !isText && !isValue}
+      <div class="r" data-clip-origin={originKey}>
+        <span class="lab" title="The point of the control it turns and scales about">Turns about</span>
+        <PropertySelect ariaLabel="Turns about" value={originKey} options={originOptions}
+                        onchange={(value) => { if (value !== 'custom') onpatch({ origin: ORIGIN_POINTS[value] ?? undefined }); }} />
+      </div>
+    {/if}
     <div class="grp">{isText ? 'The words' : isValue ? 'Where the value is drawn' : 'Frames'}</div>
     {#if isText}
       <TextEffectEditor row={{ animation: { ...clip.effect, kind: 'text', targets: [{ path: clip.target }] } }} {control} onpatch={textPatch} />

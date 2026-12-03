@@ -1106,10 +1106,10 @@
         if (shown[i]) { lit += 1; sig = (Math.imul(sig, 31) + i + 1) >>> 0; }
         else if (fade && fade[i] > 0) glowing += 1;
       }
-      canvasEl.dataset.pxSig = String(sig);
-      canvasEl.dataset.pxFx = [...new Set(playing)].join(' ');
-      canvasEl.dataset.pxLit = String(lit);
-      canvasEl.dataset.pxGlowing = String(glowing);
+      // Written only when it changes: four attribute writes a frame, each a DOM mutation (240 of each
+      // in two seconds on the Reactor's Scope at rest; animation-performance.md, item 8).
+      const marks = { pxSig: String(sig), pxFx: [...new Set(playing)].join(' '), pxLit: String(lit), pxGlowing: String(glowing) };
+      for (const [name, value] of Object.entries(marks)) if (canvasEl.dataset[name] !== value) canvasEl.dataset[name] = value;
     }
 
     // Snapshot reactive inputs once, not once per dot. MIDI can update the

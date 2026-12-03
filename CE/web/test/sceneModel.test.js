@@ -222,3 +222,25 @@ test('the scene format imports nothing, so the saved document can read scenes un
   const source = readFileSync(new URL('../src/CE_Application/utils/sceneFormat.js', import.meta.url), 'utf8');
   assert.equal(/^\s*import\s/m.test(source), false);
 });
+
+test('a clip turns the whole control about the point it names; the control\'s own rotation stays about its middle', async () => {
+  const { readOrigin, animationDeclaration, readKeyframes } = await import('../src/CE_Application/utils/keyframeAnimation.js');
+  const { sceneControlOutput, mergeKeyframeOutputs, setClipEffect } = await import('../src/CE_Application/utils/sceneModel.js');
+  assert.equal(readOrigin({}), null, 'the middle by default');
+  assert.equal(readOrigin({ origin: { x: 0.5, y: 0.5 } }), null, 'the middle said is the middle');
+  assert.deepEqual(readOrigin({ origin: { x: 0.5, y: 1 } }), { x: 0.5, y: 1 });
+  assert.deepEqual(readOrigin({ origin: { x: -3, y: 'x' } }), { x: 0, y: 0.5 }, 'held to the box');
+  const sway = { kind: 'keyframes', origin: { x: 0.5, y: 1 }, frames: [{ at: 0, rotate: -10 }, { at: 1, rotate: 10 }] };
+  assert.deepEqual(readKeyframes({ ...sway, duration: 800 }, 'sway').origin, { x: 0.5, y: 1 });
+  const scene = { id: 'g', name: 'Gust', length: 1000, clips: [{ id: 'c1', controlId: 'pine', target: 'Transform', start: 0, length: 1000, effect: sway }] };
+  const out = sceneControlOutput(scene, 'pine', { at: 500 });
+  assert.deepEqual(out.origins.get(''), { x: 0.5, y: 1 });
+  assert.match(animationDeclaration(out.parts.get(''), { origin: out.origins.get('') }), /^transform-origin:50% 100%;animation:/);
+  assert.match(animationDeclaration(out.parts.get('')), /^animation:/, 'with none, nothing is said and the middle stands');
+  assert.deepEqual(mergeKeyframeOutputs({ parts: new Map([['', ['own 1s']]]), origins: new Map([['', { x: 0, y: 0 }]]) }, out).origins.get(''), { x: 0.5, y: 1 }, 'the scene that moves it says');
+  const back = setClipEffect(scene, 'c1', { origin: undefined });
+  assert.equal('origin' in back.clips[0].effect, false, 'set back to the middle, the key is gone');
+  // CanvasControl writes the control's own transform about the middle while an origin is set.
+  const source = (await import('node:fs')).readFileSync(new URL('../src/CE_Application/editor/CanvasControl.svelte', import.meta.url), 'utf8');
+  assert.match(source, /transform:translate\(\$\{dx\}%, \$\{dy\}%\) \$\{transforms\.join\(' '\)\} translate\(\$\{-dx\}%, \$\{-dy\}%\);/);
+});

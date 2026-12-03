@@ -165,8 +165,12 @@ export function readEmit(animation, key = '', { timeScale = 1 } = {}) {
   };
 }
 
-/** The limits a frame value is kept to — past them a typo, not a design. */
-const FRAME_LIMITS = { scale: [0, 10], rotate: [-3600, 3600], x: [-2000, 2000], y: [-2000, 2000], opacity: [0, 1] };
+/**
+ * The limits a frame value is kept to — past them a typo, not a design. Scale went from ten to a
+ * hundred (the owner, 2026-12-03): the Deep Zoom's million times took a clip a world, and nothing could
+ * zoom past ten times in one clip; a hundred still catches a slip of the keyboard.
+ */
+const FRAME_LIMITS = { scale: [0, 100], rotate: [-3600, 3600], x: [-2000, 2000], y: [-2000, 2000], opacity: [0, 1] };
 
 /** The colours a frame can set: the fill it paints with, and its text. */
 export const FRAME_COLOURS = ['fill', 'text'];
@@ -282,6 +286,25 @@ function readIterations(animation, triggerType) {
 }
 
 /**
+ * Where an animation turns and scales a control about: `{ x, y }`, fractions of its box (0, 0 the
+ * top left, 1, 1 the bottom right), or null for the middle, CSS's default. `origin` on an animation
+ * or a scene's clip. A pine that bends in the wind bends about its foot (`{ x: 0.5, y: 1 }`); with no
+ * origin to set, Storm drew each pine in the top half of a box twice its height (Animation Designer
+ * record, item 12).
+ */
+export function readOrigin(animation) {
+  const raw = animation?.origin;
+  if (!raw || typeof raw !== 'object') return null;
+  const part = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.5; };
+  const x = part(raw.x);
+  const y = part(raw.y);
+  return x === 0.5 && y === 0.5 ? null : { x, y };
+}
+
+/** An origin as CSS's transform-origin value: "50% 100%". */
+export const originCSS = (origin) => `${+(origin.x * 100).toFixed(3)}% ${+(origin.y * 100).toFixed(3)}%`;
+
+/**
  * One keyframe animation, read for playing. Null when it is switched off, is not a keyframe
  * animation, or has no frames to play.
  */
@@ -309,6 +332,8 @@ export function readKeyframes(animation, key = '', { timeScale = 1 } = {}) {
     frames,
     // Each step only: mirrored, side for side, when the value stepped back (mirroredEntry, below).
     followTurn: animation.followTurn === true && trigger.type === 'valueStep',
+    // Where it turns and scales the control about; null for the middle (readOrigin).
+    origin: readOrigin(animation),
     // On a choice group's every option, each this many ms after the last (optionStagger.js).
     optionStagger: readOptionStagger(animation, scale),
     // How long one firing runs. Infinity for a loop, which never finishes on its own.
@@ -876,6 +901,7 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
 
       const parts = new Map();
       const colours = new Map();          // part -> { paint, shape, stroke, text } animation lists
+      const origins = new Map();          // part -> { x, y }: what the last to move it turns about
       const texts = new Map();            // part -> [{ name, effect, phase, trigger }]: text effects
       const values = [];                  // [{ name, effect, phase, startedAt, delay, duration, iterations }]
       const rules = [];
@@ -921,6 +947,8 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
             const list = parts.get(entry.part) ?? [];
             list.push(animationValue(drawn, phase));
             parts.set(entry.part, list);
+            // One origin an element: the last animation on it that names one sets it (sceneModel.js).
+            if (entry.origin) { origins.set(entry.part, entry.origin); keyParts.push(`${entry.part}:o:${originCSS(entry.origin)}`); }
             rules.push(keyframesRule(drawn, phase));
             keyParts.push(`${entry.part}:${animationValue(drawn, phase)}`);
           }
@@ -953,7 +981,7 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
         last = { ...last, fired, wakeAt };
         return last;
       }
-      last = { parts, colours, texts, values, emits: emitted, rules: [...new Set(rules)].join('\n'), fired, wakeAt, key };
+      last = { parts, colours, texts, values, emits: emitted, rules: [...new Set(rules)].join('\n'), fired, wakeAt, key, origins };
       return last;
     },
     reset() {
@@ -966,7 +994,7 @@ export function createKeyframePlayer({ now = () => (typeof performance !== 'unde
       previousPlays = {};
       heldBefore.clear();
       runs.clear();
-      last = { parts: new Map(), colours: new Map(), texts: new Map(), values: [], emits: [], rules: '', fired: [], wakeAt: null, key: '' };
+      last = { parts: new Map(), colours: new Map(), texts: new Map(), values: [], emits: [], rules: '', fired: [], wakeAt: null, key: '', origins: new Map() };
     },
   };
 }
@@ -989,13 +1017,15 @@ const emptyChannels = () => ({ paint: [], shape: [], stroke: [], text: [], gradi
  * The CSS for one part's (or the control's) animations: `animation:…;`, or ''.
  * `extra` is colour channel lists for an element that both moves and paints (see HOW COLOUR DRAWS).
  */
-export function animationDeclaration(list, { svg = false, extra = [] } = {}) {
+export function animationDeclaration(list, { svg = false, extra = [], origin = null } = {}) {
   const all = [...(list ?? []), ...(extra ?? [])];
   if (!all.length) return '';
   // An SVG shape scales and rotates about the user-space origin unless told otherwise; a pulse that
-  // swings the pointer off towards the top-left corner is not a pulse.
-  const origin = svg && list?.length ? 'transform-box:fill-box;transform-origin:center;' : '';
-  return `${origin}animation:${all.join(', ')};`;
+  // swings the pointer off towards the top-left corner is not a pulse. An animation's own origin
+  // (readOrigin) is a point of the box, as the middle is.
+  const at = origin && list?.length ? originCSS(origin) : 'center';
+  const where = svg && list?.length ? `transform-box:fill-box;transform-origin:${at};` : (origin && list?.length ? `transform-origin:${at};` : '');
+  return `${where}animation:${all.join(', ')};`;
 }
 
 /**

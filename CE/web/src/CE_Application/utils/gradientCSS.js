@@ -3,12 +3,20 @@
  * Shared between GradientEditor and GradientMiniPreview.
  */
 
+import { cssChannels } from './cssColours.js';
+
 /**
  * A stop's colour as CSS. The editor writes stops as RRGGBB, which gains its "#", and so does a
  * script's set() (scripting/scriptColours.js stores "red" in a stop as "FF0000"). A stop written
  * another way, by an earlier set() or by hand, may carry the panel's other forms ("#RRGGBB", and
  * AARRGGBB), so one leading "#" is not doubled, and eight digits are the panel's AARRGGBB, written
- * as CSS's #RRGGBBAA rather than read by CSS as RRGGBBAA. Anything else is written as it always was.
+ * as CSS's #RRGGBBAA rather than read by CSS as RRGGBBAA.
+ *
+ * A stop in one of CSS's other forms (rgb(), rgba(), hsl(), a name, "#RGB"), from a generator or
+ * another tool, is read as CSS reads it (utils/cssColours.js). It used to be written as "#" and its
+ * text, "#rgba(…)", which the page refuses, and the whole gradient drew as nothing without a word:
+ * the Reactor's heat and the Night Drive's sun glow, until 2026-12-03. Text no form reads is still
+ * written as it was, so what it draws is what it always drew.
  */
 export function gradientStopCSS(color) {
   const text = String(color);
@@ -17,12 +25,19 @@ export function gradientStopCSS(color) {
     const alpha = hex.slice(0, 2);
     return `#${hex.slice(2)}${alpha.toUpperCase() === 'FF' ? '' : alpha}`;
   }
-  return `#${/^[0-9a-f]{6}$/i.test(hex) ? hex : text}`;
+  if (/^[0-9a-f]{6}$/i.test(hex)) return `#${hex}`;
+  const css = cssChannels(text);
+  if (css) return css.a >= 1 ? `rgb(${css.r}, ${css.g}, ${css.b})` : `rgba(${css.r}, ${css.g}, ${css.b}, ${+css.a.toFixed(3)})`;
+  return `#${text}`;
 }
 
 /** A stop's colour as [r, g, b], read as gradientStopCSS reads it (its alpha set aside). */
 function stopRGB(color) {
   const hex = String(color).replace(/^#/, '');
+  if (!/^(?:[0-9a-f]{6}|[0-9a-f]{8})$/i.test(hex)) {
+    const css = cssChannels(String(color));
+    if (css) return [css.r, css.g, css.b];
+  }
   const rgb = hex.length === 8 ? hex.slice(2) : hex;
   return [parseInt(rgb.slice(0, 2), 16), parseInt(rgb.slice(2, 4), 16), parseInt(rgb.slice(4, 6), 16)];
 }

@@ -91,7 +91,7 @@ test('the Night Drive: the journey is a drag on the road, carried on when let go
   const panel = collectionPanel('showpieces', 'night-drive');
   const journey = sceneNamed(panel, 'Journey');
   assert.deepEqual([journey.clock.source, journey.clock.controlId, journey.clock.direction, journey.clock.release], ['drag', idOf(panel, 'RoadTouch'), 'down', 'carry']);
-  assert.equal(journey.clock.span, ROAD.SPAN, 'the road as long as it says: a clock takes no more than 4000');
+  assert.equal(journey.clock.span, ROAD.SPAN, 'the road as long as it says');
   assert.equal(journey.clock.follow, 'fluid', 'flicks glide on and add up, without a surge and a brake each');
   assert.equal(journey.markers.filter((marker) => marker.action === 'mile').length, ROAD.MILES);
   const parallax = sceneNamed(panel, 'Parallax');
@@ -338,9 +338,11 @@ test('the Storm\'s wind leans the rain both ways about the still air in the midd
   const headland = named(panel, 'Headland')._children.Transform;
   for (const name of ['Pine1', 'Pine2', 'Pine3']) {
     const t = named(panel, name)._children.Transform;
-    const foot = t.y + t.height / 2;
-    assert.ok(gust.clips.some((c) => c.controlId === idOf(panel, name)), `${name} leans`);
-    assert.ok(foot > headland.y && foot < headland.y + headland.height / 2, `${name} stands on the headland, its foot the middle of its box`);
+    const foot = t.y + t.height;
+    const leans = gust.clips.find((c) => c.controlId === idOf(panel, name));
+    assert.ok(leans, `${name} leans`);
+    assert.deepEqual(leans.effect.origin, { x: 0.5, y: 1 }, `${name} bends about its foot`);
+    assert.ok(foot > headland.y && foot < headland.y + headland.height / 2, `${name} stands on the headland, its foot the foot of its box`);
   }
 });
 

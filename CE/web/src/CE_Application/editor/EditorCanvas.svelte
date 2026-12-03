@@ -1017,8 +1017,7 @@
                       panel={canvasPanel}
                       {scale}
                       {bgLayers}
-                      {gridStyle}
-                      bind:surfaceRef={panelSurfaceEl}
+                                            bind:surfaceRef={panelSurfaceEl}
                     />
                   {:else}
                     <PanelSurface
@@ -1138,8 +1137,7 @@
                   panel={canvasPanel}
                   {scale}
                   {bgLayers}
-                  {gridStyle}
-                  bind:surfaceRef={panelSurfaceEl}
+                                    bind:surfaceRef={panelSurfaceEl}
                 />
               {:else}
                 <PanelSurface

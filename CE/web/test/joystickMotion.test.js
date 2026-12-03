@@ -163,3 +163,26 @@ test('the axes are named: the pad\'s own names, else what X and Y are bound to, 
   control._children.DeviceBindings.enabled = false;
   assert.deepEqual(axisNames(control), ['Cutoff', 'Y'], 'bindings off: not what it is bound to');
 });
+
+test('a comet is a few outlines, one a level of opacity, tapering as the segments did and sharing their edges', async () => {
+  const { trailRibbons, trailSegmentLook, TRAIL_LEVELS } = await import('../src/CE_Application/utils/joystickMotion.js');
+  const pts = Array.from({ length: 48 }, (_, i) => ({ px: 100 + 40 * Math.cos(i / 8), py: 100 + 40 * Math.sin(i / 8), a: (i + 1) / 48 }));
+  const runs = trailRibbons(pts, 'comet', 8);
+  assert.equal(runs.length, TRAIL_LEVELS, 'one outline a level, not 47 lines');
+  assert.deepEqual(runs.map((r) => r.level), [0, 1, 2, 3, 4, 5], 'oldest and faintest first');
+  assert.ok(runs.every((r, i) => i === 0 || r.opacity > runs[i - 1].opacity), 'stronger toward the puck');
+  // The head is as wide as the last segment was: the outline's first and last points about the newest point.
+  const head = runs.at(-1).d.match(/-?[\d.]+,-?[\d.]+/g).map((p) => p.split(',').map(Number));
+  const newest = pts.at(-1);
+  const across = head.filter(([x, y]) => Math.hypot(x - newest.px, y - newest.py) < 5);
+  assert.ok(across.length >= 2 && Math.abs(Math.hypot(across[0][0] - across[1][0], across[0][1] - across[1][1]) - trailSegmentLook('comet', 1, 8).w) < 0.2);
+  // Each level ends where the next begins.
+  for (let i = 1; i < runs.length; i += 1) {
+    const prev = runs[i - 1].d.match(/-?[\d.]+,-?[\d.]+/g);
+    const next = runs[i].d.match(/-?[\d.]+,-?[\d.]+/g);
+    assert.ok(next.includes(prev[prev.length / 2 - 1]), 'a shared edge, no gap and no overlap');
+  }
+  assert.deepEqual(trailRibbons(pts.slice(0, 1), 'comet', 8), [], 'one point draws nothing');
+  const still = trailRibbons([{ px: 5, py: 5, a: 0.5 }, { px: 5, py: 5, a: 0.6 }, { px: 9, py: 5, a: 0.9 }], 'ink', 8);
+  assert.ok(still.every((r) => !/NaN/.test(r.d)), 'a point where it stood still is not a hole');
+});

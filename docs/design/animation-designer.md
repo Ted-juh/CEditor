@@ -2206,7 +2206,7 @@ Found building it, and changed here:
 
 Found building it, and not changed here, for repair. Each says how to see it again.
 
-1. **A scene stretches, without a word, to its longest clip** (`sceneFormat.js`, the scene's length is
+1. *Repaired, 2026-12-03 ([below](#repaired-the-items-the-showpieces-found-2026-12-03)).* **A scene stretches, without a word, to its longest clip** (`sceneFormat.js`, the scene's length is
    the larger of its own and its clips' span). For a scene a gesture drives that moves where
    everything lands, since the clock runs over the stretched length. A 350 ms text effect on the last
    name, starting 300 ms before the dive's end, made the dive 6,050 ms long; the wheel's last notch
@@ -2215,7 +2215,7 @@ Found building it, and not changed here, for repair. Each says how to see it aga
    1,200 ms, and the knob at its top poses 1,200. *Repair:* the Designer shows a scene stretched by a
    clip (or refuses a clip past the end of a scene a gesture drives), or a clock maps onto the length
    the scene was given. `showpieces.test.js` holds the dive at its length.
-2. **A value clip lets go of the value after its end.** By design, for a scene that plays and ends;
+2. *Repaired, 2026-12-03.* **A value clip lets go of the value after its end.** By design, for a scene that plays and ends;
    for a scene a gesture drives that is a clip shorter than the scene going blank past its end, where
    a Transform clip holds its last frame. Not met here once the clips filled the dive, but the two
    kinds of clip disagree. *Repair:* decide whether a value clip in a scene a gesture drives holds
@@ -2227,22 +2227,22 @@ Found building it, and not changed here, for repair. Each says how to see it aga
    it, and its hint says to scroll beside it. *To see it:* the wheel over the knob at the bottom turns
    the knob instead of rising. *Repair:* a scene clock on the panel itself, or a control that lets what
    it does not use (the wheel, a press) through to what is under it.
-4. **A marker fires only going forward** (`sceneRuntime.js`, a clock's markers). Rising back up the
+4. *Repaired, 2026-12-03.* **A marker fires only going forward** (`sceneRuntime.js`, a clock's markers). Rising back up the
    dive, the script hears nothing, so it cannot say which world you are in. The names and
    magnifications are therefore fourteen labels the scene fades, not two the script rewrites, and
    the script hears only the bottom. *Repair:* a marker that fires going back as well, telling its
    action which way.
-5. **A transform's scale stops at ten** (`FRAME_LIMITS`). A million times is six decades, so each
+5. *Repaired, 2026-12-03.* **A transform's scale stops at ten** (`FRAME_LIMITS`). A million times is six decades, so each
    world is its own clip. That suits this panel (the clip a world is also what fades it), but nothing
    can be zoomed past ten times by one clip. *Repair, if wanted:* a higher limit; it guards against a
    slip of the keyboard, and a hundred still would.
-6. **A pattern's source refuses `(`, `)` and `'`** (`patternLayers.js`, `DATA_IMAGE`), which
+6. *Repaired, 2026-12-03.* **A pattern's source refuses `(`, `)` and `'`** (`patternLayers.js`, `DATA_IMAGE`), which
    `encodeURIComponent` leaves as they are, so an SVG tile with `rgba(…)` or `url(#…)` encoded the
    usual way is not drawn, and nothing says so. A picture fill takes the same text and draws it. The
    refusal guards the `url("…")` the source goes into. *Repair:* percent-encode the three on the way in
    (in a data URL they mean the same), or say in the inspector that the source was refused. The Deep
    Zoom's tiles escape them (`tile`).
-7. **The panel's grid is drawn in Preview and in the exported player**, and is on for a new panel
+7. *Repaired, 2026-12-03.* **The panel's grid is drawn in Preview and in the exported player**, and is on for a new panel
    (`panelDefaults.js` `gridEnabled: true`; `EditorCanvas` hands the grid to `PanelPreviewSurface`;
    `Player.svelte` draws it too). Behind the Deep Zoom's space it turned the dark into graph paper. An
    owner's call: the grid as an aid to editing, which Preview and the player leave out, or as part of
@@ -2308,7 +2308,7 @@ within about 10 % (smoothly it swung by three-quarters).
 
 Found doing it, for repair:
 
-8. **A clock's span stops at 4,000** (`cleanClock`, pixels for a drag and notches for the wheel
+8. *Repaired, 2026-12-03.* **A clock's span stops at 4,000** (`cleanClock`, pixels for a drag and notches for the wheel
    alike). The Night Drive wanted a longer road than that allows. A guard against a slip of the
    keyboard; 4,000 notches is absurd, 4,000 pixels is about four screens. *Repair, if wanted:* a
    higher limit for a drag.
@@ -2409,14 +2409,14 @@ Found building it, and not changed here, for repair (numbered on from the Fluidl
     by itself (the fader eased to 0.6 over eight seconds) draws 27 frames a second with no rain at
     all, where the same storm standing draws 60. *Repair:* with item 9; or a value a script
     animates drawn from the preview's session and written to the document once, where it settles.
-11. **The editor draws an `rgba()` gradient stop as nothing, and says nothing.** A stop is drawn as
+11. *Repaired, 2026-12-03.* **The editor draws an `rgba()` gradient stop as nothing, and says nothing.** A stop is drawn as
     `#` and its text unless it is six or eight hex digits (`gradientCSS.js` `gradientStopCSS`), so a
     panel from a generator or another tool that writes `rgba()`, `hsl()` or a colour's name draws
     the gradient as nothing, in Preview and in the player. The colour picker and a script's `set()`
     write hex, so only a file meets it. *To see it:* a stop `rgba(255,0,0,0.5)` in a saved panel.
     *Repair:* read the CSS forms in `gradientStopCSS`, or turn them into `#AARRGGBB` when the panel
     is read.
-12. **A clip turns and scales a control only about its middle.** There is no origin to set
+12. *Repaired, 2026-12-03.* **A clip turns and scales a control only about its middle.** There is no origin to set
     (`keyframeAnimation.js` writes none, CSS's default is the middle). A pine that bends in the wind
     bends about its foot, so Storm draws each pine in the top half of a box twice its height
     (`PINE`), its foot at the box's middle. *To see it:* a clip that rotates a tall, thin control
@@ -2431,6 +2431,71 @@ Verified: Preview in Chromium, driven by the mouse (the storm rolling in, the wi
 three strikes, the fader up to a downpour and down to a clear night), filmed, with no page errors;
 WebKitGTK through xdotool at 50, 150, 300 and 500 drops; ten minutes of storm with a strike and a
 sweep every five seconds.
+
+## Repaired: the items the Showpieces found (2026-12-03)
+
+Nine of the twelve items found building the Showpieces, numbered as above. Three owner's calls came
+first: the grid is an aid to editing; a scale up to a hundred and a drag up to 20,000 pixels; a value
+clip holds like the rest.
+
+1. **A scene a gesture drives keeps the length it was given** (`sceneFormat.js` `cleanScene`). Its
+   clock maps the hand onto that length, so a clip past the end is cut there (`fitClip`: started no
+   later than 10 ms before the end, and no longer than what is left) rather than the scene moved
+   under everything else. A scene that plays by itself still grows to its last clip, as before:
+   nothing is mapped onto its length, and a clip cut short would be lost from a scene that plays it.
+   Either way the Designer now says so as it happens (`sceneFits`: how far a scene was stretched,
+   or which clips were cut). The case the item gives, a 1,000 ms scene on a knob's value with a clip
+   from 900 ms for 300, keeps 1,000 with the clip cut to 100. `sceneClock.test.js` holds both kinds.
+2. **A value clip holds past its end in a driven scene**, as a Transform clip does
+   (`valueDrawn.js` `sceneDrawnValue`): when nothing on the value is playing, the clip that ended
+   last draws its last frame. A scene that plays and ends still hands the value back, as decided at
+   the time of the Deep Zoom. `valueDrawn.test.js`.
+3. Not repaired; it is a change to how Preview hands input on, and it waits for the performance
+   work's per-control view (below).
+4. **A marker can fire going back as well** (`sceneRuntime.js` `crossMarkers`). A marker with
+   **Going back too** ticked (`back: true`, offered only on a scene a clock drives) is called as the
+   hand takes the scene back past it, latest first, and every marker's action is handed which way:
+   `run(action, { scene, direction })` with `"forward"` or `"back"` (`panelRuntime.js`
+   `runMarkerAction`). The two ways are mirror images: forward, a marker is called as the scene
+   reaches it; back, as the scene leaves it for somewhere before it. So a hand that rocks across a
+   marker calls it once each way, and a marker at the very start, which nothing goes before, is
+   never called going back. `sceneMarkers.test.js`.
+5. **A transform's scale goes to a hundred** (`FRAME_LIMITS.scale`). Still a guard against a slip
+   of the keyboard; two decades a clip.
+6. **A pattern's source percent-encodes `(`, `)` and `'`** on the way into its `url("…")`
+   (`patternLayers.js` `patternImageUrl`), where it used to refuse them; in a data URL they mean the
+   same, and a picture fill already drew the same text. `patternLayers.test.js` holds an SVG tile
+   with `rgba(…)` and `url(#…)` drawn.
+7. **The grid is drawn on the editor's canvas only**: not in Preview, on the Designer's stage or in
+   the exported player (`PanelPreviewSurface` keeps the prop it was handed and draws nothing with it;
+   `Player.svelte` works none out). Snapping is unchanged, and a new panel still starts with it on,
+   since on the canvas it is the aid it was meant as.
+8. **A drag's span goes to 20,000 pixels** (`DRAG_SPAN_MAX`); the wheel's stays at 4,000 notches
+   (`WHEEL_SPAN_MAX`), as do the pointer's and a value's, where 4,000 was never short.
+11. **A gradient stop reads CSS's colour forms** (`gradientCSS.js` `gradientStopCSS` and `stopRGB`):
+    `rgb()`, `rgba()`, `hsl()`, `hsla()` and the named colours, through the reader scripts' colours
+    already used, moved into `utils/cssColours.js` so the drawing code does not import the scripting.
+    Hex is drawn as it was; text no form reads is drawn as it was, which is to say as nothing.
+    `gradientPaint.test.js`.
+12. **A Transform clip can turn and scale about a point of its own.** The clip's settings have
+    **Turns about**: its middle (the default, stored as nothing), an edge's middle or a corner,
+    stored as `origin: { x, y }` in fractions of the box on the clip's effect and read by
+    `keyframeAnimation.js` `readOrigin`. It is offered on a clip that moves the whole control; a
+    part's frames still turn about the part's middle. The control is the hard case: its frames
+    are CSS's own `scale`, `rotate` and `translate` on the same element as its `transform` (where it
+    sits, its rotation, its tilt), and an element has one `transform-origin` for both. So with an
+    origin set, the control's own transform is written about the middle by hand
+    (`translate(d) … translate(-d)`, `CanvasControl` `canvasTransformCSS`) and the origin is the
+    frames'. When several clips move one control, the last one that names an origin sets it, and a
+    clip that names none leaves it, so the Storm's thunder (a jitter on the same pines) does not swing
+    them about their middle. `sceneModel.test.js` and `keyframeAnimation.test.js`.
+
+    Storm's pines use it: each is drawn in a box its own height, turning about **Its foot**, where
+    the last version drew each in the top half of a box twice its height. In Preview, swept both
+    ways, the pines' boxes keep their foot to the pixel (632, 632, 631) from +4.8° to −2.9°.
+
+Left for later: 3 (the wheel through a control), and 9 and 10, which are the
+[performance record's](animation-performance.md) item 2 and its item 10.
 
 ## Open
 

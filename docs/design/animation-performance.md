@@ -250,6 +250,17 @@ what was written; then resolve a control's preview only when one of those change
 
 ### 3. The XY pad's comet trail rewrites every segment every frame
 
+*Repaired in Chromium, 2026-12-03; WebKitGTK not measured again.* The trail is drawn as at most six
+filled paths, one for each step of its taper (`joystickMotion.js` `trailRibbons`: each run of the
+comet whose width and opacity fall in the same sixth is one outline, its sides offset along the
+normal at each point, so a run tapers within itself and the steps do not show). A frame writes at most
+six `d`s (a run's fill is its level's, and stays), not some 48 lines of six attributes each, and the
+group's marks the checks read. The Reactor at rest in Chromium, production build, over two seconds: 3,565 mutations in the
+surface, 1,491 of them the trail and 304 the Scope (item 8), where it was 40,000. Held by
+`joystickMotion.test.js` and the `joystickShowcase` check (two to six runs drawn).
+
+What follows is the item as it was found.
+
 The Reactor's containment field is an XY pad (Vector Joystick) whose puck orbits by itself, trailing
 a comet. At rest it made 40,000 attribute writes in two seconds: about 48 line segments a frame,
 each with its `x1`, `y1`, `x2`, `y2`, `stroke` and `stroke-width`, and the trail's group rebuilt.
@@ -257,6 +268,10 @@ Chromium shrugs (60 at rest). In WebKitGTK, hiding the field alone took the Reac
 to 25 frames a second. **Repair:** draw the trail as one path whose `d` changes (one write a frame),
 or into a canvas; the pad's shadow is already a bitmap (`ShadowCast`). Likely the same in the other
 renderers that draw trails segment by segment; worth a search.
+
+*The search, 2026-12-03:* the Macro, the Kinetic, the Orbit, the Crossfader and the Note Ribbon
+each draw a trail as elements a point, rewritten by index every frame. None is on a Showpiece, so
+none was changed; each would take `trailRibbons` the same way.
 
 ### 4. WebKitGTK: a pattern moving under the whole panel
 
@@ -310,6 +325,12 @@ gradients, the city's pictures and the star tiles in software; nothing moves. No
 pieces.
 
 ### 8. The Scope redraws, and marks itself, every frame
+
+*Half repaired, 2026-12-03.* The four marks are written only when they change
+(`LcdGraphicCanvas.svelte`): 304 writes in two seconds at rest, from 960. The redraw stays. The
+signature it computes says which dots are lit, not their colours or how far each still glows, and
+the Reactor's Scope shows a moving trace, so its picture changes every frame it is driven; skipping
+an unchanged frame would save nothing there. A still screen already stops asking for frames.
 
 The Reactor's Scope (a Pixel Display drawn by `LcdGraphicCanvas`) redraws its dots each frame and
 writes `data-px-sig`, `data-px-fx` and `data-px-lit` on its canvas every frame (240 writes of each in
@@ -367,12 +388,15 @@ as one element (one SVG, or a canvas, that the sheet's clip moves) instead of a 
   `measureOverflow` (reading `scrollWidth`) ran during the road drag in Chromium: small (17 ms over
   30 moves) but it should not run at all; its `ResizeObserver` or scroll fired while only a value
   changed. Not traced.
-- **Storm's status bar reads "333 loops · 10 is the budget".** Each clip of the looping `Rain`
+- *Repaired, 2026-12-03.* **Storm's status bar reads "333 loops · 10 is the budget".** Each clip of the looping `Rain`
   scene (a drop each, 300, and 24 splashes on the sea) counts one (`utils/loopBudget.js`), and
   rightly: the standing numbers above are what three hundred loops cost, and the warning is the editor
   saying so. What it offers to do about it is not built for a panel this far over: the tooltip lists
   333 lines, and a click (or the Export tab's "Go to them") goes to one loop at a time. Grouped by
-  scene ("scene Rain › 324 clips"), it would be one line and one click.
+  scene ("scene Rain › 324 clips"), it would be one line and one click. It now is: a scene with
+  more than five loops is one line in the tooltip (`loopBudget.js` `loopLines`, `SCENE_LINES_MAX`),
+  and "go to the next" stops at each scene once (`loopStops`). The count is unchanged: 333 loops
+  still cost what 333 loops cost. `loopBudget.test.js`.
 - **Synthetic input arrives slower than a hand.** Playwright's moves reach a page this heavy 100 to
   200 ms apart. Every number above under a hand is therefore pessimistic about how often a move
   arrives, not about what one costs.

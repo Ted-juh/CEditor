@@ -71,7 +71,8 @@ const clipEnd = (clip) => clip.start + clip.length * timesOf(clip);
  * What a scene draws for a control's value `elapsed` ms in, or null to draw the value itself. The
  * clip playing then, in whichever of its runs; before the first starts, its first frame (a clip
  * holds its first frame before it starts, as every clip does); after the last ends, nothing: the
- * value is handed back.
+ * value is handed back, except in a scene a gesture drives, where the clip that ended last holds its
+ * last frame, as every other clip there does.
  *
  * `driven`: the scene is one a gesture drives, posed where its clock is. At a clip's very end such a
  * clip draws its last frame: a wheel turned all the way or a knob at its top holds the scene at its
@@ -92,6 +93,15 @@ export function sceneDrawnValue(scene, controlId, elapsed, live, { driven = fals
     return valueEffectAt(playing.effect, into, live);
   }
   if (elapsed < clips[0].start) return valueEffectAt(clips[0].effect, 0, live);
+  // Past a clip's end in a scene a gesture drives, the clip holds its last frame until the next one
+  // starts, as a Transform clip does (the owner's decision, 2026-12-03). It used to let go of the
+  // value there, so a clip shorter than the scene went blank past its end while the clips beside it
+  // held: Animation Designer record, item 2. A play that is not driven still hands back.
+  if (driven) {
+    let held = null;
+    for (const clip of clips) if (clipEnd(clip) <= elapsed && (!held || clipEnd(clip) >= clipEnd(held))) held = clip;
+    if (held) return valueEffectAt(held.effect, 1, live);
+  }
   return null;
 }
 

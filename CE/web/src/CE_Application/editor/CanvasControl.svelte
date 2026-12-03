@@ -2164,7 +2164,10 @@
     const fired = activeKeyframes?.fired;
     if (fired?.length) noteAnimationsFired(core?.id, fired);
   });
-  let rootKeyframeCSS = $derived(animationDeclaration(activeKeyframes?.parts?.get('') ?? null));
+  // What the control's animations turn and scale it about, when one says (keyframeAnimation.js
+  // readOrigin); the middle otherwise.
+  let rootOrigin = $derived(activeKeyframes?.parts?.get('')?.length ? activeKeyframes?.origins?.get('') ?? null : null);
+  let rootKeyframeCSS = $derived(animationDeclaration(activeKeyframes?.parts?.get('') ?? null, { origin: rootOrigin }));
 
   // --- Text effects (utils/textEffects.js) -------------------------------------------------------
   // While a text effect plays on the control's own text, the text is drawn as pieces (letters,
@@ -2258,9 +2261,16 @@
     const transforms = [];
     if (Math.abs(displayRotation) > 0.001) transforms.push(`rotate(${displayRotation}deg)`);
     if (Math.abs(renderScale - 1) > 0.001) transforms.push(`scale(${renderScale})`);
-    return transforms.length
-      ? `transform:${transforms.join(' ')}; transform-origin:center center;`
-      : '';
+    if (!transforms.length) return '';
+    // An animation turning the control about a point of its own (rootOrigin) sets the element's
+    // transform-origin there, which the control's own rotation and scale share. Written about the
+    // middle explicitly, they stay where they were: translate to the middle, turn, translate back.
+    if (rootOrigin) {
+      const dx = +((0.5 - rootOrigin.x) * 100).toFixed(3);
+      const dy = +((0.5 - rootOrigin.y) * 100).toFixed(3);
+      return `transform:translate(${dx}%, ${dy}%) ${transforms.join(' ')} translate(${-dx}%, ${-dy}%);`;
+    }
+    return `transform:${transforms.join(' ')}; transform-origin:center center;`;
   });
 
   // Resize handle definitions: [id, cursor, css-position]

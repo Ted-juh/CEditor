@@ -129,6 +129,67 @@ export function trailShown(points, style, now) {
     .filter((p) => p.a > 0.01);
 }
 
+/** A trail segment's width and opacity, for the style, where it ends at strength `a`. */
+export function trailSegmentLook(style, a, puckR) {
+  const w = style === 'ribbon' ? Math.max(0.5, puckR * 1.6 * a) : style === 'comet' ? 1 + 3 * a : 2.2;
+  const o = style === 'ribbon' ? 0.35 + 0.5 * a : style === 'comet' ? a : 0.9 * a;
+  return { w, o };
+}
+
+/** How many steps of opacity a drawn trail fades through (trailRibbons). */
+export const TRAIL_LEVELS = 6;
+
+/**
+ * A comet, ribbon or ink trail as a few filled outlines instead of a line a segment: `[{ level, d,
+ * opacity }]`, at most TRAIL_LEVELS, oldest first. The outline tapers exactly as the segments did
+ * (each point as wide as the segment ending there); the opacity steps through TRAIL_LEVELS levels,
+ * each run of segments at one level being one outline. Neighbouring outlines share their edge, so
+ * none overlaps another and nothing is drawn twice.
+ *
+ * WHY. A line a segment was about 48 lines rewritten every frame, six attributes each, the trail's
+ * group rebuilt as it slid: 40,000 attribute writes in two seconds on the Reactor at rest, and in
+ * WebKitGTK hiding the field alone took it from 18 to 25 frames a second (animation-performance.md,
+ * item 3). An outline a level is one `d` a frame, and its fill stays put.
+ *
+ * `points` are in pixels, oldest first, each with its strength `a` (trailShown, then joyToPx).
+ */
+export function trailRibbons(points, style, puckR, levels = TRAIL_LEVELS) {
+  const n = Array.isArray(points) ? points.length : 0;
+  if (n < 2) return [];
+  const half = points.map((_, i) => trailSegmentLook(style, points[Math.max(1, i)].a, puckR).w / 2);
+  const left = new Array(n);
+  const right = new Array(n);
+  let nx = 0;
+  let ny = -1;
+  for (let i = 0; i < n; i += 1) {
+    const a = points[Math.max(0, i - 1)];
+    const b = points[Math.min(n - 1, i + 1)];
+    const dx = b.px - a.px;
+    const dy = b.py - a.py;
+    const len = Math.hypot(dx, dy);
+    // A point where the trail stood still or doubled back keeps the last good direction.
+    if (len > 1e-6) { nx = -dy / len; ny = dx / len; }
+    const p = points[i];
+    left[i] = [p.px + nx * half[i], p.py + ny * half[i]];
+    right[i] = [p.px - nx * half[i], p.py - ny * half[i]];
+  }
+  const levelOf = (a) => Math.max(0, Math.min(levels - 1, Math.floor(a * levels)));
+  const fmt = ([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`;
+  const runs = [];
+  let start = 1;
+  for (let i = 1; i <= n; i += 1) {
+    if (i < n && levelOf(points[i].a) === levelOf(points[start].a)) continue;
+    // Segments start..i-1 (each from point k-1 to k) are one level: points start-1 to i-1.
+    const level = levelOf(points[start].a);
+    const along = [];
+    for (let k = start - 1; k <= i - 1; k += 1) along.push(left[k]);
+    for (let k = i - 1; k >= start - 1; k -= 1) along.push(right[k]);
+    runs.push({ level, d: `M${along.map(fmt).join('L')}Z`, opacity: trailSegmentLook(style, (level + 0.5) / levels, puckR).o });
+    start = i;
+  }
+  return runs;
+}
+
 /** The trail every `everyMs` (echoes, dots), so they are spaced out rather than a smear; oldest first. */
 export function echoesOf(points, now, everyMs = 70) {
   const out = [];

@@ -100,6 +100,31 @@ test('a scene a gesture drives calls a marker as the hand moves it forward past 
   assert.deepEqual(heard.map(([action]) => action), ['lights', 'lights', 'beam', 'lights', 'beam'], 'a script as its clock, the same');
 });
 
+test('a marker set to go back too is called as the hand moves the scene back past it, told which way', () => {
+  // Rising back up the Deep Zoom's dive, the script heard nothing and could not say which world it was in.
+  const scene = marked({
+    clock: { source: 'value', controlId: 'k', follow: 'exact' },
+    markers: [{ id: 'm1', at: 200, action: 'lights', back: true }, { id: 'm2', at: 700, action: 'beam', back: true }, { id: 'm3', at: 500, action: 'once' }],
+  });
+  assert.deepEqual(scene.markers.map((m) => m.back ?? false), [true, false, true], 'kept only where it is set');
+  const timers = fakeTimers();
+  const heard = [];
+  const runtime = createSceneRuntime({ timers, frames: noFrames, onMarker: (action, { direction }) => heard.push(`${action}:${direction}`) });
+  runtime.setScenes([scene]);
+  runtime.input('k', 'value', { normalized: 0 });
+  runtime.input('k', 'value', { normalized: 1 });
+  assert.deepEqual(heard, ['lights:forward', 'once:forward', 'beam:forward']);
+  heard.length = 0;
+  runtime.input('k', 'value', { normalized: 0.1 });
+  assert.deepEqual(heard, ['beam:back', 'lights:back'], 'latest first; the one not set to go back stays quiet');
+  heard.length = 0;
+  runtime.input('k', 'value', { normalized: 0.2 });
+  runtime.input('k', 'value', { normalized: 0.19 });
+  runtime.input('k', 'value', { normalized: 0.2 });
+  assert.deepEqual(heard, ['lights:forward', 'lights:back', 'lights:forward'], 'rocking across one calls it once each way');
+  assert.equal(cleanMarkers([{ id: 'a', at: 0, action: 'x', back: 'yes' }])[0].back, undefined, 'only true turns it on');
+});
+
 test('an action that throws does not stop the scene', () => {
   const timers = fakeTimers();
   const runtime = createSceneRuntime({ timers, frames: noFrames, onMarker: () => { throw new Error('boom'); } });

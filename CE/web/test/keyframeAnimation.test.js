@@ -73,13 +73,13 @@ test('only the part matters in a target, and anything not under Parts is the con
 test('frames keep known properties, in range, sorted', () => {
   assert.deepEqual(cleanFrames([
     { at: 1, scale: 1 },
-    { at: 0.5, scale: 99, opacity: 3, colour: 'red', x: '12' },
+    { at: 0.5, scale: 999, opacity: 3, colour: 'red', x: '12' },
     { at: 'x' },
     null,
     { at: -1, rotate: 45 },
   ]), [
     { at: 0, rotate: 45 },
-    { at: 0.5, scale: 10, opacity: 1, x: 12 },
+    { at: 0.5, scale: 100, opacity: 1, x: 12 },
     { at: 1, scale: 1 },
   ]);
 });
