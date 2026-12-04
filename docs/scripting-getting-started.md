@@ -100,8 +100,8 @@ Three tools help you while you type:
 ## 4. Run it
 
 Turn on the panel **preview**. The first time, CEditor pauses your scripts and shows
-a bar asking whether you trust them, because a script can send MIDI to your
-instruments. Press **Enable scripts for this session**. It asks again after every
+a card in the corner of the canvas asking whether you trust them, because a script
+can send MIDI to your instruments. Press **Enable scripts for this session**. It asks again after every
 change to the code. Then move the control: the handler runs, and `reso` follows.
 There is no build step.
 

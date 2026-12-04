@@ -547,15 +547,23 @@ as one element (one SVG, or a canvas, that the sheet's clip moves) instead of a 
 
 ## Observed while measuring, not performance
 
-- **The panel moves 27 px down when its scripts are trusted.** The bar asking to enable scripts
-  appears above the surface after Preview starts, so the panel shifts under the pointer. A film had
-  to measure the panel's place after the click. *Why, 2026-12-03:* the bar is a row of the window's
-  layout above the status bar (`ScriptTrustBanner.svelte`, deliberately not a layer over the window,
-  which hid the Behavior Designer's Save), about 54 px high with its two lines, and the canvas centres the
-  panel in what is left (`EditorCanvas.svelte`), so the panel moves half the bar each time it comes
-  and goes. Not changed: each way out is a choice about the editor's layout (keep the bar's row while
-  Preview runs, raising it as a panel with untrusted code opens, or the canvas holding the panel's
-  place as its height changes), and is the owner's.
+- *Repaired, 2026-12-04.* **The panel moved 26 to 27 px down when its scripts were trusted.** A film
+  had to measure the panel's place after the click. The bar asking to enable scripts was a row of the
+  window's layout above the status bar, about 52 px high with its two lines; it showed as soon as a
+  panel with untrusted code opened (not, as first written here, once Preview started), and the
+  canvas centres the panel in what is left (`EditorCanvas.svelte`). Enabling the scripts took the row
+  away, the canvas grew, and the panel moved half the row under the pointer that had pressed Enable.
+  The row had replaced an overlay fixed over the bottom of the whole window, which hid the Behavior
+  Designer's Save file. The owner chose an overlay again, belonging to the canvas: on the panel
+  canvas, editing or in Preview, the notice is a card over its bottom-left corner (clear of the
+  script toasts at the bottom right), and the window's row stays empty while it shows
+  (`ScriptTrustBanner.svelte`, `placement="card"`). The designer is a tab of its own, so the canvas
+  holding the card is not on screen with it; there, and in every other tab, the row still shows.
+  The card's × folds it to a "Scripts paused" chip that opens it again, and it opens by itself for
+  another panel or new code to trust. Measured in Deep Zoom at 1600 x 1000: the title's top at 459.5
+  px with the card, folded, unfolded and once enabled. `showcases.mjs` holds it on Domino Run (the
+  card inside the canvas, the row 0 px, the fold, the panel and canvas where they were), and
+  `authoringScripts.mjs` the designer's Save file reachable with the row showing.
 - **A label wraps in WebKitGTK that fits in Chromium.** The Reactor's hint line ("turn CORE · hold
   IGNITE · press SCRAM", 330 px wide) breaks onto a second line and overlaps what is below it in WebKitGTK; font metrics
   differ, and a label sized to fit exactly in Chromium does not fit there.

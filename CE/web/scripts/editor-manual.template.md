@@ -2694,10 +2694,13 @@ you choose replaces only the part the caret is in.
 
 Two things to know from the editor's side:
 
-- **Scripts are paused until you approve them.** When a panel has scripts, a bar appears: "Scripts
-  are paused in <panel>." Press **Enable scripts for this session** to run them. CEditor asks again
-  after every change to the code, and never remembers the approval in the panel file. Scripts in
-  Python, C++, C# or Java need an extra tick, because that code is not sandboxed.
+- **Scripts are paused until you approve them.** When a panel has scripts, a notice says "Scripts
+  are paused in <panel>.": a card in the bottom-left corner of the canvas, or, in the Script tab and
+  the other workspaces, a bar above the status bar. Press **Enable scripts for this session** to run
+  them; the panel stays where it is. The card's **×** folds it to a **Scripts paused** chip, which
+  opens it again, and the scripts stay paused until you enable them. CEditor asks again after every
+  change to the code, and never remembers the approval in the panel file. Scripts in Python, C++, C#
+  or Java need an extra tick, because that code is not sandboxed.
 - **Export needs the approval too.** A panel with scripts cannot be exported until its scripts are
   approved.
 

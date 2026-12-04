@@ -543,7 +543,8 @@
       </div>
     {/if}
 
-    <!-- "Scripts are paused": a row of its own, empty unless the panel's scripts wait for trust. -->
+    <!-- "Scripts are paused": a row of its own, empty unless the panel's scripts wait for trust and
+         no canvas shows them as a card (the panel canvas does, so enabling them moves nothing). -->
     <div class="trust-area">
       <ScriptTrustBanner />
       <SetEditBanner />

@@ -118,8 +118,8 @@ Scripts are saved inside the panel file and go into the exported plugin with it.
 ### Trying a script out
 
 Turn on the panel **preview** and use the panel; there is nothing to build. The first time, and
-again after every change to the code, CEditor pauses the scripts and shows a bar asking whether you
-trust them. Press **Enable scripts for this session** to run them. It asks because a script can send
+again after every change to the code, CEditor pauses the scripts and shows a notice asking whether you
+trust them (on the canvas, a card in its bottom-left corner). Press **Enable scripts for this session** to run them. It asks because a script can send
 MIDI to your instruments.
 
 If something does not happen, open **Test / Trace**. It lists each handler as it runs, every

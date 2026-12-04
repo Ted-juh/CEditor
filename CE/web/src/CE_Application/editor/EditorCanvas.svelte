@@ -35,6 +35,7 @@
   // was removed once its power-user features (raw JSON / tests / dump parse) moved to V2's Advanced screen.
   import DeviceProfileDesignerV2 from './DeviceProfileDesignerV2.svelte';
   import EditorRuler from './EditorRuler.svelte';
+  import ScriptTrustBanner from '../components/ScriptTrustBanner.svelte';
   import SettingsView from './SettingsView.svelte';
   import InstrumentHostView from '../sections/InstrumentHostView.svelte';
   import DocumentationView from '../layout/DocumentationView.svelte';
@@ -1052,6 +1053,8 @@
             {#if !$previewModeEnabled}
               <CanvasContextMenu bind:target={ctxMenu} panel={canvasPanel} />
             {/if}
+            <!-- "Scripts are paused", over the panel's pane: not the device profile's. -->
+            <ScriptTrustBanner placement="card" />
           </div>
           {#if !splitDeviceOnLeft}
             <button class="editor-split-resizer" aria-label="Resize editor split" onpointerdown={handleSplitResizeStart}></button>
@@ -1174,6 +1177,9 @@
           <EditorRuler orientation="vertical" length={metrics.height} scrollOffset={metrics.scrollTop} contentOffset={metrics.contentTop} {scale} markers={rulerSnapMarkersY} onGuideCreate={(o, p) => addGuide(o, p)} />
           <div class="ruler-corner" bind:this={rulerCorner} bind:offsetHeight={rulerHeight}></div>
         {/if}
+        <!-- "Scripts are paused" as a card over the canvas, so enabling them moves nothing: a row of
+             the window made the canvas shorter, and taking it away moved the panel (the component). -->
+        <ScriptTrustBanner placement="card" rulers={$showRulers} />
         {#if !$previewModeEnabled}
           <CanvasContextMenu bind:target={ctxMenu} panel={canvasPanel} />
         {/if}

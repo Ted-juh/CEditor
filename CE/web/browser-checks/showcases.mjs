@@ -8,7 +8,8 @@
  *   - Blue Monday: the sequencer's bar plays while the transport runs, and not before
  *   - Gear Train: a drag on the Drive knob turns the gears' scene
  *   - Domino Run: its script waits behind the trust banner, and the marker that needs it says so;
- *     once enabled, the dominoes' marker plays the ball and the ball's the bell
+ *     once enabled, the dominoes' marker plays the ball and the ball's the bell. The banner is a
+ *     card over the canvas that folds to a chip and back, and enabling the scripts moves nothing
  *   - Clockwork: once its script is enabled, each hand's scene is held at the time of day
  *   - JU-06A: a key lights while its note is held and goes back when it is let go, and stays back
  *     when another note comes
@@ -140,8 +141,37 @@ try {
     const banner = await page.locator('.script-trust').count();
     const waiting = await consoleSays('warn');
     const waitingErrors = await errorsInConsole();
+    // The banner is a card over the canvas, not a row of the window. As a row it made the canvas
+    // shorter, and enabling the scripts took it away: the canvas grew, centred the panel again and
+    // moved it 26 pixels under the pointer that had pressed Enable.
+    const place = () => page.evaluate(() => {
+      const box = (el) => { const r = el?.getBoundingClientRect(); return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null; };
+      return { panel: box(document.querySelector('.panel-surface')), canvas: box(document.querySelector('.canvas-area')),
+        card: box(document.querySelector('.canvas-area aside.script-trust.card')),
+        row: document.querySelector('.trust-area')?.offsetHeight ?? null };
+    });
+    const paused = await place();
+    await page.getByRole('button', { name: 'Hide this notice' }).click();
+    await kit.settle(200);
+    const folded = { chip: await page.getByRole('button', { name: 'Scripts paused' }).count(),
+      enable: await page.getByRole('button', { name: 'Enable scripts for this session' }).count() };
+    await page.getByRole('button', { name: 'Scripts paused' }).click();
+    await kit.settle(200);
     await page.getByRole('button', { name: 'Enable scripts for this session' }).click();
     await kit.settle(2600);
+    const enabled = await place();
+    check('Domino Run: the trust banner is a card over the canvas, and enabling the scripts moves nothing', () => {
+      assert.equal(paused.row, 0, 'the window\'s row stays empty while the canvas shows the card');
+      const { card, canvas } = paused;
+      assert.ok(card && card.x >= canvas.x && card.y >= canvas.y && card.x + card.w <= canvas.x + canvas.w
+        && card.y + card.h <= canvas.y + canvas.h, `inside the canvas: ${JSON.stringify(paused)}`);
+      assert.deepEqual(folded, { chip: 1, enable: 0 }, 'the × folds it to a chip, scripts still paused');
+      assert.equal(enabled.card, null, 'gone once enabled');
+      for (const key of ['x', 'y', 'w', 'h']) {
+        assert.ok(Math.abs(enabled.panel[key] - paused.panel[key]) < 0.5, `the panel stays put: ${JSON.stringify(paused.panel)} -> ${JSON.stringify(enabled.panel)}`);
+        assert.ok(Math.abs(enabled.canvas[key] - canvas[key]) < 0.5, `so does the canvas: ${JSON.stringify(canvas)} -> ${JSON.stringify(enabled.canvas)}`);
+      }
+    });
     const ball = await anims(ids.Ball);
     await kit.settle(1400);
     const ding = await anims(ids.Ding);
