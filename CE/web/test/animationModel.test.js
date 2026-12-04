@@ -374,6 +374,11 @@ test('a duplicate name is suffixed rather than silently doing nothing', () => {
   assert.equal(uniqueAnimationName([], 'enabled'), 'enabled2',
     'the section-level enabled switch cannot be replaced by an animation child');
   assert.equal(uniqueAnimationName([], '  '), '', 'nothing usable means nothing made');
+  // Digits alone are a key JavaScript lists first, whatever was written first; the list's order is
+  // who wins a clash. And __proto__ is no key at all.
+  assert.equal(uniqueAnimationName([], '7'), 'anim7');
+  assert.equal(uniqueAnimationName(['anim7'], '7'), 'anim72');
+  assert.equal(uniqueAnimationName([], '__proto__'), '__proto__2');
 });
 
 test('a rename says why it cannot happen', () => {
@@ -382,6 +387,8 @@ test('a rename says why it cannot happen', () => {
   assert.match(renameBlockedBecause(['a', 'b'], 'a', 'b'), /already an animation called b/);
   assert.match(renameBlockedBecause(['a'], 'a', 'enabled'), /reserved/);
   assert.match(renameBlockedBecause(['a'], 'a', '   '), /letters, digits or underscores/);
+  assert.match(renameBlockedBecause(['a'], 'a', '42'), /not digits alone/);
+  assert.match(renameBlockedBecause(['a'], 'a', '__proto__'), /reserved/);
 });
 
 // --- What the properties panel does now -------------------------------------

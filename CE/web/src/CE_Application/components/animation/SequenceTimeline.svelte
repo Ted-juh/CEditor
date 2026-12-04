@@ -141,8 +141,13 @@
     const step = event.shiftKey ? 100 : SNAP;
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
-      const next = clamp(keyframe.time + (event.key === 'ArrowLeft' ? -step : step));
-      if (next !== keyframe.time) onmove([{ track: trackIndex, index, time: next }]);
+      // A keyframe cannot share a time with another on its track, so a step that would land on
+      // one goes on to the next free step: the arrow walks past a neighbour instead of stopping.
+      const direction = event.key === 'ArrowLeft' ? -1 : 1;
+      const taken = new Set((tracks[trackIndex]?.keyframes ?? []).filter((k, i) => i !== index).map((k) => k.time));
+      let next = clamp(keyframe.time + direction * step);
+      while (taken.has(next) && clamp(next + direction * SNAP) !== next) next = clamp(next + direction * SNAP);
+      if (next !== keyframe.time && !taken.has(next)) onmove([{ track: trackIndex, index, time: next }]);
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
       onselect({ track: trackIndex, index });

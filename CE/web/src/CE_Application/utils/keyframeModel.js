@@ -180,17 +180,22 @@ export function removeKeyframe(target, index) {
 /**
  * Change one keyframe. Moving it in time re-sorts the track, so the index it ends up at comes
  * back with the target; a caller that keeps a selection follows it.
+ *
+ * A move onto a time another keyframe already has is refused: the keyframe keeps its own time
+ * (anything else in the patch still applies). It used to replace the one it landed on, which with
+ * times snapping to 10 ms meant one arrow key next to a neighbour deleted the neighbour and said
+ * nothing. Putting a NEW keyframe on a taken time still replaces (addKeyframe): that is asked for.
  */
 export function updateKeyframe(target, index, patch) {
   const frames = normalizeKeyframes(target);
   if (index < 0 || index >= frames.length) return { target: { ...target, keyframes: frames }, index: -1 };
   const current = frames[index];
   const next = {
-    time: patch?.time != null ? clampTime(patch.time) : current.time,
+    time: patch?.time != null && !frames.some((k, i) => i !== index && k.time === clampTime(patch.time)) ? clampTime(patch.time) : current.time,
     value: patch?.value != null ? coerceKeyframeValue(target, patch.value) : current.value,
     easing: patch?.easing != null && EASING_NAMES.includes(String(patch.easing)) ? String(patch.easing) : current.easing,
   };
-  const rest = frames.filter((k, i) => i !== index && k.time !== next.time);
+  const rest = frames.filter((k, i) => i !== index);
   rest.push(next);
   rest.sort((a, b) => a.time - b.time);
   return { target: { ...target, keyframes: rest }, index: rest.indexOf(next) };
@@ -198,7 +203,11 @@ export function updateKeyframe(target, index, patch) {
 
 // --- Triggers -----------------------------------------------------------------------------------
 
-const names = (list) => (Array.isArray(list) ? list.map((v) => String(v ?? '').trim()).filter(Boolean) : []);
+// State names are compared the way a transition's are (readTrigger, utils/interactionRuntime.js):
+// lower-cased. The runtime reports the active states as the States keys are written ("Hover") and
+// the tab's chips write them lower-cased ("hover"); compared as written, a sequence on any state
+// with a capital in its key never fired.
+const names = (list) => (Array.isArray(list) ? list.map((v) => String(v ?? '').trim().toLowerCase()).filter(Boolean) : []);
 const any = (list) => list.length === 0 || list.includes('*');
 
 /**
@@ -207,12 +216,18 @@ const any = (list) => list.length === 0 || list.includes('*');
  */
 export function triggerFires(animation, prevStates = [], nextStates = []) {
   if (String(animation?.trigger?.type ?? 'stateChange') !== 'stateChange') return false;
+  prevStates = names(prevStates);
+  nextStates = names(nextStates);
   const to = names(animation?.trigger?.to);
   const from = names(animation?.trigger?.from);
   const entered = nextStates.filter((s) => !prevStates.includes(s));
   const left = prevStates.filter((s) => !nextStates.includes(s));
-  const toOk = any(to) ? entered.length > 0 || left.length > 0 : entered.some((s) => to.includes(s));
-  const fromOk = any(from) || prevStates.some((s) => from.includes(s));
+  // "default" is no state at all — the control at rest — which the chips offer beside the names.
+  const rest = (list, states) => list.includes('default') && states.length === 0;
+  const toOk = any(to)
+    ? entered.length > 0 || left.length > 0
+    : entered.some((s) => to.includes(s)) || (rest(to, nextStates) && prevStates.length > 0);
+  const fromOk = any(from) || prevStates.some((s) => from.includes(s)) || rest(from, prevStates);
   return toOk && fromOk;
 }
 
@@ -220,7 +235,8 @@ export function triggerFires(animation, prevStates = [], nextStates = []) {
 export function triggerHeld(animation, states = []) {
   const to = names(animation?.trigger?.to);
   if (any(to)) return false;
-  return states.some((s) => to.includes(s));
+  const active = names(states);
+  return active.some((s) => to.includes(s)) || (to.includes('default') && active.length === 0);
 }
 
 // --- The timeline -------------------------------------------------------------------------------

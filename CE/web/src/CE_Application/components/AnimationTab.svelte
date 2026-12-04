@@ -144,9 +144,14 @@
   let sequence = $derived(selected?.kind === SEQUENCE_KIND);
   // For "does this part exist" on a sequence, generator-made parts count: a filmstrip's frame
   // lives on one, and the document never holds it.
-  let knownPartNames = $derived(sequence ? [...new Set([...partNames, ...Object.keys(resolvedPartsOf(control))])] : partNames);
+  let knownPartNames = $derived(sequence ? sequencePartNames : partNames);
   let targets = $derived(selected ? describeTargets(selected, knownPartNames) : []);
-  let deadCount = $derived(rows.reduce((sum, row) => sum + deadTargetCount(row, partNames), 0));
+  // The counts ask the same question the track rows do, with the same parts: a sequence's frame
+  // track on a generator-made part was fine on its row and "does nothing" in the header.
+  let sequencePartNames = $derived(rows.some((row) => row.kind === SEQUENCE_KIND)
+    ? [...new Set([...partNames, ...Object.keys(resolvedPartsOf(control))])]
+    : partNames);
+  let deadCount = $derived(rows.reduce((sum, row) => sum + deadTargetCount(row, row.kind === SEQUENCE_KIND ? sequencePartNames : partNames), 0));
 
   // Triggers name states by the control's own States keys; anything else never matches.
   let stateNames = $derived(control ? controlStateNames(control) : []);
@@ -384,6 +389,15 @@ onMount(() => {
     scrubKeyframes(controlId, selectedName, selected.animation, playhead);
   });
 
+  // Another animation in hand: whatever was playing stops, and the playhead and the keyframe
+  // selection, which were the last animation's, start again. Selecting from the list used to leave
+  // a looping preview running on the canvas with its Stop button gone, and the playhead where the
+  // last animation had it — "1500 ms of 1000".
+  $effect(() => {
+    selectedName;
+    untrack(() => { stopPlaying(); playhead = 0; selectedKeyframe = null; });
+  });
+
   // Another control, or the tab closing, takes the pose off the one before. This depends on the
   // id alone, so it does not run (and clear what the effect above just posed) on every edit.
   $effect(() => {
@@ -413,11 +427,34 @@ onMount(() => {
     if (!selected) return;
     writeTargets(removeTarget(selected.targets, index));
     rawTargetIndex = -1;
+    // A keyframe is selected by its track's index, and every track below the removed one has just
+    // moved up: left alone, the selection landed on the track that slid into its place, and Delete
+    // keyframe then deleted from that one.
+    if (selectedKeyframe) {
+      if (selectedKeyframe.track === index) selectedKeyframe = null;
+      else if (selectedKeyframe.track > index) selectedKeyframe = { ...selectedKeyframe, track: selectedKeyframe.track - 1 };
+    }
+  }
+
+  /** Where the row at `index` is once the row at `from` has moved to `to`. */
+  function indexAfterMove(index, from, to) {
+    if (index === from) return to;
+    if (from < to && index > from && index <= to) return index - 1;
+    if (to < from && index >= to && index < from) return index + 1;
+    return index;
   }
 
   function reorder(from, to) {
     if (!selected) return;
-    writeTargets(moveTarget(selected.targets, from, to));
+    const count = selected.targets.length;
+    if (!count) return;
+    const a = Math.max(0, Math.min(count - 1, Math.round(from)));
+    const b = Math.max(0, Math.min(count - 1, Math.round(to)));
+    if (a === b) return;
+    writeTargets(moveTarget(selected.targets, a, b));
+    // The selected track and the selected keyframe go with their rows, not with the row numbers.
+    if (rawTargetIndex >= 0) rawTargetIndex = indexAfterMove(rawTargetIndex, a, b);
+    if (selectedKeyframe) selectedKeyframe = { ...selectedKeyframe, track: indexAfterMove(selectedKeyframe.track, a, b) };
   }
 
   // --- Making and unmaking an animation --------------------------------------------------------
@@ -458,15 +495,19 @@ onMount(() => {
     renaming = '';
     if (!controlId || !from || renameBlockedBecause(rows.map((row) => row.name), from, to)) return;
     if (to === from) return;
-    // An animation is a keyed child, so a rename is a move: write the new key with the old value's
-    // fields, then drop the old one. `name` travels inside the value too and has to follow. Two
-    // writes, one edit: the transaction makes them one undo step, so Ctrl+Z cannot leave the
-    // animation under both names, or under neither.
-    const source = rows.find((row) => row.name === from)?.animation;
-    if (!source) return;
+    // An animation is a keyed child, and the order of the keys is the order of the list — which is
+    // also who wins a clash, the later one. So a rename rebuilds the children with the new key
+    // where the old one was; writing the new key and dropping the old sent the animation to the
+    // end of the list and quietly handed it every clash it used to lose. `name` travels inside
+    // the value too and has to follow. The transaction makes it an undo step of its own; without
+    // one the write joins whatever edit was still waiting on history's debounce.
+    const children = section?._children ?? {};
+    if (!children[from] || typeof children[from] !== 'object') return;
+    const renamed = Object.fromEntries(Object.entries(children).map(([key, value]) => (
+      key === from ? [to, { ...value, name: to }] : [key, value]
+    )));
     const step = beginHistoryTransaction();
-    updateControlProperty(controlId, `Animations.${to}`, { ...source, name: to });
-    removeControlNode(controlId, `Animations.${from}`);
+    updateControlProperty(controlId, 'Animations', { ...section, _children: renamed });
     commitHistoryTransaction(step);
     wantedName = to;
   }
@@ -632,6 +673,7 @@ onMount(() => {
           <AnimationList
             {rows}
             {partNames}
+            {sequencePartNames}
             {stateNames}
             {clashes}
             fired={$animationActivity[controlId] ?? null}

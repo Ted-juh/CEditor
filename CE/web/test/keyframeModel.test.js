@@ -111,9 +111,14 @@ test('adding, moving and removing a keyframe keep the track sorted and say where
   const moved = updateKeyframe(target, 1, { time: 900 });
   assert.deepEqual(moved.target.keyframes.map((k) => k.time), [0, 600, 900]);
   assert.equal(moved.index, 2, 'the selection can follow it');
-  const onto = updateKeyframe(moved.target, 2, { time: 600 });
-  assert.deepEqual(onto.target.keyframes.map((k) => k.time), [0, 600], 'moving onto another replaces it');
-  assert.equal(removeKeyframe(onto.target, 0).keyframes.length, 1);
+  // One arrow key beside a neighbour used to delete the neighbour: a move onto a taken time is
+  // refused, and the rest of the patch still lands.
+  const onto = updateKeyframe(moved.target, 2, { time: 600, value: 3 });
+  assert.deepEqual(onto.target.keyframes.map((k) => k.time), [0, 600, 900], 'moving onto another moves nothing and deletes nothing');
+  assert.equal(onto.index, 2);
+  assert.equal(onto.target.keyframes[2].value, 3, 'the value in the same patch is still written');
+  assert.equal(updateKeyframe(moved.target, 2, { time: 900 }).index, 2, 'its own time is not "taken"');
+  assert.equal(removeKeyframe(onto.target, 0).keyframes.length, 2);
   assert.equal(updateKeyframe(target, 9, { time: 1 }).index, -1);
   const tinted = updateKeyframe(colour([{ time: 0, value: 'FF000000' }]), 0, { value: 'rgba(255, 0, 0, 1)' });
   assert.equal(tinted.target.keyframes[0].value, 'FFFF0000', 'a colour value is stored as AARRGGBB whatever came in');
@@ -131,6 +136,17 @@ test('a state trigger fires on entering its state, from any or a named state, an
   assert.equal(triggerFires({ trigger: { type: 'stateChange', to: ['*'] } }, ['hover'], []), true, '* is any change');
   assert.equal(triggerFires({ trigger: { type: 'valueChange' } }, [], ['hover']), false);
   assert.equal(triggerHeld(hover, ['hover', 'pressed']), true);
+  // The runtime names active states as the States keys are written; the tab writes them lower-cased.
+  assert.equal(triggerFires(hover, [], ['Hover']), true, 'a capital in the key of the state still matches');
+  assert.equal(triggerHeld(hover, ['Hover']), true);
+  // "default" is the control at rest.
+  const fromRest = { trigger: { type: 'stateChange', from: ['default'], to: ['hover'] } };
+  assert.equal(triggerFires(fromRest, [], ['Hover']), true);
+  assert.equal(triggerFires(fromRest, ['Pressed'], ['Pressed', 'Hover']), false);
+  const toRest = { trigger: { type: 'stateChange', to: ['default'] } };
+  assert.equal(triggerFires(toRest, ['Hover'], []), true);
+  assert.equal(triggerFires(toRest, [], []), false);
+  assert.equal(triggerHeld(toRest, []), true);
   assert.equal(triggerHeld(hover, ['pressed']), false);
   assert.equal(triggerHeld({ trigger: { to: ['*'] } }, ['hover']), false, 'nothing specific to hold on');
 });
@@ -231,6 +247,39 @@ test('the scrub poses a control with no player at all, and is cleared on its own
   assert.ok(Math.abs(get(keyframeOverlays).s['Parts.face.Layout.rotation'] - 90) < 0.001, 'the same build seeks again');
   clearKeyframeScrub('s');
   assert.equal(get(keyframeOverlays).s, undefined);
+});
+
+test('the playhead pose outlives a drawing of the control, and gives way to its own animation playing', async () => {
+  useAnime(anime);
+  const control = controlWith({ glow: sequence() });
+  const canvas = {};
+  const stage = {};
+  syncKeyframePlayer('o', control, { activeStates: [], valueNormalized: 0, owner: canvas });
+  syncKeyframePlayer('o', control, { activeStates: [], valueNormalized: 0, owner: stage });
+  scrubKeyframes('o', 'glow', control._children.Animations._children.glow, 250);
+  await sleep(20);
+  assert.equal(get(keyframeOverlays).o['Parts.face.Layout.rotation'], 45, 'posed at the playhead');
+
+  // The stage performs the trigger: the animation moves, and is what shows, though the playhead
+  // still holds its pose for the same tracks.
+  syncKeyframePlayer('o', control, { activeStates: ['hover'], valueNormalized: 0, owner: stage });
+  await sleep(120);
+  const playing = get(keyframeOverlays).o['Parts.face.Layout.rotation'];
+  assert.ok(playing > 0 && playing < 45, `the run shows, not the playhead's 45: ${playing}`);
+  // Moving the playhead takes the pose back.
+  scrubKeyframes('o', 'glow', control._children.Animations._children.glow, 500);
+  assert.ok(Math.abs(get(keyframeOverlays).o['Parts.face.Layout.rotation'] - 90) < 0.001, 'the playhead moved last');
+  syncKeyframePlayer('o', control, { activeStates: [], valueNormalized: 0, owner: stage });
+
+  // The stage goes; the canvas is still drawing the control, and the playhead has not moved.
+  disposeKeyframePlayer('o', stage);
+  assert.ok(keyframePlayerFor('o'), 'one drawing leaving does not take the player from the other');
+  assert.ok(Math.abs(get(keyframeOverlays).o['Parts.face.Layout.rotation'] - 90) < 0.001);
+  disposeKeyframePlayer('o', canvas);
+  assert.equal(keyframePlayerFor('o'), null);
+  assert.ok(Math.abs(get(keyframeOverlays).o['Parts.face.Layout.rotation'] - 90) < 0.001, 'the pose is the tab\'s to clear');
+  clearKeyframeScrub('o');
+  assert.equal(get(keyframeOverlays).o, undefined);
 });
 
 test('a sequence that follows the value leaves a mainValue track out; other channels and frames play', () => {

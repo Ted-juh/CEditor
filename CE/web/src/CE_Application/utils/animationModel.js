@@ -886,7 +886,16 @@ export function cleanAnimationName(wanted) {
   return String(wanted ?? '').trim().replace(/[^A-Za-z0-9_]+/g, '');
 }
 
-const RESERVED_ANIMATION_NAMES = new Set(['enabled']);
+// `enabled` is the section's own switch. `__proto__` is not a key an object can hold: writing it
+// set the children's prototype and made nothing, so Add cleared its box and did nothing.
+const RESERVED_ANIMATION_NAMES = new Set(['enabled', '__proto__']);
+
+/**
+ * A name of digits only. JavaScript lists such keys before every other, whatever order they were
+ * written in, so an animation called "7" jumped to the top of the list — and the list's order is
+ * who wins a clash.
+ */
+const isDigitsOnly = (name) => /^\d+$/.test(name);
 
 /**
  * A name not already taken, or '' when there is nothing usable in what was typed.
@@ -895,8 +904,9 @@ const RESERVED_ANIMATION_NAMES = new Set(['enabled']);
  * return;` — which looks like a broken button. This suffixes instead.
  */
 export function uniqueAnimationName(existingNames, wanted) {
-  const base = cleanAnimationName(wanted);
+  let base = cleanAnimationName(wanted);
   if (!base) return '';
+  if (isDigitsOnly(base)) base = `anim${base}`;
   const taken = new Set((existingNames ?? []).map(String));
   if (!taken.has(base) && !RESERVED_ANIMATION_NAMES.has(base)) return base;
   for (let n = 2; ; n += 1) {
@@ -910,6 +920,7 @@ export function renameBlockedBecause(existingNames, from, to) {
   const clean = cleanAnimationName(to);
   if (!clean) return 'A name needs letters, digits or underscores.';
   if (clean === from) return '';
+  if (isDigitsOnly(clean)) return 'A name needs a letter or an underscore, not digits alone.';
   if (RESERVED_ANIMATION_NAMES.has(clean)) return `${clean} is reserved by the Animations section.`;
   if ((existingNames ?? []).map(String).includes(clean)) return `There is already an animation called ${clean}.`;
   return '';

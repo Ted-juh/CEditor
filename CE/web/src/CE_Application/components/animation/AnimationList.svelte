@@ -22,6 +22,7 @@
   let {
     rows = [],
     partNames = [],
+    sequencePartNames = partNames, // a sequence also reaches generator-made parts
     stateNames = [],
     clashes = [],
     fired = null,
@@ -35,7 +36,7 @@
 
 <div class="list" role="listbox" tabindex="-1" aria-label="Animations">
   {#each rows as row (row.name)}
-    {@const dead = deadTargetCount(row, partNames)}
+    {@const dead = deadTargetCount(row, row.kind === 'sequence' ? sequencePartNames : partNames)}
     {@const unknown = unknownTriggerStates(row, stateNames)}
     {@const loses = clashesFor(row.name, clashes).filter((clash) => clash.role === 'loses')}
     <div

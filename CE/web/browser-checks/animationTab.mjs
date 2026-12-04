@@ -752,6 +752,172 @@ assert.equal(await ev(() => window.__anim.overlay()), null, 'no pose once the an
 await ev(() => window.__anim.removeAnimation('seqDemo'));
 await settle();
 
+// --- What went wrong in use: selections that did not follow, a preview that did not stop -------
+
+// A rename keeps the animation's place: the order of the list is who wins a clash.
+const orderBefore = await ev(() => window.__anim.storedNames());
+await ev((name) => window.__anim.beginRename(name), orderBefore[0]);
+await settle();
+await ev(() => window.__anim.typeRename('renamedFirst'));
+await settle();
+await ev(() => window.__anim.clickRename());
+await settle();
+check('a rename keeps the animation where it was in the list', async () => {});
+assert.deepEqual(await ev(() => window.__anim.storedNames()), ['renamedFirst', ...orderBefore.slice(1)]);
+await ev(() => window.__anim.undo());
+await settle();
+assert.deepEqual(await ev(() => window.__anim.storedNames()), orderBefore, 'and is still one undo step');
+
+// Digits alone are a key JavaScript lists first, so the name gets a letter and stays last.
+await ev(() => window.__anim.typeNewName('7'));
+await settle();
+await ev(() => window.__anim.clickAdd());
+await settle();
+check('a name of digits alone does not jump to the top of the list', async () => {});
+assert.deepEqual(await ev(() => window.__anim.storedNames()), [...orderBefore, 'anim7']);
+await ev(() => window.__anim.removeAnimation('anim7'));
+await settle();
+
+// A sequence with two tracks, each seeded with its keyframe at 0.
+await ev(() => window.__anim.typeNewName('fixSeq'));
+await settle();
+await ev(() => window.__anim.clickAdd());
+await settle();
+await ev(() => window.__anim.openAdd());
+await settle();
+await ev(() => window.__anim.add());
+await settle();
+await ev(() => window.__anim.chooseChange('Opacity'));
+await settle();
+await ev(() => window.__anim.add());
+await settle();
+await ev(() => window.__anim.pickKind('sequence'));
+await page.waitForTimeout(500);
+const fixLabels = await ev(() => window.__anim.trackLabels());
+assert.equal(fixLabels.length, 2, fixLabels.join(' | '));
+const trackState = () => ev(() => ({
+  labels: [...document.querySelectorAll('.seqtl .tl-track .lbl')].map((n) => n.textContent.trim()),
+  selected: [...document.querySelectorAll('.seqtl .tl-track')].map((t) => t.classList.contains('sel')),
+  where: document.querySelector('.kfbox .where')?.textContent.trim() ?? null,
+}));
+const clickKeyframe = async (track, index) => {
+  const at = await ev(([t, i]) => {
+    const r = document.querySelectorAll('.seqtl .tl-track')[t].querySelectorAll('.kf')[i].getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  }, [track, index]);
+  await page.mouse.click(at[0], at[1]);
+  await settle();
+};
+
+// Removing a track: the keyframe selected on it goes with it, and does not land on the track that
+// slides up into its place — where Delete keyframe then deleted the wrong track's.
+await clickKeyframe(0, 0);
+assert.equal((await trackState()).where, fixLabels[0]);
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelector('.drop').click());
+await settle();
+const afterOwn = await trackState();
+check('removing a track does not leave its keyframe selection on the track that slides up', () => {
+  assert.deepEqual(afterOwn.labels, [fixLabels[1]]);
+  assert.equal(afterOwn.where, null);
+});
+
+// The track comes back, below the other, and both go with their rows when the rows move.
+await ev(() => window.__anim.openAdd());
+await settle();
+await ev((label) => window.__anim.chooseChange(label), fixLabels[0].split(' · ')[0]);
+await settle();
+await ev(() => window.__anim.add());
+await settle();
+assert.deepEqual((await trackState()).labels, [fixLabels[1], fixLabels[0]]);
+await clickKeyframe(1, 0);
+await ev(() => document.querySelectorAll('.seqtl .tl-track .tl-name')[0].focus());
+await page.keyboard.press('Alt+ArrowDown');
+await settle();
+const reordered = await trackState();
+check('moving a track takes the selection and the selected keyframe with their rows', () => {
+  assert.deepEqual(reordered.labels, [fixLabels[0], fixLabels[1]]);
+  assert.deepEqual(reordered.selected, [true, false]);
+  assert.equal(reordered.where, fixLabels[0]);
+});
+
+// Removing the track above: the selection moves up with its own track.
+await clickKeyframe(1, 0);
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelector('.drop').click());
+await settle();
+const afterAbove = await trackState();
+check('removing the track above keeps the selected keyframe on its own track', () => {
+  assert.deepEqual(afterAbove.labels, [fixLabels[1]]);
+  assert.equal(afterAbove.where, fixLabels[1]);
+});
+
+// One arrow key beside a neighbour used to delete the neighbour.
+await ev(() => document.querySelector('.tl-ruler').focus());
+await page.keyboard.press('ArrowRight');
+await settle();
+await ev(() => window.__anim.selectTrack(0));
+await settle();
+await ev(() => window.__anim.addKeyframe());
+await settle();
+const besideTimes = async () => (await ev(() => window.__anim.storedKeyframes('fixSeq')))[0].map((k) => k[0]);
+assert.deepEqual(await besideTimes(), [0, 10]);
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')[1].focus());
+await page.keyboard.press('ArrowLeft');
+await settle();
+check('nudging a keyframe onto its neighbour deletes nothing', async () => {});
+assert.deepEqual(await besideTimes(), [0, 10]);
+await page.keyboard.press('ArrowRight');
+await settle();
+assert.deepEqual(await besideTimes(), [0, 20], 'and it still moves where there is room');
+
+// The 20 ms keyframe goes to 500 ms with another value, so there is something to see move.
+const fixInputs = await page.$$('.kfbox input');
+await fixInputs[0].fill('500');
+await fixInputs[0].press('Enter');
+await settle();
+const fixValue = (await page.$$('.kfbox input'))[1];
+await fixValue.fill('0.2');
+await fixValue.press('Enter');
+await settle();
+await ev(() => document.querySelector('.tl-ruler').focus());
+await page.keyboard.press('Home');
+await settle();
+const firstPath = async () => Object.values((await ev(() => window.__anim.overlay())) ?? {})[0];
+const atRest = await firstPath();
+
+// The stage performs the trigger of the sequence that is open, and it is seen to move.
+await ev(() => window.__anim.showSide('Preview'));
+await page.waitForTimeout(500);
+await ev(() => window.__anim.clickPlay());
+const seen = new Set();
+for (let i = 0; i < 14; i += 1) { await page.waitForTimeout(120); seen.add(await firstPath()); }
+check('the stage plays the open sequence instead of sitting under the playhead pose', () => {
+  assert.ok(seen.size > 2, `poses seen: ${[...seen].join(', ')}`);
+});
+await page.waitForTimeout(1500);
+await ev(() => window.__anim.showSide('Details'));
+await page.waitForTimeout(500);
+check('closing the stage leaves the playhead pose on the canvas', async () => {});
+assert.equal(await firstPath(), atRest);
+
+// A looping preview stops when another animation is selected; its Stop button went with it.
+await ev(() => window.__anim.clickSegment('Loop', 'Loop'));
+await settle();
+await ev(() => window.__anim.play());
+await page.waitForTimeout(300);
+await ev((name) => window.__anim.selectAnimation(name), orderBefore[0]);
+await page.waitForTimeout(400);
+const afterSelect = [];
+for (let i = 0; i < 4; i += 1) { await page.waitForTimeout(200); afterSelect.push(JSON.stringify(await ev(() => window.__anim.overlay()))); }
+check('selecting another animation stops a looping preview', () => {
+  assert.equal(new Set(afterSelect).size, 1, afterSelect.join(' | '));
+});
+await ev(() => window.__anim.selectAnimation('fixSeq'));
+await settle();
+check('and the playhead starts again for the animation now in hand', async () => {});
+assert.match(await ev(() => window.__anim.playheadText()), /^0 ms/);
+await ev(() => window.__anim.removeAnimation('fixSeq'));
+await settle();
+
 // --- The rules --------------------------------------------------------------------------------
 
 check('there is not one slider in the tab', async () => {});
