@@ -986,6 +986,22 @@ await page.mouse.up();
 await settle();
 check('and dragging a row by its grip puts it back', async () => {});
 assert.deepEqual(await ev(() => window.__anim.storedNames()), order0);
+// A row dragged down lands in the gap the pointer is in. Just inside the top of the row two below,
+// that is the gap above it: one place down, not two.
+assert.ok(order0.length >= 3, order0.join(', '));
+const rowTop = (index) => ev((i) => document.querySelectorAll('.arow')[i].getBoundingClientRect().top, index);
+const downFrom = await gripOf(0);
+await page.mouse.move(downFrom[0], downFrom[1]);
+await page.mouse.down();
+await page.mouse.move(downFrom[0], (await rowTop(2)) + 3, { steps: 4 });
+await page.mouse.up();
+await settle();
+check('a row dragged to just inside the row two below lands one place down', async () => {});
+assert.deepEqual(await ev(() => window.__anim.storedNames()), [order0[1], order0[0], ...order0.slice(2)]);
+await ev(() => document.querySelectorAll('.arow')[1].focus());
+await page.keyboard.press('Alt+ArrowUp');
+await settle();
+assert.deepEqual(await ev(() => window.__anim.storedNames()), order0);
 
 // Duplicate: a copy right after the row, selected.
 await rowTool(order0[0], 'Duplicate');
@@ -1025,6 +1041,12 @@ await settle();
 check('the selected animation is copied onto the other selected control', async () => {});
 assert.deepEqual(Object.keys(await ev(() => window.__anim.otherAnimations())), [order0[0]]);
 assert.match(await listNote(), /copied to Small Knob/);
+// Asked again, it adds nothing: the control already holds that very animation.
+await ev(() => document.querySelector('.mk.tosel').click());
+await settle();
+check('copying to the selection twice does not leave a second copy', async () => {});
+assert.deepEqual(Object.keys(await ev(() => window.__anim.otherAnimations())), [order0[0]]);
+assert.match(await listNote(), /already has it/);
 await page.waitForTimeout(600);
 await ev(() => window.__anim.undo());
 await settle();
@@ -1101,6 +1123,12 @@ await settle();
 check('Ctrl+C and Ctrl+V put the copied keyframes at the playhead, the same distance apart', async () => {});
 assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
 assert.deepEqual(await onFlags(), [false, false, false, true, true], 'and the pasted ones are selected');
+// Pasted again in the same place, they take the place of the two already there, and the tab says so.
+await page.keyboard.press('Control+v');
+await settle();
+check('a paste onto keyframes already there says it took their place', async () => {});
+assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
+assert.match(await ev(() => document.querySelector('.transport .kfnote')?.textContent ?? ''), /2 took the place of keyframes already there/);
 
 // History groups edits made in quick succession, so the paste is given time to be a step of its own.
 await page.waitForTimeout(700);
@@ -1195,6 +1223,32 @@ await settle();
 check('a keyframe nudged while another was selected becomes the selected one', async () => {});
 assert.deepEqual(await multiTimes(), [100, 110, 200, 500, 600]);
 assert.deepEqual(await onFlags(), [false, true, false, false, false]);
+
+// A selection is let go when an undo leaves other keyframes in its places. Two are copied and
+// pasted earlier on the track, which selects the pasted two; the undo takes those away, and the
+// places they had now hold the two that were copied.
+keyPoint = await keyAt(3);
+await page.mouse.click(keyPoint[0], keyPoint[1]);
+keyPoint = await keyAt(4);
+await page.keyboard.down('Shift');
+await page.mouse.click(keyPoint[0], keyPoint[1]);
+await page.keyboard.up('Shift');
+await settle();
+await page.keyboard.press('Control+c');
+await ev(() => document.querySelector('.tl-ruler').focus());
+for (let i = 0; i < 2; i += 1) await page.keyboard.press('Shift+ArrowLeft');
+await settle();
+await page.keyboard.press('Control+v');
+await settle();
+assert.deepEqual(await multiTimes(), [100, 110, 200, 300, 400, 500, 600]);
+assert.deepEqual(await onFlags(), [false, false, false, true, true, false, false]);
+await page.waitForTimeout(600);
+await ev(() => window.__anim.undo());
+await settle();
+check('an undo that leaves other keyframes where the selected ones were lets the selection go', async () => {});
+assert.deepEqual(await multiTimes(), [100, 110, 200, 500, 600]);
+assert.deepEqual(await onFlags(), [false, false, false, false, false]);
+assert.equal(await transportSays(), '');
 await ev(() => window.__anim.removeAnimation('multiSeq'));
 await settle();
 

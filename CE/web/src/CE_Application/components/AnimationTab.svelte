@@ -122,6 +122,7 @@
     trackIndexOf,
     scriptsPlayingAnimation,
     moveAnimation,
+    orderIsFixedFor,
     duplicateAnimation,
     pasteAnimationPatch,
     VALUE_ORIGINS,
@@ -473,9 +474,12 @@ onMount(() => {
     const next = [...selected.targets];
     const pasted = [];
     let missing = 0;
+    let replaced = 0;
     for (const item of keyframeClipboard) {
       const track = trackIndexOf(next, item.path);
       if (track < 0) { missing += 1; continue; }
+      // A track holds one keyframe at a time, so a paste onto one takes its place: say so.
+      if (normalizeKeyframes(next[track]).some((k) => k.time === Math.max(0, Math.round(playhead + item.offset)))) replaced += 1;
       next[track] = addKeyframe(next[track], { time: playhead + item.offset, value: item.value, easing: item.easing });
       pasted.push({ track, time: playhead + item.offset });
     }
@@ -486,7 +490,7 @@ onMount(() => {
     const found = pasted.map((at) => ({ track: at.track, index: normalizeKeyframes(next[at.track]).findIndex((k) => k.time === at.time) }));
     selectedKeyframe = stampIn(found.at(-1) ?? null, next);
     moreKeyframes = found.slice(0, -1).map((at) => stampIn(at, next));
-    keyframeNote = `${pasted.length === 1 ? '1 keyframe' : `${pasted.length} keyframes`} pasted at ${playhead} ms${missing ? `; ${missing} had no track here` : ''}.`;
+    keyframeNote = `${pasted.length === 1 ? '1 keyframe' : `${pasted.length} keyframes`} pasted at ${playhead} ms${replaced ? `; ${replaced} took the place of ${replaced === 1 ? 'a keyframe' : 'keyframes'} already there` : ''}${missing ? `; ${missing} had no track here` : ''}.`;
   }
 
   function patchSelectedKeyframe(patch) {
@@ -655,7 +659,11 @@ onMount(() => {
   function reorderAnimation(name, toIndex) {
     if (!controlId || !section) return;
     const next = moveAnimation(section._children, name, toIndex);
-    if (next !== section._children) writeChildren(next);
+    if (next !== section._children) { writeChildren(next); renameNote = ''; return; }
+    const fixed = orderIsFixedFor(section._children);
+    if (fixed.length && Object.keys(section._children).indexOf(name) !== toIndex) {
+      renameNote = `Not moved: ${fixed.join(', ')} ${fixed.length === 1 ? 'is a name' : 'are names'} of digits alone, which always ${fixed.length === 1 ? 'comes' : 'come'} first. Rename ${fixed.length === 1 ? 'it' : 'them'} to set the order.`;
+    }
   }
 
   function duplicateOne(name) {
@@ -698,7 +706,7 @@ onMount(() => {
     for (const id of otherSelectedIds) {
       const target = panelControls.find((entry) => entry._children?.Core?.id === id);
       const label = target?._children?.Core?.name || id;
-      const result = pasteAnimationPatch(target, selected.animation);
+      const result = pasteAnimationPatch(target, selected.animation, { unlessSame: true });
       if (!result.patch) { skipped.push(`${label} (${result.reason})`); continue; }
       applyControlPatch(id, result.patch);
       done.push(label);

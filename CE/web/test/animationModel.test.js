@@ -878,3 +878,24 @@ test('an animation is pasted under its own name where that is free, and a free o
   assert.match(pasteAnimationPatch({ _children: {} }, animation).reason, /no Animations section/);
   assert.equal(pasteAnimationPatch(empty, null).patch, null);
 });
+
+test('an animation named with digits alone cannot be moved, and the move says so by changing nothing', async () => {
+  const { moveAnimation, orderIsFixedFor } = await import('../src/CE_Application/utils/animationModel.js');
+  // An object lists whole-number keys first whatever order they were put in, so this order cannot be written.
+  const children = { 7: { name: '7' }, a: { name: 'a' }, b: { name: 'b' } };
+  assert.equal(moveAnimation(children, '7', 2), children);
+  assert.equal(moveAnimation(children, 'a', 0), children, 'nor can another be moved in front of it');
+  assert.deepEqual(Object.keys(moveAnimation(children, 'a', 2)), ['7', 'b', 'a'], 'the rest still move among themselves');
+  assert.deepEqual(orderIsFixedFor(children), ['7']);
+  assert.deepEqual(orderIsFixedFor({ a: {}, b: {} }), []);
+});
+
+test('copying to a selection adds nothing to a control that already holds that very animation', async () => {
+  const { pasteAnimationPatch } = await import('../src/CE_Application/utils/animationModel.js');
+  const animation = { _type: 'Animation', name: 'glow', kind: 'transition', targets: [{ path: 'Transform.opacity' }] };
+  const same = { _children: { Animations: { _children: { glow: JSON.parse(JSON.stringify(animation)) } } } };
+  const other = { _children: { Animations: { _children: { glow: { ...animation, duration: 900 } } } } };
+  assert.deepEqual(pasteAnimationPatch(same, animation, { unlessSame: true }), { patch: null, reason: 'already has it' });
+  assert.equal(pasteAnimationPatch(other, animation, { unlessSame: true }).name, 'glow2', 'one of its own under that name is left alone');
+  assert.equal(pasteAnimationPatch(same, animation).name, 'glow2', 'Paste still makes a second copy when asked');
+});

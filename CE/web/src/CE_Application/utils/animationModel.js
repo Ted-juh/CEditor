@@ -1003,7 +1003,17 @@ export function moveAnimation(children, name, toIndex) {
   if (to === from) return children;
   const [moved] = entries.splice(from, 1);
   entries.splice(to, 0, moved);
-  return Object.fromEntries(entries);
+  const next = Object.fromEntries(entries);
+  // An object lists keys that are whole numbers first, in number order, wherever they were put.
+  // New names of digits alone are refused, but an older panel can hold one, and such a name cannot
+  // be moved or moved past: the object comes back in the old order. Say nothing moved, so the
+  // caller can tell the author why, instead of writing the same order back as an edit.
+  return Object.keys(next).every((key, index) => key === entries[index][0]) ? next : children;
+}
+
+/** Can this name be given a place in the list? Not if it is digits alone: see moveAnimation. */
+export function orderIsFixedFor(children) {
+  return Object.keys(children ?? {}).filter((key) => isDigitsOnly(key));
 }
 
 /** An animation node copied whole, under another name. Shares nothing with the one it came from. */
@@ -1029,11 +1039,18 @@ export function duplicateAnimation(children, name) {
  * The patch that puts a copy of an animation on a control, under a name it does not already use
  * (the animation's own name where that is free). Returns `{ patch, name }`, or
  * `{ patch: null, reason }` when the control cannot take one.
+ *
+ * `unlessSame`: when the control already holds this very animation under this name, add nothing
+ * (`reason: 'already has it'`). Copying to a selection is something done twice without meaning
+ * two copies, and it used to leave `fade`, `fade2`, `fade3` behind.
  */
-export function pasteAnimationPatch(control, animation) {
+export function pasteAnimationPatch(control, animation, { unlessSame = false } = {}) {
   if (!animation || typeof animation !== 'object') return { patch: null, reason: 'nothing to paste' };
   if (!control?._children?.Animations) return { patch: null, reason: 'no Animations section' };
-  const existing = Object.keys(control._children.Animations._children ?? {});
+  const held = control._children.Animations._children ?? {};
+  if (unlessSame && animation.name && held[animation.name]
+    && JSON.stringify(held[animation.name]) === JSON.stringify(animation)) return { patch: null, reason: 'already has it' };
+  const existing = Object.keys(held);
   const name = uniqueAnimationName(existing, animation.name || 'animation') || uniqueAnimationName(existing, 'animation');
   return { patch: { [`Animations.${name}`]: cloneAnimation(animation, name) }, name };
 }
