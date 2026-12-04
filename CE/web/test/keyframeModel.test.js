@@ -352,3 +352,25 @@ test('a sequence that fires lights the tab\u2019s lamp', async () => {
   assert.deepEqual(get(animationActivity).l?.names, ['glow']);
   disposeKeyframePlayer('l');
 });
+
+test('several keyframes move together or not at all, and say where they ended up', async () => {
+  const { shiftKeyframes, removeKeyframes } = await import('../src/CE_Application/utils/keyframeModel.js');
+  const target = rotation([{ time: 0, value: 0 }, { time: 100, value: 1 }, { time: 200, value: 2 }, { time: 500, value: 5 }]);
+  const moved = shiftKeyframes(target, [1, 2], 350);
+  assert.equal(moved.moved, true);
+  assert.deepEqual(moved.target.keyframes.map((k) => k.time), [0, 450, 500, 550], 'past the one that stayed');
+  assert.deepEqual(moved.indexes, [1, 3], 'each one\u2019s new place, in the order asked');
+  assert.deepEqual(moved.target.keyframes.map((k) => k.value), [0, 1, 5, 2]);
+
+  const onto = shiftKeyframes(target, [1, 2], 300);
+  assert.equal(onto.moved, false, 'one would land on the keyframe at 500');
+  assert.deepEqual(onto.target.keyframes.map((k) => k.time), [0, 100, 200, 500]);
+  assert.equal(shiftKeyframes(target, [1, 2], -150).moved, false, 'one would go before 0');
+  assert.equal(shiftKeyframes(target, [0, 1, 2, 3], 100).moved, true, 'all of them: nothing stays to land on');
+  assert.equal(shiftKeyframes(target, [1, 2], 100).moved, true, 'onto each other\u2019s old places is fine: both move');
+  assert.equal(shiftKeyframes(target, [], 100).moved, false);
+  assert.equal(shiftKeyframes(target, [1], 0).moved, false);
+
+  assert.deepEqual(removeKeyframes(target, [0, 2]).keyframes.map((k) => k.time), [100, 500]);
+  assert.deepEqual(removeKeyframes(target, []).keyframes.length, 4);
+});

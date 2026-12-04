@@ -201,6 +201,34 @@ export function updateKeyframe(target, index, patch) {
   return { target: { ...target, keyframes: rest }, index: rest.indexOf(next) };
 }
 
+/**
+ * Several keyframes of one track moved by the same amount, together or not at all.
+ *
+ * `indexes` are positions in the track as normalizeKeyframes gives it. The move is refused whole
+ * (`moved: false`, the track as it was) when any of them would go before 0 or land on a keyframe
+ * that is staying put: a group keeps its shape, so one of them stopping while the rest go on is
+ * not a move anyone asked for. `indexes` comes back as where each one is afterwards, in the
+ * order given, since the track is sorted again.
+ */
+export function shiftKeyframes(target, indexes, delta) {
+  const frames = normalizeKeyframes(target);
+  const chosen = [...new Set((indexes ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < frames.length))];
+  const by = Math.round(Number(delta) || 0);
+  const same = { target: { ...target, keyframes: frames }, indexes: chosen, moved: false };
+  if (!chosen.length || !by) return same;
+  const staying = new Set(frames.filter((k, i) => !chosen.includes(i)).map((k) => k.time));
+  const movedFrames = chosen.map((i) => ({ ...frames[i], time: frames[i].time + by }));
+  if (movedFrames.some((k) => k.time < 0 || staying.has(k.time))) return same;
+  const rest = [...frames.filter((k, i) => !chosen.includes(i)), ...movedFrames].sort((a, b) => a.time - b.time);
+  return { target: { ...target, keyframes: rest }, indexes: movedFrames.map((k) => rest.indexOf(k)), moved: true };
+}
+
+/** A track without the keyframes at `indexes`. */
+export function removeKeyframes(target, indexes) {
+  const gone = new Set(indexes ?? []);
+  return { ...target, keyframes: normalizeKeyframes(target).filter((k, i) => !gone.has(i)) };
+}
+
 // --- Triggers -----------------------------------------------------------------------------------
 
 // State names are compared the way a transition's are (readTrigger, utils/interactionRuntime.js):

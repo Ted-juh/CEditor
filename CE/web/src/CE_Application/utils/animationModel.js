@@ -985,6 +985,59 @@ export function renameBlockedBecause(existingNames, from, to) {
   return '';
 }
 
+// --- Order, and copies ------------------------------------------------------------------------
+// The order of an Animations section's children is the order of the list, and the list's order is
+// who wins a clash: the later one. So order is something an author has to be able to set, and a
+// copy has to land where it is expected. All of these return a new children object and leave the
+// one they were given alone; the tab writes it back as one edit.
+
+/**
+ * The children with one animation moved to `toIndex` among them. The same object comes back when
+ * nothing moves, so a caller can tell there is nothing to write.
+ */
+export function moveAnimation(children, name, toIndex) {
+  const entries = Object.entries(children ?? {});
+  const from = entries.findIndex(([key]) => key === name);
+  if (from < 0) return children;
+  const to = Math.max(0, Math.min(entries.length - 1, Math.round(Number(toIndex) || 0)));
+  if (to === from) return children;
+  const [moved] = entries.splice(from, 1);
+  entries.splice(to, 0, moved);
+  return Object.fromEntries(entries);
+}
+
+/** An animation node copied whole, under another name. Shares nothing with the one it came from. */
+export function cloneAnimation(animation, name) {
+  return { ...JSON.parse(JSON.stringify(animation ?? {})), name: String(name ?? '') };
+}
+
+/**
+ * A copy of one animation, placed right after it — so it is the copy that plays where the two
+ * clash, and the two sit together in the list. Returns `{ children, name }`; `name` is '' and the
+ * children unchanged when there is no such animation.
+ */
+export function duplicateAnimation(children, name) {
+  const entries = Object.entries(children ?? {});
+  const at = entries.findIndex(([key]) => key === name);
+  if (at < 0 || !entries[at][1] || typeof entries[at][1] !== 'object') return { children, name: '' };
+  const copyName = uniqueAnimationName(entries.map(([key]) => key), `${name}Copy`);
+  entries.splice(at + 1, 0, [copyName, cloneAnimation(entries[at][1], copyName)]);
+  return { children: Object.fromEntries(entries), name: copyName };
+}
+
+/**
+ * The patch that puts a copy of an animation on a control, under a name it does not already use
+ * (the animation's own name where that is free). Returns `{ patch, name }`, or
+ * `{ patch: null, reason }` when the control cannot take one.
+ */
+export function pasteAnimationPatch(control, animation) {
+  if (!animation || typeof animation !== 'object') return { patch: null, reason: 'nothing to paste' };
+  if (!control?._children?.Animations) return { patch: null, reason: 'no Animations section' };
+  const existing = Object.keys(control._children.Animations._children ?? {});
+  const name = uniqueAnimationName(existing, animation.name || 'animation') || uniqueAnimationName(existing, 'animation');
+  return { patch: { [`Animations.${name}`]: cloneAnimation(animation, name) }, name };
+}
+
 /**
  * Every label this tab can edit.
  *
@@ -999,5 +1052,6 @@ export function allAnimationFieldLabels() {
     'Frames', 'Repeat', 'Times', 'Direction', 'Plays on', 'Every',
     'Tracks', 'Length', 'Loop', 'Hold',
     'Presets', 'Stage', 'Play', 'Slow motion',
+    'Duplicate', 'Copy', 'Paste', 'Copy to selected controls', 'Reorder',
   ];
 }

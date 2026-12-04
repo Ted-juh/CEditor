@@ -93,7 +93,15 @@ control._children.Animations = {
   },
 };
 
-panels.set([{ id: 'p1', name: 'Check', width: 900, height: 400, bgColour: 'FF1E1E1E', controls: [control] }]);
+// A second control, not selected: where "copy to the selected controls" and Paste go.
+const OTHER_ID = 'ctrl_other';
+const other = createControl('CustomComponent');
+other._children.Core.id = OTHER_ID;
+other._children.Core.name = 'Small Knob';
+other._children.Parts = createCustomComponentPartsDefaults();
+other._children.Animations = { _type: 'Animations', enabled: true, debug: false, _children: {} };
+
+panels.set([{ id: 'p1', name: 'Check', width: 900, height: 400, bgColour: 'FF1E1E1E', controls: [control, other] }]);
 activePanelId.set('p1');
 selectedComponentIds.set(new Set([CONTROL_ID]));
 
@@ -104,6 +112,11 @@ const live = () => get(panels)[0].controls[0];
 const animation = (name) => live()._children.Animations._children[name];
 
 window.__anim = {
+  // The second control, and the selection.
+  select: (ids) => selectedComponentIds.set(new Set(ids)),
+  mainId: () => CONTROL_ID,
+  otherId: () => OTHER_ID,
+  otherAnimations: () => JSON.parse(JSON.stringify(get(panels)[0].controls[1]._children.Animations._children)),
   head: () => textOf(document.querySelector('.who')),
   alarm: () => textOf(document.querySelector('.alarm')),
 

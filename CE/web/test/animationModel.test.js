@@ -828,3 +828,53 @@ test('the dead-target count asks with the parts the track rows ask with', async 
   assert.equal(model.deadTargetTotal(control, model.readAnimations(control)), 2, 'one missing part in each');
   assert.equal(model.deadTargetTotal(null, []), 0);
 });
+
+// --- Order, and copies ------------------------------------------------------------------------
+
+test('an animation moves in the list, and the list\u2019s order is the children\u2019s', async () => {
+  const { moveAnimation } = await import('../src/CE_Application/utils/animationModel.js');
+  const children = { a: { name: 'a' }, b: { name: 'b' }, c: { name: 'c' } };
+  assert.deepEqual(Object.keys(moveAnimation(children, 'a', 2)), ['b', 'c', 'a']);
+  assert.deepEqual(Object.keys(moveAnimation(children, 'c', 0)), ['c', 'a', 'b']);
+  assert.deepEqual(Object.keys(moveAnimation(children, 'b', 99)), ['a', 'c', 'b'], 'past the end is the end');
+  assert.equal(moveAnimation(children, 'b', 1), children, 'nothing moved: the same object, nothing to write');
+  assert.equal(moveAnimation(children, 'nope', 0), children);
+  assert.deepEqual(Object.keys(children), ['a', 'b', 'c'], 'the object given is left alone');
+});
+
+test('moving an animation changes which of two that clash plays', async () => {
+  const model = await import('../src/CE_Application/utils/animationModel.js');
+  const press = (name) => ({ name, kind: 'transition', trigger: { type: 'stateChange', from: ['*'], to: ['pressed'] }, targets: [{ path: 'Transform.scale', properties: ['transform'] }] });
+  const control = { _children: { Animations: { _children: { first: press('first'), second: press('second') } } } };
+  assert.equal(model.findClashes(model.readAnimations(control))[0].winner, 'second');
+  control._children.Animations._children = model.moveAnimation(control._children.Animations._children, 'first', 1);
+  assert.equal(model.findClashes(model.readAnimations(control))[0].winner, 'first');
+});
+
+test('a duplicate sits right after the one it copies, under a free name, and shares nothing with it', async () => {
+  const { duplicateAnimation } = await import('../src/CE_Application/utils/animationModel.js');
+  const children = { glow: { name: 'glow', targets: [{ path: 'Transform.opacity' }] }, last: { name: 'last' } };
+  const { children: next, name } = duplicateAnimation(children, 'glow');
+  assert.equal(name, 'glowCopy');
+  assert.deepEqual(Object.keys(next), ['glow', 'glowCopy', 'last']);
+  assert.equal(next.glowCopy.name, 'glowCopy');
+  assert.notEqual(next.glowCopy.targets, children.glow.targets);
+  assert.deepEqual(next.glowCopy.targets, children.glow.targets);
+  assert.equal(duplicateAnimation(next, 'glow').name, 'glowCopy2', 'a second copy takes the next free name');
+  assert.deepEqual(duplicateAnimation(children, 'nope'), { children, name: '' });
+});
+
+test('an animation is pasted under its own name where that is free, and a free one where it is not', async () => {
+  const { pasteAnimationPatch } = await import('../src/CE_Application/utils/animationModel.js');
+  const animation = { _type: 'Animation', name: 'glow', kind: 'transition', targets: [{ path: 'Transform.opacity' }] };
+  const empty = { _children: { Animations: { _children: {} } } };
+  const taken = { _children: { Animations: { _children: { glow: {} } } } };
+  const first = pasteAnimationPatch(empty, animation);
+  assert.equal(first.name, 'glow');
+  assert.deepEqual(first.patch['Animations.glow'], animation);
+  assert.notEqual(first.patch['Animations.glow'].targets, animation.targets, 'a copy, not the same node');
+  assert.equal(pasteAnimationPatch(taken, animation).name, 'glow2');
+  assert.equal(pasteAnimationPatch(taken, animation).patch['Animations.glow2'].name, 'glow2');
+  assert.match(pasteAnimationPatch({ _children: {} }, animation).reason, /no Animations section/);
+  assert.equal(pasteAnimationPatch(empty, null).patch, null);
+});

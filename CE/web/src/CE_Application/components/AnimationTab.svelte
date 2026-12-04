@@ -46,6 +46,7 @@
   import Trash2 from 'lucide-svelte/icons/trash-2';
   import Crosshair from 'lucide-svelte/icons/crosshair';
   import X from 'lucide-svelte/icons/x';
+  import ClipboardPaste from 'lucide-svelte/icons/clipboard-paste';
   import AnimationList from './animation/AnimationList.svelte';
   import TargetList from './animation/TargetList.svelte';
   import EasingCurve from './animation/EasingCurve.svelte';
@@ -55,11 +56,12 @@
   import FramesEditor from './animation/FramesEditor.svelte';
   import SequenceTimeline from './animation/SequenceTimeline.svelte';
   import * as anime from '../utils/animeTimeline.js';
-  import { addKeyframe, removeKeyframe, updateKeyframe, normalizeKeyframes, keyframesDuration, sampleKeyframes, isColourTarget } from '../utils/keyframeModel.js';
+  import { addKeyframe, removeKeyframe, removeKeyframes, shiftKeyframes, updateKeyframe, normalizeKeyframes, keyframesDuration, sampleKeyframes, isColourTarget } from '../utils/keyframeModel.js';
   import { scrubKeyframes, clearKeyframeScrub, playKeyframesPreview } from '../utils/keyframePlayer.js';
   import { setDebugDock } from '../stores/debugDock.js';
   import { displayTabRequest } from '../stores/displayTab.js';
   import { animationActivity } from '../stores/animationActivity.js';
+  import { animationClipboard, copyAnimationToClipboard } from '../stores/animationClipboard.js';
   import NumberCell from '../properties/NumberCell.svelte';
   import Segmented from '../properties/Segmented.svelte';
   import PropertySelect from '../properties/PropertySelect.svelte';
@@ -119,6 +121,9 @@
     neutralValueAt,
     trackIndexOf,
     scriptsPlayingAnimation,
+    moveAnimation,
+    duplicateAnimation,
+    pasteAnimationPatch,
     VALUE_ORIGINS,
     animationDebugPayload,
   } from '../utils/animationModel.js';
@@ -269,12 +274,14 @@ onMount(() => {
   // than that was stored and changed nothing on screen. It stops at the last keyframe instead.
   let lastKeyframeTime = $derived(tracks.reduce((last, track) => Math.max(last, track.keyframes.at(-1)?.time ?? 0), 0));
   let playhead = $state(0);
-  let selectedKeyframe = $state(null); // { track, index }
+  let selectedKeyframe = $state(null); // { track, index }: the one whose time and value show
+  // The others selected with it (Shift or Ctrl and a click, Ctrl+A). Never holds the one above.
+  let moreKeyframes = $state([]);
   // An opener can name the animation to show: the Values tab's Open on a ce.anim.play row does.
   $effect(() => {
     if (!mine?.focus) return;
     const name = takeEditorTargetFocus();
-    if (name) untrack(() => { wantedName = name; rawTargetIndex = -1; selectedKeyframe = null; });
+    if (name) untrack(() => { wantedName = name; rawTargetIndex = -1; selectOnly(null); });
   });
   let keyframeAt = $derived.by(() => {
     if (!sequence || !selectedKeyframe) return null;
@@ -283,6 +290,42 @@ onMount(() => {
     const keyframe = frames[selectedKeyframe.index];
     return keyframe ? { ...selectedKeyframe, target, keyframe, colour: isColourTarget(target) } : null;
   });
+  const sameKey = (a, b) => !!a && !!b && a.track === b.track && a.index === b.index;
+  /** Every selected keyframe that is still there, the one in hand last. */
+  let selectedKeys = $derived.by(() => {
+    if (!sequence) return [];
+    const there = (at) => !!at && !!tracks[at.track]?.keyframes[at.index];
+    const others = moreKeyframes.filter((at) => there(at) && !sameKey(at, selectedKeyframe));
+    return there(selectedKeyframe) ? [...others, selectedKeyframe] : others;
+  });
+
+  function selectOnly(at) {
+    selectedKeyframe = at;
+    moreKeyframes = [];
+  }
+
+  /** Shift or Ctrl and a click: in if it was out, out if it was in. */
+  function toggleKeyframe(at) {
+    if (sameKey(at, selectedKeyframe)) {
+      selectedKeyframe = moreKeyframes.at(-1) ?? null;
+      moreKeyframes = moreKeyframes.slice(0, -1);
+    } else if (moreKeyframes.some((other) => sameKey(other, at))) {
+      moreKeyframes = moreKeyframes.filter((other) => !sameKey(other, at));
+    } else {
+      if (selectedKeyframe) moreKeyframes = [...moreKeyframes, selectedKeyframe];
+      selectedKeyframe = at;
+    }
+  }
+
+  function selectAllKeyframes() {
+    const all = tracks.flatMap((track, trackIndex) => track.keyframes.map((_, index) => ({ track: trackIndex, index })));
+    selectedKeyframe = all.at(-1) ?? null;
+    moreKeyframes = all.slice(0, -1);
+  }
+
+  /** The selection as { trackIndex: [indexes] }. */
+  const byTrack = (keys) => keys.reduce((map, at) => ({ ...map, [at.track]: [...(map[at.track] ?? []), at.index] }), {});
+
   let playing = $state(false);
   let stopPreview = null;
   // The definition the preview was started with. It plays that one to the end, so an edit made
@@ -356,29 +399,104 @@ onMount(() => {
     const value = pose[target.path] ?? baseValueAt(control, target.path) ?? neutralValueAt(target.path);
     const next = addKeyframe(target, { time: playhead, value });
     writeTrack(trackIndex, next);
-    selectedKeyframe = { track: trackIndex, index: normalizeKeyframes(next).findIndex((k) => k.time === playhead) };
+    selectOnly({ track: trackIndex, index: normalizeKeyframes(next).findIndex((k) => k.time === playhead) });
     rawTargetIndex = trackIndex;
     // The new keyframe is the thing in hand: show its time and value, not the preview.
     side = 'details';
   }
 
+  /** The keyframe in hand, or every selected one when there are several: one write, one undo step. */
   function deleteSelectedKeyframe() {
+    if (selectedKeys.length > 1) {
+      const gone = byTrack(selectedKeys);
+      const step = beginHistoryTransaction();
+      writeTargets(selected.targets.map((target, index) => (gone[index] ? removeKeyframes(target, gone[index]) : target)));
+      commitHistoryTransaction(step);
+      selectOnly(null);
+      return;
+    }
     if (!keyframeAt) return;
     writeTrack(keyframeAt.track, removeKeyframe(keyframeAt.target, keyframeAt.index));
-    selectedKeyframe = null;
+    selectOnly(null);
+  }
+
+  /**
+   * Every selected keyframe moved by the same amount, or none of them: a group keeps its shape, so
+   * if one would go before 0 or land on a keyframe that is staying, the whole move is refused
+   * (shiftKeyframes). Returns whether it moved.
+   */
+  function shiftSelectedKeyframes(delta) {
+    if (!selected || !delta) return false;
+    const groups = byTrack(selectedKeys);
+    const next = [...selected.targets];
+    const landed = {};
+    for (const [track, indexes] of Object.entries(groups)) {
+      const result = shiftKeyframes(next[track], indexes, delta);
+      if (!result.moved) return false;
+      next[track] = result.target;
+      indexes.forEach((index, i) => { landed[`${track}:${index}`] = result.indexes[i]; });
+    }
+    writeTargets(next);
+    const follow = (at) => ({ track: at.track, index: landed[`${at.track}:${at.index}`] ?? at.index });
+    moreKeyframes = moreKeyframes.map(follow);
+    if (selectedKeyframe) selectedKeyframe = follow(selectedKeyframe);
+    return true;
+  }
+
+  // Keyframes copied from this tab's timeline: what track each was on, how far after the first of
+  // them, and what it holds. Paste puts them back on the same tracks, starting at the playhead.
+  let keyframeClipboard = $state([]);
+  let keyframeNote = $state('');
+
+  function copyKeyframes() {
+    if (!selectedKeys.length) return;
+    const items = selectedKeys.map((at) => ({ path: tracks[at.track].path, ...tracks[at.track].keyframes[at.index] }));
+    const first = Math.min(...items.map((item) => item.time));
+    keyframeClipboard = items.map((item) => ({ path: item.path, offset: item.time - first, value: item.value, easing: item.easing }));
+    keyframeNote = `${items.length === 1 ? '1 keyframe' : `${items.length} keyframes`} copied. Ctrl+V pastes at the playhead.`;
+  }
+
+  function pasteKeyframes() {
+    if (!selected || !sequence || !keyframeClipboard.length) return;
+    const next = [...selected.targets];
+    const pasted = [];
+    let missing = 0;
+    for (const item of keyframeClipboard) {
+      const track = trackIndexOf(next, item.path);
+      if (track < 0) { missing += 1; continue; }
+      next[track] = addKeyframe(next[track], { time: playhead + item.offset, value: item.value, easing: item.easing });
+      pasted.push({ track, time: playhead + item.offset });
+    }
+    if (!pasted.length) { keyframeNote = 'This sequence has none of the tracks those keyframes came from.'; return; }
+    const step = beginHistoryTransaction();
+    writeTargets(next);
+    commitHistoryTransaction(step);
+    const found = pasted.map((at) => ({ track: at.track, index: normalizeKeyframes(next[at.track]).findIndex((k) => k.time === at.time) }));
+    selectedKeyframe = found.at(-1) ?? null;
+    moreKeyframes = found.slice(0, -1);
+    keyframeNote = `${pasted.length === 1 ? '1 keyframe' : `${pasted.length} keyframes`} pasted at ${playhead} ms${missing ? `; ${missing} had no track here` : ''}.`;
   }
 
   function patchSelectedKeyframe(patch) {
     if (!keyframeAt) return;
     const result = updateKeyframe(keyframeAt.target, keyframeAt.index, patch);
     writeTrack(keyframeAt.track, result.target);
-    selectedKeyframe = result.index >= 0 ? { track: keyframeAt.track, index: result.index } : null;
+    selectOnly(result.index >= 0 ? { track: keyframeAt.track, index: result.index } : null);
     if (patch.time != null) scrubTo(patch.time);
   }
 
   /** The timeline dragged some keyframes; each lands where it was dropped, as one store write. */
   function moveKeyframes(moves) {
     if (!selected) return;
+    // One of several selected keyframes was dragged or nudged: they all go, by as much.
+    const lead = moves.length === 1 ? moves[0] : null;
+    if (lead && selectedKeys.length > 1 && selectedKeys.some((at) => sameKey(at, lead))) {
+      const from = tracks[lead.track]?.keyframes[lead.index]?.time;
+      if (from != null && !shiftSelectedKeyframes(lead.time - from)) {
+        keyframeNote = 'Not moved: one of them would land on a keyframe that is staying, or before 0.';
+      } else keyframeNote = '';
+      return;
+    }
     const next = [...selected.targets];
     let follow = null;
     for (const move of moves) {
@@ -413,7 +531,7 @@ onMount(() => {
   // last animation had it — "1500 ms of 1000".
   $effect(() => {
     selectedName;
-    untrack(() => { stopPlaying(); playhead = 0; selectedKeyframe = null; });
+    untrack(() => { stopPlaying(); playhead = 0; selectOnly(null); keyframeNote = ''; });
   });
 
   // Another control, or the tab closing, takes the pose off the one before. This depends on the
@@ -452,10 +570,10 @@ onMount(() => {
     // A keyframe is selected by its track's index, and every track below the removed one has just
     // moved up: left alone, the selection landed on the track that slid into its place, and Delete
     // keyframe then deleted from that one.
-    if (selectedKeyframe) {
-      if (selectedKeyframe.track === index) selectedKeyframe = null;
-      else if (selectedKeyframe.track > index) selectedKeyframe = { ...selectedKeyframe, track: selectedKeyframe.track - 1 };
-    }
+    const up = (at) => (at.track > index ? { ...at, track: at.track - 1 } : at);
+    moreKeyframes = moreKeyframes.filter((at) => at.track !== index).map(up);
+    if (selectedKeyframe) selectedKeyframe = selectedKeyframe.track === index ? (moreKeyframes.at(-1) ?? null) : up(selectedKeyframe);
+    moreKeyframes = moreKeyframes.filter((at) => !sameKey(at, selectedKeyframe));
   }
 
   /** Where the row at `index` is once the row at `from` has moved to `to`. */
@@ -477,6 +595,7 @@ onMount(() => {
     // The selected track and the selected keyframe go with their rows, not with the row numbers.
     if (rawTargetIndex >= 0) rawTargetIndex = indexAfterMove(rawTargetIndex, a, b);
     if (selectedKeyframe) selectedKeyframe = { ...selectedKeyframe, track: indexAfterMove(selectedKeyframe.track, a, b) };
+    moreKeyframes = moreKeyframes.map((at) => ({ ...at, track: indexAfterMove(at.track, a, b) }));
   }
 
   // --- Making and unmaking an animation --------------------------------------------------------
@@ -506,8 +625,75 @@ onMount(() => {
     rawTargetIndex = -1;
   }
 
-  // Scripts that still play the animation under the name it had before a rename.
+  // What the list has to say about the last thing done in it: the scripts that still play an
+  // animation under the name it had before a rename, where a copy went.
   let renameNote = $state('');
+
+  /** The section's children written back whole, as an undo step of its own: order is kept. */
+  function writeChildren(children) {
+    const step = beginHistoryTransaction();
+    updateControlProperty(controlId, 'Animations', { ...section, _children: children });
+    commitHistoryTransaction(step);
+  }
+
+  /** The order of the list is who wins a clash, so it is the author's to set. */
+  function reorderAnimation(name, toIndex) {
+    if (!controlId || !section) return;
+    const next = moveAnimation(section._children, name, toIndex);
+    if (next !== section._children) writeChildren(next);
+  }
+
+  function duplicateOne(name) {
+    if (!controlId || !section) return;
+    const result = duplicateAnimation(section._children, name);
+    if (!result.name) return;
+    writeChildren(result.children);
+    wantedName = result.name;
+    renameNote = '';
+  }
+
+  function copyOne(name) {
+    const source = rows.find((row) => row.name === name)?.animation;
+    if (!source) return;
+    copyAnimationToClipboard(source, controlName);
+    renameNote = `${name} copied. Paste it here, or point the tab at another control and paste it there.`;
+  }
+
+  function pasteOne() {
+    const clip = $animationClipboard;
+    if (!controlId || !clip) return;
+    const result = pasteAnimationPatch(control, clip.animation);
+    if (!result.patch) { renameNote = `Cannot paste: ${result.reason}.`; return; }
+    const step = beginHistoryTransaction();
+    applyControlPatch(controlId, result.patch);
+    commitHistoryTransaction(step);
+    wantedName = result.name;
+    renameNote = `Pasted as ${result.name}.`;
+  }
+
+  // The other controls in the selection: where "copy to the selected controls" goes.
+  let otherSelectedIds = $derived([...($selectedComponentIds ?? [])].filter((id) => id !== controlId));
+
+  /** The selected animation onto every other selected control, as one undo step. */
+  function copyToSelection() {
+    if (!selected || !otherSelectedIds.length) return;
+    const step = beginHistoryTransaction();
+    const done = [];
+    const skipped = [];
+    for (const id of otherSelectedIds) {
+      const target = panelControls.find((entry) => entry._children?.Core?.id === id);
+      const label = target?._children?.Core?.name || id;
+      const result = pasteAnimationPatch(target, selected.animation);
+      if (!result.patch) { skipped.push(`${label} (${result.reason})`); continue; }
+      applyControlPatch(id, result.patch);
+      done.push(label);
+    }
+    commitHistoryTransaction(step);
+    renameNote = [
+      done.length ? `${selected.name} copied to ${done.length === 1 ? done[0] : `${done.length} controls`}.` : '',
+      skipped.length ? `Skipped ${skipped.join('; ')}.` : '',
+    ].filter(Boolean).join(' ');
+  }
 
   function beginRename(name) {
     renaming = name;
@@ -532,9 +718,7 @@ onMount(() => {
     const renamed = Object.fromEntries(Object.entries(children).map(([key, value]) => (
       key === from ? [to, { ...value, name: to }] : [key, value]
     )));
-    const step = beginHistoryTransaction();
-    updateControlProperty(controlId, 'Animations', { ...section, _children: renamed });
-    commitHistoryTransaction(step);
+    writeChildren(renamed);
     wantedName = to;
     // A script plays an animation by name, and the rename does not reach into scripts.
     const users = scriptsPlayingAnimation($activePanel?.scripts, from);
@@ -584,7 +768,7 @@ onMount(() => {
   let activeEasing = $derived(sequence ? (keyframeAt?.keyframe.easing ?? '') : (selected?.easing ?? ''));
   let easingNote = $derived(!selected
     ? 'no animation selected'
-    : sequence ? (keyframeAt ? 'into the selected keyframe' : 'select a keyframe first') : 'of this animation');
+    : sequence ? (selectedKeys.length > 1 ? `into the ${selectedKeys.length} selected keyframes` : keyframeAt ? 'into the selected keyframe' : 'select a keyframe first') : 'of this animation');
 
   function easingApplies(name) {
     if (!selected) return false;
@@ -601,7 +785,13 @@ onMount(() => {
   function pickEasing(name) {
     if (!easingApplies(name)) return;
     if (sequence) {
-      if (keyframeAt.keyframe.easing !== name) patchSelectedKeyframe({ easing: name });
+      if (selectedKeys.length > 1) {
+        // An easing is not a time, so nothing re-sorts and every index stays where it is.
+        const groups = byTrack(selectedKeys);
+        writeTargets(selected.targets.map((target, index) => (groups[index]
+          ? groups[index].reduce((next, at) => updateKeyframe(next, at, { easing: name }).target, target)
+          : target)));
+      } else if (keyframeAt.keyframe.easing !== name) patchSelectedKeyframe({ easing: name });
       return;
     }
     if (selected.easing !== name) setProps(easingPatch(selected, name));
@@ -712,9 +902,12 @@ onMount(() => {
             {clashes}
             fired={$animationActivity[controlId] ?? null}
             {selectedName}
-            onselect={(name) => { wantedName = name; rawTargetIndex = -1; selectedKeyframe = null; }}
+            onselect={(name) => { wantedName = name; rawTargetIndex = -1; selectOnly(null); }}
             onrename={beginRename}
             onremove={removeAnimation}
+            onreorder={reorderAnimation}
+            onduplicate={duplicateOne}
+            oncopy={copyOne}
             ontoggle={(row) => {
               if (controlId) updateControlProperty(controlId, `Animations.${row.name}.enabled`, !row.enabled);
             }}
@@ -738,6 +931,12 @@ onMount(() => {
             <button type="button" class="mk go" disabled={!newName.trim()} onclick={addAnimation}>
               <Plus size={13} /> Add
             </button>
+            {#if $animationClipboard}
+              <button type="button" class="ic paste" onclick={pasteOne} aria-label="Paste animation"
+                      title={`Paste ${$animationClipboard.animation?.name ?? 'the copied animation'}${$animationClipboard.from ? `, copied from ${$animationClipboard.from}` : ''}`}>
+                <ClipboardPaste size={14} />
+              </button>
+            {/if}
           {/if}
         </div>
         {#if renameError}<p class="renerr">{renameError}</p>{:else if renameNote}<p class="renerr note">{renameNote}</p>{/if}
@@ -748,6 +947,12 @@ onMount(() => {
             <span class="allseg"><Segmented options={[{ value: false, label: 'Off' }, { value: true, label: 'On' }]}
                        value={allOn} ariaLabel="All animations" onchange={toggleAll} /></span>
           </label>
+          {#if selected && otherSelectedIds.length}
+            <button type="button" class="mk tosel" onclick={copyToSelection}
+                    title={`Copy ${selected.name} onto the other ${otherSelectedIds.length === 1 ? 'selected control' : `${otherSelectedIds.length} selected controls`}, as one undo step`}>
+              To {otherSelectedIds.length} selected
+            </button>
+          {/if}
         </div>
       </aside>
 
@@ -759,7 +964,7 @@ onMount(() => {
                 <span class="lab" title="A transition eases between two styles when something changes; keyframes play a shape of their own on one part; a sequence runs a track per change along a time axis">Kind</span>
                 <Segmented options={ANIMATION_KINDS.map((value) => ({ value, label: KIND_LABELS[value], title: KIND_TITLES[value] }))}
                            value={ANIMATION_KINDS.includes(selected.kind) ? selected.kind : 'transition'} ariaLabel="Kind"
-                           onchange={(value) => { stopPlaying(); selectedKeyframe = null; setProps(kindPatch(selected, value, control)); }} />
+                           onchange={(value) => { stopPlaying(); selectOnly(null); setProps(kindPatch(selected, value, control)); }} />
             </div>
             <div class="grpcol">
               <div class="grp">Timing</div>
@@ -961,29 +1166,42 @@ onMount(() => {
               <button type="button" class="mk" disabled={!targets.length} onclick={addKeyframeAtPlayhead} title="Add a keyframe to the selected track at the playhead">
                 <Plus size={13} /> Keyframe at {playhead} ms
               </button>
-              {#if selectedKeyframeTime !== null}
+              {#if selectedKeys.length > 1}
+                <span class="kfat" aria-live="off" title="Drag one and they all move. Delete removes them all. Ctrl+C copies them.">
+                  <i aria-hidden="true"></i> {selectedKeys.length} keyframes selected
+                </span>
+              {:else if selectedKeyframeTime !== null}
                 <span class="kfat" class:moving={!!draggedKeyframe} aria-live="off" title="Where the selected keyframe is. It follows the keyframe while you drag it.">
                   <i aria-hidden="true"></i> selected keyframe {selectedKeyframeTime} ms
                 </span>
               {/if}
+              {#if keyframeNote}<span class="kfnote" role="status" title={keyframeNote}>{keyframeNote}</span>{/if}
             </div>
             <SequenceTimeline
               {tracks}
               duration={axisLength}
               time={playhead}
               selected={selectedKeyframe}
+              alsoSelected={moreKeyframes}
+              oncopy={copyKeyframes}
+              onpaste={pasteKeyframes}
+              onselectall={selectAllKeyframes}
               selectedTrack={targetIndex}
               {adding}
               addrow={addbox}
               ontime={scrubTo}
               onmove={moveKeyframes}
               ondrag={(at) => { draggedKeyframe = at; }}
-              onselect={(at) => { selectedKeyframe = at; if (at) { rawTargetIndex = at.track; side = 'details'; } }}
+              onselect={(at, { toggle = false } = {}) => {
+                keyframeNote = '';
+                if (toggle && at) toggleKeyframe(at); else selectOnly(at);
+                if (at) { rawTargetIndex = at.track; side = 'details'; }
+              }}
               onselecttrack={(index) => { rawTargetIndex = index; }}
               onremove={drop}
               onreorder={reorder}
               ontoggleadd={() => { adding = !adding; }}
-              ondelete={(at) => { selectedKeyframe = at; deleteSelectedKeyframe(); }}
+              ondelete={(at) => { if (!selectedKeys.some((other) => sameKey(other, at))) selectOnly(at); deleteSelectedKeyframe(); }}
             />
           {:else}
             <div class="pane">
@@ -1017,6 +1235,12 @@ onMount(() => {
           </div>
           {#if side === 'preview'}
             <AnimationStage {control} row={selected} />
+          {:else if selectedKeys.length > 1}
+            <div class="kfbox">
+              <p class="where"><i aria-hidden="true"></i> {selectedKeys.length} keyframes</p>
+              <p class="note">Drag one and they all move, or nudge them with the arrow keys. The Easing strip sets the curve each arrives with. Ctrl+C copies them; Ctrl+V pastes at the playhead.</p>
+              <button type="button" class="mk danger" onclick={deleteSelectedKeyframe}><Trash2 size={13} /> Delete {selectedKeys.length} keyframes</button>
+            </div>
           {:else if keyframeAt}
             <div class="kfbox">
               <p class="where"><i aria-hidden="true"></i> {tracks[keyframeAt.track]?.label ?? 'Keyframe'}</p>
@@ -1165,6 +1389,9 @@ onMount(() => {
   .newrow .txt { flex: 1; }
   .renerr { margin: 0; font-size: 12px; color: #F6D58A; }
   .renerr.note { color: #AEB9C4; }
+  .ic.paste { flex: none; align-self: center; }
+  .mk.tosel { margin-left: auto; white-space: nowrap; }
+  .kfnote { min-width: 0; color: #AEB9C4; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .listfoot { display: flex; align-items: center; gap: 6px; }
   .allon { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: #AEB9C4; flex: 1; min-width: 0; }
   .allseg { display: flex; flex: 0 0 84px; }

@@ -23,6 +23,12 @@
    * length; the last tenth is room to drag a keyframe past the end. Ticks fall on round numbers
    * (axisScale, utils/keyframeModel.js). Times snap to 10 ms.
    *
+   * SEVERAL AT ONCE. Shift or Ctrl and a click adds a keyframe to the selection or takes it out;
+   * Ctrl+A takes every one. Dragging any of them, or nudging one with the arrows, moves them all by
+   * as much (the tab refuses the move whole if one cannot make it). Delete removes them all,
+   * Ctrl+C copies them and Ctrl+V pastes at the playhead. `selected` is still the one in hand,
+   * whose time and value the tab shows; `alsoSelected` is the rest.
+   *
    * MANY TRACKS. The rows scroll inside this box and nowhere else; the ruler stays at the top.
    */
   import { tick } from 'svelte';
@@ -35,7 +41,8 @@
     tracks = [],            // [{ label, path, keyframes: [{ time }], works, detail }]
     duration = 1000,
     time = 0,
-    selected = null,        // { track, index } or null
+    selected = null,        // { track, index } or null: the keyframe in hand
+    alsoSelected = [],      // the others selected with it
     selectedTrack = -1,
     adding = false,
     addrow = null,          // snippet: the "what to add" row, shown under the ruler while adding
@@ -48,7 +55,14 @@
     onreorder = () => {},
     ontoggleadd = () => {},
     ondelete = () => {},
+    oncopy = () => {},
+    onpaste = () => {},
+    onselectall = () => {},
   } = $props();
+
+  const isSelected = (track, index) => (selected?.track === track && selected?.index === index)
+    || alsoSelected.some((at) => at.track === track && at.index === index);
+  let selectedCount = $derived((selected ? 1 : 0) + alsoSelected.length);
 
   /** Pixels before 0 ms, so a keyframe at the start is not cut in half by the edge. */
   const MARGIN = 8;
@@ -108,15 +122,27 @@
 
   /** Where a keyframe is drawn: where it is being dragged to, or where the document has it. */
   function shownTime(trackIndex, index, keyframe) {
-    return drag && drag.moved && drag.track === trackIndex && drag.index === index ? drag.time : keyframe.time;
+    if (!drag || !drag.moved) return keyframe.time;
+    if (drag.track === trackIndex && drag.index === index) return drag.time;
+    // The rest of a selection goes with the one in the hand, by as much.
+    if (drag.group && isSelected(trackIndex, index)) return Math.max(0, keyframe.time + drag.time - drag.start);
+    return keyframe.time;
   }
 
   function keyDown(event, trackIndex, index, keyframe) {
     if (event.button !== 0) return;
     event.stopPropagation();
     onselecttrack(trackIndex);
-    onselect({ track: trackIndex, index });
-    drag = { track: trackIndex, index, startX: event.clientX, start: keyframe.time, time: keyframe.time, moved: false };
+    // Shift or Ctrl adds it to the selection or takes it out, and is not the start of a drag.
+    if (event.shiftKey || event.ctrlKey || event.metaKey) {
+      onselect({ track: trackIndex, index }, { toggle: true });
+      return;
+    }
+    // A press on one of several selected keyframes keeps them all, so they can be dragged
+    // together; released without moving, it is a click, and selects that one alone.
+    const group = selectedCount > 1 && isSelected(trackIndex, index);
+    if (!group) onselect({ track: trackIndex, index });
+    drag = { track: trackIndex, index, startX: event.clientX, start: keyframe.time, time: keyframe.time, moved: false, group };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
   function keyMove(event) {
@@ -135,7 +161,19 @@
     if (done.moved) {
       if (done.time !== done.start) onmove([{ track: done.track, index: done.index, time: done.time }]);
       ondrag(null);
+    } else if (done.group) {
+      onselect({ track: done.track, index: done.index });
     }
+  }
+
+  /** Copy, paste and select-all, anywhere in the timeline that is not a field of the Add row. */
+  function timelineKey(event) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    if (event.target?.closest?.('input, select, textarea')) return;
+    const key = event.key.toLowerCase();
+    if (key === 'c') { event.preventDefault(); oncopy(); }
+    else if (key === 'v') { event.preventDefault(); onpaste(); }
+    else if (key === 'a') { event.preventDefault(); onselectall(); }
   }
   function keyKey(event, trackIndex, index, keyframe) {
     const step = event.shiftKey ? 100 : SNAP;
@@ -144,13 +182,17 @@
       // A keyframe cannot share a time with another on its track, so a step that would land on
       // one goes on to the next free step: the arrow walks past a neighbour instead of stopping.
       const direction = event.key === 'ArrowLeft' ? -1 : 1;
+      // Several selected: they move as one, and the tab refuses the step if one of them cannot.
+      if (selectedCount > 1 && isSelected(trackIndex, index)) {
+        onmove([{ track: trackIndex, index, time: Math.max(0, keyframe.time + direction * step) }]);
+        return;
+      }
       const taken = new Set((tracks[trackIndex]?.keyframes ?? []).filter((k, i) => i !== index).map((k) => k.time));
       let next = clamp(keyframe.time + direction * step);
       while (taken.has(next) && clamp(next + direction * SNAP) !== next) next = clamp(next + direction * SNAP);
       if (next !== keyframe.time && !taken.has(next)) onmove([{ track: trackIndex, index, time: next }]);
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
-      onselect({ track: trackIndex, index });
       ondelete({ track: trackIndex, index });
     } else if (event.key === 'Enter') {
       event.preventDefault();
@@ -188,7 +230,8 @@
   };
 </script>
 
-<div class="seqtl" role="group" aria-label="Sequence timeline">
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="seqtl" role="group" aria-label="Sequence timeline" onkeydown={timelineKey}>
   <div class="tl-scroll">
     <div class="tl-top">
       <div class="tl-head">
@@ -241,12 +284,12 @@
           <span class="end" style="left:{leftOf(length)}"></span>
           {#each track.keyframes ?? [] as keyframe, index (index)}
             {@const at = shownTime(trackIndex, index, keyframe)}
-            {@const on = selected?.track === trackIndex && selected?.index === index}
-            <button type="button" class="kf" class:on
+            {@const on = isSelected(trackIndex, index)}
+            <button type="button" class="kf" class:on class:lead={selected?.track === trackIndex && selected?.index === index}
                     style="left:{leftOf(at)}"
                     aria-pressed={on}
                     aria-label={`${track.label} keyframe at ${at} ms`}
-                    title={`${at} ms — drag to move, double-click to bring the playhead here`}
+                    title={`${at} ms — drag to move, Shift+click to select several, double-click to bring the playhead here`}
                     onpointerdown={(event) => keyDown(event, trackIndex, index, keyframe)}
                     onpointermove={keyMove} onpointerup={keyUp} onpointercancel={keyUp}
                     ondblclick={() => ontime(keyframe.time)}
@@ -358,6 +401,8 @@
   /* Selected: red, larger and ringed in white, so it is told apart by more than its hue. */
   .kf.on { z-index: 2; }
   .kf.on i { width: 14px; height: 14px; background: #FF6B6B; outline: 2px solid #FFFFFF; }
+  /* The rest of a selection: the same colour, a thinner edge than the one in hand. */
+  .kf.on:not(.lead) i { outline-width: 1px; }
   .kf:focus-visible i { outline: 2px solid #7CC4FF; outline-offset: 2px; }
 
   .none { margin: 0; padding: 14px 12px; font: 400 13px/1.5 'IBM Plex Sans', system-ui, sans-serif; color: #AEB9C4; }
