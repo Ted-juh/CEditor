@@ -288,19 +288,31 @@ onMount(() => {
     const target = selected.targets[selectedKeyframe.track];
     const frames = target ? normalizeKeyframes(target) : [];
     const keyframe = frames[selectedKeyframe.index];
+    if (keyframe && selectedKeyframe.time != null && keyframe.time !== selectedKeyframe.time) return null;
     return keyframe ? { ...selectedKeyframe, target, keyframe, colour: isColourTarget(target) } : null;
   });
   const sameKey = (a, b) => !!a && !!b && a.track === b.track && a.index === b.index;
+  // A selection is a place in a track, and it also remembers the time it found there. An undo, or
+  // an edit made anywhere else, can leave a different keyframe in that place; held by position
+  // alone the selection then sat on a keyframe nobody had picked, and Delete took it. One whose
+  // time no longer matches is not selected any more.
+  const stamp = (at) => (at ? { track: at.track, index: at.index, time: tracks[at.track]?.keyframes[at.index]?.time } : null);
+  // The same, read from targets about to be written: what the tab derives from the document is
+  // not always caught up in the same breath as the write.
+  const stampIn = (at, targetsNow) => (at ? { track: at.track, index: at.index, time: normalizeKeyframes(targetsNow[at.track])[at.index]?.time } : null);
+  const holds = (at) => {
+    const keyframe = at ? tracks[at.track]?.keyframes[at.index] : null;
+    return !!keyframe && (at.time == null || at.time === keyframe.time);
+  };
   /** Every selected keyframe that is still there, the one in hand last. */
   let selectedKeys = $derived.by(() => {
     if (!sequence) return [];
-    const there = (at) => !!at && !!tracks[at.track]?.keyframes[at.index];
-    const others = moreKeyframes.filter((at) => there(at) && !sameKey(at, selectedKeyframe));
-    return there(selectedKeyframe) ? [...others, selectedKeyframe] : others;
+    const others = moreKeyframes.filter((at) => holds(at) && !sameKey(at, selectedKeyframe));
+    return holds(selectedKeyframe) ? [...others, selectedKeyframe] : others;
   });
 
   function selectOnly(at) {
-    selectedKeyframe = at;
+    selectedKeyframe = at && at.time != null ? at : stamp(at);
     moreKeyframes = [];
   }
 
@@ -313,12 +325,12 @@ onMount(() => {
       moreKeyframes = moreKeyframes.filter((other) => !sameKey(other, at));
     } else {
       if (selectedKeyframe) moreKeyframes = [...moreKeyframes, selectedKeyframe];
-      selectedKeyframe = at;
+      selectedKeyframe = stamp(at);
     }
   }
 
   function selectAllKeyframes() {
-    const all = tracks.flatMap((track, trackIndex) => track.keyframes.map((_, index) => ({ track: trackIndex, index })));
+    const all = tracks.flatMap((track, trackIndex) => track.keyframes.map((keyframe, index) => ({ track: trackIndex, index, time: keyframe.time })));
     selectedKeyframe = all.at(-1) ?? null;
     moreKeyframes = all.slice(0, -1);
   }
@@ -399,7 +411,7 @@ onMount(() => {
     const value = pose[target.path] ?? baseValueAt(control, target.path) ?? neutralValueAt(target.path);
     const next = addKeyframe(target, { time: playhead, value });
     writeTrack(trackIndex, next);
-    selectOnly({ track: trackIndex, index: normalizeKeyframes(next).findIndex((k) => k.time === playhead) });
+    selectOnly({ track: trackIndex, index: normalizeKeyframes(next).findIndex((k) => k.time === playhead), time: playhead });
     rawTargetIndex = trackIndex;
     // The new keyframe is the thing in hand: show its time and value, not the preview.
     side = 'details';
@@ -437,7 +449,7 @@ onMount(() => {
       indexes.forEach((index, i) => { landed[`${track}:${index}`] = result.indexes[i]; });
     }
     writeTargets(next);
-    const follow = (at) => ({ track: at.track, index: landed[`${at.track}:${at.index}`] ?? at.index });
+    const follow = (at) => stampIn({ track: at.track, index: landed[`${at.track}:${at.index}`] ?? at.index }, next);
     moreKeyframes = moreKeyframes.map(follow);
     if (selectedKeyframe) selectedKeyframe = follow(selectedKeyframe);
     return true;
@@ -472,16 +484,19 @@ onMount(() => {
     writeTargets(next);
     commitHistoryTransaction(step);
     const found = pasted.map((at) => ({ track: at.track, index: normalizeKeyframes(next[at.track]).findIndex((k) => k.time === at.time) }));
-    selectedKeyframe = found.at(-1) ?? null;
-    moreKeyframes = found.slice(0, -1);
+    selectedKeyframe = stampIn(found.at(-1) ?? null, next);
+    moreKeyframes = found.slice(0, -1).map((at) => stampIn(at, next));
     keyframeNote = `${pasted.length === 1 ? '1 keyframe' : `${pasted.length} keyframes`} pasted at ${playhead} ms${missing ? `; ${missing} had no track here` : ''}.`;
   }
 
   function patchSelectedKeyframe(patch) {
     if (!keyframeAt) return;
     const result = updateKeyframe(keyframeAt.target, keyframeAt.index, patch);
-    writeTrack(keyframeAt.track, result.target);
-    selectOnly(result.index >= 0 ? { track: keyframeAt.track, index: result.index } : null);
+    // Read before the write: once the keyframe has another time the selection no longer holds it,
+    // until the line after says where it went.
+    const track = keyframeAt.track;
+    writeTrack(track, result.target);
+    selectOnly(result.index >= 0 ? { track, index: result.index, time: result.target.keyframes[result.index]?.time } : null);
     if (patch.time != null) scrubTo(patch.time);
   }
 
@@ -508,7 +523,7 @@ onMount(() => {
     }
     writeTargets(next);
     // The selection follows the keyframe; the playhead does not. It moves from the ruler only.
-    if (follow) selectedKeyframe = follow;
+    if (follow) selectedKeyframe = stampIn(follow, next);
   }
 
   // While a sequence is open, the canvas shows its pose at the playhead — on arrival, after every
@@ -1181,8 +1196,8 @@ onMount(() => {
               {tracks}
               duration={axisLength}
               time={playhead}
-              selected={selectedKeyframe}
-              alsoSelected={moreKeyframes}
+              selected={holds(selectedKeyframe) ? selectedKeyframe : null}
+              alsoSelected={moreKeyframes.filter(holds)}
               oncopy={copyKeyframes}
               onpaste={pasteKeyframes}
               onselectall={selectAllKeyframes}

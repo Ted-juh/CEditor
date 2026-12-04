@@ -142,7 +142,12 @@
     // together; released without moving, it is a click, and selects that one alone.
     const group = selectedCount > 1 && isSelected(trackIndex, index);
     if (!group) onselect({ track: trackIndex, index });
-    drag = { track: trackIndex, index, startX: event.clientX, start: keyframe.time, time: keyframe.time, moved: false, group };
+    // A group keeps its shape, so it stops where its earliest keyframe reaches 0: the one in the
+    // hand can go back by no more than that one has room for.
+    const earliest = group
+      ? Math.min(...tracks.flatMap((track, t) => (track.keyframes ?? []).filter((_, i) => isSelected(t, i)).map((k) => k.time)))
+      : keyframe.time;
+    drag = { track: trackIndex, index, startX: event.clientX, start: keyframe.time, time: keyframe.time, moved: false, group, floor: keyframe.time - earliest };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
   function keyMove(event) {
@@ -150,7 +155,7 @@
     const dx = event.clientX - drag.startX;
     // A press that wobbles a pixel or two is a click, not a move.
     if (!drag.moved && Math.abs(dx) < 3) return;
-    const next = clamp(snap(drag.start + dx / scale));
+    const next = Math.max(drag.floor ?? 0, clamp(snap(drag.start + dx / scale)));
     drag = { ...drag, moved: true, time: next };
     ondrag({ track: drag.track, index: drag.index, time: next });
   }
@@ -187,6 +192,10 @@
         onmove([{ track: trackIndex, index, time: Math.max(0, keyframe.time + direction * step) }]);
         return;
       }
+      // A keyframe reached with Tab is focused, not selected. Moving it re-sorts its track, and a
+      // selection held by position then pointed at whichever keyframe slid into the old place; so
+      // the one being moved is taken in hand first, as a press on it would.
+      if (!isSelected(trackIndex, index)) onselect({ track: trackIndex, index });
       const taken = new Set((tracks[trackIndex]?.keyframes ?? []).filter((k, i) => i !== index).map((k) => k.time));
       let next = clamp(keyframe.time + direction * step);
       while (taken.has(next) && clamp(next + direction * SNAP) !== next) next = clamp(next + direction * SNAP);

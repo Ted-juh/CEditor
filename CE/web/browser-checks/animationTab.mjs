@@ -1138,10 +1138,14 @@ await ev(() => window.__anim.undo());
 await settle();
 check('one undo puts a dragged group back where it was', async () => {});
 assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
-assert.equal(await transportSays(), '5 keyframes selected', 'and they are still the selection');
+// The selection remembers the times it was made at, and those keyframes are not there any more:
+// held by position alone it would now sit on whatever is in those places.
+assert.equal(await transportSays(), '', 'and a selection made of the places they had been is let go');
 // A held arrow key is one gesture too: the repeats land inside the history's debounce, so however
 // far the group went, one undo brings it all the way back.
 await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')[0].focus());
+await page.keyboard.press('Control+a');
+await settle();
 for (let i = 0; i < 4; i += 1) {
   await page.keyboard.press('Shift+ArrowRight');
   await page.waitForTimeout(60);
@@ -1153,11 +1157,44 @@ await ev(() => window.__anim.undo());
 await settle();
 check('a held arrow key on a group is one undo step, however far it went', async () => {});
 assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')[0].focus());
+await page.keyboard.press('Control+a');
+await settle();
+assert.equal(await transportSays(), '5 keyframes selected');
 keyPoint = await keyAt(0);
 await page.mouse.click(keyPoint[0], keyPoint[1]);
 await settle();
 check('a click on one of them, without a drag, selects that one alone', async () => {});
 assert.deepEqual(await onFlags(), [true, false, false, false, false]);
+
+// A group dragged back stops where its earliest keyframe reaches 0. The one in the hand used to go
+// on alone to 0, the rest drawn piled up beside it, and the drop was then refused whole.
+await page.keyboard.press('Control+a');
+await settle();
+keyPoint = await keyAt(2);
+await page.mouse.move(keyPoint[0], keyPoint[1]);
+await page.mouse.down();
+await page.mouse.move(keyPoint[0] - 300, keyPoint[1], { steps: 5 });
+const heldAt = await ev(() => [...document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')].map((k) => k.getBoundingClientRect().left));
+await page.mouse.up();
+await settle();
+check('a group dragged back stops with its first keyframe at 0, and is not refused', async () => {});
+assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
+assert.equal(new Set(heldAt.map((x) => Math.round(x))).size, 5, 'no two of them are drawn in one place while held');
+assert.equal(await ev(() => document.querySelector('.transport .kfnote')?.textContent ?? ''), '');
+
+// A keyframe moved with the arrows while another is the selected one is taken in hand first. The
+// move re-sorts the track, and the selection, held by position, used to stay on the old place.
+keyPoint = await keyAt(2);
+await page.mouse.click(keyPoint[0], keyPoint[1]);
+await settle();
+assert.deepEqual(await onFlags(), [false, false, true, false, false]);
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')[0].focus());
+await page.keyboard.press('Shift+ArrowRight');
+await settle();
+check('a keyframe nudged while another was selected becomes the selected one', async () => {});
+assert.deepEqual(await multiTimes(), [100, 110, 200, 500, 600]);
+assert.deepEqual(await onFlags(), [false, true, false, false, false]);
 await ev(() => window.__anim.removeAnimation('multiSeq'));
 await settle();
 

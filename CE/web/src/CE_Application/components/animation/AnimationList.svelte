@@ -63,10 +63,14 @@
     if (dragIndex < 0) return;
     const boxes = rowEls.filter(Boolean).map((el) => el.getBoundingClientRect());
     if (!boxes.length) return;
-    let next = boxes.length - 1;
+    // The gap the pointer is in: before the first row whose middle is below it. A row going down
+    // leaves its own place first, so the gap after row N is index N for it, not N + 1; without
+    // that it jumped past a row as soon as the pointer crossed into that row's upper half.
+    let gap = boxes.length;
     for (let i = 0; i < boxes.length; i += 1) {
-      if (event.clientY < boxes[i].top + boxes[i].height / 2) { next = i; break; }
+      if (event.clientY < boxes[i].top + boxes[i].height / 2) { gap = i; break; }
     }
+    const next = gap > dragIndex ? gap - 1 : gap;
     dropIndex = Math.max(0, Math.min(rows.length - 1, next));
   }
 
