@@ -773,3 +773,58 @@ test('a control with no parts can be animated: the control itself is offered, an
   assert.ok(offeredTargetsFor(bare, 'transition').every((entry) => entry.scope === 'part'));
   assert.equal(cleanAnimationName(CONTROL_ITSELF).includes('@'), false);
 });
+
+// --- What a second pass over the tab found --------------------------------------------------------
+
+test('a looping keyframe animation does not read From, so a name there is not an unknown state', async () => {
+  const model = await import('../src/CE_Application/utils/animationModel.js');
+  const loop = model.describeAnimation('blink', { kind: 'keyframes', iterations: 'infinite', trigger: { type: 'stateChange', from: ['presed'], to: ['hover'] }, frames: [{ at: 0, scale: 1 }] });
+  assert.deepEqual(model.unknownTriggerStates(loop, ['hover']), [], 'its From chips are hidden, and it never reads them');
+  const once = model.describeAnimation('blink', { kind: 'keyframes', iterations: 1, trigger: { type: 'stateChange', from: ['presed'], to: ['hover'] }, frames: [{ at: 0, scale: 1 }] });
+  assert.deepEqual(model.unknownTriggerStates(once, ['hover']), ['presed'], 'a one-shot does read From');
+  assert.equal(model.describeAnimation('x', { kind: 'keyframes', iterations: 5000 }).iterations, 1000, 'the count the player caps is the count shown');
+});
+
+test('a first keyframe on a path with nothing stored takes the value that changes nothing', async () => {
+  const { neutralValueAt } = await import('../src/CE_Application/utils/animationModel.js');
+  assert.equal(neutralValueAt('Parts.face.Layout.scale'), 1);
+  assert.equal(neutralValueAt('Transform.opacity'), 1);
+  assert.equal(neutralValueAt('Parts.face.visible'), 1);
+  assert.equal(neutralValueAt('Parts.face.Layout.rotation'), 0);
+  assert.equal(neutralValueAt('Parts.face.Layout.x'), 0);
+});
+
+test('a sequence finds the track it already has on a path', async () => {
+  const { trackIndexOf } = await import('../src/CE_Application/utils/animationModel.js');
+  const targets = [{ path: 'Parts.a.opacity' }, { path: ' Parts.a.Layout.scale ' }];
+  assert.equal(trackIndexOf(targets, 'Parts.a.Layout.scale'), 1);
+  assert.equal(trackIndexOf(targets, 'Parts.b.Layout.scale'), -1);
+  assert.equal(trackIndexOf(targets, ''), -1);
+  assert.equal(trackIndexOf(null, 'Parts.a.opacity'), -1);
+});
+
+test('the scripts that play an animation by name are found, in any language and field', async () => {
+  const { scriptsPlayingAnimation } = await import('../src/CE_Application/utils/animationModel.js');
+  const scripts = [
+    { name: 'Lua one', source: 'ce.anim.play("Big Knob", "pulse")' },
+    { name: 'Lua colon', code: "ce.anim:play('Big Knob', 'pulse')" },
+    { id: 's3', files: [{ text: 'ce.anim.play(  "Big Knob" ,\n  "pulse" )' }] },
+    { name: 'Other', source: 'ce.anim.play("Big Knob", "pulseSlow")' },
+    { name: 'Comment only', source: '-- pulse' },
+  ];
+  assert.deepEqual(scriptsPlayingAnimation(scripts, 'pulse'), ['Lua one', 'Lua colon', 's3']);
+  assert.deepEqual(scriptsPlayingAnimation(scripts, 'pulseSlow'), ['Other']);
+  assert.deepEqual(scriptsPlayingAnimation(undefined, 'pulse'), []);
+  assert.deepEqual(scriptsPlayingAnimation(scripts, ''), []);
+});
+
+test('the dead-target count asks with the parts the track rows ask with', async () => {
+  const model = await import('../src/CE_Application/utils/animationModel.js');
+  const control = { _children: { Parts: { _children: { face: {} } }, Animations: { _children: {
+    seq: { kind: 'sequence', targets: [{ path: 'Parts.face.Image.frameIndex' }, { path: 'Parts.gone.Image.frameIndex' }] },
+    move: { kind: 'transition', targets: [{ path: 'Parts.gone.Layout.scale', properties: ['transform'] }] },
+  } } } };
+  assert.deepEqual(model.partNamesKnownTo(control), ['face']);
+  assert.equal(model.deadTargetTotal(control, model.readAnimations(control)), 2, 'one missing part in each');
+  assert.equal(model.deadTargetTotal(null, []), 0);
+});

@@ -285,7 +285,9 @@ export function buildKeyframeTimeline(anime, animation, { onUpdate = null, onCom
     const key = `k${index}`;
     const first = frames[0];
     values[key] = colour ? argbToRgba(first.value) : first.value;
-    tracks.push({ key, path, colour });
+    // Show / hide is true or false in the document. Its keyframes are 1 and 0, and the pose is
+    // whichever the track is nearer: a number written there was neither shown nor hidden.
+    tracks.push({ key, path, colour, flag: /(^|\.)visible$/.test(path) });
     if (frames.length < 2) return;
     const segments = [];
     for (let i = 1; i < frames.length; i += 1) {
@@ -304,7 +306,7 @@ export function buildKeyframeTimeline(anime, animation, { onUpdate = null, onCom
     const out = {};
     for (const track of tracks) {
       const raw = values[track.key];
-      out[track.path] = track.colour ? rgbaToArgb(raw) : Number(raw);
+      out[track.path] = track.colour ? rgbaToArgb(raw) : track.flag ? Number(raw) >= 0.5 : Number(raw);
     }
     return out;
   };

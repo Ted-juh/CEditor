@@ -22,6 +22,7 @@
  * does not grow for panels with no keyframe animation.
  */
 import { setKeyframeOverlay } from '../stores/keyframeOverlays.js';
+import { noteAnimationsFired } from '../stores/animationActivity.js';
 import { buildKeyframeTimeline, keyframeAnimations, keyframesDuration, triggerFires, triggerHeld } from './keyframeModel.js';
 
 let animeModule = null;
@@ -76,6 +77,8 @@ function stopRun(player, name) {
 
 function startRun(player, name, animation) {
   stopRun(player, name);
+  // The Animation tab's lamp: a sequence that caught a change says so, as a transition does.
+  noteAnimationsFired(player.controlId, [name]);
   const run = { name, key: defKey(animation), built: null, overlay: null, pending: true };
   player.runs.set(name, run);
   loadAnime().then((anime) => {

@@ -13,10 +13,10 @@
    * and two animations tying for one property so the earlier never plays. The tab names all three.
    * utils/animationModel.js has the rules, and its test runs the real runtime to check them.
    *
-   * SECOND, THE PROPERTIES PANEL STILL EDITS EVERYTHING it always did, JSON box and all; only its
-   * Kind hint changed, to name keyframes and send them here, since this tab has the only editor for
-   * their frames. allAnimationFieldLabels() is there for the day the panel's rows do come out,
-   * because the panel builds its search box from the rows it draws.
+   * SECOND, THIS IS THE ONLY EDITOR. The properties panel's Animations rows are gone; what is left
+   * there (sections/AnimationsEditor.svelte) is a summary with the same counts and the way in here.
+   * The panel builds its search box from the rows it draws, so allAnimationFieldLabels() feeds the
+   * search the fields this tab edits.
    *
    * THIRD, THERE ARE TWO KINDS WITH KEYFRAMES IN THEM, and they are not the same thing. `keyframes`
    * (utils/keyframeAnimation.js) is one list of frames played by CSS on one part: a pulse, a blink.
@@ -80,7 +80,6 @@
     readAnimations,
     animationsEnabled,
     describeTargets,
-    deadTargetCount,
     addTarget,
     removeTarget,
     moveTarget,
@@ -99,7 +98,6 @@
     SEQUENCE_KIND,
     EASING_NAMES,
     offeredTargetsFor,
-    resolvedPartsOf,
     baseValueAt,
     sequenceTargetStatus,
     KEYFRAME_TRIGGER_TYPES,
@@ -116,6 +114,11 @@
     unknownTriggerStates,
     findClashes,
     clashesFor,
+    partNamesKnownTo,
+    deadTargetTotal,
+    neutralValueAt,
+    trackIndexOf,
+    scriptsPlayingAnimation,
     VALUE_ORIGINS,
     animationDebugPayload,
   } from '../utils/animationModel.js';
@@ -149,9 +152,9 @@
   // The counts ask the same question the track rows do, with the same parts: a sequence's frame
   // track on a generator-made part was fine on its row and "does nothing" in the header.
   let sequencePartNames = $derived(rows.some((row) => row.kind === SEQUENCE_KIND)
-    ? [...new Set([...partNames, ...Object.keys(resolvedPartsOf(control))])]
+    ? partNamesKnownTo(control, { sequence: true })
     : partNames);
-  let deadCount = $derived(rows.reduce((sum, row) => sum + deadTargetCount(row, row.kind === SEQUENCE_KIND ? sequencePartNames : partNames), 0));
+  let deadCount = $derived(deadTargetTotal(control, rows));
 
   // Triggers name states by the control's own States keys; anything else never matches.
   let stateNames = $derived(control ? controlStateNames(control) : []);
@@ -196,7 +199,8 @@
   // of its own has only the second — and until this was offered, the Add button was simply dead
   // for it, with nothing to say why.
   let onControl = $derived(newPart === CONTROL_ITSELF || !partNames.length);
-  let partForAdd = $derived(onControl ? '' : (newPart || partNames[0] || ''));
+  // A part picked on the control the tab was on before is not one of this control's.
+  let partForAdd = $derived(onControl ? '' : (partNames.includes(newPart) ? newPart : (partNames[0] || '')));
   let partOptions = $derived([
     ...partNames.map((name) => ({ value: name, label: name })),
     { value: CONTROL_ITSELF, label: 'The control itself' },
@@ -209,6 +213,9 @@
   let addStatus = $derived(sequence
     ? sequenceTargetStatus(buildTarget(partForAdd, offeredForAdd), knownPartNames, { triggerType: selected?.triggerType ?? 'stateChange' })
     : targetStatus(buildTarget(partForAdd, offeredForAdd), partNames));
+  // A sequence has one track per thing it changes. A second on the same path would pose it too,
+  // and the later of the two silently won.
+  let addDuplicate = $derived(sequence && selected ? trackIndexOf(selected.targets, buildTarget(partForAdd, offeredForAdd)?.path) : -1);
 
     // Arm from the selection only when NOTHING is armed — not merely when nothing of this kind is.
   // A target of another kind means another tab is being opened right now, and stealing it is how
@@ -258,6 +265,9 @@ onMount(() => {
   let tracks = $derived(sequence
     ? targets.map((row) => ({ label: trackLabel(row), path: row.path, keyframes: normalizeKeyframes(row.target), works: row.status.works, detail: row.status.detail ?? '' }))
     : []);
+  // The axis cannot end before its last keyframe (keyframesDuration), so a Length typed shorter
+  // than that was stored and changed nothing on screen. It stops at the last keyframe instead.
+  let lastKeyframeTime = $derived(tracks.reduce((last, track) => Math.max(last, track.keyframes.at(-1)?.time ?? 0), 0));
   let playhead = $state(0);
   let selectedKeyframe = $state(null); // { track, index }
   // An opener can name the animation to show: the Values tab's Open on a ce.anim.play row does.
@@ -275,6 +285,13 @@ onMount(() => {
   });
   let playing = $state(false);
   let stopPreview = null;
+  // The definition the preview was started with. It plays that one to the end, so an edit made
+  // meanwhile was not seen until Stop; an edit stops it, and the pose at the playhead is the new one.
+  let playedAnimation = null;
+  $effect(() => {
+    const now = selected?.animation;
+    if (untrack(() => playing) && now !== playedAnimation) untrack(stopPlaying);
+  });
   // The keyframe in the hand, while it is being dragged: { track, index, time }. The document is
   // written once, on release, so this is what the readouts show until then.
   let draggedKeyframe = $state(null);
@@ -318,6 +335,7 @@ onMount(() => {
       return;
     }
     playing = true;
+    playedAnimation = selected.animation;
     stopPreview = playKeyframesPreview(controlId, selectedName, selected.animation, {
       ontime: (ms) => { playhead = Math.round(ms); },
       ondone: () => { playing = false; stopPreview = null; },
@@ -335,7 +353,7 @@ onMount(() => {
     const target = selected.targets[trackIndex];
     if (!target) return;
     const pose = sampleKeyframes(anime, selected.animation, playhead);
-    const value = pose[target.path] ?? baseValueAt(control, target.path) ?? 0;
+    const value = pose[target.path] ?? baseValueAt(control, target.path) ?? neutralValueAt(target.path);
     const next = addKeyframe(target, { time: playhead, value });
     writeTrack(trackIndex, next);
     selectedKeyframe = { track: trackIndex, index: normalizeKeyframes(next).findIndex((k) => k.time === playhead) };
@@ -402,6 +420,8 @@ onMount(() => {
   // id alone, so it does not run (and clear what the effect above just posed) on every edit.
   $effect(() => {
     const id = controlId;
+    // What was said or half-typed about the last control is not about this one.
+    untrack(() => { presetReport = ''; renameNote = ''; renaming = ''; newPart = ''; });
     return () => {
       stopPlaying();
       if (id) clearKeyframeScrub(id);
@@ -416,6 +436,8 @@ onMount(() => {
     // On a sequence a new track starts with one keyframe holding the authored value, as the kind
     // switch seeds, so adding it changes nothing on screen until a second one.
     if (sequence) {
+      const already = trackIndexOf(selected.targets, target.path);
+      if (already >= 0) { rawTargetIndex = already; return; }
       const base = baseValueAt(control, target.path);
       target.keyframes = base === undefined ? [] : [{ time: 0, value: base, easing: 'outQuad' }];
     }
@@ -484,9 +506,13 @@ onMount(() => {
     rawTargetIndex = -1;
   }
 
+  // Scripts that still play the animation under the name it had before a rename.
+  let renameNote = $state('');
+
   function beginRename(name) {
     renaming = name;
     renameDraft = name;
+    renameNote = '';
   }
 
   function commitRename() {
@@ -510,6 +536,11 @@ onMount(() => {
     updateControlProperty(controlId, 'Animations', { ...section, _children: renamed });
     commitHistoryTransaction(step);
     wantedName = to;
+    // A script plays an animation by name, and the rename does not reach into scripts.
+    const users = scriptsPlayingAnimation($activePanel?.scripts, from);
+    renameNote = users.length
+      ? `${users.length === 1 ? `The script ${users[0]} still plays` : `${users.length} scripts (${users.join(', ')}) still play`} it as “${from}”. Change the name there too.`
+      : '';
   }
 
   // --- Presets -----------------------------------------------------------------------------------
@@ -600,11 +631,14 @@ onMount(() => {
                       value={offeredForAdd?.path ?? newProperty} ariaLabel="What to change"
                       onchange={(value) => { newProperty = value; }} />
     </label>
-    <button type="button" class="addbtn" disabled={!offeredForAdd} onclick={add}>
+    <button type="button" class="addbtn" disabled={!offeredForAdd || addDuplicate >= 0} onclick={add}
+            title={addDuplicate >= 0 ? 'This sequence already has that track' : ''}>
       <Plus size={13} /> {sequence ? 'Add this track' : 'Add this change'}
     </button>
     <button type="button" class="mk quiet" onclick={() => { adding = false; }}>Done</button>
-    {#if !addStatus.works}
+    {#if addDuplicate >= 0}
+      <p class="hint">This sequence already has a {offeredForAdd.label} track{partForAdd && offeredForAdd.scope === 'part' ? ` on ${partForAdd}` : ''}. Add its keyframes there.</p>
+    {:else if !addStatus.works}
       <p class="warn">
         <b>{titleCase(offeredForAdd.label)} does nothing.</b>
         {addStatus.detail}
@@ -706,7 +740,7 @@ onMount(() => {
             </button>
           {/if}
         </div>
-        {#if renameError}<p class="renerr">{renameError}</p>{/if}
+        {#if renameError}<p class="renerr">{renameError}</p>{:else if renameNote}<p class="renerr note">{renameNote}</p>{/if}
 
         <div class="listfoot">
           <label class="allon">
@@ -730,9 +764,9 @@ onMount(() => {
             <div class="grpcol">
               <div class="grp">Timing</div>
               <div class="r">
-                <label for="anim-dur">{sequence ? 'Length' : 'Duration'}</label>
+                <label for="anim-dur" title={sequence ? 'How long the axis runs. Never shorter than its last keyframe.' : ''}>{sequence ? 'Length' : 'Duration'}</label>
                 <div class="cell"><NumberCell label="ms" value={sequence ? axisLength : selected.duration} min={sequence ? 100 : 0} step={10}
-                  onchange={(value) => setProp('duration', Math.max(sequence ? 100 : 0, Math.round(value)))} /></div>
+                  onchange={(value) => setProp('duration', Math.max(sequence ? Math.max(100, lastKeyframeTime) : 0, Math.round(value)))} /></div>
               </div>
               {#if sequence}
                 <div class="r">
@@ -1130,6 +1164,7 @@ onMount(() => {
   .newrow { display: flex; gap: 6px; }
   .newrow .txt { flex: 1; }
   .renerr { margin: 0; font-size: 12px; color: #F6D58A; }
+  .renerr.note { color: #AEB9C4; }
   .listfoot { display: flex; align-items: center; gap: 6px; }
   .allon { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: #AEB9C4; flex: 1; min-width: 0; }
   .allseg { display: flex; flex: 0 0 84px; }

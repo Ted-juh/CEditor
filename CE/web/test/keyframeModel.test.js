@@ -308,3 +308,47 @@ test('the ruler says its unit: milliseconds under a second, seconds from there',
   assert.equal(formatAxisLabel(2250), '2.25 s');
   assert.equal(formatAxisLabel('x'), '0 ms');
 });
+
+test('a Show / hide track poses true or false, never a number between', () => {
+  const animation = sequence({ targets: [{ path: 'Parts.face.visible', properties: ['visibility'], keyframes: [{ time: 0, value: true }, { time: 1000, value: 0, easing: 'linear' }] }] });
+  assert.equal(sampleKeyframes(anime, animation, 0)['Parts.face.visible'], true, 'the seeded true is 1');
+  assert.equal(sampleKeyframes(anime, animation, 400)['Parts.face.visible'], true);
+  assert.equal(sampleKeyframes(anime, animation, 600)['Parts.face.visible'], false);
+  assert.equal(sampleKeyframes(anime, animation, 1000)['Parts.face.visible'], false);
+});
+
+test('a value-following sequence shows over the playhead when the value moves, and not when it is only rebuilt', async () => {
+  useAnime(anime);
+  const sweep = sequence({ trigger: { type: 'valueChange', source: 'value.normalized' }, targets: [rotation([{ time: 0, value: 0 }, { time: 1000, value: 100, easing: 'linear' }])] });
+  const control = controlWith({ sweep });
+  const rotationOf = () => get(keyframeOverlays).f?.['Parts.face.Layout.rotation'];
+  syncKeyframePlayer('f', control, { activeStates: [], valueNormalized: 0.25 });
+  await sleep(20);
+  scrubKeyframes('f', 'sweep', sweep, 800);
+  await sleep(20);
+  assert.equal(rotationOf(), 80, 'the playhead poses it');
+  syncKeyframePlayer('f', control, { activeStates: [], valueNormalized: 0.5 });
+  await sleep(20);
+  assert.equal(rotationOf(), 50, 'the value moved: the control follows it');
+  scrubKeyframes('f', 'sweep', sweep, 100);
+  assert.equal(rotationOf(), 10, 'the playhead moved: it poses again');
+  // An edit rebuilds both. The value did not move, so the playhead keeps the pose.
+  const edited = { ...sweep, duration: 2000 };
+  const next = controlWith({ sweep: edited });
+  syncKeyframePlayer('f', next, { activeStates: [], valueNormalized: 0.5 });
+  scrubKeyframes('f', 'sweep', edited, 100);
+  await sleep(30);
+  assert.equal(rotationOf(), 10, 'an edit does not hand the pose to the value');
+  clearKeyframeScrub('f');
+  disposeKeyframePlayer('f');
+});
+
+test('a sequence that fires lights the tab\u2019s lamp', async () => {
+  useAnime(anime);
+  const { animationActivity } = await import('../src/CE_Application/stores/animationActivity.js');
+  const control = controlWith({ glow: sequence() });
+  syncKeyframePlayer('l', control, { activeStates: [], valueNormalized: 0 });
+  syncKeyframePlayer('l', control, { activeStates: ['Hover'], valueNormalized: 0 });
+  assert.deepEqual(get(animationActivity).l?.names, ['glow']);
+  disposeKeyframePlayer('l');
+});

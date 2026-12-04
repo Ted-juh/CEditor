@@ -227,7 +227,7 @@ export function describeAnimation(name, animation) {
     part: keyframePart(animation),
     iterations: animation?.iterations === 'infinite' || animation?.iterations === Infinity
       ? 'infinite'
-      : (Number(animation?.iterations) >= 1 ? Math.round(Number(animation.iterations)) : defaultIterations(trigger.type)),
+      : (Number(animation?.iterations) >= 1 ? Math.min(1000, Math.round(Number(animation.iterations))) : defaultIterations(trigger.type)),
     direction: animation?.direction === 'alternate' ? 'alternate' : 'normal',
     frames: kind === 'keyframes' ? cleanFrames(animation?.frames) : [],
     animation,
@@ -370,6 +370,62 @@ export function baseValueAt(control, path) {
   return value === undefined || value === null || typeof value === 'object' ? undefined : value;
 }
 
+/**
+ * The part names a target is checked against. A sequence also reaches the parts a generator
+ * makes (a filmstrip's frame lives on one), which the document never holds; everything that
+ * counts dead targets has to ask with the same list the track rows do.
+ */
+export function partNamesKnownTo(control, { sequence = false } = {}) {
+  const own = Object.keys(control?._children?.Parts?._children ?? {});
+  return sequence ? [...new Set([...own, ...Object.keys(resolvedPartsOf(control))])] : own;
+}
+
+/** How many targets across a control's animations do nothing. */
+export function deadTargetTotal(control, rows) {
+  const own = partNamesKnownTo(control);
+  let all = null;
+  return (rows ?? []).reduce((sum, row) => {
+    const names = row?.kind === SEQUENCE_KIND ? (all ??= partNamesKnownTo(control, { sequence: true })) : own;
+    return sum + deadTargetCount(row, names);
+  }, 0);
+}
+
+/**
+ * The value a first keyframe takes when the control has nothing stored at the path: the one that
+ * changes nothing. Zero is that for a rotation or a position and the opposite of it for a scale or
+ * an opacity, where it made the part vanish.
+ */
+export function neutralValueAt(path) {
+  const leaf = String(path ?? '').split('.').pop();
+  return leaf === 'scale' || leaf === 'opacity' || leaf === 'visible' ? 1 : 0;
+}
+
+/** Whether a sequence already has a track on this path. Two would both pose it, and the later won. */
+export function trackIndexOf(targets, path) {
+  const wanted = String(path ?? '').trim();
+  return wanted ? (Array.isArray(targets) ? targets : []).findIndex((target) => String(target?.path ?? '').trim() === wanted) : -1;
+}
+
+/**
+ * The scripts that play an animation by name: `ce.anim.play("Control", "name")` in any of the
+ * languages (a dot or a colon before play, either quote). A rename cannot follow the name into a
+ * script safely, so the tab says which scripts still use the old one. `scripts` is the panel's
+ * list; every string in a script is searched, whatever field holds its source.
+ */
+export function scriptsPlayingAnimation(scripts, animationName) {
+  const name = String(animationName ?? '');
+  if (!name) return [];
+  const call = new RegExp(`anim\\s*[.:]\\s*play\\s*\\(\\s*(["'])[^"'\\n]*\\1\\s*,\\s*(["'])${name.replace(/[^A-Za-z0-9_]/g, '\\$&')}\\2`);
+  const mentions = (value, depth = 0) => {
+    if (typeof value === 'string') return call.test(value);
+    if (!value || typeof value !== 'object' || depth > 6) return false;
+    return Object.values(value).some((entry) => mentions(entry, depth + 1));
+  };
+  return (Array.isArray(scripts) ? scripts : [])
+    .filter((script) => mentions(script))
+    .map((script, index) => String(script?.name || script?.title || script?.id || `script ${index + 1}`));
+}
+
 /** Each target with its status attached, ready to list. */
 export function describeTargets(row, partNames = []) {
   const keyframes = row?.kind === 'keyframes';
@@ -423,7 +479,10 @@ export function unknownTriggerStates(row, stateNames = []) {
   const known = new Set([ANY_STATE, DEFAULT_STATE, ...stateNames]);
   const seen = new Set();
   const out = [];
-  for (const written of [...(row?.from ?? []), ...(row?.to ?? [])]) {
+  // A looping keyframe animation plays WHILE a To state holds and never reads From (the tab hides
+  // its chips), so a name there is not a trigger that fails to match — and had no chip to remove.
+  const fromRead = !(row?.kind === 'keyframes' && row?.iterations === 'infinite');
+  for (const written of [...(fromRead ? (row?.from ?? []) : []), ...(row?.to ?? [])]) {
     const name = String(written ?? '').trim();
     const key = name.toLowerCase();
     if (!key || known.has(key) || seen.has(key)) continue;

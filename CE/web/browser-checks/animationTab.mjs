@@ -727,7 +727,8 @@ assert.ok(pathsNow.includes('ValueChannels.mainValue'), pathsNow.join(', '));
 assert.deepEqual((await ev(() => window.__anim.storedKeyframes('seqDemo'))).at(-1), [[0, 0.5]]);
 
 // Many tracks: the list scrolls inside its own box, the ruler stays, and the tab does not move.
-for (const label of ['Rotation', 'Opacity', 'Fill colour', 'Text colour', 'Width', 'Height', 'X position']) {
+// (A path the sequence already has a track on is not added twice, so there are spares.)
+for (const label of ['Rotation', 'Opacity', 'Fill colour', 'Text colour', 'Width', 'Height', 'X position', 'Y position', 'Border colour']) {
   await ev((l) => window.__anim.chooseChange(l), label);
   await page.waitForTimeout(200);
   await ev(() => window.__anim.add());
@@ -889,9 +890,17 @@ await ev(() => window.__anim.showSide('Preview'));
 await page.waitForTimeout(500);
 await ev(() => window.__anim.clickPlay());
 const seen = new Set();
-for (let i = 0; i < 14; i += 1) { await page.waitForTimeout(120); seen.add(await firstPath()); }
+const litMeanwhile = new Set();
+for (let i = 0; i < 14; i += 1) {
+  await page.waitForTimeout(120);
+  seen.add(await firstPath());
+  for (const name of await ev(() => window.__anim.lamps())) litMeanwhile.add(name);
+}
 check('the stage plays the open sequence instead of sitting under the playhead pose', () => {
   assert.ok(seen.size > 2, `poses seen: ${[...seen].join(', ')}`);
+});
+check('and a sequence that fires lights its lamp, as a transition does', () => {
+  assert.ok(litMeanwhile.has('fixSeq'), [...litMeanwhile].join(', '));
 });
 await page.waitForTimeout(1500);
 await ev(() => window.__anim.showSide('Details'));
@@ -899,9 +908,38 @@ await page.waitForTimeout(500);
 check('closing the stage leaves the playhead pose on the canvas', async () => {});
 assert.equal(await firstPath(), atRest);
 
-// A looping preview stops when another animation is selected; its Stop button went with it.
+// A Length shorter than the last keyframe was stored and changed nothing; it stops at the keyframe.
+const lengthCell = await page.evaluateHandle(() => [...document.querySelectorAll('.setcol .r')].find((r) => /Length/.test(r.textContent)).querySelector('input'));
+await lengthCell.asElement().fill('700');
+await lengthCell.asElement().press('Enter');
+await settle();
+assert.equal((await ev(() => window.__anim.storedLoopHold('fixSeq'))).duration, 700);
+await lengthCell.asElement().fill('200');
+await lengthCell.asElement().press('Enter');
+await settle();
+check('a sequence cannot be made shorter than its last keyframe', async () => {});
+assert.equal((await ev(() => window.__anim.storedLoopHold('fixSeq'))).duration, 500);
+
+// A second track on a path the sequence already drives is not offered.
+await ev(() => window.__anim.openAdd());
+await settle();
+await ev((label) => window.__anim.chooseChange(label), fixLabels[1].split(' · ')[0]);
+await settle();
+check('a sequence is not given a second track on the same path', async () => {});
+assert.equal(await ev(() => window.__anim.addDisabledNow()), true);
+assert.match(await ev(() => document.querySelector('.addbox .hint')?.textContent ?? ''), /already has/);
+
+// A looping preview stops when the animation is edited, and when another is selected; in the
+// second case its Stop button went with it.
 await ev(() => window.__anim.clickSegment('Loop', 'Loop'));
 await settle();
+await ev(() => window.__anim.play());
+await page.waitForTimeout(300);
+assert.equal(await ev(() => !!document.querySelector('.transport .mk[aria-label="Stop"]')), true);
+await ev(() => window.__anim.clickSegment('After', 'Return'));
+await settle();
+check('an edit stops the preview, which was playing the animation as it was before', async () => {});
+assert.equal(await ev(() => !!document.querySelector('.transport .mk[aria-label="Stop"]')), false);
 await ev(() => window.__anim.play());
 await page.waitForTimeout(300);
 await ev((name) => window.__anim.selectAnimation(name), orderBefore[0]);
