@@ -12,7 +12,7 @@ import AnimationTab from '../src/CE_Application/components/AnimationTab.svelte';
 import { panels, activePanelId, selectedComponentIds } from '../src/CE_Application/stores/panels.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { createCustomComponentPartsDefaults } from '../src/CE_Application/utils/customComponentFactory.js';
-import { undo } from '../src/CE_Application/stores/history.js';
+import { initHistory, undo } from '../src/CE_Application/stores/history.js';
 import { debugDockState } from '../src/CE_Application/stores/debugDock.js';
 import { displayTabRequest } from '../src/CE_Application/stores/displayTab.js';
 import { keyframeOverlays } from '../src/CE_Application/stores/keyframeOverlays.js';
@@ -104,6 +104,11 @@ other._children.Animations = { _type: 'Animations', enabled: true, debug: false,
 panels.set([{ id: 'p1', name: 'Check', width: 900, height: 400, bgColour: 'FF1E1E1E', controls: [control, other] }]);
 activePanelId.set('p1');
 selectedComponentIds.set(new Set([CONTROL_ID]));
+
+// As the app does at start (App.svelte): without it only the tab's explicit transactions become
+// undo steps here, and an ordinary edit, a dragged group of keyframes say, is not in the history at
+// all, so an undo after one goes back past it.
+initHistory();
 
 mount(AnimationTab, { target: document.getElementById('host') });
 

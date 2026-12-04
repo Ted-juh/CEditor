@@ -1132,6 +1132,13 @@ check('dragging one of several selected keyframes moves them all, keeping their 
   assert.deepEqual(groupDragged.map((time) => time - groupDragged[0]), [0, 100, 200, 500, 600]);
 });
 assert.equal(await transportSays(), '5 keyframes selected');
+// The drag was one gesture, so one undo puts all five back and takes nothing else with them.
+await page.waitForTimeout(600);
+await ev(() => window.__anim.undo());
+await settle();
+check('one undo puts a dragged group back where it was', async () => {});
+assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
+assert.equal(await transportSays(), '5 keyframes selected', 'and they are still the selection');
 keyPoint = await keyAt(0);
 await page.mouse.click(keyPoint[0], keyPoint[1]);
 await settle();
