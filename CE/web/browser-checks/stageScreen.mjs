@@ -145,8 +145,15 @@ try {
   const trouble = stage.getByTestId('stage-trouble');
   assert.match(await trouble.innerText(), /Stuck note/);
   await shot('full');
+  // The trouble's row is kept, as tall with trouble as without: trouble coming and going moved the
+  // stage under it down and up when the row was there only while something was wrong.
+  const songTop = () => stage.getByTestId('stage-song-name').evaluate((el) => el.getBoundingClientRect().y);
+  const slotHeight = () => stage.getByTestId('stage-trouble-slot').evaluate((el) => el.getBoundingClientRect().height);
+  const withTrouble = { song: await songTop(), slot: await slotHeight() };
   await trouble.getByTestId('stage-trouble-fix').filter({ hasText: 'Silence' }).first().click();
   assert.equal(await stage.getByTestId('stage-trouble').count(), 0, 'silencing the part clears it');
+  assert.match(await stage.getByTestId('stage-trouble-clear').innerText(), /No trouble reported/, 'and the row says so, quietly');
+  assert.deepEqual({ song: await songTop(), slot: await slotHeight() }, withTrouble, 'nothing under the row moved');
 
   // Hold P to panic; a tap does nothing.
   // A held note with no part named, which only a full panic clears in the mock as natively.
@@ -214,6 +221,28 @@ try {
   // Narrow: one column, nothing wider than the window.
   await page.setViewportSize({ width: 700, height: 1000 });
   assert.equal(await stage.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false, 'no sideways scroll at 700 px');
+  // Long trouble with several fixes, wide and narrow: cut to fit the row, which keeps its height.
+  const setIssues = (issues) => page.evaluate(async (issues) => {
+    const s = await import('/src/CE_Application/stores/instrumentHost.js');
+    s.hostState.update((st) => ({ ...st, reliability: { ...st.reliability, midi: { ...st.reliability.midi, issues } } }));
+  }, issues);
+  const longTrouble = { kind: 'stuckNote', key: 'long-c3', noteName: 'C3',
+    text: 'C3 has been sounding for a long while on every part it reached, and nothing has let it go. '.repeat(4),
+    parts: [{ partId: 'p1', name: 'Stage Keys' }, { partId: 'p2', name: 'Warm Strings Layer' }, { partId: 'p3', name: 'Sub Bass Doubling' }] };
+  for (const width of [700, 1600]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await setIssues([]);
+    const clear = { song: await songTop(), slot: await slotHeight() };
+    await setIssues([longTrouble]);
+    await stage.getByTestId('stage-trouble').waitFor();
+    assert.deepEqual({ song: await songTop(), slot: await slotHeight() }, clear, `long trouble moves nothing at ${width} px`);
+    const slotBottom = await stage.getByTestId('stage-trouble-slot').evaluate((el) => el.getBoundingClientRect().bottom);
+    assert.ok(await songTop() >= slotBottom, `nothing is drawn over the row at ${width} px: the song starts under it`);
+    assert.equal(await stage.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false, `no sideways scroll at ${width} px`);
+    assert.match(await stage.getByTestId('stage-trouble').getAttribute('title'), /nothing has let it go/, 'the whole of it in the tooltip');
+    if (width === 700) await shot('trouble-narrow');
+  }
+  await setIssues([]);
   await page.setViewportSize({ width: 1600, height: 1000 });
 
   assert.deepEqual(errors, [], 'no uncaught page errors');

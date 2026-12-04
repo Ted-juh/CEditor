@@ -134,6 +134,9 @@
   const restoredNavigation = restoreHostNavigation();
   let buildWorkspace = $state(restoredNavigation.workspace);
   let activeUtility = $state(restoredNavigation.utility);
+  // The drawer down the right of the workspace: the Library opened beside the rack is a column of
+  // the rack instead (the drawer's own condition, below).
+  const utilityDrawerOpen = $derived(!!activeUtility && (activeUtility !== 'library' || buildWorkspace !== 'rack'));
 
   const buildWorkspaces = [
     { id: 'rack', label: 'Rack' },
@@ -989,14 +992,22 @@
   </aside>
   {/if}
 
-  {#if $hostLastError}
-    <div class="host-error" role="alert">
-      {$hostLastError}
-      <button type="button" onclick={() => hostLastError.set('')}>×</button>
+  <!-- The error and the five-second "Saved…" float over the top of the workspace, left of a
+       utility drawer when one is open. They were rows above the keyboard: the keyboard and the rack
+       dropped by their height when one came, and the rack came back up five seconds after every
+       save, under whatever the pointer was on. -->
+  {#if $hostLastError || $hostSaveNotice}
+    <div class="host-notices" class:beside-drawer={utilityDrawerOpen} data-testid="host-notices">
+      {#if $hostLastError}
+        <div class="host-error" role="alert">
+          <span>{$hostLastError}</span>
+          <button type="button" aria-label="Dismiss the error" onclick={() => hostLastError.set('')}>×</button>
+        </div>
+      {/if}
+      {#if $hostSaveNotice}
+        <div class="host-save-notice" role="status" data-testid="host-save-notice">{$hostSaveNotice}</div>
+      {/if}
     </div>
-  {/if}
-  {#if $hostSaveNotice}
-    <div class="host-save-notice" role="status" data-testid="host-save-notice">{$hostSaveNotice}</div>
   {/if}
 
   <!-- Total recall's one question, asked once when a session opens holding patches set to
@@ -2613,21 +2624,31 @@
     resize: vertical;
   }
 
+  /* Over the workspace, not in its column: see the markup. Above the drawer's layer, beside it. */
+  .host-notices { position: absolute; z-index: 30; top: 8px; right: 14px;
+    width: min(440px, calc(100% - 28px)); display: flex; flex-direction: column; align-items: stretch;
+    gap: 6px; pointer-events: none; }
+  .host-notices.beside-drawer { right: calc(clamp(380px, 40vw, 560px) + 14px);
+    width: min(440px, calc(100% - clamp(380px, 40vw, 560px) - 28px)); }
+  .host-notices > * { pointer-events: auto; box-shadow: 0 8px 22px #080a0caa; }
+
   .host-error {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin: 8px 14px 0;
-    padding: 6px 10px;
+    padding: 6px 6px 6px 10px;
     border: 1px solid #7a4a4a;
-    border-radius: 4px;
+    border-radius: 6px;
     background: #2a1d1d;
     color: #e4b3b3;
+    font-size: 12px;
+    overflow-wrap: anywhere;
   }
+  .host-error > button { flex: none; }
 
-  .host-save-notice { flex: none; margin: 8px 14px 0; padding: 6px 10px;
-    color: var(--host-text); background: var(--host-surface); border-left: 2px solid var(--host-accent);
+  .host-save-notice { padding: 6px 10px; border: 1px solid var(--host-line); border-left: 2px solid var(--host-accent);
+    border-radius: 6px; color: var(--host-text); background: var(--host-surface);
     font-size: 12px; overflow-wrap: anywhere; }
 
   .rack-workspace { flex: 1; min-height: 0; min-width: 0; display: flex; overflow: hidden; }

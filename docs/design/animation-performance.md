@@ -563,7 +563,12 @@ as one element (one SVG, or a canvas, that the sheet's clip moves) instead of a 
   another panel or new code to trust. Measured in Deep Zoom at 1600 x 1000: the title's top at 459.5
   px with the card, folded, unfolded and once enabled. `showcases.mjs` holds it on Domino Run (the
   card inside the canvas, the row 0 px, the fold, the panel and canvas where they were), and
-  `authoringScripts.mjs` the designer's Save file reachable with the row showing.
+  `authoringScripts.mjs` the designer's Save file reachable with the row showing. The owner then had
+  the other notices that moved what was under them changed the same way: Edit on Panel's banner,
+  which shared the row, is a card stacked with it (`CanvasNotices.svelte`); HoSTage's error and its
+  five-second "Saved…" float over the workspace's top right instead of pushing the keyboard and rack
+  down; and the Stage's trouble row is kept, one height with trouble and without, rather than laid
+  over the stage (`StageTrouble.svelte`).
 - **A label wraps in WebKitGTK that fits in Chromium.** The Reactor's hint line ("turn CORE · hold
   IGNITE · press SCRAM", 330 px wide) breaks onto a second line and overlaps what is below it in WebKitGTK; font metrics
   differ, and a label sized to fit exactly in Chromium does not fit there.

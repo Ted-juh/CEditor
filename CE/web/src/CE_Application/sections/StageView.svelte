@@ -385,7 +385,7 @@
   .stage.full.no-macros { grid-template-areas: 'status status status' 'trouble trouble trouble' 'rail hero next' 'rail hero notes' 'rail controls controls' 'rail parts parts' 'help help help'; }
   .stage.controls.no-macros { grid-template-areas: 'status status' 'trouble trouble' 'hero next' 'controls controls' '. .' 'help help'; }
   .stage-status { grid-area: status; }
-  .stage :global(.trouble) { grid-area: trouble; }
+  .stage :global(.trouble-slot) { grid-area: trouble; }
   .set-rail { grid-area: rail; }
   .hero { grid-area: hero; }
   .next-card { grid-area: next; }
@@ -530,6 +530,10 @@
   @media (max-width: 900px) {
     .stage.full, .stage.minimal, .stage.controls { grid-template-columns: minmax(0, 1fr); grid-template-rows: none;
       grid-template-areas: 'status' 'trouble' 'hero' 'next' 'notes' 'rail' 'controls' 'parts' 'macros'; }
+    /* One column of every panel is taller than a window: each takes what it holds and the stage
+       scrolls. Squeezed to share the window's height, the hero's centred song spilled over the
+       rows above and below it, the trouble row among them. */
+    .hero, .next-card, .notes-card, .set-rail { min-height: auto; }
     .song-name, .stage.minimal .song-name { font-size: 40px; }
     .bpm, .stage.minimal .bpm { font-size: 40px; }
     .stage-status { flex-wrap: wrap; }

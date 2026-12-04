@@ -209,6 +209,10 @@ try {
     await page.getByTestId('host-library-close').click();
   }
   await page.setViewportSize({ width: 1280, height: 940 });
+  // The save message and the error float over the workspace. As rows above the keyboard they moved
+  // it and the rack down when they came, and back up five seconds after every save.
+  const keyboardTop = () => page.getByTestId('host-keyboard').evaluate((el) => el.getBoundingClientRect().y);
+  const still = await keyboardTop();
   for (const [id, command] of [['host-save-preset', 'saveUserPreset'], ['host-save-chain', 'saveChainToLibrary'], ['host-save-rack', 'saveRackToLibrary']]) {
     const save = page.getByTestId('host-dock').getByTestId(id);
     assert.match(await save.getAttribute('title'), /library/);
@@ -217,12 +221,16 @@ try {
     assert.ok(await page.evaluate(command => window.soundCommands.some(c => c.cmd === command), command));
     await page.evaluate(() => window.soundEvent('instrumentHostLibrarySaved', { name: 'Warm lead' }));
     assert.equal(await page.getByTestId('host-save-notice').innerText(), 'Saved “Warm lead” to library.');
+    assert.equal(await keyboardTop(), still, 'the saved message moves nothing');
   }
   await page.getByTestId('host-save-notice').waitFor({ state: 'detached', timeout: 6500 });
+  assert.equal(await keyboardTop(), still, 'nor does its going');
   await page.getByTestId('host-dock').getByTestId('host-save-rack').click();
   await page.evaluate(() => window.soundEvent('instrumentHostError', { message: 'Could not save the rack: library is not writable.' }));
   assert.equal(await page.getByTestId('host-save-notice').count(), 0);
   await page.getByRole('alert').filter({ hasText: 'library is not writable' }).waitFor();
+  assert.equal(await keyboardTop(), still, 'nor does an error');
+  assert.equal(await page.getByTestId('host-notices').evaluate((el) => getComputedStyle(el).position), 'absolute');
   const dock = page.getByTestId('host-dock');
   const button = name => dock.getByRole('button', { name, exact: true });
   await button('Save current rack as').click();

@@ -615,7 +615,10 @@ Switch the header to **Stage**. HoSTage shows the stage screen and turns on **St
 - **Controls**: the knobs of the current control page (they move when you turn the hardware), the
   scene buttons, the parts and the macros.
 - When something goes wrong while you play — a plugin that stopped or is restarting, a stuck note, a
-  MIDI input that disappeared — a banner says what, with a button to fix it where there is one.
+  MIDI input that disappeared — the row under the status says what, with a button to fix it where
+  there is one, and **Hide** to put it away until it changes. The row is there all the time and says
+  "No trouble reported" when nothing is wrong, so the stage never moves when trouble comes or goes.
+  Long trouble is cut to fit; point at it to read all of it.
 
 ### Keys
 

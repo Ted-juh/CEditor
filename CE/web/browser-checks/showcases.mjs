@@ -9,7 +9,8 @@
  *   - Gear Train: a drag on the Drive knob turns the gears' scene
  *   - Domino Run: its script waits behind the trust banner, and the marker that needs it says so;
  *     once enabled, the dominoes' marker plays the ball and the ball's the bell. The banner is a
- *     card over the canvas that folds to a chip and back, and enabling the scripts moves nothing
+ *     card over the canvas that folds to a chip and back, an Edit on Panel card stacks under it,
+ *     and enabling the scripts moves nothing
  *   - Clockwork: once its script is enabled, each hand's scene is held at the time of day
  *   - JU-06A: a key lights while its note is held and goes back when it is let go, and stays back
  *     when another note comes
@@ -148,29 +149,54 @@ try {
       const box = (el) => { const r = el?.getBoundingClientRect(); return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null; };
       return { panel: box(document.querySelector('.panel-surface')), canvas: box(document.querySelector('.canvas-area')),
         card: box(document.querySelector('.canvas-area aside.script-trust.card')),
+        edit: box(document.querySelector('.canvas-area aside.set-edit.card')),
         row: document.querySelector('.trust-area')?.offsetHeight ?? null };
     });
     const paused = await place();
-    await page.getByRole('button', { name: 'Hide this notice' }).click();
+    await page.getByRole('button', { name: 'Hide the paused-scripts notice' }).click();
     await kit.settle(200);
     const folded = { chip: await page.getByRole('button', { name: 'Scripts paused' }).count(),
       enable: await page.getByRole('button', { name: 'Enable scripts for this session' }).count() };
     await page.getByRole('button', { name: 'Scripts paused' }).click();
     await kit.settle(200);
+    // Edit on Panel was the same kind of row, and is the same kind of card: under this one.
+    await page.evaluate(async () => {
+      const { placeFamilyControlForEditing } = await window.__ceImport('/src/CE_Application/stores/setFromControl.js');
+      placeFamilyControlForEditing('tolex', 'Knob');
+    });
+    await kit.settle(600);
+    const both = await place();
+    await page.getByRole('button', { name: 'Hide the Edit on Panel notice' }).click();
+    await kit.settle(200);
+    const editFolded = { chip: await page.getByRole('button', { name: 'Editing Knob' }).count(),
+      apply: await page.getByRole('button', { name: 'Apply to Set' }).count() };
+    await page.getByRole('button', { name: 'Editing Knob' }).click();
+    await kit.settle(200);
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await kit.settle(600);
+    const cancelled = await place();
     await page.getByRole('button', { name: 'Enable scripts for this session' }).click();
     await kit.settle(2600);
     const enabled = await place();
+    const inside = (box, canvas) => !!box && box.x >= canvas.x && box.y >= canvas.y && box.x + box.w <= canvas.x + canvas.w
+      && box.y + box.h <= canvas.y + canvas.h;
     check('Domino Run: the trust banner is a card over the canvas, and enabling the scripts moves nothing', () => {
       assert.equal(paused.row, 0, 'the window\'s row stays empty while the canvas shows the card');
-      const { card, canvas } = paused;
-      assert.ok(card && card.x >= canvas.x && card.y >= canvas.y && card.x + card.w <= canvas.x + canvas.w
-        && card.y + card.h <= canvas.y + canvas.h, `inside the canvas: ${JSON.stringify(paused)}`);
+      assert.ok(inside(paused.card, paused.canvas), `inside the canvas: ${JSON.stringify(paused)}`);
       assert.deepEqual(folded, { chip: 1, enable: 0 }, 'the × folds it to a chip, scripts still paused');
       assert.equal(enabled.card, null, 'gone once enabled');
       for (const key of ['x', 'y', 'w', 'h']) {
-        assert.ok(Math.abs(enabled.panel[key] - paused.panel[key]) < 0.5, `the panel stays put: ${JSON.stringify(paused.panel)} -> ${JSON.stringify(enabled.panel)}`);
-        assert.ok(Math.abs(enabled.canvas[key] - canvas[key]) < 0.5, `so does the canvas: ${JSON.stringify(canvas)} -> ${JSON.stringify(enabled.canvas)}`);
+        assert.ok(Math.abs(enabled.panel[key] - cancelled.panel[key]) < 0.5, `the panel stays put: ${JSON.stringify(cancelled.panel)} -> ${JSON.stringify(enabled.panel)}`);
+        assert.ok(Math.abs(enabled.canvas[key] - cancelled.canvas[key]) < 0.5, `so does the canvas: ${JSON.stringify(cancelled.canvas)} -> ${JSON.stringify(enabled.canvas)}`);
       }
+    });
+    check('Domino Run: Edit on Panel is a card under the trust banner, folds to a chip, and goes with Cancel', () => {
+      assert.equal(both.row, 0, 'the window\'s row stays empty');
+      assert.ok(inside(both.card, both.canvas) && inside(both.edit, both.canvas), `both inside the canvas: ${JSON.stringify(both)}`);
+      assert.ok(both.edit.y >= both.card.y + both.card.h, `one under the other: ${JSON.stringify(both)}`);
+      assert.deepEqual(editFolded, { chip: 1, apply: 0 });
+      assert.equal(cancelled.edit, null, 'Cancel ends it');
+      assert.ok(cancelled.card, 'and the scripts are still paused');
     });
     const ball = await anims(ids.Ball);
     await kit.settle(1400);

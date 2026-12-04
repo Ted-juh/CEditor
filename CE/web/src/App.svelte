@@ -543,8 +543,8 @@
       </div>
     {/if}
 
-    <!-- "Scripts are paused": a row of its own, empty unless the panel's scripts wait for trust and
-         no canvas shows them as a card (the panel canvas does, so enabling them moves nothing). -->
+    <!-- "Scripts are paused" and Edit on Panel: a row of their own, empty unless one shows and no
+         canvas shows it as a card (the panel canvas does: components/CanvasNotices.svelte). -->
     <div class="trust-area">
       <ScriptTrustBanner />
       <SetEditBanner />

@@ -527,8 +527,10 @@ changed: the window names a copy of it, the change goes into the copy, and the p
 The control then inherits the applied values from the set again. It is one undo step.
 
 **Edit on Panel**, in Settings → Control Sets, starts from the set instead: it places one of the family's
-controls on the open panel, selected, with a banner above the status bar. Style it, then press **Apply
-to Set** in the banner, or **Cancel** to take it away.
+controls on the open panel, selected, with a card in the bottom-left corner of the canvas (under the
+"Scripts are paused" card when that shows too). Style it, then press **Apply to Set** on the card, or
+**Cancel** to take it away. The card's **×** folds it to an **Editing <family>** chip, which opens it
+again.
 
 A family can also use a **library component** instead of a design. In Settings → Control Sets, the
 family's design list has a **Library components** group with the components in your library that can
