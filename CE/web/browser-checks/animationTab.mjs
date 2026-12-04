@@ -1139,6 +1139,20 @@ await settle();
 check('one undo puts a dragged group back where it was', async () => {});
 assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
 assert.equal(await transportSays(), '5 keyframes selected', 'and they are still the selection');
+// A held arrow key is one gesture too: the repeats land inside the history's debounce, so however
+// far the group went, one undo brings it all the way back.
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')[0].focus());
+for (let i = 0; i < 4; i += 1) {
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.waitForTimeout(60);
+}
+await settle();
+assert.deepEqual(await multiTimes(), [400, 500, 600, 900, 1000]);
+await page.waitForTimeout(600);
+await ev(() => window.__anim.undo());
+await settle();
+check('a held arrow key on a group is one undo step, however far it went', async () => {});
+assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
 keyPoint = await keyAt(0);
 await page.mouse.click(keyPoint[0], keyPoint[1]);
 await settle();
