@@ -43,8 +43,8 @@ test('menu is declared, panel-view only, under ce.ui, and right-click has an eve
 test('a row is text or a table, and a text row is its own id', () => {
   const read = normalizeMenuItems(['Reset', { id: 'lock', label: 'Locked', checked: true, hint: 'L' }]);
   assert.equal(read.rows, 2);
-  assert.deepEqual(read.items[0], { id: 'Reset', label: 'Reset', checked: false, enabled: true, hint: '', danger: false, path: ['Reset'], items: null });
-  assert.deepEqual(read.items[1], { id: 'lock', label: 'Locked', checked: true, enabled: true, hint: 'L', danger: false, path: ['lock'], items: null });
+  assert.deepEqual(read.items[0], { id: 'Reset', label: 'Reset', checked: false, enabled: true, hint: '', icon: '', danger: false, path: ['Reset'], items: null });
+  assert.deepEqual(read.items[1], { id: 'lock', label: 'Locked', checked: true, enabled: true, hint: 'L', icon: '', danger: false, path: ['lock'], items: null });
 });
 
 test('separators at the top, the bottom and doubled are dropped; the ones between rows stay', () => {

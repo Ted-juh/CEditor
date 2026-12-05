@@ -18,7 +18,7 @@ await mkdir(out, { recursive: true });
 // It splits itself. Run whole, it starts as many copies of itself as parallelSlots.mjs has workers,
 // copy i of n running cases i, i + n, i + 2n... (CEDITOR_BEHAVIOR_SHARD="i/n"), each with its own
 // dev-server port, Vite cache and output folder (worker-i), and puts their results back in case
-// order in results.json. One at a time, the 96 cases took seventeen minutes. CEDITOR_BEHAVIOR_CASE
+// order in results.json. One at a time, the 96 cases then took seventeen minutes. CEDITOR_BEHAVIOR_CASE
 // runs in one process, since a few named cases are not worth several browsers.
 const shard = /^(\d+)\/(\d+)$/.exec(process.env.CEDITOR_BEHAVIOR_SHARD ?? '');
 if (!shard && !process.env.CEDITOR_BEHAVIOR_CASE && workerCount() > 1) process.exit(await runShards(workerCount()));
@@ -1099,6 +1099,37 @@ try {
       await props.getByTitle('Enter Preview',{exact:true}).click();const one=await key('1').boundingBox();await page.mouse.move(one.x+one.width/2,one.y+one.height/2);await page.mouse.down();await settle();assert.equal(await svg().locator('rect').first().evaluate(e=>getComputedStyle(e).fill),'rgb(255, 255, 0)');await page.mouse.up();
       await props.getByTitle('Exit Preview',{exact:true}).click();await tab('Numpad');await toggle('Readout');await toggle('Enter key');await toggle('Clear key');await choose('Idle readout','value');
     };await verify();await reopen(id);await verify();
+  });
+  await check('Menu button drops its authored rows and a row sets another control in Preview and after reopening',async()=>{
+    // The menu is written on the Core tab (sections/MenuEditor.svelte): opens on a click, one row
+    // that sets the knob beside it. What a pick does is the menu's own (utils/menuModel.js).
+    const id=await fixture('MomentaryButton',{},[],[{type:'Knob',sections:{Core:{name:'Cutoff'},Transform:{x:420,y:50,width:80,height:80}}}]);
+    await tab('Core');
+    await props.getByRole('radio',{name:'click',exact:true}).click();
+    await props.getByRole('button',{name:'Add row',exact:true}).click();await settle();
+    const field=async(name,value)=>{const f=props.getByLabel(name,{exact:true});await f.fill(String(value));await f.press('Enter');await settle();};
+    await field('Row label','Full');
+    await props.getByLabel('Row action',{exact:true}).selectOption('setValue');await settle();
+    await field('Row target','Cutoff');await field('Row value','1');
+    const row=()=>page.locator('.script-menu.placed .menu-row[data-id="row1"]');
+    const verify=async()=>{
+      await props.getByTitle('Enter Preview',{exact:true}).click();
+      const b=await node(id).boundingBox();
+      await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
+      await row().waitFor();
+      assert.equal((await row().locator('.label').textContent()).trim(),'Full');
+      assert.equal(await row().getAttribute('aria-checked'),null,'the knob is not at 1 yet, so the row is not ticked');
+      const m=await page.locator('.script-menu.placed').boundingBox();
+      assert.ok(m.y>=b.y+b.height-1,'the menu hangs under the button');
+      await row().click();await settle();
+      assert.equal(await page.locator('.script-menu.placed').count(),0,'a pick closes the menu');
+      await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
+      await row().waitFor();
+      assert.equal(await row().getAttribute('aria-checked'),'true','picking the row set the knob, and the row is ticked for it');
+      await page.keyboard.press('Escape');await settle();
+      await props.getByTitle('Exit Preview',{exact:true}).click();
+    };
+    await verify();await reopen(id);await verify();
   });} finally {
   await writeFile(join(out,'results.json'),JSON.stringify({results,errors},null,2));
   await browser.close(); await server.close();

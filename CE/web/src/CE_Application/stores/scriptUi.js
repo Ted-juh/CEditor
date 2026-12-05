@@ -203,7 +203,7 @@ export function answerDialog(label) {
 
 /** The open menu, or null: { id, title, width, at, items }. `at` is { x, y } in the panel's own
  *  coordinates, or { controlId } for a menu that drops down under a control. An item is
- *  { separator: true } or { id, label, checked, enabled, hint, danger, path, items }. */
+ *  { separator: true } or { id, label, checked, enabled, hint, icon, danger, path, items }. */
 export const scriptMenu = writable(null);
 
 export const MENU_MAX_ROWS = 500;
@@ -252,6 +252,8 @@ export function normalizeMenuItems(list, depth = 1, path = []) {
       checked: table && raw.checked === true,
       enabled: !(table && raw.enabled === false),
       hint: table ? textOf(raw.hint) : '',
+      // An icon by its name or id in the icon library; the menu looks it up when it draws the row.
+      icon: table ? textOf(raw.icon) : '',
       danger: table && textOf(raw.kind).toLowerCase() === 'danger',
       path: [...path, id],
       items: null,
@@ -291,6 +293,8 @@ export function openMenu(opts, onPick) {
     title: textOf(o.title),
     width: Number.isFinite(width) && width > 0 ? width : 0,
     at: isTable(o.at) ? o.at : { ...pointerAt },
+    // The control whose own menu this is (an authored menu), '' for one a script opened.
+    owner: textOf(o.owner),
     items: read.items,
   });
   return { id };
@@ -305,6 +309,7 @@ export function answerMenu(item, menuId) {
   if (!p || p.answered || (menuId != null && menuId !== p.id)) return false;
   p.answered = true;
   pendingMenu = null;
+  lastClosedMenu = { owner: get(scriptMenu)?.owner ?? '', at: nowMs() };
   scriptMenu.set(null);
   // Cleared before the callback runs, so a callback that opens another menu gets to.
   if (p.onPick) p.onPick(item ? { id: item.id, label: item.label, path: [...item.path] } : undefined);
@@ -312,6 +317,12 @@ export function answerMenu(item, menuId) {
 }
 
 export function menuOpen() { return pendingMenu != null; }
+
+// Whose menu closed last, and when. A press on a menu button whose menu is open closes it (any
+// press outside a menu does), and the click that follows must not open it again.
+const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+let lastClosedMenu = { owner: '', at: 0 };
+export function lastMenuClosed() { return lastClosedMenu; }
 
 /** Is a dialog on screen right now? Exposed to scripts through ce.ui.state(): dialog() returning
  *  false could mean "nobody to ask" or "one already open", and those want different handling. */

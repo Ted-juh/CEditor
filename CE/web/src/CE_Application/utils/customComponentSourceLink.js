@@ -53,6 +53,9 @@ const INSTANCE_CORE_KEYS = new Set([
   // (customComponentFromControls.js, exportParameters.keepHostParameterIds). A DAW's automation
   // belongs to this copy, not to the package.
   'hostParameters',
+  // The copy's own menu (utils/menuModel.js): what a right-click on this knob offers is said on
+  // the panel it sits on, as its tooltip is.
+  'menu',
 ]);
 
 // What a copy a set placed for a knob holds of that knob (utils/setLibraryComponents.js): its

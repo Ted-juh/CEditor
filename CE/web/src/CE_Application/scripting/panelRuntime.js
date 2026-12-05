@@ -78,7 +78,7 @@ import { recallNoProfileWords } from './presetWords.js';
 import { addScriptTrace } from '../stores/scriptConsole.js';
 import { envelopeRefusal, envelopePointParts } from './animEnvelope.js';
 import { availableFonts, storedIcons } from '../stores/appSettings.js';
-import { documentIcons } from '../utils/documentIcons.js';
+import { documentIcons, resolveIcon } from '../utils/documentIcons.js';
 import { layoutModeForIcon } from '../utils/iconLayout.js';
 import { currentDocumentFonts } from '../utils/fontSources.js';
 // ce.image (§50). The file cache is how a path source becomes something renderable, which is also
@@ -5690,8 +5690,31 @@ function uiMenuImpl(scriptId, opts, onPick, ownerName) {
   }
   const opened = uiMenuStore({ items: o.items, title: o.title, width: realNumber(o.width), at }, answer);
   if (opened.problem) return refuse(opened.problem);
+  // A row's icon is one of the icon library's, by name. One that is not there costs the row its
+  // picture and nothing else, so the menu opens and the name is said once.
+  const missing = new Set();
+  const look = (items) => {
+    for (const item of Array.isArray(items) ? items : []) {
+      if (!item || typeof item !== 'object') continue;
+      const icon = typeof item.icon === 'string' ? item.icon.trim() : '';
+      if (icon && !resolveIcon({ assetId: icon, name: icon }, get(storedIcons), get(documentIcons))) missing.add(icon);
+      look(item.items);
+    }
+  };
+  look(o.items);
+  for (const icon of missing) uiSaid(`ce.ui.menu: no icon is named "${icon}" in the icon library, so its row is shown without one.`);
   return true;
 }
+
+/* A control's own menu (utils/menuModel.js) is authored, not scripted, and has to work on a panel
+ * with no script at all. Its rows still change values and run actions, and these are the doors a
+ * script's own set(), get() and run() go through: the value is live state in the editor and the
+ * player alike, and a bound control's write reaches the device as the script's would. */
+export function menuReadValue(name) { return getValue(`${name}.value`); }
+export function menuWriteValue(name, value) {
+  return withDocumentWriteBatch(() => setValue(`${name}.value`, value));
+}
+export function menuRunAction(ref, pick) { return runAction(ref, pick); }
 
 // @module ce.draw
 /* -------------------------------------------------------------------------------- ce.draw */

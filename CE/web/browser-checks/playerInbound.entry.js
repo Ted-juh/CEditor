@@ -186,6 +186,50 @@ const panelWithMenu = {
   ],
 };
 
+// A panel whose menus are authored, not scripted (playerMenu.mjs): the cutoff knob has a context
+// menu of its own, two buttons are menu buttons, and the panel has a menu for its background.
+const menuRow = (fields) => ({ hint: '', icon: '', iconName: '', action: 'none', target: '', value: '', run: '', enabled: true, danger: false, parent: '', ...fields });
+function withOwnMenus(scripts) {
+  const controls = panelDocument.controls.map((control) => JSON.parse(JSON.stringify(control)));
+  const cutoff = controls.find((control) => control._children.Core.id === 'cutoff');
+  cutoff._children.Core.menu = {
+    opens: 'right-click', title: 'Cutoff', width: 0, reset: true,
+    rows: [
+      menuRow({ id: 'low', label: 'Low', action: 'setValue', value: '10' }),
+      menuRow({ id: 'high', label: 'High', action: 'setValue', value: '100', hint: 'H' }),
+      { id: 'sep1', separator: true, parent: '' },
+      menuRow({ id: 'other', label: 'Other knobs' }),
+      menuRow({ id: 'tempoUp', label: 'Tempo to 90', action: 'setValue', target: 'tempo', value: '90', parent: 'other' }),
+      menuRow({ id: 'shout', label: 'Shout', action: 'script', run: 'shout', parent: 'other' }),
+      menuRow({ id: 'mine', label: 'Script row' }),
+    ],
+  };
+  const button = (id, x, rows) => createControl('MomentaryButton', {
+    Core: { id, name: id, menu: { opens: 'click', title: '', width: 0, reset: false, rows } },
+    Transform: { x, y: 20, width: 70, height: 26 },
+  });
+  return {
+    ...panelDocument,
+    menu: { opens: 'right-click', title: '', width: 0, reset: false, rows: [menuRow({ id: 'about', label: 'About this panel' })] },
+    controls: [
+      ...controls,
+      button('File', 220, [menuRow({ id: 'new', label: 'New' }), menuRow({ id: 'low', label: 'Cutoff low', action: 'setValue', target: 'cutoff', value: '10' })]),
+      button('Edit', 295, [menuRow({ id: 'undo', label: 'Undo' })]),
+    ],
+    scripts,
+  };
+}
+const panelWithOwnMenus = withOwnMenus([]);
+const panelWithOwnMenusHeard = withOwnMenus([
+  keysScript('own-pick', 'onMenuPick', 'function onMenuPick(info) { log("PICKED " + info.id + " " + info.path.join("/") + " " + info.label); }'),
+  keysScript('own-ready', 'onPanelReady', [
+    'function onPanelReady() {',
+    '  defineAction("shout", function (pick) { log("SHOUT " + pick.id); });',
+    '  log("OWN READY");',
+    '}',
+  ].join('\n')),
+]);
+
 // What the Player would fetch over the bridge, under the profile id it defaults to.
 profileSources.set({
   'roland-gaia': { profileId: 'roland-gaia', source: JSON.stringify(gaiaProfile), native: true },
@@ -194,7 +238,7 @@ profileSources.set({
 mount(Player, { target: document.getElementById('host') });
 
 window.__player = {
-  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : panelDocument }),
+  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : variant === 'own' ? panelWithOwnMenus : variant === 'ownHeard' ? panelWithOwnMenusHeard : panelDocument }),
   // What the panel's scripts said, and a control's preview session (playerKeys.mjs).
   trace: () => get(scriptTrace).map((t) => t.message),
   session: (controlId) => get(panelPreviewSessions)?.[controlId] ?? null,

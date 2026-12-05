@@ -637,6 +637,7 @@ export const CONTROL_EVENTS = [
   { id: 'pointerMove', fn: 'onPointerMove', payload: 'mouse', summary: 'The mouse moved while a button was held down on the control. `mouse.x` and `mouse.y` give the new position.' },
   { id: 'pointerUp', fn: 'onPointerUp', payload: 'mouse', summary: 'The mouse button was released.' },
   { id: 'contextMenu', fn: 'onContextMenu', payload: 'mouse', summary: 'The control was right-clicked, or the menu key was pressed with it focused: the moment for `ce.ui.menu()`. `mouse.x` and `mouse.y` say where, inside the control, `mouse.modifiers` the keys held, and `mouse.keyboard` is true when it came from the keyboard.' },
+  { id: 'menuPick', fn: 'onMenuPick', payload: 'info', summary: 'A row of the control\'s own menu was picked, the menu set up in its Core tab. `info.id` is the row\'s id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu.' },
   { id: 'hoverStart', fn: 'onHoverStart', payload: null, summary: 'The mouse pointer moved onto the control.' },
   { id: 'hoverEnd', fn: 'onHoverEnd', payload: null, summary: 'The mouse pointer left the control.' },
   { id: 'wheel', fn: 'onWheel', payload: 'wheel', summary: 'The mouse wheel was turned over the control. `wheel.delta` says how far, and in which direction.' },
@@ -1666,6 +1667,7 @@ export const COMMANDS = [
       'No rows, a row without a label, more than 500 rows or a submenu too deep: false, with a console error, and `onPick` called with nothing.',
       'The arrow keys move, Right opens a submenu and Left closes it, Enter picks, and a letter goes to the next row that starts with it.',
       'It is drawn inside the panel: a long menu scrolls, and one near an edge opens the other way.',
+      'An `icon` the icon library does not have: the row is shown without one, with a console warning.',
     ],
     runtime: RUNTIME_WEBVIEW,
     params: [
@@ -1674,6 +1676,7 @@ export const COMMANDS = [
           { name: 'items', type: 'list', required: true, sample: '{ "Reset", { id = "lock", label = "Locked", checked = true } }',
             summary: 'The rows, top to bottom. Each is text, or a table: `label`, `id` (what `onPick` is given; the label when left out), '
               + '`checked` (a tick), `enabled` (false greys it), `hint` (dim text at the right, for a shortcut or a value), '
+              + '`icon` (the name of an icon in the icon library, drawn where the tick goes), '
               + '`kind` ("danger" draws it as a warning), `items` (a submenu), '
               + 'or `separator = true` for a dividing line.' },
           { name: 'at', type: 'text or table', default: 'the pointer', sample: '"self"',

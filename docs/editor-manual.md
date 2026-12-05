@@ -310,6 +310,49 @@ box. A flat button keeps the text printed on its face, where it lights up and mo
 **+ Text** works there too, if you would rather have the words beside it. Sets drawn as
 illustrations (Iris, Satellite and the classic forms) print their captions as part of the drawing.
 
+### A menu on a control
+
+Any control can have a menu of its own, and so can the panel. Select the control, open its
+**Core** tab and scroll to **Menu** and **Menu rows**; for the panel's own menu, click the empty
+canvas and look in the panel's **Core** tab.
+
+**Opens** says how the menu is reached:
+
+- **off**: the control has no menu. This is how every control starts.
+- **right-click**: a context menu. It opens where you right-click the control in Preview and in
+  the exported plugin.
+- **click**: the control is a menu button. A click drops the menu under it, and a second click
+  closes it. Put several menu buttons side by side and they work as a menu bar: with one open,
+  pointing at the next opens that one.
+
+**Title** puts a heading above the rows, **Width** sets how wide the menu is (0 fits the longest
+row), and **Reset row** adds a first row, *Reset to default*, that puts the control back to its
+default value.
+
+**Add row** adds a row and **Add separator** a dividing line. Each row has a label, an id, an
+optional hint shown at the right (a shortcut or a value), an optional icon from your icon library,
+and what picking it does:
+
+| Action | What picking the row does |
+|---|---|
+| **Nothing** | Nothing by itself. A script hears `onMenuPick` and decides. |
+| **Set value** | Sets a control to the value you type. Leave the value empty for its default. |
+| **Toggle value** | Switches a control between its two values, or between the ends of its range. |
+| **Cycle value** | Moves a control to its next value, and from the last back to the first. |
+| **Choose value** | Opens a submenu of the control's own value rows, with the current one ticked. |
+| **Run action** | Runs an action a script defined with `defineAction()`. |
+
+The control a row changes is the one whose menu it is, unless you name another in the row. A row
+that sets a value is ticked while the control holds that value. To make a submenu, choose a row in
+another row's **Under** list; a menu goes three levels deep at most. **Enabled** off greys a row,
+**Danger** draws it as a warning, and the arrows move a row up and down the list.
+
+A value a row sets is sent to your synth exactly as if you had moved the control. A panel's own
+menu opens for a right-click anywhere no control has a context menu of its own.
+
+A script can open a menu too, with `ce.ui.menu()`; if it does so in `onContextMenu` on a control
+that also has rows of its own, the script's menu is the one that stays open.
+
 ### Containers and grouping
 
 A **container** holds other controls, so that they move together. **Ctrl+G** (Edit → Group into

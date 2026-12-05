@@ -23,6 +23,18 @@
   import Check from 'lucide-svelte/icons/check';
   import ChevronRight from 'lucide-svelte/icons/chevron-right';
   import { scriptMenu, answerMenu } from '../stores/scriptUi.js';
+  import { storedIcons } from '../stores/appSettings.js';
+  import { documentIcons, resolveIcon } from '../utils/documentIcons.js';
+
+  // A row's icon is one of the icon library's, by id or by name: the same lookup a button's icon
+  // goes through, so a panel that carries its icons shows them here too. A vector icon is drawn
+  // in the row's own colour, and so greys with a row that is off; a photograph is shown as it is.
+  function iconOf(item) {
+    const icon = item?.icon ? resolveIcon({ assetId: item.icon, name: item.icon }, $storedIcons, $documentIcons) : null;
+    if (!icon?.dataUrl) return null;
+    const vector = icon.isVector === true || /^data:image\/svg/.test(icon.dataUrl);
+    return { url: icon.dataUrl, vector };
+  }
 
   let { surface = null, scale = 1, panelWidth = 0, panelHeight = 0 } = $props();
 
@@ -266,6 +278,7 @@
         {#if item.separator}
           <div class="menu-rule" role="separator"></div>
         {:else}
+          {@const icon = item.checked ? null : iconOf(item)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <div
             class="menu-row"
@@ -284,7 +297,11 @@
             onpointerenter={() => openRow(level, index)}
             onclick={(event) => { event.stopPropagation(); pick(level, index); }}
           >
-            <span class="tick" aria-hidden="true">{#if item.checked}<Check size={13} />{/if}</span>
+            <span class="tick" aria-hidden="true">
+              {#if item.checked}<Check size={13} />
+              {:else if icon?.vector}<span class="row-icon" style={`-webkit-mask-image:url("${icon.url}");mask-image:url("${icon.url}");`}></span>
+              {:else if icon}<img class="row-icon" src={icon.url} alt="" />{/if}
+            </span>
             <span class="label">{item.label}</span>
             {#if item.hint}<span class="hint">{item.hint}</span>{/if}
             {#if item.items?.length}<span class="more" aria-hidden="true"><ChevronRight size={13} /></span>{/if}
@@ -347,6 +364,12 @@
   .menu-row.danger:not(.off) { color: #FF8A80; }
 
   .tick, .more { display: flex; align-items: center; justify-content: center; }
+  .row-icon { display: block; width: 14px; height: 14px; object-fit: contain; }
+  span.row-icon {
+    background: currentColor;
+    -webkit-mask: center / contain no-repeat;
+    mask: center / contain no-repeat;
+  }
   .label { overflow: hidden; text-overflow: ellipsis; }
   .hint { margin-left: 14px; color: #8E99A5; font-size: 11px; }
   .more { color: #9AA5B1; }

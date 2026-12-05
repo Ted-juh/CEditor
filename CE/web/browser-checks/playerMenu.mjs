@@ -18,6 +18,16 @@
  *   drops      Ctrl+M opens a menu under the tempo knob, as wide as it; a letter and Enter pick
  *   keyboard   the menu key on a focused control raises onContextMenu from the control's middle
  *
+ * And a control's own menu (utils/menuModel.js), on the 'own' panel, which has no script at all:
+ *
+ *   own        a right-click on the knob opens its authored rows under a reset row; a pick sets the
+ *              value, the row that holds the value is ticked, and the reset row puts it back
+ *   target     a row in a submenu sets another control
+ *   button     a click on a menu button drops its menu under it and a second click closes it; with
+ *              one open, pointing at the next menu button opens that one
+ *   panel      a right-click where no control has a menu of its own opens the panel's
+ *   heard      with scripts, onMenuPick is told the row, and a row runs a named action
+ *
  * Run by `npm run test:browser` (after the scenery build, as playerInbound is).
  */
 import { chromium } from 'playwright-core';
@@ -232,6 +242,98 @@ try {
   await page.keyboard.press('Escape');
   await gone();
   console.log('PASS keyboard');
+
+  /* --- A control's own menu: rows authored in its Core tab, no script anywhere. ------------- */
+  const value = (id) => page.evaluate((controlId) => window.__player.value(controlId), id);
+  const pickRow = async (level, id) => { const at = await rowPoint(level, id); await page.mouse.click(at.x, at.y); };
+  await page.evaluate(() => window.__player.load('own'));
+  await page.waitForFunction(() => document.querySelectorAll('[data-control-id]').length >= 8, null, { timeout: 30000 });
+
+  // own: a right-click opens the knob's rows, the reset row first; a pick sets the value.
+  await rightClick('cutoff');
+  await shown();
+  levels = await menu();
+  assert.equal(levels[0].title, 'Cutoff');
+  assert.deepEqual(levels[0].rows.map((r) => r.id), ['reset', 'low', 'high', 'other', 'mine']);
+  assert.equal(levels[0].rules, 2, 'a line under the reset row and the authored one');
+  assert.equal(levels[0].rows.find((r) => r.id === 'high').hint, 'H');
+  await pickRow(0, 'high');
+  await gone();
+  await until(async () => Number(await value('cutoff')) === 100, 'picking High set the knob to 100');
+  await rightClick('cutoff');
+  await shown();
+  levels = await menu();
+  assert.deepEqual(levels[0].rows.filter((r) => r.ticked).map((r) => r.id), ['high'], 'the row whose value the knob holds is ticked');
+  await pickRow(0, 'reset');
+  await gone();
+  await until(async () => Number(await value('cutoff')) !== 100, 'the reset row put the knob back');
+  console.log('PASS own');
+
+  // target: a row in a submenu sets another control.
+  await rightClick('cutoff');
+  await shown();
+  const other = await rowPoint(0, 'other');
+  await page.mouse.move(other.x, other.y);
+  await shown(2);
+  await pickRow(1, 'tempoUp');
+  await gone();
+  await until(async () => Number(await value('tempo')) === 90, 'the submenu row set the tempo knob');
+  console.log('PASS target');
+
+  // button: a click on a menu button drops its menu under it; a second click closes it.
+  const file = await middleOf('File');
+  await page.mouse.click(file.x, file.y);
+  await shown();
+  levels = await menu();
+  assert.deepEqual(levels[0].rows.map((r) => r.id), ['new', 'low']);
+  assert.ok(levels[0].top >= file.bottom - 1 && Math.abs(levels[0].left - file.left) < 3, 'the menu hangs under the button');
+  await page.mouse.click(file.x, file.y);
+  await gone();
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal((await menu()).length, 0, 'and the click that closed it did not open it again');
+  // bar: with one open, pointing at the next menu button opens that one.
+  await page.mouse.click(file.x, file.y);
+  await shown();
+  const edit = await middleOf('Edit');
+  await page.mouse.move(edit.x, edit.y);
+  await until(async () => (await menu())[0]?.rows[0]?.id === 'undo', 'pointing at Edit opened its menu');
+  await page.mouse.move(file.x, file.y);
+  await until(async () => (await menu())[0]?.rows[0]?.id === 'new', 'and back again');
+  await pickRow(0, 'low');
+  await gone();
+  await until(async () => Number(await value('cutoff')) === 10, 'a menu button row set the knob');
+  console.log('PASS button');
+
+  // panel: a right-click where no control has a menu opens the panel's.
+  const box = await surface();
+  await page.mouse.click(box.right - 20, box.top + 140, { button: 'right' });
+  await shown();
+  assert.deepEqual((await menu())[0].rows.map((r) => r.id), ['about']);
+  await page.keyboard.press('Escape');
+  await gone();
+  await rightClick('tempo');
+  await shown();
+  assert.deepEqual((await menu())[0].rows.map((r) => r.id), ['about'], 'on a control with no menu of its own, too');
+  await page.keyboard.press('Escape');
+  await gone();
+  console.log('PASS panel');
+
+  // heard: with scripts, a pick is told to onMenuPick, and a row runs a named action.
+  await page.evaluate(() => window.__player.load('ownHeard'));
+  await until(() => said('OWN READY'), 'the scripts ran');
+  await rightClick('cutoff');
+  await shown();
+  await pickRow(0, 'mine');
+  await until(() => said('PICKED mine mine Script row'), 'onMenuPick heard the row');
+  await rightClick('cutoff');
+  await shown();
+  const more = await rowPoint(0, 'other');
+  await page.mouse.move(more.x, more.y);
+  await shown(2);
+  await pickRow(1, 'shout');
+  await until(() => said('SHOUT shout'), 'the row ran its action');
+  await until(() => said('PICKED shout other/shout Shout'), 'and onMenuPick heard it with its path');
+  console.log('PASS heard');
 
   assert.deepEqual(errors, [], `page errors:\n${errors.join('\n')}`);
 } catch (error) {

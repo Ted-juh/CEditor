@@ -1,5 +1,6 @@
 <script>
-  import { openDialog, noteMenuPointer } from '../stores/scriptUi.js';
+  import { openDialog, noteMenuPointer, openMenu, lastMenuClosed, scriptMenu } from '../stores/scriptUi.js';
+  import { buildMenu, menuOpensOn, performMenuRow } from '../utils/menuModel.js';
   import ScriptMenu from './ScriptMenu.svelte';
   import { parameterGroup, parameterAccent, parameterFeedback, parameterEntries, parameterBindingFor, splitParameterItemId } from '../utils/parameterStatus.js';
   import { rangeResetValue } from '../utils/rangeReset.js';
@@ -327,7 +328,7 @@
     sliderControlWheelValue,
   } from '../utils/sliderControlPart.js';
   import { floating } from '../utils/floatingUi.js';
-  import { dispatchInteraction, dispatchKeyEvent, scriptsHear } from '../scripting/panelRuntime.js';
+  import { dispatchInteraction, dispatchKeyEvent, scriptsHear, menuReadValue, menuWriteValue, menuRunAction } from '../scripting/panelRuntime.js';
   import {
     registerKeysSurface, isLiveSurface, keysCapture, keysBubble, keysUp, letGo as keysLetGo,
     noteRaised as keysNoteRaised, keyFields, pianoSilence, keyIsTheEditors,
@@ -637,9 +638,112 @@
     return box ? { x: (clientX - box.left) / s, y: (clientY - box.top) / s } : { x: 0, y: 0 };
   }
 
+  let surfacePressAt = 0;
   function noteSurfacePointer(event) {
     const at = surfacePoint(event.clientX, event.clientY);
     noteMenuPointer(at.x, at.y);
+    surfacePressAt = performance.now();
+  }
+
+  /* --- A control's own menu (utils/menuModel.js) --------------------------------------------
+   *
+   * Rows authored in the Core tab, on the control or on the panel. A right-click opens one that
+   * says "right-click"; a click opens one that says "click", which is what makes a button a menu
+   * button. The rows are read when the menu opens, so a tick shows the value as it is then.
+   *
+   * A pick writes through the script runtime's own doors (menuWriteValue), so the value moves
+   * and reaches the device exactly as a script's set() would, on a panel with or without scripts.
+   */
+  function controlNamed(name) {
+    const want = String(name ?? '');
+    if (!want) return null;
+    let loose = null;
+    for (const control of controlsById.values()) {
+      const has = String(control?._children?.Core?.name ?? '');
+      if (has === want) return control;
+      if (!loose && has.toLowerCase() === want.toLowerCase()) loose = control;
+    }
+    return loose;
+  }
+
+  function menuDefaultOf(control) {
+    if (!control || isCustomComponent(control)) return undefined;
+    const behavior = getBehavior(control);
+    if (isRangeControl(control)) {
+      if (isTwoValueSpinner(control)) return undefined;
+      return rangeResetValue({ ...behavior, defaultValue: behavior.defaultCurrentValue ?? behavior.defaultValue },
+        control._children.Designer?.lcdReadout);
+    }
+    const rows = control._children?.Value?.rows;
+    const marked = Array.isArray(rows) ? rows.find((row) => row?.selectedByDefault === true) : null;
+    if (marked) return rowValue(marked);
+    const stated = behavior?.defaultValue;
+    return stated == null || stated === '' ? undefined : stated;
+  }
+
+  function menuWorld(control) {
+    return {
+      self: componentTargetName(control),
+      exists: (name) => !!controlNamed(name),
+      valueOf: (name) => menuReadValue(name),
+      defaultOf: (name) => menuDefaultOf(controlNamed(name)),
+      choicesOf: (name) => {
+        const target = controlNamed(name);
+        return target ? getValueRows(target).map((row) => ({ label: row.displayText ?? String(rowValue(row)), value: rowValue(row) })) : [];
+      },
+      rangeOf: (name) => {
+        const target = controlNamed(name);
+        if (!target || !isRangeControl(target)) return null;
+        const behavior = getBehavior(target);
+        const min = Number(behavior?.min ?? 0);
+        const max = Number(behavior?.max ?? 1);
+        return Number.isFinite(min) && Number.isFinite(max) ? { min, max, step: Number(behavior?.step) || 0 } : null;
+      },
+      setValue: (name, value) => menuWriteValue(name, value),
+      runAction: (ref, pick) => menuRunAction(ref, pick),
+    };
+  }
+
+  /** Open a control's menu, or the panel's (`control` null). True when one opened. */
+  function openAuthoredMenu(control, at) {
+    const world = menuWorld(control);
+    const built = buildMenu(control ? control._children?.Core?.menu : panel?.menu, world);
+    if (!built.items.length) return false;
+    const id = control ? getControlId(control) : '';
+    const opened = openMenu({ items: built.items, title: built.title, width: built.width, at, owner: id }, (pick) => {
+      if (!pick) return;
+      performMenuRow(built.runs.get(pick.path.join('\n')), pick, world);
+      if (id) dispatchInteraction(id, 'onMenuPick', { id: pick.id, label: pick.label, path: pick.path });
+    });
+    return !opened.problem;
+  }
+
+  const authoredMenuOn = (control) => (control && !isDisabled(control) ? menuOpensOn(control._children?.Core?.menu) : 'off');
+  const controlUnder = (event) => {
+    const el = event.target?.closest?.('[data-control-id]');
+    return el ? controlById(el.getAttribute('data-control-id')) : null;
+  };
+
+  /** A click on a menu button drops its menu. The press that closed the same menu does not. */
+  function handleSurfaceClick(event) {
+    if (event.target?.closest?.('.script-menu')) return;
+    const control = controlUnder(event);
+    if (authoredMenuOn(control) !== 'click') return;
+    const id = getControlId(control);
+    const closed = lastMenuClosed();
+    if (closed.owner === id && closed.at >= surfacePressAt - 100) return;
+    openAuthoredMenu(control, { controlId: id });
+  }
+
+  /** With one menu button's menu open, moving onto the next opens that one: a row of them is a
+   *  menu bar. */
+  function handleSurfacePointerOver(event) {
+    const open = $scriptMenu;
+    if (!open?.owner || event.target?.closest?.('.script-menu')) return;
+    const control = controlUnder(event);
+    if (!control || getControlId(control) === open.owner) return;
+    if (authoredMenuOn(controlById(open.owner)) !== 'click' || authoredMenuOn(control) !== 'click') return;
+    openAuthoredMenu(control, { controlId: getControlId(control) });
   }
 
   function handleSurfaceContextMenu(event) {
@@ -647,10 +751,21 @@
     if (event.target?.closest?.('.script-menu')) { event.preventDefault(); return; }
     const el = event.target?.closest?.('[data-control-id]');
     const control = el ? controlById(el.getAttribute('data-control-id')) : null;
-    if (!control || isDisabled(control)) return;
-    if (!scriptsHear('onContextMenu')) return;
+    const live = control && !isDisabled(control) ? control : null;
+    const heard = !!live && scriptsHear('onContextMenu');
+    // The control's own menu, or the panel's where the control has none. A script that hears the
+    // right-click as well is still told, and a menu it opens takes the place of this one.
+    const own = authoredMenuOn(live) === 'right-click' ? live
+      : menuOpensOn(panel?.menu) === 'right-click' ? null : undefined;
+    if (!heard && own === undefined) return;
     event.preventDefault();
     event.stopPropagation();
+    if (!live) {
+      const where = surfacePoint(event.clientX, event.clientY);
+      noteMenuPointer(where.x, where.y);
+      openAuthoredMenu(null, where);
+      return;
+    }
     const box = el.getBoundingClientRect();
     // From the keyboard there is no pointer: the browser reports no click (detail 0), and where it
     // says the event was is its own guess. The middle of the control is where the menu belongs.
@@ -659,6 +774,8 @@
     const clientY = keyboard ? box.top + box.height / 2 : event.clientY;
     const at = surfacePoint(clientX, clientY);
     noteMenuPointer(at.x, at.y);
+    if (own !== undefined) openAuthoredMenu(own, at);
+    if (!heard) return;
     const s = scale || 1;
     dispatchInteraction(getControlId(control), 'onContextMenu', {
       x: Math.round((clientX - box.left) / s),
@@ -9584,6 +9701,8 @@
   use:bindSurface
   onpointerdowncapture={noteSurfacePointer}
   oncontextmenu={handleSurfaceContextMenu}
+  onclickcapture={handleSurfaceClick}
+  onpointerover={handleSurfacePointerOver}
 >
   {#if panelLit}
     <MaterialFilter id={panelMaterialId} material={panelMaterial} lamp={panelControlSet?.lamp ?? null} />

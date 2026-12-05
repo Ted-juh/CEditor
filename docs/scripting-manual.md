@@ -878,6 +878,7 @@ Raised by the control the script belongs to.
 | `onPointerMove(mouse)` | The mouse moved while a button was held down on the control. `mouse.x` and `mouse.y` give the new position. |
 | `onPointerUp(mouse)` | The mouse button was released. |
 | `onContextMenu(mouse)` | The control was right-clicked, or the menu key was pressed with it focused: the moment for `ce.ui.menu()`. `mouse.x` and `mouse.y` say where, inside the control, `mouse.modifiers` the keys held, and `mouse.keyboard` is true when it came from the keyboard. |
+| `onMenuPick(info)` | A row of the control's own menu was picked, the menu set up in its Core tab. `info.id` is the row's id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu. |
 | `onHoverStart()` | The mouse pointer moved onto the control. |
 | `onHoverEnd()` | The mouse pointer left the control. |
 | `onWheel(wheel)` | The mouse wheel was turned over the control. `wheel.delta` says how far, and in which direction. |
@@ -7440,6 +7441,7 @@ Good to know:
 - No rows, a row without a label, more than 500 rows or a submenu too deep: false, with a console error, and `onPick` called with nothing.
 - The arrow keys move, Right opens a submenu and Left closes it, Enter picks, and a letter goes to the next row that starts with it.
 - It is drawn inside the panel: a long menu scrolls, and one near an edge opens the other way.
+- An `icon` the icon library does not have: the row is shown without one, with a console warning.
 
 *Short name: `uiMenu`.*
 
@@ -7447,7 +7449,7 @@ Good to know:
 
 | Name | Type | Default | What it does |
 |---|---|---|---|
-| `items` | list | required | The rows, top to bottom. Each is text, or a table: `label`, `id` (what `onPick` is given; the label when left out), `checked` (a tick), `enabled` (false greys it), `hint` (dim text at the right, for a shortcut or a value), `kind` ("danger" draws it as a warning), `items` (a submenu), or `separator = true` for a dividing line. |
+| `items` | list | required | The rows, top to bottom. Each is text, or a table: `label`, `id` (what `onPick` is given; the label when left out), `checked` (a tick), `enabled` (false greys it), `hint` (dim text at the right, for a shortcut or a value), `icon` (the name of an icon in the icon library, drawn where the tick goes), `kind` ("danger" draws it as a warning), `items` (a submenu), or `separator = true` for a dividing line. |
 | `at` | text or table | the pointer | Where it opens: "pointer", a control's name or "self" to drop down under that control, or { x, y } on the panel. |
 | `title` | text | — | A small heading above the rows. It cannot be picked. |
 | `width` | number (pixels) | fits the text | The narrowest it may be, for a menu that should be as wide as the button above it. |

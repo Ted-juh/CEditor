@@ -1,4 +1,5 @@
 import { deepClone } from './deepClone.js';
+import { MENU_DEFAULT } from './menuModel.js';
 import { materializedCustomComponentSnapshot } from './customComponentMaterializer.js';
 import { summarizeCustomArpeggiator } from './customComponentArpeggiator.js';
 import { migrateCustomComponentPlan } from './customComponentMigrations.js';
@@ -641,6 +642,10 @@ export function fingerprintCustomComponent(control) {
   const clone = deepClone(control ?? {});
   if (clone?._children?.Core) {
     delete clone._children.Core.id;
+    // A menu nobody wrote (utils/menuModel.js) is not part of what the component is: every
+    // fingerprint taken before controls had menus was taken without one, and has to still match.
+    const menu = clone._children.Core.menu;
+    if (menu && stableStringify(menu) === stableStringify(MENU_DEFAULT)) delete clone._children.Core.menu;
   }
   if (clone?._children?.Designer) {
     for (const key of INSTANCE_PROVENANCE_KEYS) delete clone._children.Designer[key];
