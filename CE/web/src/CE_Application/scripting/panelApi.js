@@ -1690,6 +1690,8 @@ export const COMMANDS = [
             summary: 'The narrowest it may be, for a menu that should be as wide as the button above it.' },
           { name: 'density', type: 'text', default: '"normal"', sample: '"compact"',
             summary: 'How tall the rows are: "compact" for a small panel, "normal", or "roomy" for a touch screen.' },
+          { name: 'accent', type: 'colour', default: 'the menu\'s own blue', sample: '"FFE0A030"',
+            summary: 'The colour of the lit row and of a tick, to match the panel.' },
         ]) },
       { name: 'onPick', type: 'function', required: false, summary: 'Called later with the row picked, as { id, label, path }; nothing when the menu was closed without one.' },
     ],

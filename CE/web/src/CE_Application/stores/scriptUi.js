@@ -201,7 +201,7 @@ export function answerDialog(label) {
 // because another was still up somewhere is a click that did nothing. The one it replaces is
 // answered with nothing first, so "exactly once" holds for menus as it does for dialogs.
 
-/** The open menu, or null: { id, title, width, density, at, owner, keyboard, items }. `at` is { x, y } in the panel's own
+/** The open menu, or null: { id, title, width, density, accent, at, owner, keyboard, press, items }. `at` is { x, y } in the panel's own
  *  coordinates, or { controlId } for a menu that drops down under a control. An item is
  *  { separator: true } or { id, label, checked, enabled, hint, icon, danger, path, items }. */
 export const scriptMenu = writable(null);
@@ -295,6 +295,10 @@ export function openMenu(opts, onPick) {
     title: textOf(o.title),
     width: Number.isFinite(width) && width > 0 ? width : 0,
     density: MENU_ROW_SIZES.includes(o.density) ? o.density : 'normal',
+    // The lit row's colour as CSS reads it, '' for the menu's own. The caller has checked it.
+    accent: textOf(o.accent),
+    // Opened by a press that is still down: letting go over a row picks it.
+    press: o.press === true,
     at: isTable(o.at) ? o.at : { ...pointerAt },
     // The control whose own menu this is (an authored menu), '' for one a script opened.
     owner: textOf(o.owner),

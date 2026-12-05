@@ -1,6 +1,7 @@
 <script>
-  import { openDialog, noteMenuPointer, openMenu, lastMenuClosed, scriptMenu } from '../stores/scriptUi.js';
-  import { buildMenu, menuOpensOn, performMenuRow } from '../utils/menuModel.js';
+  import { openDialog, noteMenuPointer, openMenu, answerMenu, lastMenuClosed, scriptMenu } from '../stores/scriptUi.js';
+  import { buildMenu, menuOpensOn, menuIsButton, performMenuRow } from '../utils/menuModel.js';
+  import { drawColour } from '../scripting/scriptColours.js';
   import ScriptMenu from './ScriptMenu.svelte';
   import { parameterGroup, parameterAccent, parameterFeedback, parameterEntries, parameterBindingFor, splitParameterItemId } from '../utils/parameterStatus.js';
   import { rangeResetValue } from '../utils/rangeReset.js';
@@ -643,6 +644,7 @@
     const at = surfacePoint(event.clientX, event.clientY);
     noteMenuPointer(at.x, at.y);
     surfacePressAt = performance.now();
+    pressAuthoredMenu(event);
   }
 
   /* --- A control's own menu (utils/menuModel.js) --------------------------------------------
@@ -705,12 +707,12 @@
   }
 
   /** Open a control's menu, or the panel's (`control` null). True when one opened. */
-  function openAuthoredMenu(control, at, { keyboard = false } = {}) {
+  function openAuthoredMenu(control, at, { keyboard = false, press = false } = {}) {
     const world = menuWorld(control);
     const built = buildMenu(control ? control._children?.Core?.menu : panel?.menu, world);
     if (!built.items.length) return false;
     const id = control ? getControlId(control) : '';
-    const opened = openMenu({ items: built.items, title: built.title, width: built.width, density: built.density, at, owner: id, keyboard }, (pick) => {
+    const opened = openMenu({ items: built.items, title: built.title, width: built.width, density: built.density, accent: drawColour(built.accent).css ?? '', at, owner: id, keyboard, press }, (pick) => {
       if (!pick) return;
       performMenuRow(built.runs.get(pick.path.join('\n')), pick, world);
       const info = { id: pick.id, label: pick.label, path: pick.path };
@@ -728,6 +730,46 @@
     return el ? controlById(el.getAttribute('data-control-id')) : null;
   };
 
+  const isMenuButton = (control) => menuIsButton(authoredMenuOn(control));
+
+  /* Opens = press: the menu drops as the button goes down, and letting go over a row picks it, so
+   * one press, a drag and a release choose a row; letting go on the button leaves the menu open.
+   * The press is kept from the control under it: a button that took the pointer would also keep
+   * every move of it, and no row would know the pointer was over it. */
+  function pressAuthoredMenu(event) {
+    if (event.button !== 0 || event.target?.closest?.('.script-menu')) return;
+    const control = controlUnder(event);
+    if (authoredMenuOn(control) !== 'press') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const id = getControlId(control);
+    event.target.closest('[data-control-id]')?.focus?.({ preventScroll: true });
+    // The press that closed this button's menu (any press outside a menu closes it) does not open it again.
+    const closed = lastMenuClosed();
+    // It closed while this press was being handled, so after the press itself happened.
+    if (closed.owner === id && closed.at >= event.timeStamp) return;
+    openAuthoredMenu(control, { controlId: id }, { press: true });
+  }
+
+  /* Opens = hover: the menu drops when the pointer rests on the control, and closes a moment after
+   * the pointer has left both the control and the menu. The moment is what lets the pointer cross
+   * the gap between them. */
+  let hoverMenuTimer = 0;
+  function watchHoverMenu(event, leaving = false) {
+    clearTimeout(hoverMenuTimer);
+    const open = $scriptMenu;
+    const openIsHover = !!open?.owner && authoredMenuOn(controlById(open.owner)) === 'hover';
+    const inMenu = !leaving && !!event.target?.closest?.('.script-menu');
+    const control = leaving || inMenu ? null : controlUnder(event);
+    const id = control ? getControlId(control) : '';
+    if (inMenu || (openIsHover && id === open.owner)) return;
+    if (control && authoredMenuOn(control) === 'hover' && open?.owner !== id) {
+      hoverMenuTimer = setTimeout(() => openAuthoredMenu(control, { controlId: id }), 180);
+      return;
+    }
+    if (openIsHover) hoverMenuTimer = setTimeout(() => answerMenu(undefined, open.id), 300);
+  }
+
   /** A click on a menu button drops its menu. The press that closed the same menu does not. */
   function handleSurfaceClick(event) {
     if (event.target?.closest?.('.script-menu')) return;
@@ -742,11 +784,13 @@
   /** With one menu button's menu open, moving onto the next opens that one: a row of them is a
    *  menu bar. */
   function handleSurfacePointerOver(event) {
+    watchHoverMenu(event);
     const open = $scriptMenu;
     if (!open?.owner || event.target?.closest?.('.script-menu')) return;
     const control = controlUnder(event);
     if (!control || getControlId(control) === open.owner) return;
-    if (authoredMenuOn(controlById(open.owner)) !== 'click' || authoredMenuOn(control) !== 'click') return;
+    if (!isMenuButton(controlById(open.owner)) || !isMenuButton(control)) return;
+    clearTimeout(hoverMenuTimer);
     openAuthoredMenu(control, { controlId: getControlId(control) });
   }
 
@@ -759,7 +803,7 @@
     const el = event.target;
     if (!el?.matches?.('.canvas-control[data-control-id]')) return;
     const control = controlById(el.getAttribute('data-control-id'));
-    if (authoredMenuOn(control) !== 'click') return;
+    if (!isMenuButton(control)) return;
     event.preventDefault();
     event.stopPropagation();
     openAuthoredMenu(control, { controlId: getControlId(control) }, { keyboard: true });
@@ -774,7 +818,7 @@
     const mine = boxOf(owner);
     if (!mine) return [];
     return allControls
-      .filter((control) => authoredMenuOn(control) === 'click')
+      .filter((control) => isMenuButton(control))
       .map((control) => ({ control, box: boxOf(control) }))
       .filter(({ box }) => box && box.width > 0 && box.top < mine.bottom && box.bottom > mine.top)
       .sort((a, b) => a.box.left - b.box.left)
@@ -784,7 +828,7 @@
   /** Left and Right at the top of a menu button's menu go to the next button of its bar. */
   function stepMenuBar(direction) {
     const owner = controlById($scriptMenu?.owner);
-    if (authoredMenuOn(owner) !== 'click') return false;
+    if (!isMenuButton(owner)) return false;
     const bar = menuBarOf(owner);
     const at = bar.indexOf(owner);
     if (at < 0 || bar.length < 2) return false;
@@ -9683,8 +9727,8 @@
       previewAriaDisabled: isDisabled(control),
       previewAriaChecked: previewAriaCheckedFor(control),
       previewAriaExpanded: isComboboxControl(control) ? openComboboxControlId === getControlId(control)
-        : authoredMenuOn(control) === 'click' ? $scriptMenu?.owner === getControlId(control) : undefined,
-      previewAriaHasPopup: authoredMenuOn(control) === 'click' ? 'menu' : undefined,
+        : isMenuButton(control) ? $scriptMenu?.owner === getControlId(control) : undefined,
+      previewAriaHasPopup: isMenuButton(control) ? 'menu' : undefined,
       previewAriaValueNow: isSliderControl(control) ? currentSliderRoleValue(control, currentSliderActiveHandle(control))
         : isTwoValueSpinner(control) ? (spinnerActiveHandle(control) === 'end' ? getRangeEndValue(behavior, session) : getRangeStartValue(behavior, session))
         : isRangeControl(control) ? currentRangeValue(control) : undefined,
@@ -9757,6 +9801,7 @@
   onclickcapture={handleSurfaceClick}
   onkeydowncapture={handleSurfaceMenuKey}
   onpointerover={handleSurfacePointerOver}
+  onpointerleave={(event) => watchHoverMenu(event, true)}
 >
   {#if panelLit}
     <MaterialFilter id={panelMaterialId} material={panelMaterial} lamp={panelControlSet?.lamp ?? null} />

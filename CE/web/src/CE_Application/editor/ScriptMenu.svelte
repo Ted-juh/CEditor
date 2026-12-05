@@ -52,6 +52,9 @@
   // A menu a key opened may appear under a pointer that is only resting there, and the browser
   // reports that as the pointer entering a row. Until the pointer moves it has not chosen anything.
   let pointerQuiet = false;
+  // A menu opened by a press that is still down (a menu button that opens on press): the button
+  // going up over a row picks it, so one press, a drag and a release choose a row.
+  let pressHeld = false;
   let returnFocus = null;
 
   /** The rows of each shown level, top level first. */
@@ -79,6 +82,7 @@
     places = [];
     typed = '';
     pointerQuiet = false;
+    pressHeld = id != null && $scriptMenu.press === true;
     if (id != null && was == null) returnFocus = typeof document !== 'undefined' ? document.activeElement : null;
     if (id != null && $scriptMenu.keyboard) {
       // From the keyboard the first row is lit, as it is in any menu a key opened; and a menu
@@ -258,15 +262,19 @@
   $effect(() => {
     if (!$scriptMenu || typeof window === 'undefined') return;
     const blur = () => answerMenu(undefined);
+    // The button came up somewhere: the press that opened the menu is over.
+    const released = () => { pressHeld = false; };
     // Capture, so the menu hears a key before the panel's own handlers and a press before the
     // control under it takes the pointer.
     window.addEventListener('keydown', onKeydown, true);
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('blur', blur);
+    window.addEventListener('pointerup', released);
     return () => {
       window.removeEventListener('keydown', onKeydown, true);
       window.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('blur', blur);
+      window.removeEventListener('pointerup', released);
     };
   });
 </script>
@@ -288,6 +296,7 @@
       style:top={`${place?.top ?? 0}px`}
       style:max-height={`${place?.maxHeight ?? Math.max(40, panelHeight - EDGE * 2)}px`}
       style:min-width={level === 0 && topMinWidth ? `${topMinWidth}px` : null}
+      style:--menu-accent={$scriptMenu.accent || null}
       oncontextmenu={(event) => event.preventDefault()}
     >
       {#if level === 0 && $scriptMenu.title}
@@ -316,6 +325,7 @@
             onpointerenter={() => { if (!pointerQuiet) openRow(level, index); }}
             onpointermove={() => { if (pointerQuiet) { pointerQuiet = false; openRow(level, index); } }}
             onclick={(event) => { event.stopPropagation(); pick(level, index); }}
+            onpointerup={(event) => { if (pressHeld && event.button === 0) { pressHeld = false; if (!item.items?.length) pick(level, index); } }}
           >
             <span class="tick" aria-hidden="true">
               {#if item.checked}<Check size={13} />
@@ -386,7 +396,8 @@
   .script-menu.roomy .menu-row { box-sizing: border-box; min-height: 32px; padding: 4px 10px 4px 6px; column-gap: 6px; }
   .script-menu.roomy .menu-rule { margin: 6px 2px; }
 
-  .menu-row.on, .menu-row.open { background: rgba(91, 155, 213, 0.24); }
+  .menu-row.on, .menu-row.open { background: color-mix(in srgb, var(--menu-accent, #5B9BD5) 24%, transparent); }
+  .tick :global(svg) { color: var(--menu-accent, currentColor); }
   .menu-row.off { color: #7A7A7A; }
   .menu-row.off.on { background: transparent; }
   .menu-row.danger:not(.off) { color: #FF8A80; }

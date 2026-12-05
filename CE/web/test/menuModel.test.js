@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import {
   MENU_DEFAULT, MENU_LEVELS, readMenu, menuOpensOn, newRow, newSeparator, updateRow, removeRow,
-  moveRow, parentChoices, rowLevel, typedValue, sameValue, buildMenu, performMenuRow,
+  moveRow, parentChoices, rowLevel, typedValue, sameValue, buildMenu, performMenuRow, menuIsButton,
 } from '../src/CE_Application/utils/menuModel.js';
 import { normalizeMenuItems } from '../src/CE_Application/stores/scriptUi.js';
 import { SECTION_DEFAULTS } from '../src/CE_Application/models/sectionDefaults.js';
@@ -37,11 +37,18 @@ const row = (fields) => ({ hint: '', icon: '', iconName: '', action: 'none', tar
 
 test('every control starts with a menu that is off, and a control that never had one reads the same', () => {
   assert.deepEqual(SECTION_DEFAULTS.Core.menu, { ...MENU_DEFAULT, rows: [] });
-  assert.deepEqual(readMenu(undefined), { opens: 'off', title: '', width: 0, density: 'normal', reset: false, rows: [] });
+  assert.deepEqual(readMenu(undefined), { opens: 'off', title: '', width: 0, density: 'normal', accent: '', reset: false, rows: [] });
   assert.equal(readMenu({ density: 'roomy' }).density, 'roomy');
+  assert.equal(readMenu({ accent: ' FFE0A030 ' }).accent, 'FFE0A030');
+  for (const opens of ['click', 'press', 'hover']) {
+    assert.equal(menuOpensOn({ opens, reset: true }), opens);
+    assert.equal(menuIsButton(opens), true, `${opens} makes a menu button`);
+  }
+  assert.equal(menuIsButton('right-click'), false);
+  assert.equal(menuIsButton('off'), false);
   assert.equal(readMenu({ density: 'huge' }).density, 'normal', 'a height it does not know is the usual one');
   assert.equal(buildMenu({ opens: 'click', density: 'compact', rows: [] }, { self: '', exists: () => false }).density, 'compact');
-  assert.equal(readMenu({ opens: 'hover' }).opens, 'off', 'a way of opening nobody offers is off');
+  assert.equal(readMenu({ opens: 'shout' }).opens, 'off', 'a way of opening nobody offers is off');
   assert.equal(createControl('Knob')._children.Core.menu.opens, 'off');
 });
 

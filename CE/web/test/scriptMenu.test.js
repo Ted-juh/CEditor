@@ -200,3 +200,15 @@ test('the panel\'s own menu has an event of its own, panel view only', () => {
   assert.equal(event.runtime, RUNTIME_WEBVIEW);
   assert.match(CONTROL_EVENTS.find((entry) => entry.fn === 'onContextMenu').summary, /return true to keep that menu shut/);
 });
+
+test('accent is a colour in any form the panel reads, and one that is not keeps the menu\'s own', () => {
+  fresh(() => {
+    assert.equal(api.uiMenu({ items: ['A'], accent: 'FFE0A030' }), true);
+    assert.equal(get(scriptMenu).accent, '#E0A030');
+    assert.equal(api.uiMenu({ items: ['A'], accent: '#5B9BD5' }), true);
+    assert.equal(get(scriptMenu).accent, '#5B9BD5');
+    assert.equal(api.uiMenu({ items: ['A'], accent: 'not a colour' }), true, 'the menu still opens');
+    assert.equal(get(scriptMenu).accent, '');
+    assert.match(get(scriptTrace).map((line) => line.message).join('\n'), /ce\.ui\.menu: "not a colour" is not a colour, so the menu keeps its own colour/);
+  });
+});

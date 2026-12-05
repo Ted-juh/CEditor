@@ -39,7 +39,7 @@ export const INSERT_CATEGORIES = [
       // two rows to start from, since a menu with no rows does not open.
       { type: 'MomentaryButton',  preset: 'menuButton', label: 'Menu Button', overrides: {
         Text: { content: 'Menu' },
-        Core: { menu: { opens: 'click', title: '', width: 0, density: 'normal', reset: false, rows: [
+        Core: { menu: { opens: 'click', title: '', width: 0, density: 'normal', accent: '', reset: false, rows: [
           { id: 'row1', label: 'First row', hint: '', icon: '', iconName: '', action: 'none', target: '', value: '', run: '', enabled: true, danger: false, parent: '' },
           { id: 'row2', label: 'Second row', hint: '', icon: '', iconName: '', action: 'none', target: '', value: '', run: '', enabled: true, danger: false, parent: '' },
         ] } },

@@ -28,6 +28,10 @@
  *   barKeys    Enter on a focused menu button opens its menu with the first row lit and says so to
  *              a screen reader; Right and Left go along the bar; Escape gives the button the
  *              keyboard back; Down opens it too
+ *   press      a menu button that opens on press: press, drag to a row and let go picks it; let
+ *              go on the button and the menu stays; the lit row is in the menu's accent colour
+ *   hover      one that opens on hover opens when the pointer rests on it, stays while the pointer
+ *              crosses to the menu, and closes after it leaves both
  *   panel      a right-click where no control has a menu of its own opens the panel's
  *   heard      with scripts, onMenuPick is told the row, and a row runs a named action
  *   kept       onContextMenu is asked first: the control's menu opens when it returns nothing, and
@@ -360,6 +364,52 @@ try {
   await gone();
   await until(async () => Number(await value('cutoff')) === 10, 'Space, Down, Enter picked the second row');
   console.log('PASS barKeys');
+
+  // press: down on the button opens the menu, up over a row picks it.
+  const pressBtn = await middleOf('Press');
+  await page.mouse.move(pressBtn.x, pressBtn.y);
+  await page.mouse.down();
+  await shown();
+  let p2 = await rowPoint(0, 'p2');
+  await page.mouse.move(p2.x, p2.y, { steps: 4 });
+  await until(async () => (await menu())[0].rows.find((r) => r.on)?.id === 'p2', 'the row under the held pointer is lit');
+  const lit = await page.evaluate(() => getComputedStyle(document.querySelector('.script-menu.placed .menu-row.on')).backgroundColor);
+  assert.match(lit, /224[, ]+160[, ]+48|0\.878/, `the lit row is in the accent colour (${lit})`);
+  await page.mouse.up();
+  await gone();
+  await until(async () => Number(await value('tempo')) === 80, 'letting go over a row picked it');
+  await page.mouse.move(pressBtn.x, pressBtn.y);
+  await page.mouse.down();
+  await page.mouse.up();
+  await shown();
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal((await menu()).length, 1, 'letting go on the button leaves the menu open');
+  await pickRow(0, 'p1');
+  await gone();
+  await until(async () => Number(await value('tempo')) === 70, 'and a click on a row then picks it');
+  await page.mouse.move(pressBtn.x, pressBtn.y);
+  await page.mouse.down(); await page.mouse.up();
+  await shown();
+  await page.mouse.down(); await page.mouse.up();
+  await gone();
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal((await menu()).length, 0, 'a press on the button with its menu open closes it');
+  console.log('PASS press');
+
+  // hover: resting on the button opens the menu; it stays while the pointer goes to it, and
+  // closes once the pointer has left both.
+  const hoverBtn = await middleOf('Hover');
+  await page.mouse.move(hoverBtn.x, hoverBtn.y, { steps: 3 });
+  await shown();
+  assert.deepEqual((await menu())[0].rows.map((r) => r.id), ['h1']);
+  const h1 = await rowPoint(0, 'h1');
+  await page.mouse.move(h1.x, h1.y, { steps: 6 });
+  await new Promise((r) => setTimeout(r, 450));
+  assert.equal((await menu()).length, 1, 'the menu stays while the pointer is on it');
+  const away = await surface();
+  await page.mouse.move(away.right - 20, away.top + 150, { steps: 6 });
+  await gone();
+  console.log('PASS hover');
 
   // panel: a right-click where no control has a menu opens the panel's.
   const box = await surface();

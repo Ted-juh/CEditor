@@ -7456,6 +7456,7 @@ Good to know:
 | `title` | text | — | A small heading above the rows. It cannot be picked. |
 | `width` | number (pixels) | fits the text | The narrowest it may be, for a menu that should be as wide as the button above it. |
 | `density` | text | "normal" | How tall the rows are: "compact" for a small panel, "normal", or "roomy" for a touch screen. |
+| `accent` | colour | the menu's own blue | The colour of the lit row and of a tick, to match the panel. |
 
 ```lua
 -- Lua

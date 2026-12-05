@@ -204,9 +204,9 @@ function withOwnMenus(scripts) {
       menuRow({ id: 'mine', label: 'Script row' }),
     ],
   };
-  const button = (id, x, rows, density = 'normal') => createControl('MomentaryButton', {
-    Core: { id, name: id, menu: { opens: 'click', title: '', width: 0, density, reset: false, rows } },
-    Transform: { x, y: 20, width: 70, height: 26 },
+  const button = (id, x, rows, density = 'normal', opens = 'click', y = 20, accent = '') => createControl('MomentaryButton', {
+    Core: { id, name: id, menu: { opens, title: '', width: 0, density, accent, reset: false, rows } },
+    Transform: { x, y, width: 70, height: 26 },
   });
   return {
     ...panelDocument,
@@ -220,6 +220,9 @@ function withOwnMenus(scripts) {
       // New has an icon by its id, Cutoff low by its name; the panel carries both (panel.icons).
       button('File', 220, [menuRow({ id: 'new', label: 'New', icon: 'ic-new', iconName: 'New' }), menuRow({ id: 'low', label: 'Cutoff low', iconName: 'Dial', action: 'setValue', target: 'cutoff', value: '10' })]),
       button('Edit', 295, [menuRow({ id: 'undo', label: 'Undo' })], 'roomy'),
+      // On a line of their own, so they are no part of the bar above: one opens on a press, one on hover.
+      button('Press', 40, [menuRow({ id: 'p1', label: 'Tempo to 70', action: 'setValue', target: 'tempo', value: '70' }), menuRow({ id: 'p2', label: 'Tempo to 80', action: 'setValue', target: 'tempo', value: '80' })], 'normal', 'press', 250, 'FFE0A030'),
+      button('Hover', 140, [menuRow({ id: 'h1', label: 'Hovered' })], 'normal', 'hover', 250),
     ],
     scripts,
   };

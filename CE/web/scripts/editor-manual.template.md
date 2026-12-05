@@ -325,6 +325,11 @@ canvas and look in the panel's **Core** tab.
   closes it. Put several menu buttons side by side and they work as a menu bar: with one open,
   pointing at the next opens that one. **Insert > Buttons & Choices > Menu Button** adds a button
   set up this way, with two rows to start from.
+- **press**: a menu button whose menu drops as the button goes down. Keep it down, move to a row
+  and let go to pick it in one movement; let go on the button and the menu stays open, as with
+  **click**.
+- **hover**: a menu button whose menu drops when the pointer rests on it, and closes a moment
+  after the pointer has left both the button and the menu.
 
 A menu works from the keyboard as well. On a menu button, Enter, Space or the Down arrow opens the
 menu with its first row lit; the arrows move, Enter picks and Escape closes, and at the top of the
@@ -332,7 +337,8 @@ menu Left and Right go to the next menu button on the same line. The menu key, o
 a control's context menu.
 
 **Title** puts a heading above the rows, **Width** sets how wide the menu is (0 fits the longest
-row), **Row height** makes the rows compact for a small panel or roomy for a touch screen, and
+row), **Row height** makes the rows compact for a small panel or roomy for a touch screen, **Accent**
+is the colour of the lit row and of a tick (empty keeps the menu's own blue), and
 **Reset row** adds a first row, *Reset to default*, that puts the control back to its default
 value.
 

@@ -5694,7 +5694,14 @@ function uiMenuImpl(scriptId, opts, onPick, ownerName) {
     if (['compact', 'normal', 'roomy'].includes(word)) density = word;
     else uiSaid(`ce.ui.menu: the density ${shownValue(o.density)} is not "compact", "normal" or "roomy", so the rows are the usual height.`);
   }
-  const opened = uiMenuStore({ items: o.items, title: o.title, width: realNumber(o.width), density, at }, answer);
+  let accent = '';
+  if (o.accent != null) {
+    const read = drawColour(o.accent);
+    if (typeof read.css === 'string') accent = read.css;
+    // Empty and "none" ask for the menu's own colour; anything else that is not one colour is said.
+    else if (read.css !== null) uiSaid(`ce.ui.menu: ${read.why ?? 'the accent given is a gradient, not a colour'}, so the menu keeps its own colour. ${COLOUR_FORMS}.`);
+  }
+  const opened = uiMenuStore({ items: o.items, title: o.title, width: realNumber(o.width), density, accent, at }, answer);
   if (opened.problem) return refuse(opened.problem);
   // A row's icon is one of the icon library's, by name. One that is not there costs the row its
   // picture and nothing else, so the menu opens and the name is said once.
