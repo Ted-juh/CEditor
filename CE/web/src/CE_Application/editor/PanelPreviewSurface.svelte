@@ -1,5 +1,6 @@
 <script>
   import { openDialog, noteMenuPointer, openMenu, answerMenu, lastMenuClosed, scriptMenu, menuRowStates, menuRowStateOf, menuOpenRequest } from '../stores/scriptUi.js';
+  import { menuThemeForSet } from '../utils/menuTheme.js';
   import { buildMenu, menuOpensOn, menuIsButton, performMenuRow, withRowState, shortcutRows } from '../utils/menuModel.js';
   import { barMenu, barTitles, nextTitle, readMenuBar } from '../utils/menuBarModel.js';
   import { drawColour } from '../scripting/scriptColours.js';
@@ -371,6 +372,8 @@
   const surfaceUid = $props.id();
   const panelMaterialId = `panel-material-${surfaceUid}`;
   let panelControlSet = $derived(controlSetForPanel(panel));
+  // The panel's menus in its control set's colours (utils/menuTheme.js); null keeps their own.
+  let menuTheme = $derived(menuThemeForSet(panelControlSet));
   // The panel's own, when the author kept a material while applying a set (utils/controlSetApply.js).
   let panelMaterial = $derived(panel?.surfaceMaterial ?? panelControlSet?.panel?.material ?? null);
   let panelLit = $derived(materialActive(panelMaterial));
@@ -10138,7 +10141,7 @@
       </div>
     {/if}
   {/if}
-  <ScriptMenu surface={surfaceRef} {scale} panelWidth={panel.width} panelHeight={panel.height} onstep={stepMenuBar} />
+  <ScriptMenu surface={surfaceRef} {scale} panelWidth={panel.width} panelHeight={panel.height} onstep={stepMenuBar} theme={menuTheme} />
 </div>
 
 <style>

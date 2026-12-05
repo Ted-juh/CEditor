@@ -27,6 +27,8 @@
  *              titles sit at the right, and the lit row is in the bar's accent
  *   hover      a bar that opens on hover: resting on a title opens it, the next title takes over,
  *              and it closes after the pointer leaves both; its menus are as wide as it says
+ *   set        under a control set the bar and its menus are the set's: a menu is a light sheet with
+ *              dark text on a light set, its lit row in the set's accent, and the lit title too
  *
  * Run by `npm run test:browser` (after the scenery build, as playerInbound is).
  */
@@ -329,6 +331,40 @@ try {
   await page.mouse.move(700, 600, { steps: 4 });
   await gone();
   console.log('PASS hover');
+
+  // set
+  const sheet = () => page.evaluate(() => {
+    const el = document.querySelector('.script-menu.placed');
+    const style = getComputedStyle(el);
+    const lit = el.querySelector('.menu-row.on');
+    const rgb = (text) => (text.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+    return { themed: el.dataset.themed ?? '', bg: rgb(style.backgroundColor), text: rgb(style.color), lit: lit ? getComputedStyle(lit).backgroundColor : '' };
+  });
+  await page.mouse.move(700, 600);
+  await clickTitle('file');
+  await shown();
+  const own = await sheet();
+  assert.equal(own.themed, '', 'with no set to say otherwise a menu keeps its own look');
+  assert.deepEqual(own.bg, [32, 32, 32]);
+  await page.keyboard.press('Escape');
+  await gone();
+  await load('barSet');
+  await clickTitle('file');
+  await shown();
+  await page.keyboard.press('ArrowDown');
+  await until(async () => (await menu())[0].rows.some((entry) => entry.on), 'a row is lit');
+  const themed = await sheet();
+  const luma = ([r, g, b]) => r * 0.2126 + g * 0.7152 + b * 0.0722;
+  assert.equal(themed.themed, 'light', 'Tolex\'s cream field makes a light sheet');
+  assert.ok(luma(themed.bg) > 180 && luma(themed.text) < 80, `light sheet, dark text (${themed.bg} / ${themed.text})`);
+  // The lit row is a mix, which the browser reports as color(srgb r g b / a) with channels 0 to 1.
+  const [r, g, b] = (themed.lit.replace(/^color\(srgb/, '').match(/[\d.]+/g) ?? []).map(Number).map((c) => (/^color\(srgb/.test(themed.lit) ? c * 255 : c));
+  assert.ok(r > g + 40 && r > b + 40, `the lit row is in the set's red accent, not the menu's blue (${themed.lit})`);
+  const litTitle = await page.evaluate(() => getComputedStyle(document.querySelector('[data-menubar-item="file"]')).backgroundColor.match(/[\d.]+/g).map(Number));
+  assert.ok(litTitle[0] > litTitle[2] + 60, `and so is the lit title (${litTitle})`);
+  await page.keyboard.press('Escape');
+  await gone();
+  console.log('PASS set');
 
   assert.deepEqual(errors, [], `page errors:\n${errors.join('\n')}`);
 } catch (error) {

@@ -303,6 +303,8 @@ const barScripts = [
 ];
 const panelWithBar = withMenuBar(barScripts);
 const panelWithBarPress = withMenuBar(barScripts, { opens: 'press', accent: 'FFE0A030', align: 'right', litColour: 'FF7A4A10', bold: true, density: 'roomy' });
+// Under a control set (Tolex: cream fields, a red accent), which draws the bar and its menus.
+const panelWithBarSet = { ...withMenuBar(barScripts), controlSet: { id: 'tolex' }, controlSets: [] };
 const panelWithBarHover = withMenuBar(barScripts, { opens: 'hover', align: 'center', menuWidth: 240 });
 
 // What a script says to and asks of the person at the panel (playerUi.mjs): a message, a status
@@ -331,7 +333,7 @@ profileSources.set({
 mount(Player, { target: document.getElementById('host') });
 
 window.__player = {
-  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : variant === 'ui' ? panelWithUi : variant === 'own' ? panelWithOwnMenus : variant === 'ownHeard' ? panelWithOwnMenusHeard : variant === 'bar' ? panelWithBar : variant === 'barPress' ? panelWithBarPress : variant === 'barHover' ? panelWithBarHover : panelDocument }),
+  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : variant === 'ui' ? panelWithUi : variant === 'own' ? panelWithOwnMenus : variant === 'ownHeard' ? panelWithOwnMenusHeard : variant === 'bar' ? panelWithBar : variant === 'barPress' ? panelWithBarPress : variant === 'barHover' ? panelWithBarHover : variant === 'barSet' ? panelWithBarSet : panelDocument }),
   // What the panel's scripts said, and a control's preview session (playerKeys.mjs).
   trace: () => get(scriptTrace).map((t) => t.message),
   session: (controlId) => get(panelPreviewSessions)?.[controlId] ?? null,

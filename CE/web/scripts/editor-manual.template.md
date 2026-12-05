@@ -379,6 +379,11 @@ A value a row sets is sent to your synth exactly as if you had moved the control
 menu opens for a right-click anywhere no control has a context menu of its own; a script hears a
 pick from it as `onPanelMenuPick`.
 
+Every menu a panel shows is drawn in the panel's control set: a control's own menu, the panel's, a
+Menu Bar's and one a script opens. The sheet takes the set's field colour, with text chosen to
+read on it, the set's corners and lettering, and the set's accent for the lit row and the ticks. A
+menu's own **Accent** still wins over the set's. On Graphite a menu keeps its own dark look.
+
 A script can open a menu too, with `ce.ui.menu()`. On a control that also has rows of its own,
 `onContextMenu` is asked first: if it opens a menu, or returns true, the control's own menu stays
 shut.

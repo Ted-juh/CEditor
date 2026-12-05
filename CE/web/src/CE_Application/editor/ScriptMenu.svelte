@@ -38,7 +38,9 @@
 
   // `onstep(direction)` is asked when Left or Right has nowhere to go inside the menu: the surface
   // moves along a bar of menu buttons, and says whether it did.
-  let { surface = null, scale = 1, panelWidth = 0, panelHeight = 0, onstep = null } = $props();
+  // `theme` is what the panel's control set makes of a menu (utils/menuTheme.js), or null for the
+  // menu's own look. A menu's own accent wins over the set's: that one is the author's.
+  let { surface = null, scale = 1, panelWidth = 0, panelHeight = 0, onstep = null, theme = null } = $props();
 
   const EDGE = 4;      // how close to the panel's edge a level may come
   const OVERLAP = 3;   // how far a submenu sits over its parent, so the two read as one thing
@@ -298,7 +300,18 @@
       style:top={`${place?.top ?? 0}px`}
       style:max-height={`${place?.maxHeight ?? Math.max(40, panelHeight - EDGE * 2)}px`}
       style:min-width={level === 0 && topMinWidth ? `${topMinWidth}px` : null}
-      style:--menu-accent={$scriptMenu.accent || null}
+      style:--menu-accent={$scriptMenu.accent || theme?.accent || null}
+      style:--menu-bg={theme?.bg ?? null}
+      style:--menu-text={theme?.text ?? null}
+      style:--menu-dim={theme?.dim ?? null}
+      style:--menu-off={theme?.off ?? null}
+      style:--menu-border={theme?.border ?? null}
+      style:--menu-rule={theme?.rule ?? null}
+      style:--menu-danger={theme?.danger ?? null}
+      style:--menu-radius={theme ? `${theme.radius}px` : null}
+      style:--menu-row-radius={theme ? `${Math.max(0, theme.radius - 2)}px` : null}
+      style:font-family={theme?.font ? `'${theme.font}', 'IBM Plex Sans', system-ui, sans-serif` : null}
+      data-themed={theme ? (theme.light ? 'light' : 'dark') : undefined}
       oncontextmenu={(event) => event.preventDefault()}
     >
       {#if level === 0 && $scriptMenu.title}
@@ -354,11 +367,11 @@
     max-width: 320px;
     overflow-y: auto;
     padding: 4px;
-    border: 1px solid #4A4A4A;
-    border-radius: 6px;
-    background: #202020;
+    border: 1px solid var(--menu-border, #4A4A4A);
+    border-radius: var(--menu-radius, 6px);
+    background: var(--menu-bg, #202020);
     box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
-    color: #E5E5E5;
+    color: var(--menu-text, #E5E5E5);
     font: 400 12px/1.3 'IBM Plex Sans', system-ui, sans-serif;
     cursor: default;
     user-select: none;
@@ -370,7 +383,7 @@
 
   .menu-title {
     padding: 3px 8px 5px;
-    color: #9AA5B1;
+    color: var(--menu-dim, #9AA5B1);
     font-size: 11px;
     letter-spacing: 0.02em;
     white-space: nowrap;
@@ -378,7 +391,7 @@
     text-overflow: ellipsis;
   }
 
-  .menu-rule { height: 1px; margin: 4px 2px; background: #3A3A3A; }
+  .menu-rule { height: 1px; margin: 4px 2px; background: var(--menu-rule, #3A3A3A); }
 
   .menu-row {
     display: grid;
@@ -387,7 +400,7 @@
     column-gap: 4px;
     min-height: 24px;
     padding: 2px 6px 2px 4px;
-    border-radius: 4px;
+    border-radius: var(--menu-row-radius, 4px);
     white-space: nowrap;
   }
   /* Row sizes: compact for a small panel, roomy for a finger. */
@@ -400,9 +413,9 @@
 
   .menu-row.on, .menu-row.open { background: color-mix(in srgb, var(--menu-accent, #5B9BD5) 24%, transparent); }
   .tick :global(svg) { color: var(--menu-accent, currentColor); }
-  .menu-row.off { color: #7A7A7A; }
+  .menu-row.off { color: var(--menu-off, #7A7A7A); }
   .menu-row.off.on { background: transparent; }
-  .menu-row.danger:not(.off) { color: #FF8A80; }
+  .menu-row.danger:not(.off) { color: var(--menu-danger, #FF8A80); }
 
   .tick, .more { display: flex; align-items: center; justify-content: center; }
   .row-icon { display: block; width: 14px; height: 14px; object-fit: contain; }
@@ -412,6 +425,6 @@
     mask: center / contain no-repeat;
   }
   .label { overflow: hidden; text-overflow: ellipsis; }
-  .hint { margin-left: 14px; color: #8E99A5; font-size: 11px; }
-  .more { color: #9AA5B1; }
+  .hint { margin-left: 14px; color: var(--menu-dim, #8E99A5); font-size: 11px; }
+  .more { color: var(--menu-dim, #9AA5B1); }
 </style>
