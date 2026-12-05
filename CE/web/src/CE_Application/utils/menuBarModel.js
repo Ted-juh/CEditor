@@ -9,7 +9,7 @@
 // same cards edit it, the same model builds each menu, and a script addresses a row by its id.
 //
 //   MenuBar { opens, density, accent, menuWidth, itemPadding, gap, align, fontSize, bold,
-//             textColour, litColour, litTextColour, rows }
+//             fontFamily, titleStyle, titleRadius, textColour, litColour, litTextColour, rows }
 //
 // A title with no rows under it is a plain item: picking it does what its own action says, the
 // way a bar's "Help" or "Panic" does without a menu.
@@ -22,6 +22,8 @@ import { MENU_DENSITIES, MENU_LEVELS } from './menuModel.js';
 export const MENU_BAR_LEVELS = MENU_LEVELS + 1;
 export const MENU_BAR_OPENS = ['click', 'press', 'hover'];
 export const MENU_BAR_ALIGN = ['left', 'center', 'right'];
+/** How the lit title is drawn: a filled box, a frame, a line under it, or a filled capsule. */
+export const MENU_BAR_TITLE_STYLES = ['fill', 'outline', 'underline', 'pill'];
 
 const text = (value) => (value == null ? '' : String(value).trim());
 const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -43,6 +45,9 @@ export function readMenuBar(section) {
     align: MENU_BAR_ALIGN.includes(s.align) ? s.align : 'left',
     fontSize: numberIn(s.fontSize, 6, 48, 12),
     bold: s.bold === true,
+    fontFamily: text(s.fontFamily),
+    titleStyle: MENU_BAR_TITLE_STYLES.includes(s.titleStyle) ? s.titleStyle : 'fill',
+    titleRadius: numberIn(s.titleRadius, 0, 40, 3),
     textColour: text(s.textColour) || 'FFDDDDDD',
     litColour: text(s.litColour) || 'FF3A5A80',
     litTextColour: text(s.litTextColour) || 'FFFFFFFF',

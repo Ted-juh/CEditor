@@ -11,13 +11,15 @@ import assert from 'node:assert/strict';
 import { get } from 'svelte/store';
 
 import {
-  MENU_BAR_LEVELS, readMenuBar, barTitles, barMenu, nextTitle, starterBarRows,
+  MENU_BAR_LEVELS, MENU_BAR_TITLE_STYLES, readMenuBar, barTitles, barMenu, nextTitle, starterBarRows,
 } from '../src/CE_Application/utils/menuBarModel.js';
 import {
   MENU_LEVELS, buildMenu, parentChoices, updateRow, addRowUnder, withRowState, rowLevel, shortcutRows, newRow,
 } from '../src/CE_Application/utils/menuModel.js';
 import { createControl, COMPONENT_TYPES } from '../src/CE_Application/models/componentTypes.js';
 import { findInsertItem } from '../src/CE_Application/models/insertCatalog.js';
+import { BUILT_IN_CONTROL_SETS } from '../src/CE_Application/models/controlSets.js';
+import { resolveControlForSet } from '../src/CE_Application/models/controlSetFamilies.js';
 import { panels, activePanelId } from '../src/CE_Application/stores/panels.js';
 import { scriptApiForTesting } from '../src/CE_Application/scripting/panelRuntime.js';
 import { scriptTrace, clearScriptTrace } from '../src/CE_Application/stores/scriptConsole.js';
@@ -276,4 +278,29 @@ test('the key runs the row, a script\'s shortcut on the same key wins, and ce.ke
     assert.ok(!listed.some((entry) => entry.id === 'menu' && entry.keys === 'Alt+M'), 'the script has that key');
     assert.ok(!listed.some((entry) => entry.keys === 'Ctrl+S'), 'a key that cannot be a row\'s is not one');
   } finally { setKeysHost(null); resetKeys(); }
+});
+
+/* ------------------------------------------------------------------ control sets */
+
+test('the lit title has four forms, a corner and a font, and what is unknown is the default', () => {
+  assert.deepEqual(MENU_BAR_TITLE_STYLES, ['fill', 'outline', 'underline', 'pill']);
+  const plain = readMenuBar({});
+  assert.deepEqual([plain.titleStyle, plain.titleRadius, plain.fontFamily], ['fill', 3, '']);
+  const odd = readMenuBar({ titleStyle: 'neon', titleRadius: 900, fontFamily: ' Georgia ' });
+  assert.deepEqual([odd.titleStyle, odd.titleRadius, odd.fontFamily], ['fill', 40, 'Georgia']);
+});
+
+test('every set but Graphite draws the bar its own way, in colours the renderer can read', () => {
+  const styles = new Set();
+  for (const set of BUILT_IN_CONTROL_SETS) {
+    const drawn = resolveControlForSet(createControl('MenuBar'), set)._children.MenuBar;
+    const bar = readMenuBar(drawn);
+    if (set.id === 'graphite') { assert.equal(bar.titleStyle, 'fill'); assert.equal(bar.litColour, 'FF3A5A80'); continue; }
+    styles.add(bar.titleStyle);
+    for (const key of ['textColour', 'litColour', 'litTextColour', 'accent']) {
+      assert.match(bar[key], /^[0-9A-F]{8}$/i, `${set.id} ${key} is a colour, not a role left unresolved: ${bar[key]}`);
+    }
+    assert.notEqual(bar.textColour.slice(-6), drawn.litColour.slice(-6), `${set.id}: the lit title can be told from the others`);
+  }
+  assert.deepEqual([...styles].sort(), ['fill', 'outline', 'pill', 'underline'], 'between them the sets use every form of the lit title');
 });

@@ -45,6 +45,9 @@
   style:justify-content={JUSTIFY[bar.align]}
   style:font-size={`${bar.fontSize}px`}
   style:font-weight={bar.bold ? 600 : 400}
+  style:font-family={bar.fontFamily ? `'${bar.fontFamily.replace(/['\\]/g, '')}', 'IBM Plex Sans', system-ui, sans-serif` : null}
+  style:--bar-title-radius={bar.titleStyle === 'pill' ? '999px' : `${bar.titleRadius}px`}
+  data-title-style={bar.titleStyle}
   style:color={css(bar.textColour, '#DDD')}
   style:--bar-lit={css(bar.litColour, '#3A5A80')}
   style:--bar-lit-text={css(bar.litTextColour, '#FFF')}
@@ -91,11 +94,17 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    border-radius: 3px;
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    border-radius: var(--bar-title-radius, 3px);
     white-space: nowrap;
     flex: 0 0 auto;
   }
   .title.lit { background: var(--bar-lit); color: var(--bar-lit-text); }
+  /* The lit title's other forms: a frame in the lit colour, or a line under the title. Both keep
+     the bar's own text colour, since nothing is filled behind it. */
+  [data-title-style='outline'] .title.lit { background: none; color: inherit; border-color: var(--bar-lit); }
+  [data-title-style='underline'] .title.lit { background: none; color: inherit; border-radius: 0; box-shadow: inset 0 -2px 0 var(--bar-lit); }
   .title.off { opacity: 0.45; }
   .rule { flex: 0 0 1px; margin: 4px 4px; background: currentColor; opacity: 0.25; }
   .icon { display: block; width: 1.1em; height: 1.1em; object-fit: contain; flex: 0 0 auto; }

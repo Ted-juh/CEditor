@@ -2135,6 +2135,9 @@ export const SECTION_DEFAULTS = {
     align: 'left',                // left | center | right
     fontSize: 12,
     bold: false,
+    fontFamily: '',               // '' = the panel's own lettering
+    titleStyle: 'fill',           // fill | outline | underline | pill: how the lit title is drawn
+    titleRadius: 3,
     textColour: 'FFDDDDDD',
     litColour: 'FF3A5A80',
     litTextColour: 'FFFFFFFF',

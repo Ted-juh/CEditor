@@ -396,9 +396,11 @@ menus' own, as in a control's menu.
 
 Under **Titles**: **Align** puts the titles at the left, the centre or the right of the bar,
 **Padding** is the space either side of a title's text and **Gap** the space between two titles,
-**Font size** and **Bold** are the titles' lettering, and the three colours are a title's text, the
+**Font size**, **Bold** and **Font** are the titles' lettering (an empty Font keeps the panel's
+own), **Lit title** says how the title that is lit is drawn (a filled box, a frame, a line under it
+or a filled capsule) and **Corner** how round it is, and the three colours are a title's text, the
 title that is lit (its menu is open, or the pointer or the keyboard is on it) and that title's
-text. The bar itself is an ordinary background: its fill, border and corners are on the
+text when it is filled. The bar itself is an ordinary background: its fill, border and corners are on the
 **Background** tab.
 
 **Titles and rows** is the list of a control's menu, one level taller. A row under nothing is a
@@ -408,6 +410,12 @@ to its menu. Rows have the same label, id, hint, shortcut, icon and action as an
 the top of the list leaves a gap between two groups of titles. A title with no rows under it is a
 plain item, the way a bar's Help or Panic is: clicking it does what its own action says. A title
 with **Enabled** off is greyed, and its menu cannot be opened.
+
+A control set draws a Menu Bar as it draws the rest of the panel: the bar takes the set's field
+colour and corners, the lit title the set's accent and the form of the set's keys (framed on an
+outlined set, underlined on a recessed one, a capsule on a glass one), the titles its lettering,
+and the menus' lit row its accent. Graphite leaves the bar as you made it. What you set on the bar
+yourself stays yours, as on any control.
 
 From the keyboard, Tab reaches the bar; Left and Right choose a title, Home and End the first and
 the last; Enter, Space or Down opens its menu with the first row lit. With a menu open, Left and

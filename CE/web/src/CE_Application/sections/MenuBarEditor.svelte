@@ -70,7 +70,18 @@
     <PropertyCell label="Bold" span={1} hint="Draw the titles bold.">
       <PropertyToggle ariaLabel="Bold titles" value={bar.bold} onchange={(value) => set('bold', value)} />
     </PropertyCell>
-    <PropertyCell label="Colours" span={4} hint="A title's text, the title whose menu is open (or that the pointer or keyboard is on), and its text. The bar itself is the Background tab. Click a swatch to edit it in the Colors tab.">
+    <PropertyCell label="Lit title" span={4} hint="How the title that is lit is drawn: a filled box, a frame, a line under it, or a filled capsule.">
+      <Segmented ariaLabel="Lit title style" value={bar.titleStyle}
+        options={[{ value: 'fill', label: 'fill' }, { value: 'outline', label: 'outline' }, { value: 'underline', label: 'underline' }, { value: 'pill', label: 'pill' }]}
+        onchange={(value) => set('titleStyle', value)} />
+    </PropertyCell>
+    <PropertyCell label="Corner" span={1} hint="How round the lit title's corners are, in pixels. A pill is always fully round.">
+      <NumberCell label="R" value={bar.titleRadius} defaultValue={3} step={1} min={0} max={40} onchange={(value) => set('titleRadius', Math.round(value))} />
+    </PropertyCell>
+    <PropertyCell label="Font" span={3} hint="The titles' font family. Empty keeps the panel's own lettering.">
+      <input class="val" type="text" aria-label="Menu bar font" placeholder="Font family" spellcheck="false" value={bar.fontFamily} onchange={(event) => set('fontFamily', event.currentTarget.value.trim())} />
+    </PropertyCell>
+    <PropertyCell label="Colours" span={4} hint="A title's text, the lit title (its menu is open, or the pointer or keyboard is on it), and the lit title's text when it is filled. The bar itself is the Background tab. Click a swatch to edit it in the Colors tab.">
       <SwatchCluster swatches={[colour('textColour', 'Text'), colour('litColour', 'Lit'), colour('litTextColour', 'Lit text')]} />
     </PropertyCell>
     <PropertyCell label="Accent" span={2} hint="The colour of the lit row and of a tick in the menus. Empty keeps the menu's own blue.">
