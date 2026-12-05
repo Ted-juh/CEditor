@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from 'svelte';
   import '../properties/propertyTheme.css';
   import Paintbrush from 'lucide-svelte/icons/paintbrush';
+  import PanelTop from 'lucide-svelte/icons/panel-top';
   import Type from 'lucide-svelte/icons/type';
   import Image from 'lucide-svelte/icons/image';
   import Sparkles from 'lucide-svelte/icons/sparkles';
@@ -209,6 +210,7 @@
     { id: 'pixel',      icon: Grid3x3,       label: 'Pixels',     section: 'Pixel' },
     { id: 'listbox',    icon: Rows3,         label: 'Listbox',    section: 'Listbox' },
     { id: 'meter',      icon: Gauge,         label: 'Meter',      section: 'Meter' },
+    { id: 'menubar',    icon: PanelTop,      label: 'Menu bar',   section: 'MenuBar' },
     { id: 'keyboard',   icon: Piano,         label: 'Keyboard',   section: 'Keyboard' },
     { id: 'shape',      icon: Pentagon,      label: 'Shape',      section: 'Shape' },
     { id: 'stepsequencer', icon: Grid3x3,    label: 'Sequencer',  section: 'StepSequencer' },

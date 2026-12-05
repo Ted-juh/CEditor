@@ -1130,6 +1130,55 @@ try {
       await props.getByTitle('Exit Preview',{exact:true}).click();
     };
     await verify();await reopen(id);await verify();
+  });
+  await check('Menu Bar titles and rows are written on its own tab, drop under their title, set another control and survive reopening',async()=>{
+    // One control, several titles (utils/menuBarModel.js), all of it on the Menu bar tab
+    // (sections/MenuBarEditor.svelte): a title with one row that sets the knob beside it, a second
+    // title with no rows, the titles at the right and bold.
+    const id=await fixture('MenuBar',{Transform:{x:50,y:50,width:300,height:26}},[],[{type:'Knob',sections:{Core:{name:'Cutoff'},Transform:{x:420,y:50,width:80,height:80}}}]);
+    await tab('Menu bar');
+    const card=rowId=>props.locator(`[data-menu-row="${rowId}"]`);
+    const field=async(rowId,name,value)=>{const f=card(rowId).getByLabel(name,{exact:true});await f.fill(String(value));await f.press('Enter');await settle();};
+    await props.getByRole('button',{name:'Add title',exact:true}).click();await settle();
+    await field('row1','Row label','File');
+    await card('row1').getByRole('button',{name:'Add a row under this one'}).click();await settle();
+    await field('row2','Row label','Full');
+    await card('row2').getByLabel('Row action',{exact:true}).selectOption('setValue');await settle();
+    await field('row2','Row target','Cutoff');await field('row2','Row value','1');
+    assert.equal(await card('row2').getByLabel('Row parent',{exact:true}).inputValue(),'row1','the new row is under the title it was added from');
+    await props.getByRole('button',{name:'Add title',exact:true}).click();await settle();
+    await field('row3','Row label','Help');
+    await props.getByRole('radio',{name:'right',exact:true}).click();await settle();
+    await toggle('Bold');
+    const title=rowId=>node(id).locator(`[data-menubar-item="${rowId}"]`);
+    const row=()=>page.locator('.script-menu.placed .menu-row[data-id="row2"]');
+    const verify=async()=>{
+      assert.deepEqual((await node(id).locator('[data-menubar-item] .label').allTextContents()).map(t=>t.trim()),['File','Help'],'the canvas draws the titles as they are written');
+      const bar=await node(id).boundingBox(),help=await title('row3').boundingBox();
+      assert.ok(Math.abs(help.x+help.width-(bar.x+bar.width))<8,'titles aligned right end at the right of the bar');
+      assert.equal(await node(id).locator('.menubar').evaluate(el=>getComputedStyle(el).fontWeight),'600');
+      await props.getByTitle('Enter Preview',{exact:true}).click();
+      const b=await title('row1').boundingBox();
+      await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
+      await row().waitFor();
+      assert.equal((await row().locator('.label').textContent()).trim(),'Full');
+      assert.equal(await row().getAttribute('aria-checked'),null,'the knob is not at 1 yet, so the row is not ticked');
+      const m=await page.locator('.script-menu.placed').boundingBox();
+      assert.ok(m.y>=b.y+b.height-1&&Math.abs(m.x-b.x)<4,'the menu hangs under its title');
+      assert.equal(await title('row1').getAttribute('aria-expanded'),'true');
+      await row().click();await settle();
+      assert.equal(await page.locator('.script-menu.placed').count(),0,'a pick closes the menu');
+      await page.waitForTimeout(200);
+      await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
+      await row().waitFor();
+      assert.equal(await row().getAttribute('aria-checked'),'true','picking the row set the knob, and the row is ticked for it');
+      await page.keyboard.press('Escape');await settle();
+      const h=await title('row3').boundingBox();
+      await page.mouse.click(h.x+h.width/2,h.y+h.height/2);await settle();
+      assert.equal(await page.locator('.script-menu.placed').count(),0,'a title with no rows opens nothing');
+      await props.getByTitle('Exit Preview',{exact:true}).click();
+    };
+    await verify();await reopen(id);await verify();
   });} finally {
   await writeFile(join(out,'results.json'),JSON.stringify({results,errors},null,2));
   await browser.close(); await server.close();

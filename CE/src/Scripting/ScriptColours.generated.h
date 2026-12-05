@@ -153,6 +153,9 @@ inline constexpr ColourField kColourFields[] = {
     { "Matrix", "labelcolour", false, true, false },
     { "Matrix", "negcolour", false, true, false },
     { "Matrix", "poscolour", false, true, false },
+    { "MenuBar", "litcolour", false, true, false },
+    { "MenuBar", "littextcolour", false, true, false },
+    { "MenuBar", "textcolour", false, true, false },
     { "Meter", "fillcolour", false, true, false },
     { "Meter", "peakcolour", false, true, false },
     { "Meter", "trackcolour", false, true, false },
@@ -340,6 +343,7 @@ inline constexpr const char* kSectionTemplates =
     "\"Parts\":{\"_type\":\"Parts\",\"_children\":{}},"
     "\"Keyboard\":{\"_type\":\"Keyboard\"},"
     "\"StepSequencer\":{\"_type\":\"StepSequencer\",\"tracks\":[{},{},{}],\"pattern\":{}},"
+    "\"MenuBar\":{\"_type\":\"MenuBar\",\"rows\":[]},"
     "\"TabContainer\":{\"_type\":\"TabContainer\",\"pages\":[{},{}]},"
     "\"ScrollArea\":{\"_type\":\"ScrollArea\"},"
     "\"Shape\":{\"_type\":\"Shape\"},"

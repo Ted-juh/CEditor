@@ -1,6 +1,7 @@
 <script>
-  import { openDialog, noteMenuPointer, openMenu, answerMenu, lastMenuClosed, scriptMenu } from '../stores/scriptUi.js';
-  import { buildMenu, menuOpensOn, menuIsButton, performMenuRow } from '../utils/menuModel.js';
+  import { openDialog, noteMenuPointer, openMenu, answerMenu, lastMenuClosed, scriptMenu, menuRowStates, menuRowStateOf, menuOpenRequest } from '../stores/scriptUi.js';
+  import { buildMenu, menuOpensOn, menuIsButton, performMenuRow, withRowState } from '../utils/menuModel.js';
+  import { barMenu, barTitles, nextTitle, readMenuBar } from '../utils/menuBarModel.js';
   import { drawColour } from '../scripting/scriptColours.js';
   import { createMenuLearn, ccFromHex, learnedValue, learnedLabel } from '../utils/menuLearn.js';
   import { notify as menuNotify, dismissNotification as menuDismiss } from '../stores/scriptUi.js';
@@ -743,7 +744,8 @@
   /** Open a control's menu, or the panel's (`control` null). True when one opened. */
   function openAuthoredMenu(control, at, { keyboard = false, press = false } = {}) {
     const world = menuWorld(control);
-    const built = buildMenu(control ? control._children?.Core?.menu : panel?.menu, world);
+    const authored = control ? control._children?.Core?.menu : panel?.menu;
+    const built = buildMenu(authored && control ? { ...authored, rows: withRowState(authored.rows, menuRowStateOf($menuRowStates, componentTargetName(control))) } : authored, world);
     if (!built.items.length) return false;
     const id = control ? getControlId(control) : '';
     const opened = openMenu({ items: built.items, title: built.title, width: built.width, density: built.density, accent: drawColour(built.accent).css ?? '', at, owner: id, keyboard, press }, (pick) => {
@@ -770,19 +772,114 @@
    * one press, a drag and a release choose a row; letting go on the button leaves the menu open.
    * The press is kept from the control under it: a button that took the pointer would also keep
    * every move of it, and no row would know the pointer was over it. */
+  /* --- The Menu Bar (utils/menuBarModel.js), and what a menu button shares with it ------------
+   *
+   * A title of a Menu Bar and a menu button are the same thing to the pointer and the keyboard:
+   * something that drops a menu under itself. `menuSourceAt` says which one is under the pointer,
+   * and everything below works on that, so a bar and a row of buttons behave alike and one can
+   * hand over to the other. */
+  const isMenuBar = (control) => String(control?._children?.Core?.controlType ?? '') === 'MenuBar';
+  const barRows = (control) => withRowState(control?._children?.MenuBar?.rows, menuRowStateOf($menuRowStates, componentTargetName(control)));
+  // The title the keyboard is on while no menu is open.
+  let barLit = $state({ id: '', part: '' });
+
+  function sourceOf(control, part = '') {
+    if (!control || isDisabled(control)) return null;
+    if (isMenuBar(control)) {
+      const title = part ? barTitles(barRows(control)).find((entry) => entry.id === part) : null;
+      return title && title.enabled
+        ? { control, id: getControlId(control), part, mode: readMenuBar(control._children.MenuBar).opens, hasMenu: title.hasMenu }
+        : null;
+    }
+    const mode = authoredMenuOn(control);
+    return menuIsButton(mode) ? { control, id: getControlId(control), part: '', mode, hasMenu: true } : null;
+  }
+  /* The title under the pointer. Asked of the page by where the pointer is, not by what the event
+   * landed on: a control's content takes no pointer events while the panel runs (the control's own
+   * box does), so the event's target is the bar and never a title. */
+  function barTitleAt(event) {
+    const bar = event.target?.closest?.('[data-control-id]');
+    for (const title of bar?.querySelectorAll?.('[data-menubar-item]') ?? []) {
+      const box = title.getBoundingClientRect();
+      if (event.clientX >= box.left && event.clientX < box.right && event.clientY >= box.top && event.clientY < box.bottom) {
+        return title.getAttribute('data-menubar-item') ?? '';
+      }
+    }
+    return '';
+  }
+  const menuSourceAt = (event) => {
+    const control = controlUnder(event);
+    return sourceOf(control, isMenuBar(control) ? barTitleAt(event) : '');
+  };
+  const sameSource = (open, source) => !!open && !!source && open.owner === source.id && (open.ownerPart ?? '') === source.part;
+  /** The source the open menu hangs under, when it is a menu button's or a bar's. */
+  const openSourceOf = (open) => (open?.owner ? sourceOf(controlById(open.owner), open.ownerPart ?? '') : null);
+  const openSource = (source, options) => (source.part
+    ? openBarMenu(source.control, source.part, options)
+    : openAuthoredMenu(source.control, { controlId: source.id }, options));
+
+  /** Open one title's menu. A title with no rows under it is a plain item: its own action runs. */
+  function openBarMenu(control, part, { keyboard = false, press = false } = {}) {
+    const id = getControlId(control);
+    const rows = barRows(control);
+    const world = { ...menuWorld(control), self: '' };
+    const tell = (pick, path) => dispatchInteraction(id, 'onMenuPick', { menu: part, id: pick.id, label: pick.label, path });
+    const menu = barMenu({ ...control._children.MenuBar, rows }, part);
+    const built = menu ? buildMenu(menu, world) : null;
+    if (!built?.items.length) {
+      const row = rows.find((entry) => entry.separator !== true && String(entry.id ?? '') === part);
+      if (!row) return false;
+      const pick = { id: part, label: String(row.label ?? ''), path: [part] };
+      answerMenu(undefined);
+      performMenuRow({ action: row.action, target: String(row.target ?? '').trim(), value: row.value, run: String(row.run ?? '').trim() }, pick, world);
+      tell(pick, [part]);
+      barLit = { id, part };
+      return false;
+    }
+    const opened = openMenu({
+      items: built.items, title: '', width: built.width, density: built.density, accent: drawColour(built.accent).css ?? '',
+      at: { controlId: id, part }, owner: id, ownerPart: part, keyboard, press,
+    }, (pick) => {
+      // Closed from the keyboard with nothing picked: the keyboard is back on the bar, on this title.
+      if (!pick) { if (keyboard) barLit = { id, part }; return; }
+      performMenuRow(built.runs.get(pick.path.join('\n')), pick, world);
+      tell(pick, [part, ...pick.path]);
+    });
+    if (!opened.problem) barLit = { id: '', part: '' };
+    return !opened.problem;
+  }
+
+  /* A script asked for a menu (ce.ui.menuOpen): open it as the keyboard would, first row lit. The
+   * request is answered once, by the surface that has the control. */
+  let menuRequestSeen = 0;
+  $effect(() => {
+    const request = $menuOpenRequest;
+    if (!request || request.n === menuRequestSeen) return;
+    menuRequestSeen = request.n;
+    untrack(() => {
+      const control = controlById(request.controlId);
+      if (!control || isDisabled(control)) return;
+      if (isMenuBar(control)) openBarMenu(control, request.part, { keyboard: true });
+      else openAuthoredMenu(control, { controlId: request.controlId }, { keyboard: true });
+    });
+  });
+
+  /* Opens = press: the menu drops as the button goes down, and letting go over a row picks it, so
+   * one press, a drag and a release choose a row; letting go on the button leaves the menu open.
+   * The press is kept from the control under it: a button that took the pointer would also keep
+   * every move of it, and no row would know the pointer was over it. */
   function pressAuthoredMenu(event) {
     if (event.button !== 0 || event.target?.closest?.('.script-menu')) return;
-    const control = controlUnder(event);
-    if (authoredMenuOn(control) !== 'press') return;
+    const source = menuSourceAt(event);
+    if (source?.mode !== 'press' || !source.hasMenu) return;
     event.preventDefault();
     event.stopPropagation();
-    const id = getControlId(control);
     event.target.closest('[data-control-id]')?.focus?.({ preventScroll: true });
-    // The press that closed this button's menu (any press outside a menu closes it) does not open it again.
-    const closed = lastMenuClosed();
+    // The press that closed this menu (any press outside a menu closes it) does not open it again.
     // It closed while this press was being handled, so after the press itself happened.
-    if (closed.owner === id && closed.at >= event.timeStamp) return;
-    openAuthoredMenu(control, { controlId: id }, { press: true });
+    const closed = lastMenuClosed();
+    if (closed.owner === source.id && closed.part === source.part && closed.at >= event.timeStamp) return;
+    openSource(source, { press: true });
   }
 
   /* Opens = hover: the menu drops when the pointer rests on the control, and closes a moment after
@@ -792,55 +889,93 @@
   function watchHoverMenu(event, leaving = false) {
     clearTimeout(hoverMenuTimer);
     const open = $scriptMenu;
-    const openIsHover = !!open?.owner && authoredMenuOn(controlById(open.owner)) === 'hover';
+    const openIsHover = openSourceOf(open)?.mode === 'hover';
     const inMenu = !leaving && !!event.target?.closest?.('.script-menu');
-    const control = leaving || inMenu ? null : controlUnder(event);
-    const id = control ? getControlId(control) : '';
-    if (inMenu || (openIsHover && id === open.owner)) return;
-    if (control && authoredMenuOn(control) === 'hover' && open?.owner !== id) {
-      hoverMenuTimer = setTimeout(() => openAuthoredMenu(control, { controlId: id }), 180);
+    const source = leaving || inMenu ? null : menuSourceAt(event);
+    if (inMenu || (openIsHover && sameSource(open, source))) return;
+    if (source?.mode === 'hover' && source.hasMenu && !sameSource(open, source)) {
+      hoverMenuTimer = setTimeout(() => openSource(source), 180);
       return;
     }
     if (openIsHover) hoverMenuTimer = setTimeout(() => answerMenu(undefined, open.id), 300);
   }
 
-  /** A click on a menu button drops its menu. The press that closed the same menu does not. */
+  /** A click on a menu button, or on a bar's title, drops its menu. The press that closed the same
+   *  menu does not. A title with no menu is a plain item, and a click picks it however menus open. */
   function handleSurfaceClick(event) {
     if (event.target?.closest?.('.script-menu')) return;
-    const control = controlUnder(event);
-    if (authoredMenuOn(control) !== 'click') return;
-    const id = getControlId(control);
+    const source = menuSourceAt(event);
+    if (!source) return;
+    if (!source.hasMenu) { openSource(source); return; }
+    if (source.mode !== 'click') return;
     const closed = lastMenuClosed();
-    if (closed.owner === id && closed.at >= surfacePressAt - 100) return;
-    openAuthoredMenu(control, { controlId: id });
+    if (closed.owner === source.id && closed.part === source.part && closed.at >= surfacePressAt - 100) return;
+    openSource(source);
   }
 
-  /** With one menu button's menu open, moving onto the next opens that one: a row of them is a
-   *  menu bar. */
+  /** With one menu open under a button or a title, moving onto the next opens that one: that is
+   *  what makes a row of them, or a Menu Bar, a menu bar. */
   function handleSurfacePointerOver(event) {
+    if (!event.target?.closest?.('[data-preview-role="menubar"]') && barHover.id) barHover = { id: '', part: '' };
     watchHoverMenu(event);
     const open = $scriptMenu;
     if (!open?.owner || event.target?.closest?.('.script-menu')) return;
-    const control = controlUnder(event);
-    if (!control || getControlId(control) === open.owner) return;
-    if (!isMenuButton(controlById(open.owner)) || !isMenuButton(control)) return;
+    const source = menuSourceAt(event);
+    if (!source?.hasMenu || sameSource(open, source) || !openSourceOf(open)) return;
     clearTimeout(hoverMenuTimer);
-    openAuthoredMenu(control, { controlId: getControlId(control) });
+    openSource(source, { press: open.press === true && event.buttons === 1 });
   }
 
-  /* The keyboard on a menu button. Enter, Space and Down open its menu with the first row lit,
-   * which is what those keys do on a menu button anywhere; they are taken on the way in, so the
-   * button under the menu does not also act on them. */
+  /* Inside a Menu Bar the pointer goes from title to title without leaving the control, so nothing
+   * says it entered one: the bar is watched while the pointer moves over it, and each title it
+   * comes onto counts as entered. That lights the title, and does what entering a menu button does. */
+  let barHover = $state({ id: '', part: '' });
+  function handleSurfacePointerMove(event) {
+    const el = event.target?.closest?.('[data-preview-role="menubar"]');
+    if (!el) return;
+    const id = el.getAttribute('data-control-id') ?? '';
+    const part = sourceOf(controlById(id), barTitleAt(event))?.part ?? '';
+    if (barHover.id === id && barHover.part === part) return;
+    barHover = { id, part };
+    handleSurfacePointerOver(event);
+  }
+
+  /* The keyboard on a menu button and on a Menu Bar. Enter, Space and Down open the menu with its
+   * first row lit, which is what those keys do on a menu button anywhere; on a bar, Left and Right
+   * first choose the title. They are taken on the way in, so the control does not also act on them. */
   function handleSurfaceMenuKey(event) {
     if ($scriptMenu || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'ArrowDown') return;
     const el = event.target;
     if (!el?.matches?.('.canvas-control[data-control-id]')) return;
     const control = controlById(el.getAttribute('data-control-id'));
-    if (!isMenuButton(control)) return;
+    if (!control || isDisabled(control)) return;
+    const opening = event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown';
+    if (isMenuBar(control)) {
+      const id = getControlId(control);
+      const rows = barRows(control);
+      const at = barLit.id === id ? barLit.part : '';
+      let part = '';
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') part = nextTitle(rows, at, event.key === 'ArrowLeft' ? -1 : 1);
+      else if (event.key === 'Home') part = nextTitle(rows, '', 1);
+      else if (event.key === 'End') part = nextTitle(rows, '', -1);
+      else if (opening) part = at || nextTitle(rows, '', 1);
+      else if (event.key === 'Escape' && at) { barLit = { id: '', part: '' }; event.preventDefault(); event.stopPropagation(); return; }
+      if (!part) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (opening) openBarMenu(control, part, { keyboard: true });
+      else barLit = { id, part };
+      return;
+    }
+    if (!opening || !isMenuButton(control)) return;
     event.preventDefault();
     event.stopPropagation();
     openAuthoredMenu(control, { controlId: getControlId(control) }, { keyboard: true });
+  }
+
+  /** The keyboard has left a bar: no title is lit. */
+  function handleSurfaceFocusOut(event) {
+    if (barLit.id && event.target?.getAttribute?.('data-control-id') === barLit.id) barLit = { id: '', part: '' };
   }
 
   /** The menu buttons that make a bar with this one: those on its line, left to right. */
@@ -862,6 +997,15 @@
   /** Left and Right at the top of a menu button's menu go to the next button of its bar. */
   function stepMenuBar(direction) {
     const owner = controlById($scriptMenu?.owner);
+    if (isMenuBar(owner) && $scriptMenu.ownerPart) {
+      // Along a Menu Bar: the next title's menu, or the title itself where it has none.
+      const part = nextTitle(barRows(owner), $scriptMenu.ownerPart, direction);
+      if (!part || part === $scriptMenu.ownerPart) return false;
+      if (sourceOf(owner, part)?.hasMenu) return openBarMenu(owner, part, { keyboard: true });
+      answerMenu(undefined, $scriptMenu.id);
+      barLit = { id: getControlId(owner), part };
+      return true;
+    }
     if (!isMenuButton(owner)) return false;
     const bar = menuBarOf(owner);
     const at = bar.indexOf(owner);
@@ -9661,6 +9805,7 @@
     // TextInput renders a native input inside CanvasControl. The inner textbox owns semantics and
     // focus; a button role on the wrapper creates nested interactive controls and a duplicate stop.
     if (isTextInputControl(control)) return '';
+    if (isMenuBar(control)) return 'menubar';
 
     const behavior = getBehavior(control);
     const family = String(behavior?.family ?? 'trigger');
@@ -9730,7 +9875,7 @@
     if (isTextInputControl(control)) return undefined;
     if (String(getBehavior(control)?.buttonType ?? '').trim().toLowerCase() === 'listbox') return 0;
     const role = previewRoleFor(control);
-    return ['button', 'checkbox', 'radio', 'combobox', 'slider', 'spinbutton'].includes(role) ? 0 : undefined;
+    return ['button', 'checkbox', 'radio', 'combobox', 'slider', 'spinbutton', 'menubar'].includes(role) ? 0 : undefined;
   }
 
   // All per-control preview props as one object, so the same set can be spread
@@ -9764,6 +9909,11 @@
       previewAriaExpanded: isComboboxControl(control) ? openComboboxControlId === getControlId(control)
         : isMenuButton(control) ? $scriptMenu?.owner === getControlId(control) : undefined,
       previewAriaHasPopup: isMenuButton(control) ? 'menu' : undefined,
+      previewMenuBar: isMenuBar(control) ? {
+        open: $scriptMenu?.owner === getControlId(control) ? ($scriptMenu.ownerPart ?? '') : '',
+        lit: barLit.id === getControlId(control) ? barLit.part : barHover.id === getControlId(control) ? barHover.part : '',
+        states: menuRowStateOf($menuRowStates, componentTargetName(control)),
+      } : undefined,
       previewAriaValueNow: isSliderControl(control) ? currentSliderRoleValue(control, currentSliderActiveHandle(control))
         : isTwoValueSpinner(control) ? (spinnerActiveHandle(control) === 'end' ? getRangeEndValue(behavior, session) : getRangeStartValue(behavior, session))
         : isRangeControl(control) ? currentRangeValue(control) : undefined,
@@ -9835,8 +9985,10 @@
   oncontextmenu={handleSurfaceContextMenu}
   onclickcapture={handleSurfaceClick}
   onkeydowncapture={handleSurfaceMenuKey}
+  onfocusout={handleSurfaceFocusOut}
   onpointerover={handleSurfacePointerOver}
-  onpointerleave={(event) => watchHoverMenu(event, true)}
+  onpointermove={handleSurfacePointerMove}
+  onpointerleave={(event) => { barHover = { id: '', part: '' }; watchHoverMenu(event, true); }}
 >
   {#if panelLit}
     <MaterialFilter id={panelMaterialId} material={panelMaterial} lamp={panelControlSet?.lamp ?? null} />

@@ -302,6 +302,8 @@ export function openMenu(opts, onPick) {
     at: isTable(o.at) ? o.at : { ...pointerAt },
     // The control whose own menu this is (an authored menu), '' for one a script opened.
     owner: textOf(o.owner),
+    // The title of a Menu Bar this menu hangs under, '' for a menu that is a whole control's.
+    ownerPart: textOf(o.ownerPart),
     // Opened from the keyboard: the first row is lit, and the keyboard goes back to the owner.
     keyboard: o.keyboard === true,
     items: read.items,
@@ -318,7 +320,7 @@ export function answerMenu(item, menuId) {
   if (!p || p.answered || (menuId != null && menuId !== p.id)) return false;
   p.answered = true;
   pendingMenu = null;
-  lastClosedMenu = { owner: get(scriptMenu)?.owner ?? '', at: nowMs() };
+  lastClosedMenu = { owner: get(scriptMenu)?.owner ?? '', part: get(scriptMenu)?.ownerPart ?? '', at: nowMs() };
   scriptMenu.set(null);
   // Cleared before the callback runs, so a callback that opens another menu gets to.
   if (p.onPick) p.onPick(item ? { id: item.id, label: item.label, path: [...item.path] } : undefined);
@@ -330,8 +332,42 @@ export function menuOpen() { return pendingMenu != null; }
 // Whose menu closed last, and when. A press on a menu button whose menu is open closes it (any
 // press outside a menu does), and the click that follows must not open it again.
 const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-let lastClosedMenu = { owner: '', at: 0 };
+let lastClosedMenu = { owner: '', part: '', at: 0 };
 export function lastMenuClosed() { return lastClosedMenu; }
+
+/* What scripts have changed about the rows of authored menus while the panel runs (ce.ui.menuRow):
+ * control name (lower case) -> Map(row id -> { label, hint, enabled, checked }). View state, as a
+ * message is: it is gone with the panel and never written to the document. */
+export const menuRowStates = writable(new Map());
+
+export function setMenuRowState(controlName, rowId, patch) {
+  const name = textOf(controlName).toLowerCase();
+  const id = textOf(rowId);
+  if (!name || !id) return false;
+  menuRowStates.update((all) => {
+    const next = new Map(all);
+    const rows = new Map(next.get(name) ?? []);
+    rows.set(id, { ...(rows.get(id) ?? {}), ...patch });
+    next.set(name, rows);
+    return next;
+  });
+  return true;
+}
+
+/** The row changes of one control, or null. */
+export function menuRowStateOf(all, controlName) {
+  return all?.get?.(textOf(controlName).toLowerCase()) ?? null;
+}
+
+/* A script asking for an authored menu to be opened (ce.ui.menuOpen). The surface showing the
+ * panel is what can open one, under the control it belongs to, so the request is left here for it:
+ * { controlId, part, n }, `n` telling one request from the same one made again. */
+export const menuOpenRequest = writable(null);
+let menuOpenCount = 0;
+export function requestMenuOpen(controlId, part = '') {
+  menuOpenCount += 1;
+  menuOpenRequest.set({ controlId: textOf(controlId), part: textOf(part), n: menuOpenCount });
+}
 
 /** Is a dialog on screen right now? Exposed to scripts through ce.ui.state(): dialog() returning
  *  false could mean "nobody to ask" or "one already open", and those want different handling. */
@@ -359,6 +395,8 @@ export function clearScriptUi() {
   // failure mode this API cannot afford — a script waiting on an answer would wait forever.
   answerDialog(undefined);
   answerMenu(undefined);
+  menuRowStates.set(new Map());
+  menuOpenRequest.set(null);
 }
 
 export function currentNotifications() { return get(scriptNotifications); }

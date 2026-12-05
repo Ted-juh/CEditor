@@ -29,6 +29,7 @@ const row = (type) => ROWS.find((entry) => entry.type === type);
 const NOT_REACHED = {
   Image: 'the author\'s picture: a set has nothing to say about its pixels',
   CustomComponent: 'the author\'s own component, designed part by part by them',
+  MenuBar: 'a strip of words in colours the author picks; a set that restyled the titles would be restyling the author\'s menu',
 };
 
 const MIN_FORMS = 3;

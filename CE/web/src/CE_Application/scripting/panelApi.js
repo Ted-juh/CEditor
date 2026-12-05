@@ -637,7 +637,7 @@ export const CONTROL_EVENTS = [
   { id: 'pointerMove', fn: 'onPointerMove', payload: 'mouse', summary: 'The mouse moved while a button was held down on the control. `mouse.x` and `mouse.y` give the new position.' },
   { id: 'pointerUp', fn: 'onPointerUp', payload: 'mouse', summary: 'The mouse button was released.' },
   { id: 'contextMenu', fn: 'onContextMenu', payload: 'mouse', summary: 'The control was right-clicked, or the menu key was pressed with it focused: the moment for `ce.ui.menu()`. `mouse.x` and `mouse.y` say where, inside the control, `mouse.modifiers` the keys held, and `mouse.keyboard` is true when it came from the keyboard. On a control with a menu of its own, return true to keep that menu shut; it also stays shut when the handler opens one.' },
-  { id: 'menuPick', fn: 'onMenuPick', payload: 'info', summary: 'A row of the control\'s own menu was picked, the menu set up in its Core tab. `info.id` is the row\'s id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu.' },
+  { id: 'menuPick', fn: 'onMenuPick', payload: 'info', summary: 'A row of the control\'s own menu was picked, the menu set up in its Core tab, or a row of a Menu Bar. `info.id` is the row\'s id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu. On a Menu Bar `info.menu` is the id of the title the row is under, and `info.path` starts with it.' },
   { id: 'hoverStart', fn: 'onHoverStart', payload: null, summary: 'The mouse pointer moved onto the control.' },
   { id: 'hoverEnd', fn: 'onHoverEnd', payload: null, summary: 'The mouse pointer left the control.' },
   { id: 'wheel', fn: 'onWheel', payload: 'wheel', summary: 'The mouse wheel was turned over the control. `wheel.delta` says how far, and in which direction.' },
@@ -1700,6 +1700,55 @@ export const COMMANDS = [
       lua: 'ce.ui.menu({ items = { "${1:Reset}", "${2:Copy value}" } }, function(pick)\n  if pick ~= nil then $0 end\nend)',
       javascript: 'ce.ui.menu({ items: ["${1:Reset}", "${2:Copy value}"] }, (pick) => {\n  if (pick !== undefined) { $0 }\n});',
     },
+  },
+  /* A menu the AUTHOR wrote (a Menu Bar, or a control's own menu in its Core tab) is data in the
+     panel; these two are how a script keeps it true while the panel runs: tick the row that is on,
+     grey the one that cannot be used now, rename "Connect" to "Disconnect", and open a menu from a
+     shortcut. What a script changes is kept while the panel is open and never written to it. */
+  {
+    id: 'uiMenuRow', category: 'User feedback', signature: 'uiMenuRow(target, row, changes) -> boolean',
+    summary: 'Change a row of a Menu Bar, or of a control\'s own menu: its tick, its text, or whether it can be picked.',
+    example: '`uiMenuRow("Bar", "sync", { checked = true })` ticks the row whose id is "sync".',
+    notes: [
+      'Returns true; false, with a console error, when there is no such control or it has no row of that id.',
+      'Kept while the panel is open. The panel itself is not changed, and a reopened panel shows its rows as written.',
+      'A title of a Menu Bar is a row too: `enabled = false` greys the title, and `label` renames it.',
+      'A row that sets a value ticks itself; `checked` is for a row a script answers.',
+    ],
+    runtime: RUNTIME_WEBVIEW,
+    params: [
+      { name: 'target', type: 'string', required: true, summary: 'The name of a Menu Bar, or of a control with a menu of its own. Case-insensitive.' },
+      { name: 'row', type: 'string', required: true, summary: 'The row\'s id, as written on its card in the inspector.' },
+      { name: 'changes', type: 'object', required: true, summary: 'What to change, below. A field left out keeps what it has.',
+        fields: optionFields([
+          { name: 'checked', type: 'boolean', sample: 'true', summary: 'A tick on the row: true draws one, false removes one a script put there.' },
+          { name: 'enabled', type: 'boolean', sample: 'false', summary: 'Whether the row can be picked. false greys it.' },
+          { name: 'label', type: 'text', sample: '"Disconnect"', summary: 'The row\'s text.' },
+          { name: 'hint', type: 'text', sample: '"Ctrl+D"', summary: 'The dim text at the right of the row.' },
+        ]) },
+    ],
+    scopes: 'any',
+    snippet: {
+      lua: 'ce.ui.menuRow("${1:Bar}", "${2:row}", { ${3:checked = true} })$0',
+      javascript: 'ce.ui.menuRow("${1:Bar}", "${2:row}", { ${3:checked: true} });$0',
+    },
+  },
+  {
+    id: 'uiMenuOpen', category: 'User feedback', signature: 'uiMenuOpen(target [, title]) -> boolean',
+    summary: 'Open a Menu Bar\'s menu, or a control\'s own menu, as a click on it would.',
+    example: '`uiMenuOpen("Bar", "file")` drops the File menu of the Menu Bar named Bar.',
+    notes: [
+      'Returns true; false, with a console error, when there is no such control, it has no menu, or the bar has no such title.',
+      'For a shortcut: `ce.keys.shortcut("Alt+F", function() ce.ui.menuOpen("Bar", "file") end)`.',
+      'The menu opens with its first row lit, as one opened from the keyboard does.',
+    ],
+    runtime: RUNTIME_WEBVIEW,
+    params: [
+      { name: 'target', type: 'string', required: true, summary: 'The name of a Menu Bar, or of a control with a menu of its own. Case-insensitive.' },
+      { name: 'title', type: 'string', required: false, summary: 'For a Menu Bar: the id of the title to open.\nLeft out: its first title.\nFor any other control: not used.' },
+    ],
+    scopes: 'any',
+    snippet: { lua: 'ce.ui.menuOpen("${1:Bar}", "${2:file}")$0', javascript: 'ce.ui.menuOpen("${1:Bar}", "${2:file}");$0' },
   },
   {
     id: 'uiDismiss', category: 'User feedback', signature: 'uiDismiss([id]) -> number',
@@ -7521,6 +7570,7 @@ const MODULE_MEMBERS = {
     // `prompt`, `choose`, `copy`, `state`, `update` and `dismiss` are all §1 collisions as bare
     // globals — prompt and copy especially — so the flat spellings keep the ui prefix.
     prompt: 'uiPrompt', choose: 'uiChoose', dismiss: 'uiDismiss', menu: 'uiMenu',
+    menuRow: 'uiMenuRow', menuOpen: 'uiMenuOpen',
     update: 'uiUpdate', state: 'uiState', copy: 'uiCopy',
   },
   'ce.draw': {

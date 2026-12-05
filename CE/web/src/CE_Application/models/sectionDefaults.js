@@ -2117,6 +2117,31 @@ export const SECTION_DEFAULTS = {
   },
 
   /**
+   * MenuBar — a strip of titles, each dropping a menu (utils/menuBarModel.js).
+   *
+   * `rows` is the menu's own flat row list (utils/menuModel.js), one level taller: a row with no
+   * parent is a title on the bar. It starts empty here and the Insert entry gives a new bar its
+   * first rows, as it gives a Menu Button its two: a list in these defaults is the baseline every
+   * saved bar's rows are a difference from.
+   */
+  MenuBar: {
+    _type: 'MenuBar',
+    opens: 'click',               // click | press | hover
+    density: 'normal',            // compact | normal | roomy
+    accent: '',
+    menuWidth: 0,
+    itemPadding: 10,
+    gap: 2,
+    align: 'left',                // left | center | right
+    fontSize: 12,
+    bold: false,
+    textColour: 'FFDDDDDD',
+    litColour: 'FF3A5A80',
+    litTextColour: 'FFFFFFFF',
+    rows: [],
+  },
+
+  /**
    * TabContainer — a container with pages and a strip to switch between them.
    *
    * `pageIndex` is a BINDABLE PORT, which is the reason this is a component rather than a Group

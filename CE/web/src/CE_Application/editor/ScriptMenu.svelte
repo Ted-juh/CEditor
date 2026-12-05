@@ -113,7 +113,9 @@
   /** Where the top level goes: under its control, or at its point. */
   function anchorOfMenu(menu) {
     if (menu.at?.controlId != null && surface) {
-      const el = surface.querySelector(`[data-control-id="${CSS.escape(String(menu.at.controlId))}"]`);
+      const whole = surface.querySelector(`[data-control-id="${CSS.escape(String(menu.at.controlId))}"]`);
+      // A Menu Bar's menu hangs under its title, not under the whole bar.
+      const el = menu.at.part ? (whole?.querySelector(`[data-menubar-item="${CSS.escape(String(menu.at.part))}"]`) ?? whole) : whole;
       const box = el?.getBoundingClientRect?.();
       if (box) {
         const from = toPanel(box.left, box.top);

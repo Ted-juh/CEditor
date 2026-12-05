@@ -77,6 +77,24 @@ export function newSeparator(rows, parent = '') {
   return { id: freeId(rows, 'sep'), separator: true, parent: text(parent) };
 }
 
+/** A new row under the row at `index`, placed after the rows already under it. */
+export function addRowUnder(rows, index) {
+  const list = Array.isArray(rows) ? rows : [];
+  const parent = list[index];
+  if (!parent || parent.separator === true) return list;
+  const under = (row) => {
+    const seen = new Set();
+    for (let up = text(row.parent); up && !seen.has(up); up = text(list.find((r) => text(r.id) === up)?.parent)) {
+      if (up === text(parent.id)) return true;
+      seen.add(up);
+    }
+    return false;
+  };
+  let at = index;
+  list.forEach((row, i) => { if (i > index && under(row)) at = i; });
+  return [...list.slice(0, at + 1), newRow(list, parent.id), ...list.slice(at + 1)];
+}
+
 /** The level a row sits at: 1 for the menu itself, 2 for a submenu, and so on. A parent that is
  *  missing, or a ring of parents, reads as the top: a row is never lost for a bad reference. */
 export function rowLevel(rows, row) {
@@ -117,7 +135,7 @@ function depthBelow(rows, row, seen = new Set()) {
  * The rows a row may hang under: any row that is not a separator, not itself, not one of its own
  * rows, and not so deep that this row (with what hangs under it) would pass the last level.
  */
-export function parentChoices(rows, index) {
+export function parentChoices(rows, index, levels = MENU_LEVELS) {
   const row = rows[index];
   if (!row) return [];
   const below = row.separator === true ? 0 : depthBelow(rows, row);
@@ -125,11 +143,11 @@ export function parentChoices(rows, index) {
     && candidate.separator !== true
     && text(candidate.id)
     && !descendsFrom(rows, candidate, row)
-    && rowLevel(rows, candidate) + 1 + below <= MENU_LEVELS);
+    && rowLevel(rows, candidate) + 1 + below <= levels);
 }
 
 /** Change one row. Renaming a row keeps the rows under it under it; an id already taken is refused. */
-export function updateRow(rows, index, patch) {
+export function updateRow(rows, index, patch, levels = MENU_LEVELS) {
   const row = rows[index];
   if (!row) return rows;
   const next = { ...row, ...patch };
@@ -142,7 +160,7 @@ export function updateRow(rows, index, patch) {
   }
   if ('parent' in patch) {
     const parent = text(patch.parent);
-    next.parent = parent && parentChoices(rows, index).some((choice) => text(choice.id) === parent) ? parent : '';
+    next.parent = parent && parentChoices(rows, index, levels).some((choice) => text(choice.id) === parent) ? parent : '';
   }
   return out.map((other, i) => (i === index ? next : other));
 }
@@ -163,6 +181,19 @@ export function moveRow(rows, index, direction) {
   const out = [...rows];
   [out[index], out[to]] = [out[to], out[index]];
   return out;
+}
+
+/**
+ * Rows with what scripts have changed about them while the panel runs (ce.ui.menuRow): `patches`
+ * maps a row's id to the fields it overrides. The document's rows are not touched.
+ */
+export function withRowState(rows, patches) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!patches || !patches.size) return list;
+  return list.map((row) => {
+    const patch = patches.get(text(row?.id));
+    return patch ? { ...row, ...patch } : row;
+  });
 }
 
 /* --- What the menu shows ---------------------------------------------------------------------- */
@@ -229,7 +260,8 @@ export function buildMenu(menu, world) {
       const action = MENU_ACTIONS.includes(row.action) ? row.action : 'none';
       const item = {
         id, label, hint: text(row.hint), icon: text(row.icon) || text(row.iconName),
-        enabled: row.enabled !== false, checked: false,
+        // `checked` on a row is a tick a script put there (ce.ui.menuRow); a value row ticks itself.
+        enabled: row.enabled !== false, checked: row.checked === true,
         ...(row.danger === true ? { kind: 'danger' } : {}),
       };
       const kids = depth < MENU_LEVELS ? level(id, here, depth + 1) : [];

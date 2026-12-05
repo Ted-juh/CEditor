@@ -242,6 +242,69 @@ const panelWithOwnMenusHeard = withOwnMenus([
   ].join('\n')),
 ]);
 
+// A Menu Bar (playerMenuBar.mjs): one control, four titles. File has a submenu, Edit's rows are a
+// script's to answer, Panic is a title with no rows (a plain item) and Locked is greyed.
+function withMenuBar(scripts, bar = {}) {
+  return {
+    ...panelDocument,
+    width: 520,
+    icons: panelWithOwnMenus.icons,
+    controls: [
+      ...panelDocument.controls.map((control) => JSON.parse(JSON.stringify(control))),
+      createControl('MenuBar', {
+        Core: { id: 'Bar', name: 'Bar' },
+        Transform: { x: 180, y: 20, width: 320, height: 26 },
+        MenuBar: {
+          ...bar,
+          rows: [
+            menuRow({ id: 'file', label: 'File' }),
+            menuRow({ id: 'new', label: 'New', icon: 'ic-new', iconName: 'New', hint: 'Ctrl+N', parent: 'file' }),
+            menuRow({ id: 'low', label: 'Cutoff low', action: 'setValue', target: 'cutoff', value: '10', parent: 'file' }),
+            { id: 'sep1', separator: true, parent: 'file' },
+            menuRow({ id: 'recent', label: 'Recent', parent: 'file' }),
+            menuRow({ id: 'first', label: 'Tempo to 90', action: 'setValue', target: 'tempo', value: '90', parent: 'recent' }),
+            menuRow({ id: 'edit', label: 'Edit' }),
+            menuRow({ id: 'sync', label: 'Sync', parent: 'edit' }),
+            menuRow({ id: 'tempoRow', label: 'Set tempo', parent: 'edit' }),
+            menuRow({ id: 'panic', label: 'Panic', action: 'script', run: 'panic' }),
+            menuRow({ id: 'locked', label: 'Locked', enabled: false }),
+            menuRow({ id: 'never', label: 'Never', parent: 'locked' }),
+          ],
+        },
+      }),
+    ],
+    scripts,
+  };
+}
+const barScripts = [
+  keysScript('bar-pick', 'onMenuPick', [
+    'var sync = false;',
+    'function onMenuPick(info) {',
+    '  log("BAR " + info.menu + " " + info.id + " " + info.path.join("/") + " " + info.label);',
+    '  if (info.id === "sync") {',
+    '    sync = !sync;',
+    '    ce.ui.menuRow("Bar", "sync", { checked: sync });',
+    '    ce.ui.menuRow("bar", "tempoRow", { enabled: !sync, label: sync ? "Tempo follows the host" : "Set tempo", hint: sync ? "sync" : "" });',
+    '    ce.ui.menuRow("Bar", "edit", { label: sync ? "Edit*" : "Edit" });',
+    '  }',
+    '}',
+  ].join('\n')),
+  keysScript('bar-ready', 'onPanelReady', [
+    'function onPanelReady() {',
+    '  defineAction("panic", function (pick) { log("PANIC " + pick.id); });',
+    '  ce.keys.shortcut("Ctrl+B", function () { log("OPEN " + ce.ui.menuOpen("Bar", "edit")); });',
+    '  log("NO ROW " + ce.ui.menuRow("Bar", "nope", { checked: true }));',
+    '  log("NO BAR " + ce.ui.menuRow("Nobody", "sync", { checked: true }));',
+    '  log("NO TITLE " + ce.ui.menuOpen("Bar", "nope"));',
+    '  log("NO MENU " + ce.ui.menuOpen("tempo"));',
+    '  log("BAR READY");',
+    '}',
+  ].join('\n')),
+];
+const panelWithBar = withMenuBar(barScripts);
+const panelWithBarPress = withMenuBar(barScripts, { opens: 'press', accent: 'FFE0A030', align: 'right', litColour: 'FF7A4A10', bold: true, density: 'roomy' });
+const panelWithBarHover = withMenuBar(barScripts, { opens: 'hover', align: 'center', menuWidth: 240 });
+
 // What a script says to and asks of the person at the panel (playerUi.mjs): a message, a status
 // line and the three questions, each logging its answer.
 const panelWithUi = {
@@ -268,7 +331,7 @@ profileSources.set({
 mount(Player, { target: document.getElementById('host') });
 
 window.__player = {
-  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : variant === 'ui' ? panelWithUi : variant === 'own' ? panelWithOwnMenus : variant === 'ownHeard' ? panelWithOwnMenusHeard : panelDocument }),
+  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : variant === 'ui' ? panelWithUi : variant === 'own' ? panelWithOwnMenus : variant === 'ownHeard' ? panelWithOwnMenusHeard : variant === 'bar' ? panelWithBar : variant === 'barPress' ? panelWithBarPress : variant === 'barHover' ? panelWithBarHover : panelDocument }),
   // What the panel's scripts said, and a control's preview session (playerKeys.mjs).
   trace: () => get(scriptTrace).map((t) => t.message),
   session: (controlId) => get(panelPreviewSessions)?.[controlId] ?? null,

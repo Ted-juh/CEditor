@@ -12,7 +12,7 @@
 // today; the number is what the panel's scripting surface weighs, and it is the figure the Export
 // tab shows beside the (far larger) Python runtime cost.
 export const MODULE_COST = {
-  "-": { "javascript": 57860, "lua": 46455, "python": 51196, "webview": 244151 },
+  "-": { "javascript": 57910, "lua": 46503, "python": 51246, "webview": 244403 },
   "ce.anim": { "javascript": 8893, "lua": 8526, "python": 8661, "webview": 35794 },
   "ce.ci": { "javascript": 8997, "lua": 9469, "python": 8294, "webview": 0 },
   "ce.components": { "javascript": 0, "lua": 0, "python": 0, "webview": 48487 },
@@ -62,7 +62,7 @@ export const MODULE_COST = {
   "ce.storage": { "javascript": 12089, "lua": 19734, "python": 15611, "webview": 24365 },
   "ce.text": { "javascript": 84, "lua": 84, "python": 84, "webview": 0 },
   "ce.time": { "javascript": 23315, "lua": 23774, "python": 23248, "webview": 23018 },
-  "ce.ui": { "javascript": 2165, "lua": 1858, "python": 1815, "webview": 10860 },
+  "ce.ui": { "javascript": 2190, "lua": 1883, "python": 1840, "webview": 13520 },
   "ce.verify": { "javascript": 35936, "lua": 33949, "python": 32365, "webview": 0 },
 };
 

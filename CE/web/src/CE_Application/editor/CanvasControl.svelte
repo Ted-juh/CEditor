@@ -28,6 +28,7 @@
   import KeyboardRenderer from './KeyboardRenderer.svelte';
   import StepSequencerRenderer from './StepSequencerRenderer.svelte';
   import TabContainerRenderer from './TabContainerRenderer.svelte';
+  import MenuBarRenderer from './MenuBarRenderer.svelte';
   import { isChildOnActivePage, tabGeometry } from '../utils/tabContainerLayout.js';
   import ScrollAreaRenderer from './ScrollAreaRenderer.svelte';
   import { clampScroll, scrollGeometry } from '../utils/scrollAreaLayout.js';
@@ -197,6 +198,7 @@
     previewAriaChecked = undefined,
     previewAriaExpanded = undefined,
     previewAriaHasPopup = undefined,
+    previewMenuBar = null,
     previewAriaValueNow = undefined,
     previewAriaValueMin = undefined,
     previewAriaValueMax = undefined,
@@ -3347,6 +3349,9 @@
       />
     {:else if ownRenderer === 'StepSequencer'}
       <StepSequencerRenderer control={renderControl} width={displayW} height={displayH} />
+    {:else if ownRenderer === 'MenuBar'}
+      <MenuBarRenderer control={renderControl} width={displayW} height={displayH}
+        open={previewMenuBar?.open ?? ''} lit={previewMenuBar?.lit ?? ''} states={previewMenuBar?.states ?? null} />
     {:else if ownRenderer === 'TabContainer'}
       <TabContainerRenderer control={renderControl} width={displayW} height={displayH} />
     {:else if ownRenderer === 'ScrollArea'}

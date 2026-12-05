@@ -641,6 +641,14 @@ export const WRITTEN = {
     lua: `-- on a knob: a right-click opens a menu at the pointer\nfunction onContextMenu(mouse)\n  ce.ui.menu({ items = {\n    "Reset",\n    { id = "lock", label = "Locked", checked = state.locked },\n    { separator = true },\n    { id = "curve", label = "Response", items = { "Linear", "Exponential" } },\n  } }, function(pick)\n    if pick == nil then return end\n    if pick.id == "Reset" then set("self.value", 64) end\n    if pick.id == "lock" then state.locked = not state.locked end\n  end)\nend`,
     js: `// on a knob: a right-click opens a menu at the pointer\nfunction onContextMenu(mouse) {\n  ce.ui.menu({ items: [\n    "Reset",\n    { id: "lock", label: "Locked", checked: state.locked },\n    { separator: true },\n    { id: "curve", label: "Response", items: ["Linear", "Exponential"] },\n  ] }, (pick) => {\n    if (pick === undefined) return;\n    if (pick.id === "Reset") set("self.value", 64);\n    if (pick.id === "lock") state.locked = !state.locked;\n  });\n}`,
   },
+  uiMenuRow: {
+    lua: `-- on a Menu Bar named Bar: "Sync" is a row a script answers, so the script keeps its tick\nfunction onMenuPick(info)\n  if info.id == "sync" then\n    state.sync = not state.sync\n    ce.ui.menuRow("Bar", "sync", { checked = state.sync })\n    ce.ui.menuRow("Bar", "tempo", { enabled = not state.sync })   -- greyed while synced\n  end\nend`,
+    js: `// on a Menu Bar named Bar: "Sync" is a row a script answers, so the script keeps its tick\nfunction onMenuPick(info) {\n  if (info.id === "sync") {\n    state.sync = !state.sync;\n    ce.ui.menuRow("Bar", "sync", { checked: state.sync });\n    ce.ui.menuRow("Bar", "tempo", { enabled: !state.sync });   // greyed while synced\n  }\n}`,
+  },
+  uiMenuOpen: {
+    lua: `-- Alt+F drops the File menu of the Menu Bar named Bar\nce.keys.shortcut("Alt+F", function() ce.ui.menuOpen("Bar", "file") end)`,
+    js: `// Alt+F drops the File menu of the Menu Bar named Bar\nce.keys.shortcut("Alt+F", () => ce.ui.menuOpen("Bar", "file"));`,
+  },
   uiDismiss: { code: 'ce.ui.dismiss()   -- everything this script put up; pass an id for one' },
   uiUpdate: {
     lua: `local id = ce.ui.notify("Sending 1/8…", { duration = 0 })   -- 0: stays until dismissed\nce.ui.update(id, "Sending 4/8…")`,

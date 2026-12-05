@@ -10,6 +10,8 @@
  * thing people look for by name that is a setting of a type rather than a type (a Menu Button is a
  * button whose menu opens on a click). `insertKey` tells the two apart wherever entries are keyed.
  */
+import { starterBarRows } from '../utils/menuBarModel.js';
+
 export const INSERT_CATEGORIES = [
   {
     id: 'layout',
@@ -47,6 +49,8 @@ export const INSERT_CATEGORIES = [
       { type: 'ToggleButton',     label: 'Toggle Button' },
       { type: 'RadioButtonGroup', label: 'Radio Button Group' },
       { type: 'CyclicButton',     label: 'Cyclic Button' },
+      // The bar as one control (utils/menuBarModel.js), with a first set of titles and rows.
+      { type: 'MenuBar',          label: 'Menu Bar', overrides: { MenuBar: { rows: starterBarRows() } } },
       { type: 'Combobox',         label: 'Combobox' },
       { type: 'Listbox',          label: 'Listbox' },
       { type: 'TimedButton',      label: 'Timed Button' },

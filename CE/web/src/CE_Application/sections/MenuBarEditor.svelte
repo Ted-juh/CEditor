@@ -1,0 +1,96 @@
+<script>
+  /**
+   * Menu bar — the Menu Bar component's own tab (utils/menuBarModel.js): how its menus open, how
+   * the titles are laid out and coloured, and its rows. The rows are the cards a control's own
+   * menu has (MenuRowsEditor.svelte), one level taller: a row under nothing is a title.
+   */
+  import { getSection, updateControlProperty } from '../stores/controls.js';
+  import { activePanel } from '../stores/panels.js';
+  import { flatControls } from '../utils/containment.js';
+  import { registeredActions } from '../scripting/panelRuntime.js';
+  import PropertySection from '../properties/PropertySection.svelte';
+  import PropertyCell from '../properties/PropertyCell.svelte';
+  import PropertyToggle from '../properties/PropertyToggle.svelte';
+  import NumberCell from '../properties/NumberCell.svelte';
+  import Segmented from '../properties/Segmented.svelte';
+  import SwatchCluster from '../properties/SwatchCluster.svelte';
+  import PanelTop from 'lucide-svelte/icons/panel-top';
+  import Palette from 'lucide-svelte/icons/palette';
+  import MenuRowsEditor from './MenuRowsEditor.svelte';
+  import { MENU_BAR_LEVELS, readMenuBar } from '../utils/menuBarModel.js';
+
+  let { control = null } = $props();
+
+  let core = $derived(getSection(control, 'Core'));
+  let section = $derived(getSection(control, 'MenuBar'));
+  let bar = $derived(readMenuBar(section));
+  let targets = $derived(flatControls($activePanel?.controls ?? [])
+    .map((other) => String(other?._children?.Core?.name ?? ''))
+    .filter((name) => name && name !== core?.name));
+
+  function set(prop, value) {
+    if (!core?.id) return;
+    updateControlProperty(core.id, `MenuBar.${prop}`, value);
+  }
+  const colour = (key, label) => ({ key, label, value: bar[key], target: { type: 'control', controlId: core?.id, path: `MenuBar.${key}` } });
+</script>
+
+{#if section}
+  <PropertySection title="Menu bar" icon={PanelTop}>
+    <PropertyCell label="Opens" span={4} hint="Click = a click on a title drops its menu. Press = the menu drops as the title goes down, and letting go over a row picks it. Hover = it drops when the pointer rests on a title. With a menu open, moving to another title opens that one.">
+      <Segmented ariaLabel="Menu bar opens" value={bar.opens}
+        options={[{ value: 'click', label: 'click' }, { value: 'press', label: 'press' }, { value: 'hover', label: 'hover' }]}
+        onchange={(value) => set('opens', value)} />
+    </PropertyCell>
+    <PropertyCell label="Row height" span={4} hint="How tall the rows of the menus are: compact for a small panel, roomy for a touch screen.">
+      <Segmented ariaLabel="Menu bar row height" value={bar.density}
+        options={[{ value: 'compact', label: 'compact' }, { value: 'normal', label: 'normal' }, { value: 'roomy', label: 'roomy' }]}
+        onchange={(value) => set('density', value)} />
+    </PropertyCell>
+    <PropertyCell label="Menu width" span={1} hint="Width of the menus in pixels. 0 fits the longest row.">
+      <NumberCell label="W" value={bar.menuWidth} defaultValue={0} step={10} min={0} onchange={(value) => set('menuWidth', Math.max(0, Math.round(value)))} />
+    </PropertyCell>
+  </PropertySection>
+
+  <PropertySection title="Titles" icon={Palette}>
+    <PropertyCell label="Align" span={4} hint="Where the titles sit on the bar.">
+      <Segmented ariaLabel="Menu bar align" value={bar.align}
+        options={[{ value: 'left', label: 'left' }, { value: 'center', label: 'centre' }, { value: 'right', label: 'right' }]}
+        onchange={(value) => set('align', value)} />
+    </PropertyCell>
+    <PropertyCell label="Padding" span={1} hint="Space left and right of a title's text, in pixels.">
+      <NumberCell label="P" value={bar.itemPadding} defaultValue={10} step={1} min={0} max={60} onchange={(value) => set('itemPadding', Math.round(value))} />
+    </PropertyCell>
+    <PropertyCell label="Gap" span={1} hint="Space between two titles, in pixels.">
+      <NumberCell label="G" value={bar.gap} defaultValue={2} step={1} min={0} max={60} onchange={(value) => set('gap', Math.round(value))} />
+    </PropertyCell>
+    <PropertyCell label="Font size" span={1} hint="Size of the titles, in pixels.">
+      <NumberCell label="S" value={bar.fontSize} defaultValue={12} step={1} min={6} max={48} onchange={(value) => set('fontSize', Math.round(value))} />
+    </PropertyCell>
+    <PropertyCell label="Bold" span={1} hint="Draw the titles bold.">
+      <PropertyToggle ariaLabel="Bold titles" value={bar.bold} onchange={(value) => set('bold', value)} />
+    </PropertyCell>
+    <PropertyCell label="Colours" span={4} hint="A title's text, the title whose menu is open (or that the pointer or keyboard is on), and its text. The bar itself is the Background tab. Click a swatch to edit it in the Colors tab.">
+      <SwatchCluster swatches={[colour('textColour', 'Text'), colour('litColour', 'Lit'), colour('litTextColour', 'Lit text')]} />
+    </PropertyCell>
+    <PropertyCell label="Accent" span={2} hint="The colour of the lit row and of a tick in the menus. Empty keeps the menu's own blue.">
+      <input type="color" class="swatch" aria-label="Menu bar accent colour" value={bar.accent ? `#${bar.accent.slice(-6).toLowerCase()}` : '#5b9bd5'}
+        onchange={(event) => set('accent', `FF${event.currentTarget.value.replace('#', '').toUpperCase()}`)} />
+      <input class="val" type="text" aria-label="Menu bar accent" placeholder="AARRGGBB" spellcheck="false" value={bar.accent}
+        onchange={(event) => { const hex = event.currentTarget.value.trim().replace(/^#/, '').toUpperCase(); if (hex === '' || /^([0-9A-F]{6}|[0-9A-F]{8})$/.test(hex)) set('accent', hex.length === 6 ? `FF${hex}` : hex); else event.currentTarget.value = bar.accent; }} />
+    </PropertyCell>
+  </PropertySection>
+
+  <MenuRowsEditor rows={bar.rows} onwrite={(next) => set('rows', next)} controlNames={targets} actionNames={registeredActions()}
+    levels={MENU_BAR_LEVELS} titles collapsed={false}
+    title="Titles and rows" topLabel="(a title on the bar)" emptyText="No titles yet."
+    targetPlaceholder="Control name"
+    addHint="Add a title to the bar, or a gap between two groups of titles."
+    itemsHint="A row under nothing is a title on the bar; the rows under it are its menu. A title with no rows is a plain item, and picking it does what its own action says." />
+{/if}
+
+<style>
+  .val { box-sizing: border-box; width: 100%; min-width: 0; height: var(--pp-field-height, 26px); padding: var(--pp-field-padding, 0 6px); background: var(--pp-field-bg, #1A1A1A); border: 1px solid var(--pp-field-border, #333); border-radius: var(--pp-field-radius, 3px); color: var(--pp-field-color, #DDD); font-size: var(--pp-field-font, 11px); font-family: inherit; outline: none; }
+  .val:focus { border-color: var(--pp-field-focus, #5B9BD5); }
+  .swatch { flex: 0 0 auto; width: 26px; height: var(--pp-field-height, 26px); padding: 0; border: 1px solid var(--pp-field-border, #333); border-radius: var(--pp-field-radius, 3px); background: none; cursor: pointer; }
+</style>

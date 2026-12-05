@@ -47,6 +47,7 @@ export const COMPONENT_NOTES = {
   Shape: 'A drawn shape: a rectangle, ellipse, line, triangle, star, arrow and more.',
   // Buttons & Choices
   MomentaryButton: 'A button that is on only while it is held down.',
+  MenuBar: 'A bar of titles such as File, Edit and Help, each dropping a menu of rows you write.',
   'MomentaryButton:menuButton': 'A button that drops a menu of rows you write: see A menu on a control.',
   ToggleButton: 'A button that switches on with one click and off with the next.',
   RadioButtonGroup: 'A row of buttons of which exactly one is on — for choosing one setting out of a few.',

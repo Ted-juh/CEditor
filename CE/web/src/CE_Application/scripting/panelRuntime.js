@@ -208,8 +208,9 @@ import {
   notify as uiNotifyStore, setStatus as uiStatusStore, openDialog as uiDialogStore, clearScriptUi,
   openMenu as uiMenuStore,
   dismissNotification as uiDismissStore, updateNotification as uiUpdateStore,
-  uiSnapshot as uiSnapshotStore,
+  uiSnapshot as uiSnapshotStore, setMenuRowState, requestMenuOpen,
 } from '../stores/scriptUi.js';
+import { barTitles } from '../utils/menuBarModel.js';
 import { requestAnimationPlay } from '../stores/animationActivity.js';
 import {
   flatControls, findControlById, findParentOfControl, isContainerControl,
@@ -5719,6 +5720,48 @@ function uiMenuImpl(scriptId, opts, onPick, ownerName) {
   return true;
 }
 
+/** The rows a control's authored menu has: a Menu Bar's, or its own menu's. null with neither. */
+function authoredMenuRows(control) {
+  const bar = control?._children?.MenuBar;
+  if (bar) return Array.isArray(bar.rows) ? bar.rows : [];
+  const own = control?._children?.Core?.menu;
+  return own && Array.isArray(own.rows) && own.rows.length ? own.rows : null;
+}
+
+function uiMenuRowImpl(scriptId, target, row, changes) {
+  const refuse = (why) => { addScriptTrace('error', scriptId ?? '', `ce.ui.menuRow: ${why}, so nothing was changed.`); return false; };
+  const control = typeof target === 'string' && target.trim() ? controlNamed(target.trim()) : null;
+  if (!control) return refuse(typeof target === 'string' && target.trim() ? `no control is named "${target}"` : 'no control was named');
+  const rows = authoredMenuRows(control);
+  if (!rows) return refuse(`"${target}" has no menu`);
+  const id = row == null ? '' : String(row).trim();
+  if (!id || !rows.some((entry) => String(entry?.id ?? '').trim() === id)) return refuse(id ? `"${target}" has no row with the id "${id}"` : 'no row was named');
+  if (!isOptionsTable(changes)) return refuse('no changes were given');
+  const patch = {};
+  if (changes.checked != null) patch.checked = changes.checked === true;
+  if (changes.enabled != null) patch.enabled = changes.enabled !== false;
+  if (changes.label != null) patch.label = String(changes.label);
+  if (changes.hint != null) patch.hint = String(changes.hint);
+  if (!Object.keys(patch).length) return refuse('the changes name none of `checked`, `enabled`, `label` and `hint`');
+  return setMenuRowState(String(control._children.Core.name ?? ''), id, patch);
+}
+
+function uiMenuOpenImpl(scriptId, target, title) {
+  const refuse = (why) => { addScriptTrace('error', scriptId ?? '', `ce.ui.menuOpen: ${why}, so no menu was opened.`); return false; };
+  const control = typeof target === 'string' && target.trim() ? controlNamed(target.trim()) : null;
+  if (!control) return refuse(typeof target === 'string' && target.trim() ? `no control is named "${target}"` : 'no control was named');
+  const rows = authoredMenuRows(control);
+  if (!rows) return refuse(`"${target}" has no menu`);
+  let part = '';
+  if (control._children.MenuBar) {
+    const titles = barTitles(rows).filter((entry) => !entry.separator);
+    part = title == null || String(title).trim() === '' ? (titles[0]?.id ?? '') : String(title).trim();
+    if (!titles.some((entry) => entry.id === part)) return refuse(part ? `"${target}" has no title with the id "${part}"` : `"${target}" has no titles`);
+  }
+  requestMenuOpen(String(control._children.Core.id), part);
+  return true;
+}
+
 /* A control's own menu (utils/menuModel.js) is authored, not scripted, and has to work on a panel
  * with no script at all. Its rows still change values and run actions, and these are the doors a
  * script's own set(), get() and run() go through: the value is live state in the editor and the
@@ -9844,6 +9887,8 @@ function buildApi(ownerName, scriptId = '', guardExecution = false) {
     uiPrompt: (opts, onAnswer) => uiDialogImpl(scriptId, { ...(opts ?? {}), ask: 'text' }, onAnswer),
     uiChoose: (opts, onAnswer) => uiDialogImpl(scriptId, { ...(opts ?? {}), ask: 'list' }, onAnswer),
     uiMenu: (opts, onPick) => uiMenuImpl(scriptId, opts, onPick, ownerName),
+    uiMenuRow: (target, row, changes) => uiMenuRowImpl(scriptId, target, row, changes),
+    uiMenuOpen: (target, title) => uiMenuOpenImpl(scriptId, target, title),
     // ce.draw — immediate-mode drawing on top of a control
     drawClear: (target) => drawClearImpl(target, ownerName),
     // A gradient is an OBJECT, so fill/stroke pass it through rather than stringifying it — the

@@ -373,6 +373,44 @@ A script can open a menu too, with `ce.ui.menu()`. On a control that also has ro
 `onContextMenu` is asked first: if it opens a menu, or returns true, the control's own menu stays
 shut.
 
+### A menu bar
+
+A row of menu buttons works as a menu bar, and a **Menu Bar** is that bar as one control: one thing
+to place and style, with its titles laid out for you and all its rows in one list.
+**Insert > Buttons & Choices > Menu Bar** adds one with File, Edit and Help to start from. Its own
+tab, **Menu bar**, has everything about it.
+
+**Opens** is **click**, **press** or **hover**, each as on a menu button. With a menu open,
+moving to another title opens that one. **Row height**, **Menu width** and **Accent** are the
+menus' own, as in a control's menu.
+
+Under **Titles**: **Align** puts the titles at the left, the centre or the right of the bar,
+**Padding** is the space either side of a title's text and **Gap** the space between two titles,
+**Font size** and **Bold** are the titles' lettering, and the three colours are a title's text, the
+title that is lit (its menu is open, or the pointer or the keyboard is on it) and that title's
+text. The bar itself is an ordinary background: its fill, border and corners are on the
+**Background** tab.
+
+**Titles and rows** is the list of a control's menu, one level taller. A row under nothing is a
+**title** on the bar; **Add title** adds one, and **Add row under** on a title's card adds a row
+to its menu. Rows have the same label, id, hint, icon and action as any menu row, the same
+**Under** list makes a submenu, and a title's menu goes three levels deep. **Add separator** at
+the top of the list leaves a gap between two groups of titles. A title with no rows under it is a
+plain item, the way a bar's Help or Panic is: clicking it does what its own action says. A title
+with **Enabled** off is greyed, and its menu cannot be opened.
+
+From the keyboard, Tab reaches the bar; Left and Right choose a title, Home and End the first and
+the last; Enter, Space or Down opens its menu with the first row lit. With a menu open, Left and
+Right go to the next title's menu, and Escape closes the menu and leaves the keyboard on the bar.
+
+A script hears every pick as `onMenuPick` on the bar: `info.id` is the row, `info.menu` the title
+it is under, and `info.path` the ids from the title down. A script can also keep the bar true
+while the panel runs: `ce.ui.menuRow("Bar", "sync", { checked = true })` ticks a row, and the
+same call greys one, renames one or changes its hint; a title is a row too, so it greys or renames
+a title. `ce.ui.menuOpen("Bar", "file")` opens a title's menu, for a shortcut such as Alt+F. Both
+work on a control's own menu as well. What a script changes is kept while the panel is open and is
+not saved in the panel.
+
 ### Containers and grouping
 
 A **container** holds other controls, so that they move together. **Ctrl+G** (Edit → Group into

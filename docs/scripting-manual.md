@@ -878,7 +878,7 @@ Raised by the control the script belongs to.
 | `onPointerMove(mouse)` | The mouse moved while a button was held down on the control. `mouse.x` and `mouse.y` give the new position. |
 | `onPointerUp(mouse)` | The mouse button was released. |
 | `onContextMenu(mouse)` | The control was right-clicked, or the menu key was pressed with it focused: the moment for `ce.ui.menu()`. `mouse.x` and `mouse.y` say where, inside the control, `mouse.modifiers` the keys held, and `mouse.keyboard` is true when it came from the keyboard. On a control with a menu of its own, return true to keep that menu shut; it also stays shut when the handler opens one. |
-| `onMenuPick(info)` | A row of the control's own menu was picked, the menu set up in its Core tab. `info.id` is the row's id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu. |
+| `onMenuPick(info)` | A row of the control's own menu was picked, the menu set up in its Core tab, or a row of a Menu Bar. `info.id` is the row's id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu. On a Menu Bar `info.menu` is the id of the title the row is under, and `info.path` starts with it. |
 | `onHoverStart()` | The mouse pointer moved onto the control. |
 | `onHoverEnd()` | The mouse pointer left the control. |
 | `onWheel(wheel)` | The mouse wheel was turned over the control. `wheel.delta` says how far, and in which direction. |
@@ -7469,6 +7469,69 @@ end)
 ce.ui.menu({ items: ["Reset", "Copy value"] }, (pick) => {
   if (pick !== undefined) {  }
 });
+```
+
+#### `ce.ui.menuRow(target, row, changes) -> boolean`
+
+Change a row of a Menu Bar, or of a control's own menu: its tick, its text, or whether it can be picked.
+
+Example: `uiMenuRow("Bar", "sync", { checked = true })` ticks the row whose id is "sync".
+
+- `target` (text, required): The name of a Menu Bar, or of a control with a menu of its own. Case-insensitive.
+- `row` (text, required): The row's id, as written on its card in the inspector.
+- `changes` (options, required): What to change, below. A field left out keeps what it has.
+
+Good to know:
+
+- Returns true; false, with a console error, when there is no such control or it has no row of that id.
+- Kept while the panel is open. The panel itself is not changed, and a reopened panel shows its rows as written.
+- A title of a Menu Bar is a row too: `enabled = false` greys the title, and `label` renames it.
+- A row that sets a value ticks itself; `checked` is for a row a script answers.
+
+*Short name: `uiMenuRow`.*
+
+**`changes`** can contain:
+
+| Name | Type | What it is |
+|---|---|---|
+| `checked` | boolean | A tick on the row: true draws one, false removes one a script put there. |
+| `enabled` | boolean | Whether the row can be picked. false greys it. |
+| `label` | text | The row's text. |
+| `hint` | text | The dim text at the right of the row. |
+
+```lua
+-- Lua
+ce.ui.menuRow("Bar", "row", { checked = true })
+```
+```js
+// JavaScript
+ce.ui.menuRow("Bar", "row", { checked: true });
+```
+
+#### `ce.ui.menuOpen(target [, title]) -> boolean`
+
+Open a Menu Bar's menu, or a control's own menu, as a click on it would.
+
+Example: `uiMenuOpen("Bar", "file")` drops the File menu of the Menu Bar named Bar.
+
+- `target` (text, required): The name of a Menu Bar, or of a control with a menu of its own. Case-insensitive.
+- `title` (text, optional): For a Menu Bar: the id of the title to open.<br>Left out: its first title.<br>For any other control: not used.
+
+Good to know:
+
+- Returns true; false, with a console error, when there is no such control, it has no menu, or the bar has no such title.
+- For a shortcut: `ce.keys.shortcut("Alt+F", function() ce.ui.menuOpen("Bar", "file") end)`.
+- The menu opens with its first row lit, as one opened from the keyboard does.
+
+*Short name: `uiMenuOpen`.*
+
+```lua
+-- Lua
+ce.ui.menuOpen("Bar", "file")
+```
+```js
+// JavaScript
+ce.ui.menuOpen("Bar", "file");
 ```
 
 #### `ce.ui.dismiss([id]) -> number`

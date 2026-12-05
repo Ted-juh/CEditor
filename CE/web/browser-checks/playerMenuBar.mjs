@@ -1,0 +1,313 @@
+/**
+ * The Menu Bar component in a real browser, in the real Player (utils/menuBarModel.js).
+ *
+ * One control with several titles, each dropping the panel's one menu under itself. On the
+ * playerInbound harness's faked bridge, with the 'bar' panel: File (a row with an icon and a hint,
+ * a row that sets a knob, a submenu), Edit (two rows a script answers), Panic (a title with no
+ * rows, so a plain item) and Locked (greyed).
+ *
+ *   drawn      the bar is a menubar of four titles, the greyed one says so
+ *   opens      a click on a title drops its menu under that title, the title lit and expanded; a
+ *              second click closes it
+ *   across     with a menu open, moving to the next title opens that one
+ *   rows       a row sets a control and the script hears onMenuPick with the title in `menu` and at
+ *              the head of `path`; a row in a submenu sets another control
+ *   plain      a title with no rows runs its own action at a click, and opens nothing
+ *   greyed     a greyed title does nothing
+ *   keys       Tab reaches the bar; Right, Left, Home and End choose a title; Enter opens it with
+ *              the first row lit; Left and Right go along the bar with a menu open; Escape gives
+ *              the bar the keyboard back, the title still lit
+ *   script     ce.ui.menuRow ticks a row, greys and renames another and renames a title, and says
+ *              false for a row or a control that is not there; ce.ui.menuOpen opens a title's menu
+ *              from a shortcut
+ *   press      a bar that opens on press: press a title, drag to a row, let go picks it; its
+ *              titles sit at the right, and the lit row is in the bar's accent
+ *   hover      a bar that opens on hover: resting on a title opens it, the next title takes over,
+ *              and it closes after the pointer leaves both; its menus are as wide as it says
+ *
+ * Run by `npm run test:browser` (after the scenery build, as playerInbound is).
+ */
+import { chromium } from 'playwright-core';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../dist-scenery');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm' };
+
+const server = createServer(async (req, res) => {
+  try {
+    const body = await readFile(join(ROOT, decodeURIComponent(req.url.split('?')[0])));
+    res.writeHead(200, { 'content-type': TYPES[extname(req.url)] ?? 'application/octet-stream' });
+    res.end(body);
+  } catch {
+    res.writeHead(404);
+    res.end('not found');
+  }
+});
+await new Promise((resolve) => server.listen(0, resolve));
+
+const executablePath = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const browser = await chromium.launch({ executablePath });
+const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+
+const trace = () => page.evaluate(() => window.__player.trace());
+async function until(check, what) {
+  for (let n = 0; n < 100; n += 1) {
+    if (await check()) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.fail(`${what}\n${(await trace()).join('\n')}`);
+}
+const count = async (line) => (await trace()).filter((l) => l === line).length;
+const said = async (line) => (await count(line)) > 0;
+
+/** The middle of a control, on the screen. */
+const middleOf = (id) => page.evaluate((controlId) => {
+  const box = document.querySelector(`[data-control-id="${controlId}"]`).getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2, left: box.left, right: box.right, bottom: box.bottom, width: box.width };
+}, id);
+/** The menu's levels as they are on screen: where each is, and what its rows say. */
+const menu = () => page.evaluate(() => [...document.querySelectorAll('.script-menu.placed')].map((el) => {
+  const box = el.getBoundingClientRect();
+  return {
+    left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width,
+    title: el.querySelector('.menu-title')?.textContent ?? '',
+    rows: [...el.querySelectorAll('.menu-row')].map((row) => ({
+      id: row.dataset.id,
+      label: row.querySelector('.label').textContent,
+      hint: row.querySelector('.hint')?.textContent ?? '',
+      ticked: row.getAttribute('aria-checked') === 'true',
+      off: row.getAttribute('aria-disabled') === 'true',
+      on: row.classList.contains('on'),
+    })),
+    rules: el.querySelectorAll('.menu-rule').length,
+  };
+}));
+const surface = () => page.evaluate(() => {
+  const box = document.querySelector('.panel-surface').getBoundingClientRect();
+  return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+});
+const rowPoint = (level, id) => page.evaluate(([l, rowId]) => {
+  const row = document.querySelectorAll('.script-menu.placed')[l].querySelector(`.menu-row[data-id="${rowId}"]`);
+  const box = row.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}, [level, id]);
+const rightClick = async (id) => {
+  const at = await middleOf(id);
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  return at;
+};
+const shown = async (levels = 1) => until(async () => (await menu()).length === levels, `${levels} level(s) of the menu are on screen`);
+const gone = async () => until(async () => (await menu()).length === 0, 'the menu is gone');
+
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const titleBox = (id) => page.evaluate((titleId) => {
+  const el = document.querySelector(`[data-menubar-item="${titleId}"]`);
+  if (!el) return null;
+  const box = el.getBoundingClientRect();
+  return {
+    x: box.left + box.width / 2, y: box.top + box.height / 2, left: box.left, right: box.right, bottom: box.bottom,
+    label: el.querySelector('.label').textContent, lit: el.classList.contains('lit'),
+    expanded: el.getAttribute('aria-expanded'), off: el.getAttribute('aria-disabled') === 'true',
+    popup: el.getAttribute('aria-haspopup'),
+  };
+}, id);
+const titles = () => page.evaluate(() => [...document.querySelectorAll('[data-menubar-item]')].map((el) => el.querySelector('.label').textContent));
+// A press within a tenth of a second of the one that closed a title's menu is taken for the same
+// press, so a click waits as long as a hand would.
+const clickTitle = async (id) => { await pause(160); const at = await titleBox(id); await page.mouse.click(at.x, at.y); return at; };
+const pickRow = async (level, id) => { const at = await rowPoint(level, id); await page.mouse.click(at.x, at.y); };
+const value = (id) => page.evaluate((controlId) => window.__player.value(controlId), id);
+const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-control-id') ?? '');
+async function load(variant) {
+  await page.evaluate((v) => window.__player.load(v), variant);
+  await page.waitForFunction(() => !!document.querySelector('[data-menubar-item="file"]'), null, { timeout: 30000 });
+}
+
+let failed = false;
+try {
+  await page.goto(`http://127.0.0.1:${server.address().port}/playerInbound.html`);
+  await page.waitForFunction(() => !!window.__player, null, { timeout: 20000 });
+  await load('bar');
+  await until(() => said('BAR READY'), 'the scripts ran');
+
+  // drawn
+  assert.deepEqual(await titles(), ['File', 'Edit', 'Panic', 'Locked']);
+  assert.equal(await page.evaluate(() => document.querySelector('[data-control-id="Bar"]').getAttribute('role')), 'menubar');
+  assert.equal((await titleBox('file')).popup, 'menu');
+  assert.equal((await titleBox('panic')).popup, null, 'a title with no rows promises no menu');
+  assert.ok((await titleBox('locked')).off);
+  console.log('PASS drawn');
+
+  // opens
+  let file = await clickTitle('file');
+  await shown();
+  let levels = await menu();
+  assert.deepEqual(levels[0].rows.map((row) => row.label), ['New', 'Cutoff low', 'Recent']);
+  assert.equal(levels[0].rows[0].hint, 'Ctrl+N');
+  assert.equal(levels[0].rules, 1);
+  assert.ok(Math.abs(levels[0].left - file.left) < 3 && levels[0].top >= file.bottom - 1 && levels[0].top < file.bottom + 8, 'the menu hangs under its title');
+  assert.equal(await page.evaluate(() => !!document.querySelector('.script-menu.placed .menu-row[data-id="new"] .row-icon')), true, 'a row draws its icon');
+  file = await titleBox('file');
+  assert.ok(file.lit && file.expanded === 'true', 'the open title is lit and says it is expanded');
+  await clickTitle('file');
+  await gone();
+  assert.equal((await titleBox('file')).expanded, 'false');
+  console.log('PASS opens');
+
+  // across
+  await clickTitle('file');
+  await shown();
+  let edit = await titleBox('edit');
+  await page.mouse.move(edit.x, edit.y, { steps: 4 });
+  await until(async () => (await menu())[0]?.rows[0]?.id === 'sync', 'moving to Edit opened Edit');
+  levels = await menu();
+  assert.ok(Math.abs(levels[0].left - edit.left) < 3, 'under Edit');
+  assert.ok((await titleBox('edit')).lit && !(await titleBox('file')).lit);
+  file = await titleBox('file');
+  await page.mouse.move(file.x, file.y, { steps: 4 });
+  await until(async () => (await menu())[0]?.rows[0]?.id === 'new', 'and back to File');
+  console.log('PASS across');
+
+  // rows
+  await pickRow(0, 'low');
+  await gone();
+  await until(async () => (await value('cutoff')) === 10, 'the row set the knob');
+  await until(() => said('BAR file low file/low Cutoff low'), 'onMenuPick is told the title and the row');
+  await clickTitle('file');
+  await shown();
+  let at = await rowPoint(0, 'recent');
+  await page.mouse.move(at.x, at.y);
+  await shown(2);
+  await pickRow(1, 'first');
+  await until(async () => (await value('tempo')) === 90, 'a row in a submenu set another knob');
+  await until(() => said('BAR file first file/recent/first Tempo to 90'), 'with its whole path');
+  console.log('PASS rows');
+
+  // plain
+  await clickTitle('panic');
+  await until(() => said('PANIC panic'), 'a title with no rows ran its action');
+  await until(() => said('BAR panic panic panic Panic'), 'and onMenuPick heard the title');
+  assert.equal((await menu()).length, 0);
+  console.log('PASS plain');
+
+  // greyed
+  await clickTitle('locked');
+  await pause(250);
+  assert.equal((await menu()).length, 0, 'a greyed title opens nothing');
+  console.log('PASS greyed');
+
+  // keys
+  await page.mouse.move(700, 600);
+  await page.evaluate(() => document.querySelector('[data-control-id="Bar"]').focus());
+  await page.keyboard.press('ArrowRight');
+  await until(async () => (await titleBox('file')).lit, 'Right lights the first title');
+  await page.keyboard.press('ArrowRight');
+  await until(async () => (await titleBox('edit')).lit, 'and the next');
+  await page.keyboard.press('End');
+  await until(async () => (await titleBox('panic')).lit, 'End goes to the last title that can be picked');
+  await page.keyboard.press('ArrowRight');
+  await until(async () => (await titleBox('file')).lit, 'Right goes round, past the greyed one');
+  await page.keyboard.press('ArrowLeft');
+  await until(async () => (await titleBox('panic')).lit, 'and Left back');
+  await page.keyboard.press('Home');
+  await until(async () => (await titleBox('file')).lit, 'Home goes to the first');
+  await page.keyboard.press('Enter');
+  await shown();
+  levels = await menu();
+  assert.deepEqual(levels[0].rows.map((row) => row.on), [true, false, false], 'the first row is lit');
+  await page.keyboard.press('ArrowRight');
+  await until(async () => (await menu())[0]?.rows[0]?.id === 'sync', 'Right at the top of a menu opens the next title');
+  assert.ok((await menu())[0].rows[0].on);
+  await page.keyboard.press('ArrowLeft');
+  await until(async () => (await menu())[0]?.rows[0]?.id === 'new', 'Left the one before');
+  await page.keyboard.press('Escape');
+  await gone();
+  assert.equal(await focused(), 'Bar', 'Escape gives the bar the keyboard back');
+  await page.keyboard.press('ArrowRight');
+  await until(async () => (await titleBox('edit')).lit, 'and the arrows carry on from the title that was open');
+  await page.keyboard.press('ArrowDown');
+  await shown();
+  await page.keyboard.press('Escape');
+  await gone();
+  console.log('PASS keys');
+
+  // script
+  assert.ok(await said('NO ROW false') && await said('NO BAR false') && await said('NO TITLE false') && await said('NO MENU false'), 'what is not there is refused');
+  await page.keyboard.press('Control+b');
+  await until(() => said('OPEN true'), 'the shortcut asked for the menu');
+  await shown();
+  levels = await menu();
+  assert.deepEqual(levels[0].rows.map((row) => [row.label, row.ticked, row.off]), [['Sync', false, false], ['Set tempo', false, false]]);
+  assert.ok(levels[0].rows[0].on, 'a menu a script opened starts on its first row');
+  await page.keyboard.press('Enter');
+  await until(() => said('BAR edit sync edit/sync Sync'), 'the row was picked');
+  await until(async () => (await titleBox('edit')).label === 'Edit*', 'the script renamed the title');
+  await clickTitle('edit');
+  await shown();
+  levels = await menu();
+  assert.deepEqual(levels[0].rows.map((row) => [row.label, row.ticked, row.off, row.hint]),
+    [['Sync', true, false, ''], ['Tempo follows the host', false, true, 'sync']], 'the script ticked one row, and greyed and renamed the other');
+  await pickRow(0, 'sync');
+  await until(async () => (await titleBox('edit')).label === 'Edit', 'and put it all back');
+  await clickTitle('edit');
+  await shown();
+  assert.deepEqual((await menu())[0].rows.map((row) => [row.label, row.ticked, row.off]), [['Sync', false, false], ['Set tempo', false, false]]);
+  await page.keyboard.press('Escape');
+  await gone();
+  console.log('PASS script');
+
+  // press
+  await load('barPress');
+  const bar = await middleOf('Bar');
+  let locked = await titleBox('locked');
+  assert.ok(Math.abs(locked.right - bar.right) < 6, 'titles aligned right end at the bar\'s right edge');
+  file = await titleBox('file');
+  await page.mouse.move(file.x, file.y);
+  await page.mouse.down();
+  await shown();
+  at = await rowPoint(0, 'low');
+  await page.mouse.move(at.x, at.y, { steps: 5 });
+  await until(async () => (await menu())[0].rows[1].on, 'the row under the dragged pointer is lit');
+  const litColour = await page.evaluate(() => getComputedStyle(document.querySelector('.script-menu.placed .menu-row.on')).backgroundColor);
+  assert.match(litColour, /224[, ]+160[, ]+48|0\.878/, `in the bar's accent (${litColour})`);
+  assert.ok(await page.evaluate(() => document.querySelector('.script-menu.placed').classList.contains('roomy')), 'and its rows are roomy');
+  await page.mouse.up();
+  await gone();
+  await until(async () => (await value('cutoff')) === 10, 'letting go over the row picked it');
+  console.log('PASS press');
+
+  // hover
+  await load('barHover');
+  await page.mouse.move(700, 600);
+  file = await titleBox('file');
+  await page.mouse.move(file.x, file.y, { steps: 3 });
+  await shown();
+  assert.ok(Math.abs((await menu())[0].width - 240) < 2, 'the menu is as wide as the bar says');
+  edit = await titleBox('edit');
+  await page.mouse.move(edit.x, edit.y, { steps: 3 });
+  await until(async () => (await menu())[0]?.rows[0]?.id === 'sync', 'the next title takes over');
+  at = await rowPoint(0, 'tempoRow');
+  await page.mouse.move(at.x, at.y, { steps: 6 });
+  await pause(500);
+  assert.equal((await menu()).length, 1, 'it stays while the pointer is in the menu');
+  await page.mouse.move(700, 600, { steps: 4 });
+  await gone();
+  console.log('PASS hover');
+
+  assert.deepEqual(errors, [], `page errors:\n${errors.join('\n')}`);
+} catch (error) {
+  failed = true;
+  console.error(String(error?.stack ?? error));
+} finally {
+  await browser.close();
+  server.close();
+}
+if (failed) process.exit(1);
+console.log('playerMenuBar: all checks passed');
