@@ -25,8 +25,14 @@
  *   target     a row in a submenu sets another control
  *   button     a click on a menu button drops its menu under it and a second click closes it; with
  *              one open, pointing at the next menu button opens that one
+ *   barKeys    Enter on a focused menu button opens its menu with the first row lit and says so to
+ *              a screen reader; Right and Left go along the bar; Escape gives the button the
+ *              keyboard back; Down opens it too
  *   panel      a right-click where no control has a menu of its own opens the panel's
  *   heard      with scripts, onMenuPick is told the row, and a row runs a named action
+ *   kept       onContextMenu is asked first: the control's menu opens when it returns nothing, and
+ *              stays shut when it returns true
+ *   panelPick  a row of the panel's menu is told to onPanelMenuPick
  *
  * Run by `npm run test:browser` (after the scenery build, as playerInbound is).
  */
@@ -287,6 +293,15 @@ try {
   levels = await menu();
   assert.deepEqual(levels[0].rows.map((r) => r.id), ['new', 'low']);
   assert.ok(levels[0].top >= file.bottom - 1 && Math.abs(levels[0].left - file.left) < 3, 'the menu hangs under the button');
+  // icons: both rows draw the icon the panel carries, one found by id and one by name, as a mask
+  // in the row's own colour, 14 pixels square.
+  const icons = await page.evaluate(() => [...document.querySelectorAll('.script-menu.placed .menu-row')].map((row) => {
+    const icon = row.querySelector('span.row-icon');
+    const box = icon?.getBoundingClientRect();
+    return icon ? { mask: /^url\("data:image\/svg/.test(getComputedStyle(icon).maskImage || getComputedStyle(icon).webkitMaskImage), width: Math.round(box.width), height: Math.round(box.height), ink: getComputedStyle(icon).backgroundColor === getComputedStyle(row).color } : null;
+  }));
+  assert.deepEqual(icons, [{ mask: true, width: 14, height: 14, ink: true }, { mask: true, width: 14, height: 14, ink: true }], 'each row shows its icon');
+  if (process.env.CEDITOR_MENU_SHOT) await page.screenshot({ path: process.env.CEDITOR_MENU_SHOT });
   await page.mouse.click(file.x, file.y);
   await gone();
   await new Promise((r) => setTimeout(r, 150));
@@ -297,12 +312,54 @@ try {
   const edit = await middleOf('Edit');
   await page.mouse.move(edit.x, edit.y);
   await until(async () => (await menu())[0]?.rows[0]?.id === 'undo', 'pointing at Edit opened its menu');
+  // Edit's rows are roomy, File's the usual height.
+  const rowHeight = () => page.evaluate(() => Math.round(document.querySelector('.script-menu.placed .menu-row').getBoundingClientRect().height));
+  assert.equal(await rowHeight(), 32, 'a roomy menu has taller rows');
   await page.mouse.move(file.x, file.y);
   await until(async () => (await menu())[0]?.rows[0]?.id === 'new', 'and back again');
+  assert.ok(await rowHeight() < 32, 'and the usual rows are shorter');
   await pickRow(0, 'low');
   await gone();
   await until(async () => Number(await value('cutoff')) === 10, 'a menu button row set the knob');
   console.log('PASS button');
+
+  // barKeys: the keyboard on a menu button, and along a bar of them.
+  const focusOn = (id) => page.evaluate((controlId) => document.querySelector(`[data-control-id="${controlId}"]`).focus(), id);
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute?.('data-control-id') ?? '');
+  const aria = (id) => page.evaluate((controlId) => {
+    const el = document.querySelector(`[data-control-id="${controlId}"]`);
+    return [el.getAttribute('aria-haspopup'), el.getAttribute('aria-expanded')].join(' ');
+  }, id);
+  assert.equal(await aria('File'), 'menu false', 'a menu button says it has a menu, shut');
+  await focusOn('File');
+  await page.keyboard.press('Enter');
+  await shown();
+  levels = await menu();
+  assert.equal(levels[0].rows.find((r) => r.on)?.id, 'new', 'Enter opens the menu with its first row lit');
+  assert.equal(await aria('File'), 'menu true', 'and the button says it is open');
+  await page.keyboard.press('ArrowRight');
+  await until(async () => (await menu())[0]?.rows.find((r) => r.on)?.id === 'undo', 'Right goes to the next menu button, first row lit');
+  assert.equal(await aria('File'), 'menu false');
+  await page.keyboard.press('ArrowRight');
+  await until(async () => (await menu())[0]?.rows.find((r) => r.on)?.id === 'new', 'and round to the first again');
+  await page.keyboard.press('ArrowLeft');
+  await until(async () => (await menu())[0]?.rows.find((r) => r.on)?.id === 'undo', 'Left goes the other way');
+  await page.keyboard.press('Escape');
+  await gone();
+  assert.equal(await focused(), 'Edit', 'Escape leaves the keyboard on the button whose menu was open');
+  await page.keyboard.press('ArrowDown');
+  await shown();
+  assert.equal((await menu())[0].rows.find((r) => r.on)?.id, 'undo', 'Down opens it too');
+  await page.keyboard.press('Escape');
+  await gone();
+  await focusOn('File');
+  await page.keyboard.press('Space');
+  await shown();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await gone();
+  await until(async () => Number(await value('cutoff')) === 10, 'Space, Down, Enter picked the second row');
+  console.log('PASS barKeys');
 
   // panel: a right-click where no control has a menu opens the panel's.
   const box = await surface();
@@ -334,6 +391,25 @@ try {
   await until(() => said('SHOUT shout'), 'the row ran its action');
   await until(() => said('PICKED shout other/shout Shout'), 'and onMenuPick heard it with its path');
   console.log('PASS heard');
+
+  // kept: the script is asked first, and what it returns decides whether the control's menu opens.
+  assert.ok(await said('OWN CONTEXT false'), 'onContextMenu heard the right-clicks above, and the menu opened');
+  const cut = await middleOf('cutoff');
+  await page.keyboard.down('Shift');
+  await page.mouse.click(cut.x, cut.y, { button: 'right' });
+  await page.keyboard.up('Shift');
+  await until(() => said('OWN CONTEXT true'), 'onContextMenu heard the shifted right-click');
+  await new Promise((r) => setTimeout(r, 250));
+  assert.equal((await menu()).length, 0, 'a handler that returns true keeps the control\'s menu shut');
+  console.log('PASS kept');
+
+  // panelPick: the panel's own menu tells the panel's scripts.
+  const bare = await surface();
+  await page.mouse.click(bare.right - 20, bare.top + 140, { button: 'right' });
+  await shown();
+  await pickRow(0, 'about');
+  await until(() => said('PANEL PICKED about About this panel'), 'onPanelMenuPick heard the row');
+  console.log('PASS panelPick');
 
   assert.deepEqual(errors, [], `page errors:\n${errors.join('\n')}`);
 } catch (error) {

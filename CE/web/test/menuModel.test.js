@@ -37,7 +37,10 @@ const row = (fields) => ({ hint: '', icon: '', iconName: '', action: 'none', tar
 
 test('every control starts with a menu that is off, and a control that never had one reads the same', () => {
   assert.deepEqual(SECTION_DEFAULTS.Core.menu, { ...MENU_DEFAULT, rows: [] });
-  assert.deepEqual(readMenu(undefined), { opens: 'off', title: '', width: 0, reset: false, rows: [] });
+  assert.deepEqual(readMenu(undefined), { opens: 'off', title: '', width: 0, density: 'normal', reset: false, rows: [] });
+  assert.equal(readMenu({ density: 'roomy' }).density, 'roomy');
+  assert.equal(readMenu({ density: 'huge' }).density, 'normal', 'a height it does not know is the usual one');
+  assert.equal(buildMenu({ opens: 'click', density: 'compact', rows: [] }, { self: '', exists: () => false }).density, 'compact');
   assert.equal(readMenu({ opens: 'hover' }).opens, 'off', 'a way of opening nobody offers is off');
   assert.equal(createControl('Knob')._children.Core.menu.opens, 'off');
 });

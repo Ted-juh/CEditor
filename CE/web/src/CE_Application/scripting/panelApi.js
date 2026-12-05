@@ -636,7 +636,7 @@ export const CONTROL_EVENTS = [
   { id: 'pointerDown', fn: 'onPointerDown', payload: 'mouse', summary: 'A mouse button was pressed on the control. `mouse.x` and `mouse.y` say where, `mouse.button` which button, and `mouse.modifiers` the keys held.' },
   { id: 'pointerMove', fn: 'onPointerMove', payload: 'mouse', summary: 'The mouse moved while a button was held down on the control. `mouse.x` and `mouse.y` give the new position.' },
   { id: 'pointerUp', fn: 'onPointerUp', payload: 'mouse', summary: 'The mouse button was released.' },
-  { id: 'contextMenu', fn: 'onContextMenu', payload: 'mouse', summary: 'The control was right-clicked, or the menu key was pressed with it focused: the moment for `ce.ui.menu()`. `mouse.x` and `mouse.y` say where, inside the control, `mouse.modifiers` the keys held, and `mouse.keyboard` is true when it came from the keyboard.' },
+  { id: 'contextMenu', fn: 'onContextMenu', payload: 'mouse', summary: 'The control was right-clicked, or the menu key was pressed with it focused: the moment for `ce.ui.menu()`. `mouse.x` and `mouse.y` say where, inside the control, `mouse.modifiers` the keys held, and `mouse.keyboard` is true when it came from the keyboard. On a control with a menu of its own, return true to keep that menu shut; it also stays shut when the handler opens one.' },
   { id: 'menuPick', fn: 'onMenuPick', payload: 'info', summary: 'A row of the control\'s own menu was picked, the menu set up in its Core tab. `info.id` is the row\'s id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu.' },
   { id: 'hoverStart', fn: 'onHoverStart', payload: null, summary: 'The mouse pointer moved onto the control.' },
   { id: 'hoverEnd', fn: 'onHoverEnd', payload: null, summary: 'The mouse pointer left the control.' },
@@ -651,6 +651,8 @@ export const CONTROL_EVENTS = [
 export const PANEL_EVENTS = [
   { id: 'controlChanged', fn: 'onControlChanged', payload: 'info', summary: 'A control on the panel changed. `info.target` is its name and `info.value` its new value: one handler for many controls.' },
   { id: 'timer', fn: 'onTimer', payload: 'info', summary: 'A timer you started is due. `info.id` is the name you gave it in `ce.time.startTimer()` or `ce.time.syncTimer()`.' },
+  { id: 'panelMenuPick', fn: 'onPanelMenuPick', payload: 'info', runtime: RUNTIME_WEBVIEW,
+    summary: 'A row of the panel\'s own menu was picked, the menu set up in the panel\'s Core tab. `info.id` is the row\'s id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu.' },
   // ce.keys. Panel view only: with the window shut there is no keyboard.
   { id: 'keyDown', fn: 'onKeyDown', payload: 'key', runtime: RUNTIME_WEBVIEW,
     summary: 'A key went down that nothing else on the panel kept: not while typing, and not the panic key, a shortcut, a piano key or a key the focused control used. `key.key` is its name as printed ("R", "7", "Space", "Up", "F2"), `key.code` its place, the same on every layout ("KeyR"), `key.ctrl`, `key.shift`, `key.alt` and `key.meta` the modifiers, `key.repeat` true while the system repeats a held key, and `key.control` the control that has the keyboard. Return true to keep the key: it then goes no further, not to the DAW and not to the editor.' },
@@ -1686,6 +1688,8 @@ export const COMMANDS = [
             summary: 'A small heading above the rows. It cannot be picked.' },
           { name: 'width', type: 'number', unit: 'pixels', default: 'fits the text', sample: '160',
             summary: 'The narrowest it may be, for a menu that should be as wide as the button above it.' },
+          { name: 'density', type: 'text', default: '"normal"', sample: '"compact"',
+            summary: 'How tall the rows are: "compact" for a small panel, "normal", or "roomy" for a touch screen.' },
         ]) },
       { name: 'onPick', type: 'function', required: false, summary: 'Called later with the row picked, as { id, label, path }; nothing when the menu was closed without one.' },
     ],

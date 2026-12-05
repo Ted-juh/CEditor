@@ -877,7 +877,7 @@ Raised by the control the script belongs to.
 | `onPointerDown(mouse)` | A mouse button was pressed on the control. `mouse.x` and `mouse.y` say where, `mouse.button` which button, and `mouse.modifiers` the keys held. |
 | `onPointerMove(mouse)` | The mouse moved while a button was held down on the control. `mouse.x` and `mouse.y` give the new position. |
 | `onPointerUp(mouse)` | The mouse button was released. |
-| `onContextMenu(mouse)` | The control was right-clicked, or the menu key was pressed with it focused: the moment for `ce.ui.menu()`. `mouse.x` and `mouse.y` say where, inside the control, `mouse.modifiers` the keys held, and `mouse.keyboard` is true when it came from the keyboard. |
+| `onContextMenu(mouse)` | The control was right-clicked, or the menu key was pressed with it focused: the moment for `ce.ui.menu()`. `mouse.x` and `mouse.y` say where, inside the control, `mouse.modifiers` the keys held, and `mouse.keyboard` is true when it came from the keyboard. On a control with a menu of its own, return true to keep that menu shut; it also stays shut when the handler opens one. |
 | `onMenuPick(info)` | A row of the control's own menu was picked, the menu set up in its Core tab. `info.id` is the row's id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu. |
 | `onHoverStart()` | The mouse pointer moved onto the control. |
 | `onHoverEnd()` | The mouse pointer left the control. |
@@ -890,6 +890,7 @@ Raised by the control the script belongs to.
 |---|---|
 | `onControlChanged(info)` | A control on the panel changed. `info.target` is its name and `info.value` its new value: one handler for many controls. |
 | `onTimer(info)` | A timer you started is due. `info.id` is the name you gave it in `ce.time.startTimer()` or `ce.time.syncTimer()`. |
+| `onPanelMenuPick(info)` | A row of the panel's own menu was picked, the menu set up in the panel's Core tab. `info.id` is the row's id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu. |
 | `onKeyDown(key)` | A key went down that nothing else on the panel kept: not while typing, and not the panic key, a shortcut, a piano key or a key the focused control used. `key.key` is its name as printed ("R", "7", "Space", "Up", "F2"), `key.code` its place, the same on every layout ("KeyR"), `key.ctrl`, `key.shift`, `key.alt` and `key.meta` the modifiers, `key.repeat` true while the system repeats a held key, and `key.control` the control that has the keyboard. Return true to keep the key: it then goes no further, not to the DAW and not to the editor. |
 | `onKeyUp(key)` | A key whose keyDown was raised went up, with the same fields except `repeat`. Also raised for every such key when the panel loses the keyboard while it is held. Its return value is not used. |
 
@@ -7454,6 +7455,7 @@ Good to know:
 | `at` | text or table | the pointer | Where it opens: "pointer", a control's name or "self" to drop down under that control, or { x, y } on the panel. |
 | `title` | text | — | A small heading above the rows. It cannot be picked. |
 | `width` | number (pixels) | fits the text | The narrowest it may be, for a menu that should be as wide as the button above it. |
+| `density` | text | "normal" | How tall the rows are: "compact" for a small panel, "normal", or "roomy" for a touch screen. |
 
 ```lua
 -- Lua

@@ -38,7 +38,7 @@ export const SECTION_DEFAULTS = {
     layer: 'Main',
     // The control's own menu (utils/menuModel.js): rows authored in the Core tab, opened by a
     // right-click or, for a menu button, by a click. 'off' is every control before menus existed.
-    menu: { opens: 'off', title: '', width: 0, reset: false, rows: [] },
+    menu: { opens: 'off', title: '', width: 0, density: 'normal', reset: false, rows: [] },
   },
 
   /** Transform — always present. Position, size, spatial properties. */

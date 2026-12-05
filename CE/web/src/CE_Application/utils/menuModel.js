@@ -5,7 +5,7 @@
 // right-click or, for a menu button, on a click, and each row names what picking it does. Both are
 // drawn by the one renderer (editor/ScriptMenu.svelte) from the one store (stores/scriptUi.js).
 //
-//   menu  { opens, title, width, reset, rows }
+//   menu  { opens, title, width, density, reset, rows }
 //   row   { id, label, hint, icon, iconName, action, target, value, run, enabled, danger, parent }
 //         or { id, separator: true, parent }
 //
@@ -21,7 +21,10 @@ export const MENU_ACTIONS = ['none', 'setValue', 'toggleValue', 'cycleValue', 'c
 /** Rows in a submenu of a submenu is the deepest a menu goes (scriptUi.js: MENU_MAX_DEPTH). */
 export const MENU_LEVELS = 3;
 
-export const MENU_DEFAULT = Object.freeze({ opens: 'off', title: '', width: 0, reset: false, rows: [] });
+/** How tall the rows are: for a small panel, the usual, or a finger. */
+export const MENU_DENSITIES = ['compact', 'normal', 'roomy'];
+
+export const MENU_DEFAULT = Object.freeze({ opens: 'off', title: '', width: 0, density: 'normal', reset: false, rows: [] });
 
 const text = (value) => (value == null ? '' : String(value).trim());
 const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -35,6 +38,7 @@ export function readMenu(menu) {
     opens,
     title: text(m.title),
     width: Number.isFinite(width) && width > 0 ? width : 0,
+    density: MENU_DENSITIES.includes(m.density) ? m.density : 'normal',
     reset: m.reset === true,
     rows: Array.isArray(m.rows) ? m.rows.filter(isObject) : [],
   };
@@ -190,7 +194,7 @@ const wantsDefault = (value) => text(value) === '' || text(value).toLowerCase() 
  *   defaultOf(name) the value it resets to, undefined when it has none
  *   choicesOf(name) its value rows as [{ label, value, enabled }]
  *
- * Returns { items, runs }: `runs` maps a row's path (ids joined by "\n") to { action, target,
+ * Returns { title, width, density, items, runs }: `runs` maps a row's path (ids joined by "\n") to { action, target,
  * value, run }. A row whose target is gone is shown greyed: a menu with a hole where a row was is
  * harder to read than one that says the row cannot be used.
  */
@@ -258,7 +262,7 @@ export function buildMenu(menu, world) {
     runs.set('reset', { action: 'setValue', target: self, value: 'default' });
     items.unshift({ id: 'reset', label: 'Reset to default', enabled: canReset }, { separator: true });
   }
-  return { title: m.title, width: m.width, items, runs };
+  return { title: m.title, width: m.width, density: m.density, items, runs };
 }
 
 /** Is a two-way value on: the second of two rows, a true, a number above nothing. */

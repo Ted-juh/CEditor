@@ -328,7 +328,7 @@
     sliderControlWheelValue,
   } from '../utils/sliderControlPart.js';
   import { floating } from '../utils/floatingUi.js';
-  import { dispatchInteraction, dispatchKeyEvent, scriptsHear, menuReadValue, menuWriteValue, menuRunAction } from '../scripting/panelRuntime.js';
+  import { dispatchInteraction, dispatchKeyEvent, scriptsHear, menuReadValue, menuWriteValue, menuRunAction, dispatchPanelEvent } from '../scripting/panelRuntime.js';
   import {
     registerKeysSurface, isLiveSurface, keysCapture, keysBubble, keysUp, letGo as keysLetGo,
     noteRaised as keysNoteRaised, keyFields, pianoSilence, keyIsTheEditors,
@@ -705,15 +705,19 @@
   }
 
   /** Open a control's menu, or the panel's (`control` null). True when one opened. */
-  function openAuthoredMenu(control, at) {
+  function openAuthoredMenu(control, at, { keyboard = false } = {}) {
     const world = menuWorld(control);
     const built = buildMenu(control ? control._children?.Core?.menu : panel?.menu, world);
     if (!built.items.length) return false;
     const id = control ? getControlId(control) : '';
-    const opened = openMenu({ items: built.items, title: built.title, width: built.width, at, owner: id }, (pick) => {
+    const opened = openMenu({ items: built.items, title: built.title, width: built.width, density: built.density, at, owner: id, keyboard }, (pick) => {
       if (!pick) return;
       performMenuRow(built.runs.get(pick.path.join('\n')), pick, world);
-      if (id) dispatchInteraction(id, 'onMenuPick', { id: pick.id, label: pick.label, path: pick.path });
+      const info = { id: pick.id, label: pick.label, path: pick.path };
+      // The control's own scripts hear onMenuPick; a row of the panel's menu has no control to
+      // tell, so the panel's scripts hear onPanelMenuPick.
+      if (id) dispatchInteraction(id, 'onMenuPick', info);
+      else dispatchPanelEvent('onPanelMenuPick', info);
     });
     return !opened.problem;
   }
@@ -746,6 +750,48 @@
     openAuthoredMenu(control, { controlId: getControlId(control) });
   }
 
+  /* The keyboard on a menu button. Enter, Space and Down open its menu with the first row lit,
+   * which is what those keys do on a menu button anywhere; they are taken on the way in, so the
+   * button under the menu does not also act on them. */
+  function handleSurfaceMenuKey(event) {
+    if ($scriptMenu || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'ArrowDown') return;
+    const el = event.target;
+    if (!el?.matches?.('.canvas-control[data-control-id]')) return;
+    const control = controlById(el.getAttribute('data-control-id'));
+    if (authoredMenuOn(control) !== 'click') return;
+    event.preventDefault();
+    event.stopPropagation();
+    openAuthoredMenu(control, { controlId: getControlId(control) }, { keyboard: true });
+  }
+
+  /** The menu buttons that make a bar with this one: those on its line, left to right. */
+  function menuBarOf(owner) {
+    const boxOf = (control) => {
+      const el = surfaceRef?.querySelector?.(`[data-control-id="${CSS.escape(getControlId(control))}"]`);
+      return el?.getBoundingClientRect?.() ?? null;
+    };
+    const mine = boxOf(owner);
+    if (!mine) return [];
+    return allControls
+      .filter((control) => authoredMenuOn(control) === 'click')
+      .map((control) => ({ control, box: boxOf(control) }))
+      .filter(({ box }) => box && box.width > 0 && box.top < mine.bottom && box.bottom > mine.top)
+      .sort((a, b) => a.box.left - b.box.left)
+      .map(({ control }) => control);
+  }
+
+  /** Left and Right at the top of a menu button's menu go to the next button of its bar. */
+  function stepMenuBar(direction) {
+    const owner = controlById($scriptMenu?.owner);
+    if (authoredMenuOn(owner) !== 'click') return false;
+    const bar = menuBarOf(owner);
+    const at = bar.indexOf(owner);
+    if (at < 0 || bar.length < 2) return false;
+    const next = bar[(at + (direction < 0 ? -1 : 1) + bar.length) % bar.length];
+    return openAuthoredMenu(next, { controlId: getControlId(next) }, { keyboard: true });
+  }
+
   function handleSurfaceContextMenu(event) {
     // The script's own menu: a right-click on it is not a request for another.
     if (event.target?.closest?.('.script-menu')) { event.preventDefault(); return; }
@@ -774,16 +820,21 @@
     const clientY = keyboard ? box.top + box.height / 2 : event.clientY;
     const at = surfacePoint(clientX, clientY);
     noteMenuPointer(at.x, at.y);
-    if (own !== undefined) openAuthoredMenu(own, at);
-    if (!heard) return;
+    const openOwn = () => { if (own !== undefined) openAuthoredMenu(own, at, { keyboard }); };
+    if (!heard) { openOwn(); return; }
     const s = scale || 1;
-    dispatchInteraction(getControlId(control), 'onContextMenu', {
+    // The script is asked first. A handler that returns true keeps the right-click, and one that
+    // opens a menu of its own has answered it; otherwise the control's own menu opens.
+    const asked = dispatchInteraction(getControlId(control), 'onContextMenu', {
       x: Math.round((clientX - box.left) / s),
       y: Math.round((clientY - box.top) / s),
       button: 2,
       modifiers: (event.shiftKey ? 1 : 0) | (event.ctrlKey ? 2 : 0) | (event.altKey ? 4 : 0) | (event.metaKey ? 8 : 0),
       keyboard,
-    });
+    }, { answer: true });
+    if (!asked) { openOwn(); return; }
+    const menuBefore = $scriptMenu?.id ?? null;
+    asked.then((kept) => { if (!kept && ($scriptMenu?.id ?? null) === menuBefore) openOwn(); }, openOwn);
   }
 
   /* --- Component events (design doc §45) ---------------------------------------
@@ -9631,7 +9682,9 @@
       previewAriaLabel: resolveAriaLabel(control, spoken),
       previewAriaDisabled: isDisabled(control),
       previewAriaChecked: previewAriaCheckedFor(control),
-      previewAriaExpanded: isComboboxControl(control) ? openComboboxControlId === getControlId(control) : undefined,
+      previewAriaExpanded: isComboboxControl(control) ? openComboboxControlId === getControlId(control)
+        : authoredMenuOn(control) === 'click' ? $scriptMenu?.owner === getControlId(control) : undefined,
+      previewAriaHasPopup: authoredMenuOn(control) === 'click' ? 'menu' : undefined,
       previewAriaValueNow: isSliderControl(control) ? currentSliderRoleValue(control, currentSliderActiveHandle(control))
         : isTwoValueSpinner(control) ? (spinnerActiveHandle(control) === 'end' ? getRangeEndValue(behavior, session) : getRangeStartValue(behavior, session))
         : isRangeControl(control) ? currentRangeValue(control) : undefined,
@@ -9702,6 +9755,7 @@
   onpointerdowncapture={noteSurfacePointer}
   oncontextmenu={handleSurfaceContextMenu}
   onclickcapture={handleSurfaceClick}
+  onkeydowncapture={handleSurfaceMenuKey}
   onpointerover={handleSurfacePointerOver}
 >
   {#if panelLit}
@@ -9795,7 +9849,7 @@
       </div>
     {/if}
   {/if}
-  <ScriptMenu surface={surfaceRef} {scale} panelWidth={panel.width} panelHeight={panel.height} />
+  <ScriptMenu surface={surfaceRef} {scale} panelWidth={panel.width} panelHeight={panel.height} onstep={stepMenuBar} />
 </div>
 
 <style>

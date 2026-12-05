@@ -323,11 +323,18 @@ canvas and look in the panel's **Core** tab.
   the exported plugin.
 - **click**: the control is a menu button. A click drops the menu under it, and a second click
   closes it. Put several menu buttons side by side and they work as a menu bar: with one open,
-  pointing at the next opens that one.
+  pointing at the next opens that one. **Insert > Buttons & Choices > Menu Button** adds a button
+  set up this way, with two rows to start from.
+
+A menu works from the keyboard as well. On a menu button, Enter, Space or the Down arrow opens the
+menu with its first row lit; the arrows move, Enter picks and Escape closes, and at the top of the
+menu Left and Right go to the next menu button on the same line. The menu key, or Shift+F10, opens
+a control's context menu.
 
 **Title** puts a heading above the rows, **Width** sets how wide the menu is (0 fits the longest
-row), and **Reset row** adds a first row, *Reset to default*, that puts the control back to its
-default value.
+row), **Row height** makes the rows compact for a small panel or roomy for a touch screen, and
+**Reset row** adds a first row, *Reset to default*, that puts the control back to its default
+value.
 
 **Add row** adds a row and **Add separator** a dividing line. Each row has a label, an id, an
 optional hint shown at the right (a shortcut or a value), an optional icon from your icon library,
@@ -348,10 +355,12 @@ another row's **Under** list; a menu goes three levels deep at most. **Enabled**
 **Danger** draws it as a warning, and the arrows move a row up and down the list.
 
 A value a row sets is sent to your synth exactly as if you had moved the control. A panel's own
-menu opens for a right-click anywhere no control has a context menu of its own.
+menu opens for a right-click anywhere no control has a context menu of its own; a script hears a
+pick from it as `onPanelMenuPick`.
 
-A script can open a menu too, with `ce.ui.menu()`; if it does so in `onContextMenu` on a control
-that also has rows of its own, the script's menu is the one that stays open.
+A script can open a menu too, with `ce.ui.menu()`. On a control that also has rows of its own,
+`onContextMenu` is asked first: if it opens a menu, or returns true, the control's own menu stays
+shut.
 
 ### Containers and grouping
 
@@ -1982,6 +1991,7 @@ These are the components you can insert, in the groups the icon rail and the Ins
 | Component | What it is for |
 |---|---|
 | **Momentary Button** | A button that is on only while it is held down. |
+| **Menu Button** | A button that drops a menu of rows you write: see A menu on a control. |
 | **Toggle Button** | A button that switches on with one click and off with the next. |
 | **Radio Button Group** | A row of buttons of which exactly one is on — for choosing one setting out of a few. |
 | **Cyclic Button** | A single button that steps through a list of settings each time it is clicked. |

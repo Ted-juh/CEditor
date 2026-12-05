@@ -36,7 +36,9 @@
     return { url: icon.dataUrl, vector };
   }
 
-  let { surface = null, scale = 1, panelWidth = 0, panelHeight = 0 } = $props();
+  // `onstep(direction)` is asked when Left or Right has nowhere to go inside the menu: the surface
+  // moves along a bar of menu buttons, and says whether it did.
+  let { surface = null, scale = 1, panelWidth = 0, panelHeight = 0, onstep = null } = $props();
 
   const EDGE = 4;      // how close to the panel's edge a level may come
   const OVERLAP = 3;   // how far a submenu sits over its parent, so the two read as one thing
@@ -47,6 +49,9 @@
   let levelEls = $state([]);
   let typed = '';
   let typedAt = 0;
+  // A menu a key opened may appear under a pointer that is only resting there, and the browser
+  // reports that as the pointer entering a row. Until the pointer moves it has not chosen anything.
+  let pointerQuiet = false;
   let returnFocus = null;
 
   /** The rows of each shown level, top level first. */
@@ -73,7 +78,17 @@
     active = [-1];
     places = [];
     typed = '';
+    pointerQuiet = false;
     if (id != null && was == null) returnFocus = typeof document !== 'undefined' ? document.activeElement : null;
+    if (id != null && $scriptMenu.keyboard) {
+      // From the keyboard the first row is lit, as it is in any menu a key opened; and a menu
+      // button's menu gives the keyboard back to its button, which along a bar is not where it began.
+      active = [$scriptMenu.items.findIndex(pickable)];
+      pointerQuiet = true;
+      const owner = $scriptMenu.owner && surface
+        ? surface.querySelector(`[data-control-id="${CSS.escape($scriptMenu.owner)}"]`) : null;
+      if (owner && typeof owner.focus === 'function') returnFocus = owner;
+    }
     if (id == null) {
       // Back to what had the focus, so a menu opened from the keyboard leaves the keyboard where it was.
       const back = returnFocus;
@@ -204,9 +219,11 @@
       const next = key === 'Home' ? stepFrom(rows, -1, 1) : stepFrom(rows, 0, -1);
       if (next >= 0) { setActive(level, next); reveal(level, next); }
     } else if (key === 'ArrowRight') {
-      if (rows[at]?.items?.length) openRow(level, at, { enter: true });
+      if (pickable(rows[at]) && rows[at].items?.length) openRow(level, at, { enter: true });
+      else onstep?.(1);
     } else if (key === 'ArrowLeft') {
       if (level > 0) { open = open.slice(0, level - 1); active = active.slice(0, level); }
+      else onstep?.(-1);
     } else if (key === 'Enter' || key === ' ') {
       if (at >= 0) pick(level, at);
     } else if (key === 'Tab') {
@@ -260,6 +277,8 @@
     <div
       class="script-menu"
       class:placed={!!place}
+      class:compact={$scriptMenu.density === 'compact'}
+      class:roomy={$scriptMenu.density === 'roomy'}
       role="menu"
       tabindex="-1"
       aria-label={level === 0 ? ($scriptMenu.title || 'Menu') : (levels[level - 1][open[level - 1]]?.label ?? 'Menu')}
@@ -294,7 +313,8 @@
             tabindex="-1"
             data-row={index}
             data-id={item.id}
-            onpointerenter={() => openRow(level, index)}
+            onpointerenter={() => { if (!pointerQuiet) openRow(level, index); }}
+            onpointermove={() => { if (pointerQuiet) { pointerQuiet = false; openRow(level, index); } }}
             onclick={(event) => { event.stopPropagation(); pick(level, index); }}
           >
             <span class="tick" aria-hidden="true">
@@ -358,6 +378,14 @@
     border-radius: 4px;
     white-space: nowrap;
   }
+  /* Row sizes: compact for a small panel, roomy for a finger. */
+  .script-menu.compact { font-size: 11px; padding: 3px; }
+  .script-menu.compact .menu-row { min-height: 19px; padding-top: 1px; padding-bottom: 1px; }
+  .script-menu.compact .menu-rule { margin: 3px 2px; }
+  .script-menu.roomy { font-size: 13px; }
+  .script-menu.roomy .menu-row { box-sizing: border-box; min-height: 32px; padding: 4px 10px 4px 6px; column-gap: 6px; }
+  .script-menu.roomy .menu-rule { margin: 6px 2px; }
+
   .menu-row.on, .menu-row.open { background: rgba(91, 155, 213, 0.24); }
   .menu-row.off { color: #7A7A7A; }
   .menu-row.off.on { background: transparent; }

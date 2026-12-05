@@ -66,6 +66,14 @@
   <PropertyCell label="Width" span={1} compact hint="Width in pixels. 0 fits the longest row.">
     <NumberCell label="W" value={model.width} defaultValue={0} step={10} min={0} onchange={(value) => write({ width: Math.max(0, Math.round(value)) })} />
   </PropertyCell>
+  <PropertyCell label="Row height" span={4} hint="How tall the rows are: compact for a small panel, roomy for a touch screen.">
+    <Segmented
+      ariaLabel="Menu row height"
+      value={model.density}
+      options={[{ value: 'compact', label: 'compact' }, { value: 'normal', label: 'normal' }, { value: 'roomy', label: 'roomy' }]}
+      onchange={(value) => write({ density: value })}
+    />
+  </PropertyCell>
   {#if !forPanel}
     <PropertyCell label="Reset row" span={1} hint="Adds a first row that puts the control back to its default value.">
       <PropertyToggle ariaLabel="Reset row" value={model.reset} onchange={(value) => write({ reset: value })} />
@@ -115,7 +123,7 @@
                 <input class="val" type="text" aria-label="Row action name" list="menu-editor-actions" placeholder="Action or function name"
                   value={row.run ?? ''} onchange={(event) => patchRow(index, { run: event.target.value.trim() })} />
               {:else}
-                <span class="val quiet">Scripts hear onMenuPick</span>
+                <span class="val quiet">Scripts hear {forPanel ? 'onPanelMenuPick' : 'onMenuPick'}</span>
               {/if}
               {#if row.action === 'setValue'}
                 <input class="val wide" type="text" aria-label="Row value" placeholder="Value (empty = the default)" value={row.value ?? ''}

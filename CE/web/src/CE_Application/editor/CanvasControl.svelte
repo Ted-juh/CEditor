@@ -196,6 +196,7 @@
     previewAriaDisabled = undefined,
     previewAriaChecked = undefined,
     previewAriaExpanded = undefined,
+    previewAriaHasPopup = undefined,
     previewAriaValueNow = undefined,
     previewAriaValueMin = undefined,
     previewAriaValueMax = undefined,
@@ -3302,6 +3303,7 @@
   aria-disabled={previewInteractive ? previewAriaDisabled : undefined}
   aria-checked={previewInteractive ? previewAriaChecked : undefined}
   aria-expanded={previewInteractive ? previewAriaExpanded : undefined}
+  aria-haspopup={previewInteractive ? previewAriaHasPopup : undefined}
   aria-valuenow={previewInteractive ? previewAriaValueNow : undefined}
   aria-valuemin={previewInteractive ? previewAriaValueMin : undefined}
   aria-valuemax={previewInteractive ? previewAriaValueMax : undefined}

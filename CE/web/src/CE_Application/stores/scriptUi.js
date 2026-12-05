@@ -201,13 +201,15 @@ export function answerDialog(label) {
 // because another was still up somewhere is a click that did nothing. The one it replaces is
 // answered with nothing first, so "exactly once" holds for menus as it does for dialogs.
 
-/** The open menu, or null: { id, title, width, at, items }. `at` is { x, y } in the panel's own
+/** The open menu, or null: { id, title, width, density, at, owner, keyboard, items }. `at` is { x, y } in the panel's own
  *  coordinates, or { controlId } for a menu that drops down under a control. An item is
  *  { separator: true } or { id, label, checked, enabled, hint, icon, danger, path, items }. */
 export const scriptMenu = writable(null);
 
 export const MENU_MAX_ROWS = 500;
 export const MENU_MAX_DEPTH = 3;
+/** How tall a menu's rows are (utils/menuModel.js: MENU_DENSITIES). */
+export const MENU_ROW_SIZES = ['compact', 'normal', 'roomy'];
 
 let pendingMenu = null;   // { id, onPick, answered }
 
@@ -292,9 +294,12 @@ export function openMenu(opts, onPick) {
     id,
     title: textOf(o.title),
     width: Number.isFinite(width) && width > 0 ? width : 0,
+    density: MENU_ROW_SIZES.includes(o.density) ? o.density : 'normal',
     at: isTable(o.at) ? o.at : { ...pointerAt },
     // The control whose own menu this is (an authored menu), '' for one a script opened.
     owner: textOf(o.owner),
+    // Opened from the keyboard: the first row is lit, and the keyboard goes back to the owner.
+    keyboard: o.keyboard === true,
     items: read.items,
   });
   return { id };

@@ -204,17 +204,22 @@ function withOwnMenus(scripts) {
       menuRow({ id: 'mine', label: 'Script row' }),
     ],
   };
-  const button = (id, x, rows) => createControl('MomentaryButton', {
-    Core: { id, name: id, menu: { opens: 'click', title: '', width: 0, reset: false, rows } },
+  const button = (id, x, rows, density = 'normal') => createControl('MomentaryButton', {
+    Core: { id, name: id, menu: { opens: 'click', title: '', width: 0, density, reset: false, rows } },
     Transform: { x, y: 20, width: 70, height: 26 },
   });
   return {
     ...panelDocument,
     menu: { opens: 'right-click', title: '', width: 0, reset: false, rows: [menuRow({ id: 'about', label: 'About this panel' })] },
+    icons: [
+      { id: 'ic-new', name: 'New', isVector: true, dataUrl: `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M12 11v6M9 14h6"/></svg>')}` },
+      { id: 'ic-dial', name: 'Dial', isVector: true, dataUrl: `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-5"/></svg>')}` },
+    ],
     controls: [
       ...controls,
-      button('File', 220, [menuRow({ id: 'new', label: 'New' }), menuRow({ id: 'low', label: 'Cutoff low', action: 'setValue', target: 'cutoff', value: '10' })]),
-      button('Edit', 295, [menuRow({ id: 'undo', label: 'Undo' })]),
+      // New has an icon by its id, Cutoff low by its name; the panel carries both (panel.icons).
+      button('File', 220, [menuRow({ id: 'new', label: 'New', icon: 'ic-new', iconName: 'New' }), menuRow({ id: 'low', label: 'Cutoff low', iconName: 'Dial', action: 'setValue', target: 'cutoff', value: '10' })]),
+      button('Edit', 295, [menuRow({ id: 'undo', label: 'Undo' })], 'roomy'),
     ],
     scripts,
   };
@@ -222,6 +227,9 @@ function withOwnMenus(scripts) {
 const panelWithOwnMenus = withOwnMenus([]);
 const panelWithOwnMenusHeard = withOwnMenus([
   keysScript('own-pick', 'onMenuPick', 'function onMenuPick(info) { log("PICKED " + info.id + " " + info.path.join("/") + " " + info.label); }'),
+  keysScript('own-panel-pick', 'onPanelMenuPick', 'function onPanelMenuPick(info) { log("PANEL PICKED " + info.id + " " + info.label); }'),
+  // Shift held keeps the right-click: the control's own menu stays shut.
+  keysScript('own-context', 'onContextMenu', 'function onContextMenu(mouse) { var keep = (mouse.modifiers & 1) === 1; log("OWN CONTEXT " + keep); return keep; }'),
   keysScript('own-ready', 'onPanelReady', [
     'function onPanelReady() {',
     '  defineAction("shout", function (pick) { log("SHOUT " + pick.id); });',

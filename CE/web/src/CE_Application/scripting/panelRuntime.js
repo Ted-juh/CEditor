@@ -5688,7 +5688,13 @@ function uiMenuImpl(scriptId, opts, onPick, ownerName) {
   if (o.width != null && !(realNumber(o.width) > 0)) {
     uiSaid(`ce.ui.menu: the width ${shownValue(o.width)} is not a number of pixels above 0, so the menu is as wide as its text.`);
   }
-  const opened = uiMenuStore({ items: o.items, title: o.title, width: realNumber(o.width), at }, answer);
+  let density;
+  if (o.density != null) {
+    const word = typeof o.density === 'string' ? o.density.trim().toLowerCase() : '';
+    if (['compact', 'normal', 'roomy'].includes(word)) density = word;
+    else uiSaid(`ce.ui.menu: the density ${shownValue(o.density)} is not "compact", "normal" or "roomy", so the rows are the usual height.`);
+  }
+  const opened = uiMenuStore({ items: o.items, title: o.title, width: realNumber(o.width), density, at }, answer);
   if (opened.problem) return refuse(opened.problem);
   // A row's icon is one of the icon library's, by name. One that is not there costs the row its
   // picture and nothing else, so the menu opens and the name is said once.
@@ -12812,18 +12818,24 @@ export function setLiveScripts(scripts, panelId = null) {
  * coordinate payload. Used by the preview surface for events that aren't persistent session state
  * (so they can't be detected from a panelPreviewSessions diff). Works in the editor and the player.
  */
-export function dispatchInteraction(controlId, eventName, payload) {
+export function dispatchInteraction(controlId, eventName, payload, { answer = false } = {}) {
   if (!live.enabledGlobal) return undefined;
   if (!behaviorEmits(controlByRuntimeId(controlId), eventName)) return undefined;
   const event = { event: eventName, controlName: controlNameById(controlId), payload };
   if (live.dispatching) {
     return new Promise((resolve, reject) => {
-      live.interactions.push({ event, panelId: String(livePanel()?.id ?? live.activePanelId), resolve, reject });
+      live.interactions.push({ event, panelId: String(livePanel()?.id ?? live.activePanelId), resolve, reject, answer });
     });
   }
   // The promise is returned rather than dropped. Callers in the UI ignore it — an interaction is
   // fire-and-forget — but returning it is what lets anything else wait for the handlers to finish.
-  return dispatchEvents([event]).then(() => undefined);
+  // With `answer`, it resolves true when a handler returned true (onContextMenu keeping the click).
+  return dispatchEvents([event]).then((answers) => (answer ? answers[0] === true : undefined));
+}
+
+/** Raise an event of the panel's own, one no control owns ('onPanelMenuPick'). */
+export function dispatchPanelEvent(eventName, payload) {
+  return dispatchKeyEvent(eventName, payload);
 }
 
 /**

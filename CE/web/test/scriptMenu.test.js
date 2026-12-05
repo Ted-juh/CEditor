@@ -14,7 +14,7 @@ import { get } from 'svelte/store';
 import { scriptApiForTesting } from '../src/CE_Application/scripting/panelRuntime.js';
 import { scriptTrace, clearScriptTrace } from '../src/CE_Application/stores/scriptConsole.js';
 import {
-  MEMBER_BY_ID, memberPath, memberRuntime, RUNTIME_WEBVIEW, CONTROL_EVENTS,
+  MEMBER_BY_ID, memberPath, memberRuntime, RUNTIME_WEBVIEW, CONTROL_EVENTS, PANEL_EVENTS,
 } from '../src/CE_Application/scripting/panelApi.js';
 import {
   scriptMenu, answerMenu, clearScriptUi, normalizeMenuItems, noteMenuPointer,
@@ -172,4 +172,31 @@ test('an option menu does not have is refused, as every command refuses one', ()
     assert.match(errors().join('\n'), /colour/);
     assert.equal(get(scriptMenu), null);
   });
+});
+
+test('density sets the row height, and one it does not know is the usual height with a word', () => {
+  fresh(() => {
+    assert.equal(api.uiMenu({ items: ['A'] }), true);
+    assert.equal(get(scriptMenu).density, 'normal');
+    assert.equal(api.uiMenu({ items: ['A'], density: 'Compact' }), true);
+    assert.equal(get(scriptMenu).density, 'compact');
+    assert.equal(api.uiMenu({ items: ['A'], density: 'huge' }), true, 'the menu still opens');
+    assert.equal(get(scriptMenu).density, 'normal');
+    assert.match(get(scriptTrace).map((line) => line.message).join('\n'), /density "huge" is not "compact", "normal" or "roomy"/);
+  });
+});
+
+test('a menu a script opens was not opened from the keyboard, and has no owner', () => {
+  fresh(() => {
+    assert.equal(api.uiMenu({ items: ['A'] }), true);
+    assert.equal(get(scriptMenu).keyboard, false);
+    assert.equal(get(scriptMenu).owner, '');
+  });
+});
+
+test('the panel\'s own menu has an event of its own, panel view only', () => {
+  const event = PANEL_EVENTS.find((entry) => entry.fn === 'onPanelMenuPick');
+  assert.ok(event);
+  assert.equal(event.runtime, RUNTIME_WEBVIEW);
+  assert.match(CONTROL_EVENTS.find((entry) => entry.fn === 'onContextMenu').summary, /return true to keep that menu shut/);
 });
