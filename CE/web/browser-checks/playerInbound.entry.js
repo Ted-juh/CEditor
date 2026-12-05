@@ -239,7 +239,7 @@ const panelWithUi = {
       'function onPanelReady() {',
       '  ce.ui.notify("Patch sent", { duration: 0 });',
       '  ce.ui.status("Connected to GAIA");',
-      '  ce.keys.shortcut("Ctrl+J", function () { log("DIALOG " + ce.ui.dialog({ title: "Overwrite patch?", message: "A11 is not empty.", buttons: ["Overwrite", "Cancel"] }, function (a) { log("ANSWER " + a); })); });',
+      '  ce.keys.shortcut("Ctrl+M", function () { log("DIALOG " + ce.ui.dialog({ title: "Overwrite patch?", message: "A11 is not empty.", buttons: ["Overwrite", "Cancel"] }, function (a) { log("ANSWER " + a); })); });',
       '  ce.keys.shortcut("Ctrl+K", function () { log("PROMPT " + ce.ui.prompt({ title: "Patch name", value: "Init" }, function (a) { log("NAMED " + a); })); });',
       '  ce.keys.shortcut("Ctrl+L", function () { log("CHOOSE " + ce.ui.choose({ title: "Bank", items: ["A", "B", "C"] }, function (a) { log("CHOSE " + a); })); });',
       '  log("UI READY");',

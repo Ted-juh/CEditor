@@ -7274,6 +7274,7 @@ Good to know:
 
 - For a state that lasts, such as "Synced"; `ce.ui.notify()` is for an event.
 - `ce.ui.state()` reads it back.
+- In an exported plug-in, which has no status bar, it lies along the foot of the window while it is set.
 - Returns true.
 
 *Short name: `uiStatus`.*

@@ -6467,6 +6467,18 @@ __global.uiMenu = function (opts, onPick) {
   if (typeof onPick === 'function') onPick(undefined);
   return false;
 };
+// prompt() and choose() are questions as dialog() is, and were left to the general stub, which
+// answers nobody: a script that asked for a name with the window closed waited on it for good.
+__global.uiPrompt = function (opts, onAnswer) {
+  log("[panel] prompt() needs the panel window open — there is nobody to ask with the window closed, so it counts as dismissed.");
+  if (typeof onAnswer === 'function') onAnswer(undefined);
+  return false;
+};
+__global.uiChoose = function (opts, onAnswer) {
+  log("[panel] choose() needs the panel window open — there is nobody to ask with the window closed, so it counts as dismissed.");
+  if (typeof onAnswer === 'function') onAnswer(undefined);
+  return false;
+};
 
 // @module ce.midi
 // MIDI channel messages — arithmetic over sendMidi, the way panic() is over sendCC, which is what

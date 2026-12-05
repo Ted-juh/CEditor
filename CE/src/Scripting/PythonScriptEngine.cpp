@@ -7006,6 +7006,18 @@ def uiMenu(opts=None, onPick=None):
     if callable(onPick): onPick(None)
     return False
 
+# prompt() and choose() are questions as dialog() is, and were left to the general stub, which
+# answers nobody: a script that asked for a name with the window closed waited on it for good.
+def uiPrompt(opts=None, onAnswer=None):
+    log("[panel] prompt() needs the panel window open — there is nobody to ask with the window closed, so it counts as dismissed.")
+    if callable(onAnswer): onAnswer(None)
+    return False
+
+def uiChoose(opts=None, onAnswer=None):
+    log("[panel] choose() needs the panel window open — there is nobody to ask with the window closed, so it counts as dismissed.")
+    if callable(onAnswer): onAnswer(None)
+    return False
+
 # @module ce.midi
 # MIDI channel messages — arithmetic over sendMidi, the way panic() is over sendCC, which is what
 # makes them work identically in every runtime and every exported language. `note` accepts a MIDI

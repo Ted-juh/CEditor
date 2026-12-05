@@ -6362,6 +6362,18 @@ function uiMenu(opts, onPick)
   if type(onPick) == "function" then onPick(nil) end
   return false
 end
+-- prompt() and choose() are questions as dialog() is, and were left to the general stub, which
+-- answers nobody: a script that asked for a name with the window closed waited on it for good.
+function uiPrompt(opts, onAnswer)
+  log("[panel] prompt() needs the panel window open — there is nobody to ask with the window closed, so it counts as dismissed.")
+  if type(onAnswer) == "function" then onAnswer(nil) end
+  return false
+end
+function uiChoose(opts, onAnswer)
+  log("[panel] choose() needs the panel window open — there is nobody to ask with the window closed, so it counts as dismissed.")
+  if type(onAnswer) == "function" then onAnswer(nil) end
+  return false
+end
 
 -- @module ce.midi
 -- MIDI channel messages. All of them are arithmetic over sendMidi, the way panic() is over sendCC,

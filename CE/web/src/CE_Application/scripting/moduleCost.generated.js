@@ -62,7 +62,7 @@ export const MODULE_COST = {
   "ce.storage": { "javascript": 12089, "lua": 19734, "python": 15611, "webview": 24365 },
   "ce.text": { "javascript": 84, "lua": 84, "python": 84, "webview": 0 },
   "ce.time": { "javascript": 23315, "lua": 23774, "python": 23248, "webview": 23018 },
-  "ce.ui": { "javascript": 1455, "lua": 1182, "python": 1157, "webview": 10083 },
+  "ce.ui": { "javascript": 2165, "lua": 1858, "python": 1815, "webview": 10083 },
   "ce.verify": { "javascript": 35936, "lua": 33949, "python": 32365, "webview": 0 },
 };
 

@@ -184,6 +184,28 @@ int main()
         runtime.loadScripts (juce::var (guardScripts));
     }
 
+    // ce.ui's questions window-closed: each answers its callback with nothing and returns False.
+    // prompt() and choose() were left to the general webview stub, which answers nobody.
+    {
+        errors.clear();
+        juce::Array<juce::var> ask;
+        ask.add (makeScript ("pyAsk", "onAsk", "*",
+            "def onAsk(value):\n"
+            "    log(\"DIALOG \" + str(ce.ui.dialog({\"title\": \"Q\"}, lambda a: log(\"ANSWER \" + str(a)))))\n"
+            "    log(\"PROMPT \" + str(ce.ui.prompt({\"title\": \"Name\"}, lambda a: log(\"NAMED \" + str(a)))))\n"
+            "    log(\"CHOOSE \" + str(ce.ui.choose({\"title\": \"Bank\", \"items\": [\"A\"]}, lambda a: log(\"CHOSE \" + str(a)))))\n"
+            "    log(\"MENU \" + str(ce.ui.menu({\"items\": [\"A\"]}, lambda a: log(\"PICKED \" + str(a)))))\n"
+            "    log(\"BARE \" + str(ce.ui.prompt({\"title\": \"Name\"})) + \" \" + str(ce.ui.choose({\"title\": \"Bank\", \"items\": [\"A\"]})))\n"));
+        runtime.loadScripts (juce::var (ask));
+        host.logs.clear();
+        runtime.dispatchEvent ("onAsk", "panel", juce::var());
+        for (const auto* line : { "ANSWER None", "DIALOG False", "NAMED None", "PROMPT False", "CHOSE None", "CHOOSE False",
+                                  "PICKED None", "MENU False", "BARE False False" })
+            check (host.logs.contains (line), juce::String ("ce.ui window-closed: ") + line);
+        check (errors.isEmpty(), "ce.ui window-closed: none of the questions raises");
+        runtime.loadScripts (juce::var (guardScripts));
+    }
+
     // A note name the senders cannot read is refused, not sent as note 0 (C-1). The Lua and JS
     // preludes and the WebView runtime refuse it in the same words.
     {
