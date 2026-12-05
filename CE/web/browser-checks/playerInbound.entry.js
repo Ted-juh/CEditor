@@ -157,6 +157,35 @@ const panelWithKeys = {
   ],
 };
 
+// The same panel with scripts that use ce.ui.menu (playerMenu.mjs): a right-click on any control
+// opens a menu at the pointer, and Ctrl+M drops one down under the tempo knob.
+const panelWithMenu = {
+  ...panelDocument,
+  scripts: [
+    keysScript('menu-context', 'onContextMenu', [
+      'function onContextMenu(mouse) {',
+      '  log("CONTEXT " + mouse.x + "," + mouse.y + " " + (mouse.keyboard ? "key" : "mouse"));',
+      '  var opened = ce.ui.menu({ title: "Knob", items: [',
+      '    "Reset",',
+      '    { id: "lock", label: "Locked", checked: true, hint: "L" },',
+      '    { separator: true },',
+      '    { id: "curve", label: "Response", items: [{ id: "lin", label: "Linear" }, { id: "exp", label: "Exponential" }] },',
+      '    { id: "gone", label: "Remove", enabled: false, kind: "danger" },',
+      '  ] }, function (pick) { log("PICK " + (pick ? pick.id + " " + pick.path.join("/") : "none")); });',
+      '  log("OPENED " + opened);',
+      '}',
+    ].join('\n')),
+    keysScript('menu-ready', 'onPanelReady', [
+      'function onPanelReady() {',
+      '  ce.keys.shortcut("Ctrl+M", function () {',
+      '    ce.ui.menu({ at: "tempo", items: ["Alpha", "Beta", "Gamma"] }, function (pick) { log("DROP " + (pick ? pick.label : "none")); });',
+      '  });',
+      '  log("MENU READY");',
+      '}',
+    ].join('\n')),
+  ],
+};
+
 // What the Player would fetch over the bridge, under the profile id it defaults to.
 profileSources.set({
   'roland-gaia': { profileId: 'roland-gaia', source: JSON.stringify(gaiaProfile), native: true },
@@ -165,7 +194,7 @@ profileSources.set({
 mount(Player, { target: document.getElementById('host') });
 
 window.__player = {
-  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : panelDocument }),
+  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : panelDocument }),
   // What the panel's scripts said, and a control's preview session (playerKeys.mjs).
   trace: () => get(scriptTrace).map((t) => t.message),
   session: (controlId) => get(panelPreviewSessions)?.[controlId] ?? null,

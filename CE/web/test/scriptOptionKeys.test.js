@@ -256,7 +256,7 @@ test('what each checked member answers when it refuses', () => {
     'empty list': ['ce.device.parameters', 'ce.device.ports', 'ce.file.list', 'ce.file.syxSplit', 'ce.image.assets', 'ce.patch.list',
       'ce.text.fonts'],
     result: ['ce.device.recallPreset', 'ce.patch.apply', 'ce.patch.write'],
-    unanswered: ['ce.ui.choose', 'ce.ui.dialog', 'ce.ui.prompt'],
+    unanswered: ['ce.ui.choose', 'ce.ui.dialog', 'ce.ui.menu', 'ce.ui.prompt'],
   });
   assert.equal(refusalOf({ signature: 'x() -> boolean' }), 'false');
   assert.equal(refusalOf({ signature: 'x() -> list' }), 'empty list');

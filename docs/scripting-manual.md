@@ -877,6 +877,7 @@ Raised by the control the script belongs to.
 | `onPointerDown(mouse)` | A mouse button was pressed on the control. `mouse.x` and `mouse.y` say where, `mouse.button` which button, and `mouse.modifiers` the keys held. |
 | `onPointerMove(mouse)` | The mouse moved while a button was held down on the control. `mouse.x` and `mouse.y` give the new position. |
 | `onPointerUp(mouse)` | The mouse button was released. |
+| `onContextMenu(mouse)` | The control was right-clicked, or the menu key was pressed with it focused: the moment for `ce.ui.menu()`. `mouse.x` and `mouse.y` say where, inside the control, `mouse.modifiers` the keys held, and `mouse.keyboard` is true when it came from the keyboard. |
 | `onHoverStart()` | The mouse pointer moved onto the control. |
 | `onHoverEnd()` | The mouse pointer left the control. |
 | `onWheel(wheel)` | The mouse wheel was turned over the control. `wheel.delta` says how far, and in which direction. |
@@ -7421,6 +7422,49 @@ ce.ui.choose({ title: "Load which preset?", items: names }, (pick) => {
 });
 ```
 
+#### `ce.ui.menu(opts [, onPick]) -> boolean`
+
+Open a menu at the pointer, or under a control.
+
+Example: `uiMenu({ items = { "Reset", "Copy value" } }, fn)` opens a menu at the pointer, and calls fn with the row picked.
+
+- `opts` (options, required): Options, below.<br>An option it does not have: nothing is done, with a console error.
+- `onPick` (function, optional): Called later with the row picked, as { id, label, path }; nothing when the menu was closed without one.
+
+Good to know:
+
+- `onPick` is given { id, label, path }: `path` is the ids from the top, such as { "curve", "exp" } for a row in a submenu.
+- Closed without a pick, by a click elsewhere or Escape: `onPick` called with nothing.
+- Returns true if it opened. A menu already open is closed first, and its `onPick` called with nothing.
+- A row is text, or a table of the fields below. A row with `items` opens a submenu, three levels at most.
+- No rows, a row without a label, more than 500 rows or a submenu too deep: false, with a console error, and `onPick` called with nothing.
+- The arrow keys move, Right opens a submenu and Left closes it, Enter picks, and a letter goes to the next row that starts with it.
+- It is drawn inside the panel: a long menu scrolls, and one near an edge opens the other way.
+
+*Short name: `uiMenu`.*
+
+**`opts`** can contain:
+
+| Name | Type | Default | What it does |
+|---|---|---|---|
+| `items` | list | required | The rows, top to bottom. Each is text, or a table: `label`, `id` (what `onPick` is given; the label when left out), `checked` (a tick), `enabled` (false greys it), `hint` (dim text at the right, for a shortcut or a value), `kind` ("danger" draws it as a warning), `items` (a submenu), or `separator = true` for a dividing line. |
+| `at` | text or table | the pointer | Where it opens: "pointer", a control's name or "self" to drop down under that control, or { x, y } on the panel. |
+| `title` | text | — | A small heading above the rows. It cannot be picked. |
+| `width` | number (pixels) | fits the text | The narrowest it may be, for a menu that should be as wide as the button above it. |
+
+```lua
+-- Lua
+ce.ui.menu({ items = { "Reset", "Copy value" } }, function(pick)
+  if pick ~= nil then  end
+end)
+```
+```js
+// JavaScript
+ce.ui.menu({ items: ["Reset", "Copy value"] }, (pick) => {
+  if (pick !== undefined) {  }
+});
+```
+
 #### `ce.ui.dismiss([id]) -> number`
 
 Remove a message `ce.ui.notify()` showed, or every one.
@@ -7490,7 +7534,8 @@ Example: `uiState().dialog` gives true while a dialog is open.
 
 Good to know:
 
-- Returns { status, statusKind, notifications, dialog }; each notification { id, message, kind, sticky }.
+- Returns { status, statusKind, notifications, dialog, menu }; each notification { id, message, kind, sticky }.
+- `menu` true: a `ce.ui.menu()` menu is open.
 - `dialog` true: why `ce.ui.dialog()` gave false, rather than there being no panel window.
 
 *Short name: `uiState`.*

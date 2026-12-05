@@ -195,6 +195,124 @@ export function answerDialog(label) {
   return true;
 }
 
+/* -------------------------------------------------------------------------------- menus */
+// A menu is a question too, with one difference from a dialog: it is not modal, so a second one
+// REPLACES the first instead of being refused. A menu under the pointer that would not open
+// because another was still up somewhere is a click that did nothing. The one it replaces is
+// answered with nothing first, so "exactly once" holds for menus as it does for dialogs.
+
+/** The open menu, or null: { id, title, width, at, items }. `at` is { x, y } in the panel's own
+ *  coordinates, or { controlId } for a menu that drops down under a control. An item is
+ *  { separator: true } or { id, label, checked, enabled, hint, danger, path, items }. */
+export const scriptMenu = writable(null);
+
+export const MENU_MAX_ROWS = 500;
+export const MENU_MAX_DEPTH = 3;
+
+let pendingMenu = null;   // { id, onPick, answered }
+
+// Where the pointer last was on the panel, in the panel's coordinates: where a menu opens when
+// its script does not say. The surface showing the panel keeps it current.
+let pointerAt = { x: 0, y: 0 };
+export function noteMenuPointer(x, y) {
+  if (Number.isFinite(x) && Number.isFinite(y)) pointerAt = { x, y };
+}
+
+const isTable = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+const textOf = (value) => (value == null ? '' : String(value).trim());
+
+/**
+ * A script's rows as the menu draws them. Returns { items, rows } or { problem }.
+ *
+ * A row is text ("Bank A") or a table. What cannot be a row is a mistake worth a word rather than a
+ * row quietly missing: a script that builds its menu from a list would otherwise ship a menu one
+ * entry short. Separators at the top, at the bottom and doubled are dropped without one; they are
+ * what a loop that adds "a separator, then a group" leaves behind.
+ */
+export function normalizeMenuItems(list, depth = 1, path = []) {
+  if (!Array.isArray(list)) return { problem: 'the items are not a list' };
+  if (depth > MENU_MAX_DEPTH) return { problem: `a submenu is ${depth} levels down, and ${MENU_MAX_DEPTH} is the most` };
+  const items = [];
+  let rows = 0;
+  for (const raw of list) {
+    if (isTable(raw) && raw.separator === true) {
+      if (items.length && !items.at(-1).separator) items.push({ separator: true });
+      continue;
+    }
+    const table = isTable(raw);
+    if (!table && (raw == null || typeof raw === 'object' || typeof raw === 'function')) {
+      return { problem: 'a row is neither text nor a table' };
+    }
+    const label = textOf(table ? raw.label : raw);
+    if (!label) return { problem: 'a row has no label' };
+    const id = table && textOf(raw.id) ? textOf(raw.id) : label;
+    const item = {
+      id,
+      label,
+      checked: table && raw.checked === true,
+      enabled: !(table && raw.enabled === false),
+      hint: table ? textOf(raw.hint) : '',
+      danger: table && textOf(raw.kind).toLowerCase() === 'danger',
+      path: [...path, id],
+      items: null,
+    };
+    rows += 1;
+    if (table && raw.items != null) {
+      const inner = normalizeMenuItems(raw.items, depth + 1, item.path);
+      if (inner.problem) return inner;
+      // A submenu with nothing in it cannot be opened or picked: a row that only looks alive.
+      if (!inner.items.length) item.enabled = false;
+      item.items = inner.items;
+      rows += inner.rows;
+    }
+    items.push(item);
+  }
+  while (items.length && items.at(-1).separator) items.pop();
+  if (rows > MENU_MAX_ROWS) return { problem: `it has ${rows} rows, and ${MENU_MAX_ROWS} is the most` };
+  return { items, rows };
+}
+
+/**
+ * Open a menu. Returns { id } or { problem }; a problem means nothing was opened and nothing was
+ * replaced. `opts.at` arrives resolved by the caller: { x, y }, { controlId } or nothing, which is
+ * where the pointer last was.
+ */
+export function openMenu(opts, onPick) {
+  const o = isTable(opts) ? opts : {};
+  const read = normalizeMenuItems(o.items);
+  if (read.problem) return { problem: read.problem };
+  if (!read.items.length) return { problem: 'it has no rows' };
+  answerMenu(undefined);
+  const id = nextId++;
+  pendingMenu = { id, onPick: typeof onPick === 'function' ? onPick : null, answered: false };
+  const width = Number(o.width);
+  scriptMenu.set({
+    id,
+    title: textOf(o.title),
+    width: Number.isFinite(width) && width > 0 ? width : 0,
+    at: isTable(o.at) ? o.at : { ...pointerAt },
+    items: read.items,
+  });
+  return { id };
+}
+
+/**
+ * Settle the open menu: `item` is the row picked, as the store holds it, or undefined when it was
+ * closed without one. Safe to call twice, and with a row of a menu already gone (`menuId`).
+ */
+export function answerMenu(item, menuId) {
+  const p = pendingMenu;
+  if (!p || p.answered || (menuId != null && menuId !== p.id)) return false;
+  p.answered = true;
+  pendingMenu = null;
+  scriptMenu.set(null);
+  // Cleared before the callback runs, so a callback that opens another menu gets to.
+  if (p.onPick) p.onPick(item ? { id: item.id, label: item.label, path: [...item.path] } : undefined);
+  return true;
+}
+
+export function menuOpen() { return pendingMenu != null; }
+
 /** Is a dialog on screen right now? Exposed to scripts through ce.ui.state(): dialog() returning
  *  false could mean "nobody to ask" or "one already open", and those want different handling. */
 export function dialogOpen() { return pending != null; }
@@ -209,6 +327,7 @@ export function uiSnapshot() {
     notifications: get(scriptNotifications)
       .map((n) => ({ id: n.id, message: n.message, kind: n.kind, sticky: n.expiresAt == null })),
     dialog: pending != null,
+    menu: pendingMenu != null,
   };
 }
 
@@ -219,6 +338,7 @@ export function clearScriptUi() {
   // The open question is dismissed rather than dropped. A callback that never runs is the one
   // failure mode this API cannot afford — a script waiting on an answer would wait forever.
   answerDialog(undefined);
+  answerMenu(undefined);
 }
 
 export function currentNotifications() { return get(scriptNotifications); }

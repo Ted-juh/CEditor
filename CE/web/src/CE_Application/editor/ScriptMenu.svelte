@@ -1,0 +1,353 @@
+<script>
+  /**
+   * ScriptMenu — the menu ce.ui.menu() opens.
+   *
+   * IT LIVES INSIDE THE PANEL SURFACE, where the combobox's list already does, and not beside
+   * ScriptDialog in the editor's shell. Two reasons. The player shows a panel through this surface
+   * and nothing else, so a menu mounted in the editor would not exist in an exported plug-in. And
+   * a menu is placed in the panel's own coordinates, at the pointer or under a control, which
+   * inside the surface's transform are plain pixels whatever the zoom.
+   *
+   * The price is that it cannot reach past the panel: the surface clips. So a level that would
+   * run off an edge opens the other way, and one taller than the panel scrolls.
+   *
+   * EVERY WAY OUT ANSWERS. A pick, Escape, a press anywhere else, the window losing focus: each
+   * goes through answerMenu(), because the script that opened the menu is waiting in a callback
+   * (stores/scriptUi.js).
+   *
+   * LEVELS. `open` is the row index opened at each level, so the levels shown are the top one and
+   * one more for each entry. `active` is the highlighted row of each shown level. A level is laid
+   * out once it has been measured: beside its parent row, or on the other side if it would not fit.
+   */
+  import { tick } from 'svelte';
+  import Check from 'lucide-svelte/icons/check';
+  import ChevronRight from 'lucide-svelte/icons/chevron-right';
+  import { scriptMenu, answerMenu } from '../stores/scriptUi.js';
+
+  let { surface = null, scale = 1, panelWidth = 0, panelHeight = 0 } = $props();
+
+  const EDGE = 4;      // how close to the panel's edge a level may come
+  const OVERLAP = 3;   // how far a submenu sits over its parent, so the two read as one thing
+
+  let open = $state([]);
+  let active = $state([-1]);
+  let places = $state([]);       // [{ left, top, maxHeight }] per shown level, once measured
+  let levelEls = $state([]);
+  let typed = '';
+  let typedAt = 0;
+  let returnFocus = null;
+
+  /** The rows of each shown level, top level first. */
+  let levels = $derived.by(() => {
+    const menu = $scriptMenu;
+    if (!menu) return [];
+    const out = [menu.items];
+    for (const index of open) {
+      const next = out.at(-1)[index]?.items;
+      if (!next?.length) break;
+      out.push(next);
+    }
+    return out;
+  });
+
+  // A new menu starts closed up, with nothing highlighted until a key or the pointer says where.
+  let shownId = null;
+  $effect(() => {
+    const id = $scriptMenu?.id ?? null;
+    if (id === shownId) return;
+    const was = shownId;
+    shownId = id;
+    open = [];
+    active = [-1];
+    places = [];
+    typed = '';
+    if (id != null && was == null) returnFocus = typeof document !== 'undefined' ? document.activeElement : null;
+    if (id == null) {
+      // Back to what had the focus, so a menu opened from the keyboard leaves the keyboard where it was.
+      const back = returnFocus;
+      returnFocus = null;
+      if (back?.isConnected && typeof back.focus === 'function') back.focus({ preventScroll: true });
+    }
+  });
+
+  const pickable = (item) => !!item && !item.separator && item.enabled;
+
+  /** A point in the panel's coordinates from one on the screen. */
+  function toPanel(clientX, clientY) {
+    const box = surface?.getBoundingClientRect?.();
+    const s = scale || 1;
+    return box ? { x: (clientX - box.left) / s, y: (clientY - box.top) / s } : { x: 0, y: 0 };
+  }
+
+  /** Where the top level goes: under its control, or at its point. */
+  function anchorOfMenu(menu) {
+    if (menu.at?.controlId != null && surface) {
+      const el = surface.querySelector(`[data-control-id="${CSS.escape(String(menu.at.controlId))}"]`);
+      const box = el?.getBoundingClientRect?.();
+      if (box) {
+        const from = toPanel(box.left, box.top);
+        const to = toPanel(box.right, box.bottom);
+        return { x: from.x, y: to.y + 2, flipY: from.y - 2, minWidth: to.x - from.x };
+      }
+    }
+    return { x: Number(menu.at?.x) || 0, y: Number(menu.at?.y) || 0, flipY: null, minWidth: 0 };
+  }
+
+  let anchor = $derived($scriptMenu ? anchorOfMenu($scriptMenu) : null);
+  let topMinWidth = $derived(Math.max($scriptMenu?.width ?? 0, anchor?.minWidth ?? 0));
+
+  // Lay the levels out once they are in the page and can be measured. Sizes read from the element
+  // are the panel's own pixels: offsetWidth does not see the surface's transform.
+  $effect(() => {
+    const menu = $scriptMenu;
+    const count = levels.length;
+    if (!menu || !count) return;
+    open; anchor;
+    tick().then(() => {
+      if ($scriptMenu?.id !== menu.id) return;
+      const next = [];
+      const maxHeight = Math.max(40, panelHeight - EDGE * 2);
+      for (let level = 0; level < count; level += 1) {
+        const el = levelEls[level];
+        if (!el) break;
+        const width = el.offsetWidth;
+        const height = Math.min(el.scrollHeight, maxHeight);
+        let left;
+        let top;
+        if (level === 0) {
+          left = anchor.x;
+          top = anchor.y;
+          // Under a control with no room below: above it. At a point: up from the point.
+          if (top + height > panelHeight - EDGE) top = (anchor.flipY ?? anchor.y) - height;
+          if (left + width > panelWidth - EDGE) left = panelWidth - EDGE - width;
+        } else {
+          const parent = next[level - 1];
+          const parentEl = levelEls[level - 1];
+          const row = parentEl?.querySelector(`[data-row="${open[level - 1]}"]`);
+          const rowTop = row ? row.offsetTop - parentEl.scrollTop : 0;
+          left = parent.left + parentEl.offsetWidth - OVERLAP;
+          if (left + width > panelWidth - EDGE) left = parent.left - width + OVERLAP;
+          top = parent.top + rowTop - 4;
+          if (top + height > panelHeight - EDGE) top = panelHeight - EDGE - height;
+        }
+        next.push({ left: Math.max(EDGE, left), top: Math.max(EDGE, top), maxHeight });
+      }
+      places = next;
+    });
+  });
+
+  function setActive(level, index) {
+    const next = active.slice(0, level + 1);
+    while (next.length <= level) next.push(-1);
+    next[level] = index;
+    active = next;
+  }
+
+  /** Show the submenu of a row, or close whatever is open below this level. */
+  function openRow(level, index, { enter = false } = {}) {
+    const item = levels[level]?.[index];
+    if (pickable(item) && item.items?.length) {
+      open = [...open.slice(0, level), index];
+      setActive(level, index);
+      if (enter) active = [...active.slice(0, level + 1), item.items.findIndex(pickable)];
+    } else {
+      open = open.slice(0, level);
+      setActive(level, index);
+    }
+  }
+
+  function pick(level, index) {
+    const item = levels[level]?.[index];
+    if (!pickable(item)) return;
+    if (item.items?.length) { openRow(level, index, { enter: true }); return; }
+    answerMenu(item, $scriptMenu.id);
+  }
+
+  /** The next row a key can land on, going `step` from `from`, wrapping. -1 when there is none. */
+  function stepFrom(rows, from, step) {
+    for (let n = 1; n <= rows.length; n += 1) {
+      const index = (((from + step * n) % rows.length) + rows.length) % rows.length;
+      if (pickable(rows[index])) return index;
+    }
+    return -1;
+  }
+
+  function reveal(level, index) {
+    tick().then(() => levelEls[level]?.querySelector(`[data-row="${index}"]`)?.scrollIntoView?.({ block: 'nearest' }));
+  }
+
+  function onKeydown(event) {
+    if (!$scriptMenu) return;
+    const level = levels.length - 1;
+    const rows = levels[level];
+    const at = active[level] ?? -1;
+    const key = event.key;
+    let used = true;
+    if (key === 'Escape') answerMenu(undefined, $scriptMenu.id);
+    else if (key === 'ArrowDown' || key === 'ArrowUp') {
+      const step = key === 'ArrowDown' ? 1 : -1;
+      const next = stepFrom(rows, at < 0 && step < 0 ? 0 : at, step);
+      if (next >= 0) { setActive(level, next); reveal(level, next); }
+    } else if (key === 'Home' || key === 'End') {
+      const next = key === 'Home' ? stepFrom(rows, -1, 1) : stepFrom(rows, 0, -1);
+      if (next >= 0) { setActive(level, next); reveal(level, next); }
+    } else if (key === 'ArrowRight') {
+      if (rows[at]?.items?.length) openRow(level, at, { enter: true });
+    } else if (key === 'ArrowLeft') {
+      if (level > 0) { open = open.slice(0, level - 1); active = active.slice(0, level); }
+    } else if (key === 'Enter' || key === ' ') {
+      if (at >= 0) pick(level, at);
+    } else if (key === 'Tab') {
+      answerMenu(undefined, $scriptMenu.id);
+    } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // Letters go to the next row that starts with what was typed; a pause starts the word again.
+      const now = Date.now();
+      typed = now - typedAt > 700 ? key.toLowerCase() : typed + key.toLowerCase();
+      typedAt = now;
+      const starts = (index) => pickable(rows[index]) && rows[index].label.toLowerCase().startsWith(typed);
+      let found = -1;
+      for (let n = typed.length > 1 ? 0 : 1; n <= rows.length && found < 0; n += 1) {
+        const index = (((at < 0 ? -1 : at) + n) % rows.length + rows.length) % rows.length;
+        if (starts(index)) found = index;
+      }
+      if (found >= 0) { setActive(level, found); reveal(level, found); }
+    } else used = false;
+    if (used) {
+      // The menu has the keyboard while it is open: the panel's shortcuts and the control under it
+      // must not act on a key that moved a highlight.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }
+
+  function onPointerDown(event) {
+    if (!$scriptMenu) return;
+    if (event.target?.closest?.('.script-menu')) return;
+    answerMenu(undefined, $scriptMenu.id);
+  }
+
+  $effect(() => {
+    if (!$scriptMenu || typeof window === 'undefined') return;
+    const blur = () => answerMenu(undefined);
+    // Capture, so the menu hears a key before the panel's own handlers and a press before the
+    // control under it takes the pointer.
+    window.addEventListener('keydown', onKeydown, true);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('keydown', onKeydown, true);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('blur', blur);
+    };
+  });
+</script>
+
+{#if $scriptMenu}
+  {#each levels as rows, level (level)}
+    {@const place = places[level]}
+    <div
+      class="script-menu"
+      class:placed={!!place}
+      role="menu"
+      tabindex="-1"
+      aria-label={level === 0 ? ($scriptMenu.title || 'Menu') : (levels[level - 1][open[level - 1]]?.label ?? 'Menu')}
+      data-level={level}
+      bind:this={levelEls[level]}
+      style:left={`${place?.left ?? 0}px`}
+      style:top={`${place?.top ?? 0}px`}
+      style:max-height={`${place?.maxHeight ?? Math.max(40, panelHeight - EDGE * 2)}px`}
+      style:min-width={level === 0 && topMinWidth ? `${topMinWidth}px` : null}
+      oncontextmenu={(event) => event.preventDefault()}
+    >
+      {#if level === 0 && $scriptMenu.title}
+        <div class="menu-title">{$scriptMenu.title}</div>
+      {/if}
+      {#each rows as item, index (index)}
+        {#if item.separator}
+          <div class="menu-rule" role="separator"></div>
+        {:else}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <div
+            class="menu-row"
+            class:on={active[level] === index}
+            class:open={open[level] === index}
+            class:off={!item.enabled}
+            class:danger={item.danger}
+            role={item.checked ? 'menuitemcheckbox' : 'menuitem'}
+            aria-checked={item.checked ? 'true' : undefined}
+            aria-disabled={!item.enabled}
+            aria-haspopup={item.items?.length ? 'menu' : undefined}
+            aria-expanded={item.items?.length ? open[level] === index : undefined}
+            tabindex="-1"
+            data-row={index}
+            data-id={item.id}
+            onpointerenter={() => openRow(level, index)}
+            onclick={(event) => { event.stopPropagation(); pick(level, index); }}
+          >
+            <span class="tick" aria-hidden="true">{#if item.checked}<Check size={13} />{/if}</span>
+            <span class="label">{item.label}</span>
+            {#if item.hint}<span class="hint">{item.hint}</span>{/if}
+            {#if item.items?.length}<span class="more" aria-hidden="true"><ChevronRight size={13} /></span>{/if}
+          </div>
+        {/if}
+      {/each}
+    </div>
+  {/each}
+{/if}
+
+<style>
+  .script-menu {
+    position: absolute;
+    /* Above the combobox's list (10000): a menu opened over one must not open under it. */
+    z-index: 10010;
+    box-sizing: border-box;
+    min-width: 120px;
+    max-width: 320px;
+    overflow-y: auto;
+    padding: 4px;
+    border: 1px solid #4A4A4A;
+    border-radius: 6px;
+    background: #202020;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+    color: #E5E5E5;
+    font: 400 12px/1.3 'IBM Plex Sans', system-ui, sans-serif;
+    cursor: default;
+    user-select: none;
+    outline: none;
+    /* Drawn where it will be measured, and shown once it has a place: no flash at the corner. */
+    visibility: hidden;
+  }
+  .script-menu.placed { visibility: visible; }
+
+  .menu-title {
+    padding: 3px 8px 5px;
+    color: #9AA5B1;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .menu-rule { height: 1px; margin: 4px 2px; background: #3A3A3A; }
+
+  .menu-row {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 4px;
+    min-height: 24px;
+    padding: 2px 6px 2px 4px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .menu-row.on, .menu-row.open { background: rgba(91, 155, 213, 0.24); }
+  .menu-row.off { color: #7A7A7A; }
+  .menu-row.off.on { background: transparent; }
+  .menu-row.danger:not(.off) { color: #FF8A80; }
+
+  .tick, .more { display: flex; align-items: center; justify-content: center; }
+  .label { overflow: hidden; text-overflow: ellipsis; }
+  .hint { margin-left: 14px; color: #8E99A5; font-size: 11px; }
+  .more { color: #9AA5B1; }
+</style>

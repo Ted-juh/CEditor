@@ -206,6 +206,7 @@ import {
 } from '../utils/transportLayout.js';
 import {
   notify as uiNotifyStore, setStatus as uiStatusStore, openDialog as uiDialogStore, clearScriptUi,
+  openMenu as uiMenuStore,
   dismissNotification as uiDismissStore, updateNotification as uiUpdateStore,
   uiSnapshot as uiSnapshotStore,
 } from '../stores/scriptUi.js';
@@ -5647,6 +5648,51 @@ function uiDialogImpl(scriptId, opts, onChoice) {
   return true;
 }
 
+// menu() is a question as dialog() is, answered through its callback exactly once, and false
+// always means the callback has already run with nothing. What differs is that a menu is not
+// modal: a second one replaces the first (the store answers the first with nothing).
+function uiMenuImpl(scriptId, opts, onPick, ownerName) {
+  const answer = (pick) => {
+    try { if (typeof onPick === 'function') onPick(pick); }
+    catch (e) { reportScriptError(scriptId, e); }
+  };
+  const refuse = (why) => {
+    addScriptTrace('error', scriptId ?? '', `ce.ui.menu: ${why}, so no menu was opened.`);
+    answer(undefined);
+    return false;
+  };
+  const o = isOptionsTable(opts) ? opts : null;
+  if (!o) return refuse('no options were given');
+  // Where: the pointer when nothing is said; a control to drop down under; or a place on the panel.
+  let at;
+  const where = o.at;
+  if (where != null && !(typeof where === 'string' && where.trim().toLowerCase() === 'pointer')) {
+    if (typeof where === 'string') {
+      const name = where.trim().toLowerCase() === 'self' ? ownerName : where;
+      const control = name ? controlNamed(name) : null;
+      if (!control) {
+        return refuse(where.trim().toLowerCase() === 'self'
+          ? '`at` is "self" and this script is not on a control'
+          : `no control is named "${where}" for \`at\``);
+      }
+      at = { controlId: String(control._children.Core.id) };
+    } else {
+      const x = realNumber(where?.x);
+      const y = realNumber(where?.y);
+      if (x === undefined || y === undefined) {
+        return refuse(`\`at\` is ${shownValue(where)}, not "pointer", a control's name or { x, y }`);
+      }
+      at = { x, y };
+    }
+  }
+  if (o.width != null && !(realNumber(o.width) > 0)) {
+    uiSaid(`ce.ui.menu: the width ${shownValue(o.width)} is not a number of pixels above 0, so the menu is as wide as its text.`);
+  }
+  const opened = uiMenuStore({ items: o.items, title: o.title, width: realNumber(o.width), at }, answer);
+  if (opened.problem) return refuse(opened.problem);
+  return true;
+}
+
 // @module ce.draw
 /* -------------------------------------------------------------------------------- ce.draw */
 // Oscilloscopes, envelope editors, XY pads, readouts. Immediate mode: each verb appends a command
@@ -9761,6 +9807,7 @@ function buildApi(ownerName, scriptId = '', guardExecution = false) {
       isOptionsTable(opts) ? { ...opts, ask: 'choice' } : opts, onChoice),
     uiPrompt: (opts, onAnswer) => uiDialogImpl(scriptId, { ...(opts ?? {}), ask: 'text' }, onAnswer),
     uiChoose: (opts, onAnswer) => uiDialogImpl(scriptId, { ...(opts ?? {}), ask: 'list' }, onAnswer),
+    uiMenu: (opts, onPick) => uiMenuImpl(scriptId, opts, onPick, ownerName),
     // ce.draw — immediate-mode drawing on top of a control
     drawClear: (target) => drawClearImpl(target, ownerName),
     // A gradient is an OBJECT, so fill/stroke pass it through rather than stringifying it — the

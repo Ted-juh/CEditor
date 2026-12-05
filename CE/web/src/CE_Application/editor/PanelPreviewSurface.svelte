@@ -1,5 +1,6 @@
 <script>
-  import { openDialog } from '../stores/scriptUi.js';
+  import { openDialog, noteMenuPointer } from '../stores/scriptUi.js';
+  import ScriptMenu from './ScriptMenu.svelte';
   import { parameterGroup, parameterAccent, parameterFeedback, parameterEntries, parameterBindingFor, splitParameterItemId } from '../utils/parameterStatus.js';
   import { rangeResetValue } from '../utils/rangeReset.js';
   import { keyedStoreView } from '../utils/keyedStoreView.js';
@@ -618,6 +619,54 @@
 
   function getControlId(control) {
     return String(control?._children?.Core?.id ?? '');
+  }
+
+  /* --- Right-click, and where the pointer is ----------------------------------------------
+   *
+   * A press that is not the left button never reaches handlePointerDown's script events, so a
+   * script could not hear a right-click at all, though onPointerDown documents `mouse.button`.
+   * `contextmenu` is the event for it: it also fires for the keyboard's menu key and Shift+F10,
+   * and for a long press on a touch screen, none of which a pointerdown would cover.
+   *
+   * The browser's own menu is kept unless a script hears onContextMenu: a panel with no script for
+   * it behaves as it always did.
+   */
+  function surfacePoint(clientX, clientY) {
+    const box = surfaceRef?.getBoundingClientRect?.();
+    const s = scale || 1;
+    return box ? { x: (clientX - box.left) / s, y: (clientY - box.top) / s } : { x: 0, y: 0 };
+  }
+
+  function noteSurfacePointer(event) {
+    const at = surfacePoint(event.clientX, event.clientY);
+    noteMenuPointer(at.x, at.y);
+  }
+
+  function handleSurfaceContextMenu(event) {
+    // The script's own menu: a right-click on it is not a request for another.
+    if (event.target?.closest?.('.script-menu')) { event.preventDefault(); return; }
+    const el = event.target?.closest?.('[data-control-id]');
+    const control = el ? controlById(el.getAttribute('data-control-id')) : null;
+    if (!control || isDisabled(control)) return;
+    if (!scriptsHear('onContextMenu')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const box = el.getBoundingClientRect();
+    // From the keyboard there is no pointer: the browser reports no click (detail 0), and where it
+    // says the event was is its own guess. The middle of the control is where the menu belongs.
+    const keyboard = event.button !== 2 && event.detail === 0;
+    const clientX = keyboard ? box.left + box.width / 2 : event.clientX;
+    const clientY = keyboard ? box.top + box.height / 2 : event.clientY;
+    const at = surfacePoint(clientX, clientY);
+    noteMenuPointer(at.x, at.y);
+    const s = scale || 1;
+    dispatchInteraction(getControlId(control), 'onContextMenu', {
+      x: Math.round((clientX - box.left) / s),
+      y: Math.round((clientY - box.top) / s),
+      button: 2,
+      modifiers: (event.shiftKey ? 1 : 0) | (event.ctrlKey ? 2 : 0) | (event.altKey ? 4 : 0) | (event.metaKey ? 8 : 0),
+      keyboard,
+    });
   }
 
   /* --- Component events (design doc §45) ---------------------------------------
@@ -9533,6 +9582,8 @@
   style="width: {panel.width}px; height: {panel.height}px; transform: scale({scale}); transform-origin: 0 0;"
   data-mount-pending={mountedCount < allRenderItems.length ? '' : undefined}
   use:bindSurface
+  onpointerdowncapture={noteSurfacePointer}
+  oncontextmenu={handleSurfaceContextMenu}
 >
   {#if panelLit}
     <MaterialFilter id={panelMaterialId} material={panelMaterial} lamp={panelControlSet?.lamp ?? null} />
@@ -9625,6 +9676,7 @@
       </div>
     {/if}
   {/if}
+  <ScriptMenu surface={surfaceRef} {scale} panelWidth={panel.width} panelHeight={panel.height} />
 </div>
 
 <style>

@@ -636,6 +636,7 @@ export const CONTROL_EVENTS = [
   { id: 'pointerDown', fn: 'onPointerDown', payload: 'mouse', summary: 'A mouse button was pressed on the control. `mouse.x` and `mouse.y` say where, `mouse.button` which button, and `mouse.modifiers` the keys held.' },
   { id: 'pointerMove', fn: 'onPointerMove', payload: 'mouse', summary: 'The mouse moved while a button was held down on the control. `mouse.x` and `mouse.y` give the new position.' },
   { id: 'pointerUp', fn: 'onPointerUp', payload: 'mouse', summary: 'The mouse button was released.' },
+  { id: 'contextMenu', fn: 'onContextMenu', payload: 'mouse', summary: 'The control was right-clicked, or the menu key was pressed with it focused: the moment for `ce.ui.menu()`. `mouse.x` and `mouse.y` say where, inside the control, `mouse.modifiers` the keys held, and `mouse.keyboard` is true when it came from the keyboard.' },
   { id: 'hoverStart', fn: 'onHoverStart', payload: null, summary: 'The mouse pointer moved onto the control.' },
   { id: 'hoverEnd', fn: 'onHoverEnd', payload: null, summary: 'The mouse pointer left the control.' },
   { id: 'wheel', fn: 'onWheel', payload: 'wheel', summary: 'The mouse wheel was turned over the control. `wheel.delta` says how far, and in which direction.' },
@@ -1646,6 +1647,50 @@ export const COMMANDS = [
       javascript: 'ce.ui.choose({ title: "${1:Load which preset?}", items: names }, (pick) => {\n  if (pick !== undefined) { $0 }\n});',
     },
   },
+  /* --- A menu at the pointer ---
+     dialog, prompt and choose are modal and sit in the middle of the window: right for a question
+     that stops the work, wrong for "reset this knob". A menu opens where the hand already is and
+     goes away when it is ignored. It is drawn by the panel, not by the operating system, so it is
+     the same in the editor's preview and in every plug-in format, at the cost of not reaching past
+     the plug-in's window. */
+  {
+    id: 'uiMenu', category: 'User feedback', signature: 'uiMenu(opts [, onPick]) -> boolean',
+    refusal: 'unanswered',
+    summary: 'Open a menu at the pointer, or under a control.',
+    example: '`uiMenu({ items = { "Reset", "Copy value" } }, fn)` opens a menu at the pointer, and calls fn with the row picked.',
+    notes: [
+      '`onPick` is given { id, label, path }: `path` is the ids from the top, such as { "curve", "exp" } for a row in a submenu.',
+      'Closed without a pick, by a click elsewhere or Escape: `onPick` called with nothing.',
+      'Returns true if it opened. A menu already open is closed first, and its `onPick` called with nothing.',
+      'A row is text, or a table of the fields below. A row with `items` opens a submenu, three levels at most.',
+      'No rows, a row without a label, more than 500 rows or a submenu too deep: false, with a console error, and `onPick` called with nothing.',
+      'The arrow keys move, Right opens a submenu and Left closes it, Enter picks, and a letter goes to the next row that starts with it.',
+      'It is drawn inside the panel: a long menu scrolls, and one near an edge opens the other way.',
+    ],
+    runtime: RUNTIME_WEBVIEW,
+    params: [
+      { name: 'opts', type: 'object', required: true, summary: 'Options, below.\nAn option it does not have: nothing is done, with a console error.',
+        fields: optionFields([
+          { name: 'items', type: 'list', required: true, sample: '{ "Reset", { id = "lock", label = "Locked", checked = true } }',
+            summary: 'The rows, top to bottom. Each is text, or a table: `label`, `id` (what `onPick` is given; the label when left out), '
+              + '`checked` (a tick), `enabled` (false greys it), `hint` (dim text at the right, for a shortcut or a value), '
+              + '`kind` ("danger" draws it as a warning), `items` (a submenu), '
+              + 'or `separator = true` for a dividing line.' },
+          { name: 'at', type: 'text or table', default: 'the pointer', sample: '"self"',
+            summary: 'Where it opens: "pointer", a control\'s name or "self" to drop down under that control, or { x, y } on the panel.' },
+          { name: 'title', type: 'text', sample: '"Presets"',
+            summary: 'A small heading above the rows. It cannot be picked.' },
+          { name: 'width', type: 'number', unit: 'pixels', default: 'fits the text', sample: '160',
+            summary: 'The narrowest it may be, for a menu that should be as wide as the button above it.' },
+        ]) },
+      { name: 'onPick', type: 'function', required: false, summary: 'Called later with the row picked, as { id, label, path }; nothing when the menu was closed without one.' },
+    ],
+    scopes: 'any',
+    snippet: {
+      lua: 'ce.ui.menu({ items = { "${1:Reset}", "${2:Copy value}" } }, function(pick)\n  if pick ~= nil then $0 end\nend)',
+      javascript: 'ce.ui.menu({ items: ["${1:Reset}", "${2:Copy value}"] }, (pick) => {\n  if (pick !== undefined) { $0 }\n});',
+    },
+  },
   {
     id: 'uiDismiss', category: 'User feedback', signature: 'uiDismiss([id]) -> number',
     summary: 'Remove a message `ce.ui.notify()` showed, or every one.',
@@ -1689,7 +1734,8 @@ export const COMMANDS = [
     summary: 'Give what is on screen: the status bar, the messages and whether a dialog is open.',
     example: '`uiState().dialog` gives true while a dialog is open.',
     notes: [
-      'Returns { status, statusKind, notifications, dialog }; each notification { id, message, kind, sticky }.',
+      'Returns { status, statusKind, notifications, dialog, menu }; each notification { id, message, kind, sticky }.',
+      '`menu` true: a `ce.ui.menu()` menu is open.',
       '`dialog` true: why `ce.ui.dialog()` gave false, rather than there being no panel window.',
     ],
     runtime: RUNTIME_WEBVIEW,
@@ -7464,7 +7510,7 @@ const MODULE_MEMBERS = {
     notify: 'uiNotify', status: 'uiStatus', dialog: 'uiDialog',
     // `prompt`, `choose`, `copy`, `state`, `update` and `dismiss` are all §1 collisions as bare
     // globals — prompt and copy especially — so the flat spellings keep the ui prefix.
-    prompt: 'uiPrompt', choose: 'uiChoose', dismiss: 'uiDismiss',
+    prompt: 'uiPrompt', choose: 'uiChoose', dismiss: 'uiDismiss', menu: 'uiMenu',
     update: 'uiUpdate', state: 'uiState', copy: 'uiCopy',
   },
   'ce.draw': {

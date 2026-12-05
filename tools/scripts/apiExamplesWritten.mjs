@@ -637,6 +637,10 @@ export const WRITTEN = {
     lua: `ce.ui.choose({ title = "Bank", items = { "A", "B", "C" } },\n  function(picked) log(picked) end)`,
     js: `ce.ui.choose({ title: "Bank", items: ["A", "B", "C"] },\n  (picked) => log(picked));`,
   },
+  uiMenu: {
+    lua: `-- on a knob: a right-click opens a menu at the pointer\nfunction onContextMenu(mouse)\n  ce.ui.menu({ items = {\n    "Reset",\n    { id = "lock", label = "Locked", checked = state.locked },\n    { separator = true },\n    { id = "curve", label = "Response", items = { "Linear", "Exponential" } },\n  } }, function(pick)\n    if pick == nil then return end\n    if pick.id == "Reset" then set("self.value", 64) end\n    if pick.id == "lock" then state.locked = not state.locked end\n  end)\nend`,
+    js: `// on a knob: a right-click opens a menu at the pointer\nfunction onContextMenu(mouse) {\n  ce.ui.menu({ items: [\n    "Reset",\n    { id: "lock", label: "Locked", checked: state.locked },\n    { separator: true },\n    { id: "curve", label: "Response", items: ["Linear", "Exponential"] },\n  ] }, (pick) => {\n    if (pick === undefined) return;\n    if (pick.id === "Reset") set("self.value", 64);\n    if (pick.id === "lock") state.locked = !state.locked;\n  });\n}`,
+  },
   uiDismiss: { code: 'ce.ui.dismiss()   -- everything this script put up; pass an id for one' },
   uiUpdate: {
     lua: `local id = ce.ui.notify("Sending 1/8…", { duration = 0 })   -- 0: stays until dismissed\nce.ui.update(id, "Sending 4/8…")`,
