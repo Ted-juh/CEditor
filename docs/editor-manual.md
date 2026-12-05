@@ -353,12 +353,17 @@ and what picking it does:
 | **Toggle value** | Switches a control between its two values, or between the ends of its range. |
 | **Cycle value** | Moves a control to its next value, and from the last back to the first. |
 | **Choose value** | Opens a submenu of the control's own value rows, with the current one ticked. |
+| **MIDI learn** | Waits for the next controller you move on your MIDI gear, and from then on that controller moves the control. The row is ticked and names the controller; pick it again to let the controller go. |
 | **Run action** | Runs an action a script defined with `defineAction()`. |
 
 The control a row changes is the one whose menu it is, unless you name another in the row. A row
 that sets a value is ticked while the control holds that value. To make a submenu, choose a row in
 another row's **Under** list; a menu goes three levels deep at most. **Enabled** off greys a row,
 **Danger** draws it as a warning, and the arrows move a row up and down the list.
+
+**MIDI learn** is for whoever plays the panel, not for you building it: what it learns is kept
+while the panel is open and is not saved in the panel. To tie a controller to a control for good,
+give the control a device binding instead.
 
 A value a row sets is sent to your synth exactly as if you had moved the control. A panel's own
 menu opens for a right-click anywhere no control has a context menu of its own; a script hears a

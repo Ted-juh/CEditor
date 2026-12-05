@@ -2,6 +2,8 @@
   import { openDialog, noteMenuPointer, openMenu, answerMenu, lastMenuClosed, scriptMenu } from '../stores/scriptUi.js';
   import { buildMenu, menuOpensOn, menuIsButton, performMenuRow } from '../utils/menuModel.js';
   import { drawColour } from '../scripting/scriptColours.js';
+  import { createMenuLearn, ccFromHex, learnedValue, learnedLabel } from '../utils/menuLearn.js';
+  import { notify as menuNotify, dismissNotification as menuDismiss } from '../stores/scriptUi.js';
   import ScriptMenu from './ScriptMenu.svelte';
   import { parameterGroup, parameterAccent, parameterFeedback, parameterEntries, parameterBindingFor, splitParameterItemId } from '../utils/parameterStatus.js';
   import { rangeResetValue } from '../utils/rangeReset.js';
@@ -683,6 +685,34 @@
     return stated == null || stated === '' ? undefined : stated;
   }
 
+  /* MIDI learn from a menu row (utils/menuLearn.js): the person's own, for as long as the panel
+   * is open. Waiting is said in a message that stays until a controller moves; picking the row
+   * again while it waits stops waiting. */
+  const menuLearn = createMenuLearn();
+  let menuLearnNote = null;
+  const menuLearnQuiet = () => { if (menuLearnNote != null) { menuDismiss(menuLearnNote); menuLearnNote = null; } };
+  function menuLearnStart(name) {
+    menuLearnQuiet();
+    if (menuLearn.learning() === name) { menuLearn.cancel(); return; }
+    menuLearn.learn(name);
+    menuLearnNote = menuNotify(`MIDI learn: move a controller for ${name}`, { duration: 0 });
+  }
+  function menuLearnHear(hex) {
+    const message = ccFromHex(hex);
+    if (!message) return;
+    const heard = menuLearn.hear(message);
+    if (heard.learned) {
+      menuLearnQuiet();
+      menuNotify(`${heard.learned} follows ${learnedLabel(heard.link)}`);
+    }
+    for (const name of heard.learned ? [heard.learned] : heard.moves) {
+      const target = controlNamed(name);
+      if (!target || isDisabled(target)) continue;
+      const world = menuWorld(target);
+      menuWriteValue(name, learnedValue(message.value, { range: world.rangeOf(name), choices: world.choicesOf(name) }));
+    }
+  }
+
   function menuWorld(control) {
     return {
       self: componentTargetName(control),
@@ -703,6 +733,10 @@
       },
       setValue: (name, value) => menuWriteValue(name, value),
       runAction: (ref, pick) => menuRunAction(ref, pick),
+      learnedOf: (name) => learnedLabel(menuLearn.learnedOf(controlNamed(name)?._children?.Core?.name ?? name)),
+      learning: () => menuLearn.learning(),
+      learn: (name) => menuLearnStart(String(controlNamed(name)?._children?.Core?.name ?? name)),
+      forget: (name) => { menuLearn.forget(String(controlNamed(name)?._children?.Core?.name ?? name)); },
     };
   }
 
@@ -7400,6 +7434,7 @@
       // stream; an NRPN begun before a binding existed still resolves once one does.
       const assembly = applyNrpnEvents(nrpnState, expressionEventsFromHex(payload.hex));
       nrpnState = assembly.state;
+      menuLearnHear(payload.hex);
       const bound = midiControlBoundControls;
       if (!bound.length) return;
       for (const event of [...assembly.passthrough, ...assembly.assembled]) {

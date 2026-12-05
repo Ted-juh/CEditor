@@ -28,6 +28,8 @@
  *   barKeys    Enter on a focused menu button opens its menu with the first row lit and says so to
  *              a screen reader; Right and Left go along the bar; Escape gives the button the
  *              keyboard back; Down opens it too
+ *   learn      a MIDI learn row waits for the next controller, which then moves the knob; the row
+ *              is ticked and names the controller, and picking it again lets the controller go
  *   press      a menu button that opens on press: press, drag to a row and let go picks it; let
  *              go on the button and the menu stays; the lit row is in the menu's accent colour
  *   hover      one that opens on hover opens when the pointer rests on it, stays while the pointer
@@ -264,7 +266,7 @@ try {
   await shown();
   levels = await menu();
   assert.equal(levels[0].title, 'Cutoff');
-  assert.deepEqual(levels[0].rows.map((r) => r.id), ['reset', 'low', 'high', 'other', 'mine']);
+  assert.deepEqual(levels[0].rows.map((r) => r.id), ['reset', 'low', 'high', 'other', 'mine', 'learn']);
   assert.equal(levels[0].rules, 2, 'a line under the reset row and the authored one');
   assert.equal(levels[0].rows.find((r) => r.id === 'high').hint, 'H');
   await pickRow(0, 'high');
@@ -364,6 +366,36 @@ try {
   await gone();
   await until(async () => Number(await value('cutoff')) === 10, 'Space, Down, Enter picked the second row');
   console.log('PASS barKeys');
+
+  // learn: the row waits for a controller, and that controller then moves the knob.
+  await rightClick('cutoff');
+  await shown();
+  await pickRow(0, 'learn');
+  await gone();
+  await rightClick('cutoff');
+  await shown();
+  assert.equal((await menu())[0].rows.find((r) => r.id === 'learn').hint, 'waiting', 'the row says it is waiting');
+  await page.keyboard.press('Escape');
+  await gone();
+  await page.evaluate(() => window.__player.cc('B0 4A 7F'));
+  // The knob's own range is 0 to 1: the controller's 127 is its top and 0 its bottom.
+  await until(async () => Number(await value('cutoff')) === 1, 'the controller that moved first now moves the knob, to its top');
+  await page.evaluate(() => window.__player.cc('B0 4A 00'));
+  await until(async () => Number(await value('cutoff')) === 0, 'and to its bottom');
+  await page.evaluate(() => window.__player.cc('B0 4B 7F'));
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(Number(await value('cutoff')), 0, 'another controller does not move it');
+  await rightClick('cutoff');
+  await shown();
+  let learnRow = (await menu())[0].rows.find((r) => r.id === 'learn');
+  assert.equal(learnRow.hint, 'CC 74');
+  assert.equal(learnRow.ticked, true, 'the row is ticked and names the controller');
+  await pickRow(0, 'learn');
+  await gone();
+  await page.evaluate(() => window.__player.cc('B0 4A 7F'));
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(Number(await value('cutoff')), 0, 'picked again, the controller is let go');
+  console.log('PASS learn');
 
   // press: down on the button opens the menu, up over a row picks it.
   const pressBtn = await middleOf('Press');

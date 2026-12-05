@@ -202,6 +202,7 @@ function withOwnMenus(scripts) {
       menuRow({ id: 'tempoUp', label: 'Tempo to 90', action: 'setValue', target: 'tempo', value: '90', parent: 'other' }),
       menuRow({ id: 'shout', label: 'Shout', action: 'script', run: 'shout', parent: 'other' }),
       menuRow({ id: 'mine', label: 'Script row' }),
+      menuRow({ id: 'learn', label: 'MIDI learn', action: 'learn' }),
     ],
   };
   const button = (id, x, rows, density = 'normal', opens = 'click', y = 20, accent = '') => createControl('MomentaryButton', {

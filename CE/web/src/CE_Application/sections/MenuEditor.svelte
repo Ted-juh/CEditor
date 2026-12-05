@@ -31,9 +31,10 @@
     { value: 'toggleValue', label: 'Toggle value' },
     { value: 'cycleValue', label: 'Cycle value' },
     { value: 'chooseValue', label: 'Choose value' },
+    { value: 'learn', label: 'MIDI learn' },
     { value: 'script', label: 'Run action' },
   ];
-  const usesTarget = (action) => ['setValue', 'toggleValue', 'cycleValue', 'chooseValue'].includes(action);
+  const usesTarget = (action) => ['setValue', 'toggleValue', 'cycleValue', 'chooseValue', 'learn'].includes(action);
 
   function write(patch) {
     onwrite?.({ ...model, ...patch });

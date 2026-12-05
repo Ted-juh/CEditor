@@ -20,7 +20,7 @@ export const MENU_OPENS = ['off', 'right-click', 'click', 'press', 'hover'];
 /** The ways of opening that make the control a menu button: its menu hangs under it, the keyboard
  *  opens it, and a row of them is a menu bar. A right-click menu is a context menu instead. */
 export const menuIsButton = (opens) => opens === 'click' || opens === 'press' || opens === 'hover';
-export const MENU_ACTIONS = ['none', 'setValue', 'toggleValue', 'cycleValue', 'chooseValue', 'script'];
+export const MENU_ACTIONS = ['none', 'setValue', 'toggleValue', 'cycleValue', 'chooseValue', 'learn', 'script'];
 /** Rows in a submenu of a submenu is the deepest a menu goes (scriptUi.js: MENU_MAX_DEPTH). */
 export const MENU_LEVELS = 3;
 
@@ -198,6 +198,8 @@ const wantsDefault = (value) => text(value) === '' || text(value).toLowerCase() 
  *   valueOf(name)   its value now
  *   defaultOf(name) the value it resets to, undefined when it has none
  *   choicesOf(name) its value rows as [{ label, value, enabled }]
+ *   learnedOf(name) the controller it follows as text ("CC 74"), '' for none (utils/menuLearn.js)
+ *   learning()      the control waiting for a controller, '' when none is
  *
  * Returns { title, width, density, accent, items, runs }: `runs` maps a row's path (ids joined by "\n") to { action, target,
  * value, run }. A row whose target is gone is shown greyed: a menu with a hole where a row was is
@@ -251,6 +253,15 @@ export function buildMenu(menu, world) {
           else item.checked = isOn(world.valueOf(target), world.choicesOf(target));
         } else if (action === 'cycleValue') {
           if (!known(target)) item.enabled = false;
+        } else if (action === 'learn') {
+          // Ticked while the control follows a controller, which the hint names; picking it then
+          // lets the controller go.
+          if (!known(target)) item.enabled = false;
+          else {
+            const follows = text(world.learnedOf?.(target));
+            item.checked = follows !== '';
+            if (!item.hint) item.hint = follows || (text(world.learning?.()).toLowerCase() === target.toLowerCase() ? 'waiting' : '');
+          }
         } else if (action === 'script') {
           if (!text(row.run)) item.enabled = false;
         }
@@ -284,6 +295,8 @@ function isOn(value, choices = []) {
  *   rangeOf(name)        { min, max, step } for a control with a range, else null
  *   setValue(name, v)    write the value, as moving the control would
  *   runAction(ref, pick) run a script's named action
+ *   learn(name)          wait for the next controller to move, and have it move the control
+ *   forget(name)         let the control's controller go
  * Returns true when something was done.
  */
 export function performMenuRow(run, pick, world) {
@@ -295,6 +308,11 @@ export function performMenuRow(run, pick, world) {
     return true;
   }
   if (!target || !world.exists(target)) return false;
+  if (run.action === 'learn') {
+    if (text(world.learnedOf?.(target))) world.forget?.(target);
+    else world.learn?.(target);
+    return true;
+  }
   const current = world.valueOf(target);
   const choices = world.choicesOf(target).filter((choice) => choice.enabled !== false);
   const range = world.rangeOf(target);
