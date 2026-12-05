@@ -1,6 +1,6 @@
 <script>
   import { openDialog, noteMenuPointer, openMenu, answerMenu, lastMenuClosed, scriptMenu, menuRowStates, menuRowStateOf, menuOpenRequest } from '../stores/scriptUi.js';
-  import { buildMenu, menuOpensOn, menuIsButton, performMenuRow, withRowState } from '../utils/menuModel.js';
+  import { buildMenu, menuOpensOn, menuIsButton, performMenuRow, withRowState, shortcutRows } from '../utils/menuModel.js';
   import { barMenu, barTitles, nextTitle, readMenuBar } from '../utils/menuBarModel.js';
   import { drawColour } from '../scripting/scriptColours.js';
   import { createMenuLearn, ccFromHex, learnedValue, learnedLabel } from '../utils/menuLearn.js';
@@ -847,6 +847,62 @@
     });
     if (!opened.problem) barLit = { id: '', part: '' };
     return !opened.problem;
+  }
+
+  /* --- A row's own key (`shortcut` on a row, utils/menuModel.js) --------------------------------
+   *
+   * Every authored row that has one, of every Menu Bar, every control's own menu and the panel's,
+   * with what pressing it does: what picking the row does, the menu shut. Asked for by scriptKeys.js
+   * when a key comes, so it is always the rows as they are now. */
+  function authoredMenuShortcuts() {
+    const out = [];
+    const add = (rows, control, kind) => {
+      for (const entry of shortcutRows(rows)) out.push({ keys: entry.keys, label: entry.label, run: () => runMenuShortcut(control, kind, entry.path) });
+    };
+    for (const control of allControls) {
+      if (isMenuBar(control)) add(control._children?.MenuBar?.rows, control, 'bar');
+      else if (menuOpensOn(control._children?.Core?.menu) !== 'off') add(control._children.Core.menu.rows, control, 'own');
+    }
+    if (menuOpensOn(panel?.menu) !== 'off') add(panel.menu.rows, null, 'panel');
+    return out;
+  }
+
+  function runMenuShortcut(control, kind, path) {
+    if (control && isDisabled(control)) return;
+    if (kind === 'bar') {
+      const [part, ...below] = path;
+      const source = sourceOf(control, part);
+      if (!source) return;                                    // the title is greyed, or gone
+      if (!below.length) { openBarMenu(control, part, { keyboard: true }); return; }   // a title: its menu, or its own action
+      const world = { ...menuWorld(control), self: '' };
+      const menu = barMenu({ ...control._children.MenuBar, rows: barRows(control) }, part);
+      const pick = shortcutPick(menu ? buildMenu(menu, world) : null, below, world);
+      if (pick) dispatchInteraction(source.id, 'onMenuPick', { menu: part, id: pick.id, label: pick.label, path });
+      return;
+    }
+    const world = menuWorld(control);
+    const authored = control ? control._children?.Core?.menu : panel?.menu;
+    const rows = control ? withRowState(authored?.rows, menuRowStateOf($menuRowStates, componentTargetName(control))) : authored?.rows;
+    const pick = shortcutPick(buildMenu({ ...authored, rows }, world), path, world);
+    if (!pick) return;
+    if (control) dispatchInteraction(getControlId(control), 'onMenuPick', { id: pick.id, label: pick.label, path });
+    else dispatchPanelEvent('onPanelMenuPick', { id: pick.id, label: pick.label, path });
+  }
+
+  /** Do what picking the row at `path` does. null when it is greyed, under a greyed row, or a submenu. */
+  function shortcutPick(built, path, world) {
+    let items = built?.items ?? [];
+    let item = null;
+    for (const id of path) {
+      item = items.find((candidate) => !candidate.separator && candidate.id === id) ?? null;
+      if (!item || item.enabled === false) return null;
+      items = item.items ?? [];
+    }
+    if (!item || item.items?.length) return null;
+    answerMenu(undefined);
+    const pick = { id: item.id, label: item.label, path };
+    performMenuRow(built.runs.get(path.join('\n')), pick, world);
+    return pick;
   }
 
   /* A script asked for a menu (ce.ui.menuOpen): open it as the keyboard would, first row lit. The
@@ -6570,6 +6626,7 @@
     },
     focused: () => (keyboardFocusControlId ? String(controlById(keyboardFocusControlId)?._children?.Core?.name ?? '') : ''),
     panicShortcut: () => panel?.panicShortcut ?? DEFAULT_PANIC_SHORTCUT,
+    menuShortcuts: () => authoredMenuShortcuts(),
   };
   $effect(() => {
     if (typeof window === 'undefined') return undefined;

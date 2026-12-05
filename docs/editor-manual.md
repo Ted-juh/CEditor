@@ -343,7 +343,7 @@ is the colour of the lit row and of a tick (empty keeps the menu's own blue), an
 value.
 
 **Add row** adds a row and **Add separator** a dividing line. Each row has a label, an id, an
-optional hint shown at the right (a shortcut or a value), an optional icon from your icon library,
+optional hint shown at the right, an optional shortcut, an optional icon from your icon library,
 and what picking it does:
 
 | Action | What picking the row does |
@@ -360,6 +360,16 @@ The control a row changes is the one whose menu it is, unless you name another i
 that sets a value is ticked while the control holds that value. To make a submenu, choose a row in
 another row's **Under** list; a menu goes three levels deep at most. **Enabled** off greys a row,
 **Danger** draws it as a warning, and the arrows move a row up and down the list.
+
+**Shortcut** gives a row a key of its own, written as a key and its modifiers joined by +, such
+as `Alt+N` or `F2`. Pressing it while the panel has the keyboard does what picking the row does,
+without opening the menu, and a script hears the same `onMenuPick`. The row shows the key at its
+right unless you gave it a hint. A greyed row's key does nothing, nor does a key on a row that
+only opens a submenu. The field refuses a key the panel cannot have and says why when you point at
+it: the panel's panic key, the editor's own keys such as Ctrl+S, keys a DAW takes first, and a key
+another row of the same menu already has. If a script makes a shortcut on the same key with
+`ce.keys.shortcut`, the script's wins. On a Menu Bar a title can have a key too: it opens the
+title's menu, which is how Alt+F opens File.
 
 **MIDI learn** is for whoever plays the panel, not for you building it: what it learns is kept
 while the panel is open and is not saved in the panel. To tie a controller to a control for good,
@@ -393,7 +403,7 @@ text. The bar itself is an ordinary background: its fill, border and corners are
 
 **Titles and rows** is the list of a control's menu, one level taller. A row under nothing is a
 **title** on the bar; **Add title** adds one, and **Add row under** on a title's card adds a row
-to its menu. Rows have the same label, id, hint, icon and action as any menu row, the same
+to its menu. Rows have the same label, id, hint, shortcut, icon and action as any menu row, the same
 **Under** list makes a submenu, and a title's menu goes three levels deep. **Add separator** at
 the top of the list leaves a gap between two groups of titles. A title with no rows under it is a
 plain item, the way a bar's Help or Panic is: clicking it does what its own action says. A title

@@ -20,6 +20,9 @@
  *   script     ce.ui.menuRow ticks a row, greys and renames another and renames a title, and says
  *              false for a row or a control that is not there; ce.ui.menuOpen opens a title's menu
  *              from a shortcut
+ *   shortcut   a row's own key does what picking it does with the menu shut, and the row shows the
+ *              key; a title's key opens its menu, or runs a plain title; a key under a greyed title
+ *              does nothing
  *   press      a bar that opens on press: press a title, drag to a row, let go picks it; its
  *              titles sit at the right, and the lit row is in the bar's accent
  *   hover      a bar that opens on hover: resting on a title opens it, the next title takes over,
@@ -253,7 +256,7 @@ try {
   await shown();
   levels = await menu();
   assert.deepEqual(levels[0].rows.map((row) => [row.label, row.ticked, row.off, row.hint]),
-    [['Sync', true, false, ''], ['Tempo follows the host', false, true, 'sync']], 'the script ticked one row, and greyed and renamed the other');
+    [['Sync', true, false, 'Alt+S'], ['Tempo follows the host', false, true, 'sync']], 'the script ticked one row, and greyed and renamed the other');
   await pickRow(0, 'sync');
   await until(async () => (await titleBox('edit')).label === 'Edit', 'and put it all back');
   await clickTitle('edit');
@@ -262,6 +265,32 @@ try {
   await page.keyboard.press('Escape');
   await gone();
   console.log('PASS script');
+
+  // shortcut
+  await clickTitle('file');
+  await shown();
+  assert.equal((await menu())[0].rows[1].hint, 'Alt+L', 'a row shows its key where a hint goes');
+  await page.keyboard.press('Escape');
+  await gone();
+  await page.evaluate(() => window.__player.cc('B0 66 40'));
+  await until(async () => (await value('cutoff')) !== 10, 'the knob was moved off 10');
+  const before = await count('BAR file low file/low Cutoff low');
+  await page.keyboard.press('Alt+l');
+  await until(async () => (await value('cutoff')) === 10, 'the row\'s key set the knob');
+  await until(async () => (await count('BAR file low file/low Cutoff low')) === before + 1, 'and onMenuPick heard it as a pick');
+  assert.equal((await menu()).length, 0, 'with no menu opened');
+  await page.keyboard.press('Alt+e');
+  await until(async () => (await menu())[0]?.rows[0]?.id === 'sync', 'a title\'s key opens its menu');
+  assert.ok((await menu())[0].rows[0].on, 'first row lit');
+  await page.keyboard.press('Escape');
+  await gone();
+  const panics = await count('PANIC panic');
+  await page.keyboard.press('Alt+p');
+  await until(async () => (await count('PANIC panic')) === panics + 1, 'a plain title\'s key runs it');
+  await page.keyboard.press('Alt+k');
+  await pause(200);
+  assert.ok(!(await trace()).some((line) => line.includes('never')), 'a key under a greyed title does nothing');
+  console.log('PASS shortcut');
 
   // press
   await load('barPress');

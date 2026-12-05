@@ -6,7 +6,7 @@
 // drawn by the one renderer (editor/ScriptMenu.svelte) from the one store (stores/scriptUi.js).
 //
 //   menu  { opens, title, width, density, accent, reset, rows }
-//   row   { id, label, hint, icon, iconName, action, target, value, run, enabled, danger, parent }
+//   row   { id, label, hint, shortcut, icon, iconName, action, target, value, run, enabled, danger, parent }
 //         or { id, separator: true, parent }
 //
 // Rows are a flat list, as every other row list in the inspector is; a row in a submenu names the
@@ -68,7 +68,7 @@ function freeId(rows, stem) {
 
 export function newRow(rows, parent = '') {
   return {
-    id: freeId(rows, 'row'), label: 'New row', hint: '', icon: '', iconName: '',
+    id: freeId(rows, 'row'), label: 'New row', hint: '', shortcut: '', icon: '', iconName: '',
     action: 'none', target: '', value: '', run: '', enabled: true, danger: false, parent: text(parent),
   };
 }
@@ -196,6 +196,30 @@ export function withRowState(rows, patches) {
   });
 }
 
+/**
+ * The rows that have a key of their own (`shortcut`, as "Ctrl+N"), each with the ids from the top
+ * of the list down to it. Pressing the key does what picking the row does, the menu shut.
+ */
+export function shortcutRows(rows) {
+  const list = Array.isArray(rows) ? rows.filter((row) => row && typeof row === 'object') : [];
+  const out = [];
+  for (const row of list) {
+    const keys = text(row.shortcut);
+    if (row.separator === true || !keys || !text(row.label)) continue;
+    const path = [text(row.id) || text(row.label)];
+    const seen = new Set(path);
+    for (let up = text(row.parent); up && !seen.has(up);) {
+      const parent = list.find((candidate) => candidate.separator !== true && text(candidate.id) === up);
+      if (!parent) break;
+      path.unshift(up);
+      seen.add(up);
+      up = text(parent.parent);
+    }
+    out.push({ id: path.at(-1), keys, label: text(row.label), path });
+  }
+  return out;
+}
+
 /* --- What the menu shows ---------------------------------------------------------------------- */
 
 /** A value as an author typed it: a number when it reads as one, else the text. */
@@ -259,7 +283,8 @@ export function buildMenu(menu, world) {
       const target = targetOf(row);
       const action = MENU_ACTIONS.includes(row.action) ? row.action : 'none';
       const item = {
-        id, label, hint: text(row.hint), icon: text(row.icon) || text(row.iconName),
+        // A row with a key shows it where a hint goes, unless it has a hint of its own.
+        id, label, hint: text(row.hint) || text(row.shortcut), icon: text(row.icon) || text(row.iconName),
         // `checked` on a row is a tick a script put there (ce.ui.menuRow); a value row ticks itself.
         enabled: row.enabled !== false, checked: row.checked === true,
         ...(row.danger === true ? { kind: 'danger' } : {}),

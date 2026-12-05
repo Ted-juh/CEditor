@@ -14,13 +14,16 @@ import {
   MENU_BAR_LEVELS, readMenuBar, barTitles, barMenu, nextTitle, starterBarRows,
 } from '../src/CE_Application/utils/menuBarModel.js';
 import {
-  MENU_LEVELS, buildMenu, parentChoices, updateRow, addRowUnder, withRowState, rowLevel,
+  MENU_LEVELS, buildMenu, parentChoices, updateRow, addRowUnder, withRowState, rowLevel, shortcutRows, newRow,
 } from '../src/CE_Application/utils/menuModel.js';
 import { createControl, COMPONENT_TYPES } from '../src/CE_Application/models/componentTypes.js';
 import { findInsertItem } from '../src/CE_Application/models/insertCatalog.js';
 import { panels, activePanelId } from '../src/CE_Application/stores/panels.js';
 import { scriptApiForTesting } from '../src/CE_Application/scripting/panelRuntime.js';
 import { scriptTrace, clearScriptTrace } from '../src/CE_Application/stores/scriptConsole.js';
+import {
+  menuShortcutText, setKeysHost, keysCapture, listShortcuts, addShortcut, resetKeys,
+} from '../src/CE_Application/scripting/scriptKeys.js';
 import {
   clearScriptUi, menuRowStates, menuRowStateOf, menuOpenRequest,
 } from '../src/CE_Application/stores/scriptUi.js';
@@ -220,4 +223,57 @@ test('menuOpen refuses a control with no menu, and a title the bar does not have
     assert.equal(get(menuOpenRequest), null);
     assert.match(errors().join('\n'), /"Bar" has no title with the id "nope"/);
   });
+});
+
+/* ------------------------------------------------------------------ a row's own key */
+
+test('a row can have a key, found with the ids from the top down to it', () => {
+  const rows = ROWS.map((entry) => (entry.id === 'first' ? { ...entry, shortcut: 'Alt+1' } : entry.id === 'help' ? { ...entry, shortcut: 'F2' } : entry));
+  assert.deepEqual(shortcutRows(rows), [
+    { id: 'first', keys: 'Alt+1', label: 'First', path: ['file', 'recent', 'first'] },
+    { id: 'help', keys: 'F2', label: 'Help', path: ['help'] },
+  ]);
+  assert.deepEqual(shortcutRows(ROWS), []);
+  assert.equal(newRow([]).shortcut, '');
+});
+
+test('a row shows its key where a hint goes, unless it has a hint of its own', () => {
+  const world = { self: '', exists: () => true, valueOf: () => 0, defaultOf: () => 0, rangeOf: () => ({ min: 0, max: 127 }), choicesOf: () => [] };
+  const built = buildMenu({ opens: 'click', rows: [row({ id: 'a', label: 'A', shortcut: 'Alt+A' }), row({ id: 'b', label: 'B', shortcut: 'Alt+B', hint: 'mine' })] }, world);
+  assert.deepEqual(built.items.map((item) => item.hint), ['Alt+A', 'mine']);
+});
+
+test('a key is spelled one way, and one that cannot be a row\'s says why', () => {
+  assert.equal(menuShortcutText('alt+n').keys, 'Alt+N');
+  assert.equal(menuShortcutText(' f2 ').keys, 'F2');
+  assert.deepEqual(menuShortcutText(''), { keys: '' });
+  assert.match(menuShortcutText('Ctrl+').problem, /is not a key/);
+  assert.match(menuShortcutText('Shift').problem, /is not a key/);
+  assert.match(menuShortcutText('Ctrl+S').problem, /editor's own keys/);
+  assert.equal(menuShortcutText(starterBarRows().find((entry) => entry.id === 'new').shortcut).keys, 'Alt+N', 'the starter bar\'s key is one a row can have');
+});
+
+test('the key runs the row, a script\'s shortcut on the same key wins, and ce.keys.list names both', () => {
+  const ran = [];
+  const key = (letter) => ({ key: letter, code: `Key${letter.toUpperCase()}`, altKey: true, ctrlKey: false, shiftKey: false, metaKey: false });
+  resetKeys();
+  setKeysHost({ menuShortcuts: () => [
+    { keys: 'Alt+L', label: 'Cutoff low', run: () => ran.push('low') },
+    { keys: 'Alt+M', label: 'Mine', run: () => ran.push('mine') },
+    { keys: 'Ctrl+S', label: 'Refused', run: () => ran.push('refused') },
+  ] });
+  try {
+    assert.equal(keysCapture(key('l')), true);
+    assert.deepEqual(ran, ['low']);
+    assert.equal(keysCapture({ ...key('l'), repeat: true }), true, 'a held key is kept, and does not pick again');
+    assert.deepEqual(ran, ['low']);
+    assert.equal(keysCapture(key('l'), { typing: true }), false, 'not while typing in a field');
+    addShortcut('s', 'Alt+M', () => ran.push('script'), {}, () => {});
+    assert.equal(keysCapture(key('m')), true);
+    assert.deepEqual(ran, ['low', 'script']);
+    const listed = listShortcuts();
+    assert.ok(listed.some((entry) => entry.id === 'menu' && entry.keys === 'Alt+L' && entry.description === 'Cutoff low'));
+    assert.ok(!listed.some((entry) => entry.id === 'menu' && entry.keys === 'Alt+M'), 'the script has that key');
+    assert.ok(!listed.some((entry) => entry.keys === 'Ctrl+S'), 'a key that cannot be a row\'s is not one');
+  } finally { setKeysHost(null); resetKeys(); }
 });

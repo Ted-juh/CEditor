@@ -13,6 +13,7 @@
   import ChevronUp from 'lucide-svelte/icons/chevron-up';
   import ChevronDown from 'lucide-svelte/icons/chevron-down';
   import { availableIcons } from '../stores/appSettings.js';
+  import { menuShortcutText } from '../scripting/scriptKeys.js';
   import {
     MENU_LEVELS, newRow, newSeparator, addRowUnder, updateRow, removeRow, moveRow, parentChoices, rowLevel,
   } from '../utils/menuModel.js';
@@ -39,6 +40,19 @@
 
   const writeRows = (next) => { if (next !== rows) onwrite?.(next); };
   const patchRow = (index, patch) => writeRows(updateRow(rows, index, patch, levels));
+
+  // A key that cannot be one is not stored: the field keeps what was typed and says why.
+  let shortcutProblems = $state({});
+  function setShortcut(index, field) {
+    const id = rows[index]?.id;
+    const { keys, problem } = menuShortcutText(field.value);
+    const taken = !problem && keys ? rows.find((other, i) => i !== index && menuShortcutText(other.shortcut).keys === keys) : null;
+    const why = problem ?? (taken ? `${keys} is already the key of "${taken.label || taken.id}".` : '');
+    shortcutProblems = { ...shortcutProblems, [id]: why || undefined };
+    if (why) return;
+    field.value = keys;
+    patchRow(index, { shortcut: keys });
+  }
 
   function setIcon(index, assetId) {
     const asset = $availableIcons.find((option) => option.value === assetId) ?? null;
@@ -69,6 +83,9 @@
                 onchange={(event) => { patchRow(index, { id: event.target.value }); event.target.value = rows[index]?.id ?? ''; }} />
               <input class="val" type="text" aria-label="Row hint" placeholder="Hint (shown at the right)" value={row.hint ?? ''}
                 onchange={(event) => patchRow(index, { hint: event.target.value })} />
+              <input class="val" class:bad={shortcutProblems[row.id]} type="text" aria-label="Row shortcut" placeholder="Shortcut (Ctrl+N)" spellcheck="false"
+                title={shortcutProblems[row.id] ?? 'A key that does what picking this row does, with the menu shut. Shown at the right of the row unless it has a hint.'}
+                value={row.shortcut ?? ''} onchange={(event) => setShortcut(index, event.currentTarget)} />
               <select class="val" aria-label="Row icon" value={row.icon ?? ''} onchange={(event) => setIcon(index, event.target.value)}>
                 <option value="">No icon</option>
                 {#each $availableIcons as option}
@@ -136,6 +153,7 @@
 <style>
   .val { box-sizing: border-box; width: 100%; min-width: 0; height: var(--pp-field-height, 26px); padding: var(--pp-field-padding, 0 6px); background: var(--pp-field-bg, #1A1A1A); border: 1px solid var(--pp-field-border, #333); border-radius: var(--pp-field-radius, 3px); color: var(--pp-field-color, #DDD); font-size: var(--pp-field-font, 11px); font-family: inherit; outline: none; }
   .val:focus { border-color: var(--pp-field-focus, #5B9BD5); }
+  .val.bad { border-color: #C96A6A; }
   .val.quiet { display: flex; align-items: center; color: #777; border-style: dashed; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .val.wide { grid-column: 1 / -1; }
 

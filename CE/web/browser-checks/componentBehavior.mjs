@@ -1145,6 +1145,9 @@ try {
     await field('row2','Row label','Full');
     await card('row2').getByLabel('Row action',{exact:true}).selectOption('setValue');await settle();
     await field('row2','Row target','Cutoff');await field('row2','Row value','1');
+    // A key of its own: one the panel cannot have is refused and not stored, one it can is spelled its way.
+    await field('row2','Row shortcut','ctrl+s');assert.match(await card('row2').getByLabel('Row shortcut',{exact:true}).getAttribute('title'),/editor's own keys/);
+    await field('row2','Row shortcut','alt+u');assert.equal(await card('row2').getByLabel('Row shortcut',{exact:true}).inputValue(),'Alt+U');
     assert.equal(await card('row2').getByLabel('Row parent',{exact:true}).inputValue(),'row1','the new row is under the title it was added from');
     await props.getByRole('button',{name:'Add title',exact:true}).click();await settle();
     await field('row3','Row label','Help');
@@ -1162,6 +1165,7 @@ try {
       await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
       await row().waitFor();
       assert.equal((await row().locator('.label').textContent()).trim(),'Full');
+      assert.equal((await row().locator('.hint').textContent()).trim(),'Alt+U','the row shows its key');
       assert.equal(await row().getAttribute('aria-checked'),null,'the knob is not at 1 yet, so the row is not ticked');
       const m=await page.locator('.script-menu.placed').boundingBox();
       assert.ok(m.y>=b.y+b.height-1&&Math.abs(m.x-b.x)<4,'the menu hangs under its title');
@@ -1176,6 +1180,15 @@ try {
       const h=await title('row3').boundingBox();
       await page.mouse.click(h.x+h.width/2,h.y+h.height/2);await settle();
       assert.equal(await page.locator('.script-menu.placed').count(),0,'a title with no rows opens nothing');
+      await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+      // The row's key, in a Preview where nothing has set the knob yet: it does what the pick did.
+      await props.getByTitle('Enter Preview',{exact:true}).click();await page.waitForTimeout(200);
+      await page.keyboard.press('Alt+u');await settle();
+      assert.equal(await page.locator('.script-menu.placed').count(),0,'the key opens no menu');
+      await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
+      await row().waitFor();
+      assert.equal(await row().getAttribute('aria-checked'),'true','the row\'s key set the knob');
+      await page.keyboard.press('Escape');await settle();
       await props.getByTitle('Exit Preview',{exact:true}).click();
     };
     await verify();await reopen(id);await verify();

@@ -118,16 +118,16 @@ export function nextTitle(rows, titleId, direction) {
 
 /** The rows a new Menu Bar starts with: enough to see a bar, a menu, a separator and a submenu. */
 export function starterBarRows() {
-  const row = (fields) => ({ hint: '', icon: '', iconName: '', action: 'none', target: '', value: '', run: '', enabled: true, danger: false, parent: '', ...fields });
+  const row = (fields) => ({ hint: '', shortcut: '', icon: '', iconName: '', action: 'none', target: '', value: '', run: '', enabled: true, danger: false, parent: '', ...fields });
   return [
     row({ id: 'file', label: 'File' }),
-    row({ id: 'new', label: 'New', hint: 'Ctrl+N', parent: 'file' }),
+    row({ id: 'new', label: 'New', shortcut: 'Alt+N', parent: 'file' }),
     row({ id: 'open', label: 'Open…', parent: 'file' }),
     { id: 'sep1', separator: true, parent: 'file' },
     row({ id: 'recent', label: 'Recent', parent: 'file' }),
     row({ id: 'recent1', label: 'First patch', parent: 'recent' }),
     row({ id: 'edit', label: 'Edit' }),
-    row({ id: 'undo', label: 'Undo', hint: 'Ctrl+Z', parent: 'edit' }),
+    row({ id: 'undo', label: 'Undo', parent: 'edit' }),
     row({ id: 'redo', label: 'Redo', parent: 'edit' }),
     row({ id: 'help', label: 'Help' }),
   ];
