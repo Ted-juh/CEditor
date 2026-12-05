@@ -230,6 +230,24 @@ const panelWithOwnMenusHeard = withOwnMenus([
   ].join('\n')),
 ]);
 
+// What a script says to and asks of the person at the panel (playerUi.mjs): a message, a status
+// line and the three questions, each logging its answer.
+const panelWithUi = {
+  ...panelDocument,
+  scripts: [
+    keysScript('ui-ready', 'onPanelReady', [
+      'function onPanelReady() {',
+      '  ce.ui.notify("Patch sent", { duration: 0 });',
+      '  ce.ui.status("Connected to GAIA");',
+      '  ce.keys.shortcut("Ctrl+J", function () { log("DIALOG " + ce.ui.dialog({ title: "Overwrite patch?", message: "A11 is not empty.", buttons: ["Overwrite", "Cancel"] }, function (a) { log("ANSWER " + a); })); });',
+      '  ce.keys.shortcut("Ctrl+K", function () { log("PROMPT " + ce.ui.prompt({ title: "Patch name", value: "Init" }, function (a) { log("NAMED " + a); })); });',
+      '  ce.keys.shortcut("Ctrl+L", function () { log("CHOOSE " + ce.ui.choose({ title: "Bank", items: ["A", "B", "C"] }, function (a) { log("CHOSE " + a); })); });',
+      '  log("UI READY");',
+      '}',
+    ].join('\n')),
+  ],
+};
+
 // What the Player would fetch over the bridge, under the profile id it defaults to.
 profileSources.set({
   'roland-gaia': { profileId: 'roland-gaia', source: JSON.stringify(gaiaProfile), native: true },
@@ -238,7 +256,7 @@ profileSources.set({
 mount(Player, { target: document.getElementById('host') });
 
 window.__player = {
-  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : variant === 'own' ? panelWithOwnMenus : variant === 'ownHeard' ? panelWithOwnMenusHeard : panelDocument }),
+  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : variant === 'ui' ? panelWithUi : variant === 'own' ? panelWithOwnMenus : variant === 'ownHeard' ? panelWithOwnMenusHeard : panelDocument }),
   // What the panel's scripts said, and a control's preview session (playerKeys.mjs).
   trace: () => get(scriptTrace).map((t) => t.message),
   session: (controlId) => get(panelPreviewSessions)?.[controlId] ?? null,
