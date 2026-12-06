@@ -1051,6 +1051,14 @@
     const part = sourceOf(controlById(id), barTitleAt(event))?.part ?? '';
     if (barHover.id === id && barHover.part === part) return;
     barHover = { id, part };
+    // A title's key that its label cannot show (it shows Alt and one of its own letters, underlined)
+    // is said by a tooltip. On the bar's box, since that is what the pointer is over: a title takes
+    // no pointer events of its own.
+    const title = part && part !== MENU_BAR_MORE ? barTitles(barRows(controlById(id))).find((entry) => entry.id === part) : null;
+    // The bar's own tooltip, if its author gave it one, is kept for wherever no such title is.
+    if (el.dataset.ownTitle == null) el.dataset.ownTitle = el.getAttribute('title') ?? '';
+    const tip = title?.shortcut && title.mnemonic < 0 ? `${title.label} (${title.shortcut})` : el.dataset.ownTitle;
+    if (tip) el.setAttribute('title', tip); else el.removeAttribute('title');
     handleSurfacePointerOver(event);
   }
 

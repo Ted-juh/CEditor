@@ -54,7 +54,7 @@
     if (!sizes || next.length !== sizes.length || next.some((w, i) => w !== sizes[i])) sizes = next;
   }
   $effect(() => {
-    void titles; void bar.itemPadding; void bar.fontSize; void bar.bold; void family;
+    void titles; void bar.itemPadding; void bar.fontSize; void bar.bold; void bar.fontWeight; void family;
     if (!sizer) return undefined;
     measure();
     if (typeof ResizeObserver !== 'function') return undefined;
@@ -88,7 +88,7 @@
   style:gap={`${bar.gap}px`}
   style:justify-content={JUSTIFY[bar.align]}
   style:font-size={`${bar.fontSize}px`}
-  style:font-weight={bar.bold ? 600 : 400}
+  style:font-weight={bar.fontWeight || (bar.bold ? 600 : 400)}
   style:font-family={family ? `'${family}', 'IBM Plex Sans', system-ui, sans-serif` : null}
   style:--bar-title-radius={bar.titleStyle === 'pill' ? '999px' : `${bar.titleRadius}px`}
   data-title-style={bar.titleStyle}

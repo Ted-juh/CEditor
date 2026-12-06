@@ -358,7 +358,9 @@ and what picking it does:
 
 The control a row changes is the one whose menu it is, unless you name another in the row. A row
 that sets a value is ticked while the control holds that value. To make a submenu, choose a row in
-another row's **Under** list; a menu goes three levels deep at most. **Enabled** off greys a row,
+another row's **Under** list; a menu goes three levels deep at most. A submenu opens beside its row,
+to the right or else the left; in a panel with room for neither it opens under the row or above
+it, never over the rows that led to it. **Enabled** off greys a row,
 **Danger** draws it as a warning, and the arrows move a row up and down the list.
 
 **Shortcut** gives a row a key of its own, written as a key and its modifiers joined by +, such
@@ -370,7 +372,8 @@ it: the panel's panic key, the editor's own keys such as Ctrl+S, keys a DAW take
 another row of the same menu already has. If a script makes a shortcut on the same key with
 `ce.keys.shortcut`, the script's wins. On a Menu Bar a title can have a key too: it opens the
 title's menu, which is how Alt+F opens File. When a title's key is Alt and a letter or digit of
-its label, that character is underlined on the bar.
+its label, that character is underlined on the bar. Any other key of a title is in the tooltip that
+shows while the pointer rests on it.
 
 **MIDI learn** is for whoever plays the panel, not for you building it: what it learns is kept
 while the panel is open and is not saved in the panel. To tie a controller to a control for good,
@@ -402,8 +405,9 @@ menus' own, as in a control's menu.
 
 Under **Titles**: **Align** puts the titles at the left, the centre or the right of the bar,
 **Padding** is the space either side of a title's text and **Gap** the space between two titles,
-**Font size**, **Bold** and **Font** are the titles' lettering (Font lists the fonts the Text tab
-offers, and its first entry keeps the panel's own), **Lit title** says how the title that is lit is drawn (a filled box, a frame, a line under it
+**Font size**, **Bold**, **Font** and **Weight** are the titles' lettering (Font lists the fonts
+the Text tab offers, and its first entry keeps the panel's own; Weight is for a font with a weight
+axis, and its first entry leaves the weight to Bold), **Lit title** says how the title that is lit is drawn (a filled box, a frame, a line under it
 or a filled capsule) and **Corner** how round it is, and the three colours are a title's text, the
 title that is lit (its menu is open, or the pointer or the keyboard is on it) and that title's
 text when it is filled. The bar itself is an ordinary background: its fill, border and corners are on the

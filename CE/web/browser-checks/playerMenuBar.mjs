@@ -22,7 +22,8 @@
  *              from a shortcut
  *   shortcut   a row's own key does what picking it does with the menu shut, and the row shows the
  *              key; a title's key opens its menu, or runs a plain title; a key under a greyed title
- *              does nothing; a key a script gave a row works the same
+ *              does nothing; a key a script gave a row works the same; a title's key that its
+ *              label cannot show is in a tooltip
  *   press      a bar that opens on press: press a title, drag to a row, let go picks it; its
  *              titles sit at the right, and the lit row is in the bar's accent
  *   hover      a bar that opens on hover: resting on a title opens it, the next title takes over,
@@ -303,6 +304,11 @@ try {
   await page.keyboard.press('Alt+k');
   await pause(200);
   assert.ok(!(await trace()).some((line) => line.includes('never')), 'a key under a greyed title does nothing');
+  // A title's key that is no letter of its label cannot be underlined there, so a tooltip says
+  // it; a title whose key is underlined needs none.
+  const tipOver = async (id) => { const at = await titleBox(id); await page.mouse.move(at.x, at.y, { steps: 2 }); await pause(60); return page.evaluate(() => document.querySelector('[data-control-id="Bar"]').getAttribute('title')); };
+  assert.equal(await tipOver('file'), 'File (Alt+1)');
+  assert.equal(await tipOver('edit'), null, 'Edit shows Alt+E in its label');
   console.log('PASS shortcut');
 
   // press

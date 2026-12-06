@@ -8,7 +8,7 @@
   import { activePanel } from '../stores/panels.js';
   import { flatControls } from '../utils/containment.js';
   import { registeredActions } from '../scripting/panelRuntime.js';
-  import { fontChoices } from '../stores/appSettings.js';
+  import { fontChoices, WEIGHT_OPTIONS } from '../stores/appSettings.js';
   import PropertySection from '../properties/PropertySection.svelte';
   import PropertyCell from '../properties/PropertyCell.svelte';
   import PropertyToggle from '../properties/PropertyToggle.svelte';
@@ -84,7 +84,7 @@
     <PropertyCell label="Corner" span={1} hint="How round the lit title's corners are, in pixels. A pill is always fully round.">
       <NumberCell label="R" value={bar.titleRadius} defaultValue={3} step={1} min={0} max={40} onchange={(value) => set('titleRadius', Math.round(value))} />
     </PropertyCell>
-    <PropertyCell label="Font" span={3} hint="The titles' font, from the fonts the Text tab offers: the system's, the font library's and those the panel carries. The first entry keeps the panel's own lettering.">
+    <PropertyCell label="Font" span={2} hint="The titles' font, from the fonts the Text tab offers: the system's, the font library's and those the panel carries. The first entry keeps the panel's own lettering.">
       <select class="val" aria-label="Menu bar font" style={fontChoice ? `font-family:'${fontChoice.cssFamily ?? fontChoice.value}'` : null}
         value={fontChoice?.value ?? bar.fontFamily} onchange={(event) => set('fontFamily', event.currentTarget.value)}>
         <option value="">(the panel's own)</option>
@@ -92,6 +92,15 @@
         {#if bar.fontFamily && !fontChoice}<option value={bar.fontFamily}>{bar.fontFamily} (not installed)</option>{/if}
         {#each $fontChoices as option}
           <option value={option.value} style={`font-family:'${option.cssFamily ?? option.value}'`}>{option.label}</option>
+        {/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Weight" span={1} hint="The titles' weight, for a font that has a weight axis (marked [W] in the Font list). The first entry leaves it to Bold. Greyed for a font with one weight.">
+      <select class="val" aria-label="Menu bar font weight" disabled={fontChoice?.supportsWeight !== true}
+        value={String(fontChoice?.supportsWeight === true ? bar.fontWeight : 0)} onchange={(event) => set('fontWeight', Number(event.currentTarget.value) || 0)}>
+        <option value="0">(Bold's)</option>
+        {#each WEIGHT_OPTIONS as option}
+          <option value={String(option.value)}>{option.label}</option>
         {/each}
       </select>
     </PropertyCell>

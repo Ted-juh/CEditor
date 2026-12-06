@@ -363,3 +363,13 @@ test('the menu under "»" may go one level deeper than a script\'s menu, and onl
   assert.deepEqual(read.items[0].items[0].items[0].items[0].path, ['l3', 'l2', 'l1', 'leaf'], 'a row\'s path starts at the title it is under');
   assert.match(normalizeMenuItems(deep(MENU_BAR_LEVELS + 1), 1, [], MENU_BAR_LEVELS).problem, /levels down/);
 });
+
+test('a bar\'s font can have a weight of its own, and none leaves it to Bold', () => {
+  assert.equal(readMenuBar({}).fontWeight, 0);
+  assert.equal(readMenuBar({ fontWeight: 300 }).fontWeight, 300);
+  assert.equal(readMenuBar({ fontWeight: '650' }).fontWeight, 650);
+  assert.equal(readMenuBar({ fontWeight: 5000 }).fontWeight, 900);
+  assert.equal(readMenuBar({ fontWeight: 40 }).fontWeight, 100);
+  assert.equal(readMenuBar({ fontWeight: 'heavy' }).fontWeight, 0);
+  assert.equal(readMenuBar({ fontWeight: -1 }).fontWeight, 0);
+});

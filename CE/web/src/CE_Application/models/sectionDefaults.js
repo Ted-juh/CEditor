@@ -2136,6 +2136,7 @@ export const SECTION_DEFAULTS = {
     fontSize: 12,
     bold: false,
     fontFamily: '',               // '' = the panel's own lettering
+    fontWeight: 0,                // 100 to 900 for a font with a weight axis; 0 = what Bold says
     titleStyle: 'fill',           // fill | outline | underline | pill: how the lit title is drawn
     titleRadius: 3,
     textColour: 'FFDDDDDD',

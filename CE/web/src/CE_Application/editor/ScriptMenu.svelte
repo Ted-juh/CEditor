@@ -17,8 +17,10 @@
    *
    * LEVELS. `open` is the row index opened at each level, so the levels shown are the top one and
    * one more for each entry. `active` is the highlighted row of each shown level. A level is laid
-   * out once it has been measured: beside its parent row, or on the other side if it would not fit.
+   * out once it has been measured: beside its parent row, or where utils/menuPlacement.js finds
+   * it covers least when there is no room beside it.
    */
+  import { placeSubmenu } from '../utils/menuPlacement.js';
   import { tick } from 'svelte';
   import Check from 'lucide-svelte/icons/check';
   import ChevronRight from 'lucide-svelte/icons/chevron-right';
@@ -156,14 +158,18 @@
           if (top + height > panelHeight - EDGE) top = (anchor.flipY ?? anchor.y) - height;
           if (left + width > panelWidth - EDGE) left = panelWidth - EDGE - width;
         } else {
-          const parent = next[level - 1];
-          const parentEl = levelEls[level - 1];
-          const row = parentEl?.querySelector(`[data-row="${open[level - 1]}"]`);
-          const rowTop = row ? row.offsetTop - parentEl.scrollTop : 0;
-          left = parent.left + parentEl.offsetWidth - OVERLAP;
-          if (left + width > panelWidth - EDGE) left = parent.left - width + OVERLAP;
-          top = parent.top + rowTop - 4;
-          if (top + height > panelHeight - EDGE) top = panelHeight - EDGE - height;
+          // Beside its row where there is room, and otherwise where it covers least of what is
+          // showing and none of the rows that led here (utils/menuPlacement.js).
+          const boxes = [];
+          const rows = [];
+          for (let up = 0; up < level; up += 1) {
+            const upEl = levelEls[up];
+            const box = { left: next[up].left, top: next[up].top, width: upEl.offsetWidth, height: Math.min(upEl.scrollHeight, maxHeight) };
+            const row = upEl.querySelector(`[data-row="${open[up]}"]`);
+            boxes.push(box);
+            rows.push(row ? { left: box.left + row.offsetLeft, top: box.top + row.offsetTop - upEl.scrollTop, width: row.offsetWidth, height: row.offsetHeight } : null);
+          }
+          ({ left, top } = placeSubmenu({ size: { width, height }, levels: boxes, rows, panel: { width: panelWidth, height: panelHeight }, edge: EDGE, overlap: OVERLAP }));
         }
         next.push({ left: Math.max(EDGE, left), top: Math.max(EDGE, top), maxHeight });
       }

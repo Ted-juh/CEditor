@@ -9,7 +9,7 @@
 // same cards edit it, the same model builds each menu, and a script addresses a row by its id.
 //
 //   MenuBar { opens, density, accent, menuWidth, itemPadding, gap, align, fontSize, bold,
-//             fontFamily, titleStyle, titleRadius, textColour, litColour, litTextColour, rows }
+//             fontFamily, fontWeight, titleStyle, titleRadius, textColour, litColour, litTextColour, rows }
 //
 // A title with no rows under it is a plain item: picking it does what its own action says, the
 // way a bar's "Help" or "Panic" does without a menu.
@@ -46,6 +46,8 @@ export function readMenuBar(section) {
     fontSize: numberIn(s.fontSize, 6, 48, 12),
     bold: s.bold === true,
     fontFamily: text(s.fontFamily),
+    // A weight of the font's own, for one that has a weight axis; 0 leaves it to `bold`.
+    fontWeight: Number(s.fontWeight) > 0 ? Math.round(numberIn(s.fontWeight, 100, 900, 0)) : 0,
     titleStyle: MENU_BAR_TITLE_STYLES.includes(s.titleStyle) ? s.titleStyle : 'fill',
     titleRadius: numberIn(s.titleRadius, 0, 40, 3),
     textColour: text(s.textColour) || 'FFDDDDDD',

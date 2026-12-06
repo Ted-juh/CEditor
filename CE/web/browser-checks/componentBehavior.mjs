@@ -1156,6 +1156,7 @@ try {
     // The font is picked from the fonts on offer, the first of which is "the panel's own".
     const fontPick=props.getByLabel('Menu bar font',{exact:true});assert.equal(await fontPick.inputValue(),'');
     const fontName=await fontPick.locator('option').nth(1).getAttribute('value');await fontPick.selectOption(fontName);await settle();
+    assert.equal(await props.getByLabel('Menu bar font weight',{exact:true}).isDisabled(),true,'a font with one weight has no weight to choose');
     const title=rowId=>node(id).locator(`[data-menubar-item="${rowId}"]`);
     const row=()=>page.locator('.script-menu.placed .menu-row[data-id="row2"]');
     const verify=async()=>{
