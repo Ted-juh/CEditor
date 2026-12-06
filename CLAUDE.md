@@ -288,6 +288,14 @@ cmake --build build/app --target CEditor CEditorPluginScanner
 ln -sfn "$PWD/build/app/CEditorPluginScanner" build/app/CEditor_artefacts/Release/   # the app looks beside itself
 ```
 
+**If the first thing the build prints is `free(): invalid pointer`**, that is Wine and not the
+repo. Ubuntu's Wine 9.0 keeps its server's socket under `/run/user/<uid>`, and where that directory
+does not exist (a container with no login session; root's is `/run/user/0`) it falls back to a
+path it then frees wrongly, so `wine`, `wineserver` and with them `juceaide.exe` abort before
+running anything, and the prefix is left holding one file named `wineserver`. `mkdir -p
+/run/user/$(id -u) && chmod 700 /run/user/$(id -u)`, delete the half-made prefix, and it runs.
+Found on 2026-12-06 with `strace`: the last thing before the abort is `/run/user/0` not being there.
+
 Three things in that configure are not decoration:
 
 - `-DJUCE_LOAD_CURL_SYMBOLS_LAZILY=1` — `juce_core` on Linux references libcurl and the app target
@@ -343,6 +351,11 @@ cmake build/app -DCE_VST_PANEL_PATH=/tmp/gaia-export.cepanel "-DCE_VST_PRODUCT_N
 cmake --build build/app --target CEditorPlayerVST_VST3 CEditorPlayerVST_CLAP CEditorPlayerVST_LV2
 node tools/scripts/validate-plugins.mjs build/app/CEditorPlayerVST_artefacts/Release/{VST3,CLAP,LV2}/GAIA\ Validate.*
 ```
+
+The LV2 target needs a display to *build*: its last step runs `juce_lv2_helper`, which loads the
+plug-in to write its `.ttl` files, and with no `DISPLAY` that stops the build on `Gtk-WARNING:
+cannot open display` after 189 of 190 steps. Start Xvfb first and export `DISPLAY` for the build
+as well as for the validators.
 
 **Never point `CE_VST_PANEL_PATH` at a saved `.cepanel`.** A saved file stores each control as a
 difference from its type's defaults, and each entry of its lists (bindings, grab areas, channels,
