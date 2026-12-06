@@ -65,12 +65,14 @@
         aria-haspopup={title.hasMenu ? 'menu' : undefined}
         aria-expanded={title.hasMenu ? open === title.id : undefined}
         aria-disabled={!title.enabled}
+        aria-keyshortcuts={title.shortcut || undefined}
         data-menubar-item={title.id}
         style:padding={`0 ${bar.itemPadding}px`}
       >
         {#if icon?.vector}<span class="icon" style={`-webkit-mask-image:url("${icon.url}");mask-image:url("${icon.url}");`}></span>
         {:else if icon}<img class="icon" src={icon.url} alt="" />{/if}
-        <span class="label">{title.label}</span>
+        <!-- The title's key, where it is Alt and a character of the label: that character underlined. -->
+        <span class="label">{#if title.mnemonic >= 0}{title.label.slice(0, title.mnemonic)}<u>{title.label[title.mnemonic]}</u>{title.label.slice(title.mnemonic + 1)}{:else}{title.label}{/if}</span>
       </div>
     {/if}
   {/each}
@@ -106,6 +108,7 @@
   [data-title-style='outline'] .title.lit { background: none; color: inherit; border-color: var(--bar-lit); }
   [data-title-style='underline'] .title.lit { background: none; color: inherit; border-radius: 0; box-shadow: inset 0 -2px 0 var(--bar-lit); }
   .title.off { opacity: 0.45; }
+  .label u { text-decoration-thickness: 1px; text-underline-offset: 2px; }
   .rule { flex: 0 0 1px; margin: 4px 4px; background: currentColor; opacity: 0.25; }
   .icon { display: block; width: 1.1em; height: 1.1em; object-fit: contain; flex: 0 0 auto; }
   span.icon { background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }

@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { get } from 'svelte/store';
 
 import {
-  MENU_BAR_LEVELS, MENU_BAR_TITLE_STYLES, readMenuBar, barTitles, barMenu, nextTitle, starterBarRows,
+  MENU_BAR_LEVELS, MENU_BAR_TITLE_STYLES, mnemonicAt, readMenuBar, barTitles, barMenu, nextTitle, starterBarRows,
 } from '../src/CE_Application/utils/menuBarModel.js';
 import {
   MENU_LEVELS, buildMenu, parentChoices, updateRow, addRowUnder, withRowState, rowLevel, shortcutRows, newRow,
@@ -60,10 +60,10 @@ test('the section reads defensively: what it does not know is the default', () =
 
 test('a row under nothing is a title, and a title knows whether a menu hangs under it', () => {
   assert.deepEqual(barTitles(ROWS), [
-    { id: 'file', label: 'File', icon: '', enabled: true, hasMenu: true },
-    { id: 'edit', label: 'Edit', icon: '', enabled: false, hasMenu: true },
+    { id: 'file', label: 'File', icon: '', enabled: true, shortcut: '', mnemonic: -1, hasMenu: true },
+    { id: 'edit', label: 'Edit', icon: '', enabled: false, shortcut: '', mnemonic: -1, hasMenu: true },
     { separator: true, id: 'gap' },
-    { id: 'help', label: 'Help', icon: '', enabled: true, hasMenu: false },
+    { id: 'help', label: 'Help', icon: '', enabled: true, shortcut: '', mnemonic: -1, hasMenu: false },
   ]);
 });
 
@@ -316,4 +316,16 @@ test('a script can give a row a key and take it away, and is refused one the pan
     assert.equal(api.uiMenuRow('Bar', 'new', { shortcut: '' }), true);
     assert.deepEqual(shortcutRows(withRowState(ROWS, menuRowStateOf(get(menuRowStates), 'Bar'))), []);
   });
+});
+
+test('a title whose key is Alt and a character of its label shows it underlined there', () => {
+  assert.equal(mnemonicAt('File', 'Alt+F'), 0);
+  assert.equal(mnemonicAt('Edit', 'alt+d'), 1);
+  assert.equal(mnemonicAt('Bank 2', 'Alt+2'), 5);
+  assert.equal(mnemonicAt('File', 'Alt+X'), -1, 'a key that is not in the label');
+  assert.equal(mnemonicAt('File', 'Ctrl+F'), -1, 'only Alt and one character is a mnemonic');
+  assert.equal(mnemonicAt('File', 'Alt+Shift+F'), -1);
+  assert.equal(mnemonicAt('File', ''), -1);
+  const [title] = barTitles([row({ id: 'file', label: 'File', shortcut: 'Alt+F' })]);
+  assert.deepEqual([title.shortcut, title.mnemonic], ['Alt+F', 0]);
 });

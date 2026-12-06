@@ -61,8 +61,19 @@ const isTop = (rows, row) => {
 };
 
 /**
+ * Where a title's key shows in its label: a title whose key is Alt and a letter or digit that its
+ * label has is drawn with that character underlined, the way a menu bar says "Alt+F opens File".
+ * The index of the character, or -1 for a key that is not in the label or is not of that kind.
+ */
+export function mnemonicAt(label, shortcut) {
+  const key = /^alt\+([a-z0-9])$/i.exec(text(shortcut))?.[1];
+  return key ? String(label ?? '').toLowerCase().indexOf(key.toLowerCase()) : -1;
+}
+
+/**
  * The titles on the bar, left to right: the rows with no parent that have a label. A separator at
- * the top is a gap between two groups of titles. `hasMenu` says whether rows hang under it.
+ * the top is a gap between two groups of titles. `hasMenu` says whether rows hang under it, and
+ * `shortcut` and `mnemonic` are the title's own key and where it shows in the label.
  */
 export function barTitles(rows) {
   const list = Array.isArray(rows) ? rows.filter(isObject) : [];
@@ -76,8 +87,10 @@ export function barTitles(rows) {
     const label = text(row.label);
     if (!label) continue;
     const id = text(row.id) || label;
+    const shortcut = text(row.shortcut);
     out.push({
       id, label, icon: text(row.icon) || text(row.iconName), enabled: row.enabled !== false,
+      shortcut, mnemonic: mnemonicAt(label, shortcut),
       hasMenu: list.some((candidate) => candidate !== row && text(candidate.parent) === id && (candidate.separator === true || text(candidate.label))),
     });
   }

@@ -148,6 +148,8 @@ try {
   assert.equal((await titleBox('file')).popup, 'menu');
   assert.equal((await titleBox('panic')).popup, null, 'a title with no rows promises no menu');
   assert.ok((await titleBox('locked')).off);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[data-menubar-item]')].map((el) => el.querySelector('.label u')?.textContent ?? '')), ['', 'E', 'P', ''],
+    'a title whose key is Alt and a letter of its label has that letter underlined');
   console.log('PASS drawn');
 
   // opens

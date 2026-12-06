@@ -369,7 +369,8 @@ only opens a submenu. The field refuses a key the panel cannot have and says why
 it: the panel's panic key, the editor's own keys such as Ctrl+S, keys a DAW takes first, and a key
 another row of the same menu already has. If a script makes a shortcut on the same key with
 `ce.keys.shortcut`, the script's wins. On a Menu Bar a title can have a key too: it opens the
-title's menu, which is how Alt+F opens File.
+title's menu, which is how Alt+F opens File. When a title's key is Alt and a letter or digit of
+its label, that character is underlined on the bar.
 
 **MIDI learn** is for whoever plays the panel, not for you building it: what it learns is kept
 while the panel is open and is not saved in the panel. To tie a controller to a control for good,
