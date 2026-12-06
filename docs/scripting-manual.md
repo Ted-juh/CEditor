@@ -7487,6 +7487,7 @@ Good to know:
 - Kept while the panel is open. The panel itself is not changed, and a reopened panel shows its rows as written.
 - A title of a Menu Bar is a row too: `enabled = false` greys the title, and `label` renames it.
 - A row that sets a value ticks itself; `checked` is for a row a script answers.
+- A `shortcut` the panel cannot have (the panic key, one of the editor's own, one a DAW takes first) is refused with the reason, and nothing is changed.
 
 *Short name: `uiMenuRow`.*
 
@@ -7498,6 +7499,7 @@ Good to know:
 | `enabled` | boolean | Whether the row can be picked. false greys it. |
 | `label` | text | The row's text. |
 | `hint` | text | The dim text at the right of the row. |
+| `shortcut` | text | The row's own key, as a key and its modifiers joined by +. "" takes the key away. |
 
 ```lua
 -- Lua

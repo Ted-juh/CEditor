@@ -863,8 +863,9 @@
       for (const entry of shortcutRows(rows)) out.push({ keys: entry.keys, label: entry.label, run: () => runMenuShortcut(control, kind, entry.path) });
     };
     for (const control of allControls) {
-      if (isMenuBar(control)) add(control._children?.MenuBar?.rows, control, 'bar');
-      else if (menuOpensOn(control._children?.Core?.menu) !== 'off') add(control._children.Core.menu.rows, control, 'own');
+      // With what scripts changed laid over them: a script can give a row a key, or take one away.
+      if (isMenuBar(control)) add(barRows(control), control, 'bar');
+      else if (menuOpensOn(control._children?.Core?.menu) !== 'off') add(withRowState(control._children.Core.menu.rows, menuRowStateOf($menuRowStates, componentTargetName(control))), control, 'own');
     }
     if (menuOpensOn(panel?.menu) !== 'off') add(panel.menu.rows, null, 'panel');
     return out;

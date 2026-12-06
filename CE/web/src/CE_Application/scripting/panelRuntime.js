@@ -27,6 +27,7 @@ import {
   isDown as keysIsDownRead, heldKeys as keysHeldRead, setPiano as keysSetPiano, pianoInfo as keysPianoInfoRead,
   focusControl as keysFocusControl, focusedControl as keysFocusedControl, resetKeys, setShortcutRunner,
   setKeysPanelResolver,
+  menuShortcutText,
 } from './scriptKeys.js';
 import { patchCommands } from './patchCore.js';
 import { verifyCommands } from './verifyCore.js';
@@ -5742,7 +5743,12 @@ function uiMenuRowImpl(scriptId, target, row, changes) {
   if (changes.enabled != null) patch.enabled = changes.enabled !== false;
   if (changes.label != null) patch.label = String(changes.label);
   if (changes.hint != null) patch.hint = String(changes.hint);
-  if (!Object.keys(patch).length) return refuse('the changes name none of `checked`, `enabled`, `label` and `hint`');
+  if (changes.shortcut != null) {
+    const { keys, problem } = menuShortcutText(changes.shortcut);
+    if (problem) return refuse(`the shortcut cannot be used: ${problem.replace(/\.$/, '')}`);
+    patch.shortcut = keys;
+  }
+  if (!Object.keys(patch).length) return refuse('the changes name none of `checked`, `enabled`, `label`, `hint` and `shortcut`');
   return setMenuRowState(String(control._children.Core.name ?? ''), id, patch);
 }
 

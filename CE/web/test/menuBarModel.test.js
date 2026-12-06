@@ -304,3 +304,16 @@ test('every set but Graphite draws the bar its own way, in colours the renderer 
   }
   assert.deepEqual([...styles].sort(), ['fill', 'outline', 'pill', 'underline'], 'between them the sets use every form of the lit title');
 });
+
+test('a script can give a row a key and take it away, and is refused one the panel cannot have', () => {
+  withBar((api) => {
+    assert.equal(api.uiMenuRow('Bar', 'new', { shortcut: 'alt+d' }), true);
+    assert.equal(menuRowStateOf(get(menuRowStates), 'Bar').get('new').shortcut, 'Alt+D', 'spelled the panel\'s way');
+    assert.deepEqual(shortcutRows(withRowState(ROWS, menuRowStateOf(get(menuRowStates), 'Bar'))).map((entry) => [entry.id, entry.keys]), [['new', 'Alt+D']]);
+    assert.equal(api.uiMenuRow('Bar', 'new', { shortcut: 'Ctrl+S' }), false);
+    assert.match(errors().join('\n'), /the shortcut cannot be used: Ctrl\+S is one of the editor's own keys/);
+    assert.equal(menuRowStateOf(get(menuRowStates), 'Bar').get('new').shortcut, 'Alt+D', 'and the row keeps the key it had');
+    assert.equal(api.uiMenuRow('Bar', 'new', { shortcut: '' }), true);
+    assert.deepEqual(shortcutRows(withRowState(ROWS, menuRowStateOf(get(menuRowStates), 'Bar'))), []);
+  });
+});

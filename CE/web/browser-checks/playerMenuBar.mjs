@@ -22,7 +22,7 @@
  *              from a shortcut
  *   shortcut   a row's own key does what picking it does with the menu shut, and the row shows the
  *              key; a title's key opens its menu, or runs a plain title; a key under a greyed title
- *              does nothing
+ *              does nothing; a key a script gave a row works the same
  *   press      a bar that opens on press: press a title, drag to a row, let go picks it; its
  *              titles sit at the right, and the lit row is in the bar's accent
  *   hover      a bar that opens on hover: resting on a title opens it, the next title takes over,
@@ -289,6 +289,10 @@ try {
   const panics = await count('PANIC panic');
   await page.keyboard.press('Alt+p');
   await until(async () => (await count('PANIC panic')) === panics + 1, 'a plain title\'s key runs it');
+  // A key a script gave a row (ce.ui.menuRow, shortcut) is the row's as one written on it is.
+  assert.ok(await said('KEYED true'));
+  await page.keyboard.press('Alt+t');
+  await until(() => said('BAR edit tempoRow edit/tempoRow Set tempo'), 'a key a script gave a row picks it');
   await page.keyboard.press('Alt+k');
   await pause(200);
   assert.ok(!(await trace()).some((line) => line.includes('never')), 'a key under a greyed title does nothing');

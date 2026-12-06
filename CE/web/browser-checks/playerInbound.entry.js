@@ -293,6 +293,7 @@ const barScripts = [
     'function onPanelReady() {',
     '  defineAction("panic", function (pick) { log("PANIC " + pick.id); });',
     '  ce.keys.shortcut("Ctrl+B", function () { log("OPEN " + ce.ui.menuOpen("Bar", "edit")); });',
+    '  log("KEYED " + ce.ui.menuRow("Bar", "tempoRow", { shortcut: "alt+t" }));',
     '  log("NO ROW " + ce.ui.menuRow("Bar", "nope", { checked: true }));',
     '  log("NO BAR " + ce.ui.menuRow("Nobody", "sync", { checked: true }));',
     '  log("NO TITLE " + ce.ui.menuOpen("Bar", "nope"));',
