@@ -8,6 +8,7 @@
   import { activePanel } from '../stores/panels.js';
   import { flatControls } from '../utils/containment.js';
   import { registeredActions } from '../scripting/panelRuntime.js';
+  import { fontChoices } from '../stores/appSettings.js';
   import PropertySection from '../properties/PropertySection.svelte';
   import PropertyCell from '../properties/PropertyCell.svelte';
   import PropertyToggle from '../properties/PropertyToggle.svelte';
@@ -27,6 +28,11 @@
   let targets = $derived(flatControls($activePanel?.controls ?? [])
     .map((other) => String(other?._children?.Core?.name ?? ''))
     .filter((name) => name && name !== core?.name));
+
+  // The chosen font among those on offer, by the name it is stored under or the family it is.
+  let fontChoice = $derived(bar.fontFamily
+    ? ($fontChoices.find((option) => option.value === bar.fontFamily) ?? $fontChoices.find((option) => option.family === bar.fontFamily) ?? null)
+    : null);
 
   function set(prop, value) {
     if (!core?.id) return;
@@ -78,8 +84,16 @@
     <PropertyCell label="Corner" span={1} hint="How round the lit title's corners are, in pixels. A pill is always fully round.">
       <NumberCell label="R" value={bar.titleRadius} defaultValue={3} step={1} min={0} max={40} onchange={(value) => set('titleRadius', Math.round(value))} />
     </PropertyCell>
-    <PropertyCell label="Font" span={3} hint="The titles' font family. Empty keeps the panel's own lettering.">
-      <input class="val" type="text" aria-label="Menu bar font" placeholder="Font family" spellcheck="false" value={bar.fontFamily} onchange={(event) => set('fontFamily', event.currentTarget.value.trim())} />
+    <PropertyCell label="Font" span={3} hint="The titles' font, from the fonts the Text tab offers: the system's, the font library's and those the panel carries. The first entry keeps the panel's own lettering.">
+      <select class="val" aria-label="Menu bar font" style={fontChoice ? `font-family:'${fontChoice.cssFamily ?? fontChoice.value}'` : null}
+        value={fontChoice?.value ?? bar.fontFamily} onchange={(event) => set('fontFamily', event.currentTarget.value)}>
+        <option value="">(the panel's own)</option>
+        <!-- A font named by a control set or a script that this machine does not list still shows as chosen. -->
+        {#if bar.fontFamily && !fontChoice}<option value={bar.fontFamily}>{bar.fontFamily} (not installed)</option>{/if}
+        {#each $fontChoices as option}
+          <option value={option.value} style={`font-family:'${option.cssFamily ?? option.value}'`}>{option.label}</option>
+        {/each}
+      </select>
     </PropertyCell>
     <PropertyCell label="Colours" span={4} hint="A title's text, the lit title (its menu is open, or the pointer or keyboard is on it), and the lit title's text when it is filled. The bar itself is the Background tab. Click a swatch to edit it in the Colors tab.">
       <SwatchCluster swatches={[colour('textColour', 'Text'), colour('litColour', 'Lit'), colour('litTextColour', 'Lit text')]} />

@@ -231,9 +231,9 @@ const textOf = (value) => (value == null ? '' : String(value).trim());
  * entry short. Separators at the top, at the bottom and doubled are dropped without one; they are
  * what a loop that adds "a separator, then a group" leaves behind.
  */
-export function normalizeMenuItems(list, depth = 1, path = []) {
+export function normalizeMenuItems(list, depth = 1, path = [], most = MENU_MAX_DEPTH) {
   if (!Array.isArray(list)) return { problem: 'the items are not a list' };
-  if (depth > MENU_MAX_DEPTH) return { problem: `a submenu is ${depth} levels down, and ${MENU_MAX_DEPTH} is the most` };
+  if (depth > most) return { problem: `a submenu is ${depth} levels down, and ${most} is the most` };
   const items = [];
   let rows = 0;
   for (const raw of list) {
@@ -262,7 +262,7 @@ export function normalizeMenuItems(list, depth = 1, path = []) {
     };
     rows += 1;
     if (table && raw.items != null) {
-      const inner = normalizeMenuItems(raw.items, depth + 1, item.path);
+      const inner = normalizeMenuItems(raw.items, depth + 1, item.path, most);
       if (inner.problem) return inner;
       // A submenu with nothing in it cannot be opened or picked: a row that only looks alive.
       if (!inner.items.length) item.enabled = false;
@@ -281,9 +281,11 @@ export function normalizeMenuItems(list, depth = 1, path = []) {
  * replaced. `opts.at` arrives resolved by the caller: { x, y }, { controlId } or nothing, which is
  * where the pointer last was.
  */
-export function openMenu(opts, onPick) {
+export function openMenu(opts, onPick, { levels = MENU_MAX_DEPTH } = {}) {
   const o = isTable(opts) ? opts : {};
-  const read = normalizeMenuItems(o.items);
+  // `levels` is the surface's to give, not a script's: a Menu Bar's "»" hangs whole menus under
+  // the titles that did not fit, which is one level more than any menu a script may ask for.
+  const read = normalizeMenuItems(o.items, 1, [], levels);
   if (read.problem) return { problem: read.problem };
   if (!read.items.length) return { problem: 'it has no rows' };
   answerMenu(undefined);

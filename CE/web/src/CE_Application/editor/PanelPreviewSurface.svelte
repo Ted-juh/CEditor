@@ -2,7 +2,7 @@
   import { openDialog, noteMenuPointer, openMenu, answerMenu, lastMenuClosed, scriptMenu, menuRowStates, menuRowStateOf, menuOpenRequest } from '../stores/scriptUi.js';
   import { menuThemeForSet } from '../utils/menuTheme.js';
   import { buildMenu, menuOpensOn, menuIsButton, performMenuRow, withRowState, shortcutRows } from '../utils/menuModel.js';
-  import { barMenu, barTitles, nextTitle, readMenuBar } from '../utils/menuBarModel.js';
+  import { MENU_BAR_LEVELS, MENU_BAR_MORE, barMenu, barTitles, nextTitle, readMenuBar } from '../utils/menuBarModel.js';
   import { drawColour } from '../scripting/scriptColours.js';
   import { createMenuLearn, ccFromHex, learnedValue, learnedLabel } from '../utils/menuLearn.js';
   import { notify as menuNotify, dismissNotification as menuDismiss } from '../stores/scriptUi.js';
@@ -786,9 +786,22 @@
   // The title the keyboard is on while no menu is open.
   let barLit = $state({ id: '', part: '' });
 
+  /* The titles of a bar that are not showing because the bar is too narrow for them, by id. The
+   * page says: what fits is the browser's to know (MenuBarRenderer.svelte measures and writes it
+   * on "»"). */
+  function barHidden(control) {
+    const more = surfaceRef?.querySelector?.(`[data-control-id="${CSS.escape(getControlId(control))}"] [data-menubar-hidden]`);
+    try { return more ? JSON.parse(more.getAttribute('data-menubar-hidden')) : []; } catch { return []; }
+  }
+
   function sourceOf(control, part = '') {
     if (!control || isDisabled(control)) return null;
     if (isMenuBar(control)) {
+      if (part === MENU_BAR_MORE) {
+        return barHidden(control).length
+          ? { control, id: getControlId(control), part, mode: readMenuBar(control._children.MenuBar).opens, hasMenu: true }
+          : null;
+      }
       const title = part ? barTitles(barRows(control)).find((entry) => entry.id === part) : null;
       return title && title.enabled
         ? { control, id: getControlId(control), part, mode: readMenuBar(control._children.MenuBar).opens, hasMenu: title.hasMenu }
@@ -826,7 +839,12 @@
     const id = getControlId(control);
     const rows = barRows(control);
     const world = { ...menuWorld(control), self: '' };
-    const tell = (pick, path) => dispatchInteraction(id, 'onMenuPick', { menu: part, id: pick.id, label: pick.label, path });
+    const tell = (pick, path) => dispatchInteraction(id, 'onMenuPick', { menu: path[0], id: pick.id, label: pick.label, path });
+    const hidden = barHidden(control);
+    if (part === MENU_BAR_MORE) return openBarOverflow(control, hidden, { keyboard, press });
+    // A title that is not showing is reached by its key or by a script: its menu drops under "»",
+    // which is where it is on the bar.
+    const under = hidden.includes(part) ? MENU_BAR_MORE : part;
     const menu = barMenu({ ...control._children.MenuBar, rows }, part);
     const built = menu ? buildMenu(menu, world) : null;
     if (!built?.items.length) {
@@ -836,18 +854,54 @@
       answerMenu(undefined);
       performMenuRow({ action: row.action, target: String(row.target ?? '').trim(), value: row.value, run: String(row.run ?? '').trim() }, pick, world);
       tell(pick, [part]);
-      barLit = { id, part };
+      barLit = { id, part: under };
       return false;
     }
     const opened = openMenu({
       items: built.items, title: '', width: built.width, density: built.density, accent: drawColour(built.accent).css ?? '',
-      at: { controlId: id, part }, owner: id, ownerPart: part, keyboard, press,
+      at: { controlId: id, part: under }, owner: id, ownerPart: under, keyboard, press,
     }, (pick) => {
       // Closed from the keyboard with nothing picked: the keyboard is back on the bar, on this title.
-      if (!pick) { if (keyboard) barLit = { id, part }; return; }
+      if (!pick) { if (keyboard) barLit = { id, part: under }; return; }
       performMenuRow(built.runs.get(pick.path.join('\n')), pick, world);
       tell(pick, [part, ...pick.path]);
     });
+    if (!opened.problem) barLit = { id: '', part: '' };
+    return !opened.problem;
+  }
+
+  /* The menu under "»": the titles that did not fit, top to bottom as they were left to right, each
+   * with its own menu under it. So a row is one level further down than on a bar that fits, and
+   * picking it is what it always was: the same action, the same onMenuPick with the same path. */
+  function openBarOverflow(control, hidden, { keyboard = false, press = false } = {}) {
+    const id = getControlId(control);
+    const rows = barRows(control);
+    const world = { ...menuWorld(control), self: '' };
+    const section = { ...control._children.MenuBar, rows };
+    const bar = readMenuBar(section);
+    const builds = new Map();
+    const items = [];
+    for (const title of barTitles(rows)) {
+      if (title.separator || !hidden.includes(title.id)) continue;
+      const menu = barMenu(section, title.id);
+      const built = menu ? buildMenu(menu, world) : null;
+      builds.set(title.id, built);
+      items.push({ id: title.id, label: title.label, icon: title.icon, enabled: title.enabled, hint: title.shortcut, ...(built?.items.length ? { items: built.items } : {}) });
+    }
+    const opened = openMenu({
+      items, title: '', width: bar.menuWidth, density: bar.density, accent: drawColour(bar.accent).css ?? '',
+      at: { controlId: id, part: MENU_BAR_MORE }, owner: id, ownerPart: MENU_BAR_MORE, keyboard, press,
+    }, (pick) => {
+      if (!pick) { if (keyboard) barLit = { id, part: MENU_BAR_MORE }; return; }
+      const [part, ...below] = pick.path;
+      if (below.length) performMenuRow(builds.get(part)?.runs.get(below.join('\n')), pick, world);
+      else {
+        // A title with no rows, picked from the list: what it does on the bar.
+        const row = rows.find((entry) => entry.separator !== true && String(entry.id ?? '') === part);
+        if (row) performMenuRow({ action: row.action, target: String(row.target ?? '').trim(), value: row.value, run: String(row.run ?? '').trim() }, pick, world);
+      }
+      dispatchInteraction(id, 'onMenuPick', { menu: part, id: pick.id, label: pick.label, path: pick.path });
+    }, { levels: MENU_BAR_LEVELS });
     if (!opened.problem) barLit = { id: '', part: '' };
     return !opened.problem;
   }
@@ -1013,12 +1067,13 @@
     if (isMenuBar(control)) {
       const id = getControlId(control);
       const rows = barRows(control);
+      const hidden = barHidden(control);
       const at = barLit.id === id ? barLit.part : '';
       let part = '';
-      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') part = nextTitle(rows, at, event.key === 'ArrowLeft' ? -1 : 1);
-      else if (event.key === 'Home') part = nextTitle(rows, '', 1);
-      else if (event.key === 'End') part = nextTitle(rows, '', -1);
-      else if (opening) part = at || nextTitle(rows, '', 1);
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') part = nextTitle(rows, at, event.key === 'ArrowLeft' ? -1 : 1, hidden);
+      else if (event.key === 'Home') part = nextTitle(rows, '', 1, hidden);
+      else if (event.key === 'End') part = nextTitle(rows, '', -1, hidden);
+      else if (opening) part = at || nextTitle(rows, '', 1, hidden);
       else if (event.key === 'Escape' && at) { barLit = { id: '', part: '' }; event.preventDefault(); event.stopPropagation(); return; }
       if (!part) return;
       event.preventDefault();
@@ -1059,7 +1114,7 @@
     const owner = controlById($scriptMenu?.owner);
     if (isMenuBar(owner) && $scriptMenu.ownerPart) {
       // Along a Menu Bar: the next title's menu, or the title itself where it has none.
-      const part = nextTitle(barRows(owner), $scriptMenu.ownerPart, direction);
+      const part = nextTitle(barRows(owner), $scriptMenu.ownerPart, direction, barHidden(owner));
       if (!part || part === $scriptMenu.ownerPart) return false;
       if (sourceOf(owner, part)?.hasMenu) return openBarMenu(owner, part, { keyboard: true });
       answerMenu(undefined, $scriptMenu.id);

@@ -125,11 +125,47 @@ export function barMenu(section, titleId) {
   return { opens: 'click', title: '', width: bar.menuWidth, density: bar.density, accent: bar.accent, reset: false, rows: inOrder };
 }
 
-/** The title after or before `titleId` that can be opened or picked, round the ends. '' for none. */
-export function nextTitle(rows, titleId, direction) {
-  const titles = barTitles(rows).filter((title) => !title.separator && title.enabled);
+/**
+ * The title a bar grows when its titles do not all fit: "»", whose menu is the titles that are
+ * not showing, each with its own menu under it. Not a row, so its id is one no row can have (a
+ * row's id is trimmed text, and this starts with a control character).
+ */
+export const MENU_BAR_MORE = '\u0001more';
+
+/**
+ * How many of a bar's entries show. `widths` is each entry of barTitles() as the page measured it,
+ * `room` the bar's inside width, `more` the width of "»" and `gap` the space between two entries.
+ * All of them when they fit. Otherwise as many as fit with "»" after them, and never fewer than
+ * one: a bar too narrow for its first title still shows it, cut short. The count never ends on a
+ * gap between groups, which would be a rule drawn beside "»" for no group.
+ */
+export function fitTitles(widths, room, more, gap, isSeparator = () => false) {
+  const list = Array.isArray(widths) ? widths.map((w) => Math.max(0, Number(w) || 0)) : [];
+  const space = Math.max(0, Number(gap) || 0);
+  const all = list.reduce((sum, w) => sum + w, 0) + space * Math.max(0, list.length - 1);
+  if (all <= room || list.length < 2) return list.length;
+  let used = 0;
+  let shown = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    used += list[i] + space;
+    if (used + more > room) break;
+    shown = i + 1;
+  }
+  while (shown > 1 && isSeparator(shown - 1)) shown -= 1;
+  return Math.max(1, shown);
+}
+
+/**
+ * The title after or before `titleId` that can be opened or picked, round the ends. '' for none.
+ * `hidden` is the ids of the titles that are not showing: they are passed over, and "»" stands
+ * after the last title for all of them.
+ */
+export function nextTitle(rows, titleId, direction, hidden = []) {
+  const away = new Set(Array.isArray(hidden) ? hidden : []);
+  const titles = barTitles(rows).filter((title) => !title.separator && title.enabled && !away.has(title.id));
+  if (away.size) titles.push({ id: MENU_BAR_MORE });
   if (!titles.length) return '';
-  const at = titles.findIndex((title) => title.id === text(titleId));
+  const at = titles.findIndex((title) => title.id === String(titleId ?? ''));
   if (at < 0) return titles[direction < 0 ? titles.length - 1 : 0].id;
   return titles[(at + (direction < 0 ? -1 : 1) + titles.length) % titles.length].id;
 }

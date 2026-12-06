@@ -29,6 +29,11 @@
  *              and it closes after the pointer leaves both; its menus are as wide as it says
  *   set        under a control set the bar and its menus are the set's: a menu is a light sheet with
  *              dark text on a light set, its lit row in the set's accent, and the lit title too
+ *   overflow   a bar too narrow for its titles shows those that fit and then "»", whose menu is the
+ *              rest with their own menus under them; a row there does what it does on a wide bar
+ *              and says the same to the script; Right goes from the last title to "»" and round; a
+ *              hidden title's key opens its menu under "»"; a plain title in the list runs
+ *   cut        a bar too narrow for its first title cuts it short, and its text travels while lit
  *
  * Run by `npm run test:browser` (after the scenery build, as playerInbound is).
  */
@@ -371,6 +376,80 @@ try {
   await page.keyboard.press('Escape');
   await gone();
   console.log('PASS set');
+
+  {
+  // overflow
+  const MORE = '\u0001more';
+  await load('barNarrow');
+  await until(() => said('BAR READY'), 'the scripts ran');
+  await until(async () => (await titles()).length === 2, 'the bar settled on what fits');
+  assert.deepEqual(await titles(), ['File', '»'], 'File fits; the rest are under »');
+  const whole = await middleOf('Bar');
+  const moreBox = await titleBox(MORE);
+  assert.ok(moreBox.right <= whole.right + 0.5, '» is inside the bar');
+  assert.equal(moreBox.popup, 'menu');
+  await clickTitle(MORE);
+  await shown();
+  assert.deepEqual((await menu())[0].rows.map((entry) => [entry.id, entry.off, entry.hint]), [['edit', false, 'Alt+E'], ['panic', false, 'Alt+P'], ['locked', true, '']], 'the titles that did not fit, with their keys, the greyed one greyed');
+  assert.equal((await titleBox(MORE)).lit, true);
+  const heard = await count('BAR edit sync edit/sync Sync');
+  const editRow = await rowPoint(0, 'edit');
+  await page.mouse.move(editRow.x, editRow.y);
+  await shown(2);
+  assert.deepEqual((await menu())[1].rows.map((entry) => entry.id), ['sync', 'tempoRow'], 'a hidden title\'s own menu hangs under it');
+  await pickRow(1, 'sync');
+  await gone();
+  await until(async () => (await count('BAR edit sync edit/sync Sync')) === heard + 1, 'the script heard the same pick a wide bar gives');
+  // A plain title in the list does what it does on the bar.
+  const ran = await count('PANIC panic');
+  await clickTitle(MORE);
+  await shown();
+  await pickRow(0, 'panic');
+  await gone();
+  await until(async () => (await count('PANIC panic')) === ran + 1, 'Panic ran from the list');
+  assert.ok(await said('BAR panic panic panic Panic'));
+  // The keyboard: File, then », then round; Enter on » opens the list.
+  await page.focus('[data-control-id="Bar"]');
+  await page.keyboard.press('Home');
+  await until(async () => (await titleBox('file')).lit, 'Home lights File');
+  await page.keyboard.press('ArrowRight');
+  await until(async () => (await titleBox(MORE)).lit, 'Right goes to »');
+  await page.keyboard.press('ArrowRight');
+  await until(async () => (await titleBox('file')).lit, 'and round to File');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await shown();
+  assert.equal((await menu())[0].rows[0].on, true, 'opened from the keyboard, the first row is lit');
+  await page.keyboard.press('Escape');
+  await gone();
+  assert.equal((await titleBox(MORE)).lit, true, 'Escape leaves the keyboard on »');
+  // A hidden title's own key: its menu, under ».
+  await page.keyboard.press('Alt+e');
+  await shown();
+  const dropped = (await menu())[0];
+  assert.deepEqual(dropped.rows.map((entry) => entry.id), ['sync', 'tempoRow']);
+  assert.ok(Math.abs(dropped.left - (await titleBox(MORE)).left) < 3, 'it drops where the title is: under »');
+  await page.keyboard.press('Escape');
+  await gone();
+  }
+  console.log('PASS overflow');
+
+  // cut
+  await load('barCut');
+  await until(async () => (await titles()).length === 2, 'the bar settled on what fits');
+  const cut = await page.evaluate(() => {
+    const el = document.querySelector('[data-menubar-item="file"]');
+    const bar = el.closest('.menubar').getBoundingClientRect();
+    return { cut: el.classList.contains('cut'), right: el.getBoundingClientRect().right, bar: bar.right, text: el.querySelector('.label').getBoundingClientRect().width, width: el.getBoundingClientRect().width };
+  });
+  assert.equal(cut.cut, true, 'the first title shows though it does not fit');
+  assert.ok(cut.right < cut.bar && cut.text > cut.width, `cut to the room there is, the text longer than it (${JSON.stringify(cut)})`);
+  const labelLeft = () => page.evaluate(() => document.querySelector('[data-menubar-item="file"] .label').getBoundingClientRect().left);
+  const still = await labelLeft();
+  await page.focus('[data-control-id="Bar"]');
+  await page.keyboard.press('Home');
+  await until(async () => (await labelLeft()) < still - 5, 'lit, the text travels so the rest of it can be read');
+  console.log('PASS cut');
 
   assert.deepEqual(errors, [], `page errors:\n${errors.join('\n')}`);
 } catch (error) {

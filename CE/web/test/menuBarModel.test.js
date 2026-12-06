@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { get } from 'svelte/store';
 
 import {
-  MENU_BAR_LEVELS, MENU_BAR_TITLE_STYLES, mnemonicAt, readMenuBar, barTitles, barMenu, nextTitle, starterBarRows,
+  MENU_BAR_LEVELS, MENU_BAR_MORE, MENU_BAR_TITLE_STYLES, fitTitles, mnemonicAt, readMenuBar, barTitles, barMenu, nextTitle, starterBarRows,
 } from '../src/CE_Application/utils/menuBarModel.js';
 import {
   MENU_LEVELS, buildMenu, parentChoices, updateRow, addRowUnder, withRowState, rowLevel, shortcutRows, newRow,
@@ -27,7 +27,7 @@ import {
   menuShortcutText, setKeysHost, keysCapture, listShortcuts, addShortcut, resetKeys,
 } from '../src/CE_Application/scripting/scriptKeys.js';
 import {
-  clearScriptUi, menuRowStates, menuRowStateOf, menuOpenRequest,
+  clearScriptUi, normalizeMenuItems, MENU_MAX_DEPTH, menuRowStates, menuRowStateOf, menuOpenRequest,
 } from '../src/CE_Application/stores/scriptUi.js';
 import {
   MEMBER_BY_ID, memberPath, memberRuntime, RUNTIME_WEBVIEW, CONTROL_EVENTS,
@@ -328,4 +328,38 @@ test('a title whose key is Alt and a character of its label shows it underlined 
   assert.equal(mnemonicAt('File', ''), -1);
   const [title] = barTitles([row({ id: 'file', label: 'File', shortcut: 'Alt+F' })]);
   assert.deepEqual([title.shortcut, title.mnemonic], ['Alt+F', 0]);
+});
+
+test('a bar shows the titles that fit and then "»", and never fewer than one', () => {
+  // Four titles of 40 with 2 between them are 166; "»" is 20.
+  const widths = [40, 40, 40, 40];
+  assert.equal(fitTitles(widths, 166, 20, 2), 4, 'they fit exactly: all of them, and no "»"');
+  assert.equal(fitTitles(widths, 165, 20, 2), 3, 'one pixel short: three and "»" (126 + 20)');
+  assert.equal(fitTitles(widths, 145, 20, 2), 2, 'three and "»" need 146');
+  assert.equal(fitTitles(widths, 61, 20, 2), 1);
+  assert.equal(fitTitles(widths, 10, 20, 2), 1, 'too narrow for the first title: it shows all the same, cut short');
+  assert.equal(fitTitles([400], 100, 20, 2), 1, 'a bar of one title has nothing to put under "»"');
+  assert.equal(fitTitles([], 100, 20, 2), 0);
+  // A gap between two groups is no title: the bar does not end on its rule.
+  assert.equal(fitTitles([40, 9, 40, 40], 80, 20, 2, (i) => i === 1), 1, 'File, the rule and "»" would fit; the rule goes under with its group');
+});
+
+test('with titles under "»" the keyboard passes over them and stops on "»" after the last', () => {
+  const rows = [row({ id: 'a', label: 'A' }), row({ id: 'b', label: 'B' }), row({ id: 'c', label: 'C' }), row({ id: 'd', label: 'D', enabled: false })];
+  const hidden = ['c', 'd'];
+  assert.equal(nextTitle(rows, 'b', 1, hidden), MENU_BAR_MORE);
+  assert.equal(nextTitle(rows, MENU_BAR_MORE, 1, hidden), 'a', 'and round to the first');
+  assert.equal(nextTitle(rows, 'a', -1, hidden), MENU_BAR_MORE);
+  assert.equal(nextTitle(rows, '', -1, hidden), MENU_BAR_MORE, 'End is "»"');
+  assert.equal(nextTitle(rows, 'b', 1), 'c', 'a bar that fits has no "»"');
+  assert.match(MENU_BAR_MORE, /^[\u0000-\u001f]/, 'its id is one a row is not given: a row\'s is typed text');
+});
+
+test('the menu under "»" may go one level deeper than a script\'s menu, and only when the surface says', () => {
+  const deep = (levels) => { let items = [{ id: 'leaf', label: 'Leaf' }]; for (let n = 1; n < levels; n += 1) items = [{ id: `l${n}`, label: `L${n}`, items }]; return items; };
+  assert.match(normalizeMenuItems(deep(MENU_MAX_DEPTH + 1)).problem, /levels down/);
+  const read = normalizeMenuItems(deep(MENU_BAR_LEVELS), 1, [], MENU_BAR_LEVELS);
+  assert.equal(read.problem, undefined);
+  assert.deepEqual(read.items[0].items[0].items[0].items[0].path, ['l3', 'l2', 'l1', 'leaf'], 'a row\'s path starts at the title it is under');
+  assert.match(normalizeMenuItems(deep(MENU_BAR_LEVELS + 1), 1, [], MENU_BAR_LEVELS).problem, /levels down/);
 });

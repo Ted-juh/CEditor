@@ -402,8 +402,8 @@ menus' own, as in a control's menu.
 
 Under **Titles**: **Align** puts the titles at the left, the centre or the right of the bar,
 **Padding** is the space either side of a title's text and **Gap** the space between two titles,
-**Font size**, **Bold** and **Font** are the titles' lettering (an empty Font keeps the panel's
-own), **Lit title** says how the title that is lit is drawn (a filled box, a frame, a line under it
+**Font size**, **Bold** and **Font** are the titles' lettering (Font lists the fonts the Text tab
+offers, and its first entry keeps the panel's own), **Lit title** says how the title that is lit is drawn (a filled box, a frame, a line under it
 or a filled capsule) and **Corner** how round it is, and the three colours are a title's text, the
 title that is lit (its menu is open, or the pointer or the keyboard is on it) and that title's
 text when it is filled. The bar itself is an ordinary background: its fill, border and corners are on the
@@ -416,6 +416,13 @@ to its menu. Rows have the same label, id, hint, shortcut, icon and action as an
 the top of the list leaves a gap between two groups of titles. A title with no rows under it is a
 plain item, the way a bar's Help or Panic is: clicking it does what its own action says. A title
 with **Enabled** off is greyed, and its menu cannot be opened.
+
+A bar with more titles than fit shows as many as do and then **»**. Its menu lists the titles that
+are not showing, each with its own menu under it, so nothing is out of reach on a narrow panel: a
+row there does what it does on a wide bar, and a script hears the same `onMenuPick`. The keyboard
+goes from the last title to » and round, and a hidden title's own key drops its menu under ». A
+bar too narrow even for its first title shows it cut short, and its text travels to its end and
+back while the title is lit.
 
 A control set draws a Menu Bar as it draws the rest of the panel: the bar takes the set's field
 colour and corners, the lit title the set's accent and the form of the set's keys (framed on an

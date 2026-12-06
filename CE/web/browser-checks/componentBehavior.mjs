@@ -1153,6 +1153,9 @@ try {
     await field('row3','Row label','Help');
     await props.getByRole('radio',{name:'right',exact:true}).click();await settle();
     await toggle('Bold');
+    // The font is picked from the fonts on offer, the first of which is "the panel's own".
+    const fontPick=props.getByLabel('Menu bar font',{exact:true});assert.equal(await fontPick.inputValue(),'');
+    const fontName=await fontPick.locator('option').nth(1).getAttribute('value');await fontPick.selectOption(fontName);await settle();
     const title=rowId=>node(id).locator(`[data-menubar-item="${rowId}"]`);
     const row=()=>page.locator('.script-menu.placed .menu-row[data-id="row2"]');
     const verify=async()=>{
@@ -1160,6 +1163,8 @@ try {
       const bar=await node(id).boundingBox(),help=await title('row3').boundingBox();
       assert.ok(Math.abs(help.x+help.width-(bar.x+bar.width))<8,'titles aligned right end at the right of the bar');
       assert.equal(await node(id).locator('.menubar').evaluate(el=>getComputedStyle(el).fontWeight),'600');
+      assert.ok((await node(id).locator('.menubar').evaluate(el=>getComputedStyle(el).fontFamily)).includes(fontName),`the titles are in ${fontName}`);
+      await tab('Menu bar');assert.equal(await props.getByLabel('Menu bar font',{exact:true}).inputValue(),fontName,'and the tab says so');
       await props.getByTitle('Enter Preview',{exact:true}).click();
       const b=await title('row1').boundingBox();
       await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
