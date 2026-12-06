@@ -177,6 +177,25 @@
     });
   });
 
+  // The lit row of each level: a label that is cut short there travels. Measured in the page, as
+  // only the page knows whether a label fits.
+  $effect(() => {
+    active; open; places;
+    tick().then(() => {
+      for (const el of levelEls) {
+        if (!el) continue;
+        for (const label of el.querySelectorAll('.label.travels')) label.classList.remove('travels');
+        const label = el.querySelector('.menu-row.on .label, .menu-row.open .label');
+        const over = label ? label.scrollWidth - label.clientWidth : 0;
+        if (over > 1) {
+          label.style.setProperty('--travel', `${-over}px`);
+          label.style.setProperty('--travel-time', `${Math.max(1.5, over / 30)}s`);
+          label.classList.add('travels');
+        }
+      }
+    });
+  });
+
   function setActive(level, index) {
     const next = active.slice(0, level + 1);
     while (next.length <= level) next.push(-1);
@@ -353,7 +372,7 @@
               {:else if icon?.vector}<span class="row-icon" style={`-webkit-mask-image:url("${icon.url}");mask-image:url("${icon.url}");`}></span>
               {:else if icon}<img class="row-icon" src={icon.url} alt="" />{/if}
             </span>
-            <span class="label">{item.label}</span>
+            <span class="label"><span class="label-text">{item.label}</span></span>
             {#if item.hint}<span class="hint">{item.hint}</span>{/if}
             {#if item.items?.length}<span class="more" aria-hidden="true"><ChevronRight size={13} /></span>{/if}
           </div>
@@ -431,6 +450,12 @@
     mask: center / contain no-repeat;
   }
   .label { overflow: hidden; text-overflow: ellipsis; }
+  /* A label too long for the menu is cut with an ellipsis; on the lit row it travels to its end and
+     back instead, so it can be read (see the effect that measures it). */
+  .label:global(.travels) { text-overflow: clip; }
+  .label:global(.travels) .label-text { display: inline-block; animation: label-travel var(--travel-time, 3s) ease-in-out 0.5s infinite alternate; }
+  @keyframes label-travel { from { transform: translateX(0); } to { transform: translateX(var(--travel, 0px)); } }
+  @media (prefers-reduced-motion: reduce) { .label:global(.travels) .label-text { animation: none; } }
   .hint { margin-left: 14px; color: var(--menu-dim, #8E99A5); font-size: 11px; }
   .more { color: var(--menu-dim, #9AA5B1); }
 </style>

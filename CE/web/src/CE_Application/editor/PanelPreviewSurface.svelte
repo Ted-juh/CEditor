@@ -1051,16 +1051,40 @@
     const part = sourceOf(controlById(id), barTitleAt(event))?.part ?? '';
     if (barHover.id === id && barHover.part === part) return;
     barHover = { id, part };
-    // A title's key that its label cannot show (it shows Alt and one of its own letters, underlined)
-    // is said by a tooltip. On the bar's box, since that is what the pointer is over: a title takes
-    // no pointer events of its own.
-    const title = part && part !== MENU_BAR_MORE ? barTitles(barRows(controlById(id))).find((entry) => entry.id === part) : null;
-    // The bar's own tooltip, if its author gave it one, is kept for wherever no such title is.
-    if (el.dataset.ownTitle == null) el.dataset.ownTitle = el.getAttribute('title') ?? '';
-    const tip = title?.shortcut && title.mnemonic < 0 ? `${title.label} (${title.shortcut})` : el.dataset.ownTitle;
-    if (tip) el.setAttribute('title', tip); else el.removeAttribute('title');
     handleSurfacePointerOver(event);
   }
+
+  /* A title's key that its label cannot show (it shows Alt and one of its own letters, underlined)
+   * is said by a tip under the title: when the pointer has rested on it, or the keyboard is on it,
+   * and no menu is open. Drawn by the panel, in the colours its menus have, since a browser's own
+   * tooltip comes in the browser's colours and never for the keyboard. */
+  const BAR_TIP_AFTER = 450;
+  let barTip = $state(null);   // { label, keys, left, top } in the panel's pixels
+  let barTipTimer = 0;
+  $effect(() => {
+    const at = barLit.id ? barLit : barHover;
+    const fromKeys = !!barLit.id;
+    clearTimeout(barTipTimer);
+    barTip = null;
+    if ($scriptMenu || !at.id || !at.part || at.part === MENU_BAR_MORE) return undefined;
+    const title = barTitles(barRows(controlById(at.id))).find((entry) => entry.id === at.part);
+    if (!title?.shortcut || title.mnemonic >= 0) return undefined;
+    barTipTimer = setTimeout(() => {
+      const el = surfaceRef?.querySelector?.(`[data-control-id="${CSS.escape(at.id)}"] [data-menubar-item="${CSS.escape(at.part)}"]`);
+      const box = el?.getBoundingClientRect?.();
+      const whole = surfaceRef?.getBoundingClientRect?.();
+      if (!box || !whole) return;
+      const k = scale || 1;
+      const below = (box.bottom - whole.top) / k + 5;
+      barTip = {
+        label: title.label, keys: title.shortcut,
+        left: Math.max(4, (box.left - whole.left) / k),
+        // Under the title, or over it at the foot of the panel.
+        top: below + 24 > panel.height ? (box.top - whole.top) / k - 27 : below,
+      };
+    }, fromKeys ? 0 : BAR_TIP_AFTER);
+    return () => clearTimeout(barTipTimer);
+  });
 
   /* The keyboard on a menu button and on a Menu Bar. Enter, Space and Down open the menu with its
    * first row lit, which is what those keys do on a menu button anywhere; on a bar, Left and Right
@@ -10205,10 +10229,25 @@
       </div>
     {/if}
   {/if}
+  {#if barTip}
+    <div class="bar-tip" role="tooltip" data-themed={menuTheme ? (menuTheme.light ? 'light' : 'dark') : null}
+      style:left={`${barTip.left}px`} style:top={`${barTip.top}px`}
+      style:--tip-bg={menuTheme?.bg} style:--tip-text={menuTheme?.text} style:--tip-dim={menuTheme?.dim} style:--tip-border={menuTheme?.border}
+      style:font-family={menuTheme?.font || null}>
+      <span>{barTip.label}</span><kbd>{barTip.keys}</kbd>
+    </div>
+  {/if}
   <ScriptMenu surface={surfaceRef} {scale} panelWidth={panel.width} panelHeight={panel.height} onstep={stepMenuBar} theme={menuTheme} />
 </div>
 
 <style>
+  .bar-tip {
+    position: absolute; z-index: 60; display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 7px;
+    box-sizing: border-box; white-space: nowrap; pointer-events: none;
+    background: var(--tip-bg, #202020); color: var(--tip-text, #E6E6E6); border: 1px solid var(--tip-border, #3A3A3A); border-radius: 4px;
+    font: 11px 'IBM Plex Sans', system-ui, sans-serif; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  }
+  .bar-tip kbd { font: inherit; color: var(--tip-dim, #9A9A9A); }
   .combobox-search { box-sizing: border-box; width: 100%; min-width: 0; padding: 6px; background: #1a1a1a; color: #ddd; border: 1px solid #444; font: inherit; }
   .combobox-empty { padding: 8px; color: #aaa; }
   .panel-surface {

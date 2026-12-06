@@ -23,7 +23,7 @@
  *   shortcut   a row's own key does what picking it does with the menu shut, and the row shows the
  *              key; a title's key opens its menu, or runs a plain title; a key under a greyed title
  *              does nothing; a key a script gave a row works the same; a title's key that its
- *              label cannot show is in a tooltip
+ *              label cannot show is in a tip under it, for the pointer at rest and the keyboard
  *   press      a bar that opens on press: press a title, drag to a row, let go picks it; its
  *              titles sit at the right, and the lit row is in the bar's accent
  *   hover      a bar that opens on hover: resting on a title opens it, the next title takes over,
@@ -34,6 +34,9 @@
  *              rest with their own menus under them; a row there does what it does on a wide bar
  *              and says the same to the script; Right goes from the last title to "»" and round; a
  *              hidden title's key opens its menu under "»"; a plain title in the list runs
+ *   deep       three levels under "»" near the panel's edge: the third is over neither row that led
+ *              to it and inside the panel, and its row is reached; a label longer than the menu
+ *              travels on the lit row
  *   cut        a bar too narrow for its first title cuts it short, and its text travels while lit
  *
  * Run by `npm run test:browser` (after the scenery build, as playerInbound is).
@@ -304,11 +307,32 @@ try {
   await page.keyboard.press('Alt+k');
   await pause(200);
   assert.ok(!(await trace()).some((line) => line.includes('never')), 'a key under a greyed title does nothing');
-  // A title's key that is no letter of its label cannot be underlined there, so a tooltip says
-  // it; a title whose key is underlined needs none.
-  const tipOver = async (id) => { const at = await titleBox(id); await page.mouse.move(at.x, at.y, { steps: 2 }); await pause(60); return page.evaluate(() => document.querySelector('[data-control-id="Bar"]').getAttribute('title')); };
-  assert.equal(await tipOver('file'), 'File (Alt+1)');
-  assert.equal(await tipOver('edit'), null, 'Edit shows Alt+E in its label');
+  // A title's key that is no letter of its label cannot be underlined there, so a tip under the
+  // title says it once the pointer has rested there; a title whose key is underlined has none.
+  const tip = () => page.evaluate(() => { const el = document.querySelector('.bar-tip'); if (!el) return null; const box = el.getBoundingClientRect(); return { text: [...el.children].map((c) => c.textContent), top: box.top, left: box.left }; });
+  const overTitle = async (id) => { const at = await titleBox(id); await page.mouse.move(at.x, at.y, { steps: 2 }); return at; };
+  // (The keyboard is still on Panic from its key above, and the lit title is the one a tip is for.)
+  await page.focus('[data-control-id="Bar"]');
+  await page.keyboard.press('Escape');
+  const fileAt = await overTitle('file');
+  assert.equal(await tip(), null, 'not at once');
+  await until(async () => !!(await tip()), 'the tip comes when the pointer has rested');
+  const shownTip = await tip();
+  assert.deepEqual(shownTip.text, ['File', 'Alt+1']);
+  assert.ok(shownTip.top >= fileAt.bottom && Math.abs(shownTip.left - fileAt.left) < 3, 'under its title');
+  await overTitle('edit');
+  await pause(700);
+  assert.equal(await tip(), null, 'Edit shows Alt+E in its label');
+  // The keyboard gets it too, at once; and an open menu has none.
+  await page.focus('[data-control-id="Bar"]');
+  await page.keyboard.press('Home');
+  await until(async () => (await tip())?.text[1] === 'Alt+1', 'the keyboard on File shows its key');
+  await page.keyboard.press('Enter');
+  await shown();
+  assert.equal(await tip(), null, 'no tip over an open menu');
+  await page.keyboard.press('Escape');
+  await gone();
+  await page.keyboard.press('Escape');
   console.log('PASS shortcut');
 
   // press
@@ -439,6 +463,44 @@ try {
   await gone();
   }
   console.log('PASS overflow');
+
+  // deep
+  await page.evaluate(() => window.__player.load('barDeep'));
+  await page.waitForFunction(() => !!document.querySelector('[data-menubar-item="go"]'), null, { timeout: 30000 });
+  await until(async () => (await titles()).join() === 'Go,»', 'Go fits and the rest are under »');
+  await clickTitle('\u0001more');
+  await shown();
+  const fileRow = await rowPoint(0, 'file');
+  await page.mouse.move(fileRow.x, fileRow.y, { steps: 3 });
+  await shown(2);
+  const recentRow = await rowPoint(1, 'recent');
+  await page.mouse.move(recentRow.x, recentRow.y, { steps: 3 });
+  await shown(3);
+  const deep = await page.evaluate(() => {
+    const rect = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+    const levels = [...document.querySelectorAll('.script-menu.placed')];
+    return { levels: levels.map(rect), open: levels.slice(0, 2).map((el) => rect(el.querySelector('.menu-row.open'))), panel: rect(document.querySelector('.panel-surface')) };
+  });
+  const meets = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  const third = deep.levels[2];
+  assert.ok(!meets(third, deep.open[0]) && !meets(third, deep.open[1]), `the third level is over neither row that led to it (${JSON.stringify(deep)})`);
+  assert.ok(third.left >= deep.panel.left && third.right <= deep.panel.right && third.bottom <= deep.panel.bottom, 'and inside the panel');
+  assert.ok(deep.levels[1].right <= deep.panel.right, 'as the second is');
+  // A label longer than the menu is cut with an ellipsis, and travels on the row that is lit.
+  const newRow = await rowPoint(1, 'new');
+  const labelState = () => page.evaluate(() => { const l = document.querySelectorAll('.script-menu.placed')[1].querySelector('.menu-row[data-id="new"] .label'); return { cut: l.scrollWidth > l.clientWidth + 1, travels: l.classList.contains('travels'), x: l.querySelector('.label-text').getBoundingClientRect().left }; });
+  const unlit = await labelState();
+  assert.ok(unlit.cut && !unlit.travels, `the long row is cut, and still while it is not lit (${JSON.stringify(unlit)})`);
+  await page.mouse.move(newRow.x, newRow.y, { steps: 3 });
+  await until(async () => { const now = await labelState(); return now.travels && now.x < unlit.x - 5; }, 'lit, its label travels');
+  // The row three levels down is reached and does what it says.
+  await page.mouse.move(recentRow.x, recentRow.y, { steps: 3 });
+  await shown(3);
+  await pickRow(2, 'first');
+  await gone();
+  await until(async () => (await value('tempo')) === 90, 'the row three levels down set the tempo');
+  assert.ok(await said('BAR file first file/recent/first Tempo to 90'));
+  console.log('PASS deep');
 
   // cut
   await load('barCut');

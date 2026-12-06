@@ -360,7 +360,8 @@ The control a row changes is the one whose menu it is, unless you name another i
 that sets a value is ticked while the control holds that value. To make a submenu, choose a row in
 another row's **Under** list; a menu goes three levels deep at most. A submenu opens beside its row,
 to the right or else the left; in a panel with room for neither it opens under the row or above
-it, never over the rows that led to it. **Enabled** off greys a row,
+it, never over the rows that led to it. A label too long for its menu is cut with an ellipsis, and
+travels to its end and back while its row is lit. **Enabled** off greys a row,
 **Danger** draws it as a warning, and the arrows move a row up and down the list.
 
 **Shortcut** gives a row a key of its own, written as a key and its modifiers joined by +, such
@@ -372,8 +373,8 @@ it: the panel's panic key, the editor's own keys such as Ctrl+S, keys a DAW take
 another row of the same menu already has. If a script makes a shortcut on the same key with
 `ce.keys.shortcut`, the script's wins. On a Menu Bar a title can have a key too: it opens the
 title's menu, which is how Alt+F opens File. When a title's key is Alt and a letter or digit of
-its label, that character is underlined on the bar. Any other key of a title is in the tooltip that
-shows while the pointer rests on it.
+its label, that character is underlined on the bar. Any other key of a title shows in a tip
+under it, when the pointer has rested on the title or the keyboard is on it.
 
 **MIDI learn** is for whoever plays the panel, not for you building it: what it learns is kept
 while the panel is open and is not saved in the panel. To tie a controller to a control for good,

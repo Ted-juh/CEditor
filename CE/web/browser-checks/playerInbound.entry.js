@@ -244,7 +244,7 @@ const panelWithOwnMenusHeard = withOwnMenus([
 
 // A Menu Bar (playerMenuBar.mjs): one control, four titles. File has a submenu, Edit's rows are a
 // script's to answer, Panic is a title with no rows (a plain item) and Locked is greyed.
-function withMenuBar(scripts, bar = {}, { barWidth = 320, fileLabel = 'File' } = {}) {
+function withMenuBar(scripts, bar = {}, { barWidth = 320, fileLabel = 'File', lead = false, newLabel = 'New' } = {}) {
   return {
     ...panelDocument,
     width: 520,
@@ -257,8 +257,9 @@ function withMenuBar(scripts, bar = {}, { barWidth = 320, fileLabel = 'File' } =
         MenuBar: {
           ...bar,
           rows: [
+            ...(lead ? [menuRow({ id: 'go', label: 'Go' })] : []),
             menuRow({ id: 'file', label: fileLabel }),
-            menuRow({ id: 'new', label: 'New', icon: 'ic-new', iconName: 'New', hint: 'Ctrl+N', parent: 'file' }),
+            menuRow({ id: 'new', label: newLabel, icon: 'ic-new', iconName: 'New', hint: 'Ctrl+N', parent: 'file' }),
             menuRow({ id: 'low', label: 'Cutoff low', action: 'setValue', target: 'cutoff', value: '10', parent: 'file', shortcut: 'Alt+L' }),
             { id: 'sep1', separator: true, parent: 'file' },
             menuRow({ id: 'recent', label: 'Recent', parent: 'file' }),
@@ -311,6 +312,9 @@ const panelWithBarSet = { ...withMenuBar(barScripts), controlSet: { id: 'tolex' 
 const panelWithBarNarrow = withMenuBar(barScripts, {}, { barWidth: 96 });
 // Too narrow even for its first title, which is cut short and travels while it is lit.
 const panelWithBarCut = withMenuBar(barScripts, {}, { barWidth: 96, fileLabel: 'File and everything else' });
+// Three levels under "»" with the panel's edge close: Go fits, File is under "»" with its Recent
+// submenu, and one row is longer than a menu may be wide.
+const panelWithBarDeep = withMenuBar(barScripts, {}, { barWidth: 70, lead: true, newLabel: 'New from a template with a name that no menu of any reasonable width could hold in full' });
 const panelWithBarHover = withMenuBar(barScripts, { opens: 'hover', align: 'center', menuWidth: 240 });
 
 // What a script says to and asks of the person at the panel (playerUi.mjs): a message, a status
@@ -339,7 +343,7 @@ profileSources.set({
 mount(Player, { target: document.getElementById('host') });
 
 window.__player = {
-  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : variant === 'ui' ? panelWithUi : variant === 'own' ? panelWithOwnMenus : variant === 'ownHeard' ? panelWithOwnMenusHeard : variant === 'bar' ? panelWithBar : variant === 'barPress' ? panelWithBarPress : variant === 'barHover' ? panelWithBarHover : variant === 'barSet' ? panelWithBarSet : variant === 'barNarrow' ? panelWithBarNarrow : variant === 'barCut' ? panelWithBarCut : panelDocument }),
+  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : variant === 'ui' ? panelWithUi : variant === 'own' ? panelWithOwnMenus : variant === 'ownHeard' ? panelWithOwnMenusHeard : variant === 'bar' ? panelWithBar : variant === 'barPress' ? panelWithBarPress : variant === 'barHover' ? panelWithBarHover : variant === 'barSet' ? panelWithBarSet : variant === 'barNarrow' ? panelWithBarNarrow : variant === 'barCut' ? panelWithBarCut : variant === 'barDeep' ? panelWithBarDeep : panelDocument }),
   // What the panel's scripts said, and a control's preview session (playerKeys.mjs).
   trace: () => get(scriptTrace).map((t) => t.message),
   session: (controlId) => get(panelPreviewSessions)?.[controlId] ?? null,
