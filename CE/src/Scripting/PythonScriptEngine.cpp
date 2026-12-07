@@ -6990,6 +6990,10 @@ __WEBVIEW_ONLY = [
   "stepSequencerVelocity","stepSequencerClear","stepSequencerLabel","stepSequencerNote",
   "stepSequencerChannel","stepSequencerMute","stepSequencerRead","stepSequencerSize",
   "stepSequencerFill","stepSequencerInsert","stepSequencerRemove",
+# @module ce.components.keyboard
+  "keyboardLowNote","keyboardHighNote","keyboardOctave","keyboardTranspose","keyboardChannel",
+  "keyboardVelocity","keyboardLatch","keyboardScaleLock","keyboardKey","keyboardScale",
+  "keyboardFollowPanelKey","keyboardShowLabels","keyboardRead",
 ]
 # @module -
 def __webviewOnly(name):
@@ -7994,8 +7998,9 @@ __CE_MODULES = {
     "ce.components.tabcontainer": { "edge": "tabContainerEdge", "fill": "tabContainerFill", "insert": "tabContainerInsert", "label": "tabContainerLabel", "page": "tabContainerPage", "read": "tabContainerRead", "remove": "tabContainerRemove", "showStrip": "tabContainerShowStrip", "size": "tabContainerSize" },
     "ce.components.listbox": { "confirmMode": "listboxConfirmMode", "density": "listboxDensity", "dragScroll": "listboxDragScroll", "emptyText": "listboxEmptyText", "filterBox": "listboxFilterBox", "highlightMatch": "listboxHighlightMatch", "keyboardNav": "listboxKeyboardNav", "momentum": "listboxMomentum", "multiSelect": "listboxMultiSelect", "nowPlaying": "listboxNowPlaying", "read": "listboxRead", "recallOnSelect": "listboxRecallOnSelect", "scrollIntoView": "listboxScrollIntoView", "scrollMode": "listboxScrollMode", "showBadges": "listboxShowBadges", "showIcons": "listboxShowIcons", "showSwatch": "listboxShowSwatch", "twoLine": "listboxTwoLine", "typeAhead": "listboxTypeAhead" },
     "ce.components.stepsequencer": { "bpm": "stepSequencerBpm", "channel": "stepSequencerChannel", "clear": "stepSequencerClear", "direction": "stepSequencerDirection", "division": "stepSequencerDivision", "fill": "stepSequencerFill", "gate": "stepSequencerGate", "insert": "stepSequencerInsert", "label": "stepSequencerLabel", "length": "stepSequencerLength", "mute": "stepSequencerMute", "note": "stepSequencerNote", "read": "stepSequencerRead", "remove": "stepSequencerRemove", "running": "stepSequencerRunning", "size": "stepSequencerSize", "step": "stepSequencerStep", "sync": "stepSequencerSync", "velocity": "stepSequencerVelocity" },
+    "ce.components.keyboard": { "channel": "keyboardChannel", "followPanelKey": "keyboardFollowPanelKey", "highNote": "keyboardHighNote", "key": "keyboardKey", "latch": "keyboardLatch", "lowNote": "keyboardLowNote", "octave": "keyboardOctave", "read": "keyboardRead", "scale": "keyboardScale", "scaleLock": "keyboardScaleLock", "showLabels": "keyboardShowLabels", "transpose": "keyboardTranspose", "velocity": "keyboardVelocity" },
 }
-__CE_ORDER = ["ce.core","ce.midi","ce.device","ce.math","ce.format","ce.music","ce.time","ce.anim","ce.ui","ce.draw","ce.panel","ce.storage","ce.image","ce.patch","ce.osc","ce.daw","ce.mpe","ce.ci","ce.file","ce.verify","ce.keys","ce.text","ce.components.split","ce.components.phrase","ce.components.recorder","ce.components.harmony","ce.components.setlist","ce.components.arp","ce.components.chordpad","ce.components.noteribbon","ce.components.drumpads","ce.components.turing","ce.components.looper","ce.components.orbit","ce.components.kinetic","ce.components.constellation","ce.components.timbre","ce.components.router","ce.components.macro","ce.components.matrix","ce.components.constraint","ce.components.envelope","ce.components.ribbon","ce.components.crossfader","ce.components.joystick","ce.components.meter","ce.components.transport","ce.components.panic","ce.components.lcd","ce.components.pixel","ce.components.tabcontainer","ce.components.listbox","ce.components.stepsequencer"]
+__CE_ORDER = ["ce.core","ce.midi","ce.device","ce.math","ce.format","ce.music","ce.time","ce.anim","ce.ui","ce.draw","ce.panel","ce.storage","ce.image","ce.patch","ce.osc","ce.daw","ce.mpe","ce.ci","ce.file","ce.verify","ce.keys","ce.text","ce.components.split","ce.components.phrase","ce.components.recorder","ce.components.harmony","ce.components.setlist","ce.components.arp","ce.components.chordpad","ce.components.noteribbon","ce.components.drumpads","ce.components.turing","ce.components.looper","ce.components.orbit","ce.components.kinetic","ce.components.constellation","ce.components.timbre","ce.components.router","ce.components.macro","ce.components.matrix","ce.components.constraint","ce.components.envelope","ce.components.ribbon","ce.components.crossfader","ce.components.joystick","ce.components.meter","ce.components.transport","ce.components.panic","ce.components.lcd","ce.components.pixel","ce.components.tabcontainer","ce.components.listbox","ce.components.stepsequencer","ce.components.keyboard"]
 __CE_META = [
     { "id": "ce.core", "version": "1.1", "runtime": "any" },
     { "id": "ce.midi", "version": "1.3", "runtime": "any" },
@@ -8050,6 +8055,7 @@ __CE_META = [
     { "id": "ce.components.tabcontainer", "version": "1.0", "runtime": "webview" },
     { "id": "ce.components.listbox", "version": "1.0", "runtime": "webview" },
     { "id": "ce.components.stepsequencer", "version": "1.0", "runtime": "webview" },
+    { "id": "ce.components.keyboard", "version": "1.0", "runtime": "webview" },
 ]
 __CE_VALUES = { "state": True }
 __CE_GATE_MSG = "{member}() needs the {module} module, which this panel has not enabled. Add \"{module}\" to the panel's Scripting Modules (Export tab) — or clear the list to let it follow the scripts automatically."

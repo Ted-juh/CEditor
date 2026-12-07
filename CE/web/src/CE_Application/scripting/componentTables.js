@@ -74,6 +74,9 @@ export const LCD_SCROLL_MODES = ['loop', 'bounce'];
 export const PIXEL_LAYOUT_TRANSITIONS = ['none', 'fade', 'slide'];
 // The Listbox's choices are read by its renderer and by the preview's key and wheel handling, not
 // from a table. Held to ListboxEditor's own pickers by componentEnums.test.js.
+// What the Keyboard does with a key outside its scale: keyboardLayout compares the strings, and
+// KeyboardEditor's picker is the list. Held to it by componentEnums.test.js.
+export const KEYBOARD_SCALE_LOCKS = ['off', 'quantize', 'refuse'];
 export const LISTBOX_DENSITIES = ['comfortable', 'compact'];
 export const LISTBOX_SCROLL_MODES = ['line', 'smooth'];
 export const LISTBOX_TYPE_AHEAD = ['off', 'prefix', 'fuzzy'];
@@ -146,6 +149,8 @@ export const VERB_VALUES = {
   'transport.source': TRANSPORT_SOURCES,
   'panic.scope': PANIC_SCOPES,
   'tabcontainer.edge': TAB_EDGES,
+  'keyboard.scale': SCALE_NAMES,
+  'keyboard.scaleLock': KEYBOARD_SCALE_LOCKS,
   'stepsequencer.division': STEP_DIVISION_IDS,
   'stepsequencer.direction': STEP_DIRECTIONS,
   'listbox.density': LISTBOX_DENSITIES,

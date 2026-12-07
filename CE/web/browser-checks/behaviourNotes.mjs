@@ -625,6 +625,48 @@ try {
     await kit.preview(false);
   }
 
+  // ce.components.keyboard: a script sets what a key sends, and the next press sends that.
+  await kit.fresh();
+  {
+    const K = 'Keyboard';
+    const kid = await kit.make(K, { 'Core.name': 'ScriptKeys', 'Transform.width': 520, 'Transform.height': 150,
+      'Keyboard.lowNote': 48, 'Keyboard.highNote': 72 });
+    await kit.preview(true);
+    await kit.settle(600);
+    const say = (member, ...args) => kit.script('keyboard', member, 'ScriptKeys', ...args);
+    const press = async (index) => {
+      await kit.forget();
+      const spot = await kit.spot(kid, 'svg.keyboard rect', index, 0.8);
+      await kit.page.mouse.move(spot.x, spot.y);
+      await kit.page.mouse.down();
+      await kit.settle(110);
+      await kit.page.mouse.up();
+      await kit.settle(110);
+      return ons(await kit.notes())[0] ?? null;
+    };
+
+    const set = [await say('keyboardOctave', 1), await say('keyboardTranspose', -2),
+      await say('keyboardChannel', 5), await say('keyboardVelocity', 64)];
+    const sent = await press(0);
+    led.check(K, 'keyboard.octave / transpose / channel / velocity',
+      'a script moves the keyboard up an octave and down two semitones, onto channel 5 at velocity 64, and the first key sends exactly that',
+      { set: true, note: 58, channel: 5, velocity: 64 },
+      { set: set.every((x) => x === true), note: sent?.note, channel: sent?.channel, velocity: sent?.velocity });
+
+    await say('keyboardOctave', 0);
+    await say('keyboardTranspose', 0);
+    const keyed = [await say('keyboardKey', 'd'), await say('keyboardScale', 'major'), await say('keyboardScaleLock', 'refuse')];
+    const refusedKey = await press(0);          // C, which D major does not have
+    const locked = await say('keyboardScaleLock', 'quantize');
+    const moved = await press(0);
+    led.check(K, 'keyboard.key / scale / scaleLock',
+      'in D major a C is outside the scale: told to refuse, the key sends nothing; told to quantize, it sends the B below, the nearer of the two as near',
+      { keyed: true, refused: null, locked: true, moved: 47, key: 2, badLock: false },
+      { keyed: keyed.every((x) => x === true), refused: refusedKey?.note ?? null, locked, moved: moved?.note,
+        key: await say('keyboardRead', 'key'), badLock: await say('keyboardScaleLock', 'maybe') });
+  }
+  await kit.preview(false);
+
 
   // =============================================================================================
   // NOTE RIBBON — 26 properties.

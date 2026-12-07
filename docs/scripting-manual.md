@@ -15436,6 +15436,237 @@ Good to know:
 
 *Short name: `listboxRead`.*
 
+#### ce.components.keyboard: Keyboard
+
+A piano keyboard to play notes from: which keys it has, what it sends for them, whether keys stay down, and what it does with a key outside its scale.
+
+##### `ce.components.keyboard.lowNote(target, lowNote) -> boolean`
+
+Set the lowest key it draws.
+
+Example: `ce.components.keyboard.lowNote("Keys", 36)` starts the keyboard at note 36.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `lowNote` (number, required): MIDI note number.<br>Above `highNote()`: the two change places.<br>Range: 0 ↔ 127, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: 48.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardLowNote`.*
+
+##### `ce.components.keyboard.highNote(target, highNote) -> boolean`
+
+Set the highest key it draws.
+
+Example: `ce.components.keyboard.highNote("Keys", 96)` ends the keyboard at note 96.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `highNote` (number, required): MIDI note number.<br>Below `lowNote()`: the two change places.<br>Range: 0 ↔ 127, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: 72.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardHighNote`.*
+
+##### `ce.components.keyboard.octave(target, octave) -> boolean`
+
+Shift every note it sends by whole octaves.
+
+Example: `ce.components.keyboard.octave("Keys", 1)` sends every key an octave higher.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `octave` (number, required): Octaves; below 0 is down.<br>Range: -4 ↔ 4, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The keys drawn stay where they are. A note shifted past 0 or 127 is sent as 0 or 127.
+- Default: 0.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardOctave`.*
+
+##### `ce.components.keyboard.transpose(target, transpose) -> boolean`
+
+Shift every note it sends by semitones.
+
+Example: `ce.components.keyboard.transpose("Keys", -2)` sends every key two semitones lower.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `transpose` (number, required): Semitones; below 0 is down.<br>Range: -24 ↔ 24, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Added to `octave()`.
+- Default: 0.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardTranspose`.*
+
+##### `ce.components.keyboard.channel(target, channel) -> boolean`
+
+Set the MIDI channel it sends on.
+
+Example: `ce.components.keyboard.channel("Keys", 2)` sends its notes on channel 2.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `channel` (number, required): MIDI channel.<br>Range: 1 ↔ 16, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: 1.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardChannel`.*
+
+##### `ce.components.keyboard.velocity(target, velocity) -> boolean`
+
+Set how hard every key plays.
+
+Example: `ce.components.keyboard.velocity("Keys", 127)` plays every key at full velocity.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `velocity` (number, required): Velocity.<br>Range: 1 ↔ 127, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: 100.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardVelocity`.*
+
+##### `ce.components.keyboard.latch(target [, latch]) -> boolean`
+
+Keep a key down until it is pressed again, or let it up with the pointer.
+
+Example: `ce.components.keyboard.latch("Keys")` switches the latch on if it is off, and off if it is on.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `latch` (true or false, optional): true: a press holds the key, and a second press lets it go.<br>false: the key is down while the pointer is.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardLatch`.*
+
+##### `ce.components.keyboard.scaleLock(target, scaleLock) -> boolean`
+
+Set what a key outside the scale does.
+
+Example: `ce.components.keyboard.scaleLock("Keys", "quantize")` moves a key outside the scale to the nearest note in it.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `scaleLock` (text, required): "off": it plays.<br>"quantize": the nearest note of the scale plays instead; the lower one where two are as near.<br>"refuse": nothing plays.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The scale is `key()` and `scale()`. Keys outside it are shaded whichever is chosen.
+- Default: "off".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardScaleLock`.*
+
+##### `ce.components.keyboard.key(target, key) -> boolean`
+
+Set the key of its scale.
+
+Example: `ce.components.keyboard.key("Keys", "F#")` shades and locks the keys in F♯.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `key` (number or name, required): The key's note: "C", "F#", "Eb", in any case; or a number, 0 C to 11 B.<br>Past 11 or below 0: round the octave; 12 is C.<br>A fraction: rounded.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Following the panel's key: replaced at its next change.
+- Default: 0 (C).
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardKey`.*
+
+##### `ce.components.keyboard.scale(target, scale) -> boolean`
+
+Set its scale.
+
+Example: `ce.components.keyboard.scale("Keys", "dorian")` shades and locks the keys to the Dorian scale.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `scale` (text, required): One of "major", "minor", "harmonicMinor", "melodicMinor", "dorian", "phrygian", "lydian", "mixolydian", "locrian", "pentatonicMaj", "pentatonicMin" or "blues". Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Following the panel's key: replaced at its next change.
+- Default: "major".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardScale`.*
+
+##### `ce.components.keyboard.followPanelKey(target [, followPanelKey]) -> boolean`
+
+Follow the panel's key and scale, or keep its own.
+
+Example: `ce.components.keyboard.followPanelKey("Keys", true)` takes the panel's key and scale, and changes with them.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `followPanelKey` (true or false, optional): true: the panel's key and scale, at once and at every change.<br>false: its own.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: false.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardFollowPanelKey`.*
+
+##### `ce.components.keyboard.showLabels(target [, showLabels]) -> boolean`
+
+Show or hide the octave names on the C keys.
+
+Example: `ce.components.keyboard.showLabels("Keys")` shows the labels if they are hidden, and hides them if they are shown.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `showLabels` (true or false, optional): true: shown, where a key is wide enough for one.<br>false: hidden.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardShowLabels`.*
+
+##### `ce.components.keyboard.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.keyboard.read("Keys")` gives every setting as a table.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `keyboardRead`.*
+
 
 ### Displays
 
