@@ -39,6 +39,7 @@ const TYPE_FOR_SECTION = {
   Matrix: 'Matrix', Constraint: 'Constraint', Envelope: 'Envelope', Ribbon: 'Ribbon',
   Crossfader: 'Crossfader', Joystick: 'VectorJoystick', Meter: 'Meter', Transport: 'Transport',
   Panic: 'Panic', Display: 'LcdDisplay', Pixel: 'PixelDisplay',
+  TabContainer: 'TabContainer',
 };
 
 /** A panel carrying one control per family, and an api with every component module declared. */

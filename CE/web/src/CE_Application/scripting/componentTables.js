@@ -39,6 +39,7 @@ import { JOYSTICK_RETURN_AXES } from '../utils/joystickLayout.js';
 import { METER_SCALES } from '../utils/meterLayout.js';
 import { TRANSPORT_SOURCES } from '../utils/transportLayout.js';
 import { PANIC_SCOPES } from '../utils/panicLayout.js';
+import { TAB_EDGES } from '../utils/tabContainerLayout.js';
 import { VOICINGS, HARMONY_MODES, OUT_OF_KEY, VOICE_LEADING, MEMORY_PRESETS } from '../utils/harmoniserLayout.js';
 import { SPLIT_PRESETS } from '../utils/splitZoneLayout.js';
 import { PHRASE_SEEDS, PHRASE_DIRECTIONS } from '../utils/phraseLayout.js';
@@ -137,6 +138,7 @@ export const VERB_VALUES = {
   'meter.scale': METER_SCALES,
   'transport.source': TRANSPORT_SOURCES,
   'panic.scope': PANIC_SCOPES,
+  'tabcontainer.edge': TAB_EDGES,
   'lcd.scroll': LCD_SCROLLS,
   'lcd.cursor': LCD_CURSORS,
   'pixel.anim': PIXEL_ANIM_MODES,

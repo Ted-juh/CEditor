@@ -78,6 +78,8 @@ const CHORDS_ONLY = 'Only in "chords" mode.';
 const TRANSPORT_FOLLOWING = 'While `source()` is "external" or "host": not used.';
 // An Envelope's points (envelopeLayout.js): how many, and where one may go, between its neighbours with
 // the first at 0 and the last at 1, as envDragNode keeps a drag.
+// A Tab Container's pages (tabContainerLayout.tabPages): never fewer than one.
+const tabPageCount = (c) => (Array.isArray(c?.pages) && c.pages.length ? c.pages.length : 1);
 const envelopePointCount = (c) => (Array.isArray(c?.points) && c.points.length ? c.points.length : 4);
 const envelopePointRange = (c, at) => curvePointRange(c?.points, at);
 /** Where breakpoint `at` of a curve may go: between its neighbours, the first at 0 and the last at 1
@@ -1742,6 +1744,26 @@ export const COMPONENT_FAMILIES = [
         notes: ['Default: hidden.'] }),
       v('showGrid', 'showGrid', BOOL, { toggle: true, doc: 'Show or hide the design grid: lines every few pixels, in the editor only.',
         notes: ['Not drawn in the preview or an exported plug-in.', 'Its spacing is the inspector\'s Snap: 8 pixels while that is 0.', 'Default: hidden.'] }),
+    ],
+  },
+  {
+    // The first of the families for the components that had none (the review of script coverage by
+    // type): what tabContainerLayout.js does with each. The page is the one worth a footswitch.
+    id: 'tabcontainer', section: 'TabContainer', prefix: 'tabContainer', label: 'Tab Container', sample: 'Tabs',
+    summary: 'Pages of controls and a strip of tabs to switch between them: which page shows, what a tab is called, and where the strip is.',
+    verbs: [
+      v('page', 'pageIndex', INT, { min: 1, max: 64, oneBased: true, rangeFrom: (c) => ({ max: tabPageCount(c) }),
+        doc: 'Show one of the pages.', ex: ['2', 'shows the second page'],
+        argDocs: { page: 'Page number, counted from 1, as the tabs are from the left or the top.\nRange: 1 ↔ the number of pages, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['The controls on the other pages are hidden and take no pointer.', 'Default: 1.'] }),
+      v('label', 'pages', ITEM, { item: 'label', kind: STR, fixed: true, doc: 'Set the name on one tab, by its number.', ex: ['2, "FX"', 'names the second tab FX'],
+        argDocs: { label: 'The name.\nA number: written as text.\nLeft out: rejected with a console error.' } }),
+      v('showStrip', 'showStrip', BOOL, { toggle: true, doc: 'Show or hide the strip of tabs.',
+        argDocs: { showStrip: `true: shown.\nfalse: hidden, and the page takes its room.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Hidden, the page is changed by `page()` or by a control bound to it.', 'Default: shown.'] }),
+      v('edge', 'edge', ENUM, { doc: 'Set which edge the strip of tabs runs along.', ex: ['"left"', 'puts the tabs down the left side'],
+        argDocs: { edge: '"top" or "bottom": the tabs side by side.\n"left" or "right": the tabs one under another.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "top".'] }),
     ],
   },
 ];

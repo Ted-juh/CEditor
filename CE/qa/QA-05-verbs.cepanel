@@ -16,12 +16,12 @@
   "scriptId": "qa_05_verbs",
   "author": "",
   "version": "1.0.0",
-  "description": "QA-05 — 23 verb families, 456 verbs",
+  "description": "QA-05 — 24 verb families, 463 verbs",
   "enabled": true,
   "locked": false,
   "filePath": null,
   "width": 1600,
-  "height": 6309,
+  "height": 6621,
   "resizable": false,
   "panicShortcut": "Escape",
   "minWidth": 0,
@@ -115,7 +115,7 @@
     "notes": [
       {
         "name": "How to read this sheet",
-        "content": "WHAT THIS SHEET IS\n\nOne group per verb family. Each shows the component the family drives, and beside it every\nverb that can be called on it — 456 across 23 families.\n\nHOW TO RUN THE PASS\n\n  1. Open the Console (Display panel → Console) and pick a component.\n  2. Call verbs off the card beside it and watch the component, not the console. A verb\n     that returns cleanly and changes nothing on screen is the failure this sheet exists\n     to find — the reducer tests already prove the return value.\n  3. Work down a family before moving on. Families are independent; a broken one is usually\n     broken throughout.\n\nWHAT A FAILURE LOOKS LIKE\n\n  - a verb that throws, or that reports success and moves nothing\n  - a toggle verb that only ever turns on\n  - a group headed \"NO COMPONENT carries section ...\" — an orphaned family, which means the\n    section was renamed or moved and the verbs now address nothing\n  - a component that renders but ignores its whole family\n\nWHAT IT CANNOT PROVE\n\nThat a verb does the RIGHT thing — only that it does something visible. Correctness of the\nreducers is componentVerbs.test.js and componentScriptPatches.test.js; this sheet is where\nthe two halves meet, and it is the only place the component and its API are on screen\ntogether."
+        "content": "WHAT THIS SHEET IS\n\nOne group per verb family. Each shows the component the family drives, and beside it every\nverb that can be called on it — 463 across 24 families.\n\nHOW TO RUN THE PASS\n\n  1. Open the Console (Display panel → Console) and pick a component.\n  2. Call verbs off the card beside it and watch the component, not the console. A verb\n     that returns cleanly and changes nothing on screen is the failure this sheet exists\n     to find — the reducer tests already prove the return value.\n  3. Work down a family before moving on. Families are independent; a broken one is usually\n     broken throughout.\n\nWHAT A FAILURE LOOKS LIKE\n\n  - a verb that throws, or that reports success and moves nothing\n  - a toggle verb that only ever turns on\n  - a group headed \"NO COMPONENT carries section ...\" — an orphaned family, which means the\n    section was renamed or moved and the verbs now address nothing\n  - a component that renders but ignores its whole family\n\nWHAT IT CANNOT PROVE\n\nThat a verb does the RIGHT thing — only that it does something visible. Correctness of the\nreducers is componentVerbs.test.js and componentScriptPatches.test.js; this sheet is where\nthe two halves meet, and it is the only place the component and its API are on screen\ntogether."
       }
     ]
   },
@@ -475,6 +475,31 @@
       "valueKind": "float",
       "section": "Transport",
       "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "qa05_tabcontainer.page",
+      "label": "qa05_tabcontainer Page",
+      "controlName": "qa05_tabcontainer",
+      "path": "qa05_tabcontainer.page",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Page 1",
+        "Page 2"
+      ],
+      "choiceValues": [
+        "Page 1",
+        "Page 2"
+      ],
+      "choiceMode": "index",
+      "section": "TabContainer",
+      "field": "pageIndex",
       "deviceRole": "",
       "deviceParameterId": ""
     }
@@ -1563,6 +1588,53 @@
         "Transform": {"x":312,"y":6057,"width":470,"height":224},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"pixel.text(elem)              pixel.anim(enum)\npixel.label(elem)             pixel.animPreset(enum)\npixel.show(elem)              pixel.animSpeed(num)\npixel.blink(elem)             pixel.animLoop[on]\npixel.x(elem)                 pixel.animFps(num)\npixel.y(elem)                 pixel.layoutTransition(enum)\npixel.w(elem)                 pixel.transitionMs(int)\npixel.h(elem)                 pixel.brightnessSource(link)\npixel.kind(elem)              pixel.backlightSource(link)\npixel.source(elem)            pixel.layout(layout)\npixel.editText(str)           pixel.showGlass[on]\npixel.backlight[on]           pixel.showGhost[on]\npixel.brightness(num)         pixel.showScanlines[on]\npixel.contrast(num)           pixel.showGrid[on]\npixel.gamma(num)              pixel.read(read)\npixel.glow(num)","_children":{"Font":{"family":"monospace","size":10}}},
+        "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"group_Tab_Container_tabContainer_Pages_of_controls_and_a_strip_of_tabs_to_switch_between_them_which_page_shows_what_a_tab_is_called_and_where_the_strip_is_","id":"qa_group_23","controlType":"Label"},
+        "Transform": {"x":28,"y":6315,"width":1544,"height":26},
+        "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
+        "Text": {"content":"Tab Container — tabContainer.*  (Pages of controls and a strip of tabs to switch between them: which page shows, what a tab is called, and where the strip is.)","_children":{"Font":{"size":13,"bold":true}}},
+        "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"caption_qa_cap_46","id":"qa_cap_46","controlType":"Label"},
+        "Transform": {"x":28,"y":6351,"width":320,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"}}},
+        "Text": {"content":"TabContainer — the component these drive","_children":{"Font":{"size":11}}},
+        "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"qa05_tabcontainer","id":"qa05_tabcontainer_component","controlType":"TabContainer"},
+        "Transform": {"x":28,"y":6373}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"caption_qa_cap_47","id":"qa_cap_47","controlType":"Label"},
+        "Transform": {"x":372,"y":6351,"width":470,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"}}},
+        "Text": {"content":"7 verbs","_children":{"Font":{"size":11}}},
+        "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"verbs_tabcontainer","id":"qa05_tabcontainer_verbs","controlType":"Label"},
+        "Transform": {"x":372,"y":6373,"width":470,"height":68},
+        "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
+        "Text": {"content":"tabContainer.page(int)        tabContainer.read(read)\ntabContainer.label(item)      tabContainer.size(size)\ntabContainer.showStrip[on]    tabContainer.fill(fill)\ntabContainer.edge(enum)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
       },
       "_type": "Control"

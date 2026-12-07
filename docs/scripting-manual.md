@@ -16062,6 +16062,138 @@ Good to know:
 *Short name: `pixelRead`.*
 
 
+### Layout
+
+Components that arrange the panel rather than set a value.
+
+#### ce.components.tabcontainer: Tab Container
+
+Pages of controls and a strip of tabs to switch between them: which page shows, what a tab is called, and where the strip is.
+
+##### `ce.components.tabcontainer.page(target, page) -> boolean`
+
+Show one of the pages.
+
+Example: `ce.components.tabcontainer.page("Tabs", 2)` shows the second page.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `page` (number, required): Page number, counted from 1, as the tabs are from the left or the top.<br>Range: 1 ↔ the number of pages, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The controls on the other pages are hidden and take no pointer.
+- Default: 1.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerPage`.*
+
+##### `ce.components.tabcontainer.label(target, index, label) -> boolean`
+
+Set the name on one tab, by its number.
+
+Example: `ce.components.tabcontainer.label("Tabs", 2, "FX")` names the second tab FX.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `index` (number, required): Page number, counted from 1.<br>A fraction: rounded.<br>Not one of the pages: rejected with a console error.
+- `label` (text, required): The name.<br>A number: written as text.<br>Left out: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerLabel`.*
+
+##### `ce.components.tabcontainer.showStrip(target [, showStrip]) -> boolean`
+
+Show or hide the strip of tabs.
+
+Example: `ce.components.tabcontainer.showStrip("Tabs")` shows the strip if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `showStrip` (true or false, optional): true: shown.<br>false: hidden, and the page takes its room.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Hidden, the page is changed by `page()` or by a control bound to it.
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerShowStrip`.*
+
+##### `ce.components.tabcontainer.edge(target, edge) -> boolean`
+
+Set which edge the strip of tabs runs along.
+
+Example: `ce.components.tabcontainer.edge("Tabs", "left")` puts the tabs down the left side.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `edge` (text, required): "top" or "bottom": the tabs side by side.<br>"left" or "right": the tabs one under another.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "top".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerEdge`.*
+
+##### `ce.components.tabcontainer.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.tabcontainer.read("Tabs")` gives every setting as a table.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name. `read(target, "label")`: the whole list; `read(target, "label", 3)`: one page, counted from 1.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `tabContainerRead`.*
+
+##### `ce.components.tabcontainer.size(target [, name]) -> number|table`
+
+Read how many elements a list has.
+
+Example: `ce.components.tabcontainer.size("Tabs")` gives the length of every list as a table.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `name` (text, optional): A list verb of this component, by name.<br>Left out: every list, as a table.<br>Not a list verb: rejected with a console error.
+
+Good to know:
+
+- `size(target)`: every list as a table, by verb name; `size(target, "label")`: one number.
+- Returns the number.
+- Rejected: no result, with a console error.
+
+*Short name: `tabContainerSize`.*
+
+##### `ce.components.tabcontainer.fill(target, name, values) -> boolean`
+
+Write a whole list in one call.
+
+Example: `ce.components.tabcontainer.fill("Tabs", "label", {"One", "Two"})` writes pages 1 and 2.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb: rejected with a console error.
+- `values` (list, required): A list, one value per element from the first.<br>Longer than the list: rejected with a console error.<br>Not a list: rejected with a console error.
+
+Good to know:
+
+- One undo step for the whole list, instead of one per element.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerFill`.*
+
+
 ### Panel-wide
 
 Components that act on the whole panel rather than one value.

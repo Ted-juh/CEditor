@@ -32,7 +32,7 @@ const isStyling = (field) => /colour$|color$|^palette$|tint$|Bg$/i.test(field);
 const GEOMETRY = new Set([
   'segmentGap', 'thickness', 'rounded', 'tickCount', 'majorTickCount', 'minorTickCount',
   'handleSize', 'indicatorSize', 'puckRadius', 'nodeRadius', 'lineWidth', 'trailLength',
-  'padRadius', 'trackSize',
+  'padRadius', 'trackSize', 'stripSize',
   'rowHeaderW', 'colHeaderH', 'charSpacing', 'lineSpacing', 'padding', 'fontScale',
   'dotMatrix', 'dotShape', 'dotPitch', 'snapGrid', 'gridDiv', 'gridX', 'gridY',
   'scrollGap', 'segments', 'arcStart', 'arcSweep',
@@ -98,6 +98,8 @@ const EXEMPT = {
   'constellation.presets': 'ditto (open)',
   'matrix.rows': 'the matrix names its own axes from the panel (open)',
   'matrix.cols': 'ditto (open)',
+  // The look of the tab strip, chosen with the colours beside it in the inspector.
+  'tabcontainer.appearance': 'styling: how the tabs are drawn (flat, or as buttons), editable in the inspector and by set()',
 };
 
 /** Every field of a family's section that no verb writes. */

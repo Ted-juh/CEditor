@@ -221,6 +221,73 @@ try {
   }
   await kit.preview(false);
 
+  // The same four, from a script: ce.components.tabcontainer writes what the inspector writes, and
+  // the strip has to follow it in the running preview as it follows a click.
+  await kit.fresh();
+  {
+    const id = await kit.make('TabContainer', { 'Core.name': 'ScriptTabs', 'Transform.x': 70,
+      'Transform.y': 110, 'Transform.width': 320, 'Transform.height': 150,
+      'TabContainer.stripColour': 'FF102030', 'TabContainer.tabColour': 'FF204060',
+      'TabContainer.activeTabColour': 'FFCC3300' });
+    await kit.preview(true);
+    await kit.settle(800);
+    const call = (verb, ...args) => kit.page.evaluate(async ([name, rest]) => {
+      const { panels, activePanelId, updatePanel } = await import('/src/CE_Application/stores/panels.js');
+      const get = (st) => { let v; st.subscribe((x) => { v = x; })(); return v; };
+      const panel = get(panels).find((p) => p.id === get(activePanelId));
+      if (!(panel.scripting?.modules ?? []).includes('ce.components.tabcontainer')) {
+        updatePanel(panel.id, { scripting: { ...(panel.scripting ?? {}), modules: ['ce.components.tabcontainer'] } });
+      }
+      const api = (await import('/src/CE_Application/scripting/panelRuntime.js')).scriptApiForTesting('', 'tabs-script');
+      return api[name]('ScriptTabs', ...rest);
+    }, [verb, args]);
+    const rects = () => kit.shapes(id, 'rect');
+    const current = async () => (await rects())
+      .filter((r) => String(r.fill).includes('32,64,96') || String(r.fill).includes('204,51,0'))
+      .sort((a, b) => Number(a.x) - Number(b.x))
+      .findIndex((r) => String(r.fill).includes('204,51,0'));
+    const strip = async () => {
+      const hit = (await rects()).filter((r) => String(r.fill).includes('16,32,48'));
+      return hit.length === 1 ? { x: Number(hit[0].x), w: Number(hit[0].width), h: Number(hit[0].height) } : null;
+    };
+
+    const paged = await call('tabContainerPage', 2);
+    await kit.settle(500);
+    const onSecond = await current();
+    const past = await call('tabContainerPage', 99);
+    led.check(T, 'tabContainer.page',
+      'a script shows a page by its number, counted from one as the tabs are, and a number past the last page lands on the last rather than on nothing',
+      { paged: true, tab: 1, past: true, read: 2 },
+      { paged, tab: onSecond, past, read: await call('tabContainerRead', 'page') });
+
+    const named = await call('tabContainerLabel', 2, 'FX');
+    await kit.settle(500);
+    led.check(T, 'tabContainer.label',
+      'and names a tab, which the strip writes at once',
+      { named: true, shown: true },
+      { named, shown: (await kit.shapes(id, 'text')).some((t) => t.text === 'FX') });
+
+    const sided = await call('tabContainerEdge', 'LEFT');
+    await kit.settle(500);
+    const left = await strip();
+    led.check(T, 'tabContainer.edge',
+      'the edge is given by name, in any case, and the strip turns on its side for it; a name that is no edge is refused',
+      { sided: true, tall: true, refused: false },
+      { sided, tall: Boolean(left) && left.x === 0 && left.h > left.w,
+        refused: await call('tabContainerEdge', 'middle') });
+
+    const hidden = await call('tabContainerShowStrip', false);
+    await kit.settle(500);
+    const gone = (await rects()).length;
+    await call('tabContainerShowStrip');
+    await kit.settle(500);
+    led.check(T, 'tabContainer.showStrip',
+      'the strip is taken away and, with nothing passed, put back',
+      { hidden: true, gone: 0, back: true },
+      { hidden, gone, back: (await rects()).length > 0 });
+  }
+  await kit.preview(false);
+
   // =============================================================================================
   // ScrollArea — the scrollbar, and where the view is parked.
   // =============================================================================================

@@ -16,6 +16,9 @@
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clampInt = (value, lo, hi) => Math.min(hi, Math.max(lo, Math.round(num(value, lo))));
 
+/** The edges the strip can sit along, as tabGeometry's switch reads them; the first is the default. */
+export const TAB_EDGES = ['top', 'bottom', 'left', 'right'];
+
 export function tabConfig(control) {
   return control?._children?.TabContainer ?? {};
 }
