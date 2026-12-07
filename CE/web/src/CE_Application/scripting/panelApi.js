@@ -7309,7 +7309,7 @@ export const COMPONENT_GROUPS = [
     modules: ['router', 'macro', 'matrix', 'constraint', 'envelope', 'split'] },
   { id: 'handson', label: 'Hands-on controls',
     blurb: 'Components you play with directly.',
-    modules: ['ribbon', 'crossfader', 'joystick', 'meter', 'listbox', 'keyboard'] },
+    modules: ['ribbon', 'crossfader', 'joystick', 'meter', 'listbox', 'keyboard', 'numpad'] },
   { id: 'displays', label: 'Displays',
     blurb: 'Components that show something rather than set it.',
     modules: ['lcd', 'pixel'] },

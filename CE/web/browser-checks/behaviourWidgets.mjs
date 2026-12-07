@@ -306,6 +306,54 @@ try {
   }
   await kit.preview(false);
 
+  // ce.components.numpad: a script sets what an entry may be, and the keys follow it.
+  await kit.fresh();
+  {
+    const id = await kit.make('Numpad', { 'Core.name': 'ScriptPad', 'Transform.x': 70, 'Transform.y': 110,
+      'Transform.width': 180, 'Transform.height': 240 });
+    await kit.preview(true);
+    await kit.settle(700);
+    const say = (member, ...args) => kit.script('numpad', member, 'ScriptPad', ...args);
+    const labels = async () => (await kit.shapes(id, 'text')).map((t) => t.text);
+    const tap = async (label) => {
+      const at = await kit.page.evaluate(({ cid, label }) => {
+        const host = document.querySelector(`[data-control-id="${cid}"]`);
+        const hit = [...host.querySelectorAll('svg.numpad text')].filter((t) => t.textContent.trim() === label).at(-1);
+        const b = hit.getBoundingClientRect();
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      }, { cid: id, label });
+      await kit.page.mouse.click(at.x, at.y);
+      await kit.settle(200);
+    };
+    const value = () => kit.page.evaluate(async (cid) => {
+      const { panels, activePanelId } = await import('/src/CE_Application/stores/panels.js');
+      const { findControlById } = await import('/src/CE_Application/utils/containment.js');
+      const get = (st) => { let v; st.subscribe((x) => { v = x; })(); return v; };
+      const panel = get(panels).find((p) => p.id === get(activePanelId));
+      return findControlById(panel.controls, cid)?._children?.Value?.value ?? null;
+    }, id);
+
+    const set = [await say('numpadDigits', 2), await say('numpadCommitOnLength', true), await say('numpadMax', 50)];
+    await tap('4');
+    await tap('2');
+    const sent = await value();
+    await tap('9');
+    await tap('9');
+    led.check('Numpad', 'numpad.digits / commitOnLength / max',
+      'told to take two digits and send them at once, the pad sends 42 on its second key; 99 is above the highest it was told to take, and is not sent',
+      { set: true, sent: 42, after: 42 }, { set: set.every((x) => x === true), sent, after: await value() });
+
+    const before = (await labels()).length;
+    const hidden = await say('numpadShowClear', false);
+    await kit.settle(400);
+    led.check('Numpad', 'numpad.showClear / placeholder',
+      'the C key goes when a script hides it, and a readout word that is no choice is refused',
+      { hidden: true, fewer: 1, noC: true, refused: false },
+      { hidden, fewer: before - (await labels()).length, noC: !(await labels()).includes('C'),
+        refused: await say('numpadPlaceholder', 'dashes') });
+  }
+  await kit.preview(false);
+
   led.report();
   assert.deepEqual(kit.failures, [], 'page errors during the pass');
   assert.deepEqual(led.failures, [], 'defects');

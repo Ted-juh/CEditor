@@ -77,6 +77,9 @@ export const PIXEL_LAYOUT_TRANSITIONS = ['none', 'fade', 'slide'];
 // What the Keyboard does with a key outside its scale: keyboardLayout compares the strings, and
 // KeyboardEditor's picker is the list. Held to it by componentEnums.test.js.
 export const KEYBOARD_SCALE_LOCKS = ['off', 'quantize', 'refuse'];
+// What the Numpad's readout shows with nothing typed: numpadLayout compares the string, and
+// NumpadEditor's picker is the list.
+export const NUMPAD_PLACEHOLDERS = ['value', 'blank'];
 export const LISTBOX_DENSITIES = ['comfortable', 'compact'];
 export const LISTBOX_SCROLL_MODES = ['line', 'smooth'];
 export const LISTBOX_TYPE_AHEAD = ['off', 'prefix', 'fuzzy'];
@@ -149,6 +152,7 @@ export const VERB_VALUES = {
   'transport.source': TRANSPORT_SOURCES,
   'panic.scope': PANIC_SCOPES,
   'tabcontainer.edge': TAB_EDGES,
+  'numpad.placeholder': NUMPAD_PLACEHOLDERS,
   'keyboard.scale': SCALE_NAMES,
   'keyboard.scaleLock': KEYBOARD_SCALE_LOCKS,
   'stepsequencer.division': STEP_DIVISION_IDS,

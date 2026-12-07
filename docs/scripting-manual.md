@@ -15667,6 +15667,203 @@ Good to know:
 
 *Short name: `keyboardRead`.*
 
+#### ce.components.numpad: Numpad
+
+A keypad to type a number on: the lowest and highest it takes, how many digits, when an entry is sent, and which of its keys and its readout it shows.
+
+##### `ce.components.numpad.min(target, min) -> boolean`
+
+Set the lowest number it takes.
+
+Example: `ce.components.numpad.min("Program", 1)` refuses an entry below 1.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `min` (number, required): The lowest value.<br>Above `max()`: the two change places.<br>Range: -9999 ↔ 9999, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- An entry below it is refused and stays in the readout, in red; it is not moved up.
+- Default: 0.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadMin`.*
+
+##### `ce.components.numpad.max(target, max) -> boolean`
+
+Set the highest number it takes.
+
+Example: `ce.components.numpad.max("Program", 128)` refuses an entry above 128.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `max` (number, required): The highest value.<br>Below `min()`: the two change places.<br>Range: -9999 ↔ 9999, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- An entry above it is refused and stays in the readout, in red; it is not moved down.
+- Default: 127.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadMax`.*
+
+##### `ce.components.numpad.digits(target, digits) -> boolean`
+
+Set how many digits an entry may have.
+
+Example: `ce.components.numpad.digits("Program", 2)` takes entries of one or two digits.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `digits` (number, required): Digits.<br>Range: 1 ↔ 6, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A digit past that many is not taken.
+- Default: 3.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadDigits`.*
+
+##### `ce.components.numpad.commitOnLength(target [, commitOnLength]) -> boolean`
+
+Send an entry as soon as it has all its digits, or wait for the Enter key.
+
+Example: `ce.components.numpad.commitOnLength("Program")` switches the commit on length on if it is off, and off if it is on.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `commitOnLength` (true or false, optional): true: sent when `digits()` digits are typed; a leading 0 counts as one.<br>false: sent by the Enter key.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadCommitOnLength`.*
+
+##### `ce.components.numpad.displayOffset(target, displayOffset) -> boolean`
+
+Set how far the number typed and shown is from the value sent.
+
+Example: `ce.components.numpad.displayOffset("Program", 1)` shows and takes 1 to 128 for the values 0 to 127.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `displayOffset` (number, required): Added to the value to show it, and taken off what is typed to send it.<br>Range: -99 ↔ 99, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- `min()` and `max()` are of the value sent.
+- Default: 0.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadDisplayOffset`.*
+
+##### `ce.components.numpad.placeholder(target, placeholder) -> boolean`
+
+Set what the readout shows before anything is typed.
+
+Example: `ce.components.numpad.placeholder("Program", "blank")` leaves the readout empty until a key is pressed.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `placeholder` (text, required): "value": the number entered last.<br>"blank": nothing.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "value".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadPlaceholder`.*
+
+##### `ce.components.numpad.editable(target [, editable]) -> boolean`
+
+Let its keys be pressed, or not.
+
+Example: `ce.components.numpad.editable("Program", false)` stops the keys taking presses.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `editable` (true or false, optional): true: the keys take presses.<br>false: presses do nothing.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: true.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadEditable`.*
+
+##### `ce.components.numpad.showDisplay(target [, showDisplay]) -> boolean`
+
+Show or hide the readout above the keys.
+
+Example: `ce.components.numpad.showDisplay("Program")` shows the display if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `showDisplay` (true or false, optional): true: shown.<br>false: hidden, and the keys take its room.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadShowDisplay`.*
+
+##### `ce.components.numpad.showClear(target [, showClear]) -> boolean`
+
+Show or hide the C key, which empties the entry.
+
+Example: `ce.components.numpad.showClear("Program")` shows the clear if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `showClear` (true or false, optional): true: shown.<br>false: hidden.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadShowClear`.*
+
+##### `ce.components.numpad.showEnter(target [, showEnter]) -> boolean`
+
+Show or hide the Enter key, which sends the entry.
+
+Example: `ce.components.numpad.showEnter("Program")` shows the enter if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `showEnter` (true or false, optional): true: shown.<br>false: hidden.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Hidden with `commitOnLength()` off, nothing sends an entry.
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadShowEnter`.*
+
+##### `ce.components.numpad.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.numpad.read("Program")` gives every setting as a table.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `numpadRead`.*
+
 
 ### Displays
 

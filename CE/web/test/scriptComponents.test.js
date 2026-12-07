@@ -40,7 +40,7 @@ const TYPE_FOR_SECTION = {
   Crossfader: 'Crossfader', Joystick: 'VectorJoystick', Meter: 'Meter', Transport: 'Transport',
   Panic: 'Panic', Display: 'LcdDisplay', Pixel: 'PixelDisplay',
   TabContainer: 'TabContainer', Listbox: 'Listbox', StepSequencer: 'StepSequencer',
-  Keyboard: 'Keyboard',
+  Keyboard: 'Keyboard', Numpad: 'Numpad',
 };
 
 /** A panel carrying one control per family, and an api with every component module declared. */

@@ -32,7 +32,7 @@ const isStyling = (field) => /colour$|color$|^palette$|tint$|Bg$/i.test(field);
 const GEOMETRY = new Set([
   'segmentGap', 'thickness', 'rounded', 'tickCount', 'majorTickCount', 'minorTickCount',
   'handleSize', 'indicatorSize', 'puckRadius', 'nodeRadius', 'lineWidth', 'trailLength',
-  'padRadius', 'trackSize', 'stripSize', 'rowHeight', 'trackHeaderWidth',
+  'padRadius', 'trackSize', 'stripSize', 'rowHeight', 'trackHeaderWidth', 'gap',
   'rowHeaderW', 'colHeaderH', 'charSpacing', 'lineSpacing', 'padding', 'fontScale',
   'dotMatrix', 'dotShape', 'dotPitch', 'snapGrid', 'gridDiv', 'gridX', 'gridY',
   'scrollGap', 'segments', 'arcStart', 'arcSweep',
