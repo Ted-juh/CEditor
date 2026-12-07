@@ -32,7 +32,7 @@ const isStyling = (field) => /colour$|color$|^palette$|tint$|Bg$/i.test(field);
 const GEOMETRY = new Set([
   'segmentGap', 'thickness', 'rounded', 'tickCount', 'majorTickCount', 'minorTickCount',
   'handleSize', 'indicatorSize', 'puckRadius', 'nodeRadius', 'lineWidth', 'trailLength',
-  'padRadius', 'trackSize', 'stripSize',
+  'padRadius', 'trackSize', 'stripSize', 'rowHeight',
   'rowHeaderW', 'colHeaderH', 'charSpacing', 'lineSpacing', 'padding', 'fontScale',
   'dotMatrix', 'dotShape', 'dotPitch', 'snapGrid', 'gridDiv', 'gridX', 'gridY',
   'scrollGap', 'segments', 'arcStart', 'arcSweep',
@@ -98,6 +98,16 @@ const EXEMPT = {
   'constellation.presets': 'ditto (open)',
   'matrix.rows': 'the matrix names its own axes from the panel (open)',
   'matrix.cols': 'ditto (open)',
+  // How a Listbox is dressed: chosen once with its colours, and nothing a row pick depends on.
+  'listbox.selectionStyle': 'styling: how the selected row is marked (bar, stripe, outline, tick, bold), editable in the inspector and by set()',
+  'listbox.zebra': 'styling: alternate rows shaded',
+  'listbox.cardRows': 'styling: rows drawn as separate cards',
+  'listbox.fadeEdges': 'styling: the fade at the top and bottom',
+  'listbox.scrollbar': 'styling: how the scrollbar is drawn',
+  'listbox.hoverHighlight': 'styling: the shade under the pointer',
+  'listbox.hoverAnim': 'styling: the animation of the row under the pointer',
+  'listbox.selectionAnim': 'styling: the selection mark sliding between rows',
+  'listbox.choiceSource': 'authoring: where the rows come from (the value list, the device\'s presets, the factory catalogue) decides what the list is',
   // The look of the tab strip, chosen with the colours beside it in the inspector.
   'tabcontainer.appearance': 'styling: how the tabs are drawn (flat, or as buttons), editable in the inspector and by set()',
 };

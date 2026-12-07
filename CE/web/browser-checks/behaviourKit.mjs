@@ -112,6 +112,26 @@ class Kit {
     await this.settle();
   }
 
+  /**
+   * Call one script command as a panel script would: `family` is the component module it comes from
+   * (ce.components.<family>), declared on the panel if it is not yet, and `member` its short name.
+   * Returns what the command returned.
+   */
+  script(family, member, ...args) {
+    return this.page.evaluate(async ({ family, member, args }) => {
+      const { panels, activePanelId, updatePanel } = await import('/src/CE_Application/stores/panels.js');
+      const get = (st) => { let v; st.subscribe((x) => { v = x; })(); return v; };
+      const panel = get(panels).find((p) => p.id === get(activePanelId));
+      const wanted = `ce.components.${family}`;
+      const declared = panel.scripting?.modules ?? [];
+      if (!declared.includes(wanted)) {
+        updatePanel(panel.id, { scripting: { ...(panel.scripting ?? {}), modules: [...declared, wanted] } });
+      }
+      const api = (await import('/src/CE_Application/scripting/panelRuntime.js')).scriptApiForTesting('', 'behaviour-check');
+      return api[member](...args);
+    }, { family, member, args });
+  }
+
   /** Insert a control and apply a property patch. Returns its id. */
   async make(type, patch = {}) {
     const id = await this.page.evaluate(async ({ type }) => {

@@ -14756,6 +14756,343 @@ Good to know:
 
 *Short name: `meterRemove`.*
 
+#### ce.components.listbox: Listbox
+
+A scrolling list to pick a row from: how a pick is made and confirmed, how it is searched and scrolled, what each row shows, and whether a pick recalls a preset.
+
+##### `ce.components.listbox.confirmMode(target, confirmMode) -> boolean`
+
+Set what it takes to pick a row: one click, a double-click, or Enter.
+
+Example: `ce.components.listbox.confirmMode("Presets", "double")` picks a row on a double-click.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `confirmMode` (text, required): "single": a click picks the row.<br>"double": a click marks the row, a double-click picks it.<br>"enter": a click or the arrow keys mark the row, Enter or Space picks it.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A pick sets the control's value and, with `recallOnSelect()` on, recalls the preset.
+- Default: "single".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxConfirmMode`.*
+
+##### `ce.components.listbox.multiSelect(target [, multiSelect]) -> boolean`
+
+Let several rows be picked at once, or one.
+
+Example: `ce.components.listbox.multiSelect("Presets")` switches the multi select on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `multiSelect` (true or false, optional): true: a click adds a row to those picked, or takes it out.<br>false: one row.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- The control's value is the row clicked last.
+- While on, a pick recalls no preset.
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxMultiSelect`.*
+
+##### `ce.components.listbox.recallOnSelect(target [, recallOnSelect]) -> boolean`
+
+Recall the preset a row stands for when the row is picked, or only select it.
+
+Example: `ce.components.listbox.recallOnSelect("Presets")` switches the recall on select on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `recallOnSelect` (true or false, optional): true: a pick sends the device's preset recall for that row.<br>false: a pick only sets the value.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Only for a row that carries a preset slot: the rows of a list fed from the device's presets or the factory catalogue.
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxRecallOnSelect`.*
+
+##### `ce.components.listbox.nowPlaying(target [, nowPlaying]) -> boolean`
+
+Mark the row whose preset was recalled last, or not.
+
+Example: `ce.components.listbox.nowPlaying("Presets")` switches the now playing on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `nowPlaying` (true or false, optional): true: that row carries a play mark, wherever the selection has moved since.<br>false: no mark.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxNowPlaying`.*
+
+##### `ce.components.listbox.filterBox(target [, filterBox]) -> boolean`
+
+Show or hide the search field above the rows.
+
+Example: `ce.components.listbox.filterBox("Presets")` switches the filter box on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `filterBox` (true or false, optional): true: shown; what is typed in it leaves only the rows that match.<br>false: hidden, and every row is listed.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- With `typeAhead()` "fuzzy" the letters need only come in order; otherwise they must be together.
+- Default: hidden.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxFilterBox`.*
+
+##### `ce.components.listbox.typeAhead(target, typeAhead) -> boolean`
+
+Set whether typing with the list focused jumps to a row, and how it matches.
+
+Example: `ce.components.listbox.typeAhead("Presets", "prefix")` jumps to the first row that starts with what is typed.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `typeAhead` (text, required): "off": typing does nothing.<br>"prefix": the first row that starts with what was typed.<br>"fuzzy": the first row with those letters in order.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- What was typed is forgotten after 0.9 seconds without a key.
+- Default: "off".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxTypeAhead`.*
+
+##### `ce.components.listbox.highlightMatch(target [, highlightMatch]) -> boolean`
+
+Highlight the part of each row that matches the search, or not.
+
+Example: `ce.components.listbox.highlightMatch("Presets")` switches the highlight match on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `highlightMatch` (true or false, optional): true: highlighted.<br>false: plain.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: on.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxHighlightMatch`.*
+
+##### `ce.components.listbox.keyboardNav(target [, keyboardNav]) -> boolean`
+
+Let the arrow keys, Page Up and Down, Home and End move through the rows, or not.
+
+Example: `ce.components.listbox.keyboardNav("Presets")` switches the keyboard nav on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `keyboardNav` (true or false, optional): true: the keys move the selection.<br>false: the keys do nothing.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: on.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxKeyboardNav`.*
+
+##### `ce.components.listbox.scrollIntoView(target [, scrollIntoView]) -> boolean`
+
+Keep the selected row in view, or leave the list where it was scrolled.
+
+Example: `ce.components.listbox.scrollIntoView("Presets")` switches the scroll into view on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `scrollIntoView` (true or false, optional): true: the list scrolls to the row when the selection moves.<br>false: it stays put.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: on.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxScrollIntoView`.*
+
+##### `ce.components.listbox.scrollMode(target, scrollMode) -> boolean`
+
+Set how the wheel scrolls the list: a row at a time, or by as much as the wheel moved.
+
+Example: `ce.components.listbox.scrollMode("Presets", "smooth")` scrolls by as much as the wheel moved.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `scrollMode` (text, required): "line": one row for each notch.<br>"smooth": the wheel's own distance, which is what a trackpad wants.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "line".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxScrollMode`.*
+
+##### `ce.components.listbox.dragScroll(target [, dragScroll]) -> boolean`
+
+Let the list be scrolled by dragging it, or not.
+
+Example: `ce.components.listbox.dragScroll("Presets")` switches the drag scroll on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `dragScroll` (true or false, optional): true: a drag scrolls, and picks no row.<br>false: a press picks the row under it.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxDragScroll`.*
+
+##### `ce.components.listbox.momentum(target [, momentum]) -> boolean`
+
+Let the list coast on after a drag is let go, or stop at once.
+
+Example: `ce.components.listbox.momentum("Presets")` switches the momentum on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `momentum` (true or false, optional): true: it coasts and slows.<br>false: it stops.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Only with `dragScroll()` on and `scrollMode()` "smooth".
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxMomentum`.*
+
+##### `ce.components.listbox.density(target, density) -> boolean`
+
+Set how tall the rows are: comfortable or compact.
+
+Example: `ce.components.listbox.density("Presets", "compact")` draws the rows closer together.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `density` (text, required): "comfortable": the text's height and 10 pixels.<br>"compact": the text's height and 6.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- No effect on a list with a row height set in the inspector.
+- Default: "comfortable".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxDensity`.*
+
+##### `ce.components.listbox.twoLine(target [, twoLine]) -> boolean`
+
+Show each row's subtitle on a second line, or only its name.
+
+Example: `ce.components.listbox.twoLine("Presets")` switches the two line on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `twoLine` (true or false, optional): true: two lines, and taller rows.<br>false: one.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxTwoLine`.*
+
+##### `ce.components.listbox.showIcons(target [, showIcons]) -> boolean`
+
+Show or hide the icon of each row that has one.
+
+Example: `ce.components.listbox.showIcons("Presets")` shows the icons if they are hidden, and hides them if they are shown.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `showIcons` (true or false, optional): true: shown.<br>false: hidden.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxShowIcons`.*
+
+##### `ce.components.listbox.showBadges(target [, showBadges]) -> boolean`
+
+Show or hide the badge at the end of each row that has one.
+
+Example: `ce.components.listbox.showBadges("Presets")` shows the badges if they are hidden, and hides them if they are shown.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `showBadges` (true or false, optional): true: shown.<br>false: hidden.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxShowBadges`.*
+
+##### `ce.components.listbox.showSwatch(target [, showSwatch]) -> boolean`
+
+Show or hide the colour stripe of each row that has one.
+
+Example: `ce.components.listbox.showSwatch("Presets")` shows the swatch if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `showSwatch` (true or false, optional): true: shown.<br>false: hidden.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: hidden.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxShowSwatch`.*
+
+##### `ce.components.listbox.emptyText(target, emptyText) -> boolean`
+
+Set what the list says when it has no rows.
+
+Example: `ce.components.listbox.emptyText("Presets", "No presets")` writes No presets in an empty list.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `emptyText` (text, required): The text.<br>"": nothing is written.<br>A number: written as text.<br>Left out: rejected with a console error.
+
+Good to know:
+
+- Also shown when the search leaves no row.
+- Default: "No items".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxEmptyText`.*
+
+##### `ce.components.listbox.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.listbox.read("Presets")` gives every setting as a table.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `listboxRead`.*
+
 
 ### Displays
 

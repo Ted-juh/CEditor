@@ -34,6 +34,7 @@ import {
   CHORDPAD_LAYOUTS, NOTERIBBON_ORIENTATIONS, NOTERIBBON_VELOCITY_SOURCES, NOTERIBBON_MOD_AXES,
   RIBBON_ORIENTATIONS, RIBBON_STYLES, CROSSFADER_ORIENTATIONS, METER_ORIENTATIONS,
   MATRIX_CELL_STYLES, LCD_SCROLL_MODES, PIXEL_LAYOUT_TRANSITIONS,
+  LISTBOX_DENSITIES, LISTBOX_SCROLL_MODES, LISTBOX_TYPE_AHEAD, LISTBOX_CONFIRM_MODES,
 } from '../src/CE_Application/scripting/componentTables.js';
 import { MEMBER_BY_ID } from '../src/CE_Application/scripting/panelApi.js';
 
@@ -170,6 +171,11 @@ test('the LCD and Pixel tables match the picker the editor renders', () => {
   assert.deepEqual(CROSSFADER_ORIENTATIONS, fieldOptions('Crossfader', 'orientation'));
   assert.deepEqual(METER_ORIENTATIONS, fieldOptions('Meter', 'orientation'));
   assert.deepEqual(MATRIX_CELL_STYLES, fieldOptions('Matrix', 'cellStyle'));
+  // The Listbox's are read by its renderer and the preview's handlers; its editor is hand-written.
+  assert.deepEqual(LISTBOX_DENSITIES, editorOptions('ListboxEditor.svelte', 'density'));
+  assert.deepEqual(LISTBOX_SCROLL_MODES, editorOptions('ListboxEditor.svelte', 'scrollMode'));
+  assert.deepEqual(LISTBOX_TYPE_AHEAD, editorOptions('ListboxEditor.svelte', 'typeAhead'));
+  assert.deepEqual(LISTBOX_CONFIRM_MODES, editorOptions('ListboxEditor.svelte', 'confirmMode'));
   // The LCD and Pixel editors are still hand-written, and still parsed.
   assert.deepEqual(LCD_SCROLL_MODES, editorOptions('DisplayEditor.svelte', 'scrollMode'));
   assert.deepEqual(PIXEL_ANIM_MODES, editorOptions('DisplayEditor.svelte', 'animMode'),

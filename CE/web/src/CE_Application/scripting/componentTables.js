@@ -71,6 +71,12 @@ export const METER_ORIENTATIONS = ['horizontal', 'vertical', 'arc'];
 export const MATRIX_CELL_STYLES = ['bar', 'fill', 'dot'];
 export const LCD_SCROLL_MODES = ['loop', 'bounce'];
 export const PIXEL_LAYOUT_TRANSITIONS = ['none', 'fade', 'slide'];
+// The Listbox's choices are read by its renderer and by the preview's key and wheel handling, not
+// from a table. Held to ListboxEditor's own pickers by componentEnums.test.js.
+export const LISTBOX_DENSITIES = ['comfortable', 'compact'];
+export const LISTBOX_SCROLL_MODES = ['line', 'smooth'];
+export const LISTBOX_TYPE_AHEAD = ['off', 'prefix', 'fuzzy'];
+export const LISTBOX_CONFIRM_MODES = ['single', 'double', 'enter'];
 
 /** The source of truth per verb, as `<family>.<verb>` — read by componentVerbs.js to build the
  *  spec, and by componentEnums.test.js to prove nothing drifted. */
@@ -139,6 +145,10 @@ export const VERB_VALUES = {
   'transport.source': TRANSPORT_SOURCES,
   'panic.scope': PANIC_SCOPES,
   'tabcontainer.edge': TAB_EDGES,
+  'listbox.density': LISTBOX_DENSITIES,
+  'listbox.scrollMode': LISTBOX_SCROLL_MODES,
+  'listbox.typeAhead': LISTBOX_TYPE_AHEAD,
+  'listbox.confirmMode': LISTBOX_CONFIRM_MODES,
   'lcd.scroll': LCD_SCROLLS,
   'lcd.cursor': LCD_CURSORS,
   'pixel.anim': PIXEL_ANIM_MODES,

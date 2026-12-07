@@ -386,6 +386,56 @@ try {
   }
   await kit.preview(false);
 
+  // ce.components.listbox: a script changes how the list behaves, and the running list follows.
+  await kit.fresh();
+  {
+    const id = await kit.make('Listbox', { 'Core.name': 'ScriptList', 'Transform.x': 70, 'Transform.y': 110,
+      'Transform.width': 260, 'Transform.height': 200, 'Value.rows': ROWS });
+    await kit.preview(true);
+    await kit.settle(800);
+    const say = (member, ...args) => kit.script('listbox', member, 'ScriptList', ...args);
+    const rowH = async () => (await boxOf(id, '.listbox-row'))?.h ?? null;
+
+    const roomy = await rowH();
+    const packed = await say('listboxDensity', 'COMPACT');
+    await kit.settle(500);
+    const tight = await rowH();
+    const two = await say('listboxTwoLine', true);
+    await kit.settle(500);
+    led.check(L, 'listbox.density / twoLine',
+      'compact rows are shorter than comfortable ones, a second line makes them taller again, and a density that is no density is refused',
+      { packed: true, shorter: true, two: true, taller: true, refused: false, read: 'compact' },
+      { packed, shorter: tight < roomy, two, taller: (await rowH()) > tight,
+        refused: await say('listboxDensity', 'tiny'), read: await say('listboxRead', 'density') });
+
+    const picked = () => kit.page.evaluate((cid) =>
+      document.querySelector(`[data-control-id="${cid}"] .listbox-row.selected`)?.textContent.trim() ?? null, id);
+    const clickRow = async (index) => {
+      const box = await kit.page.evaluate(({ cid, index }) => {
+        const b = document.querySelectorAll(`[data-control-id="${cid}"] .listbox-row`)[index].getBoundingClientRect();
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      }, { cid: id, index });
+      await kit.page.mouse.click(box.x, box.y);
+      await kit.settle(400);
+    };
+    await clickRow(1);
+    const single = await picked();
+    const doubled = await say('listboxConfirmMode', 'double');
+    await clickRow(2);
+    led.check(L, 'listbox.confirmMode',
+      'with one click a row is picked; asked for a double-click, one click no longer picks the next',
+      { single: 'Row 2', doubled: true, still: 'Row 2' }, { single, doubled, still: await picked() });
+
+    await kit.set(id, { 'Value.rows': [] });
+    const worded = await say('listboxEmptyText', 'No presets');
+    await kit.settle(500);
+    led.check(L, 'listbox.emptyText',
+      'and an empty list says what the script told it to',
+      { worded: true, text: 'No presets' },
+      { worded, text: (await kit.dom(id, '.listbox-empty'))?.[0]?.text ?? null });
+  }
+  await kit.preview(false);
+
   await kit.fresh();
   {
     const entry = await installIcon();
