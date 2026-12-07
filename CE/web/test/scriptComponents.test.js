@@ -41,7 +41,7 @@ const TYPE_FOR_SECTION = {
   Panic: 'Panic', Display: 'LcdDisplay', Pixel: 'PixelDisplay',
   TabContainer: 'TabContainer', Listbox: 'Listbox', StepSequencer: 'StepSequencer',
   Keyboard: 'Keyboard', Numpad: 'Numpad', ScrollArea: 'ScrollArea',
-  Shape: 'Shape', MenuBar: 'MenuBar',
+  Shape: 'Shape', MenuBar: 'MenuBar', Curve: 'CurveDisplay',
 };
 
 /** A panel carrying one control per family, and an api with every component module declared. */

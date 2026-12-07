@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "7411d387",
+  "fingerprint": "8ef9b763",
   "set": {
     "id": "ivory",
     "name": "Ivory",
@@ -1031,6 +1031,26 @@
           "Joystick.puckColour": "{control.cap}",
           "Joystick.cornerColour": "{text.muted}",
           "Joystick.labelColour": "FF202020"
+        }
+      },
+      "CurveDisplay": {
+        "component": {
+          "Background.Corners.radius": 0,
+          "Background.Border.thickness": 1,
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.colour": "{control.field}",
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "DM Sans",
+          "Curve.filled": false,
+          "Curve.lineWidth": 1,
+          "Curve.dotRadius": 4,
+          "Curve.showGrid": true,
+          "Curve.padColour": "{control.field}",
+          "Curve.gridColour": "{border}",
+          "Curve.lineColour": "{accent}",
+          "Curve.fillColour": "332F6F9A",
+          "Curve.dotColour": "{control.cap}",
+          "Curve.labelColour": "FF202020"
         }
       },
       "StepSequencer": {

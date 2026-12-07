@@ -67,7 +67,7 @@ export const FAMILY_GROUPS = [
   { id: 'meters', label: 'Meters', types: ['Meter', 'ProgressBar'] },
   { id: 'fields', label: 'Fields and lists', types: ['Combobox', 'TextInput', 'Listbox', 'Numpad', 'MenuBar'] },
   { id: 'pads', label: 'Pads and sequencers', types: ['DrumPads', 'StepSequencer', 'Matrix', 'Keyboard', 'ChordPad', 'Arp', 'NoteRibbon', 'Phrase', 'SplitZone'] },
-  { id: 'displays', label: 'Displays', types: ['LcdDisplay', 'PixelDisplay', 'Envelope', 'VectorJoystick'] },
+  { id: 'displays', label: 'Displays', types: ['LcdDisplay', 'PixelDisplay', 'Envelope', 'VectorJoystick', 'CurveDisplay'] },
   { id: 'layout', label: 'Labels and containers', types: ['Label', 'Group', 'Container', 'TabContainer', 'ScrollArea', 'Background', 'Shape'] },
   { id: 'instruments', label: 'Instruments', types: ['Orbit', 'Looper', 'Router', 'Timbre', 'Turing', 'Kinetic', 'Constellation', 'Constraint', 'Recorder', 'Harmoniser', 'Setlist', 'Transport'] },
 ];
@@ -77,7 +77,7 @@ const FAMILY_LABELS = {
   TimedButton: 'Timed buttons', OneShotButton: 'One-shot buttons', CyclicButton: 'Cyclic buttons', RadioButtonGroup: 'Radio groups',
   Meter: 'Meters', ProgressBar: 'Progress bars', DrumPads: 'Drum pads', StepSequencer: 'Steppers', Label: 'Labels',
   PitchWheel: 'Pitch wheels', ModWheel: 'Mod wheels', TextInput: 'Text fields', Listbox: 'Lists', Combobox: 'Menus',
-  LcdDisplay: 'LCD displays', PixelDisplay: 'Pixel displays', VectorJoystick: 'Joysticks', TabContainer: 'Tabs',
+  LcdDisplay: 'LCD displays', PixelDisplay: 'Pixel displays', VectorJoystick: 'Joysticks', CurveDisplay: 'Curve displays', TabContainer: 'Tabs',
   ScrollArea: 'Scroll areas', NoteRibbon: 'Note ribbons', ChordPad: 'Chord pads', SplitZone: 'Split zones',
 };
 

@@ -523,6 +523,48 @@ try {
     await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).click({position:{x:234,y:38}});await settle();assert.equal(await puck().getAttribute('cx'),'66');assert.ok(Math.abs(Number(await puck().getAttribute('cy'))-38)<0.00001);
     const outputs=await page.evaluate(()=>Object.fromEntries(window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>[e.payload.parameterId,e.payload.value])));assert.ok(Math.abs(outputs.x-0.2)<0.00001&&Math.abs(outputs.y-0.8)<0.00001,'only X returns and both outputs match visible position');
   });
+  await check('Curve Display follows its linked knobs and selector and its dot moves them after reopening',async()=>{
+    const bound=parameterId=>({enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId,dryRun:true}]});
+    const rows=['LP 24','HP 12'].map((displayText,i)=>({id:String(i),internalValue:displayText,displayText,enabled:true,selectedByDefault:i===1}));
+    const id=await fixture('CurveDisplay',{},[],[
+      {type:'Knob',sections:{Core:{name:'Cutoff'},Transform:{x:400,y:50},DeviceBindings:bound('cutoff')}},
+      {type:'Knob',sections:{Core:{name:'Resonance'},Transform:{x:520,y:50},DeviceBindings:bound('resonance')}},
+      {type:'Combobox',sections:{Core:{name:'Kind'},Transform:{x:400,y:200},Value:{rows},Behavior:{defaultValue:'HP 12'}}},
+    ]);
+    const svg=()=>node(id).locator('svg.curve'),dot=()=>svg().locator('circle.curve-dot');
+    const at=async()=>({x:Number(await dot().getAttribute('cx')),y:Number(await dot().getAttribute('cy'))});
+    // Its own values, with nothing linked: the plot is the control less 10 pixels all round.
+    await tab('Curve');await number('Cut',0.25);await number('Res',0);
+    assert.equal((await at()).x,80,'a cutoff of 0.25 sits a quarter of the way along a 280 pixel plot');
+    assert.equal(await svg().getAttribute('data-filter-type'),'lowpass');
+    const link=async(field,name)=>{await props.locator(`select[data-curve-field="${field}"]`).selectOption({label:name});await settle();};
+    await link('cutoffSourceId','Cutoff');await link('resonanceSourceId','Resonance');await link('typeSourceId','Kind');
+    const verify=async()=>{
+      assert.equal(await props.locator('select[data-curve-field="cutoffSourceId"] option:checked').innerText(),'Cutoff','the link is on the tab');
+      await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
+      assert.equal(await svg().getAttribute('data-filter-type'),'highpass','the selector\'s chosen label names the type');
+      assert.equal(await svg().getAttribute('data-slope'),'12','and the slope');
+      const before=await at(),box=await node(id).boundingBox();
+      await page.mouse.move(box.x+before.x,box.y+before.y);await page.mouse.down();await settle();
+      await page.mouse.move(box.x+before.x+56,box.y+before.y-14,{steps:6});await settle();
+      const during=await at();
+      await page.mouse.up();await settle();
+      const after=await at();
+      // A knob moves in whole steps, so the dot lands within a step of the pointer.
+      assert.ok(Math.abs(during.x-before.x-56)<4,`the dot follows the pointer sideways: ${before.x} -> ${during.x}`);
+      assert.ok(Math.abs(during.y-before.y+14)<4,`and up: ${before.y} -> ${during.y}`);
+      assert.deepEqual(after,during,'letting go leaves it where it was dragged to');
+      const sent=await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>({id:e.payload.parameterId,value:e.payload.value,phase:e.payload.interactionPhase})));
+      for(const parameter of ['cutoff','resonance']){
+        const mine=sent.filter(e=>e.id===parameter);
+        assert.ok(mine.length>1,`the ${parameter} knob sent what it is bound to: ${JSON.stringify(sent)}`);
+        assert.equal(mine.at(-1).phase,'commit',`the ${parameter} knob's last send is the release`);
+        assert.ok(mine.at(-1).value>=mine[0].value&&mine.at(-1).value===mine.at(-2).value,`${parameter} rose, and the release repeats the last value: ${JSON.stringify(mine)}`);
+      }
+      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+    };
+    await verify();await reopen(id);await tab('Curve');await verify();
+  });
   await check('Joystick duplicate corner captions remain valid and visible',async()=>{
     const id=await fixture('VectorJoystick',{Joystick:{cornerLabels:['Same','Same','Same','Same']}});
     assert.deepEqual(await node(id).locator('svg.joystick text').allTextContents(),['Same','Same','Same','Same']);await reopen(id);assert.equal(await node(id).locator('svg.joystick text').count(),4);

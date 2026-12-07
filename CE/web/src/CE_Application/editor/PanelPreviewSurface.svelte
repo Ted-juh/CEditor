@@ -103,6 +103,10 @@
     joystickConfig, joystickPos, joystickGeometry, joyFromPx,
   } from '../utils/joystickLayout.js';
   import {
+    curveConfig, curveFilter, curveGeometry, curveDrag, curveNormal,
+  } from '../utils/curveLayout.js';
+  import { liveValuePatch } from '../scripting/liveValue.js';
+  import {
     crossfaderConfig, crossfaderMix, crossfaderGeometry, crossfaderMixFromPx,
     crossfaderDetent,
   } from '../utils/crossfaderLayout.js';
@@ -1349,7 +1353,7 @@
     // objects (interactionRuntime.js, reshareUnchanged), not a copy each for as long as it is drawn;
     // the value sources below copy what they change.
     const resolved = applyKeyboardValueSource(control, resolveInteractiveControl(control, previewOverrides, { shareUnchanged: true }));
-    return applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved)))))))))))))))))))))))))))))));
+    return applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyCurveValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved))))))))))))))))))))))))))))))));
   }
 
   // A Label that shows something of a control (utils/labelShows.js): its words, from that control's
@@ -2822,6 +2826,124 @@
     joyDrag = { id: getControlId(control) };
     patchControlSession(getControlId(control), { joyPos: pos, joyTrail: joyTrailNext(control, pos) });
     emitControlPortFanout(joyControlWith(control, pos), 'continuous');
+    return true;
+  }
+  // --- Curve Display: a filter's response, following the controls it is linked to -----------
+  //
+  // It holds nothing a device hears. Its cutoff and resonance are the linked knobs', read here as
+  // the meter reads its source, and a drag of its dot writes those knobs through their own
+  // session, so what they are bound to is sent by them, once, under their own send policy (the
+  // linked envelope's way, above). An axis with no link moves the display's own stored value.
+  const CURVE_PAD = 10;
+  const CURVE_AXES = ['cutoff', 'resonance'];
+  let curveDragState = null; // { id, start, startPoint, sources, locked, changed } while dragging the dot
+  function isCurveControl(control) {
+    return String(control?._children?.Core?.controlType ?? '') === 'CurveDisplay';
+  }
+  function curveGeomFor(control) {
+    const t = control?._children?.Transform ?? {};
+    return curveGeometry(numberOr(t.width, 0), numberOr(t.height, 0), CURVE_PAD);
+  }
+  // The linked control for one axis, when it is there and still produces a value.
+  function curveSource(control, axis) {
+    const id = String(curveConfig(control)[`${axis}SourceId`] ?? '');
+    const source = id ? controlById(id) : null;
+    return source && isRangeBehavior(getBehavior(source)) ? source : null;
+  }
+  // What the links say right now: { cutoff, resonance, typeText }, each absent where there is no
+  // link. An unlinked axis reads the drag in progress, if there is one.
+  function curveLive(control) {
+    const own = sessionFor(control)?.curvePos;
+    const live = {};
+    for (const axis of CURVE_AXES) {
+      const source = curveSource(control, axis);
+      const at = source ? curveNormal(lcdSourceValueRange(source)) : null;
+      if (at !== null) live[axis] = at;
+      else if (own && typeof own === 'object' && own[axis] !== undefined) live[axis] = own[axis];
+    }
+    const typeId = String(curveConfig(control).typeSourceId ?? '');
+    const typeSource = typeId ? controlById(typeId) : null;
+    if (typeSource) live.typeText = String(lcdSourceInfo(typeSource)?.text ?? '');
+    return live;
+  }
+  function applyCurveValueSource(control, resolved) {
+    if (!isCurveControl(control)) return resolved;
+    const base = resolved?.control ?? control;
+    const curve = base?._children?.Curve;
+    if (!curve) return resolved;
+    const live = curveLive(control);
+    if (live.cutoff === undefined && live.resonance === undefined && live.typeText === undefined) return resolved;
+    const next = { ...curve, __cutoff: live.cutoff, __resonance: live.resonance, __typeText: live.typeText };
+    return { ...resolved, control: { ...base, _children: { ...base._children, Curve: next } } };
+  }
+  // Move a linked knob or slider to a position in its own range, as a hand on it would.
+  function writeCurveSource(source, at, dragging) {
+    const behavior = getBehavior(source);
+    const min = getRangeMin(behavior), max = getRangeMax(behavior);
+    const value = snapRangeValue(behavior, min + at * (max - min));
+    const id = getControlId(source);
+    if (dragging && value === lcdSourceValueRange(source)?.value) return false;
+    patchControlSession(id, { ...liveValuePatch(value, source), dragging });
+    lcdActiveAt[id] = Date.now(); lcdActiveId = id;
+    rememberParameter(id);
+    return true;
+  }
+  // Pointer-down on a curve display: take hold of the dot from wherever the pointer is. The drag
+  // is relative, so a press moves nothing: a jump to the pointer would be a jump in the filter.
+  function handleCurvePointerDown(control, localPoint) {
+    if (!isCurveControl(control) || curveConfig(control).editable === false) return false;
+    const filter = curveFilter(curveConfig(control), curveLive(control));
+    const sources = {}, locked = {};
+    for (const axis of CURVE_AXES) {
+      const source = curveSource(control, axis);
+      if (!source) continue;
+      if (isDisabled(source) || isReadOnly(source)) { locked[axis] = true; continue; }
+      sources[axis] = getControlId(source);
+      // The source's echo guard: what it sends must not come back and fight the hand.
+      updatePanelPreviewSession(sources[axis], { dragging: true });
+    }
+    curveDragState = { id: getControlId(control), start: { cutoff: filter.cutoff, resonance: filter.resonance },
+      startPoint: localPoint, sources, locked, changed: new Set() };
+    return true;
+  }
+  function moveCurveDrag(control, local, fine) {
+    const drag = curveDragState;
+    const next = curveDrag(drag.start, local.x - drag.startPoint.x, local.y - drag.startPoint.y,
+      curveGeomFor(control), curveConfig(control), fine);
+    const own = {};
+    for (const axis of CURVE_AXES) {
+      if (drag.locked[axis]) continue;
+      const source = drag.sources[axis] ? controlById(drag.sources[axis]) : null;
+      if (source) { if (writeCurveSource(source, next[axis], true)) drag.changed.add(axis); }
+      else own[axis] = next[axis];
+    }
+    if (Object.keys(own).length) {
+      patchControlSession(getControlId(control), { curvePos: { ...(sessionFor(control)?.curvePos ?? {}), ...own } });
+    }
+  }
+  function finishCurveDrag(control, cancelled = false) {
+    const drag = curveDragState;
+    if (!drag) return false;
+    curveDragState = null;
+    for (const axis of CURVE_AXES) {
+      const source = drag.sources[axis] ? controlById(drag.sources[axis]) : null;
+      if (!source) continue;
+      // The last value again, as a commit; or, cancelled, the value the drag started from.
+      if (drag.changed.has(axis)) {
+        writeCurveSource(source, cancelled ? drag.start[axis] : curveNormal(lcdSourceValueRange(source)), false);
+      }
+      // Clear the source's echo guard even if the drag did not change a value.
+      updatePanelPreviewSession(drag.sources[axis], { dragging: false });
+    }
+    const own = sessionFor(control)?.curvePos;
+    if (own && typeof own === 'object') {
+      if (!cancelled) {
+        for (const axis of CURVE_AXES) {
+          if (own[axis] !== undefined) updateControlProperty(getControlId(control), `Curve.${axis}`, own[axis]);
+        }
+      }
+      patchControlSession(getControlId(control), { curvePos: undefined });
+    }
     return true;
   }
   // Spring-return glide back to centre on release (rAF loop, emits fan-out).
@@ -8837,6 +8959,11 @@
       emitControlPortFanout(matrixControlWith(control, next), 'continuous'); // fan-out live
       return;
     }
+    // Curve Display: the dot follows the pointer from where it was taken hold of.
+    if (curveDragState && curveDragState.id === getControlId(control)) {
+      moveCurveDrag(control, controlLocalPoint(event), event.shiftKey);
+      return;
+    }
     // Vector Joystick: move the puck to the pointer (absolute), live into session.
     if (joyDrag && joyDrag.id === getControlId(control)) {
       const local = controlLocalPoint(event);
@@ -9110,6 +9237,8 @@
     handleMatrixPointerDown(control, pointerDownLocal);
     // Vector Joystick: jump the puck to the click point + start dragging.
     handleJoystickPointerDown(control, pointerDownLocal);
+    // Curve Display: take hold of the dot.
+    handleCurvePointerDown(control, pointerDownLocal);
     // Crossfader: jump the handle to the click point + start dragging.
     handleCrossfaderPointerDown(control, pointerDownLocal);
     // Numpad: press a key. Digits build a pending entry; only Enter commits a value.
@@ -9478,6 +9607,9 @@
       patchControlSession(activeId, { matrixAmounts: undefined });
       matrixDrag = null;
     }
+
+    // Release a curve display's dot: the linked controls commit, its own values are stored.
+    if (curveDragState && activeControl) finishCurveDrag(activeControl, cancelled);
 
     // Release a joystick puck: commit its position, then spring-return to centre
     // (if enabled) which glides + commits the rest position itself.

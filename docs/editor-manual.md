@@ -813,6 +813,37 @@ one — and a **Pixel Display** is a dot-matrix screen. Edit them in the dock's 
 holds no values of its own: each line or element shows the value of another control, as text, a
 number, a bar, a needle or a small graph.
 
+### A curve display
+
+A **Curve Display** (**Insert > Layout & Display > Curve Display**) draws a filter's frequency
+response: flat where the sound passes, falling away where it is cut, with a peak at the cutoff that
+grows with the resonance. It is the picture a synth's own screen shows above its filter knobs.
+
+It holds no value a synth hears. On its **Curve** tab, under **Follows**, point it at the controls
+that do:
+
+- **Cutoff** and **Resonance**: a knob or slider each. The curve moves as they move, whoever moves
+  them: your hand, a script, or the synth answering back.
+- **Type**: a combo box, radio group or other selector. The label of the chosen entry is read for a
+  type and a slope, so "LP 24", "High Pass", "BPF 12" and "Notch" all work as written. What a label
+  does not say stays as the tab's own **Type** and **Slope** set it.
+
+In Preview, drag the dot: sideways moves the linked Cutoff control and up and down the linked
+Resonance control, and they send whatever they are bound to, as if you had turned them. Hold Shift
+for a tenth of the movement. Nothing jumps when you press: the dot moves from where it is. With no
+control linked, the dot moves the display's own **Cutoff** and **Resonance**, which is all it shows
+on the canvas while you are editing. Turn **Editable** off for a display that only shows.
+
+The curve is a textbook filter, low-pass, high-pass, band-pass or notch at 12 or 24 dB per octave.
+It is not a model of your synth's filter, and no synth says where a cutoff of 64 sits in hertz. So
+the left and right edges of the plot are yours to set, under **Scale**: **Lowest** is where a
+cutoff control at its minimum sits and **Highest** where it sits at its maximum. Take them from the
+synth's manual if the readout in the corner should match the instrument, or turn **Readout** off.
+**Peak** is how tall full resonance is drawn.
+
+A control set draws it as it draws an envelope: the set's accent for the curve, its field colour
+behind, and a line as heavy as the set's other drawing.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -2068,6 +2099,7 @@ These are the components you can insert, in the groups the icon rail and the Ins
 | **LCD Display** | A character display in the style of a synth's LCD screen, with lines of text, a backlight and scrolling. |
 | **Pixel Display** | A dot-matrix display made of individual pixels, for small graphics and text. |
 | **Meter** | A level meter that shows a value as a bar or a needle. |
+| **Curve Display** | A filter's frequency response, drawn from the cutoff, resonance and type controls it follows; drag its dot to move them. |
 | **Progress Bar** | A bar that fills up to show how far something has got. |
 | **Shape** | A drawn shape: a rectangle, ellipse, line, triangle, star, arrow and more. |
 

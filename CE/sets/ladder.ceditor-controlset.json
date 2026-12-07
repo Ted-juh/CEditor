@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "a8326638",
+  "fingerprint": "00e7071e",
   "set": {
     "id": "ladder",
     "name": "Ladder",
@@ -2058,6 +2058,64 @@
           "Joystick.puckColour": "{control.cap}",
           "Joystick.cornerColour": "{text.muted}",
           "Joystick.labelColour": "FFF2F2F2"
+        }
+      },
+      "CurveDisplay": {
+        "component": {
+          "Background.Corners.radius": 8,
+          "Background.Border.thickness": 1,
+          "Background.Effects.Material.enabled": true,
+          "Background.Effects.Material.kind": "rubber",
+          "Background.Effects.Material.strength": 50,
+          "Background.Effects.Material.shine": 10,
+          "Background.Effects.Material.grain": 100,
+          "Background.Corners.style": "chamfer",
+          "Background.Fill.colour": "{control.field}",
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.gradient": {
+            "type": "linear",
+            "angle": 180,
+            "edge": 0,
+            "stops": [
+              {
+                "color": "59595B",
+                "position": 0
+              },
+              {
+                "color": "2A2A2D",
+                "position": 55
+              },
+              {
+                "color": "1E1E20",
+                "position": 100
+              }
+            ]
+          },
+          "Background.Fill.gradientOpacity": 100,
+          "Background.Border.colour": "FF050506",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 3,
+              "spread": 0,
+              "colour": "99000000"
+            }
+          ],
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Libre Franklin",
+          "Curve.filled": true,
+          "Curve.lineWidth": 3,
+          "Curve.dotRadius": 4,
+          "Curve.showGrid": true,
+          "Curve.padColour": "{control.field}",
+          "Curve.gridColour": "{border}",
+          "Curve.lineColour": "{accent}",
+          "Curve.fillColour": "33F1E6CF",
+          "Curve.dotColour": "{control.cap}",
+          "Curve.labelColour": "FFF2F2F2"
         }
       },
       "StepSequencer": {

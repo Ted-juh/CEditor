@@ -1,0 +1,231 @@
+// Curve Display — pure math for a drawn frequency response: the curve a filter of a given type,
+// slope, cutoff and resonance has, the dot that sits on it, and what a drag of that dot means.
+// No DOM/store deps — shared by the renderer (draw), the preview surface (follow + drag) and the
+// script verbs, and unit-tested.
+//
+// WHAT THE CURVE IS, AND IS NOT. It is the response of a textbook filter: a second-order section
+// for 12 dB, and for 24 dB that section in series with a flat (Butterworth) one. It is not a model
+// of any instrument's filter, and no device profile says where a cutoff of 64 sits in hertz
+// (every cutoff in the library is a raw range with no unit). So the frequency axis is the
+// component's own Lowest and Highest, and a readout in hertz is as right as those two are.
+
+function num(value, fallback = 0) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+function clamp(n, lo, hi) { return n < lo ? lo : n > hi ? hi : n; }
+function clamp01(n) { return clamp(n, 0, 1); }
+
+/** The filter types the display draws. The editor's picker and the script verb both read this. */
+export const CURVE_FILTER_TYPES = ['lowpass', 'highpass', 'bandpass', 'notch'];
+/** The slopes, in dB per octave, as the picker and the verb spell them. */
+export const CURVE_SLOPES = ['12', '24'];
+
+const FLAT_Q = Math.SQRT1_2;
+/** How far below 0 dB the plot reaches. */
+export const CURVE_FLOOR_DB = -42;
+/** Headroom above the tallest resonance peak. */
+const CURVE_HEADROOM_DB = 6;
+
+export function curveConfig(control) {
+  return control?._children?.Curve ?? {};
+}
+
+export function curveFilterType(value) {
+  const type = String(value ?? '').trim().toLowerCase();
+  return CURVE_FILTER_TYPES.includes(type) ? type : 'lowpass';
+}
+export function curveSlope(value) {
+  return Number(value) === 12 ? 12 : 24;
+}
+
+/** The frequency axis: lowest and highest in hertz, kept apart and above zero. */
+export function curveRange(cfg) {
+  const low = clamp(num(cfg?.lowestHz, 20), 1, 100000);
+  const high = clamp(num(cfg?.highestHz, 20000), low * 2, 200000);
+  return { low, high };
+}
+/** The tallest a resonance peak is drawn, in dB. */
+export function curvePeakDb(cfg) {
+  return clamp(num(cfg?.resonanceDb, 18), 0, 48);
+}
+/** The plot's vertical range in dB. */
+export function curveDbRange(cfg) {
+  return { top: curvePeakDb(cfg) + CURVE_HEADROOM_DB, bottom: CURVE_FLOOR_DB };
+}
+
+/** The resting position from config: cutoff and resonance, each 0..1. */
+export function curvePos(control) {
+  const cfg = curveConfig(control);
+  return { cutoff: clamp01(num(cfg.cutoff, 0.6)), resonance: clamp01(num(cfg.resonance, 0.3)) };
+}
+
+/** A cutoff position (0..1) as hertz: evenly spaced in octaves from lowest to highest. */
+export function curveHz(cutoff, cfg) {
+  const { low, high } = curveRange(cfg);
+  return low * Math.pow(high / low, clamp01(num(cutoff, 0)));
+}
+/** …and back. */
+export function curveCutoffFromHz(hz, cfg) {
+  const { low, high } = curveRange(cfg);
+  return clamp01(Math.log(clamp(num(hz, low), low, high) / low) / Math.log(high / low));
+}
+
+/** "880 Hz", "1.2 kHz": the readout. */
+export function formatCurveHz(hz) {
+  const n = num(hz, 0);
+  if (n >= 10000) return `${(n / 1000).toFixed(1)} kHz`;
+  if (n >= 1000) return `${(n / 1000).toFixed(2)} kHz`;
+  return `${Math.round(n)} Hz`;
+}
+
+// The resonant section's Q for a resonance of 0..1: flat at 0, and at 1 a peak `peakDb` taller.
+function curveQ(resonance, peakDb) {
+  return FLAT_Q * Math.pow(10, (clamp01(num(resonance, 0)) * peakDb) / 20);
+}
+
+// One second-order section's gain at w = f / cutoff.
+function sectionGain(type, w, q) {
+  const w2 = w * w;
+  const den = Math.sqrt((1 - w2) * (1 - w2) + (w / q) * (w / q));
+  if (den === 0) return type === 'notch' ? 0 : 1e6;
+  if (type === 'highpass') return w2 / den;
+  // Constant skirt: more resonance raises the peak and leaves the slopes where they were, which
+  // is what a resonant band-pass does on an instrument. The flat one peaks at 0 dB.
+  if (type === 'bandpass') return (w / FLAT_Q) / den;
+  if (type === 'notch') return Math.abs(1 - w2) / den;
+  return 1 / den;
+}
+
+/** The response in dB at one frequency, for a filter described as { filterType, slope, cutoff, resonance }. */
+export function curveDbAt(hz, filter, cfg) {
+  const type = curveFilterType(filter?.filterType);
+  const w = num(hz, 1) / curveHz(filter?.cutoff, cfg);
+  let gain = sectionGain(type, w, curveQ(filter?.resonance, curvePeakDb(cfg)));
+  if (curveSlope(filter?.slope) === 24) gain *= sectionGain(type, w, FLAT_Q);
+  return gain <= 0 ? -200 : 20 * Math.log10(gain);
+}
+
+// What the curve reads at its own cutoff with no resonance; every dB of resonance adds to this.
+function curveBaseDb(filter) {
+  const type = curveFilterType(filter?.filterType);
+  if (type === 'bandpass' || type === 'notch') return 0;
+  return curveSlope(filter?.slope) === 24 ? -6.0206 : -3.0103;
+}
+/**
+ * Where the dot sits, in dB. On the curve at the cutoff for low-, high- and band-pass. A notch has
+ * no height there (that is the notch), so its dot rides above it and still says how sharp it is.
+ */
+export function curveDotDb(filter, cfg) {
+  return curveBaseDb(filter) + clamp01(num(filter?.resonance, 0)) * curvePeakDb(cfg);
+}
+
+/** Inner plot rect (px) inside the control, honouring padding. */
+export function curveGeometry(width, height, pad = 8) {
+  const p = Math.max(0, num(pad, 8));
+  return { x0: p, y0: p, w: Math.max(1, num(width, 0) - p * 2), h: Math.max(1, num(height, 0) - p * 2) };
+}
+export function curveXForHz(hz, geom, cfg) {
+  const { low, high } = curveRange(cfg);
+  return geom.x0 + (Math.log(clamp(num(hz, low), low, high) / low) / Math.log(high / low)) * geom.w;
+}
+export function curveYForDb(db, geom, cfg) {
+  const { top, bottom } = curveDbRange(cfg);
+  return geom.y0 + ((top - clamp(num(db, 0), bottom, top)) / (top - bottom)) * geom.h;
+}
+
+/** The curve as plot points, one every `stepPx` pixels and one exactly at the cutoff. */
+export function curvePoints(filter, geom, cfg, stepPx = 2) {
+  const { low, high } = curveRange(cfg);
+  const count = Math.max(2, Math.ceil(geom.w / Math.max(0.5, stepPx)) + 1);
+  const at = [];
+  for (let i = 0; i < count; i += 1) at.push(i / (count - 1));
+  // The peak (or the notch) is narrower than a step when the resonance is high: without a sample
+  // on it the drawn peak would flicker in height as the cutoff moves.
+  at.push(clamp01(num(filter?.cutoff, 0)));
+  at.sort((a, b) => a - b);
+  return at.map((t) => {
+    const hz = low * Math.pow(high / low, t);
+    return { x: geom.x0 + t * geom.w, y: curveYForDb(curveDbAt(hz, filter, cfg), geom, cfg) };
+  });
+}
+
+/** The dot's pixel position. */
+export function curveDotPx(filter, geom, cfg) {
+  return {
+    px: geom.x0 + clamp01(num(filter?.cutoff, 0)) * geom.w,
+    py: curveYForDb(curveDotDb(filter, cfg), geom, cfg),
+  };
+}
+
+/**
+ * A drag of the dot: sideways is cutoff across the whole plot, up is resonance at the plot's own
+ * dB scale, so the dot stays under the pointer. `fine` is a tenth of that.
+ */
+export function curveDrag(start, dxPx, dyPx, geom, cfg, fine = false) {
+  const { top, bottom } = curveDbRange(cfg);
+  const scale = fine ? 0.1 : 1;
+  const peak = curvePeakDb(cfg);
+  const dbPerPx = (top - bottom) / geom.h;
+  return {
+    cutoff: clamp01(num(start?.cutoff, 0) + (num(dxPx, 0) / geom.w) * scale),
+    resonance: peak <= 0 ? clamp01(num(start?.resonance, 0))
+      : clamp01(num(start?.resonance, 0) - ((num(dyPx, 0) * dbPerPx) / peak) * scale),
+  };
+}
+
+/** The vertical grid: the decades inside the range, as { hz, label }. */
+export function curveGridHz(cfg) {
+  const { low, high } = curveRange(cfg);
+  const lines = [];
+  for (let hz = Math.pow(10, Math.ceil(Math.log10(low) - 1e-9)); hz < high * (1 - 1e-9); hz *= 10) {
+    if (hz > low * (1 + 1e-9)) lines.push({ hz, label: hz >= 1000 ? `${hz / 1000}k` : String(hz) });
+  }
+  return lines;
+}
+/** The horizontal grid: every 12 dB inside the plot. */
+export function curveGridDb(cfg) {
+  const { top, bottom } = curveDbRange(cfg);
+  const lines = [];
+  for (let db = Math.floor(top / 12) * 12; db > bottom; db -= 12) lines.push(db);
+  return lines;
+}
+
+/**
+ * The type and slope a selector's choice names, read from its label: "LP 24", "High Pass",
+ * "BPF", "Notch 12 dB". Either half is null when the label does not say, and the display then
+ * keeps its own.
+ */
+export function curveTypeFromText(text) {
+  const s = String(text ?? '').toLowerCase();
+  let filterType = null;
+  if (/notch|reject|\bbr\b|\bbrf\b|band[\s-]*stop/.test(s)) filterType = 'notch';
+  else if (/high|\bhp\b|\bhpf\b|\bhp\d/.test(s)) filterType = 'highpass';
+  else if (/band|\bbp\b|\bbpf\b|\bbp\d/.test(s)) filterType = 'bandpass';
+  else if (/low|\blp\b|\blpf\b|\blp\d/.test(s)) filterType = 'lowpass';
+  let slope = null;
+  if (/24|4[\s-]*pole|\b4p\b/.test(s)) slope = 24;
+  else if (/12|2[\s-]*pole|\b2p\b/.test(s)) slope = 12;
+  return { filterType, slope };
+}
+
+/** A source's value inside its range, as 0..1. */
+export function curveNormal(range) {
+  if (!range) return null;
+  const span = num(range.max, 0) - num(range.min, 0);
+  return span === 0 ? 0 : clamp01((num(range.value, 0) - num(range.min, 0)) / span);
+}
+
+/**
+ * The filter the display draws: its own settings, with whatever its sources say laid over them.
+ * `live` is { cutoff, resonance, typeText }, each undefined where there is no source.
+ */
+export function curveFilter(cfg, live = {}) {
+  const named = live.typeText === undefined ? {} : curveTypeFromText(live.typeText);
+  return {
+    filterType: named.filterType ?? curveFilterType(cfg?.filterType),
+    slope: named.slope ?? curveSlope(cfg?.slope),
+    cutoff: clamp01(num(live.cutoff ?? cfg?.cutoff, 0.6)),
+    resonance: clamp01(num(live.resonance ?? cfg?.resonance, 0.3)),
+  };
+}

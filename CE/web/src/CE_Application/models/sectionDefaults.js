@@ -1960,6 +1960,40 @@ export const SECTION_DEFAULTS = {
     labelColour: 'FFB9B9B9',
   },
 
+  /** Curve — a filter's frequency response, drawn from a type, a slope, a cutoff and a resonance. */
+  Curve: {
+    _type: 'Curve',
+    filterType: 'lowpass',        // lowpass | highpass | bandpass | notch
+    slope: '24',                  // dB per octave: '12' | '24'
+    cutoff: 0.6,                  // 0..1 from lowestHz to highestHz, even in octaves
+    resonance: 0.3,               // 0..1; at 1 the peak stands resonanceDb tall
+    // The controls it follows, and that its dot moves. Empty: its own value above.
+    cutoffSourceId: '',
+    resonanceSourceId: '',
+    typeSourceId: '',             // a selector whose choice names the type ("LP 24", "High Pass")
+    // The frequency axis. No device profile says where a cutoff sits in hertz, so these are the
+    // panel author's to set; the readout is as right as they are.
+    lowestHz: 20,
+    highestHz: 20000,
+    resonanceDb: 18,
+    editable: true,
+    // Display.
+    showGrid: true,
+    showLabels: true,
+    showDot: true,
+    showReadout: true,
+    filled: true,
+    lineWidth: 2,
+    dotRadius: 6,
+    // Colours.
+    padColour: 'FF141414',
+    gridColour: '18FFFFFF',
+    lineColour: 'FF5B9BD5',
+    fillColour: '335B9BD5',
+    dotColour: 'FFF2F2F2',
+    labelColour: 'FFB9B9B9',
+  },
+
   /** Matrix — a modulation routing grid: sources (rows) × destinations (cols). */
   Matrix: {
     _type: 'Matrix',

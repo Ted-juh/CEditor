@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "0ca8d4a1",
+  "fingerprint": "7403e714",
   "set": {
     "id": "chrome",
     "name": "Chrome",
@@ -2280,6 +2280,76 @@
           "Joystick.puckColour": "{control.cap}",
           "Joystick.cornerColour": "{text.muted}",
           "Joystick.labelColour": "FFF2F2F2"
+        }
+      },
+      "CurveDisplay": {
+        "component": {
+          "Background.Corners.radius": 2,
+          "Background.Border.thickness": 1,
+          "Background.Effects.Material.enabled": true,
+          "Background.Effects.Material.kind": "glass",
+          "Background.Effects.Material.strength": 40,
+          "Background.Effects.Material.shine": 120,
+          "Background.Effects.Material.grain": 100,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.gradient": {
+            "type": "linear",
+            "angle": 180,
+            "edge": 100,
+            "stops": [
+              {
+                "color": "FFFFFF",
+                "position": 0
+              },
+              {
+                "color": "FFFFFF",
+                "position": 48
+              },
+              {
+                "color": "2A3544",
+                "position": 48
+              },
+              {
+                "color": "2A3544",
+                "position": 100
+              }
+            ]
+          },
+          "Background.Fill.gradientOpacity": 22,
+          "Background.Border.colour": "AA959AA2",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 4,
+              "spread": 0,
+              "colour": "66000000"
+            },
+            {
+              "enabled": true,
+              "type": "outer-glow",
+              "offsetX": 0,
+              "offsetY": 0,
+              "blur": 8,
+              "spread": 0,
+              "colour": "558EE0FF"
+            }
+          ],
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "DM Sans",
+          "Curve.filled": true,
+          "Curve.lineWidth": 3,
+          "Curve.dotRadius": 4,
+          "Curve.showGrid": true,
+          "Curve.padColour": "{control.field}",
+          "Curve.gridColour": "{border}",
+          "Curve.lineColour": "{accent}",
+          "Curve.fillColour": "332FC4FF",
+          "Curve.dotColour": "{control.cap}",
+          "Curve.labelColour": "FFF2F2F2"
         }
       },
       "StepSequencer": {

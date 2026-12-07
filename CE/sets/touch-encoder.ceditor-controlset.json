@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "9a7397b5",
+  "fingerprint": "c0d0fd4f",
   "set": {
     "id": "touch-encoder",
     "name": "Touch Encoder",
@@ -1514,6 +1514,26 @@
           "Joystick.puckColour": "{control.cap}",
           "Joystick.cornerColour": "{text.muted}",
           "Joystick.labelColour": "FFF2F2F2"
+        }
+      },
+      "CurveDisplay": {
+        "component": {
+          "Background.Corners.radius": 4,
+          "Background.Border.thickness": 1,
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.colour": "{control.field}",
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "DM Sans",
+          "Curve.filled": true,
+          "Curve.lineWidth": 3,
+          "Curve.dotRadius": 4,
+          "Curve.showGrid": true,
+          "Curve.padColour": "{control.field}",
+          "Curve.gridColour": "{border}",
+          "Curve.lineColour": "{accent}",
+          "Curve.fillColour": "33C7D8DC",
+          "Curve.dotColour": "{control.cap}",
+          "Curve.labelColour": "FFF2F2F2"
         }
       },
       "Number": {

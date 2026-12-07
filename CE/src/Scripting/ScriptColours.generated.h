@@ -83,6 +83,12 @@ inline constexpr ColourField kColourFields[] = {
     { "Crossfader", "handlecolour", false, true, false },
     { "Crossfader", "labelcolour", false, true, false },
     { "Crossfader", "trackcolour", false, true, false },
+    { "Curve", "dotcolour", false, true, false },
+    { "Curve", "fillcolour", false, true, false },
+    { "Curve", "gridcolour", false, true, false },
+    { "Curve", "labelcolour", false, true, false },
+    { "Curve", "linecolour", false, true, false },
+    { "Curve", "padcolour", false, true, false },
     { "Display", "backlightcolour", false, true, false },
     { "Display", "glasstint", false, false, false },
     { "Display", "litcolour", false, true, false },
@@ -338,6 +344,7 @@ inline constexpr const char* kSectionTemplates =
     "\"Numpad\":{\"_type\":\"Numpad\"},"
     "\"Crossfader\":{\"_type\":\"Crossfader\"},"
     "\"Joystick\":{\"_type\":\"Joystick\",\"cornerLabels\":[0,0,0,0]},"
+    "\"Curve\":{\"_type\":\"Curve\"},"
     "\"Matrix\":{\"_type\":\"Matrix\",\"rows\":[0,0,0,0],\"cols\":[0,0,0,0],\"amounts\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"
     "\"Envelope\":{\"_type\":\"Envelope\",\"points\":[{},{},{},{}]},"
     "\"Parts\":{\"_type\":\"Parts\",\"_children\":{}},"

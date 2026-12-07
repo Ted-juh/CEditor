@@ -17352,6 +17352,312 @@ Good to know:
 
 *Short name: `shapeRead`.*
 
+#### ce.components.curvedisplay: Curve Display
+
+A filter's frequency response, drawn: the type and slope, where the cutoff sits and how tall the resonance peak is, and the controls it follows.
+
+##### `ce.components.curvedisplay.type(target, type) -> boolean`
+
+Set which filter it draws.
+
+Example: `ce.components.curvedisplay.type("Filter", "highpass")` draws a high-pass filter.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `type` (text, required): "lowpass": passes what is below the cutoff.<br>"highpass": passes what is above it.<br>"bandpass": passes a band around it.<br>"notch": removes a band around it.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While a selector is linked by `typeSource()`, a type its chosen label names is drawn instead.
+- Default: "lowpass".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayType`.*
+
+##### `ce.components.curvedisplay.slope(target, slope) -> boolean`
+
+Set how steeply it cuts.
+
+Example: `ce.components.curvedisplay.slope("Filter", "12")` draws a 12 dB per octave filter.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `slope` (text, required): "12": 12 dB per octave.<br>"24": 24 dB per octave.<br>Text, in quotes.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While a selector is linked by `typeSource()`, a slope its chosen label names is drawn instead.
+- Default: "24".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplaySlope`.*
+
+##### `ce.components.curvedisplay.cutoff(target, cutoff) -> boolean`
+
+Set where its own cutoff sits.
+
+Example: `ce.components.curvedisplay.cutoff("Filter", 0.5)` puts the cutoff halfway along the plot.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `cutoff` (number, required): Part of the way from `lowest()` to `highest()`, even in octaves.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While a control is linked by `cutoffSource()`, that control's value is drawn instead.
+- Default: 0.6.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayCutoff`.*
+
+##### `ce.components.curvedisplay.resonance(target, resonance) -> boolean`
+
+Set how tall its own resonance peak is.
+
+Example: `ce.components.curvedisplay.resonance("Filter", 0.8)` draws a tall peak at the cutoff.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `resonance` (number, required): 0: no peak.<br>1: a peak `peak()` dB tall.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While a control is linked by `resonanceSource()`, that control's value is drawn instead.
+- Default: 0.3.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayResonance`.*
+
+##### `ce.components.curvedisplay.cutoffSource(target [, name]) -> boolean`
+
+Name the control whose value is the cutoff.
+
+Example: `ce.components.curvedisplay.cutoffSource("Filter", "Cutoff")` makes the curve follow the control called Cutoff.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its range is the plot, left to right. Dragging the dot sideways moves it.<br>Not on this panel, or not a knob, slider or other range control: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "cutoffSource")` gives the control's name.
+
+*Short name: `curveDisplayCutoffSource`.*
+
+##### `ce.components.curvedisplay.resonanceSource(target [, name]) -> boolean`
+
+Name the control whose value is the resonance.
+
+Example: `ce.components.curvedisplay.resonanceSource("Filter", "Resonance")` makes the peak follow the control called Resonance.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its range is no peak to the tallest. Dragging the dot up and down moves it.<br>Not on this panel, or not a knob, slider or other range control: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "resonanceSource")` gives the control's name.
+
+*Short name: `curveDisplayResonanceSource`.*
+
+##### `ce.components.curvedisplay.typeSource(target [, name]) -> boolean`
+
+Name the selector whose choice is the filter type.
+
+Example: `ce.components.curvedisplay.typeSource("Filter", "Filter Type")` makes the curve follow the selector called Filter Type.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its chosen label is read for a type and a slope, as in "LP 24", "High Pass", "BPF 12" or "Notch". What the label does not say stays as `type()` and `slope()` set it.<br>Not on this panel, or not a combo box, radio group or other selector: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "typeSource")` gives the control's name.
+
+*Short name: `curveDisplayTypeSource`.*
+
+##### `ce.components.curvedisplay.lowest(target, lowest) -> boolean`
+
+Set the frequency at the left edge of the plot.
+
+Example: `ce.components.curvedisplay.lowest("Filter", 40)` starts the plot at 40 Hz.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `lowest` (number, required): Hertz.<br>Range: 1 ↔ 100000.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A cutoff of 0 sits here.
+- Default: 20.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayLowest`.*
+
+##### `ce.components.curvedisplay.highest(target, highest) -> boolean`
+
+Set the frequency at the right edge of the plot.
+
+Example: `ce.components.curvedisplay.highest("Filter", 16000)` ends the plot at 16 kHz.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `highest` (number, required): Hertz.<br>Less than twice `lowest()`: drawn as twice `lowest()`.<br>Range: 2 ↔ 200000.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A cutoff of 1 sits here.
+- Default: 20000.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayHighest`.*
+
+##### `ce.components.curvedisplay.peak(target, peak) -> boolean`
+
+Set how tall the peak is drawn at full resonance.
+
+Example: `ce.components.curvedisplay.peak("Filter", 24)` draws full resonance as a 24 dB peak.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `peak` (number, required): Decibels.<br>0: resonance draws nothing.<br>Range: 0 ↔ 48.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The plot grows to fit it.
+- Default: 18.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayPeak`.*
+
+##### `ce.components.curvedisplay.editable(target [, editable]) -> boolean`
+
+Let the dot be dragged, or not.
+
+Example: `ce.components.curvedisplay.editable("Filter")` switches the editable on if it is off, and off if it is on.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `editable` (true or false, optional): true: dragging the dot moves the cutoff and the resonance.<br>false: it only shows them.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- A drag moves the linked controls, and what they send is sent. With no link it moves the display's own `cutoff()` and `resonance()`.
+- Default: on.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayEditable`.*
+
+##### `ce.components.curvedisplay.showGrid(target [, showGrid]) -> boolean`
+
+Show or hide the grid.
+
+Example: `ce.components.curvedisplay.showGrid("Filter")` shows the grid if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `showGrid` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- A line at 100 Hz, 1 kHz and 10 kHz where they are inside the plot, and one every 12 dB.
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayShowGrid`.*
+
+##### `ce.components.curvedisplay.showLabels(target [, showLabels]) -> boolean`
+
+Show or hide the frequency under each grid line.
+
+Example: `ce.components.curvedisplay.showLabels("Filter")` shows the labels if they are hidden, and hides them if they are shown.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `showLabels` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Only while the grid is shown.
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayShowLabels`.*
+
+##### `ce.components.curvedisplay.showDot(target [, showDot]) -> boolean`
+
+Show or hide the dot at the cutoff.
+
+Example: `ce.components.curvedisplay.showDot("Filter")` shows the dot if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `showDot` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Hidden, it can still be dragged.
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayShowDot`.*
+
+##### `ce.components.curvedisplay.showReadout(target [, showReadout]) -> boolean`
+
+Show or hide the cutoff in hertz.
+
+Example: `ce.components.curvedisplay.showReadout("Filter")` shows the readout if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `showReadout` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Worked out from `lowest()` and `highest()`, not read from a device.
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayShowReadout`.*
+
+##### `ce.components.curvedisplay.filled(target [, filled]) -> boolean`
+
+Shade the area under the curve, or leave it empty.
+
+Example: `ce.components.curvedisplay.filled("Filter")` switches the filled on if it is off, and off if it is on.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `filled` (true or false, optional): true: shaded.<br>false: only the line.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: shaded.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayFilled`.*
+
+##### `ce.components.curvedisplay.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.curvedisplay.read("Filter")` gives every setting as a table.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `curveDisplayRead`.*
+
 
 ### Layout
 

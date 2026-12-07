@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "211f98ac",
+  "fingerprint": "d2022261",
   "set": {
     "id": "rackmount",
     "name": "Rackmount",
@@ -2230,6 +2230,67 @@
           "Joystick.puckColour": "{control.cap}",
           "Joystick.cornerColour": "{text.muted}",
           "Joystick.labelColour": "FFF2F2F2"
+        }
+      },
+      "CurveDisplay": {
+        "component": {
+          "Background.Corners.radius": 2,
+          "Background.Border.thickness": 2,
+          "Background.Effects.Material.enabled": true,
+          "Background.Effects.Material.kind": "brushed",
+          "Background.Effects.Material.strength": 50,
+          "Background.Effects.Material.shine": 60,
+          "Background.Effects.Material.grain": 100,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.gradient": {
+            "type": "linear",
+            "angle": 180,
+            "edge": 0,
+            "stops": [
+              {
+                "color": "626468",
+                "position": 0
+              },
+              {
+                "color": "3B3D42",
+                "position": 55
+              },
+              {
+                "color": "2C2E32",
+                "position": 100
+              }
+            ]
+          },
+          "Background.Fill.gradientOpacity": 100,
+          "Background.Border.colour": "FF0A0A0B",
+          "Effects.Bevel.enabled": true,
+          "Effects.Bevel.style": "inner-bevel",
+          "Effects.Bevel.size": 2,
+          "Effects.Bevel.softness": 1,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 1,
+              "blur": 2,
+              "spread": 0,
+              "colour": "99000000"
+            }
+          ],
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Barlow",
+          "Curve.filled": true,
+          "Curve.lineWidth": 3,
+          "Curve.dotRadius": 4,
+          "Curve.showGrid": true,
+          "Curve.padColour": "{control.field}",
+          "Curve.gridColour": "{border}",
+          "Curve.lineColour": "{accent}",
+          "Curve.fillColour": "33E8EAED",
+          "Curve.dotColour": "{control.cap}",
+          "Curve.labelColour": "FFF2F2F2"
         }
       },
       "StepSequencer": {

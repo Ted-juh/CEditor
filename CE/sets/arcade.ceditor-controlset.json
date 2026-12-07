@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "b7d35d3e",
+  "fingerprint": "92e92ff6",
   "set": {
     "id": "arcade",
     "name": "Arcade",
@@ -924,6 +924,38 @@
           "Joystick.puckColour": "{control.cap}",
           "Joystick.cornerColour": "{text.muted}",
           "Joystick.labelColour": "FFF2F2F2"
+        }
+      },
+      "CurveDisplay": {
+        "component": {
+          "Background.Corners.radius": 4,
+          "Background.Border.thickness": 3,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "FF1B1B1B",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 3,
+              "offsetY": 3,
+              "blur": 0,
+              "spread": 0,
+              "colour": "FF1B1B1B"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Rubik",
+          "Curve.filled": true,
+          "Curve.lineWidth": 3,
+          "Curve.dotRadius": 4,
+          "Curve.showGrid": true,
+          "Curve.padColour": "{control.field}",
+          "Curve.gridColour": "{border}",
+          "Curve.lineColour": "{accent}",
+          "Curve.fillColour": "33FF7085",
+          "Curve.dotColour": "{control.cap}",
+          "Curve.labelColour": "FFF2F2F2"
         }
       },
       "Number": {

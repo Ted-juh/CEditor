@@ -142,6 +142,7 @@ test('every editor picker offers exactly what its verb accepts', () => {
   const EDITORS = [
     'MeterEditor.svelte', 'ArpEditor.svelte', 'RouterEditor.svelte',
     'EnvelopeEditor.svelte', 'DisplayEditor.svelte', 'PixelDisplayEditor.svelte',
+    'CurveDisplayEditor.svelte',
   ];
   for (const file of EDITORS) {
     const source = section(file);
@@ -156,7 +157,7 @@ test('every editor picker offers exactly what its verb accepts', () => {
     assert.ok(SOURCE_KINDS[verb.sourceKind],
       `${fam.id}.${verb.v} names source kind "${verb.sourceKind}", which is not one`);
   }
-  assert.equal(LINKS.length, 9, 'nine fields wire one control to another');
+  assert.equal(LINKS.length, 12, 'twelve fields wire one control to another');
 });
 
 test('the candidate list and the acceptance check agree, control by control', () => {
@@ -180,7 +181,7 @@ test('the candidate list and the acceptance check agree, control by control', ()
 test('every link verb is declared the way the reference will describe it', () => {
   // The flat name is minted downstream, so this reads the flattened list rather than the families.
   const flat = COMPONENT_VERBS.filter((verb) => verb.k === LINK_KIND);
-  assert.equal(flat.length, 9);
+  assert.equal(flat.length, 12);
   for (const verb of flat) {
     assert.ok(verb.f.endsWith('Id'), `${verb.id} writes ${verb.f}, which is not an id field`);
     // Optional argument, boolean answer — a script has to be able to tell a refused link from a
@@ -197,7 +198,7 @@ test('every link verb is declared the way the reference will describe it', () =>
     // "none" where the text says what is linked rather than that a link is.
     assert.match(name?.summary ?? '', /unlink|"": none/, `${verb.id}: its name parameter never says how to clear it`);
   }
-  // Nine distinct flat names: two families spell `brightnessSource`, so the prefix has to be doing
+  // Twelve distinct flat names: two families spell `brightnessSource`, so the prefix has to be doing
   // its job.
-  assert.equal(new Set(flat.map((verb) => verb.id)).size, 9);
+  assert.equal(new Set(flat.map((verb) => verb.id)).size, 12);
 });

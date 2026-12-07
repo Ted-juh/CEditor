@@ -61,11 +61,11 @@ test('the icon map has no entries for types the catalog does not offer', () => {
   assert.deepEqual(stale, [], `icons for types that are not insertable: ${stale.join(', ')}`);
 });
 
-test('all 57 insertable types and the one preset are covered, across the five groups', () => {
-  assert.equal(ALL_ITEMS.filter((item) => !item.preset).length, 57);
+test('all 58 insertable types and the one preset are covered, across the five groups', () => {
+  assert.equal(ALL_ITEMS.filter((item) => !item.preset).length, 58);
   assert.equal(ALL_ITEMS.filter((item) => item.preset).length, 1);
   assert.equal(INSERT_CATEGORIES.length, 5);
-  assert.equal(Object.keys(TYPE_ICONS).length, 58);
+  assert.equal(Object.keys(TYPE_ICONS).length, 59);
 });
 
 test('no two entries share a key, and a preset is found by its type and name', () => {

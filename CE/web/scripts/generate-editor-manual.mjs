@@ -43,6 +43,7 @@ export const COMPONENT_NOTES = {
   LcdDisplay: 'A character display in the style of a synth\'s LCD screen, with lines of text, a backlight and scrolling.',
   PixelDisplay: 'A dot-matrix display made of individual pixels, for small graphics and text.',
   Meter: 'A level meter that shows a value as a bar or a needle.',
+  CurveDisplay: 'A filter\'s frequency response, drawn from the cutoff, resonance and type controls it follows; drag its dot to move them.',
   ProgressBar: 'A bar that fills up to show how far something has got.',
   Shape: 'A drawn shape: a rectangle, ellipse, line, triangle, star, arrow and more.',
   // Buttons & Choices

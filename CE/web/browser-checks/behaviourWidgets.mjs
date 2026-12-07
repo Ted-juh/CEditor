@@ -382,6 +382,56 @@ try {
   }
   await kit.preview(false);
 
+  // =============================================================================================
+  // Curve Display — a script points it at the controls it follows, and sets what it draws alone.
+  // =============================================================================================
+  await kit.fresh();
+  {
+    const cutoff = await kit.make('Knob', { 'Core.name': 'Cutoff', 'Transform.x': 320, 'Transform.y': 110 });
+    await kit.make('ToggleButton', { 'Core.name': 'Power', 'Transform.x': 420, 'Transform.y': 110 });
+    const id = await kit.make('CurveDisplay', { 'Core.name': 'Filter', 'Transform.x': 40, 'Transform.y': 110,
+      'Transform.width': 240, 'Transform.height': 140 });
+    await kit.preview(true);
+    await kit.settle(800);
+    const say = (member, ...args) => kit.script('curvedisplay', member, 'Filter', ...args);
+    const drawn = () => kit.page.evaluate((id) => {
+      const svg = document.querySelector(`[data-control-id="${id}"] svg.curve`);
+      const dot = svg?.querySelector('circle.curve-dot');
+      return { type: svg?.dataset.filterType, slope: svg?.dataset.slope, x: Number(dot?.getAttribute('cx')),
+        y: Number(dot?.getAttribute('cy')), fill: !!svg?.querySelector('.curve-fill'), readout: svg?.querySelector('.curve-readout')?.textContent ?? '' };
+    }, id);
+
+    const start = await drawn();
+    const set = [await say('curveDisplayType', 'bandpass'), await say('curveDisplaySlope', '12'),
+      await say('curveDisplayCutoff', 0.25), await say('curveDisplayResonance', 1), await say('curveDisplayFilled', false)];
+    await kit.settle(500);
+    const alone = await drawn();
+    led.check('CurveDisplay', 'type + slope + cutoff + resonance + filled, by script',
+      'a script makes the low-pass a 12 dB band-pass, puts its cutoff a quarter of the way along, raises its peak and empties it: the plot, the dot and the readout follow',
+      { set: true, type: 'bandpass', slope: '12', x: 65, higher: true, fill: false, readout: '112 Hz', refused: false },
+      { set: set.every((x) => x === true), type: alone.type, slope: alone.slope, x: alone.x, higher: alone.y < start.y,
+        fill: alone.fill, readout: alone.readout, refused: await say('curveDisplayType', 'comb') });
+
+    const linked = await say('curveDisplayCutoffSource', 'Cutoff');
+    await kit.settle(400);
+    const followed = await drawn();
+    await kit.page.evaluate(async (cutoff) => {
+      const { updatePanelPreviewSession } = await window.__ceImport('/src/CE_Application/stores/interactionPreview.js');
+      const { panels } = await window.__ceImport('/src/CE_Application/stores/panels.js');
+      let all; panels.subscribe((v) => { all = v; })();
+      const knob = all.flatMap((p) => p.controls ?? []).find((c) => c._children.Core.id === cutoff);
+      updatePanelPreviewSession(cutoff, { valueOverrideEnabled: true, valueOverride: knob._children.Behavior.max });
+    }, cutoff);
+    await kit.settle(400);
+    const full = await drawn();
+    led.check('CurveDisplay', 'cutoffSource, by script',
+      'linked to a knob by name, the dot leaves the display\'s own cutoff for the knob\'s value, and goes to the right edge when the knob is turned up; a toggle is refused as a cutoff, and so is a knob as a type',
+      { linked: true, read: 'Cutoff', left: true, right: 230, toggle: false, knobAsType: false },
+      { linked, read: await say('curveDisplayRead', 'cutoffSource'), left: followed.x !== alone.x, right: full.x,
+        toggle: await say('curveDisplayResonanceSource', 'Power'), knobAsType: await say('curveDisplayTypeSource', 'Cutoff') });
+  }
+  await kit.preview(false);
+
   led.report();
   assert.deepEqual(kit.failures, [], 'page errors during the pass');
   assert.deepEqual(led.failures, [], 'defects');

@@ -31,7 +31,7 @@ const isStyling = (field) => /colour$|color$|^palette$|tint$|Bg$/i.test(field);
 /** Geometry: the pixel-level layout of a control's own furniture. */
 const GEOMETRY = new Set([
   'segmentGap', 'thickness', 'rounded', 'tickCount', 'majorTickCount', 'minorTickCount',
-  'handleSize', 'indicatorSize', 'puckRadius', 'nodeRadius', 'lineWidth', 'trailLength',
+  'handleSize', 'indicatorSize', 'puckRadius', 'nodeRadius', 'dotRadius', 'lineWidth', 'trailLength',
   'padRadius', 'trackSize', 'stripSize', 'rowHeight', 'trackHeaderWidth', 'gap', 'scrollbarSize',
   'itemPadding', 'titleRadius', 'menuWidth', 'fontSize',
   'rowHeaderW', 'colHeaderH', 'charSpacing', 'lineSpacing', 'padding', 'fontScale',

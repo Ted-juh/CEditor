@@ -30,6 +30,7 @@ const LAZY_COMPONENT_LOADERS = {
   pixel: () => import('../sections/PixelDisplayEditor.svelte'),
   listbox: () => import('../sections/ListboxEditor.svelte'),
   meter: () => import('../sections/MeterEditor.svelte'),
+  curve: () => import('../sections/CurveDisplayEditor.svelte'),
   menubar: () => import('../sections/MenuBarEditor.svelte'),
   keyboard: () => import('../sections/KeyboardEditor.svelte'),
   shape: () => import('../sections/ShapeEditor.svelte'),

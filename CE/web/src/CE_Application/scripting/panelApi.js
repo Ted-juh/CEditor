@@ -7312,7 +7312,7 @@ export const COMPONENT_GROUPS = [
     modules: ['ribbon', 'crossfader', 'joystick', 'meter', 'listbox', 'keyboard', 'numpad'] },
   { id: 'displays', label: 'Displays',
     blurb: 'Components that show something rather than set it.',
-    modules: ['lcd', 'pixel', 'shape'] },
+    modules: ['lcd', 'pixel', 'shape', 'curvedisplay'] },
   { id: 'layout', label: 'Layout',
     blurb: 'Components that organise the panel rather than set a value: pages, scrolling and menus.',
     modules: ['tabcontainer', 'scrollarea', 'menubar'] },

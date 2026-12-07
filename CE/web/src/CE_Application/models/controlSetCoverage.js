@@ -122,13 +122,18 @@ export function extendControlSet(set) {
   put('Matrix', { ...text, 'Matrix.cellStyle': d.matrix, 'Matrix.rowHeaderW': d.pad === 'outline' ? 60 : 42, 'Matrix.gridColour': '{border}', 'Matrix.posColour': '{accent}', 'Matrix.negColour': '{control.range}', 'Matrix.labelColour': '{text.primary}', 'Matrix.activeColour': '{accent.hot}' });
   put('Envelope', { 'Envelope.fillUnder': d.pad !== 'outline', 'Envelope.lineWidth': d.pad === 'outline' ? 1 : 3, 'Envelope.nodeRadius': d.radius > 8 ? 6 : 3, 'Envelope.lineColour': '{accent}', 'Envelope.fillColour': '{control.field}', 'Envelope.nodeColour': '{control.cap}', 'Envelope.gridColour': '{border}', 'Envelope.sustainColour': '{control.range}', 'Envelope.playheadColour': '{accent.hot}' });
   put('VectorJoystick', { ...text, 'Joystick.puckRadius': d.radius > 8 ? 14 : 7, 'Joystick.showGrid': d.pad !== 'glass', 'Joystick.gridDiv': d.pad === 'outline' ? 8 : 4, 'Joystick.padColour': '{control.field}', 'Joystick.gridColour': '{border}', 'Joystick.crosshairColour': '{accent}', 'Joystick.puckColour': '{control.cap}', 'Joystick.cornerColour': '{text.muted}', 'Joystick.labelColour': '{text.primary}' });
+  // A Curve Display is an instrument's graph, as the envelope is: the direction says how heavy its
+  // line and dot are and whether it is shaded and ruled, and the set's roles colour it. The shade
+  // under the curve is the accent, thinned, written out because a role carries no transparency.
+  put('CurveDisplay', { ...text, 'Curve.filled': d.pad !== 'outline', 'Curve.lineWidth': d.pad === 'outline' ? 1 : 3, 'Curve.dotRadius': d.radius > 8 ? 8 : 4, 'Curve.showGrid': d.pad !== 'glass',
+    'Curve.padColour': '{control.field}', 'Curve.gridColour': '{border}', 'Curve.lineColour': '{accent}', 'Curve.fillColour': `33${(literalOf('{accent}') || 'FF5B9BD5').slice(2)}`, 'Curve.dotColour': '{control.cap}', 'Curve.labelColour': '{text.primary}' });
   // Specialized renderers have an outer control face as well as their own drawing. A pale
   // design must not leave black factory slabs behind its otherwise themed labels and scales.
-  for (const type of ['Crossfader', 'DrumPads', 'Ribbon', 'PitchWheel', 'ModWheel', 'Meter', 'ProgressBar', 'Matrix', 'Envelope', 'VectorJoystick']) {
+  for (const type of ['Crossfader', 'DrumPads', 'Ribbon', 'PitchWheel', 'ModWheel', 'Meter', 'ProgressBar', 'Matrix', 'Envelope', 'VectorJoystick', 'CurveDisplay']) {
     const patch = families[type].component;
     families[type] = { component: { ...frame, 'Background.Fill.gradientEnabled': false, 'Background.Fill.colour': '{control.field}', ...patch, 'Background.Corners.radius': Math.min(d.radius, 14) } };
   }
-  for (const [type, section] of [['Crossfader', 'Crossfader'], ['Matrix', 'Matrix'], ['Ribbon', 'Ribbon'], ['PitchWheel', 'Ribbon'], ['ModWheel', 'Ribbon'], ['VectorJoystick', 'Joystick']]) families[type].component[`${section}.labelColour`] = fieldInk;
+  for (const [type, section] of [['Crossfader', 'Crossfader'], ['Matrix', 'Matrix'], ['Ribbon', 'Ribbon'], ['PitchWheel', 'Ribbon'], ['ModWheel', 'Ribbon'], ['VectorJoystick', 'Joystick'], ['CurveDisplay', 'Curve']]) families[type].component[`${section}.labelColour`] = fieldInk;
   for (const type of ['Meter', 'ProgressBar']) families[type].component['Text.Fill.colour'] = fieldInk;
   families.Matrix.component['Matrix.cellBg'] = '{control.field}';
   families.DrumPads.component['DrumPads.labelColour'] = inkOn(set.tokens.surface);

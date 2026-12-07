@@ -29,6 +29,7 @@
   import StepSequencerRenderer from './StepSequencerRenderer.svelte';
   import TabContainerRenderer from './TabContainerRenderer.svelte';
   import MenuBarRenderer from './MenuBarRenderer.svelte';
+  import CurveDisplayRenderer from './CurveDisplayRenderer.svelte';
   import { isChildOnActivePage, tabGeometry } from '../utils/tabContainerLayout.js';
   import ScrollAreaRenderer from './ScrollAreaRenderer.svelte';
   import { clampScroll, scrollGeometry } from '../utils/scrollAreaLayout.js';
@@ -3365,6 +3366,8 @@
       <EnvelopeRenderer control={renderControl} width={displayW} height={displayH} activeIndex={previewSession?.envActiveIndex ?? -1} />
     {:else if ownRenderer === 'Matrix'}
       <MatrixRenderer control={renderControl} width={displayW} height={displayH} activeCell={previewSession?.matrixActiveCell ?? null} />
+    {:else if ownRenderer === 'CurveDisplay'}
+      <CurveDisplayRenderer control={renderControl} width={displayW} height={displayH} />
     {:else if ownRenderer === 'VectorJoystick'}
       <JoystickRenderer control={renderControl} width={displayW} height={displayH} />
     {:else if ownRenderer === 'Numpad'}

@@ -1326,6 +1326,27 @@ export const COMPONENT_TYPES = {
     },
   },
 
+  // A filter's frequency response, drawn (utils/curveLayout.js). It shows what the controls it is
+  // linked to are set to, and its dot moves them.
+  CurveDisplay: {
+    sections: ['Background', 'Curve', 'Text', 'Effects', 'Scripts'],
+    ports: getComponentPorts('CurveDisplay'),
+    // HOST AUTOMATION. None of its own: the cutoff and resonance a host automates are the knobs
+    // this display is linked to, and it follows them. A second pair of parameters for the same
+    // two values would be two lanes fighting over one filter.
+    exportValues: [],
+    defaultOverrides: {
+      Transform: { width: 240, height: 140 },
+      Background: {
+        _children: {
+          Fill: { colour: 'FF121212' },
+          Border: { enabled: true, thickness: 1, colour: 'FF000000' },
+          Corners: { radius: 8 },
+        },
+      },
+    },
+  },
+
   // A strip of titles, each dropping a menu (utils/menuBarModel.js). No value and nothing for a
   // DAW to automate: what a row does is its own action, and a script hears onMenuPick.
   MenuBar: {

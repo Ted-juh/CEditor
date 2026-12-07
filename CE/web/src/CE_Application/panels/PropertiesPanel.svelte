@@ -25,6 +25,7 @@
   import ComponentIcon from 'lucide-svelte/icons/component';
   import Gauge from 'lucide-svelte/icons/gauge';
   import Spline from 'lucide-svelte/icons/spline';
+  import ChartSpline from 'lucide-svelte/icons/chart-spline';
   import Grid2x2 from 'lucide-svelte/icons/grid-2x2';
   import Crosshair from 'lucide-svelte/icons/crosshair';
   import ArrowLeftRight from 'lucide-svelte/icons/arrow-left-right';
@@ -210,6 +211,7 @@
     { id: 'pixel',      icon: Grid3x3,       label: 'Pixels',     section: 'Pixel' },
     { id: 'listbox',    icon: Rows3,         label: 'Listbox',    section: 'Listbox' },
     { id: 'meter',      icon: Gauge,         label: 'Meter',      section: 'Meter' },
+    { id: 'curve',      icon: ChartSpline,   label: 'Curve',      section: 'Curve' },
     { id: 'menubar',    icon: PanelTop,      label: 'Menu bar',   section: 'MenuBar' },
     { id: 'keyboard',   icon: Piano,         label: 'Keyboard',   section: 'Keyboard' },
     { id: 'shape',      icon: Pentagon,      label: 'Shape',      section: 'Shape' },
