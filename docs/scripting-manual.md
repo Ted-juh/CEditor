@@ -17169,6 +17169,189 @@ Good to know:
 
 *Short name: `pixelRead`.*
 
+#### ce.components.shape: Shape
+
+A drawn shape that fills its control's box: which shape, the angle it is turned to, whether it is filled and outlined, and how the outline is drawn.
+
+##### `ce.components.shape.kind(target, kind) -> boolean`
+
+Set which shape it is.
+
+Example: `ce.components.shape.kind("Arrow", "star")` draws a star.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `kind` (text, required): A shape: "rectangle", "ellipse", "line", "triangle", "righttriangle", "parallelogram", "trapezoid", "diamond", "pentagon", "hexagon", "star", "chevron", "arrow" or "plus".<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Every shape fills the control's box: a line runs from its top left corner to its bottom right.
+- Default: "rectangle".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeKind`.*
+
+##### `ce.components.shape.rotation(target, rotation) -> boolean`
+
+Turn the shape about its centre.
+
+Example: `ce.components.shape.rotation("Arrow", 90)` turns the shape a quarter turn clockwise.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `rotation` (number, required): Degrees, clockwise; below 0 is anticlockwise.<br>Range: -360 ↔ 360.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The control's box does not turn, and a corner turned past its edge is not drawn.
+- Default: 0.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeRotation`.*
+
+##### `ce.components.shape.filled(target [, filled]) -> boolean`
+
+Fill the shape, or leave it empty.
+
+Example: `ce.components.shape.filled("Arrow")` switches the fill enabled on if it is off, and off if it is on.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `filled` (true or false, optional): true: filled.<br>false: empty.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- A line has no inside and is never filled.
+- Default: filled.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeFilled`.*
+
+##### `ce.components.shape.outlined(target [, outlined]) -> boolean`
+
+Draw the shape's outline, or not.
+
+Example: `ce.components.shape.outlined("Arrow")` switches the stroke enabled on if it is off, and off if it is on.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `outlined` (true or false, optional): true: drawn.<br>false: not drawn.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- A line with no outline draws nothing.
+- Default: drawn.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeOutlined`.*
+
+##### `ce.components.shape.strokeWidth(target, strokeWidth) -> boolean`
+
+Set how thick the outline is.
+
+Example: `ce.components.shape.strokeWidth("Arrow", 3)` draws the outline three pixels thick.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `strokeWidth` (number, required): Pixels.<br>0: no outline.<br>Range: 0 ↔ 40.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The shape is drawn smaller by half of it, so the outline stays inside the control's box.
+- Default: 1.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeStrokeWidth`.*
+
+##### `ce.components.shape.strokeStyle(target, strokeStyle) -> boolean`
+
+Set how the outline is drawn: solid, dashed or dotted.
+
+Example: `ce.components.shape.strokeStyle("Arrow", "dashed")` draws the outline in dashes.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `strokeStyle` (text, required): "solid": one line.<br>"dashed": dashes `strokeDash()` long.<br>"dotted": round dots, twice the outline's thickness apart.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "solid".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeStrokeStyle`.*
+
+##### `ce.components.shape.strokeDash(target, strokeDash) -> boolean`
+
+Set how long each dash of a dashed outline is.
+
+Example: `ce.components.shape.strokeDash("Arrow", 12)` draws dashes twelve pixels long.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `strokeDash` (number, required): Pixels; the space between two dashes is 0.6 of it.<br>Range: 1 ↔ 40.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Only while `strokeStyle()` is "dashed".
+- Default: 6.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeStrokeDash`.*
+
+##### `ce.components.shape.lineCap(target, lineCap) -> boolean`
+
+Set how the ends of a line are drawn.
+
+Example: `ce.components.shape.lineCap("Arrow", "round")` rounds the ends of the line.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `lineCap` (text, required): "butt": cut off flat at the end.<br>"round": rounded, past the end by half the thickness.<br>"square": flat, past the end by half the thickness.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Only for a line. A dotted line's ends are round.
+- Default: "butt".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeLineCap`.*
+
+##### `ce.components.shape.cornerRadius(target, cornerRadius) -> boolean`
+
+Round the corners of a rectangle.
+
+Example: `ce.components.shape.cornerRadius("Arrow", 8)` rounds each corner by eight pixels.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `cornerRadius` (number, required): Pixels.<br>More than half the shorter side: half the shorter side.<br>Range: 0 ↔ 400.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Only for a rectangle.
+- Default: 0.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeCornerRadius`.*
+
+##### `ce.components.shape.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.shape.read("Arrow")` gives every setting as a table.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `shapeRead`.*
+
 
 ### Layout
 

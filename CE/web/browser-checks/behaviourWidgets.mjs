@@ -354,6 +354,34 @@ try {
   }
   await kit.preview(false);
 
+  // ce.components.shape: a script turns one shape into another, and the drawing follows.
+  await kit.fresh();
+  {
+    const id = await kit.make('Shape', { 'Core.name': 'ScriptShape', 'Transform.x': 70, 'Transform.y': 110,
+      'Transform.width': 120, 'Transform.height': 120 });
+    await kit.preview(true);
+    await kit.settle(600);
+    const say = (member, ...args) => kit.script('shape', member, 'ScriptShape', ...args);
+    const drawn = () => kit.page.evaluate((cid) => {
+      const path = document.querySelector(`[data-control-id="${cid}"] svg.shape path`);
+      return { d: path.getAttribute('d'), fill: path.getAttribute('fill'), dash: path.getAttribute('stroke-dasharray') ?? '',
+        turn: path.getAttribute('transform') ?? '' };
+    }, id);
+
+    const box = await drawn();
+    const set = [await say('shapeKind', 'STAR'), await say('shapeRotation', 45), await say('shapeFilled', false),
+      await say('shapeStrokeStyle', 'dashed')];
+    await kit.settle(500);
+    const star = await drawn();
+    led.check('Shape', 'shape.kind / rotation / filled / strokeStyle',
+      'a script makes the rectangle a star, turns it 45 degrees, empties it and dashes its outline: the path, its turn, its fill and its dashes all change',
+      { set: true, reshaped: true, turned: true, empty: true, dashed: true, read: 'star', refused: false },
+      { set: set.every((x) => x === true), reshaped: star.d !== box.d, turned: star.turn.includes('rotate(45'),
+        empty: star.fill === 'none', dashed: star.dash !== '' && star.dash !== 'none',
+        read: await say('shapeRead', 'kind'), refused: await say('shapeKind', 'blob') });
+  }
+  await kit.preview(false);
+
   led.report();
   assert.deepEqual(kit.failures, [], 'page errors during the pass');
   assert.deepEqual(led.failures, [], 'defects');

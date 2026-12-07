@@ -40,6 +40,7 @@ import { METER_SCALES } from '../utils/meterLayout.js';
 import { TRANSPORT_SOURCES } from '../utils/transportLayout.js';
 import { PANIC_SCOPES } from '../utils/panicLayout.js';
 import { TAB_EDGES } from '../utils/tabContainerLayout.js';
+import { SHAPE_KINDS } from '../utils/shapePrimitives.js';
 import { STEP_DIVISION_IDS, STEP_DIRECTIONS } from '../utils/stepSequencerLayout.js';
 import { VOICINGS, HARMONY_MODES, OUT_OF_KEY, VOICE_LEADING, MEMORY_PRESETS } from '../utils/harmoniserLayout.js';
 import { SPLIT_PRESETS } from '../utils/splitZoneLayout.js';
@@ -84,6 +85,9 @@ export const NUMPAD_PLACEHOLDERS = ['value', 'blank'];
 // ScrollAreaEditor's pickers are the lists.
 export const SCROLL_DIRECTIONS = ['vertical', 'horizontal', 'both'];
 export const SCROLL_WHEEL_MODES = ['line', 'smooth'];
+// A Shape's outline: shapePrimitives compares the strings, and ShapeEditor's pickers are the lists.
+export const SHAPE_STROKE_STYLES = ['solid', 'dashed', 'dotted'];
+export const SHAPE_LINE_CAPS = ['butt', 'round', 'square'];
 export const LISTBOX_DENSITIES = ['comfortable', 'compact'];
 export const LISTBOX_SCROLL_MODES = ['line', 'smooth'];
 export const LISTBOX_TYPE_AHEAD = ['off', 'prefix', 'fuzzy'];
@@ -156,6 +160,9 @@ export const VERB_VALUES = {
   'transport.source': TRANSPORT_SOURCES,
   'panic.scope': PANIC_SCOPES,
   'tabcontainer.edge': TAB_EDGES,
+  'shape.kind': SHAPE_KINDS,
+  'shape.strokeStyle': SHAPE_STROKE_STYLES,
+  'shape.lineCap': SHAPE_LINE_CAPS,
   'scrollarea.direction': SCROLL_DIRECTIONS,
   'scrollarea.scrollMode': SCROLL_WHEEL_MODES,
   'numpad.placeholder': NUMPAD_PLACEHOLDERS,

@@ -2005,6 +2005,41 @@ export const COMPONENT_FAMILIES = [
         notes: ['Only while `scrollMode()` is "line".', 'Default: 24.'] }),
     ],
   },
+  {
+    // A Shape is all look, and its colours stay with set() as every component's do. What is here
+    // is what a script turns a shape into while a panel runs: another outline, another angle.
+    id: 'shape', section: 'Shape', prefix: 'shape', label: 'Shape', sample: 'Arrow',
+    summary: 'A drawn shape that fills its control\'s box: which shape, the angle it is turned to, whether it is filled and outlined, and how the outline is drawn.',
+    verbs: [
+      v('kind', 'kind', ENUM, { doc: 'Set which shape it is.', ex: ['"star"', 'draws a star'],
+        argDocs: { kind: 'A shape: "rectangle", "ellipse", "line", "triangle", "righttriangle", "parallelogram", "trapezoid", "diamond", "pentagon", "hexagon", "star", "chevron", "arrow" or "plus".\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Every shape fills the control\'s box: a line runs from its top left corner to its bottom right.', 'Default: "rectangle".'] }),
+      v('rotation', 'rotation', NUM, { min: -360, max: 360, doc: 'Turn the shape about its centre.', ex: ['90', 'turns the shape a quarter turn clockwise'],
+        argDocs: { rotation: 'Degrees, clockwise; below 0 is anticlockwise.\nRange: -360 ↔ 360.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['The control\'s box does not turn, and a corner turned past its edge is not drawn.', 'Default: 0.'] }),
+      v('filled', 'fillEnabled', BOOL, { toggle: true, doc: 'Fill the shape, or leave it empty.',
+        argDocs: { filled: `true: filled.\nfalse: empty.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['A line has no inside and is never filled.', 'Default: filled.'] }),
+      v('outlined', 'strokeEnabled', BOOL, { toggle: true, doc: 'Draw the shape\'s outline, or not.',
+        argDocs: { outlined: `true: drawn.\nfalse: not drawn.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['A line with no outline draws nothing.', 'Default: drawn.'] }),
+      v('strokeWidth', 'strokeWidth', NUM, { min: 0, max: 40, doc: 'Set how thick the outline is.', ex: ['3', 'draws the outline three pixels thick'],
+        argDocs: { strokeWidth: 'Pixels.\n0: no outline.\nRange: 0 ↔ 40.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['The shape is drawn smaller by half of it, so the outline stays inside the control\'s box.', 'Default: 1.'] }),
+      v('strokeStyle', 'strokeStyle', ENUM, { doc: 'Set how the outline is drawn: solid, dashed or dotted.', ex: ['"dashed"', 'draws the outline in dashes'],
+        argDocs: { strokeStyle: '"solid": one line.\n"dashed": dashes `strokeDash()` long.\n"dotted": round dots, twice the outline\'s thickness apart.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "solid".'] }),
+      v('strokeDash', 'strokeDash', NUM, { min: 1, max: 40, doc: 'Set how long each dash of a dashed outline is.', ex: ['12', 'draws dashes twelve pixels long'],
+        argDocs: { strokeDash: 'Pixels; the space between two dashes is 0.6 of it.\nRange: 1 ↔ 40.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Only while `strokeStyle()` is "dashed".', 'Default: 6.'] }),
+      v('lineCap', 'lineCap', ENUM, { doc: 'Set how the ends of a line are drawn.', ex: ['"round"', 'rounds the ends of the line'],
+        argDocs: { lineCap: '"butt": cut off flat at the end.\n"round": rounded, past the end by half the thickness.\n"square": flat, past the end by half the thickness.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Only for a line. A dotted line\'s ends are round.', 'Default: "butt".'] }),
+      v('cornerRadius', 'cornerRadius', NUM, { min: 0, max: 400, doc: 'Round the corners of a rectangle.', ex: ['8', 'rounds each corner by eight pixels'],
+        argDocs: { cornerRadius: 'Pixels.\nMore than half the shorter side: half the shorter side.\nRange: 0 ↔ 400.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Only for a rectangle.', 'Default: 0.'] }),
+    ],
+  },
 ];
 
 /* ---------------------------------------------------------------------------- the spec */
