@@ -153,6 +153,9 @@ inline constexpr ColourField kColourFields[] = {
     { "Matrix", "labelcolour", false, true, false },
     { "Matrix", "negcolour", false, true, false },
     { "Matrix", "poscolour", false, true, false },
+    { "MenuBar", "litcolour", false, true, false },
+    { "MenuBar", "littextcolour", false, true, false },
+    { "MenuBar", "textcolour", false, true, false },
     { "Meter", "fillcolour", false, true, false },
     { "Meter", "peakcolour", false, true, false },
     { "Meter", "trackcolour", false, true, false },
@@ -295,7 +298,7 @@ inline constexpr MadeChild kMadeChildren[] = {
     gen-colour-fields.mjs checks the walk can never tell. Parsed once, on first use. */
 inline constexpr const char* kSectionTemplates =
     "{"
-    "\"Core\":{\"_type\":\"Core\"},"
+    "\"Core\":{\"_type\":\"Core\",\"menu\":{\"rows\":[]}},"
     "\"Transform\":{\"_type\":\"Transform\"},"
     "\"Background\":{\"_type\":\"Background\",\"_children\":{\"Fill\":{\"_type\":\"Fill\",\"layerOrder\":[0,0,0,0]},\"Border\":{\"_type\":\"Border\",\"top\":{},\"right\":{},\"bottom\":{},\"left\":{}},\"Corners\":{\"_type\":\"Corners\",\"topLeft\":{},\"topRight\":{},\"bottomLeft\":{},\"bottomRight\":{}}}},"
     "\"Text\":{\"_type\":\"Text\",\"_children\":{\"Fill\":{\"_type\":\"Fill\"},\"Font\":{\"_type\":\"Font\",\"variationAxes\":{}},\"Multiline\":{\"_type\":\"Multiline\"},\"Effects\":{\"_type\":\"TextEffects\"},\"Position\":{\"_type\":\"Position\",\"flowPolylinePoints\":[{},{},{},{}],\"flowFreehandPoints\":[{},{},{},{},{}]}}},"
@@ -340,6 +343,7 @@ inline constexpr const char* kSectionTemplates =
     "\"Parts\":{\"_type\":\"Parts\",\"_children\":{}},"
     "\"Keyboard\":{\"_type\":\"Keyboard\"},"
     "\"StepSequencer\":{\"_type\":\"StepSequencer\",\"tracks\":[{},{},{}],\"pattern\":{}},"
+    "\"MenuBar\":{\"_type\":\"MenuBar\",\"rows\":[]},"
     "\"TabContainer\":{\"_type\":\"TabContainer\",\"pages\":[{},{}]},"
     "\"ScrollArea\":{\"_type\":\"ScrollArea\"},"
     "\"Shape\":{\"_type\":\"Shape\"},"

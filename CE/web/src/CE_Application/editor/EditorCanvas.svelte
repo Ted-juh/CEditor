@@ -1,4 +1,5 @@
 <script>
+  import { findInsertItem, insertOverrides } from '../models/insertCatalog.js';
   let { topInset = $bindable(0) } = $props();
   let rulerCorner = $state();
   let rulerHeight = $state(0);
@@ -742,7 +743,7 @@
     };
 
     if (payload.kind === 'type' && payload.type) {
-      addControl(payload.type, {}, { at });
+      addControl(payload.type, insertOverrides(findInsertItem(payload.type, payload.preset)), { at });
       return;
     }
     if (payload.kind === 'package' && payload.id) {

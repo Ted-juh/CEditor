@@ -36,6 +36,9 @@ export const SECTION_DEFAULTS = {
     zIndex: 0,
     alwaysOnTop: false,
     layer: 'Main',
+    // The control's own menu (utils/menuModel.js): rows authored in the Core tab, opened by a
+    // right-click or, for a menu button, by a click, a press or the pointer resting on it. 'off' is every control before menus existed.
+    menu: { opens: 'off', title: '', width: 0, density: 'normal', accent: '', reset: false, rows: [] },
   },
 
   /** Transform — always present. Position, size, spatial properties. */
@@ -2111,6 +2114,35 @@ export const SECTION_DEFAULTS = {
     playheadColour: '885B9BD5',
     gridColour: 'FF2E2E36',
     labelColour: 'FFB9B9B9',
+  },
+
+  /**
+   * MenuBar — a strip of titles, each dropping a menu (utils/menuBarModel.js).
+   *
+   * `rows` is the menu's own flat row list (utils/menuModel.js), one level taller: a row with no
+   * parent is a title on the bar. It starts empty here and the Insert entry gives a new bar its
+   * first rows, as it gives a Menu Button its two: a list in these defaults is the baseline every
+   * saved bar's rows are a difference from.
+   */
+  MenuBar: {
+    _type: 'MenuBar',
+    opens: 'click',               // click | press | hover
+    density: 'normal',            // compact | normal | roomy
+    accent: '',
+    menuWidth: 0,
+    itemPadding: 10,
+    gap: 2,
+    align: 'left',                // left | center | right
+    fontSize: 12,
+    bold: false,
+    fontFamily: '',               // '' = the panel's own lettering
+    fontWeight: 0,                // 100 to 900 for a font with a weight axis; 0 = what Bold says
+    titleStyle: 'fill',           // fill | outline | underline | pill: how the lit title is drawn
+    titleRadius: 3,
+    textColour: 'FFDDDDDD',
+    litColour: 'FF3A5A80',
+    litTextColour: 'FFFFFFFF',
+    rows: [],
   },
 
   /**

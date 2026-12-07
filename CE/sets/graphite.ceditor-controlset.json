@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "92c016e6",
+  "fingerprint": "a65cc8f9",
   "set": {
     "id": "graphite-studio",
     "name": "Graphite",
@@ -560,6 +560,25 @@
           "DrumPads.accentColour": "{accent}",
           "DrumPads.hitColour": "{accent.hot}",
           "DrumPads.labelColour": "FFF2F2F2"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.colour": "{control.field}",
+          "MenuBar.titleStyle": "fill",
+          "MenuBar.titleRadius": 6,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 2,
+          "MenuBar.bold": false,
+          "MenuBar.density": "normal",
+          "MenuBar.fontFamily": "DM Sans",
+          "MenuBar.textColour": "FFF2F2F2",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FF202020",
+          "MenuBar.accent": "FF5B9BD5"
         }
       },
       "Numpad": {

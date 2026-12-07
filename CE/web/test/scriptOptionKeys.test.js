@@ -250,13 +250,13 @@ test('what each checked member answers when it refuses', () => {
       'ce.device.defineParameter', 'ce.device.requestDump', 'ce.draw.curve', 'ce.draw.grid', 'ce.draw.image',
       'ce.draw.polygon', 'ce.draw.text', 'ce.file.folder', 'ce.file.open', 'ce.file.save', 'ce.file.saveIn',
       'ce.image.icon', 'ce.keys.piano', 'ce.mpe.express', 'ce.mpe.listen', 'ce.mpe.zone', 'ce.osc.bundle', 'ce.osc.listen', 'ce.patch.forget',
-      'ce.patch.read', 'ce.patch.save', 'ce.ui.status', 'ce.ui.update', 'ce.verify.check', 'ce.verify.dump',
+      'ce.patch.read', 'ce.patch.save', 'ce.ui.menuRow', 'ce.ui.status', 'ce.ui.update', 'ce.verify.check', 'ce.verify.dump',
       'ce.verify.patch', 'ce.verify.probe', 'ce.verify.write'],
     zero: ['ce.panel.align', 'ce.panel.circle', 'ce.panel.distribute', 'ce.panel.grid', 'ce.panel.match'],
     'empty list': ['ce.device.parameters', 'ce.device.ports', 'ce.file.list', 'ce.file.syxSplit', 'ce.image.assets', 'ce.patch.list',
       'ce.text.fonts'],
     result: ['ce.device.recallPreset', 'ce.patch.apply', 'ce.patch.write'],
-    unanswered: ['ce.ui.choose', 'ce.ui.dialog', 'ce.ui.prompt'],
+    unanswered: ['ce.ui.choose', 'ce.ui.dialog', 'ce.ui.menu', 'ce.ui.prompt'],
   });
   assert.equal(refusalOf({ signature: 'x() -> boolean' }), 'false');
   assert.equal(refusalOf({ signature: 'x() -> list' }), 'empty list');

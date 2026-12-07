@@ -103,6 +103,21 @@ export function extendControlSet(set) {
   });
   put('Crossfader', { ...text, 'Crossfader.handleStyle': d.handle, 'Crossfader.trackSize': d.pad === 'outline' ? 2 : 8, 'Crossfader.handleSize': d.handle === 'blade' ? 34 : 22, 'Crossfader.showGains': d.pad === 'inset', 'Crossfader.trackColour': '{control.track}', 'Crossfader.fillAColour': '{control.fill}', 'Crossfader.fillBColour': '{control.range}', 'Crossfader.handleColour': '{control.cap}', 'Crossfader.labelColour': '{text.primary}' });
   put('DrumPads', { ...text, 'DrumPads.padAppearance': d.pad, 'DrumPads.padRadius': d.radius, 'DrumPads.fieldColour': '{control.field}', 'DrumPads.padColour': '{surface}', 'DrumPads.accentColour': '{accent}', 'DrumPads.hitColour': '{accent.hot}', 'DrumPads.labelColour': '{text.primary}' });
+  // A Menu Bar is a plate with lettering on it. The direction says how the lit title is drawn (the
+  // way its keys are: outlined, sunk, a capsule of glass), how much room the titles take and how
+  // heavy they are; the set's roles colour it, and its menus' lit row is the set's accent.
+  const litStyle = { outline: 'outline', inset: 'underline', glass: 'pill', chamfer: 'outline' }[d.pad] ?? 'fill';
+  put('MenuBar', {
+    ...frame, 'Background.Fill.gradientEnabled': false, 'Background.Fill.colour': '{control.field}', 'Background.Corners.radius': Math.min(d.radius, 14),
+    'MenuBar.titleStyle': litStyle, 'MenuBar.titleRadius': Math.min(d.radius, 10),
+    'MenuBar.itemPadding': d.radius > 8 ? 14 : 10, 'MenuBar.gap': d.pad === 'outline' ? 0 : (d.radius > 8 ? 6 : 2),
+    'MenuBar.bold': ['raised', 'chamfer', 'inset'].includes(d.pad),
+    'MenuBar.density': d.radius > 12 ? 'roomy' : (d.pad === 'outline' ? 'compact' : 'normal'),
+    'MenuBar.fontFamily': set.type?.legend?.family ?? '',
+    'MenuBar.textColour': fieldInk, 'MenuBar.litColour': '{accent}', 'MenuBar.litTextColour': inkOn('{accent}'),
+    // Written out: a role is resolved in a property named for a colour, and `accent` is not one.
+    'MenuBar.accent': literalOf('{accent}'),
+  });
   put('Numpad', { ...frame, ...text, 'Numpad.gap': d.radius > 8 ? 8 : 3, 'Numpad.keyColour': '{surface}', 'Numpad.keyDownColour': '{surface.pressed}', 'Numpad.keyLabelColour': '{text.primary}', 'Numpad.actionColour': '{accent}', 'Numpad.displayColour': '{control.field}', 'Numpad.displayTextColour': '{text.primary}', 'Numpad.borderColour': '{border}' });
   put('Matrix', { ...text, 'Matrix.cellStyle': d.matrix, 'Matrix.rowHeaderW': d.pad === 'outline' ? 60 : 42, 'Matrix.gridColour': '{border}', 'Matrix.posColour': '{accent}', 'Matrix.negColour': '{control.range}', 'Matrix.labelColour': '{text.primary}', 'Matrix.activeColour': '{accent.hot}' });
   put('Envelope', { 'Envelope.fillUnder': d.pad !== 'outline', 'Envelope.lineWidth': d.pad === 'outline' ? 1 : 3, 'Envelope.nodeRadius': d.radius > 8 ? 6 : 3, 'Envelope.lineColour': '{accent}', 'Envelope.fillColour': '{control.field}', 'Envelope.nodeColour': '{control.cap}', 'Envelope.gridColour': '{border}', 'Envelope.sustainColour': '{control.range}', 'Envelope.playheadColour': '{accent.hot}' });

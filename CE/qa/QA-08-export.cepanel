@@ -21,7 +21,7 @@
   "locked": false,
   "filePath": null,
   "width": 1600,
-  "height": 5193,
+  "height": 5206,
   "resizable": false,
   "panicShortcut": "Escape",
   "minWidth": 0,
@@ -1112,10 +1112,10 @@
   "controls": [
     {
       "_children": {
-        "Core": {"name":"group_Exports_a_parameter_at_defaults_28_of_58_types","id":"qa_group_0","controlType":"Label"},
+        "Core": {"name":"group_Exports_a_parameter_at_defaults_28_of_59_types","id":"qa_group_0","controlType":"Label"},
         "Transform": {"x":28,"y":28,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
-        "Text": {"content":"Exports a parameter at defaults — 28 of 58 types","_children":{"Font":{"size":13,"bold":true}}},
+        "Text": {"content":"Exports a parameter at defaults — 28 of 59 types","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
       },
       "_type": "Control"
@@ -2158,10 +2158,10 @@
     },
     {
       "_children": {
-        "Core": {"name":"group_Exports_nothing_and_the_type_says_so_30_types","id":"qa_group_1","controlType":"Label"},
+        "Core": {"name":"group_Exports_nothing_and_the_type_says_so_31_types","id":"qa_group_1","controlType":"Label"},
         "Transform": {"x":28,"y":3090,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
-        "Text": {"content":"Exports nothing, and the type says so — 30 types","_children":{"Font":{"size":13,"bold":true}}},
+        "Text": {"content":"Exports nothing, and the type says so — 31 types","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
       },
       "_type": "Control"
@@ -2179,9 +2179,9 @@
     {
       "_children": {
         "Core": {"name":"qa08_declined","id":"qa08_declined","controlType":"Label"},
-        "Transform": {"x":28,"y":3148,"width":1544,"height":144},
+        "Transform": {"x":28,"y":3148,"width":1544,"height":157},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
-        "Text": {"content":"Background       exportValues: [] — ruled, not overlooked   LcdDisplay       exportValues: [] — ruled, not overlooked   Panic            exportValues: [] — ruled, not overlooked\nLabel            exportValues: [] — ruled, not overlooked   PixelDisplay     exportValues: [] — ruled, not overlooked   Constraint       exportValues: [] — ruled, not overlooked\nButton           family=trigger valueType=none              Router           exportValues: [] — ruled, not overlooked   Matrix           exportValues: [] — ruled, not overlooked\nMomentaryButton  family=trigger valueType=none              Looper           exportValues: [] — ruled, not overlooked   Envelope         exportValues: [] — ruled, not overlooked\nTextInput        family=text valueType=text                 ChordPad         exportValues: [] — ruled, not overlooked   Keyboard         exportValues: [] — ruled, not overlooked\nTimedButton      family=trigger valueType=none              NoteRibbon       exportValues: [] — ruled, not overlooked   ScrollArea       exportValues: [] — ruled, not overlooked\nOneShotButton    family=trigger valueType=none              DrumPads         exportValues: [] — ruled, not overlooked   ProgressBar      exportValues: [] — ruled, not overlooked\nContainer        exportValues: [] — ruled, not overlooked   Harmoniser       exportValues: [] — ruled, not overlooked   Shape            exportValues: [] — ruled, not overlooked\nGroup            exportValues: [] — ruled, not overlooked   Recorder         exportValues: [] — ruled, not overlooked   Meter            exportValues: [] — ruled, not overlooked\nImage            exportValues: [] — ruled, not overlooked   SplitZone        exportValues: [] — ruled, not overlooked   TestBox          exportValues: [] — ruled, not overlooked","_children":{"Font":{"family":"monospace","size":10}}},
+        "Text": {"content":"Background       exportValues: [] — ruled, not overlooked   PixelDisplay     exportValues: [] — ruled, not overlooked   Matrix           exportValues: [] — ruled, not overlooked\nLabel            exportValues: [] — ruled, not overlooked   Router           exportValues: [] — ruled, not overlooked   Envelope         exportValues: [] — ruled, not overlooked\nButton           family=trigger valueType=none              Looper           exportValues: [] — ruled, not overlooked   Keyboard         exportValues: [] — ruled, not overlooked\nMomentaryButton  family=trigger valueType=none              ChordPad         exportValues: [] — ruled, not overlooked   MenuBar          exportValues: [] — ruled, not overlooked\nTextInput        family=text valueType=text                 NoteRibbon       exportValues: [] — ruled, not overlooked   ScrollArea       exportValues: [] — ruled, not overlooked\nTimedButton      family=trigger valueType=none              DrumPads         exportValues: [] — ruled, not overlooked   ProgressBar      exportValues: [] — ruled, not overlooked\nOneShotButton    family=trigger valueType=none              Harmoniser       exportValues: [] — ruled, not overlooked   Shape            exportValues: [] — ruled, not overlooked\nContainer        exportValues: [] — ruled, not overlooked   Recorder         exportValues: [] — ruled, not overlooked   Meter            exportValues: [] — ruled, not overlooked\nGroup            exportValues: [] — ruled, not overlooked   SplitZone        exportValues: [] — ruled, not overlooked   TestBox          exportValues: [] — ruled, not overlooked\nImage            exportValues: [] — ruled, not overlooked   Panic            exportValues: [] — ruled, not overlooked\nLcdDisplay       exportValues: [] — ruled, not overlooked   Constraint       exportValues: [] — ruled, not overlooked","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
       },
       "_type": "Control"
@@ -2189,7 +2189,7 @@
     {
       "_children": {
         "Core": {"name":"group_Not_decided_yet_0_types","id":"qa_group_2","controlType":"Label"},
-        "Transform": {"x":28,"y":3326,"width":1544,"height":26},
+        "Transform": {"x":28,"y":3339,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Not decided yet — 0 types","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -2199,7 +2199,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_57","id":"qa_cap_57","controlType":"Label"},
-        "Transform": {"x":28,"y":3362,"width":1544,"height":18},
+        "Transform": {"x":28,"y":3375,"width":1544,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"These have real candidates and no obvious single answer, and an exported parameter is permanent once a saved session references it. The reason is beside each declaration in componentTypes.js. This group should shrink to nothing; it is the work, not the answer.","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2209,7 +2209,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_deferred","id":"qa08_deferred","controlType":"Label"},
-        "Transform": {"x":28,"y":3384,"width":1544,"height":54},
+        "Transform": {"x":28,"y":3397,"width":1544,"height":54},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2219,7 +2219,7 @@
     {
       "_children": {
         "Core": {"name":"group_Exports_nothing_because_nothing_in_the_type_says_anything_0_types","id":"qa_group_3","controlType":"Label"},
-        "Transform": {"x":28,"y":3472,"width":1544,"height":26},
+        "Transform": {"x":28,"y":3485,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Exports nothing because nothing in the type says anything — 0 types","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -2229,7 +2229,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_58","id":"qa_cap_58","controlType":"Label"},
-        "Transform": {"x":28,"y":3508,"width":1544,"height":18},
+        "Transform": {"x":28,"y":3521,"width":1544,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"No Behavior, no ValueChannels, no exportValues — so deriveExportParameters never looks. Read this list and ask of each: should a user be able to automate that from a DAW? If the answer is no, the type should SAY so with exportValues: [] and move to the group above.","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2239,7 +2239,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_unseen","id":"qa08_unseen","controlType":"Label"},
-        "Transform": {"x":28,"y":3530,"width":1544,"height":54},
+        "Transform": {"x":28,"y":3543,"width":1544,"height":54},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2249,7 +2249,7 @@
     {
       "_children": {
         "Core": {"name":"group_Derivation_branches_a_default_panel_never_reaches_15_recipes","id":"qa_group_4","controlType":"Label"},
-        "Transform": {"x":28,"y":3618,"width":1544,"height":26},
+        "Transform": {"x":28,"y":3631,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Derivation branches a default panel never reaches — 15 recipes","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -2259,7 +2259,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_59","id":"qa_cap_59","controlType":"Label"},
-        "Transform": {"x":28,"y":3654,"width":132,"height":18},
+        "Transform": {"x":28,"y":3667,"width":132,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"range family, real min/max/unit","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2269,7 +2269,7 @@
     {
       "_children": {
         "Core": {"name":"Cutoff","id":"qa08_range_real","controlType":"Knob"},
-        "Transform": {"x":28,"y":3676},
+        "Transform": {"x":28,"y":3689},
         "Behavior": {"min":20,"max":20000,"defaultCurrentValue":440,"unit":"Hz"}
       },
       "_type": "Control"
@@ -2277,7 +2277,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_60","id":"qa_cap_60","controlType":"Label"},
-        "Transform": {"x":184,"y":3654,"width":470,"height":18},
+        "Transform": {"x":184,"y":3667,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"range_real","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2287,7 +2287,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_range_real","id":"qa08_r_range_real","controlType":"Label"},
-        "Transform": {"x":184,"y":3676,"width":470,"height":118},
+        "Transform": {"x":184,"y":3689,"width":470,"height":118},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"A knob authored 20 Hz–20 kHz. The DAW gets that range, not 0–1.\n\nCutoff.value  [20 … 20000]  default 440  Hz\n  AudioParameterFloat\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2297,7 +2297,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_61","id":"qa_cap_61","controlType":"Label"},
-        "Transform": {"x":678,"y":3654,"width":132,"height":18},
+        "Transform": {"x":678,"y":3667,"width":132,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"degenerate range — min equals max","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2307,7 +2307,7 @@
     {
       "_children": {
         "Core": {"name":"Stuck","id":"qa08_range_degenerate","controlType":"Knob"},
-        "Transform": {"x":678,"y":3676},
+        "Transform": {"x":678,"y":3689},
         "Behavior": {"min":64,"max":64,"defaultCurrentValue":64}
       },
       "_type": "Control"
@@ -2315,7 +2315,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_62","id":"qa_cap_62","controlType":"Label"},
-        "Transform": {"x":834,"y":3654,"width":470,"height":18},
+        "Transform": {"x":834,"y":3667,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"range_degenerate","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2325,7 +2325,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_range_degenerate","id":"qa08_r_range_degenerate","controlType":"Label"},
-        "Transform": {"x":834,"y":3676,"width":470,"height":118},
+        "Transform": {"x":834,"y":3689,"width":470,"height":118},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"max is bumped to min+1. A zero-width parameter is one a host cannot represent.\n\nStuck.value  [64 … 65]  default 64\n  AudioParameterFloat\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2335,7 +2335,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_63","id":"qa_cap_63","controlType":"Label"},
-        "Transform": {"x":1328,"y":3654,"width":136,"height":18},
+        "Transform": {"x":1328,"y":3667,"width":136,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"bool, authored ON","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2345,7 +2345,7 @@
     {
       "_children": {
         "Core": {"name":"Sync","id":"qa08_bool_on","controlType":"ToggleButton"},
-        "Transform": {"x":1328,"y":3676},
+        "Transform": {"x":1328,"y":3689},
         "Behavior": {"defaultValue":true}
       },
       "_type": "Control"
@@ -2353,7 +2353,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_64","id":"qa_cap_64","controlType":"Label"},
-        "Transform": {"x":28,"y":3822,"width":470,"height":18},
+        "Transform": {"x":28,"y":3835,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"bool_default_on","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2363,7 +2363,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_bool_default_on","id":"qa08_r_bool_default_on","controlType":"Label"},
-        "Transform": {"x":28,"y":3844,"width":470,"height":118},
+        "Transform": {"x":28,"y":3857,"width":470,"height":118},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"defaultValue true → 1. A toggle that exports 0 comes up wrong in every saved session.\n\nSync.value  [0 … 1]  default 1\n  AudioParameterBool\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2373,7 +2373,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_65","id":"qa_cap_65","controlType":"Label"},
-        "Transform": {"x":522,"y":3822,"width":160,"height":18},
+        "Transform": {"x":522,"y":3835,"width":160,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"enum by index (the default mode)","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2383,7 +2383,7 @@
     {
       "_children": {
         "Core": {"name":"Waveform","id":"qa08_enum_index","controlType":"Combobox"},
-        "Transform": {"x":522,"y":3844},
+        "Transform": {"x":522,"y":3857},
         "Value": {"rows":[{"id":"saw","displayText":"Saw","internalValue":"saw","sendValue":0,"isHeader":false,"_removed":["receiveValue","visualOverrides"]},{"id":"square","displayText":"Square","internalValue":"square","sendValue":1,"isHeader":false,"_removed":["receiveValue","visualOverrides"]},{"id":"triangle","displayText":"Triangle","internalValue":"triangle","sendValue":2,"selectedByDefault":true,"isHeader":false,"_removed":["receiveValue","visualOverrides"]},{"id":"sine","displayText":"Sine","internalValue":"sine","sendValue":3,"isHeader":false,"_removed":["receiveValue","visualOverrides"]},{"id":"noise","displayText":"Noise","internalValue":"noise","sendValue":4,"isHeader":false,"_removed":["receiveValue","visualOverrides"]}]}
       },
       "_type": "Control"
@@ -2391,7 +2391,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_66","id":"qa_cap_66","controlType":"Label"},
-        "Transform": {"x":706,"y":3822,"width":470,"height":18},
+        "Transform": {"x":706,"y":3835,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"enum_index","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2401,7 +2401,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_enum_index","id":"qa08_r_enum_index","controlType":"Label"},
-        "Transform": {"x":706,"y":3844,"width":470,"height":157},
+        "Transform": {"x":706,"y":3857,"width":470,"height":157},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Five rows, third selected → [0..4] default 2. The host stores the position, and gets\nthe five names for its menu — an index-mode selector needs labels just as much as a\nstore-by-name one, which is why they ride on every selector now.\n\nWaveform.value  [0 … 4]  default 2\n  AudioParameterChoice\n  menu: Saw / Square / Triangle / Sine / Noise\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2411,7 +2411,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_67","id":"qa_cap_67","controlType":"Label"},
-        "Transform": {"x":1200,"y":3822,"width":160,"height":18},
+        "Transform": {"x":1200,"y":3835,"width":160,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"enum by NAME — storeByValue","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2421,7 +2421,7 @@
     {
       "_children": {
         "Core": {"name":"Bank","id":"qa08_enum_value","controlType":"Combobox"},
-        "Transform": {"x":1200,"y":3844},
+        "Transform": {"x":1200,"y":3857},
         "Value": {"rows":[{"id":"bank_a","displayText":"Bank A","internalValue":"bank_a","sendValue":0,"isHeader":false,"_removed":["receiveValue","visualOverrides"]},{"id":"bank_b","displayText":"Bank B","internalValue":"bank_b","sendValue":1,"selectedByDefault":true,"isHeader":false,"_removed":["receiveValue","visualOverrides"]},{"id":"bank_c","displayText":"Bank C","internalValue":"bank_c","sendValue":2,"isHeader":false,"_removed":["receiveValue","visualOverrides"]}],"storeByValue":true}
       },
       "_type": "Control"
@@ -2429,7 +2429,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_68","id":"qa_cap_68","controlType":"Label"},
-        "Transform": {"x":28,"y":4029,"width":470,"height":18},
+        "Transform": {"x":28,"y":4042,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"enum_by_value","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2439,7 +2439,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_enum_by_value","id":"qa08_r_enum_by_value","controlType":"Label"},
-        "Transform": {"x":28,"y":4051,"width":470,"height":144},
+        "Transform": {"x":28,"y":4064,"width":470,"height":144},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"The same list with storeByValue on. The host still automates an index, but the saved\nvalue is the choice name, so it survives the visible rows changing (cascading lists).\n\nBank.value  [0 … 2]  default 1\n  AudioParameterChoice\n  menu: Bank A / Bank B / Bank C  ·  stored by name: bank_a/bank_b/bank_c → default \"bank_b\"\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2449,7 +2449,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_69","id":"qa_cap_69","controlType":"Label"},
-        "Transform": {"x":522,"y":4029,"width":160,"height":18},
+        "Transform": {"x":522,"y":4042,"width":160,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"enum with a header row","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2459,7 +2459,7 @@
     {
       "_children": {
         "Core": {"name":"Category","id":"qa08_enum_header","controlType":"Combobox"},
-        "Transform": {"x":522,"y":4051},
+        "Transform": {"x":522,"y":4064},
         "Value": {"rows":[{"id":"hdr","displayText":"— Strings —","internalValue":"hdr","isHeader":true,"_removed":["sendValue","receiveValue","selectedByDefault","visualOverrides"]},{"id":"violin","displayText":"Violin","internalValue":"violin","sendValue":0,"selectedByDefault":true,"isHeader":false,"_removed":["receiveValue","visualOverrides"]},{"id":"cello","displayText":"Cello","internalValue":"cello","sendValue":1,"isHeader":false,"_removed":["receiveValue","visualOverrides"]},{"id":"bass","displayText":"Bass","internalValue":"bass","sendValue":2,"isHeader":false,"_removed":["receiveValue","visualOverrides"]}]}
       },
       "_type": "Control"
@@ -2467,7 +2467,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_70","id":"qa_cap_70","controlType":"Label"},
-        "Transform": {"x":706,"y":4029,"width":470,"height":18},
+        "Transform": {"x":706,"y":4042,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"enum_header_row","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2477,7 +2477,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_enum_header_row","id":"qa08_r_enum_header_row","controlType":"Label"},
-        "Transform": {"x":706,"y":4051,"width":470,"height":144},
+        "Transform": {"x":706,"y":4064,"width":470,"height":144},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Headers are not pickable and must not take an index. Four rows, one a header → [0..2],\nand the header must not reach the host menu either.\n\nCategory.value  [0 … 2]  default 0\n  AudioParameterChoice\n  menu: Violin / Cello / Bass\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2487,7 +2487,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_71","id":"qa_cap_71","controlType":"Label"},
-        "Transform": {"x":1200,"y":4029,"width":132,"height":18},
+        "Transform": {"x":1200,"y":4042,"width":132,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"a 0..1 knob — the reason valueKind is explicit","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2497,14 +2497,14 @@
     {
       "_children": {
         "Core": {"name":"Level","id":"qa08_unit_float","controlType":"Knob"},
-        "Transform": {"x":1200,"y":4051}
+        "Transform": {"x":1200,"y":4064}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_72","id":"qa_cap_72","controlType":"Label"},
-        "Transform": {"x":28,"y":4223,"width":470,"height":18},
+        "Transform": {"x":28,"y":4236,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"bool_vs_unit_float","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2514,7 +2514,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_bool_vs_unit_float","id":"qa08_r_bool_vs_unit_float","controlType":"Label"},
-        "Transform": {"x":28,"y":4245,"width":470,"height":144},
+        "Transform": {"x":28,"y":4258,"width":470,"height":144},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Identical range to the toggle above: min 0, max 1. Nothing about the numbers says which\nis a switch and which is a continuous control, which is why every parameter used to\nexport as an anonymous float. The editor states the kind; the host branches on it.\n\nLevel.value  [0 … 1]  default 0.5\n  AudioParameterFloat\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2524,7 +2524,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_73","id":"qa_cap_73","controlType":"Label"},
-        "Transform": {"x":522,"y":4223,"width":220,"height":18},
+        "Transform": {"x":522,"y":4236,"width":220,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"bound to a device parameter","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2534,7 +2534,7 @@
     {
       "_children": {
         "Core": {"name":"Resonance","id":"qa08_device_param","controlType":"Slider"},
-        "Transform": {"x":522,"y":4245},
+        "Transform": {"x":522,"y":4258},
         "Behavior": {"max":127,"defaultCurrentValue":0},
         "DeviceBindings": {"bindings":[{"deviceRole":"primary","parameterId":"osc1.resonance","_removed":["port","parameterType","adoptMetadata","dryRun","feedback"]}]}
       },
@@ -2543,7 +2543,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_74","id":"qa_cap_74","controlType":"Label"},
-        "Transform": {"x":766,"y":4223,"width":470,"height":18},
+        "Transform": {"x":766,"y":4236,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"device_parameter","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2553,7 +2553,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_device_parameter","id":"qa08_r_device_parameter","controlType":"Label"},
-        "Transform": {"x":766,"y":4245,"width":470,"height":144},
+        "Transform": {"x":766,"y":4258,"width":470,"height":144},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"The wire the plugin sends with its window closed. Without it the DAW moves a number\nand the synth hears nothing.\n\nResonance.value  [0 … 127]  default 0\n  AudioParameterFloat\n  device primary:osc1.resonance\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2563,7 +2563,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_75","id":"qa_cap_75","controlType":"Label"},
-        "Transform": {"x":1260,"y":4223,"width":220,"height":18},
+        "Transform": {"x":1260,"y":4236,"width":220,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"bound to a raw CC","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2573,7 +2573,7 @@
     {
       "_children": {
         "Core": {"name":"Expression","id":"qa08_raw_cc","controlType":"Slider"},
-        "Transform": {"x":1260,"y":4245},
+        "Transform": {"x":1260,"y":4258},
         "Behavior": {"max":127,"defaultCurrentValue":64},
         "DeviceBindings": {"bindings":[{"kind":"midiControl","message":"cc","controller":11,"channel":1,"_removed":["port","deviceRole","parameterId","parameterType","adoptMetadata","dryRun","feedback"]}]}
       },
@@ -2582,7 +2582,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_76","id":"qa_cap_76","controlType":"Label"},
-        "Transform": {"x":28,"y":4417,"width":470,"height":18},
+        "Transform": {"x":28,"y":4430,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"raw_cc","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2592,7 +2592,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_raw_cc","id":"qa08_r_raw_cc","controlType":"Label"},
-        "Transform": {"x":28,"y":4439,"width":470,"height":144},
+        "Transform": {"x":28,"y":4452,"width":470,"height":144},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"No profile parameter, just three bytes. This used to export with an empty wire and\nsend nothing window-closed — indistinguishable from a bad MIDI cable.\n\nExpression.value  [0 … 127]  default 64\n  AudioParameterFloat\n  midi CC11 ch1 7-bit\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2602,7 +2602,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_77","id":"qa_cap_77","controlType":"Label"},
-        "Transform": {"x":522,"y":4417,"width":132,"height":18},
+        "Transform": {"x":522,"y":4430,"width":132,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"raw NRPN, 14-bit","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2612,7 +2612,7 @@
     {
       "_children": {
         "Core": {"name":"Filter Track","id":"qa08_raw_nrpn","controlType":"Knob"},
-        "Transform": {"x":522,"y":4439},
+        "Transform": {"x":522,"y":4452},
         "Behavior": {"max":16383,"defaultCurrentValue":8192},
         "DeviceBindings": {"bindings":[{"kind":"midiControl","message":"nrpn","parameterMsb":1,"parameterLsb":24,"channel":1,"valueResolution":14,"_removed":["port","deviceRole","parameterId","parameterType","adoptMetadata","dryRun","feedback"]}]}
       },
@@ -2621,7 +2621,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_78","id":"qa_cap_78","controlType":"Label"},
-        "Transform": {"x":678,"y":4417,"width":470,"height":18},
+        "Transform": {"x":678,"y":4430,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"raw_nrpn_14bit","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2631,7 +2631,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_raw_nrpn_14bit","id":"qa08_r_raw_nrpn_14bit","controlType":"Label"},
-        "Transform": {"x":678,"y":4439,"width":470,"height":131},
+        "Transform": {"x":678,"y":4452,"width":470,"height":131},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Two 7-bit halves for the parameter number, and a resolution the send path has to honour.\n\nFilter Track.value  [0 … 16383]  default 8192\n  AudioParameterFloat\n  midi NRPN 1:24 ch1 14-bit\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2641,7 +2641,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_79","id":"qa_cap_79","controlType":"Label"},
-        "Transform": {"x":1172,"y":4417,"width":132,"height":18},
+        "Transform": {"x":1172,"y":4430,"width":132,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"bound to VELOCITY — inbound only, so NO wire","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2651,7 +2651,7 @@
     {
       "_children": {
         "Core": {"name":"Velocity Depth","id":"qa08_inbound_only","controlType":"Knob"},
-        "Transform": {"x":1172,"y":4439},
+        "Transform": {"x":1172,"y":4452},
         "Behavior": {"max":127,"defaultCurrentValue":100},
         "DeviceBindings": {"bindings":[{"kind":"midiControl","message":"velocity","channel":1,"_removed":["port","deviceRole","parameterId","parameterType","adoptMetadata","dryRun","feedback"]}]}
       },
@@ -2660,7 +2660,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_80","id":"qa_cap_80","controlType":"Label"},
-        "Transform": {"x":28,"y":4611,"width":470,"height":18},
+        "Transform": {"x":28,"y":4624,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"inbound_only_no_wire","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2670,7 +2670,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_inbound_only_no_wire","id":"qa08_r_inbound_only_no_wire","controlType":"Label"},
-        "Transform": {"x":28,"y":4633,"width":470,"height":144},
+        "Transform": {"x":28,"y":4646,"width":470,"height":144},
         "Background": {"_children":{"Fill":{"colour":"FF2E2718"},"Border":{"thickness":1,"colour":"AAD8B45C"},"Corners":{"radius":4}}},
         "Text": {"content":"Velocity, poly pressure and pitch bend arrive; they are not things a plugin sends.\nThe parameter is still exported. It must carry no midiControl — a wire here would be a\nDAW control that silently does nothing.\n\nVelocity Depth.value  [0 … 127]  default 100\n  AudioParameterFloat\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2680,7 +2680,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_81","id":"qa_cap_81","controlType":"Label"},
-        "Transform": {"x":522,"y":4611,"width":220,"height":18},
+        "Transform": {"x":522,"y":4624,"width":220,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"device bindings switched OFF","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2690,7 +2690,7 @@
     {
       "_children": {
         "Core": {"name":"Muted Send","id":"qa08_bindings_off","controlType":"Slider"},
-        "Transform": {"x":522,"y":4633},
+        "Transform": {"x":522,"y":4646},
         "Behavior": {"max":127,"defaultCurrentValue":0},
         "DeviceBindings": {"enabled":false,"bindings":[{"deviceRole":"primary","parameterId":"osc1.level","_removed":["port","parameterType","adoptMetadata","dryRun","feedback"]}]}
       },
@@ -2699,7 +2699,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_82","id":"qa_cap_82","controlType":"Label"},
-        "Transform": {"x":766,"y":4611,"width":470,"height":18},
+        "Transform": {"x":766,"y":4624,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"bindings_disabled","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2709,7 +2709,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_bindings_disabled","id":"qa08_r_bindings_disabled","controlType":"Label"},
-        "Transform": {"x":766,"y":4633,"width":470,"height":118},
+        "Transform": {"x":766,"y":4646,"width":470,"height":118},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"The binding is still authored. Disabled means disabled: no wire in the export.\n\nMuted Send.value  [0 … 127]  default 0\n  AudioParameterFloat\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2719,7 +2719,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_83","id":"qa_cap_83","controlType":"Label"},
-        "Transform": {"x":1260,"y":4611,"width":150,"height":18},
+        "Transform": {"x":1260,"y":4624,"width":150,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"custom component, ONE public channel","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2729,7 +2729,7 @@
     {
       "_children": {
         "Core": {"name":"Ring","id":"qa08_channels_single","controlType":"CustomComponent"},
-        "Transform": {"x":1260,"y":4633,"width":150,"height":100},
+        "Transform": {"x":1260,"y":4646,"width":150,"height":100},
         "ValueChannels": {"_children":{"value":{"_type":"ValueChannel","label":"value","defaultValue":0.25,"_removed":["name","type","step","currentValue","deviceBindable","format","snap","curve","constraints"]},"_removed":["mainValue","mode"]}}
       },
       "_type": "Control"
@@ -2737,7 +2737,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_84","id":"qa_cap_84","controlType":"Label"},
-        "Transform": {"x":28,"y":4805,"width":470,"height":18},
+        "Transform": {"x":28,"y":4818,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"channels_single","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2747,7 +2747,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_channels_single","id":"qa08_r_channels_single","controlType":"Label"},
-        "Transform": {"x":28,"y":4827,"width":470,"height":118},
+        "Transform": {"x":28,"y":4840,"width":470,"height":118},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"A single channel is labelled with the control name alone — \"Ring\", not \"Ring value\".\n\nRing.value  [0 … 1]  default 0.25\n  AudioParameterFloat\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2757,7 +2757,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_85","id":"qa_cap_85","controlType":"Label"},
-        "Transform": {"x":522,"y":4805,"width":150,"height":18},
+        "Transform": {"x":522,"y":4818,"width":150,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"custom component, THREE channels, one private","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2767,7 +2767,7 @@
     {
       "_children": {
         "Core": {"name":"XY Pad","id":"qa08_channels_multi","controlType":"CustomComponent"},
-        "Transform": {"x":522,"y":4827,"width":150,"height":100},
+        "Transform": {"x":522,"y":4840,"width":150,"height":100},
         "ValueChannels": {"_children":{"x":{"_type":"ValueChannel","label":"X","max":127,"defaultValue":64,"_removed":["name","type","step","currentValue","deviceBindable","format","snap","curve","constraints"]},"y":{"_type":"ValueChannel","label":"Y","max":127,"defaultValue":64,"_removed":["name","type","step","currentValue","deviceBindable","format","snap","curve","constraints"]},"scratch":{"_type":"ValueChannel","label":"scratch","publicInput":false,"publicOutput":false,"_removed":["name","type","step","currentValue","deviceBindable","format","snap","curve","constraints"]},"_removed":["mainValue","mode"]}}
       },
       "_type": "Control"
@@ -2775,7 +2775,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_86","id":"qa_cap_86","controlType":"Label"},
-        "Transform": {"x":696,"y":4805,"width":470,"height":18},
+        "Transform": {"x":696,"y":4818,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"channels_multi","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2785,7 +2785,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_channels_multi","id":"qa08_r_channels_multi","controlType":"Label"},
-        "Transform": {"x":696,"y":4827,"width":470,"height":157},
+        "Transform": {"x":696,"y":4840,"width":470,"height":157},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"One parameter per PUBLIC channel, each labelled. The private one must not appear —\nan internal channel exposed to a host is a parameter nobody can explain.\n\nXY Pad.x  [0 … 127]  default 64\n  AudioParameterFloat\nXY Pad.y  [0 … 127]  default 64\n  AudioParameterFloat\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
@@ -2795,7 +2795,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_87","id":"qa_cap_87","controlType":"Label"},
-        "Transform": {"x":1190,"y":4805,"width":132,"height":18},
+        "Transform": {"x":1190,"y":4818,"width":132,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"an author's explicit list OVERRIDES derivation","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2805,7 +2805,7 @@
     {
       "_children": {
         "Core": {"name":"Cutoff","id":"qa08_explicit","controlType":"Knob"},
-        "Transform": {"x":1190,"y":4827},
+        "Transform": {"x":1190,"y":4840},
         "Behavior": {"min":20,"max":20000,"defaultCurrentValue":440}
       },
       "_type": "Control"
@@ -2813,7 +2813,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_88","id":"qa_cap_88","controlType":"Label"},
-        "Transform": {"x":28,"y":5012,"width":470,"height":18},
+        "Transform": {"x":28,"y":5025,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"explicit_wins","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2823,7 +2823,7 @@
     {
       "_children": {
         "Core": {"name":"qa08_r_explicit_wins","id":"qa08_r_explicit_wins","controlType":"Label"},
-        "Transform": {"x":28,"y":5034,"width":470,"height":131},
+        "Transform": {"x":28,"y":5047,"width":470,"height":131},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"panel.exportParameters, when present, is the list. The knob beside this would derive\n\"Cutoff.value\"; the author said otherwise and the author wins.\n\nmacro1  →  Cutoff.value  [0 … 100]  default 50  %\n  AudioParameterFloat\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}

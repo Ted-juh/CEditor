@@ -5,6 +5,13 @@
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import PanelPreviewSurface from './CE_Application/editor/PanelPreviewSurface.svelte';
+  // What a script says to and asks of the person at the panel. In the editor these belong to the
+  // shell (App.svelte) and its status bar, neither of which the plug-in has: without them here a
+  // ce.ui.prompt() opened where nobody could see it, never answered, and held every later
+  // question off for good.
+  import ScriptNotifications from './CE_Application/layout/ScriptNotifications.svelte';
+  import ScriptDialog from './CE_Application/layout/ScriptDialog.svelte';
+  import { scriptStatus } from './CE_Application/stores/scriptUi.js';
   import { deserializePanel } from './CE_Application/stores/panelModel.js';
   import { loadBakedRenderedLooks } from './CE_Application/utils/renderedLook.js';
   import { registerDocumentFonts } from './CE_Application/utils/documentFonts.js';
@@ -781,6 +788,13 @@
       <div class="placeholder">No panel loaded.</div>
     {/if}
   </div>
+  {#if $scriptStatus.message}
+    <!-- ce.ui.status(): the plug-in has no status bar, so the line lies along the foot of the
+         window while a script has one set. It takes no clicks: what is under it still works. -->
+    <div class={['script-status', `script-status-${$scriptStatus.kind}`]} role="status">{$scriptStatus.message}</div>
+  {/if}
+  <ScriptNotifications />
+  <ScriptDialog />
 </div>
 
 <style>
@@ -799,6 +813,26 @@
     overflow: auto;
   }
   .player-stage { position: relative; }
+
+  .script-status {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 800;
+    padding: 3px 10px;
+    background: rgba(22, 24, 27, 0.88);
+    border-top: 1px solid #33383E;
+    color: #C9D1D9;
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  .script-status-warn { color: #E0C070; }
+  .script-status-error { color: #E08080; }
   .placeholder { color: #777; font-size: 13px; }
 
   .restore-bar {

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "cc7c2d9a",
+  "fingerprint": "9a7397b5",
   "set": {
     "id": "touch-encoder",
     "name": "Touch Encoder",
@@ -1425,6 +1425,25 @@
           "DrumPads.labelColour": "FFF2F2F2",
           "DrumPads.padForm": "physical-touch-encoder",
           "DrumPads.padLayout": "grid"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 4,
+          "Background.Border.thickness": 1,
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.colour": "{control.field}",
+          "MenuBar.titleStyle": "underline",
+          "MenuBar.titleRadius": 4,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 2,
+          "MenuBar.bold": true,
+          "MenuBar.density": "normal",
+          "MenuBar.fontFamily": "DM Sans",
+          "MenuBar.textColour": "FFF2F2F2",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FF202020",
+          "MenuBar.accent": "FFC7D8DC"
         }
       },
       "Numpad": {
