@@ -54,6 +54,8 @@ import { recallPreset as recallPresetAction } from '../stores/presetLibrarian.js
 import { noteScriptTouchedControl, noteScriptTouchedControls } from '../stores/scriptTouchedControls.js';
 import { childrenOnPage } from '../utils/tabContainerLayout.js';
 import { cellKey, patternWithoutTrack } from '../utils/stepSequencerLayout.js';
+import { clampScroll } from '../utils/scrollAreaLayout.js';
+import { scrollPosition, scrollTo } from '../stores/scrollPositions.js';
 import { valueAtPath, probeNestedWrite, getDefaultChildTemplate } from '../stores/controlTreeUtils.js';
 import { deepClone } from '../utils/deepClone.js';
 import { controlSetForPanel, isTokenReference, resolveColourValue, resolveToken } from '../models/controlSets.js';
@@ -4547,6 +4549,39 @@ const COMPONENT_ACTS = {
       return true;
     },
   },
+};
+
+/** Where a Scroll Area is: the preview's position while one runs it, else where it starts. */
+function scrollAreaNow(path, cfg) {
+  const id = findControlByName(path)?._children?.Core?.id;
+  return scrollPosition(id) ?? { x: Number(cfg.scrollX) || 0, y: Number(cfg.scrollY) || 0 };
+}
+COMPONENT_ACTS.scrollTo = {
+  run(verb, path, cfg, args) {
+    const given = (value) => value !== undefined && value !== null;
+    const [x, y] = args;
+    if (!given(x) && !given(y)) return actRefused(verb, path, args, 'No point was given.');
+    for (const value of [x, y]) {
+      if (given(value) && (value === '' || !Number.isFinite(Number(value)))) return actRefused(verb, path, args, `${shownValue(value)} is not a number.`);
+    }
+    const control = findControlByName(path);
+    const now = scrollAreaNow(path, cfg);
+    const wanted = { x: given(x) ? Number(x) : now.x, y: given(y) ? Number(y) : now.y };
+    const t = control?._children?.Transform ?? {};
+    const target = clampScroll(wanted, t.width, t.height, control);
+    if (target.x === now.x && target.y === now.y) {
+      addScriptTrace('log', '', `${verb.family} ${path}: to(${target.x}, ${target.y}) — already that way`);
+      return true;
+    }
+    // The preview scrolls it as the wheel does. With none, there is nothing on screen to move, and
+    // where it starts is what is written.
+    const landed = scrollTo(control?._children?.Core?.id, target);
+    if (!landed && !writeComponentFields(verb, path, { scrollX: target.x, scrollY: target.y })) return false;
+    const at = landed ?? target;
+    addScriptTrace('log', '', `${verb.family} ${path}: to → ${at.x}, ${at.y}`);
+    return true;
+  },
+  read: (verb, path, cfg) => scrollAreaNow(path, cfg),
 };
 
 function componentActAction(verb, path, args) {

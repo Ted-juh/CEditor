@@ -1979,6 +1979,32 @@ export const COMPONENT_FAMILIES = [
         notes: ['Hidden with `commitOnLength()` off, nothing sends an entry.', 'Default: shown.'] }),
     ],
   },
+  {
+    id: 'scrollarea', section: 'ScrollArea', prefix: 'scrollArea', label: 'Scroll Area', sample: 'Rack',
+    summary: 'A window onto controls that take more room than it has: where it is scrolled to, which ways it scrolls, and how the wheel moves it.',
+    verbs: [
+      // Where it is scrolled to is the preview's (stores/scrollPositions.js), so it is an `act`:
+      // the fields are only where it starts, which is what it writes when nothing is running it.
+      v('to', 'scrollX', ACT, { fy: 'scrollY', act: { run: 'scrollTo', args: [{ name: 'x', kind: NUM, optional: true }, { name: 'y', kind: NUM, optional: true }] },
+        doc: 'Scroll it to a point.', ex: ['0, 240', 'scrolls 240 pixels down, at the left edge'],
+        argDocs: {
+          x: 'Pixels from the left edge of what it holds to the left edge of the window.\nPast either end: the nearest end.\nA way it does not scroll: 0.\nLeft out: unchanged.\nInvalid: rejected with a console error.',
+          y: 'Pixels from the top edge of what it holds to the top edge of the window.\nPast either end: the nearest end.\nA way it does not scroll: 0.\nLeft out: unchanged.\nInvalid: rejected with a console error.\nBoth left out: rejected with a console error.',
+        },
+        notes: ['Returns true. Already there: true, with a console line.', 'Rejected: false, with a console error. Nothing changes.',
+          'Sent on the Scroll Area\'s scrollX and scrollY ports, as the wheel sends it.',
+          '`read(target, "to")` gives where it is now, as `{x, y}`.'] }),
+      v('direction', 'direction', ENUM, { doc: 'Set which ways it scrolls.', ex: ['"both"', 'lets it scroll down and across'],
+        argDocs: { direction: '"vertical": up and down.\n"horizontal": left and right; the wheel moves it sideways.\n"both": both.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['A way in which everything fits shows no scrollbar and does not scroll.', 'Default: "vertical".'] }),
+      v('scrollMode', 'scrollMode', ENUM, { doc: 'Set how the wheel scrolls it: a set distance for each notch, or as far as the wheel moved.', ex: ['"smooth"', 'scrolls as far as the wheel moved'],
+        argDocs: { scrollMode: '"line": `lineHeight()` pixels for each notch.\n"smooth": the wheel\'s own distance, which is what a trackpad wants.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "line".'] }),
+      v('lineHeight', 'lineHeight', NUM, { min: 4, max: 200, doc: 'Set how far one notch of the wheel scrolls it.', ex: ['48', 'scrolls 48 pixels for each notch'],
+        argDocs: { lineHeight: 'Pixels.\nRange: 4 ↔ 200.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Only while `scrollMode()` is "line".', 'Default: 24.'] }),
+    ],
+  },
 ];
 
 /* ---------------------------------------------------------------------------- the spec */

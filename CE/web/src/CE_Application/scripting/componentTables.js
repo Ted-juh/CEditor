@@ -80,6 +80,10 @@ export const KEYBOARD_SCALE_LOCKS = ['off', 'quantize', 'refuse'];
 // What the Numpad's readout shows with nothing typed: numpadLayout compares the string, and
 // NumpadEditor's picker is the list.
 export const NUMPAD_PLACEHOLDERS = ['value', 'blank'];
+// The Scroll Area's axes and its wheel: scrollAreaLayout compares the strings, and
+// ScrollAreaEditor's pickers are the lists.
+export const SCROLL_DIRECTIONS = ['vertical', 'horizontal', 'both'];
+export const SCROLL_WHEEL_MODES = ['line', 'smooth'];
 export const LISTBOX_DENSITIES = ['comfortable', 'compact'];
 export const LISTBOX_SCROLL_MODES = ['line', 'smooth'];
 export const LISTBOX_TYPE_AHEAD = ['off', 'prefix', 'fuzzy'];
@@ -152,6 +156,8 @@ export const VERB_VALUES = {
   'transport.source': TRANSPORT_SOURCES,
   'panic.scope': PANIC_SCOPES,
   'tabcontainer.edge': TAB_EDGES,
+  'scrollarea.direction': SCROLL_DIRECTIONS,
+  'scrollarea.scrollMode': SCROLL_WHEEL_MODES,
   'numpad.placeholder': NUMPAD_PLACEHOLDERS,
   'keyboard.scale': SCALE_NAMES,
   'keyboard.scaleLock': KEYBOARD_SCALE_LOCKS,

@@ -34,7 +34,7 @@ import {
   CHORDPAD_LAYOUTS, NOTERIBBON_ORIENTATIONS, NOTERIBBON_VELOCITY_SOURCES, NOTERIBBON_MOD_AXES,
   RIBBON_ORIENTATIONS, RIBBON_STYLES, CROSSFADER_ORIENTATIONS, METER_ORIENTATIONS,
   MATRIX_CELL_STYLES, LCD_SCROLL_MODES, PIXEL_LAYOUT_TRANSITIONS,
-  KEYBOARD_SCALE_LOCKS, NUMPAD_PLACEHOLDERS, LISTBOX_DENSITIES, LISTBOX_SCROLL_MODES, LISTBOX_TYPE_AHEAD, LISTBOX_CONFIRM_MODES,
+  KEYBOARD_SCALE_LOCKS, NUMPAD_PLACEHOLDERS, SCROLL_DIRECTIONS, SCROLL_WHEEL_MODES, LISTBOX_DENSITIES, LISTBOX_SCROLL_MODES, LISTBOX_TYPE_AHEAD, LISTBOX_CONFIRM_MODES,
 } from '../src/CE_Application/scripting/componentTables.js';
 import { MEMBER_BY_ID } from '../src/CE_Application/scripting/panelApi.js';
 
@@ -174,6 +174,8 @@ test('the LCD and Pixel tables match the picker the editor renders', () => {
   // The Listbox's are read by its renderer and the preview's handlers; its editor is hand-written.
   assert.deepEqual(KEYBOARD_SCALE_LOCKS, editorOptions('KeyboardEditor.svelte', 'scaleLock'));
   assert.deepEqual(NUMPAD_PLACEHOLDERS, editorOptions('NumpadEditor.svelte', 'placeholder'));
+  assert.deepEqual(SCROLL_DIRECTIONS, editorOptions('ScrollAreaEditor.svelte', 'direction'));
+  assert.deepEqual(SCROLL_WHEEL_MODES, editorOptions('ScrollAreaEditor.svelte', 'scrollMode'));
   assert.deepEqual(LISTBOX_DENSITIES, editorOptions('ListboxEditor.svelte', 'density'));
   assert.deepEqual(LISTBOX_SCROLL_MODES, editorOptions('ListboxEditor.svelte', 'scrollMode'));
   assert.deepEqual(LISTBOX_TYPE_AHEAD, editorOptions('ListboxEditor.svelte', 'typeAhead'));

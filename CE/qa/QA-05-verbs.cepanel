@@ -16,12 +16,12 @@
   "scriptId": "qa_05_verbs",
   "author": "",
   "version": "1.0.0",
-  "description": "QA-05 — 28 verb families, 527 verbs",
+  "description": "QA-05 — 29 verb families, 532 verbs",
   "enabled": true,
   "locked": false,
   "filePath": null,
   "width": 1600,
-  "height": 7674,
+  "height": 7966,
   "resizable": false,
   "panicShortcut": "Escape",
   "minWidth": 0,
@@ -115,7 +115,7 @@
     "notes": [
       {
         "name": "How to read this sheet",
-        "content": "WHAT THIS SHEET IS\n\nOne group per verb family. Each shows the component the family drives, and beside it every\nverb that can be called on it — 527 across 28 families.\n\nHOW TO RUN THE PASS\n\n  1. Open the Console (Display panel → Console) and pick a component.\n  2. Call verbs off the card beside it and watch the component, not the console. A verb\n     that returns cleanly and changes nothing on screen is the failure this sheet exists\n     to find — the reducer tests already prove the return value.\n  3. Work down a family before moving on. Families are independent; a broken one is usually\n     broken throughout.\n\nWHAT A FAILURE LOOKS LIKE\n\n  - a verb that throws, or that reports success and moves nothing\n  - a toggle verb that only ever turns on\n  - a group headed \"NO COMPONENT carries section ...\" — an orphaned family, which means the\n    section was renamed or moved and the verbs now address nothing\n  - a component that renders but ignores its whole family\n\nWHAT IT CANNOT PROVE\n\nThat a verb does the RIGHT thing — only that it does something visible. Correctness of the\nreducers is componentVerbs.test.js and componentScriptPatches.test.js; this sheet is where\nthe two halves meet, and it is the only place the component and its API are on screen\ntogether."
+        "content": "WHAT THIS SHEET IS\n\nOne group per verb family. Each shows the component the family drives, and beside it every\nverb that can be called on it — 532 across 29 families.\n\nHOW TO RUN THE PASS\n\n  1. Open the Console (Display panel → Console) and pick a component.\n  2. Call verbs off the card beside it and watch the component, not the console. A verb\n     that returns cleanly and changes nothing on screen is the failure this sheet exists\n     to find — the reducer tests already prove the return value.\n  3. Work down a family before moving on. Families are independent; a broken one is usually\n     broken throughout.\n\nWHAT A FAILURE LOOKS LIKE\n\n  - a verb that throws, or that reports success and moves nothing\n  - a toggle verb that only ever turns on\n  - a group headed \"NO COMPONENT carries section ...\" — an orphaned family, which means the\n    section was renamed or moved and the verbs now address nothing\n  - a component that renders but ignores its whole family\n\nWHAT IT CANNOT PROVE\n\nThat a verb does the RIGHT thing — only that it does something visible. Correctness of the\nreducers is componentVerbs.test.js and componentScriptPatches.test.js; this sheet is where\nthe two halves meet, and it is the only place the component and its API are on screen\ntogether."
       }
     ]
   },
@@ -1890,6 +1890,53 @@
         "Transform": {"x":220,"y":7414,"width":470,"height":94},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"numpad.min(int)               numpad.editable[on]\nnumpad.max(int)               numpad.showDisplay[on]\nnumpad.digits(int)            numpad.showClear[on]\nnumpad.commitOnLength[on]     numpad.showEnter[on]\nnumpad.displayOffset(int)     numpad.read(read)\nnumpad.placeholder(enum)","_children":{"Font":{"family":"monospace","size":10}}},
+        "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"group_Scroll_Area_scrollArea_A_window_onto_controls_that_take_more_room_than_it_has_where_it_is_scrolled_to_which_ways_it_scrolls_and_how_the_wheel_moves_it_","id":"qa_group_28","controlType":"Label"},
+        "Transform": {"x":28,"y":7680,"width":1544,"height":26},
+        "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
+        "Text": {"content":"Scroll Area — scrollArea.*  (A window onto controls that take more room than it has: where it is scrolled to, which ways it scrolls, and how the wheel moves it.)","_children":{"Font":{"size":13,"bold":true}}},
+        "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"caption_qa_cap_56","id":"qa_cap_56","controlType":"Label"},
+        "Transform": {"x":28,"y":7716,"width":280,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"}}},
+        "Text": {"content":"ScrollArea — the component these drive","_children":{"Font":{"size":11}}},
+        "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"qa05_scrollarea","id":"qa05_scrollarea_component","controlType":"ScrollArea"},
+        "Transform": {"x":28,"y":7738}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"caption_qa_cap_57","id":"qa_cap_57","controlType":"Label"},
+        "Transform": {"x":332,"y":7716,"width":470,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"}}},
+        "Text": {"content":"5 verbs","_children":{"Font":{"size":11}}},
+        "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"verbs_scrollarea","id":"qa05_scrollarea_verbs","controlType":"Label"},
+        "Transform": {"x":332,"y":7738,"width":470,"height":55},
+        "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
+        "Text": {"content":"scrollArea.to(act)            scrollArea.lineHeight(num)\nscrollArea.direction(enum)    scrollArea.read(read)\nscrollArea.scrollMode(enum)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
       },
       "_type": "Control"

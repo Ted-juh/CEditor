@@ -40,7 +40,7 @@ const TYPE_FOR_SECTION = {
   Crossfader: 'Crossfader', Joystick: 'VectorJoystick', Meter: 'Meter', Transport: 'Transport',
   Panic: 'Panic', Display: 'LcdDisplay', Pixel: 'PixelDisplay',
   TabContainer: 'TabContainer', Listbox: 'Listbox', StepSequencer: 'StepSequencer',
-  Keyboard: 'Keyboard', Numpad: 'Numpad',
+  Keyboard: 'Keyboard', Numpad: 'Numpad', ScrollArea: 'ScrollArea',
 };
 
 /** A panel carrying one control per family, and an api with every component module declared. */
@@ -719,4 +719,36 @@ test('clear empties one track or all of them, and a removed track takes its step
     api.stepSequencerRemove('Beat', 'label');
     assert.equal(api.stepSequencerRemove('Beat', 'label'), false, 'the last track stays');
   });
+});
+
+/* -------------------------------------------------------------- the Scroll Area's position */
+
+test('with no preview holding it, to() writes where a Scroll Area starts, clamped to what it holds', () => {
+  const area = createControl('ScrollArea', { name: 'Rack' });
+  Object.assign(area._children.Transform, { width: 200, height: 100 });
+  area._children.ScrollArea.scrollbarSize = 10;
+  const tall = createControl('Button', { name: 'Tall' });
+  Object.assign(tall._children.Transform, { x: 0, y: 0, width: 100, height: 400 });
+  area._children.Children._children = { tall };
+  panels.set([{ id: 'p', name: 'P', controls: [area], scripting: { modules: ['ce.core', 'ce.components.scrollarea'] } }]);
+  activePanelId.set('p');
+  try {
+    const api = scriptApiForTesting('', 'scroll-script');
+    const now = () => get(panels)[0].controls[0]._children.ScrollArea;
+    assert.equal(api.scrollAreaTo('Rack', 0, 120), true);
+    assert.equal(now().scrollY, 120);
+    assert.deepEqual(api.scrollAreaRead('Rack', 'to'), { x: 0, y: 120 });
+
+    // Past the end is the end: 400 of content in a 100 window scrolls 300.
+    assert.equal(api.scrollAreaTo('Rack', null, 9999), true);
+    assert.equal(now().scrollY, 300);
+    // It scrolls up and down only, so sideways is 0 whatever is asked.
+    assert.equal(api.scrollAreaTo('Rack', 50), true);
+    assert.equal(now().scrollX, 0);
+
+    clearScriptTrace();
+    assert.equal(api.scrollAreaTo('Rack'), false);
+    assert.match(get(scriptTrace).at(-1).message, /No point was given\./);
+    assert.equal(api.scrollAreaTo('Rack', 'down'), false);
+  } finally { panels.set([]); }
 });

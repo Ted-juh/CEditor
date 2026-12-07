@@ -7315,7 +7315,7 @@ export const COMPONENT_GROUPS = [
     modules: ['lcd', 'pixel'] },
   { id: 'layout', label: 'Layout',
     blurb: 'Components that arrange the panel rather than set a value.',
-    modules: ['tabcontainer'] },
+    modules: ['tabcontainer', 'scrollarea'] },
   { id: 'panelwide', label: 'Panel-wide',
     blurb: 'Components that act on the whole panel rather than one value.',
     modules: ['transport', 'panic', 'setlist'] },

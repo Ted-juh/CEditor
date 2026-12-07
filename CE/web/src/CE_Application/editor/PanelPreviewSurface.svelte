@@ -53,6 +53,7 @@
   import { get } from 'svelte/store';
   import { lcdDesignLayoutIds } from '../stores/lcdDesignLayout.js';
   import { provideDisplayLayouts } from '../stores/displayLayouts.js';
+  import { provideScrollPositions } from '../stores/scrollPositions.js';
   import { provideComponentPhases, takePendingPhase } from '../stores/componentPhases.js';
   import { updateControlProperty } from '../stores/controls.js';
   import { commitDeviceParameter } from '../stores/deviceProfiles.js';
@@ -595,6 +596,22 @@
     emitDeviceBindingsForPatch(control, { scrollX: next.x, scrollY: next.y });
     return next;
   }
+
+  // Where each Scroll Area is, and scrolling one, for scripts (stores/scrollPositions.js): the same
+  // clamp, session and ports as the wheel and the thumb.
+  onDestroy(provideScrollPositions({
+    at: (id) => {
+      const control = controlById(id);
+      if (control?._children?.Core?.controlType !== 'ScrollArea') return null;
+      const cfg = control._children.ScrollArea ?? {};
+      return sessionFor(control)?.scrollOffset ?? { x: cfg.scrollX ?? 0, y: cfg.scrollY ?? 0 };
+    },
+    to: (id, offset) => {
+      const control = controlById(id);
+      if (control?._children?.Core?.controlType !== 'ScrollArea') return null;
+      return setScrollOffset(control, offset);
+    },
+  }));
 
   function beginScrollDrag(control, point) {
     if (control?._children?.Core?.controlType !== 'ScrollArea') return;

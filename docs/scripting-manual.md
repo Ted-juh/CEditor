@@ -17339,6 +17339,102 @@ Good to know:
 
 *Short name: `tabContainerRemove`.*
 
+#### ce.components.scrollarea: Scroll Area
+
+A window onto controls that take more room than it has: where it is scrolled to, which ways it scrolls, and how the wheel moves it.
+
+##### `ce.components.scrollarea.to(target [, x] [, y]) -> boolean`
+
+Scroll it to a point.
+
+Example: `ce.components.scrollarea.to("Rack", 0, 240)` scrolls 240 pixels down, at the left edge.
+
+- `target` (control name, required): The Scroll Area's control, by name.<br>Not a Scroll Area: rejected with a console error.
+- `x` (number, optional): Pixels from the left edge of what it holds to the left edge of the window.<br>Past either end: the nearest end.<br>A way it does not scroll: 0.<br>Left out: unchanged.<br>Invalid: rejected with a console error.
+- `y` (number, optional): Pixels from the top edge of what it holds to the top edge of the window.<br>Past either end: the nearest end.<br>A way it does not scroll: 0.<br>Left out: unchanged.<br>Invalid: rejected with a console error.<br>Both left out: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already there: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- Sent on the Scroll Area's scrollX and scrollY ports, as the wheel sends it.
+- `read(target, "to")` gives where it is now, as `{x, y}`.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `scrollAreaTo`.*
+
+##### `ce.components.scrollarea.direction(target, direction) -> boolean`
+
+Set which ways it scrolls.
+
+Example: `ce.components.scrollarea.direction("Rack", "both")` lets it scroll down and across.
+
+- `target` (control name, required): The Scroll Area's control, by name.<br>Not a Scroll Area: rejected with a console error.
+- `direction` (text, required): "vertical": up and down.<br>"horizontal": left and right; the wheel moves it sideways.<br>"both": both.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A way in which everything fits shows no scrollbar and does not scroll.
+- Default: "vertical".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `scrollAreaDirection`.*
+
+##### `ce.components.scrollarea.scrollMode(target, scrollMode) -> boolean`
+
+Set how the wheel scrolls it: a set distance for each notch, or as far as the wheel moved.
+
+Example: `ce.components.scrollarea.scrollMode("Rack", "smooth")` scrolls as far as the wheel moved.
+
+- `target` (control name, required): The Scroll Area's control, by name.<br>Not a Scroll Area: rejected with a console error.
+- `scrollMode` (text, required): "line": `lineHeight()` pixels for each notch.<br>"smooth": the wheel's own distance, which is what a trackpad wants.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "line".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `scrollAreaScrollMode`.*
+
+##### `ce.components.scrollarea.lineHeight(target, lineHeight) -> boolean`
+
+Set how far one notch of the wheel scrolls it.
+
+Example: `ce.components.scrollarea.lineHeight("Rack", 48)` scrolls 48 pixels for each notch.
+
+- `target` (control name, required): The Scroll Area's control, by name.<br>Not a Scroll Area: rejected with a console error.
+- `lineHeight` (number, required): Pixels.<br>Range: 4 ↔ 200.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Only while `scrollMode()` is "line".
+- Default: 24.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `scrollAreaLineHeight`.*
+
+##### `ce.components.scrollarea.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.scrollarea.read("Rack")` gives every setting as a table.
+
+- `target` (control name, required): The Scroll Area's control, by name.<br>Not a Scroll Area: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `scrollAreaRead`.*
+
 
 ### Panel-wide
 

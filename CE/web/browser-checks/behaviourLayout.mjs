@@ -355,6 +355,39 @@ try {
   }
   await kit.preview(false);
 
+  // ce.components.scrollarea: a script scrolls it as the wheel does, and what it holds moves.
+  await kit.fresh();
+  {
+    const id = await kit.make('ScrollArea', { 'Core.name': 'ScriptRack', 'Transform.x': 70, 'Transform.y': 110,
+      'Transform.width': 260, 'Transform.height': 140 });
+    const tall = await kit.make('Button', { 'Transform.width': 120, 'Transform.height': 500 });
+    await kit.page.evaluate(async ({ childId, parentId }) => {
+      const { reparentControls } = await import('/src/CE_Application/stores/controls.js');
+      reparentControls([{ id: childId, x: 0, y: 0 }], parentId);
+    }, { childId: tall, parentId: id });
+    await kit.preview(true);
+    await kit.settle(800);
+    const say = (member, ...args) => kit.script('scrollarea', member, 'ScriptRack', ...args);
+    const top = () => kit.page.evaluate((cid) =>
+      Math.round(document.querySelector(`[data-control-id="${cid}"]`).getBoundingClientRect().top), tall);
+
+    const start = await top();
+    const scrolled = await say('scrollAreaTo', 0, 100);
+    await kit.settle(500);
+    const moved = start - await top();
+    const far = await say('scrollAreaTo', 0, 99999);
+    await kit.settle(400);
+    const end = await say('scrollAreaRead', 'to');
+    led.check('ScrollArea', 'scrollArea.to',
+      'a script scrolls it 100 pixels down and what it holds moves up by as much; asked for far past the end it stops at the end, 500 of content in a window of 140',
+      { scrolled: true, moved: 100, far: true, end: { x: 0, y: 360 } }, { scrolled, moved, far, end });
+    led.check('ScrollArea', 'scrollArea.direction',
+      'a way that is no way is refused, and the ways it has are read back',
+      { refused: false, read: 'vertical' },
+      { refused: await say('scrollAreaDirection', 'diagonal'), read: await say('scrollAreaRead', 'direction') });
+  }
+  await kit.preview(false);
+
   // Removing a page that has controls on it: the inspector asks, and each answer does what it says.
   await kit.fresh();
   {
