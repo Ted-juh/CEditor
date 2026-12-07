@@ -340,6 +340,107 @@ try {
   }
   await kit.preview(false);
 
+  // Removing a page that has controls on it: the inspector asks, and each answer does what it says.
+  await kit.fresh();
+  {
+    const id = await kit.make('TabContainer', { 'Transform.x': 70, 'Transform.y': 110,
+      'Transform.width': 320, 'Transform.height': 150,
+      'TabContainer.pages': [{ id: 'pa', label: 'Osc' }, { id: 'pb', label: 'Filter' }, { id: 'pc', label: 'Amp' }] });
+    const kids = [];
+    for (const page of ['pb', 'pb', 'pc']) {
+      const kid = await kit.make('Button', { 'Transform.width': 40, 'Transform.height': 20 });
+      await kit.page.evaluate(async ({ childId, parentId, pageId }) => {
+        const { reparentControls, applyControlPatchesById } = await import('/src/CE_Application/stores/controls.js');
+        reparentControls([{ id: childId, x: 10, y: 40 }], parentId);
+        applyControlPatchesById(new Map([[childId, { 'Core.tabPageId': pageId }]]));
+      }, { childId: kid, parentId: id, pageId: page });
+      kids.push(kid);
+    }
+    const state = () => kit.page.evaluate(async ({ parentId, childIds }) => {
+      const { panels, activePanelId } = await import('/src/CE_Application/stores/panels.js');
+      const { findControlById } = await import('/src/CE_Application/utils/containment.js');
+      const { childPageId } = await import('/src/CE_Application/utils/tabContainerLayout.js');
+      const get = (st) => { let v; st.subscribe((x) => { v = x; })(); return v; };
+      const panel = get(panels).find((p) => p.id === get(activePanelId));
+      const parent = findControlById(panel.controls, parentId);
+      return { pages: (parent._children.TabContainer.pages ?? []).map((page) => page.label),
+        kids: childIds.map((childId) => {
+          const kid = findControlById(panel.controls, childId);
+          return kid ? childPageId(kid, parent) : null;
+        }) };
+    }, { parentId: id, childIds: kids });
+    // Select it and open the inspector's Pages section, which is one of several on a rail.
+    const select = async () => {
+      await kit.page.evaluate(async (parentId) => {
+        (await import('/src/CE_Application/stores/panels.js')).selectComponent(parentId);
+      }, id);
+      await kit.settle(300);
+      await kit.page.click('[role="tab"][data-tab-id="tabcontainer"]');
+    };
+    const history = (name) => kit.page.evaluate(async (which) => {
+      const h = await import('/src/CE_Application/stores/history.js');
+      h.pushSnapshot();
+      h[which]();
+    }, name);
+    const removeRow = (label) => kit.page.evaluate((wanted) => {
+      const row = [...document.querySelectorAll('.pages .page-row')]
+        .find((el) => el.querySelector('input.name')?.value === wanted);
+      row?.querySelector('.remove')?.click();
+      return Boolean(row);
+    }, label);
+    const ask = () => kit.page.evaluate(() => {
+      const el = document.querySelector('.pages .ask');
+      return el ? { text: el.querySelector('.ask-text').textContent.trim(),
+        buttons: [...el.querySelectorAll('.ask-btn')].map((b) => b.textContent.trim()) } : null;
+    });
+    const press = (label) => kit.page.evaluate((wanted) => {
+      [...document.querySelectorAll('.pages .ask .ask-btn')].find((b) => b.textContent.trim() === wanted)?.click();
+    }, label);
+
+    await select();
+    await kit.settle(500);
+    await removeRow('Filter');
+    await kit.settle(300);
+    const asked = await ask();
+    const untouched = await state();
+    led.check(T, 'pages (remove asks)',
+      'removing a page with controls on it removes nothing yet: it says how many there are and offers to move them, delete them, or leave it',
+      { text: '2 controls are on this page.', buttons: ['Move to Osc', 'Delete them', 'Cancel'], pages: ['Osc', 'Filter', 'Amp'] },
+      { text: asked?.text, buttons: asked?.buttons, pages: untouched.pages });
+
+    await history('pushSnapshot');
+    await press('Delete them');
+    await kit.settle(700);
+    const deleted = await state();
+    await history('undo');
+    await kit.settle(700);
+    const undone = await state();
+    led.check(T, 'pages (remove, deleting its controls)',
+      'Delete them takes the page and the two controls on it and leaves the others alone, and one Undo brings back the page with both',
+      { pages: ['Osc', 'Amp'], kids: [null, null, 'pc'], undonePages: ['Osc', 'Filter', 'Amp'], undoneKids: ['pb', 'pb', 'pc'] },
+      { pages: deleted.pages, kids: deleted.kids, undonePages: undone.pages, undoneKids: undone.kids });
+
+    await select();
+    await kit.settle(500);
+    await removeRow('Filter');
+    await kit.settle(300);
+    await press('Move to Osc');
+    await kit.settle(700);
+    const moved = await state();
+    led.check(T, 'pages (remove, keeping its controls)',
+      'Move keeps both controls, which are now on the first page',
+      { pages: ['Osc', 'Amp'], kids: ['pa', 'pa', 'pc'] }, { pages: moved.pages, kids: moved.kids });
+
+    await kit.set(id, { 'TabContainer.pages': [{ id: 'pa', label: 'Osc' }, { id: 'pc', label: 'Amp' }, { id: 'pd', label: 'Empty' }] });
+    await select();
+    await kit.settle(500);
+    await removeRow('Empty');
+    await kit.settle(500);
+    led.check(T, 'pages (remove, nothing on it)',
+      'a page with nothing on it goes without a question',
+      { asked: false, pages: ['Osc', 'Amp'] }, { asked: Boolean(await ask()), pages: (await state()).pages });
+  }
+
   // =============================================================================================
   // save/reopen — all three sections are authored state.
   // =============================================================================================

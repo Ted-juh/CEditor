@@ -63,6 +63,15 @@ export function childPageId(child, control) {
     : String(tabPages(control)[0]?.id ?? 'p0');
 }
 
+/**
+ * The children that sit on one page, out of the container's own. What removing that page has to
+ * decide about: they either move to the first page that is left, or go with it.
+ */
+export function childrenOnPage(control, pageId, children) {
+  const wanted = String(pageId ?? '');
+  return (children ?? []).filter((child) => childPageId(child, control) === wanted);
+}
+
 export function isChildOnActivePage(child, control) {
   return childPageId(child, control) === activePageId(control);
 }

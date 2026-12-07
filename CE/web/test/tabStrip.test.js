@@ -119,3 +119,16 @@ test('the close-many commands name exactly the right tabs', () => {
   assert.deepEqual(tabsToClose(tabs, 3, 'right'), []);
   assert.deepEqual(tabsToClose(tabs, -1, 'others'), []);
 });
+
+test('the controls on a page are the ones removing it has to decide about', async () => {
+  const { childrenOnPage } = await import('../src/CE_Application/utils/tabContainerLayout.js');
+  const container = { _children: { TabContainer: { pages: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] } } };
+  const child = (id, tabPageId) => ({ _children: { Core: { id, tabPageId } } });
+  const kids = [child('one', 'a'), child('two', 'b'), child('three', ''), child('four', 'gone')];
+  const ids = (page) => childrenOnPage(container, page, kids).map((kid) => kid._children.Core.id);
+  // No page recorded, or a page that no longer exists, is the first page: the same rule that draws them.
+  assert.deepEqual(ids('a'), ['one', 'three', 'four']);
+  assert.deepEqual(ids('b'), ['two']);
+  assert.deepEqual(ids('nowhere'), []);
+  assert.deepEqual(childrenOnPage(container, 'a', null), []);
+});
