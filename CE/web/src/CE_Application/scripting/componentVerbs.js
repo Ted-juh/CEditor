@@ -184,6 +184,12 @@ export const LINK_KIND = LINK;
 // dispatches in the runtime, and read(t, "layout") answers it there.
 const LAYOUT = 'layout';
 export const LAYOUT_KIND = LAYOUT;
+// A command that is not the write of one field: a step of a sparse pattern, a scroll position the
+// preview holds. The verb declares its own arguments (`act.args`: name, kind, optional) and names
+// the runtime handler that carries it out (`act.run`, panelRuntime's COMPONENT_ACTS); `f` is the
+// field it changes, where it changes one, so the coverage test counts it.
+const ACT = 'act';
+export const ACT_KIND = ACT;
 export const READ_KINDS = [READ, SIZE];
 export const ARRAY_KINDS = [FILL, INSERT, REMOVE];
 /** The kinds that address an array by a verb name — what `size`, `fill`, `insert` and `remove`
@@ -1833,6 +1839,63 @@ export const COMPONENT_FAMILIES = [
         notes: ['Also shown when the search leaves no row.', 'Default: "No items".'] }),
     ],
   },
+  {
+    id: 'stepsequencer', section: 'StepSequencer', prefix: 'stepSequencer', label: 'Step Sequencer', sample: 'Beat',
+    summary: 'A grid of steps that plays a note per track as a playhead crosses it: starting and stopping it, its tempo and step length, which way it walks, the tracks, and the steps that are on.',
+    verbs: [
+      v('running', 'running', BOOL, { toggle: true, doc: 'Start or stop the sequencer.',
+        argDocs: { running: `true: it plays from the start.\nfalse: it stops, and every note it holds ends.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['While `sync()` is on it steps only while the Transport runs.', 'Default: stopped.'] }),
+      v('sync', 'syncToTransport', BOOL, { toggle: true, doc: 'Take the tempo and the step boundaries from the panel\'s Transport, or run on a tempo of its own.',
+        argDocs: { sync: `true: the Transport's tempo, in step with it.\nfalse: \`bpm()\`.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: off.'] }),
+      v('bpm', 'bpm', NUM, { min: 20, max: 300, doc: 'Set its own tempo.', ex: ['96', 'plays at 96 beats a minute'],
+        argDocs: { bpm: 'Beats a minute.\nRange: 20 ↔ 300.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['No effect while `sync()` is on.', 'Default: 120.'] }),
+      v('division', 'division', ENUM, { doc: 'Set how long a step is.', ex: ['"1/8"', 'plays two steps to a beat'],
+        argDocs: { division: 'A note value: "1/4", "1/8", "1/8T", "1/16", "1/16T" or "1/32".\nT: a triplet.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "1/16".'] }),
+      v('direction', 'direction', ENUM, { doc: 'Set which way the playhead walks.', ex: ['"pingpong"', 'walks out and back'],
+        argDocs: { direction: '"forward": first step to last, and round.\n"reverse": last to first.\n"pingpong": out and back, playing each end once.\n"random": any step but the one just played.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "forward".'] }),
+      v('length', 'steps', INT, { min: 1, max: 64, doc: 'Set how many steps the pattern has.', ex: ['32', 'makes the pattern 32 steps long'],
+        argDocs: { length: 'Steps.\nRange: 1 ↔ 64, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Steps past the new length are kept, and play again when it grows back.', 'Default: 16.'] }),
+      v('gate', 'gate', NUM, { min: 1, max: 99, doc: 'Set how much of a step each note is held for.', ex: ['30', 'holds each note for 30% of its step'],
+        argDocs: { gate: 'Percent of the step.\nRange: 1 ↔ 99.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Default: 60.'] }),
+      v('step', 'pattern', ACT, { act: { run: 'sequencerStep', args: [{ name: 'track', kind: INT }, { name: 'step', kind: INT }, { name: 'on', kind: BOOL, optional: true }] },
+        doc: 'Switch one step of one track on or off.', ex: ['1, 5', 'switches the fifth step of the first track on if it is off, and off if it is on'],
+        argDocs: {
+          track: 'Track number, counted from 1 at the top.\nA fraction: rounded.\nNot one of the tracks: rejected with a console error.',
+          step: 'Step number, counted from 1 at the left.\nA fraction: rounded.\nNot one of the steps: rejected with a console error.',
+          on: `true: on, at velocity 100 unless it was on already.\nfalse: off.\nLeft out: toggles.\n${OFF_RULE}`,
+        },
+        notes: ['Returns true. Already set: true, with a console line.', 'Rejected: false, with a console error. Nothing changes.',
+          '`read(target, "step")` gives the steps as rows of true and false, a row for each track; with a track number, that row.'] }),
+      v('velocity', 'pattern', ACT, { act: { run: 'sequencerVelocity', args: [{ name: 'track', kind: INT }, { name: 'step', kind: INT }, { name: 'velocity', kind: INT }] },
+        doc: 'Set how hard one step plays, and switch it on.', ex: ['1, 5, 127', 'plays the fifth step of the first track at full velocity'],
+        argDocs: {
+          track: 'Track number, counted from 1 at the top.\nA fraction: rounded.\nNot one of the tracks: rejected with a console error.',
+          step: 'Step number, counted from 1 at the left.\nA fraction: rounded.\nNot one of the steps: rejected with a console error.',
+          velocity: 'Velocity.\nRange: 1 ↔ 127, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.',
+        },
+        notes: ['Returns true. Already set: true, with a console line.', 'Rejected: false, with a console error. Nothing changes.',
+          '`read(target, "velocity")` gives the velocities as rows, a row for each track, 0 for a step that is off.'] }),
+      v('clear', 'pattern', ACT, { act: { run: 'sequencerClear', args: [{ name: 'track', kind: INT, optional: true }] },
+        doc: 'Switch every step off, on one track or on all of them.', ex: ['', 'empties the pattern'],
+        argDocs: { track: 'Track number, counted from 1 at the top.\nA fraction: rounded.\nLeft out: every track.\nNot one of the tracks: rejected with a console error.' },
+        notes: ['Returns true. Already empty: true, with a console line.', 'Rejected: false, with a console error. Nothing changes.'] }),
+      v('label', 'tracks', ITEM, { item: 'label', kind: STR, doc: 'Set the name of one track.', ex: ['1, "Kick"', 'names the first track Kick'],
+        argDocs: { label: 'The name.\nA number: written as text.\nLeft out: rejected with a console error.' } }),
+      v('note', 'tracks', ITEM, { item: 'note', kind: INT, ...NOTE, doc: 'Set the note one track plays.', ex: ['1, 36', 'makes the first track play note 36'],
+        argDocs: { note: 'MIDI note number.\nRange: 0 ↔ 127, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' } }),
+      v('channel', 'tracks', ITEM, { item: 'channel', kind: INT, ...CHANNEL, doc: 'Set the MIDI channel one track plays on.', ex: ['1, 10', 'makes the first track play on channel 10'],
+        argDocs: { channel: 'MIDI channel.\nRange: 1 ↔ 16, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' } }),
+      v('mute', 'tracks', ITEM, { item: 'muted', kind: BOOL, doc: 'Silence one track, or let it play.', ex: ['2, true', 'silences the second track'],
+        argDocs: { muted: `true: its steps play nothing.\nfalse: they play.\nLeft out: toggles.\n${OFF_RULE}` } }),
+    ],
+  },
 ];
 
 /* ---------------------------------------------------------------------------- the spec */
@@ -2617,6 +2680,7 @@ export function verbArgs(verb) {
     // why they read as a plain list here.
     case LINK: return ['name'];
     case LAYOUT: return ['layout'];
+    case ACT: return verb.act.args.map((arg) => arg.name);
     case READ: return ['name', 'index'];
     case SIZE: return ['name'];
     case FILL: return ['name', 'values'];
@@ -2644,6 +2708,7 @@ export function verbArgKinds(verb) {
     case INDEXSET: return [INT, BOOL];
     case LINK: return [STR];
     case LAYOUT: return ['layoutRef'];
+    case ACT: return verb.act.args.map((arg) => arg.kind);
     case READ: return [STR, verb.readIndexKind ?? INT];
     case SIZE: return [STR];
     case FILL: return [STR, 'list'];
@@ -2667,6 +2732,7 @@ export function verbArgOptional(verb) {
   switch (verb.k) {
     case READ: return [true, true];
     case SIZE: case LINK: return [true];
+    case ACT: return verb.act.args.map((arg) => Boolean(arg.optional));
     case FILL: return [false, false];
     case INSERT: return [false, true];
     case REMOVE: return verb.extraArg ? [false, true, true] : [false, true];

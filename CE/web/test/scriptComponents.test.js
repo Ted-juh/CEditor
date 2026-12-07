@@ -39,7 +39,7 @@ const TYPE_FOR_SECTION = {
   Matrix: 'Matrix', Constraint: 'Constraint', Envelope: 'Envelope', Ribbon: 'Ribbon',
   Crossfader: 'Crossfader', Joystick: 'VectorJoystick', Meter: 'Meter', Transport: 'Transport',
   Panic: 'Panic', Display: 'LcdDisplay', Pixel: 'PixelDisplay',
-  TabContainer: 'TabContainer', Listbox: 'Listbox',
+  TabContainer: 'TabContainer', Listbox: 'Listbox', StepSequencer: 'StepSequencer',
 };
 
 /** A panel carrying one control per family, and an api with every component module declared. */
@@ -653,5 +653,69 @@ test('a word that is neither is refused, and the last page stays', () => {
     assert.equal(api.tabContainerRemove('Tabs', 'label'), false);
     assert.deepEqual(now().pages, ['Osc']);
     assert.deepEqual(now().kids, ['Cut', 'Res', 'Vol']);
+  });
+});
+
+/* ------------------------------------------------------- the Step Sequencer's pattern and tracks */
+
+function withSequencer(fn) {
+  const seq = createControl('StepSequencer', { name: 'Beat' });
+  panels.set([{ id: 'p', name: 'P', controls: [seq], scripting: { modules: ['ce.core', 'ce.components.stepsequencer'] } }]);
+  activePanelId.set('p');
+  const now = () => get(panels)[0].controls[0]._children.StepSequencer;
+  try { return fn(scriptApiForTesting('', 'seq-script'), now); } finally { panels.set([]); }
+}
+
+test('a step is switched by track and step, counted from one, and reads back as rows', () => {
+  withSequencer((api, now) => {
+    const first = now().tracks[0].id;
+    assert.equal(api.stepSequencerStep('Beat', 1, 5), true);
+    assert.deepEqual(now().pattern[`${first}:4`], { on: true, velocity: 100 });
+    assert.equal(api.stepSequencerRead('Beat', 'step', 1)[4], true);
+    assert.equal(api.stepSequencerRead('Beat', 'step').length, now().tracks.length);
+
+    // Asked for what it already is: true, and nothing rewritten. Left out: toggles.
+    assert.equal(api.stepSequencerStep('Beat', 1, 5, true), true);
+    assert.equal(api.stepSequencerStep('Beat', 1, 5), true);
+    assert.equal(`${first}:4` in now().pattern, false, 'an off step is not stored');
+
+    assert.equal(api.stepSequencerVelocity('Beat', 2, 1, 300), true);
+    assert.equal(api.stepSequencerRead('Beat', 'velocity', 2)[0], 127);
+  });
+});
+
+test('a track or a step the grid does not have is refused, in words', () => {
+  withSequencer((api, now) => {
+    clearScriptTrace();
+    assert.equal(api.stepSequencerStep('Beat', 9, 1), false);
+    assert.match(get(scriptTrace).at(-1).message, /There is no track 9: the tracks are 1 to 3\./);
+    assert.equal(api.stepSequencerStep('Beat', 1, 17), false);
+    assert.match(get(scriptTrace).at(-1).message, /There is no step 17: the steps are 1 to 16\./);
+    assert.equal(api.stepSequencerStep('Beat', 'kick', 1), false);
+    assert.deepEqual(now().pattern, {});
+  });
+});
+
+test('clear empties one track or all of them, and a removed track takes its steps with it', () => {
+  withSequencer((api, now) => {
+    api.stepSequencerStep('Beat', 1, 1);
+    api.stepSequencerStep('Beat', 2, 3);
+    api.stepSequencerStep('Beat', 3, 5);
+    assert.equal(api.stepSequencerClear('Beat', 2), true);
+    assert.equal(Object.keys(now().pattern).length, 2);
+
+    const third = now().tracks[2].id;
+    assert.equal(api.stepSequencerRemove('Beat', 'label', 3), true);
+    assert.equal(Object.keys(now().pattern).some((key) => key.startsWith(`${third}:`)), false);
+    // The next track added takes the freed id, and starts empty rather than with the old steps.
+    assert.equal(api.stepSequencerInsert('Beat', 'label'), true);
+    assert.equal(now().tracks[2].id, third);
+    assert.deepEqual(api.stepSequencerRead('Beat', 'step', 3).filter(Boolean), []);
+
+    assert.equal(api.stepSequencerClear('Beat'), true);
+    assert.deepEqual(now().pattern, {});
+    api.stepSequencerRemove('Beat', 'label');
+    api.stepSequencerRemove('Beat', 'label');
+    assert.equal(api.stepSequencerRemove('Beat', 'label'), false, 'the last track stays');
   });
 });

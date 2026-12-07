@@ -12,10 +12,10 @@
 // today; the number is what the panel's scripting surface weighs, and it is the figure the Export
 // tab shows beside the (far larger) Python runtime cost.
 export const MODULE_COST = {
-  "-": { "javascript": 59100, "lua": 47687, "python": 52464, "webview": 244508 },
+  "-": { "javascript": 59843, "lua": 48422, "python": 53221, "webview": 244612 },
   "ce.anim": { "javascript": 8893, "lua": 8526, "python": 8661, "webview": 35794 },
   "ce.ci": { "javascript": 8997, "lua": 9469, "python": 8294, "webview": 0 },
-  "ce.components": { "javascript": 0, "lua": 0, "python": 0, "webview": 50397 },
+  "ce.components": { "javascript": 0, "lua": 0, "python": 0, "webview": 57299 },
   "ce.components.arp": { "javascript": 424, "lua": 424, "python": 424, "webview": 0 },
   "ce.components.chordpad": { "javascript": 417, "lua": 417, "python": 417, "webview": 0 },
   "ce.components.constellation": { "javascript": 294, "lua": 294, "python": 294, "webview": 0 },
@@ -27,7 +27,7 @@ export const MODULE_COST = {
   "ce.components.joystick": { "javascript": 323, "lua": 323, "python": 323, "webview": 0 },
   "ce.components.kinetic": { "javascript": 210, "lua": 210, "python": 210, "webview": 0 },
   "ce.components.lcd": { "javascript": 655, "lua": 655, "python": 655, "webview": 0 },
-  "ce.components.listbox": { "javascript": 395, "lua": 394, "python": 394, "webview": 0 },
+  "ce.components.listbox": { "javascript": 392, "lua": 392, "python": 392, "webview": 0 },
   "ce.components.looper": { "javascript": 270, "lua": 270, "python": 270, "webview": 0 },
   "ce.components.macro": { "javascript": 247, "lua": 247, "python": 247, "webview": 0 },
   "ce.components.matrix": { "javascript": 174, "lua": 174, "python": 174, "webview": 0 },
@@ -42,6 +42,7 @@ export const MODULE_COST = {
   "ce.components.router": { "javascript": 340, "lua": 340, "python": 340, "webview": 0 },
   "ce.components.setlist": { "javascript": 111, "lua": 111, "python": 111, "webview": 0 },
   "ce.components.split": { "javascript": 86, "lua": 86, "python": 86, "webview": 0 },
+  "ce.components.stepsequencer": { "javascript": 424, "lua": 423, "python": 423, "webview": 0 },
   "ce.components.tabcontainer": { "javascript": 190, "lua": 190, "python": 190, "webview": 0 },
   "ce.components.timbre": { "javascript": 240, "lua": 240, "python": 240, "webview": 0 },
   "ce.components.transport": { "javascript": 324, "lua": 324, "python": 324, "webview": 0 },

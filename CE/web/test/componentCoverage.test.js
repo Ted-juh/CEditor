@@ -32,7 +32,7 @@ const isStyling = (field) => /colour$|color$|^palette$|tint$|Bg$/i.test(field);
 const GEOMETRY = new Set([
   'segmentGap', 'thickness', 'rounded', 'tickCount', 'majorTickCount', 'minorTickCount',
   'handleSize', 'indicatorSize', 'puckRadius', 'nodeRadius', 'lineWidth', 'trailLength',
-  'padRadius', 'trackSize', 'stripSize', 'rowHeight',
+  'padRadius', 'trackSize', 'stripSize', 'rowHeight', 'trackHeaderWidth',
   'rowHeaderW', 'colHeaderH', 'charSpacing', 'lineSpacing', 'padding', 'fontScale',
   'dotMatrix', 'dotShape', 'dotPitch', 'snapGrid', 'gridDiv', 'gridX', 'gridY',
   'scrollGap', 'segments', 'arcStart', 'arcSweep',
@@ -98,6 +98,10 @@ const EXEMPT = {
   'constellation.presets': 'ditto (open)',
   'matrix.rows': 'the matrix names its own axes from the panel (open)',
   'matrix.cols': 'ditto (open)',
+  'stepsequencer.position': 'stored and read by nothing: the playhead is the preview\'s own, and starts at the first step',
+  'stepsequencer.channel': 'only a fallback for a track that carries no channel, which none does; channel() sets a track\'s',
+  'stepsequencer.cellForm': 'styling: the shape of a cell',
+  'stepsequencer.beatEvery': 'styling: where the heavier grid lines fall',
   // How a Listbox is dressed: chosen once with its colours, and nothing a row pick depends on.
   'listbox.selectionStyle': 'styling: how the selected row is marked (bar, stripe, outline, tick, bold), editable in the inspector and by set()',
   'listbox.zebra': 'styling: alternate rows shaded',

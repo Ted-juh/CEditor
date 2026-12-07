@@ -129,6 +129,8 @@ export function componentListWithoutElement(section, field, list, at) {
   if (isCurve(section, field)) return envelopePointRemoved(current, at);
   if (!(`${section}.${field}` in COMPONENT_ELEMENT_TEMPLATES) && !isCurve(section, field)) return null;
   if (!Number.isInteger(at) || at < 0 || at >= current.length) return null;
+  // A step sequencer keeps one track: with none there is no row left to put a step on.
+  if (section === 'StepSequencer' && field === 'tracks' && current.length <= 1) return null;
   // A tab container keeps one page: with none there is nowhere for its controls to be.
   if (section === 'TabContainer' && field === 'pages' && current.length <= 1) return null;
   return current.filter((_, i) => i !== at);

@@ -56,6 +56,10 @@ export const STEP_DIVISIONS = {
   '1/4': 1, '1/8': 2, '1/8T': 3, '1/16': 4, '1/16T': 6, '1/32': 8,
 };
 
+/** The step lengths and the walks, as lists: what a picker offers and what a script may name. */
+export const STEP_DIVISION_IDS = Object.keys(STEP_DIVISIONS);
+export const STEP_DIRECTIONS = Object.values(STEP_DIRECTION);
+
 export function sequencerConfig(control) {
   return control?._children?.StepSequencer ?? {};
 }
@@ -101,6 +105,15 @@ export function toggleCell(pattern, trackId, step, { velocity = 100 } = {}) {
   if (next[key]?.on) delete next[key];
   else next[key] = { on: true, velocity: clampInt(velocity, 1, 127) };
   return next;
+}
+
+/**
+ * The pattern without one track's cells. A removed track's cells would otherwise stay stored under
+ * its id, and the next track added takes the lowest free id: the old steps would come back on it.
+ */
+export function patternWithoutTrack(pattern, trackId) {
+  const prefix = `${trackId}:`;
+  return Object.fromEntries(Object.entries(pattern ?? {}).filter(([key]) => !key.startsWith(prefix)));
 }
 
 /** Set a cell's velocity without changing whether it is on. */

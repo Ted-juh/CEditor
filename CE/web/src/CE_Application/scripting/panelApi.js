@@ -7300,7 +7300,7 @@ export const MODULE_GROUPS = [
 export const COMPONENT_GROUPS = [
   { id: 'notes', label: 'Note sources',
     blurb: 'Components that produce notes.',
-    modules: ['arp', 'chordpad', 'noteribbon', 'drumpads', 'phrase', 'recorder', 'harmony'] },
+    modules: ['arp', 'chordpad', 'noteribbon', 'drumpads', 'phrase', 'recorder', 'harmony', 'stepsequencer'] },
   { id: 'movement', label: 'Movement and randomness',
     blurb: 'Components that keep changing on their own.',
     modules: ['turing', 'looper', 'orbit', 'kinetic', 'constellation', 'timbre'] },

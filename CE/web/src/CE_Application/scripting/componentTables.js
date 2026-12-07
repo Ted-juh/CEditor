@@ -40,6 +40,7 @@ import { METER_SCALES } from '../utils/meterLayout.js';
 import { TRANSPORT_SOURCES } from '../utils/transportLayout.js';
 import { PANIC_SCOPES } from '../utils/panicLayout.js';
 import { TAB_EDGES } from '../utils/tabContainerLayout.js';
+import { STEP_DIVISION_IDS, STEP_DIRECTIONS } from '../utils/stepSequencerLayout.js';
 import { VOICINGS, HARMONY_MODES, OUT_OF_KEY, VOICE_LEADING, MEMORY_PRESETS } from '../utils/harmoniserLayout.js';
 import { SPLIT_PRESETS } from '../utils/splitZoneLayout.js';
 import { PHRASE_SEEDS, PHRASE_DIRECTIONS } from '../utils/phraseLayout.js';
@@ -145,6 +146,8 @@ export const VERB_VALUES = {
   'transport.source': TRANSPORT_SOURCES,
   'panic.scope': PANIC_SCOPES,
   'tabcontainer.edge': TAB_EDGES,
+  'stepsequencer.division': STEP_DIVISION_IDS,
+  'stepsequencer.direction': STEP_DIRECTIONS,
   'listbox.density': LISTBOX_DENSITIES,
   'listbox.scrollMode': LISTBOX_SCROLL_MODES,
   'listbox.typeAhead': LISTBOX_TYPE_AHEAD,

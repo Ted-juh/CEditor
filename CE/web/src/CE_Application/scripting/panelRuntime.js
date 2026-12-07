@@ -53,6 +53,7 @@ import { presetSlotInfo } from '../stores/deviceProfileLocalEngine.js';
 import { recallPreset as recallPresetAction } from '../stores/presetLibrarian.js';
 import { noteScriptTouchedControl, noteScriptTouchedControls } from '../stores/scriptTouchedControls.js';
 import { childrenOnPage } from '../utils/tabContainerLayout.js';
+import { cellKey, patternWithoutTrack } from '../utils/stepSequencerLayout.js';
 import { valueAtPath, probeNestedWrite, getDefaultChildTemplate } from '../stores/controlTreeUtils.js';
 import { deepClone } from '../utils/deepClone.js';
 import { controlSetForPanel, isTokenReference, resolveColourValue, resolveToken } from '../models/controlSets.js';
@@ -176,7 +177,7 @@ import {
 } from './midiFilters.js';
 import {
   COMPONENT_VERBS, componentScriptPatch, componentRequestLegal, componentRefusalLine, componentRefusalReason, componentClampWarning, familyVerbRefusal, familyVerbNamed, readIndexRefusal, LIST_KINDS,
-  itemListLength, LINK_KIND, ELEM_KIND, LAYOUT_KIND,
+  itemListLength, LINK_KIND, ELEM_KIND, LAYOUT_KIND, ACT_KIND, indexRefusal,
 } from './componentVerbs.js';
 import {
   SOURCE_KINDS, sourceAccepts, sourceByName, sourceName,
@@ -4057,6 +4058,7 @@ function componentReadAction(verb, path, args) {
       // the truthful answer for both "unlinked" and "linked to a control that has been deleted".
       if (spec.k === LINK_KIND) out[verbName] = sourceName(activePanel()?.controls ?? [], cfg[spec.f]);
       else if (spec.k === LAYOUT_KIND) out[verbName] = lcdShownLayout(withLayoutShowing(path, cfg)) + 1;
+      else if (spec.k === ACT_KIND) { const answer = COMPONENT_ACTS[spec.act.run]?.read?.(spec, path, cfg, []); if (answer !== undefined) out[verbName] = answer; }
       else if (spec.seek) out[verbName] = componentPhaseNow(path, cfg, spec);
       else if (SCALAR_KINDS.includes(spec.k) || spec.k === 'xy') out[verbName] = componentScalarValue(cfg, spec);
     }
@@ -4072,6 +4074,12 @@ function componentReadAction(verb, path, args) {
   if (spec.k === LINK_KIND) return sourceName(activePanel()?.controls ?? [], cfg[spec.f]);
   // The layout showing, counted from 1 as layout() takes it: 1 on a display without layouts.
   if (spec.k === LAYOUT_KIND) return lcdShownLayout(withLayoutShowing(path, cfg)) + 1;
+  if (spec.k === ACT_KIND) {
+    const reader = COMPONENT_ACTS[spec.act.run]?.read;
+    if (reader) return reader(spec, path, cfg, [index, index2]);
+    addScriptTrace('error', '', `${verb.family}.read("${name}"): ${name}() does something and holds no value to read.`);
+    return undefined;
+  }
   // Where it is now, as the preview runs it; the stored phase, where it starts, when nothing runs it.
   if (spec.seek) return componentPhaseNow(path, cfg, spec);
   if (SCALAR_KINDS.includes(spec.k) || spec.k === 'xy') return componentScalarValue(cfg, spec);
@@ -4301,6 +4309,12 @@ function componentRemoveAction(verb, path, args) {
       + 'element, or this component needs it.');
     return false;
   }
+  // A sequencer track's steps are stored under its id, which the next track added would take.
+  if (verb.section === 'StepSequencer' && spec.f === 'tracks') {
+    if (!writeComponentFields(verb, path, { tracks: next, pattern: patternWithoutTrack(cfg.pattern, list[at]?.id) })) return false;
+    addScriptTrace('log', '', `${verb.family} ${path}: remove("${spec.v}") → ${next.length}`);
+    return true;
+  }
   // A tab page has controls on it, and what becomes of them is the caller's to say.
   if (verb.section === 'TabContainer' && spec.f === 'pages') return removeTabPage(verb, path, cfg, list, at, next, args[2]);
   if (!writeComponentFields(verb, path, { [spec.f]: next })) return false;
@@ -4430,6 +4444,117 @@ function componentLayoutAction(verb, path, args) {
   return true;
 }
 
+/* --------------------------------------------------------------- the `act` verbs' handlers
+ *
+ * A verb of kind `act` is not the write of one field, so the reducer has nothing to say about it;
+ * each names its handler here (componentVerbs.js, `act.run`). `run` carries the call out and
+ * answers as every component verb does: true when the component is as asked, false with a console
+ * error when it was refused. `read`, where there is one, is what read(target, "<verb>") gives.
+ */
+
+/** A refusal in the words every component verb uses, and the false it returns. */
+function actRefused(verb, path, args, why) {
+  const shown = args.map((x) => JSON.stringify(x) ?? 'nil').join(', ');
+  addScriptTrace('error', '', `${verb.family} ${path}: ${verb.v}(${shown}) — refused, nothing changed. ${why}`);
+  return false;
+}
+/** A value as on or off, by the rule every boolean argument follows (OFF_RULE). */
+const coerceOn = (value) => !(value === false || value === 0
+  || (typeof value === 'string' && ['', 'false', 'off', '0'].includes(value.trim().toLowerCase())));
+const actWhole = (value) => (value === undefined || value === null || value === '' || !Number.isFinite(Number(value)) ? null : Math.round(Number(value)));
+
+/** The sequencer's tracks and step count as the layout reads them, and the cell a call addresses. */
+function sequencerGrid(cfg) {
+  const tracks = Array.isArray(cfg.tracks) && cfg.tracks.length ? cfg.tracks
+    : [{ id: 't0', label: 'Track 1' }];
+  const steps = Math.min(64, Math.max(1, Math.round(Number(cfg.steps ?? 16)) || 16));
+  const pattern = cfg.pattern && typeof cfg.pattern === 'object' ? cfg.pattern : {};
+  return { tracks, steps, pattern };
+}
+function sequencerCell(cfg, trackArg, stepArg) {
+  const grid = sequencerGrid(cfg);
+  const track = actWhole(trackArg);
+  const step = actWhole(stepArg);
+  if (track === null) return { refusal: trackArg === undefined || trackArg === null ? 'No track was given.' : `${shownValue(trackArg)} is not a track number.` };
+  if (step === null) return { refusal: stepArg === undefined || stepArg === null ? 'No step was given.' : `${shownValue(stepArg)} is not a step number.` };
+  const refusal = indexRefusal(track, grid.tracks.length, 'track') ?? indexRefusal(step, grid.steps, 'step');
+  if (refusal) return { refusal };
+  return { ...grid, key: cellKey(grid.tracks[track - 1].id, step - 1) };
+}
+const sequencerRows = (cfg, track, of) => {
+  const { tracks, steps, pattern } = sequencerGrid(cfg);
+  const row = (t) => Array.from({ length: steps }, (_, i) => of(pattern[cellKey(t.id, i)]));
+  const one = actWhole(track);
+  if (one === null) return tracks.map(row);
+  return one >= 1 && one <= tracks.length ? row(tracks[one - 1]) : undefined;
+};
+
+const COMPONENT_ACTS = {
+  sequencerStep: {
+    run(verb, path, cfg, args) {
+      const cell = sequencerCell(cfg, args[0], args[1]);
+      if (cell.refusal) return actRefused(verb, path, args, cell.refusal);
+      const isOn = cell.pattern[cell.key]?.on === true;
+      const wanted = args[2] === undefined || args[2] === null ? !isOn : coerceOn(args[2]);
+      if (wanted === isOn) {
+        addScriptTrace('log', '', `${verb.family} ${path}: step(${args[0]}, ${args[1]}) — already that way`);
+        return true;
+      }
+      const next = { ...cell.pattern };
+      if (wanted) next[cell.key] = { on: true, velocity: 100 };
+      else delete next[cell.key];
+      if (!writeComponentFields(verb, path, { pattern: next })) return false;
+      addScriptTrace('log', '', `${verb.family} ${path}: step(${args[0]}, ${args[1]}) → ${wanted ? 'on' : 'off'}`);
+      return true;
+    },
+    read: (verb, path, cfg, [track]) => sequencerRows(cfg, track, (cell) => cell?.on === true),
+  },
+  sequencerVelocity: {
+    run(verb, path, cfg, args) {
+      const cell = sequencerCell(cfg, args[0], args[1]);
+      if (cell.refusal) return actRefused(verb, path, args, cell.refusal);
+      const asked = actWhole(args[2]);
+      if (asked === null) return actRefused(verb, path, args, args[2] === undefined || args[2] === null ? 'No velocity was given.' : `${shownValue(args[2])} is not a number.`);
+      const velocity = Math.min(127, Math.max(1, asked));
+      const now = cell.pattern[cell.key];
+      if (now?.on === true && now.velocity === velocity) {
+        addScriptTrace('log', '', `${verb.family} ${path}: velocity(${args[0]}, ${args[1]}) — already that way`);
+        return true;
+      }
+      if (!writeComponentFields(verb, path, { pattern: { ...cell.pattern, [cell.key]: { on: true, velocity } } })) return false;
+      addScriptTrace('log', '', `${verb.family} ${path}: velocity(${args[0]}, ${args[1]}) → ${velocity}`);
+      return true;
+    },
+    read: (verb, path, cfg, [track]) => sequencerRows(cfg, track, (cell) => (cell?.on === true ? Math.round(Number(cell.velocity) || 100) : 0)),
+  },
+  sequencerClear: {
+    run(verb, path, cfg, args) {
+      const { tracks, pattern } = sequencerGrid(cfg);
+      let next = {};
+      if (args[0] !== undefined && args[0] !== null) {
+        const track = actWhole(args[0]);
+        if (track === null) return actRefused(verb, path, args, `${shownValue(args[0])} is not a track number.`);
+        const refusal = indexRefusal(track, tracks.length, 'track');
+        if (refusal) return actRefused(verb, path, args, refusal);
+        next = patternWithoutTrack(pattern, tracks[track - 1].id);
+      }
+      if (Object.keys(next).length === Object.keys(pattern).length) {
+        addScriptTrace('log', '', `${verb.family} ${path}: clear() — already that way`);
+        return true;
+      }
+      if (!writeComponentFields(verb, path, { pattern: next })) return false;
+      addScriptTrace('log', '', `${verb.family} ${path}: clear() → ${Object.keys(next).length} step(s) left on`);
+      return true;
+    },
+  },
+};
+
+function componentActAction(verb, path, args) {
+  const cfg = componentConfig(verb, path, verb.v);
+  if (!cfg) return false;
+  return COMPONENT_ACTS[verb.act.run].run(verb, path, cfg, args);
+}
+
 /** The five kinds every family gets are not writes of a field, so they dispatch elsewhere. */
 const COMPONENT_KIND_ACTION = {
   read: componentReadAction,
@@ -4439,6 +4564,7 @@ const COMPONENT_KIND_ACTION = {
   remove: componentRemoveAction,
   [LINK_KIND]: componentLinkAction,
   [LAYOUT_KIND]: componentLayoutAction,
+  [ACT_KIND]: componentActAction,
 };
 
 const componentVerbApi = Object.fromEntries(COMPONENT_VERBS.map((verb) => [

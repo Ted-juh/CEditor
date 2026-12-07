@@ -16,12 +16,12 @@
   "scriptId": "qa_05_verbs",
   "author": "",
   "version": "1.0.0",
-  "description": "QA-05 — 25 verb families, 484 verbs",
+  "description": "QA-05 — 26 verb families, 503 verbs",
   "enabled": true,
   "locked": false,
   "filePath": null,
   "width": 1600,
-  "height": 6913,
+  "height": 7151,
   "resizable": false,
   "panicShortcut": "Escape",
   "minWidth": 0,
@@ -115,7 +115,7 @@
     "notes": [
       {
         "name": "How to read this sheet",
-        "content": "WHAT THIS SHEET IS\n\nOne group per verb family. Each shows the component the family drives, and beside it every\nverb that can be called on it — 484 across 25 families.\n\nHOW TO RUN THE PASS\n\n  1. Open the Console (Display panel → Console) and pick a component.\n  2. Call verbs off the card beside it and watch the component, not the console. A verb\n     that returns cleanly and changes nothing on screen is the failure this sheet exists\n     to find — the reducer tests already prove the return value.\n  3. Work down a family before moving on. Families are independent; a broken one is usually\n     broken throughout.\n\nWHAT A FAILURE LOOKS LIKE\n\n  - a verb that throws, or that reports success and moves nothing\n  - a toggle verb that only ever turns on\n  - a group headed \"NO COMPONENT carries section ...\" — an orphaned family, which means the\n    section was renamed or moved and the verbs now address nothing\n  - a component that renders but ignores its whole family\n\nWHAT IT CANNOT PROVE\n\nThat a verb does the RIGHT thing — only that it does something visible. Correctness of the\nreducers is componentVerbs.test.js and componentScriptPatches.test.js; this sheet is where\nthe two halves meet, and it is the only place the component and its API are on screen\ntogether."
+        "content": "WHAT THIS SHEET IS\n\nOne group per verb family. Each shows the component the family drives, and beside it every\nverb that can be called on it — 503 across 26 families.\n\nHOW TO RUN THE PASS\n\n  1. Open the Console (Display panel → Console) and pick a component.\n  2. Call verbs off the card beside it and watch the component, not the console. A verb\n     that returns cleanly and changes nothing on screen is the failure this sheet exists\n     to find — the reducer tests already prove the return value.\n  3. Work down a family before moving on. Families are independent; a broken one is usually\n     broken throughout.\n\nWHAT A FAILURE LOOKS LIKE\n\n  - a verb that throws, or that reports success and moves nothing\n  - a toggle verb that only ever turns on\n  - a group headed \"NO COMPONENT carries section ...\" — an orphaned family, which means the\n    section was renamed or moved and the verbs now address nothing\n  - a component that renders but ignores its whole family\n\nWHAT IT CANNOT PROVE\n\nThat a verb does the RIGHT thing — only that it does something visible. Correctness of the\nreducers is componentVerbs.test.js and componentScriptPatches.test.js; this sheet is where\nthe two halves meet, and it is the only place the component and its API are on screen\ntogether."
       }
     ]
   },
@@ -519,6 +519,38 @@
         "Option 2",
         "Option 3"
       ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "qa05_stepsequencer.bpm",
+      "label": "qa05_stepsequencer Tempo",
+      "controlName": "qa05_stepsequencer",
+      "path": "qa05_stepsequencer.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "qa05_stepsequencer.run",
+      "label": "qa05_stepsequencer Run",
+      "controlName": "qa05_stepsequencer",
+      "path": "qa05_stepsequencer.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
       "deviceRole": "",
       "deviceParameterId": ""
     }
@@ -1701,6 +1733,53 @@
         "Transform": {"x":212,"y":6685,"width":470,"height":146},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"listbox.confirmMode(enum)     listbox.dragScroll[on]\nlistbox.multiSelect[on]       listbox.momentum[on]\nlistbox.recallOnSelect[on]    listbox.density(enum)\nlistbox.nowPlaying[on]        listbox.twoLine[on]\nlistbox.filterBox[on]         listbox.showIcons[on]\nlistbox.typeAhead(enum)       listbox.showBadges[on]\nlistbox.highlightMatch[on]    listbox.showSwatch[on]\nlistbox.keyboardNav[on]       listbox.emptyText(str)\nlistbox.scrollIntoView[on]    listbox.read(read)\nlistbox.scrollMode(enum)","_children":{"Font":{"family":"monospace","size":10}}},
+        "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"group_Step_Sequencer_stepSequencer_A_grid_of_steps_that_plays_a_note_per_track_as_a_playhead_crosses_it_starting_and_stopping_it_its_tempo_and_step_length_which_way_it_walks_the_tracks_and_the_steps_that_are_on_","id":"qa_group_25","controlType":"Label"},
+        "Transform": {"x":28,"y":6919,"width":1544,"height":26},
+        "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
+        "Text": {"content":"Step Sequencer — stepSequencer.*  (A grid of steps that plays a note per track as a playhead crosses it: starting and stopping it, its tempo and step length, which way it walks, the tracks, and the steps that are on.)","_children":{"Font":{"size":13,"bold":true}}},
+        "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"caption_qa_cap_50","id":"qa_cap_50","controlType":"Label"},
+        "Transform": {"x":28,"y":6955,"width":420,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"}}},
+        "Text": {"content":"StepSequencer — the component these drive","_children":{"Font":{"size":11}}},
+        "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"qa05_stepsequencer","id":"qa05_stepsequencer_component","controlType":"StepSequencer"},
+        "Transform": {"x":28,"y":6977}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"caption_qa_cap_51","id":"qa_cap_51","controlType":"Label"},
+        "Transform": {"x":472,"y":6955,"width":470,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"}}},
+        "Text": {"content":"19 verbs","_children":{"Font":{"size":11}}},
+        "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"verbs_stepsequencer","id":"qa05_stepsequencer_verbs","controlType":"Label"},
+        "Transform": {"x":472,"y":6977,"width":470,"height":146},
+        "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
+        "Text": {"content":"stepSequencer.running[on]     stepSequencer.label(item)\nstepSequencer.sync[on]        stepSequencer.note(item)\nstepSequencer.bpm(num)        stepSequencer.channel(item)\nstepSequencer.division(enum)  stepSequencer.mute(item)\nstepSequencer.direction(enum) stepSequencer.read(read)\nstepSequencer.length(int)     stepSequencer.size(size)\nstepSequencer.gate(num)       stepSequencer.fill(fill)\nstepSequencer.step(act)       stepSequencer.insert(insert)\nstepSequencer.velocity(act)   stepSequencer.remove(remove)\nstepSequencer.clear(act)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
       },
       "_type": "Control"

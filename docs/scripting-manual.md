@@ -10242,6 +10242,349 @@ Good to know:
 
 *Short name: `harmonyRead`.*
 
+#### ce.components.stepsequencer: Step Sequencer
+
+A grid of steps that plays a note per track as a playhead crosses it: starting and stopping it, its tempo and step length, which way it walks, the tracks, and the steps that are on.
+
+##### `ce.components.stepsequencer.running(target [, running]) -> boolean`
+
+Start or stop the sequencer.
+
+Example: `ce.components.stepsequencer.running("Beat")` switches the running on if it is off, and off if it is on.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `running` (true or false, optional): true: it plays from the start.<br>false: it stops, and every note it holds ends.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- While `sync()` is on it steps only while the Transport runs.
+- Default: stopped.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerRunning`.*
+
+##### `ce.components.stepsequencer.sync(target [, sync]) -> boolean`
+
+Take the tempo and the step boundaries from the panel's Transport, or run on a tempo of its own.
+
+Example: `ce.components.stepsequencer.sync("Beat")` switches the sync to transport on if it is off, and off if it is on.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `sync` (true or false, optional): true: the Transport's tempo, in step with it.<br>false: `bpm()`.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerSync`.*
+
+##### `ce.components.stepsequencer.bpm(target, bpm) -> boolean`
+
+Set its own tempo.
+
+Example: `ce.components.stepsequencer.bpm("Beat", 96)` plays at 96 beats a minute.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `bpm` (number, required): Beats a minute.<br>Range: 20 ↔ 300.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- No effect while `sync()` is on.
+- Default: 120.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerBpm`.*
+
+##### `ce.components.stepsequencer.division(target, division) -> boolean`
+
+Set how long a step is.
+
+Example: `ce.components.stepsequencer.division("Beat", "1/8")` plays two steps to a beat.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `division` (text, required): A note value: "1/4", "1/8", "1/8T", "1/16", "1/16T" or "1/32".<br>T: a triplet.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "1/16".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerDivision`.*
+
+##### `ce.components.stepsequencer.direction(target, direction) -> boolean`
+
+Set which way the playhead walks.
+
+Example: `ce.components.stepsequencer.direction("Beat", "pingpong")` walks out and back.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `direction` (text, required): "forward": first step to last, and round.<br>"reverse": last to first.<br>"pingpong": out and back, playing each end once.<br>"random": any step but the one just played.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "forward".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerDirection`.*
+
+##### `ce.components.stepsequencer.length(target, length) -> boolean`
+
+Set how many steps the pattern has.
+
+Example: `ce.components.stepsequencer.length("Beat", 32)` makes the pattern 32 steps long.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `length` (number, required): Steps.<br>Range: 1 ↔ 64, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Steps past the new length are kept, and play again when it grows back.
+- Default: 16.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerLength`.*
+
+##### `ce.components.stepsequencer.gate(target, gate) -> boolean`
+
+Set how much of a step each note is held for.
+
+Example: `ce.components.stepsequencer.gate("Beat", 30)` holds each note for 30% of its step.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `gate` (number, required): Percent of the step.<br>Range: 1 ↔ 99.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: 60.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerGate`.*
+
+##### `ce.components.stepsequencer.step(target, track, step [, on]) -> boolean`
+
+Switch one step of one track on or off.
+
+Example: `ce.components.stepsequencer.step("Beat", 1, 5)` switches the fifth step of the first track on if it is off, and off if it is on.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `track` (number, required): Track number, counted from 1 at the top.<br>A fraction: rounded.<br>Not one of the tracks: rejected with a console error.
+- `step` (number, required): Step number, counted from 1 at the left.<br>A fraction: rounded.<br>Not one of the steps: rejected with a console error.
+- `on` (true or false, optional): true: on, at velocity 100 unless it was on already.<br>false: off.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "step")` gives the steps as rows of true and false, a row for each track; with a track number, that row.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerStep`.*
+
+##### `ce.components.stepsequencer.velocity(target, track, step, velocity) -> boolean`
+
+Set how hard one step plays, and switch it on.
+
+Example: `ce.components.stepsequencer.velocity("Beat", 1, 5, 127)` plays the fifth step of the first track at full velocity.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `track` (number, required): Track number, counted from 1 at the top.<br>A fraction: rounded.<br>Not one of the tracks: rejected with a console error.
+- `step` (number, required): Step number, counted from 1 at the left.<br>A fraction: rounded.<br>Not one of the steps: rejected with a console error.
+- `velocity` (number, required): Velocity.<br>Range: 1 ↔ 127, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "velocity")` gives the velocities as rows, a row for each track, 0 for a step that is off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerVelocity`.*
+
+##### `ce.components.stepsequencer.clear(target [, track]) -> boolean`
+
+Switch every step off, on one track or on all of them.
+
+Example: `ce.components.stepsequencer.clear("Beat")` empties the pattern.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `track` (number, optional): Track number, counted from 1 at the top.<br>A fraction: rounded.<br>Left out: every track.<br>Not one of the tracks: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already empty: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerClear`.*
+
+##### `ce.components.stepsequencer.label(target, index, label) -> boolean`
+
+Set the name of one track.
+
+Example: `ce.components.stepsequencer.label("Beat", 1, "Kick")` names the first track Kick.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `index` (number, required): Track number, counted from 1.<br>A fraction: rounded.<br>Not one of the tracks: rejected with a console error.
+- `label` (text, required): The name.<br>A number: written as text.<br>Left out: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerLabel`.*
+
+##### `ce.components.stepsequencer.note(target, index, note) -> boolean`
+
+Set the note one track plays.
+
+Example: `ce.components.stepsequencer.note("Beat", 1, 36)` makes the first track play note 36.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `index` (number, required): Track number, counted from 1.<br>A fraction: rounded.<br>Not one of the tracks: rejected with a console error.
+- `note` (number, required): MIDI note number.<br>Range: 0 ↔ 127, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerNote`.*
+
+##### `ce.components.stepsequencer.channel(target, index, channel) -> boolean`
+
+Set the MIDI channel one track plays on.
+
+Example: `ce.components.stepsequencer.channel("Beat", 1, 10)` makes the first track play on channel 10.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `index` (number, required): Track number, counted from 1.<br>A fraction: rounded.<br>Not one of the tracks: rejected with a console error.
+- `channel` (number, required): MIDI channel.<br>Range: 1 ↔ 16, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerChannel`.*
+
+##### `ce.components.stepsequencer.mute(target, index [, muted]) -> boolean`
+
+Silence one track, or let it play.
+
+Example: `ce.components.stepsequencer.mute("Beat", 2, true)` silences the second track.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `index` (number, required): Track number, counted from 1.<br>A fraction: rounded.<br>Not one of the tracks: rejected with a console error.
+- `muted` (true or false, optional): true: its steps play nothing.<br>false: they play.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerMute`.*
+
+##### `ce.components.stepsequencer.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.stepsequencer.read("Beat")` gives every setting as a table.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name. `read(target, "channel")`: the whole list; `read(target, "channel", 3)`: one track, counted from 1.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `stepSequencerRead`.*
+
+##### `ce.components.stepsequencer.size(target [, name]) -> number|table`
+
+Read how many elements a list has.
+
+Example: `ce.components.stepsequencer.size("Beat")` gives the length of every list as a table.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `name` (text, optional): A list verb of this component, by name.<br>Left out: every list, as a table.<br>Not a list verb: rejected with a console error.
+
+Good to know:
+
+- `size(target)`: every list as a table, by verb name; `size(target, "channel")`: one number.
+- Returns the number.
+- Rejected: no result, with a console error.
+
+*Short name: `stepSequencerSize`.*
+
+##### `ce.components.stepsequencer.fill(target, name, values) -> boolean`
+
+Write a whole list in one call.
+
+Example: `ce.components.stepsequencer.fill("Beat", "label", {"One", "Two"})` writes tracks 1 and 2.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb: rejected with a console error.
+- `values` (list, required): A list, one value per element from the first.<br>Longer than the list: rejected with a console error.<br>Not a list: rejected with a console error.
+
+Good to know:
+
+- One undo step for the whole list, instead of one per element.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerFill`.*
+
+##### `ce.components.stepsequencer.insert(target, name [, index]) -> boolean`
+
+Add one element to a list.
+
+Example: `ce.components.stepsequencer.insert("Beat", "channel")` adds a track at the end.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb, or a list that cannot grow: rejected with a console error.
+- `index` (number, optional): Position of the new element, counted from 1.<br>A fraction: rounded.<br>Left out: after the last.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- The new element is the canvas's own template. Appended; with an index, inserted before that position, counted from 1.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerInsert`.*
+
+##### `ce.components.stepsequencer.remove(target, name [, index]) -> boolean`
+
+Remove one element from a list.
+
+Example: `ce.components.stepsequencer.remove("Beat", "channel")` removes the last track.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb, or a list that cannot shrink: rejected with a console error.
+- `index` (number, optional): Element number, counted from 1.<br>A fraction: rounded.<br>Left out: the last.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- The last; with an index, that one, counted from 1. An element the component needs stays: an envelope keeps its endpoints.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerRemove`.*
+
 
 ### Movement and randomness
 

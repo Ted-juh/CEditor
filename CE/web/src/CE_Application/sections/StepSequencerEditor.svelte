@@ -11,7 +11,7 @@
   // feature the app has since grown is worse than no warning, because the reader believes it.
   import { getSection, updateControlProperty } from '../stores/controls.js';
   import { componentListWithElement } from '../utils/componentElements.js';
-  import { STEP_DIRECTION, STEP_DIVISIONS } from '../utils/stepSequencerLayout.js';
+  import { STEP_DIRECTION, STEP_DIVISIONS, patternWithoutTrack } from '../utils/stepSequencerLayout.js';
   import PropertyCell from '../properties/PropertyCell.svelte';
   import NumberCell from '../properties/NumberCell.svelte';
   import PropertySection from '../properties/PropertySection.svelte';
@@ -43,7 +43,11 @@
     next.splice(index, 1);
     // Never down to nothing: a sequencer with no tracks is a grid with no rows, and there is no
     // control left on screen to add one back with.
-    setTracks(next.length ? next : tracks);
+    if (!next.length) return;
+    // Its steps go with it; they are stored under the track's id, which the next track added reuses.
+    const gone = tracks[index];
+    if (gone?.id != null && q?.pattern) set('pattern', patternWithoutTrack(q.pattern, gone.id));
+    setTracks(next);
   }
 </script>
 

@@ -277,7 +277,7 @@ test('a verb that needs a list finds none and yields nothing', () => {
 // …and `link`, which resolves a control NAME against the live panel — something the reducer is
 // deliberately blind to. Driven end to end in scriptControlSources.test.js instead.
 // …and `layout`, which shows a layout the preview keeps, not the panel (lcdPositions.test.js).
-const REDUCERLESS_KINDS = ['read', 'size', 'fill', 'insert', 'remove', 'link', 'layout'];
+const REDUCERLESS_KINDS = ['read', 'size', 'fill', 'insert', 'remove', 'link', 'layout', 'act'];
 
 test('every verb either changes something or explains why it cannot', () => {
   // The catch-all. For each verb, feed it a plausible argument and assert the reducer produced a
