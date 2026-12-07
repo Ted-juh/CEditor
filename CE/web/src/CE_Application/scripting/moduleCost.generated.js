@@ -12,7 +12,7 @@
 // today; the number is what the panel's scripting surface weighs, and it is the figure the Export
 // tab shows beside the (far larger) Python runtime cost.
 export const MODULE_COST = {
-  "-": { "javascript": 61520, "lua": 50104, "python": 54954, "webview": 244745 },
+  "-": { "javascript": 61744, "lua": 50335, "python": 55192, "webview": 244745 },
   "ce.anim": { "javascript": 8893, "lua": 8526, "python": 8661, "webview": 35794 },
   "ce.ci": { "javascript": 8997, "lua": 9469, "python": 8294, "webview": 0 },
   "ce.components": { "javascript": 0, "lua": 0, "python": 0, "webview": 59021 },
@@ -32,6 +32,7 @@ export const MODULE_COST = {
   "ce.components.looper": { "javascript": 270, "lua": 270, "python": 270, "webview": 0 },
   "ce.components.macro": { "javascript": 247, "lua": 247, "python": 247, "webview": 0 },
   "ce.components.matrix": { "javascript": 174, "lua": 174, "python": 174, "webview": 0 },
+  "ce.components.menubar": { "javascript": 67, "lua": 66, "python": 66, "webview": 0 },
   "ce.components.meter": { "javascript": 372, "lua": 372, "python": 372, "webview": 0 },
   "ce.components.noteribbon": { "javascript": 426, "lua": 426, "python": 426, "webview": 0 },
   "ce.components.numpad": { "javascript": 199, "lua": 199, "python": 199, "webview": 0 },
@@ -44,7 +45,7 @@ export const MODULE_COST = {
   "ce.components.router": { "javascript": 340, "lua": 340, "python": 340, "webview": 0 },
   "ce.components.scrollarea": { "javascript": 106, "lua": 106, "python": 106, "webview": 0 },
   "ce.components.setlist": { "javascript": 111, "lua": 111, "python": 111, "webview": 0 },
-  "ce.components.shape": { "javascript": 170, "lua": 169, "python": 169, "webview": 0 },
+  "ce.components.shape": { "javascript": 167, "lua": 167, "python": 167, "webview": 0 },
   "ce.components.split": { "javascript": 86, "lua": 86, "python": 86, "webview": 0 },
   "ce.components.stepsequencer": { "javascript": 421, "lua": 421, "python": 421, "webview": 0 },
   "ce.components.tabcontainer": { "javascript": 190, "lua": 190, "python": 190, "webview": 0 },

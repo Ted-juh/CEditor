@@ -2040,6 +2040,23 @@ export const COMPONENT_FAMILIES = [
         notes: ['Only for a rectangle.', 'Default: 0.'] }),
     ],
   },
+  {
+    // The rows are ce.ui's: menuRow ticks, renames and greys one by its id, and menuOpen drops a
+    // title's menu. This family is how the bar itself behaves.
+    id: 'menubar', section: 'MenuBar', prefix: 'menuBar', label: 'Menu Bar', sample: 'Bar',
+    summary: 'A row of titles that each drop a menu: what opens a menu, where the titles sit on the bar, and how tall the rows of the menus are. A row is changed by `ce.ui.menuRow`.',
+    verbs: [
+      v('opens', 'opens', ENUM, { doc: 'Set what drops a title\'s menu: a click, a press, or the pointer resting on it.', ex: ['"hover"', 'drops a menu when the pointer rests on its title'],
+        argDocs: { opens: '"click": a click on the title.\n"press": the title going down; letting go over a row picks it.\n"hover": the pointer resting on the title.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['With a menu open, moving to another title opens that one, whichever is chosen.', 'Default: "click".'] }),
+      v('align', 'align', ENUM, { doc: 'Set where the titles sit on the bar.', ex: ['"right"', 'puts the titles at the right end of the bar'],
+        argDocs: { align: '"left", "center" or "right".\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "left".'] }),
+      v('density', 'density', ENUM, { doc: 'Set how tall the rows of its menus are.', ex: ['"roomy"', 'draws taller rows, for a touch screen'],
+        argDocs: { density: '"compact", "normal" or "roomy".\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "normal".'] }),
+    ],
+  },
 ];
 
 /* ---------------------------------------------------------------------------- the spec */

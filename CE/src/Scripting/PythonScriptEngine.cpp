@@ -7004,6 +7004,8 @@ __WEBVIEW_ONLY = [
 # @module ce.components.shape
   "shapeKind","shapeRotation","shapeFilled","shapeOutlined","shapeStrokeWidth","shapeStrokeStyle",
   "shapeStrokeDash","shapeLineCap","shapeCornerRadius","shapeRead",
+# @module ce.components.menubar
+  "menuBarOpens","menuBarAlign","menuBarDensity","menuBarRead",
 ]
 # @module -
 def __webviewOnly(name):
@@ -8012,8 +8014,9 @@ __CE_MODULES = {
     "ce.components.numpad": { "commitOnLength": "numpadCommitOnLength", "digits": "numpadDigits", "displayOffset": "numpadDisplayOffset", "editable": "numpadEditable", "max": "numpadMax", "min": "numpadMin", "placeholder": "numpadPlaceholder", "read": "numpadRead", "showClear": "numpadShowClear", "showDisplay": "numpadShowDisplay", "showEnter": "numpadShowEnter" },
     "ce.components.scrollarea": { "direction": "scrollAreaDirection", "lineHeight": "scrollAreaLineHeight", "read": "scrollAreaRead", "scrollMode": "scrollAreaScrollMode", "to": "scrollAreaTo" },
     "ce.components.shape": { "cornerRadius": "shapeCornerRadius", "filled": "shapeFilled", "kind": "shapeKind", "lineCap": "shapeLineCap", "outlined": "shapeOutlined", "read": "shapeRead", "rotation": "shapeRotation", "strokeDash": "shapeStrokeDash", "strokeStyle": "shapeStrokeStyle", "strokeWidth": "shapeStrokeWidth" },
+    "ce.components.menubar": { "align": "menuBarAlign", "density": "menuBarDensity", "opens": "menuBarOpens", "read": "menuBarRead" },
 }
-__CE_ORDER = ["ce.core","ce.midi","ce.device","ce.math","ce.format","ce.music","ce.time","ce.anim","ce.ui","ce.draw","ce.panel","ce.storage","ce.image","ce.patch","ce.osc","ce.daw","ce.mpe","ce.ci","ce.file","ce.verify","ce.keys","ce.text","ce.components.split","ce.components.phrase","ce.components.recorder","ce.components.harmony","ce.components.setlist","ce.components.arp","ce.components.chordpad","ce.components.noteribbon","ce.components.drumpads","ce.components.turing","ce.components.looper","ce.components.orbit","ce.components.kinetic","ce.components.constellation","ce.components.timbre","ce.components.router","ce.components.macro","ce.components.matrix","ce.components.constraint","ce.components.envelope","ce.components.ribbon","ce.components.crossfader","ce.components.joystick","ce.components.meter","ce.components.transport","ce.components.panic","ce.components.lcd","ce.components.pixel","ce.components.tabcontainer","ce.components.listbox","ce.components.stepsequencer","ce.components.keyboard","ce.components.numpad","ce.components.scrollarea","ce.components.shape"]
+__CE_ORDER = ["ce.core","ce.midi","ce.device","ce.math","ce.format","ce.music","ce.time","ce.anim","ce.ui","ce.draw","ce.panel","ce.storage","ce.image","ce.patch","ce.osc","ce.daw","ce.mpe","ce.ci","ce.file","ce.verify","ce.keys","ce.text","ce.components.split","ce.components.phrase","ce.components.recorder","ce.components.harmony","ce.components.setlist","ce.components.arp","ce.components.chordpad","ce.components.noteribbon","ce.components.drumpads","ce.components.turing","ce.components.looper","ce.components.orbit","ce.components.kinetic","ce.components.constellation","ce.components.timbre","ce.components.router","ce.components.macro","ce.components.matrix","ce.components.constraint","ce.components.envelope","ce.components.ribbon","ce.components.crossfader","ce.components.joystick","ce.components.meter","ce.components.transport","ce.components.panic","ce.components.lcd","ce.components.pixel","ce.components.tabcontainer","ce.components.listbox","ce.components.stepsequencer","ce.components.keyboard","ce.components.numpad","ce.components.scrollarea","ce.components.shape","ce.components.menubar"]
 __CE_META = [
     { "id": "ce.core", "version": "1.1", "runtime": "any" },
     { "id": "ce.midi", "version": "1.3", "runtime": "any" },
@@ -8072,6 +8075,7 @@ __CE_META = [
     { "id": "ce.components.numpad", "version": "1.0", "runtime": "webview" },
     { "id": "ce.components.scrollarea", "version": "1.0", "runtime": "webview" },
     { "id": "ce.components.shape", "version": "1.0", "runtime": "webview" },
+    { "id": "ce.components.menubar", "version": "1.0", "runtime": "webview" },
 ]
 __CE_VALUES = { "state": True }
 __CE_GATE_MSG = "{member}() needs the {module} module, which this panel has not enabled. Add \"{module}\" to the panel's Scripting Modules (Export tab) — or clear the list to let it follow the scripts automatically."

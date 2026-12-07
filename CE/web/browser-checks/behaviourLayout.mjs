@@ -355,6 +355,56 @@ try {
   }
   await kit.preview(false);
 
+  // ce.components.menubar: a script moves the titles and changes what opens a menu.
+  await kit.fresh();
+  {
+    const rows = [
+      { id: 'file', label: 'File', parent: '', action: 'none', enabled: true },
+      { id: 'new', label: 'New', parent: 'file', action: 'none', enabled: true },
+      { id: 'edit', label: 'Edit', parent: '', action: 'none', enabled: true },
+      { id: 'undo', label: 'Undo', parent: 'edit', action: 'none', enabled: true },
+    ];
+    const id = await kit.make('MenuBar', { 'Core.name': 'ScriptBar', 'Transform.x': 70, 'Transform.y': 110,
+      'Transform.width': 420, 'Transform.height': 28, 'MenuBar.rows': rows });
+    await kit.preview(true);
+    await kit.settle(800);
+    const say = (member, ...args) => kit.script('menubar', member, 'ScriptBar', ...args);
+    const bar = () => kit.page.evaluate((cid) => {
+      const host = document.querySelector(`[data-control-id="${cid}"] .menubar`);
+      const first = host.querySelector('.title').getBoundingClientRect();
+      const box = host.getBoundingClientRect();
+      return { left: Math.round(first.left - box.left),
+        x: first.left + first.width / 2, y: first.top + first.height / 2 };
+    }, id);
+    const menuOpen = () => kit.page.evaluate(() => [...document.querySelectorAll('[role="menu"]')]
+      .some((menu) => menu.textContent.includes('New')));
+
+    const atLeft = await bar();
+    const aligned = await say('menuBarAlign', 'RIGHT');
+    await kit.settle(400);
+    const atRight = await bar();
+    led.check('MenuBar', 'menuBar.align',
+      'a script puts the titles at the right end of the bar, and a place that is no place is refused',
+      { aligned: true, moved: true, refused: false },
+      { aligned, moved: atRight.left > atLeft.left + 100, refused: await say('menuBarAlign', 'middle') });
+
+    await kit.page.mouse.move(atRight.x, atRight.y);
+    await kit.settle(700);
+    const onClickMode = await menuOpen();
+    await kit.page.mouse.move(5, 5);
+    const hovering = await say('menuBarOpens', 'hover');
+    await kit.settle(300);
+    await kit.page.mouse.move(atRight.x, atRight.y);
+    await kit.settle(700);
+    led.check('MenuBar', 'menuBar.opens',
+      'resting the pointer on a title opens nothing while a click is what opens a menu, and opens its menu once a script says hover does',
+      { before: false, hovering: true, after: true, read: 'hover' },
+      { before: onClickMode, hovering, after: await menuOpen(), read: await say('menuBarRead', 'opens') });
+    await kit.page.keyboard.press('Escape');
+    await kit.page.mouse.move(5, 5);
+  }
+  await kit.preview(false);
+
   // ce.components.scrollarea: a script scrolls it as the wheel does, and what it holds moves.
   await kit.fresh();
   {

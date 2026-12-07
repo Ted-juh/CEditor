@@ -17355,7 +17355,7 @@ Good to know:
 
 ### Layout
 
-Components that arrange the panel rather than set a value.
+Components that organise the panel rather than set a value: pages, scrolling and menus.
 
 #### ce.components.tabcontainer: Tab Container
 
@@ -17617,6 +17617,80 @@ Good to know:
 - Rejected: no result, with a console error.
 
 *Short name: `scrollAreaRead`.*
+
+#### ce.components.menubar: Menu Bar
+
+A row of titles that each drop a menu: what opens a menu, where the titles sit on the bar, and how tall the rows of the menus are. A row is changed by `ce.ui.menuRow`.
+
+##### `ce.components.menubar.opens(target, opens) -> boolean`
+
+Set what drops a title's menu: a click, a press, or the pointer resting on it.
+
+Example: `ce.components.menubar.opens("Bar", "hover")` drops a menu when the pointer rests on its title.
+
+- `target` (control name, required): The Menu Bar's control, by name.<br>Not a Menu Bar: rejected with a console error.
+- `opens` (text, required): "click": a click on the title.<br>"press": the title going down; letting go over a row picks it.<br>"hover": the pointer resting on the title.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- With a menu open, moving to another title opens that one, whichever is chosen.
+- Default: "click".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `menuBarOpens`.*
+
+##### `ce.components.menubar.align(target, align) -> boolean`
+
+Set where the titles sit on the bar.
+
+Example: `ce.components.menubar.align("Bar", "right")` puts the titles at the right end of the bar.
+
+- `target` (control name, required): The Menu Bar's control, by name.<br>Not a Menu Bar: rejected with a console error.
+- `align` (text, required): "left", "center" or "right".<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "left".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `menuBarAlign`.*
+
+##### `ce.components.menubar.density(target, density) -> boolean`
+
+Set how tall the rows of its menus are.
+
+Example: `ce.components.menubar.density("Bar", "roomy")` draws taller rows, for a touch screen.
+
+- `target` (control name, required): The Menu Bar's control, by name.<br>Not a Menu Bar: rejected with a console error.
+- `density` (text, required): "compact", "normal" or "roomy".<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "normal".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `menuBarDensity`.*
+
+##### `ce.components.menubar.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.menubar.read("Bar")` gives every setting as a table.
+
+- `target` (control name, required): The Menu Bar's control, by name.<br>Not a Menu Bar: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `menuBarRead`.*
 
 
 ### Panel-wide

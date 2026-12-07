@@ -41,6 +41,8 @@ import { TRANSPORT_SOURCES } from '../utils/transportLayout.js';
 import { PANIC_SCOPES } from '../utils/panicLayout.js';
 import { TAB_EDGES } from '../utils/tabContainerLayout.js';
 import { SHAPE_KINDS } from '../utils/shapePrimitives.js';
+import { MENU_BAR_OPENS, MENU_BAR_ALIGN } from '../utils/menuBarModel.js';
+import { MENU_DENSITIES } from '../utils/menuModel.js';
 import { STEP_DIVISION_IDS, STEP_DIRECTIONS } from '../utils/stepSequencerLayout.js';
 import { VOICINGS, HARMONY_MODES, OUT_OF_KEY, VOICE_LEADING, MEMORY_PRESETS } from '../utils/harmoniserLayout.js';
 import { SPLIT_PRESETS } from '../utils/splitZoneLayout.js';
@@ -160,6 +162,9 @@ export const VERB_VALUES = {
   'transport.source': TRANSPORT_SOURCES,
   'panic.scope': PANIC_SCOPES,
   'tabcontainer.edge': TAB_EDGES,
+  'menubar.opens': MENU_BAR_OPENS,
+  'menubar.align': MENU_BAR_ALIGN,
+  'menubar.density': MENU_DENSITIES,
   'shape.kind': SHAPE_KINDS,
   'shape.strokeStyle': SHAPE_STROKE_STYLES,
   'shape.lineCap': SHAPE_LINE_CAPS,
