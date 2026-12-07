@@ -1750,13 +1750,18 @@ export const COMPONENT_FAMILIES = [
     // The first of the families for the components that had none (the review of script coverage by
     // type): what tabContainerLayout.js does with each. The page is the one worth a footswitch.
     id: 'tabcontainer', section: 'TabContainer', prefix: 'tabContainer', label: 'Tab Container', sample: 'Tabs',
-    summary: 'Pages of controls and a strip of tabs to switch between them: which page shows, what a tab is called, and where the strip is.',
+    // A page has controls on it, so removing one has to say what becomes of them: the question the
+    // inspector asks (TabContainerEditor), answered in the call.
+    removeArg: { name: 'controls',
+      doc: 'What becomes of the controls on the page.\n"move": they go to the first page that is left.\n"delete": they are removed with the page.\nCase-insensitive.\nLeft out: "move".\nInvalid: rejected with a console error.',
+      notes: ['A page of a Tab Container is removed by its tab: `remove(target, "label", 2)`. The last page stays.'] },
+    summary: 'Pages of controls and a strip of tabs to switch between them: which page shows, what a tab is called, where the strip is, and adding and removing pages.',
     verbs: [
       v('page', 'pageIndex', INT, { min: 1, max: 64, oneBased: true, rangeFrom: (c) => ({ max: tabPageCount(c) }),
         doc: 'Show one of the pages.', ex: ['2', 'shows the second page'],
         argDocs: { page: 'Page number, counted from 1, as the tabs are from the left or the top.\nRange: 1 ↔ the number of pages, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
         notes: ['The controls on the other pages are hidden and take no pointer.', 'Default: 1.'] }),
-      v('label', 'pages', ITEM, { item: 'label', kind: STR, fixed: true, doc: 'Set the name on one tab, by its number.', ex: ['2, "FX"', 'names the second tab FX'],
+      v('label', 'pages', ITEM, { item: 'label', kind: STR, doc: 'Set the name on one tab, by its number.', ex: ['2, "FX"', 'names the second tab FX'],
         argDocs: { label: 'The name.\nA number: written as text.\nLeft out: rejected with a console error.' } }),
       v('showStrip', 'showStrip', BOOL, { toggle: true, doc: 'Show or hide the strip of tabs.',
         argDocs: { showStrip: `true: shown.\nfalse: hidden, and the page takes its room.\nLeft out: toggles.\n${OFF_RULE}` },
@@ -1884,6 +1889,12 @@ for (const fam of COMPONENT_FAMILIES) {
     // nothing.
     if (!lists.length) continue;
     if ((spec.k === INSERT || spec.k === REMOVE) && !growable) continue;
+    // A family whose elements own something says what a removal does with it: one more argument
+    // on its `remove`, and the notes that explain it (the Tab Container's pages and their controls).
+    if (spec.k === REMOVE && fam.removeArg) {
+      fam.verbs.push({ ...spec, f: '', extraArg: fam.removeArg, notes: [...fam.removeArg.notes, ...spec.notes] });
+      continue;
+    }
     fam.verbs.push({ ...spec, f: '' });
   }
 }
@@ -2547,7 +2558,8 @@ export function verbArgs(verb) {
     case READ: return ['name', 'index'];
     case SIZE: return ['name'];
     case FILL: return ['name', 'values'];
-    case INSERT: case REMOVE: return ['name', 'index'];
+    case INSERT: return ['name', 'index'];
+    case REMOVE: return verb.extraArg ? ['name', 'index', verb.extraArg.name] : ['name', 'index'];
     default: return [verb.v];
   }
 }
@@ -2573,7 +2585,8 @@ export function verbArgKinds(verb) {
     case READ: return [STR, verb.readIndexKind ?? INT];
     case SIZE: return [STR];
     case FILL: return [STR, 'list'];
-    case INSERT: case REMOVE: return [STR, INT];
+    case INSERT: return [STR, INT];
+    case REMOVE: return verb.extraArg ? [STR, INT, STR] : [STR, INT];
     // A value read some other way than its kind says (the arp's key: a note's name, or a number).
     default: return [verb.argKind ?? verb.k];
   }
@@ -2593,7 +2606,8 @@ export function verbArgOptional(verb) {
     case READ: return [true, true];
     case SIZE: case LINK: return [true];
     case FILL: return [false, false];
-    case INSERT: case REMOVE: return [false, true];
+    case INSERT: return [false, true];
+    case REMOVE: return verb.extraArg ? [false, true, true] : [false, true];
     case INDEXSET: return [false, true];
     case ITEM: case ELEM: return [false, boolValue];
     case BOOL: return [Boolean(verb.toggle)];
@@ -2611,7 +2625,9 @@ export function verbSignature(verb) {
     case SIZE: return `${verb.id}(target [, name]) -> number|table`;
     case FILL: return `${verb.id}(target, name, values) -> boolean`;
     case INSERT: return `${verb.id}(target, name [, index]) -> boolean`;
-    case REMOVE: return `${verb.id}(target, name [, index]) -> boolean`;
+    case REMOVE: return verb.extraArg
+      ? `${verb.id}(target, name [, index [, ${verb.extraArg.name}]]) -> boolean`
+      : `${verb.id}(target, name [, index]) -> boolean`;
     default: break;
   }
   // Every WRITE verb reports whether the component now holds what was asked (§44), so the signature
@@ -2920,6 +2936,7 @@ export function verbParamSummary(verb, name, kind) {
       if (name === 'name') return 'A list verb of this component, by name.\nNot a list verb, or a list that cannot grow: rejected with a console error.';
       return 'Position of the new element, counted from 1.\nA fraction: rounded.\nLeft out: after the last.\nNot one the list has: rejected with a console error.';
     case REMOVE:
+      if (verb.extraArg && name === verb.extraArg.name) return verb.extraArg.doc;
       if (name === 'name') return 'A list verb of this component, by name.\nNot a list verb, or a list that cannot shrink: rejected with a console error.';
       return 'Element number, counted from 1.\nA fraction: rounded.\nLeft out: the last.\nNot one the list has: rejected with a console error.';
     default: return `${words}.`;

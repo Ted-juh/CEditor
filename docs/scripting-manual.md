@@ -16068,7 +16068,7 @@ Components that arrange the panel rather than set a value.
 
 #### ce.components.tabcontainer: Tab Container
 
-Pages of controls and a strip of tabs to switch between them: which page shows, what a tab is called, and where the strip is.
+Pages of controls and a strip of tabs to switch between them: which page shows, what a tab is called, where the strip is, and adding and removing pages.
 
 ##### `ce.components.tabcontainer.page(target, page) -> boolean`
 
@@ -16192,6 +16192,44 @@ Good to know:
 - Rejected: false, with a console error. Nothing changes.
 
 *Short name: `tabContainerFill`.*
+
+##### `ce.components.tabcontainer.insert(target, name [, index]) -> boolean`
+
+Add one element to a list.
+
+Example: `ce.components.tabcontainer.insert("Tabs", "label")` adds a page at the end.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb, or a list that cannot grow: rejected with a console error.
+- `index` (number, optional): Position of the new element, counted from 1.<br>A fraction: rounded.<br>Left out: after the last.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- The new element is the canvas's own template. Appended; with an index, inserted before that position, counted from 1.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerInsert`.*
+
+##### `ce.components.tabcontainer.remove(target, name [, index [, controls]]) -> boolean`
+
+Remove one element from a list.
+
+Example: `ce.components.tabcontainer.remove("Tabs", "label")` removes the last page.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb, or a list that cannot shrink: rejected with a console error.
+- `index` (number, optional): Element number, counted from 1.<br>A fraction: rounded.<br>Left out: the last.<br>Not one the list has: rejected with a console error.
+- `controls` (text, optional): What becomes of the controls on the page.<br>"move": they go to the first page that is left.<br>"delete": they are removed with the page.<br>Case-insensitive.<br>Left out: "move".<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A page of a Tab Container is removed by its tab: `remove(target, "label", 2)`. The last page stays.
+- The last; with an index, that one, counted from 1. An element the component needs stays: an envelope keeps its endpoints.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerRemove`.*
 
 
 ### Panel-wide

@@ -593,3 +593,65 @@ test('the scene is not a list, so it grew no size, fill, insert or remove', () =
     assert.ok(api.pixelRead, 'read is the one every family gets, and it answers by name');
   });
 });
+
+/* ---------------------------------------------------- the Tab Container's pages, and what is on them */
+
+/** A Tab Container named Tabs with three pages and a control on the second and the third. */
+function withTabs(fn) {
+  const tabs = createControl('TabContainer', { name: 'Tabs' });
+  tabs._children.TabContainer.pages = [{ id: 'a', label: 'Osc' }, { id: 'b', label: 'Filter' }, { id: 'c', label: 'Amp' }];
+  const child = (name, page) => {
+    const control = createControl('Button', { name });
+    control._children.Core.tabPageId = page;
+    return control;
+  };
+  tabs._children.Children._children = { cut: child('Cut', 'b'), res: child('Res', 'b'), vol: child('Vol', 'c') };
+  panels.set([{ id: 'p', name: 'P', controls: [tabs], scripting: { modules: ['ce.core', 'ce.components.tabcontainer'] } }]);
+  activePanelId.set('p');
+  const now = () => {
+    const live = get(panels)[0].controls[0];
+    return { pages: live._children.TabContainer.pages.map((page) => page.label),
+      page: live._children.TabContainer.pageIndex,
+      kids: Object.values(live._children.Children._children ?? {}).map((kid) => kid._children.Core.name) };
+  };
+  try { return fn(scriptApiForTesting('', 'tabs-script'), now); } finally { panels.set([]); }
+}
+
+test('a script adds a page, and removes one keeping what was on it', () => {
+  withTabs((api, now) => {
+    assert.equal(api.tabContainerInsert('Tabs', 'label'), true);
+    assert.deepEqual(now().pages, ['Osc', 'Filter', 'Amp', 'Page 4']);
+    assert.equal(api.tabContainerSize('Tabs', 'label'), 4);
+
+    // No third argument is "move": the page goes and its controls stay, to be drawn on the first.
+    assert.equal(api.tabContainerRemove('Tabs', 'label', 2), true);
+    assert.deepEqual(now().pages, ['Osc', 'Amp', 'Page 4']);
+    assert.deepEqual(now().kids, ['Cut', 'Res', 'Vol']);
+  });
+});
+
+test('"delete" takes the controls on the page with it, and only those', () => {
+  withTabs((api, now) => {
+    api.tabContainerPage('Tabs', 3);
+    assert.equal(api.tabContainerRemove('Tabs', 'label', 2, 'DELETE'), true);
+    assert.deepEqual(now().pages, ['Osc', 'Amp']);
+    assert.deepEqual(now().kids, ['Vol']);
+    // The page that was showing still is: Amp was third and is now second.
+    assert.equal(now().page, 1);
+  });
+});
+
+test('a word that is neither is refused, and the last page stays', () => {
+  withTabs((api, now) => {
+    clearScriptTrace();
+    assert.equal(api.tabContainerRemove('Tabs', 'label', 2, 'keep'), false);
+    assert.deepEqual(now().pages, ['Osc', 'Filter', 'Amp']);
+    assert.match(get(scriptTrace).at(-1).message, /"move" or "delete"/);
+
+    assert.equal(api.tabContainerRemove('Tabs', 'label'), true);
+    assert.equal(api.tabContainerRemove('Tabs', 'label'), true);
+    assert.equal(api.tabContainerRemove('Tabs', 'label'), false);
+    assert.deepEqual(now().pages, ['Osc']);
+    assert.deepEqual(now().kids, ['Cut', 'Res', 'Vol']);
+  });
+});

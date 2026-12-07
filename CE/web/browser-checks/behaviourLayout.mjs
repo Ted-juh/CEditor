@@ -276,6 +276,21 @@ try {
       { sided, tall: Boolean(left) && left.x === 0 && left.h > left.w,
         refused: await call('tabContainerEdge', 'middle') });
 
+    await call('tabContainerEdge', 'top');
+    await kit.settle(500);
+    const tabs = async () => (await rects())
+      .filter((r) => String(r.fill).includes('32,64,96') || String(r.fill).includes('204,51,0')).length;
+    const before = await tabs();
+    const added = await call('tabContainerInsert', 'label');
+    await kit.settle(500);
+    const more = await tabs();
+    const taken = await call('tabContainerRemove', 'label', before + 1, 'delete');
+    await kit.settle(500);
+    led.check(T, 'tabContainer.insert / remove',
+      'a script adds a page, which the strip draws a tab for, and removes it again',
+      { added: true, grew: 1, taken: true, back: 0 },
+      { added, grew: more - before, taken, back: (await tabs()) - before });
+
     const hidden = await call('tabContainerShowStrip', false);
     await kit.settle(500);
     const gone = (await rects()).length;

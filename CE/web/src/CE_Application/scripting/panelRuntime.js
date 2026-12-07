@@ -52,6 +52,7 @@ import {
 import { presetSlotInfo } from '../stores/deviceProfileLocalEngine.js';
 import { recallPreset as recallPresetAction } from '../stores/presetLibrarian.js';
 import { noteScriptTouchedControl, noteScriptTouchedControls } from '../stores/scriptTouchedControls.js';
+import { childrenOnPage } from '../utils/tabContainerLayout.js';
 import { valueAtPath, probeNestedWrite, getDefaultChildTemplate } from '../stores/controlTreeUtils.js';
 import { deepClone } from '../utils/deepClone.js';
 import { controlSetForPanel, isTokenReference, resolveColourValue, resolveToken } from '../models/controlSets.js';
@@ -216,6 +217,7 @@ import { requestAnimationPlay } from '../stores/animationActivity.js';
 import {
   flatControls, findControlById, findParentOfControl, isContainerControl,
   insertControlIntoTree, mapControlsTree, removeControlFromTree, remintControlIds, controlPanelOffset,
+  getChildControls,
 } from '../utils/containment.js';
 import { isHardwareEndpoint } from '../utils/midiEndpoints.js';
 
@@ -4299,8 +4301,39 @@ function componentRemoveAction(verb, path, args) {
       + 'element, or this component needs it.');
     return false;
   }
+  // A tab page has controls on it, and what becomes of them is the caller's to say.
+  if (verb.section === 'TabContainer' && spec.f === 'pages') return removeTabPage(verb, path, cfg, list, at, next, args[2]);
   if (!writeComponentFields(verb, path, { [spec.f]: next })) return false;
   addScriptTrace('log', '', `${verb.family} ${path}: remove("${spec.v}") → ${next.length}`);
+  return true;
+}
+
+/**
+ * Remove a Tab Container's page. Its controls move to the first page that is left, which is what
+ * childPageId does with a control whose page is gone, or with "delete" are removed with it: the
+ * question the inspector asks, answered in the call.
+ */
+function removeTabPage(verb, path, cfg, pages, at, next, fate) {
+  const how = fate === undefined || fate === null ? 'move' : String(fate).toLowerCase();
+  if (how !== 'move' && how !== 'delete') {
+    addScriptTrace('error', '',
+      `${verb.family}.remove("label", ${at + 1}, ${JSON.stringify(fate)}): refused, nothing changed. `
+      + 'The controls on the page are given as "move" or "delete".');
+    return false;
+  }
+  const container = findControlByName(path);
+  const onIt = childrenOnPage(container, pages[at]?.id, getChildControls(container));
+  const showing = Math.min(Math.max(Math.round(Number(cfg.pageIndex) || 0), 0), pages.length - 1);
+  const stay = Math.min(showing > at ? showing - 1 : showing, next.length - 1);
+  if (how === 'delete' && onIt.length) {
+    const gone = new Set(onIt.map((child) => child._children.Core.id));
+    if (!updateControls((controls) => [...gone].reduce((tree, id) => removeControlFromTree(tree, id).controls, controls))) return false;
+  }
+  if (!writeComponentFields(verb, path, { pages: next, ...(stay !== cfg.pageIndex ? { pageIndex: stay } : {}) })) return false;
+  const what = !onIt.length ? '' : how === 'delete'
+    ? `, with the ${onIt.length} control(s) on it`
+    : `; the ${onIt.length} control(s) on it moved to "${next[0]?.label ?? 'the first page'}"`;
+  addScriptTrace('log', '', `${verb.family} ${path}: remove("label", ${at + 1}) → ${next.length}${what}`);
   return true;
 }
 
