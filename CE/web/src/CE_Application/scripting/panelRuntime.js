@@ -52,7 +52,7 @@ import {
 import { presetSlotInfo } from '../stores/deviceProfileLocalEngine.js';
 import { recallPreset as recallPresetAction } from '../stores/presetLibrarian.js';
 import { noteScriptTouchedControl, noteScriptTouchedControls } from '../stores/scriptTouchedControls.js';
-import { childrenOnPage } from '../utils/tabContainerLayout.js';
+import { childrenOnPage, moveTabPage } from '../utils/tabContainerLayout.js';
 import { cellKey, patternWithoutTrack } from '../utils/stepSequencerLayout.js';
 import { clampScroll } from '../utils/scrollAreaLayout.js';
 import { scrollPosition, scrollTo } from '../stores/scrollPositions.js';
@@ -4593,6 +4593,56 @@ COMPONENT_ACTS.curveBandSource = {
     const controls = activePanel()?.controls ?? [];
     return (Array.isArray(cfg.bands) ? cfg.bands : []).map((band) =>
       Object.values(CURVE_BAND_LINKS).map((field) => sourceName(controls, band?.[field])).join(', '));
+  },
+};
+
+/**
+ * A Tab Container's pages, by script: an icon on one tab, and a page moved along the strip. Both
+ * write the list of pages whole, and a move takes the page that is showing with it
+ * (utils/tabContainerLayout.js, moveTabPage), as the inspector's arrows do.
+ */
+function tabPageAt(verb, path, cfg, args, value, what = 'page') {
+  const pages = Array.isArray(cfg.pages) ? cfg.pages : [];
+  const page = actWhole(value);
+  if (page === null) { actRefused(verb, path, args, `${shownValue(value)} is not a page number.`); return null; }
+  const refusal = indexRefusal(page, pages.length, what);
+  if (refusal) { actRefused(verb, path, args, refusal); return null; }
+  return page;
+}
+COMPONENT_ACTS.tabPageIcon = {
+  run(verb, path, cfg, args) {
+    const page = tabPageAt(verb, path, cfg, args, args[0]);
+    if (page === null) return false;
+    const name = args[1] === undefined || args[1] === null ? '' : String(args[1]).trim();
+    const now = cfg.pages[page - 1] ?? {};
+    if (String(now.iconName ?? '') === name && (name || !now.icon)) {
+      addScriptTrace('log', '', `${verb.family} ${path}: icon(${page}) — already that way`);
+      return true;
+    }
+    // By name alone: the id a library gave the icon it had before would win over the new name.
+    const next = cfg.pages.map((entry, index) => (index === page - 1 ? { ...entry, icon: '', iconName: name } : entry));
+    if (!writeComponentFields(verb, path, { pages: next })) return false;
+    addScriptTrace('log', '', `${verb.family} ${path}: icon(${page}) → ${name ? `"${name}"` : 'none'}`);
+    return true;
+  },
+  read(verb, path, cfg) {
+    return (Array.isArray(cfg.pages) ? cfg.pages : []).map((page) => String(page?.iconName ?? ''));
+  },
+};
+COMPONENT_ACTS.tabPageMove = {
+  run(verb, path, cfg, args) {
+    const from = tabPageAt(verb, path, cfg, args, args[0]);
+    if (from === null) return false;
+    const to = tabPageAt(verb, path, cfg, args, args[1]);
+    if (to === null) return false;
+    const next = moveTabPage(cfg.pages, cfg.pageIndex ?? 0, from - 1, to - 1);
+    if (!next.moved) {
+      addScriptTrace('log', '', `${verb.family} ${path}: move(${from}, ${to}) — already there`);
+      return true;
+    }
+    if (!writeComponentFields(verb, path, { pages: next.pages, pageIndex: next.pageIndex })) return false;
+    addScriptTrace('log', '', `${verb.family} ${path}: move(${from}, ${to})`);
+    return true;
   },
 };
 

@@ -291,6 +291,29 @@ try {
       { added: true, grew: 1, taken: true, back: 0 },
       { added, grew: more - before, taken, back: (await tabs()) - before });
 
+    // Three pages now (FX is the second, and the one showing): the last moved to the front, by script.
+    await call('tabContainerInsert', 'label');
+    await call('tabContainerLabel', 3, 'LAST');
+    await kit.settle(500);
+    const names = async () => (await kit.shapes(id, 'text')).sort((a, b) => Number(a.x) - Number(b.x)).map((t) => t.text);
+    const was = await names();
+    const moved = await call('tabContainerMove', 3, 1);
+    await kit.settle(500);
+    led.check(T, 'tabContainer.move',
+      'a script moves the last page to the front: its tab is first, the page that was showing is still showing under its new number, and a place there is not is refused',
+      { moved: true, first: 'LAST', second: was[0], showing: 3, lit: 2, nowhere: false, same: true },
+      { moved, first: (await names())[0], second: (await names())[1], showing: await call('tabContainerRead', 'page'), lit: await current(),
+        nowhere: await call('tabContainerMove', 1, 9), same: await call('tabContainerMove', 2, 2) });
+
+    const iconed = await call('tabContainerIcon', 1, 'Probe');
+    led.check(T, 'tabContainer.icon',
+      'a script names an icon for a tab and reads the names back page by page; no name takes it off; a page there is not is refused',
+      { iconed: true, read: ['Probe', '', ''], cleared: true, after: ['', '', ''], nowhere: false },
+      { iconed, read: await call('tabContainerRead', 'icon'), cleared: await call('tabContainerIcon', 1),
+        after: await call('tabContainerRead', 'icon'), nowhere: await call('tabContainerIcon', 9, 'Probe') });
+    await call('tabContainerRemove', 'label', 1, 'delete');
+    await kit.settle(500);
+
     const hidden = await call('tabContainerShowStrip', false);
     await kit.settle(500);
     const gone = (await rects()).length;

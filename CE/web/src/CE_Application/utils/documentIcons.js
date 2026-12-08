@@ -83,6 +83,8 @@ export function panelIconReferences(panel) {
     if (Array.isArray(node)) { node.forEach((item) => menus(item)); return; }
     if (!node || typeof node !== 'object') return;
     if (isSection(node, key, 'Core')) { menuRows(node.menu); return; }
+    // A tab's icon (TabContainer.pages): the same two fields again, one page a row.
+    if (isSection(node, key, 'TabContainer')) { menuRows({ rows: node.pages }); return; }
     for (const [childKey, value] of Object.entries(node)) {
       if (value && typeof value === 'object') menus(value, childKey);
     }

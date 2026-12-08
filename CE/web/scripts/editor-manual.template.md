@@ -462,6 +462,13 @@ title), **Tabbed Container** (pages with tabs; set them up on its **Pages** tab 
 the page that was showing when you put it in) and **Scroll Area** (contents larger than the box,
 scrolled into view).
 
+On the **Pages** tab each page is a row: its name, an icon for its tab, and two arrows that move
+it earlier or later in the strip. A page can also be dragged by the grip at the left of its row
+and dropped on the row whose place it should take. A page keeps its controls wherever it goes, and
+the page that is showing stays the one showing. An icon sits left of the tab's name; a tab too
+narrow for both, or one with no name, shows the icon alone. A script does both with
+`tabContainerMove` and `tabContainerIcon`.
+
 A Tabbed Container's page can be bound like a value, on the **Device** tab with the port **Page**.
 Bound to a synth's part or mode parameter, the pages follow it both ways: choosing a page sends its
 number, and when the synth reports the parameter the page turns. Label the pages as the synth names

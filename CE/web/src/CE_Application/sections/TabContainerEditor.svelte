@@ -8,7 +8,11 @@
   import { getChildControls } from '../utils/containment.js';
   import { getControlId } from '../utils/controlOrder.js';
   import { componentListWithElement } from '../utils/componentElements.js';
-  import { tabPages, childrenOnPage } from '../utils/tabContainerLayout.js';
+  import { tabPages, childrenOnPage, moveTabPage } from '../utils/tabContainerLayout.js';
+  import { availableIcons } from '../stores/appSettings.js';
+  import ChevronUp from 'lucide-svelte/icons/chevron-up';
+  import ChevronDown from 'lucide-svelte/icons/chevron-down';
+  import GripVertical from 'lucide-svelte/icons/grip-vertical';
   import PropertyCell from '../properties/PropertyCell.svelte';
   import NumberCell from '../properties/NumberCell.svelte';
   import PropertySection from '../properties/PropertySection.svelte';
@@ -32,6 +36,41 @@
   function renamePage(index, label) {
     setPages(pages.map((page, i) => (i === index ? { ...page, label } : page)));
   }
+  function setIcon(index, assetId) {
+    const asset = $availableIcons.find((option) => option.value === assetId) ?? null;
+    setPages(pages.map((page, i) => (i === index ? { ...page, icon: asset ? assetId : '', iconName: asset?.name ?? '' } : page)));
+  }
+  /**
+   * Put a page somewhere else in the strip. The page that is showing stays the one showing, and
+   * both writes land in one history snapshot, as a removal's do.
+   */
+  function movePage(from, to) {
+    const next = moveTabPage(pages, t.pageIndex ?? 0, from, to);
+    if (!next.moved) return;
+    setPages(next.pages);
+    if (next.pageIndex !== (t.pageIndex ?? 0)) set('pageIndex', next.pageIndex);
+  }
+  // A row being dragged by its grip, and the row it is over: dropped there, it takes that place.
+  let dragging = $state(-1);
+  let over = $state(-1);
+  function dragStart(event, index) {
+    dragging = index;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', String(index));
+  }
+  function dragOver(event, index) {
+    if (dragging < 0) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    over = index;
+  }
+  function drop(event, index) {
+    if (dragging < 0) return;
+    event.preventDefault();
+    movePage(dragging, index);
+    dragging = -1; over = -1;
+  }
+
   // The page whose removal is waiting on an answer: it has controls on it, and whether they move
   // or go with it is the author's to say. An empty page is removed without asking.
   let asking = $state(null);
@@ -81,10 +120,14 @@
     {#snippet tools()}
       <button type="button" class="hdr-btn" title="Add page" onclick={addPage}>+ Add</button>
     {/snippet}
-    <PropertyCell label="" span={4} hint="A control belongs to whichever page was showing when it was dropped in. Removing a page that has controls on it asks whether they move to the first page or are deleted with it." compact>
-      <div class="pages">
+    <PropertyCell label="" span={4} hint="A control belongs to whichever page was showing when it was dropped in. Drag a page by its grip, or use the arrows, to change the order of the tabs: its controls go with it. Removing a page that has controls on it asks whether they move to the first page or are deleted with it." compact>
+      <div class="pages" role="list">
         {#each pages as page, index (page.id ?? index)}
-          <div class="page-row" class:active={(t.pageIndex ?? 0) === index}>
+          <div class="page-row" class:active={(t.pageIndex ?? 0) === index} class:over={over === index && dragging !== index}
+            data-tab-page={index} role="listitem"
+            ondragover={(event) => dragOver(event, index)} ondrop={(event) => drop(event, index)}>
+            <span class="grip" title="Drag to reorder" aria-hidden="true" draggable="true"
+              ondragstart={(event) => dragStart(event, index)} ondragend={() => { dragging = -1; over = -1; }}><GripVertical size={12} /></span>
             <button type="button" class="show" title="Show this page" onclick={() => set('pageIndex', index)}>
               {(t.pageIndex ?? 0) === index ? '●' : '○'}
             </button>
@@ -92,6 +135,17 @@
               class="val name" type="text" value={page.label ?? `Page ${index + 1}`}
               onchange={(event) => renamePage(index, event.target.value)}
             />
+            <select class="val icon-pick" aria-label="Tab icon" title="An icon on the tab, left of its name. A tab too narrow for both shows the icon alone."
+              value={page.icon ?? ''} onchange={(event) => setIcon(index, event.target.value)}>
+              <option value="">No icon</option>
+              {#each $availableIcons as option}
+                <option value={option.value}>{option.label}</option>
+              {/each}
+            </select>
+            <button type="button" class="move" title="Move earlier" aria-label="Move page earlier" disabled={index === 0}
+              onclick={() => movePage(index, index - 1)}><ChevronUp size={12} /></button>
+            <button type="button" class="move" title="Move later" aria-label="Move page later" disabled={index === pages.length - 1}
+              onclick={() => movePage(index, index + 1)}><ChevronDown size={12} /></button>
             <button type="button" class="remove" title="Remove" disabled={pages.length <= 1} onclick={() => removePage(index)}>×</button>
           </div>
           {#if asking === String(page.id)}
@@ -144,7 +198,12 @@
   .pages { display: flex; flex-direction: column; gap: 4px; }
   .page-row { display: flex; align-items: center; gap: 4px; }
   .page-row .name { flex: 1; min-width: 0; }
-  .show, .remove {
+  .page-row.over { outline: 1px dashed #5B9BD5; outline-offset: 1px; }
+  .grip { display: inline-flex; align-items: center; color: #777; cursor: grab; }
+  .page-row .icon-pick { flex: 0 1 84px; min-width: 0; }
+  .move { display: inline-flex; align-items: center; }
+  .move:disabled { opacity: 0.35; cursor: default; }
+  .show, .remove, .move {
     background: #262630; border: 1px solid #3A3A44; border-radius: 3px; color: #999;
     font-family: inherit; font-size: 11px; padding: 2px 7px; cursor: pointer;
   }

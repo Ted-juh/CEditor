@@ -12,10 +12,10 @@
 // today; the number is what the panel's scripting surface weighs, and it is the figure the Export
 // tab shows beside the (far larger) Python runtime cost.
 export const MODULE_COST = {
-  "-": { "javascript": 63275, "lua": 51838, "python": 56737, "webview": 244745 },
+  "-": { "javascript": 63331, "lua": 51892, "python": 56793, "webview": 244758 },
   "ce.anim": { "javascript": 8893, "lua": 8526, "python": 8661, "webview": 35794 },
   "ce.ci": { "javascript": 8997, "lua": 9469, "python": 8294, "webview": 0 },
-  "ce.components": { "javascript": 0, "lua": 0, "python": 0, "webview": 61640 },
+  "ce.components": { "javascript": 0, "lua": 0, "python": 0, "webview": 64050 },
   "ce.components.arp": { "javascript": 424, "lua": 424, "python": 424, "webview": 0 },
   "ce.components.chordpad": { "javascript": 417, "lua": 417, "python": 417, "webview": 0 },
   "ce.components.constellation": { "javascript": 294, "lua": 294, "python": 294, "webview": 0 },
@@ -49,7 +49,7 @@ export const MODULE_COST = {
   "ce.components.shape": { "javascript": 167, "lua": 167, "python": 167, "webview": 0 },
   "ce.components.split": { "javascript": 86, "lua": 86, "python": 86, "webview": 0 },
   "ce.components.stepsequencer": { "javascript": 421, "lua": 421, "python": 421, "webview": 0 },
-  "ce.components.tabcontainer": { "javascript": 190, "lua": 190, "python": 190, "webview": 0 },
+  "ce.components.tabcontainer": { "javascript": 228, "lua": 228, "python": 228, "webview": 0 },
   "ce.components.timbre": { "javascript": 240, "lua": 240, "python": 240, "webview": 0 },
   "ce.components.transport": { "javascript": 324, "lua": 324, "python": 324, "webview": 0 },
   "ce.components.turing": { "javascript": 250, "lua": 250, "python": 250, "webview": 0 },

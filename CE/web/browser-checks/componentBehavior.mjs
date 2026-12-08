@@ -336,6 +336,55 @@ try {
     };
     await verify();await reopen(id);await verify();
   });
+  await check('TabContainer pages are reordered by arrow and by drag with their controls, and a tab takes an icon, after reopening',async()=>{
+    // The icon library is the application's, not the panel's: a fresh page starts without it.
+    const installIcon=()=>page.evaluate(async()=>{
+      const { appSettings } = await import('/src/CE_Application/stores/appSettings.js');
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32"/></svg>';
+      const entry={id:'icon_probe',name:'Probe',sourceType:'local',enabled:true,fileName:'probe.svg',mimeType:'image/svg+xml',dataUrl:`data:image/svg+xml;base64,${btoa(svg)}`,isVector:true,width:32,height:32};
+      appSettings.update(current=>({...current,icons:[...(current.icons??[]).filter(i=>i.id!==entry.id),entry]}));
+    });
+    await installIcon();
+    const id=await fixture('TabContainer',{Transform:{width:360,height:160},TabContainer:{pages:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'},{id:'c',label:'Gamma'}],pageIndex:1}},[
+      {sections:{Core:{tabPageId:'a'},Text:{content:'ALPHA CONTENT'},Transform:{x:5,y:40,width:200,height:35}}},
+      {sections:{Core:{tabPageId:'b'},Text:{content:'BETA CONTENT'},Transform:{x:5,y:40,width:200,height:35}}},
+      {sections:{Core:{tabPageId:'c'},Text:{content:'GAMMA CONTENT'},Transform:{x:5,y:40,width:200,height:35}}},
+    ]);
+    const tabs=()=>node(id).locator('svg.tabs text').allTextContents();
+    const row=n=>props.locator(`[data-tab-page="${n}"]`);
+    const shows=async what=>assert.ok((await node(id).textContent()).includes(what),`the page showing is still ${what}`);
+    await tab('Pages');
+    assert.deepEqual(await tabs(),['Alpha','Beta','Gamma']);await shows('BETA CONTENT');
+    // The arrows: Gamma one earlier. Beta, which is showing, is now last and still showing.
+    await row(2).getByRole('button',{name:'Move page earlier'}).click();await settle();
+    assert.deepEqual(await tabs(),['Alpha','Gamma','Beta']);await shows('BETA CONTENT');
+    assert.ok(await row(0).getByRole('button',{name:'Move page earlier'}).isDisabled(),'the first page has nowhere earlier to go');
+    assert.ok(await row(2).getByRole('button',{name:'Move page later'}).isDisabled(),'nor the last anywhere later');
+    // The grip: the last row dropped on the first takes its place.
+    await row(2).locator('.grip').dragTo(row(0));await settle();
+    assert.deepEqual(await tabs(),['Beta','Alpha','Gamma'],'a page dragged by its grip takes the place it is dropped on');await shows('BETA CONTENT');
+    // An icon on the first tab: left of its name, inside the tab, in the label's colour.
+    await row(0).getByRole('combobox',{name:'Tab icon'}).selectOption({label:'Probe'});await settle();
+    const verify=async()=>{
+      assert.deepEqual(await tabs(),['Beta','Alpha','Gamma'],'the order is in the file');
+      assert.equal(await node(id).locator('.tab-icon').count(),1,'one tab has an icon');
+      const icon=await node(id).locator('[data-tab-icon="0"]').boundingBox(),name=await node(id).locator('svg.tabs text').first().boundingBox(),box=await node(id).boundingBox();
+      assert.ok(icon.x>=box.x&&icon.x+icon.width<=name.x+1,`the icon is left of the name: ${JSON.stringify({icon,name})}`);
+      assert.ok(icon.y>=box.y&&icon.y+icon.height<=box.y+26,'and inside the strip');
+      await props.getByTitle('Enter Preview',{exact:true}).click();await settle();
+      await shows('BETA CONTENT');
+      const g=await node(id).locator('svg.tabs text').filter({hasText:'Gamma'}).boundingBox();await page.mouse.click(g.x+g.width/2,g.y+g.height/2);await settle();
+      await shows('GAMMA CONTENT');
+      assert.ok(!(await node(id).textContent()).includes('BETA CONTENT'),'a moved page still brings only its own controls');
+      await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+    };
+    await verify();await reopen(id);
+    assert.equal(await node(id).locator('.tab-icon').count(),0,'with no icon of that name to hand, the tab shows its name alone');
+    assert.deepEqual(await tabs(),['Beta','Alpha','Gamma']);
+    await installIcon();await settle();await tab('Pages');await verify();
+    await row(0).getByRole('combobox',{name:'Tab icon'}).selectOption('');await settle();
+    assert.equal(await node(id).locator('.tab-icon').count(),0,'No icon takes it off');
+  });
   await check('ScrollArea wheel moves real children by configured line distance and clips overflow',async()=>{
     const id=await fixture('ScrollArea',{ScrollArea:{direction:'vertical',scrollMode:'line',lineHeight:40},Children:{clip:true}},[
       {sections:{Text:{content:'SCROLL TOP'},Transform:{x:5,y:5,width:180,height:35}}},

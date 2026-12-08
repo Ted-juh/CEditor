@@ -18097,6 +18097,46 @@ Good to know:
 
 *Short name: `tabContainerLabel`.*
 
+##### `ce.components.tabcontainer.icon(target, page [, name]) -> boolean`
+
+Put an icon on one tab, by its number, or take it off.
+
+Example: `ce.components.tabcontainer.icon("Tabs", 2, "Sliders")` puts the icon called Sliders on the second tab.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `page` (number, required): Page number, counted from 1.<br>A fraction: rounded.<br>Not one of the pages: rejected with a console error.
+- `name` (text, optional): The icon's name, as the icon library lists it.<br>Left out, or "": no icon.<br>A name the library has not: kept, and drawn once an icon of that name is there.
+
+Good to know:
+
+- The icon sits left of the tab's name; a tab too narrow for both shows the icon alone.
+- Read back with `read()`: the names page by page, "" where there is none.
+- Returns true if the icon was set or cleared, false if refused.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerIcon`.*
+
+##### `ce.components.tabcontainer.move(target, from, to) -> boolean`
+
+Move one page to another place in the strip, with its tab and its controls.
+
+Example: `ce.components.tabcontainer.move("Tabs", 3, 1)` makes the third page the first.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `from` (number, required): Page number, counted from 1: the page to move.<br>A fraction: rounded.<br>Not one of the pages: rejected with a console error.
+- `to` (number, required): Page number, counted from 1: the place it takes.<br>A fraction: rounded.<br>Not one of the pages: rejected with a console error.
+
+Good to know:
+
+- The pages between the two places move one along.
+- The page that is showing stays showing: `page()` reads its new number.
+- Returns true if the page is where it was asked to be, false if refused.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerMove`.*
+
 ##### `ce.components.tabcontainer.showStrip(target [, showStrip]) -> boolean`
 
 Show or hide the strip of tabs.
