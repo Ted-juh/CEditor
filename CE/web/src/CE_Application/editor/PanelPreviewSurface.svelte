@@ -3021,6 +3021,71 @@
     }
     return true;
   }
+  // Keys on a focused curve display, in Preview. The arrows move the dot as a drag does: left and
+  // right its first value, up and down its second, a hundredth of the plot a press and a tenth
+  // with Shift. An equaliser has several dots, so 1 to 9 choose the band the arrows move, and
+  // [ and ] narrow and widen a bell, which no drag does. A linked control is moved by at least
+  // one of its own steps and sends as a turn of it would; an unlinked value is the display's own.
+  const CURVE_KEY_MOVES = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowDown: [1, -1], ArrowUp: [1, 1],
+    '[': [2, -1], ']': [2, 1], '{': [2, -1], '}': [2, 1] };
+  function curveKey(control, event) {
+    if (!isCurveControl(control) || event.ctrlKey || event.metaKey || event.altKey) return false;
+    const cfg = curveConfig(control);
+    if (cfg.editable === false) return false;
+    const id = getControlId(control);
+    if (event.key === 'Escape' && curveDragState?.id === id) { finishCurveDrag(control, true); return true; }
+    if (curveDragState?.id === id) return false;
+    const mode = curveMode(cfg);
+    let band = -1, axes, current, linkOf = (axis) => cfg[`${axis}SourceId`];
+    if (mode === 'eq') {
+      const bands = curveBands(cfg, curveLiveBands(control));
+      if (!bands.length) return false;
+      if (/^[1-9]$/.test(event.key)) {
+        const wanted = Number(event.key) - 1;
+        if (wanted < bands.length) patchControlSession(id, { curveKeyBand: wanted, curveActiveBand: wanted });
+        return wanted < bands.length;
+      }
+      const held = sessionFor(control)?.curveKeyBand;
+      band = Number.isInteger(held) && held < bands.length ? held : 0;
+      axes = CURVE_BAND_AXES;
+      current = bands[band];
+      linkOf = (axis) => cfg.bands[band]?.[`${axis}SourceId`];
+    } else if (mode === 'wave') {
+      const wave = curveWave(cfg, curveLive(control, CURVE_WAVE_AXES));
+      axes = CURVE_WAVE_AXES;
+      current = { waveWidth: wave.width, waveLevel: wave.level };
+    } else {
+      const filter = curveFilter(cfg, curveLive(control));
+      axes = CURVE_AXES;
+      current = { cutoff: filter.cutoff, resonance: filter.resonance };
+    }
+    const move = CURVE_KEY_MOVES[event.key];
+    const axis = move ? axes[move[0]] : undefined;
+    if (!axis) return false;
+    const step = (event.shiftKey && move[0] < 2 ? 0.1 : 0.01) * move[1];
+    const from = numberOr(current[axis], 0.5);
+    const unit = (value) => Math.min(1, Math.max(0, value));
+    if (band >= 0) patchControlSession(id, { curveKeyBand: band, curveActiveBand: band });
+    const source = curveSourceById(linkOf(axis));
+    if (source) {
+      if (isDisabled(source) || isReadOnly(source)) return true;
+      // A knob has steps of its own: a hundredth that falls short of one becomes the next whole one.
+      const behavior = getBehavior(source);
+      const min = getRangeMin(behavior), max = getRangeMax(behavior);
+      const before = lcdSourceValueRange(source)?.value;
+      let at = unit(from + step);
+      for (let k = 2; k <= 200 && at > 0 && at < 1 && snapRangeValue(behavior, min + at * (max - min)) === before; k += 1) at = unit(from + step * k);
+      if (snapRangeValue(behavior, min + at * (max - min)) !== before) writeCurveSource(source, at, false);
+      return true;
+    }
+    const next = unit(from + step);
+    if (band >= 0) {
+      updateControlProperty(id, 'Curve.bands', cfg.bands.map((entry, index) => (index === band ? { ...entry, [axis]: next } : entry)));
+    } else {
+      updateControlProperty(id, `Curve.${axis}`, next);
+    }
+    return true;
+  }
   // Spring-return glide back to centre on release (rAF loop, emits fan-out).
   // --- The spring-back, once ------------------------------------------------
   //
@@ -9924,6 +9989,10 @@
   function handleBlur(control, event) {
     const controlId = getControlId(control);
     if (envDrag?.id === controlId && envDrag.stage) finishLinkedEnvDrag(control, false);
+    // The band the keys had chosen stops being the one in hand; it is still the one they move.
+    if (isCurveControl(control) && curveDragState?.id !== controlId && Number.isInteger(sessionFor(control)?.curveActiveBand)) {
+      patchControlSession(controlId, { curveActiveBand: undefined });
+    }
     if (event?.relatedTarget?.closest?.('.panel-combobox-menu')?.dataset.controlId === controlId) return;
     const momentaryRelease = momentaryButtonPreview.releasePress(controlId, getBehavior(control));
     if (lcdEdit.active && lcdEdit.id === controlId) {
@@ -9977,6 +10046,10 @@
     if (handleComboboxKey(control, event)) return;
 
     if (linkedEnvKey(control, event)) {
+      event.preventDefault(); event.stopPropagation();
+      return;
+    }
+    if (curveKey(control, event)) {
       event.preventDefault(); event.stopPropagation();
       return;
     }

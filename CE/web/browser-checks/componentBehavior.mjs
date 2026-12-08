@@ -609,6 +609,60 @@ try {
     };
     await verify();await reopen(id);await tab('Curve');await verify();
   });
+  await check('Curve Display dots move by the keys: arrows, a band by its number, a bell\'s width, after reopening',async()=>{
+    const bound=parameterId=>({enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId,dryRun:true}]});
+    const id=await fixture('CurveDisplay',{Curve:{cutoff:0.5,resonance:0.5}},[],[
+      {type:'Knob',sections:{Core:{name:'Cutoff'},Transform:{x:400,y:50},DeviceBindings:bound('cutoff')}},
+    ]);
+    const svg=()=>node(id).locator('svg.curve'),dot=()=>svg().locator('circle.curve-dot'),dots=()=>svg().locator('circle.curve-band');
+    const at=async(l=dot())=>({x:Number(await l.getAttribute('cx')),y:Number(await l.getAttribute('cy'))});
+    const key=async k=>{await page.keyboard.press(k);await settle();};
+    const sends=()=>page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>({id:e.payload.parameterId,phase:e.payload.interactionPhase})));
+    const verify=async()=>{
+      await tab('Curve');
+      await props.locator('select[data-curve-field="mode"]').selectOption('filter');await settle();
+      await props.locator('select[data-curve-field="cutoffSourceId"]').selectOption('');await settle();
+      await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
+      await node(id).focus();await settle();
+      // Unlinked: the display's own values, a hundredth of a 280 pixel plot a press, a tenth with Shift.
+      const a=await at();await key('ArrowRight');const b=await at();
+      assert.ok(Math.abs(b.x-a.x-2.8)<0.01&&b.y===a.y,`Right moves the dot a hundredth along: ${a.x} -> ${b.x}`);
+      await key('Shift+ArrowLeft');const c=await at();
+      assert.ok(Math.abs(c.x-b.x+28)<0.01,`Shift+Left a tenth back: ${b.x} -> ${c.x}`);
+      await key('ArrowUp');const d=await at();
+      assert.ok(d.y<c.y&&d.x===c.x,`Up raises the peak: ${c.y} -> ${d.y}`);
+      await key('ArrowDown');assert.deepEqual(await at(),c,'Down puts it back');
+      assert.deepEqual(await sends(),[],'nothing is linked, so nothing is sent');
+      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+      // Linked: the knob moves by at least one of its steps, and sends a commit a press.
+      await props.locator('select[data-curve-field="cutoffSourceId"]').selectOption({label:'Cutoff'});await settle();
+      await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
+      await node(id).focus();await settle();
+      const e=await at();await key('ArrowRight');const f=await at();
+      assert.ok(f.x>e.x&&f.x-e.x<8,`Right moves the linked knob a step: ${e.x} -> ${f.x}`);
+      const sent=await sends();
+      assert.deepEqual(sent,[{id:'cutoff',phase:'commit'}],`one press, one committed send: ${JSON.stringify(sent)}`);
+      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+      // An equaliser: the arrows move band 1 until a number chooses another; [ and ] are a bell's width.
+      await props.locator('select[data-curve-field="mode"]').selectOption('eq');await settle();
+      await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
+      await node(id).focus();await settle();
+      const one=await at(dots().nth(0)),three=await at(dots().nth(2));
+      await key('ArrowUp');
+      assert.ok((await at(dots().nth(0))).y<one.y,'with no band chosen the arrows move band 1');
+      await key('3');await key('ArrowRight');await key('ArrowUp');
+      const moved=await at(dots().nth(2));
+      assert.ok(Math.abs(moved.x-three.x-2.8)<0.01&&moved.y<three.y,`3 then the arrows move band 3: ${JSON.stringify(three)} -> ${JSON.stringify(moved)}`);
+      assert.match((await svg().locator('text.curve-readout').allTextContents()).join(''),/Hz.*dB/,'the readout names the chosen band');
+      const line=()=>svg().locator('.curve-line').getAttribute('points').then(p=>p??svg().locator('.curve-line').getAttribute('d'));
+      const narrow=await line();await key(']');
+      assert.notEqual(await line(),narrow,'] widens the bell: the curve changes');
+      assert.deepEqual(await at(dots().nth(2)),moved,'and its dot stays where it is');
+      assert.equal(await key('9'),undefined);assert.deepEqual(await at(dots().nth(2)),moved,'a number with no band does nothing');
+      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+    };
+    await verify();await reopen(id);await verify();
+  });
   await check('Curve Display equaliser bands are added linked and dragged, one dot each, after reopening',async()=>{
     const bound=parameterId=>({enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId,dryRun:true}]});
     const id=await fixture('CurveDisplay',{Curve:{mode:'eq'}},[],[

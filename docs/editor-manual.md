@@ -863,6 +863,12 @@ chosen entry's label, so "Saw", "SQR", "Tri" and "PWM" work as written, and **Wi
 moves the Width control and up and down the Level control. The picture is the textbook shape, not
 a recording of the synth's output.
 
+The keys do what the pointer does. Tab to the display in Preview and the arrows move the dot:
+left and right its first value, up and down its second, a hundredth of the plot a press and a
+tenth with Shift. A linked control moves by at least one of its own steps, and sends. In an
+equaliser the arrows move band 1 until a number, **1** to **9**, chooses another, and **[** and
+**]** narrow and widen a bell, which no drag does.
+
 A script can do all of this: `curveDisplayMode`, the links by the controls' names
 (`curveDisplayCutoffSource`, `curveDisplayWaveWidthSource`, and `curveDisplayBandSource` for one
 band's frequency, gain or width), and every value the tab has. The scripting manual lists them.
