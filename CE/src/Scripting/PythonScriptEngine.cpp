@@ -7005,11 +7005,13 @@ __WEBVIEW_ONLY = [
   "shapeKind","shapeRotation","shapeFilled","shapeOutlined","shapeStrokeWidth","shapeStrokeStyle",
   "shapeStrokeDash","shapeLineCap","shapeCornerRadius","shapeRead",
 # @module ce.components.curvedisplay
-  "curveDisplayType","curveDisplaySlope","curveDisplayCutoff","curveDisplayResonance",
-  "curveDisplayCutoffSource","curveDisplayResonanceSource","curveDisplayTypeSource",
-  "curveDisplayLowest","curveDisplayHighest","curveDisplayPeak","curveDisplayEditable",
-  "curveDisplayShowGrid","curveDisplayShowLabels","curveDisplayShowDot","curveDisplayShowReadout",
-  "curveDisplayFilled","curveDisplayRead",
+  "curveDisplayMode","curveDisplayBandKind","curveDisplayBandFrequency","curveDisplayBandGain",
+  "curveDisplayBandWidth","curveDisplayGainRange","curveDisplayType","curveDisplaySlope",
+  "curveDisplayCutoff","curveDisplayResonance","curveDisplayCutoffSource",
+  "curveDisplayResonanceSource","curveDisplayTypeSource","curveDisplayLowest","curveDisplayHighest",
+  "curveDisplayPeak","curveDisplayEditable","curveDisplayShowGrid","curveDisplayShowLabels",
+  "curveDisplayShowDot","curveDisplayShowReadout","curveDisplayFilled","curveDisplayRead",
+  "curveDisplaySize","curveDisplayFill","curveDisplayInsert","curveDisplayRemove",
 # @module ce.components.menubar
   "menuBarOpens","menuBarAlign","menuBarDensity","menuBarRead",
 ]
@@ -8020,7 +8022,7 @@ __CE_MODULES = {
     "ce.components.numpad": { "commitOnLength": "numpadCommitOnLength", "digits": "numpadDigits", "displayOffset": "numpadDisplayOffset", "editable": "numpadEditable", "max": "numpadMax", "min": "numpadMin", "placeholder": "numpadPlaceholder", "read": "numpadRead", "showClear": "numpadShowClear", "showDisplay": "numpadShowDisplay", "showEnter": "numpadShowEnter" },
     "ce.components.scrollarea": { "direction": "scrollAreaDirection", "lineHeight": "scrollAreaLineHeight", "read": "scrollAreaRead", "scrollMode": "scrollAreaScrollMode", "to": "scrollAreaTo" },
     "ce.components.shape": { "cornerRadius": "shapeCornerRadius", "filled": "shapeFilled", "kind": "shapeKind", "lineCap": "shapeLineCap", "outlined": "shapeOutlined", "read": "shapeRead", "rotation": "shapeRotation", "strokeDash": "shapeStrokeDash", "strokeStyle": "shapeStrokeStyle", "strokeWidth": "shapeStrokeWidth" },
-    "ce.components.curvedisplay": { "cutoff": "curveDisplayCutoff", "cutoffSource": "curveDisplayCutoffSource", "editable": "curveDisplayEditable", "filled": "curveDisplayFilled", "highest": "curveDisplayHighest", "lowest": "curveDisplayLowest", "peak": "curveDisplayPeak", "read": "curveDisplayRead", "resonance": "curveDisplayResonance", "resonanceSource": "curveDisplayResonanceSource", "showDot": "curveDisplayShowDot", "showGrid": "curveDisplayShowGrid", "showLabels": "curveDisplayShowLabels", "showReadout": "curveDisplayShowReadout", "slope": "curveDisplaySlope", "type": "curveDisplayType", "typeSource": "curveDisplayTypeSource" },
+    "ce.components.curvedisplay": { "bandFrequency": "curveDisplayBandFrequency", "bandGain": "curveDisplayBandGain", "bandKind": "curveDisplayBandKind", "bandWidth": "curveDisplayBandWidth", "cutoff": "curveDisplayCutoff", "cutoffSource": "curveDisplayCutoffSource", "editable": "curveDisplayEditable", "fill": "curveDisplayFill", "filled": "curveDisplayFilled", "gainRange": "curveDisplayGainRange", "highest": "curveDisplayHighest", "insert": "curveDisplayInsert", "lowest": "curveDisplayLowest", "mode": "curveDisplayMode", "peak": "curveDisplayPeak", "read": "curveDisplayRead", "remove": "curveDisplayRemove", "resonance": "curveDisplayResonance", "resonanceSource": "curveDisplayResonanceSource", "showDot": "curveDisplayShowDot", "showGrid": "curveDisplayShowGrid", "showLabels": "curveDisplayShowLabels", "showReadout": "curveDisplayShowReadout", "size": "curveDisplaySize", "slope": "curveDisplaySlope", "type": "curveDisplayType", "typeSource": "curveDisplayTypeSource" },
     "ce.components.menubar": { "align": "menuBarAlign", "density": "menuBarDensity", "opens": "menuBarOpens", "read": "menuBarRead" },
 }
 __CE_ORDER = ["ce.core","ce.midi","ce.device","ce.math","ce.format","ce.music","ce.time","ce.anim","ce.ui","ce.draw","ce.panel","ce.storage","ce.image","ce.patch","ce.osc","ce.daw","ce.mpe","ce.ci","ce.file","ce.verify","ce.keys","ce.text","ce.components.split","ce.components.phrase","ce.components.recorder","ce.components.harmony","ce.components.setlist","ce.components.arp","ce.components.chordpad","ce.components.noteribbon","ce.components.drumpads","ce.components.turing","ce.components.looper","ce.components.orbit","ce.components.kinetic","ce.components.constellation","ce.components.timbre","ce.components.router","ce.components.macro","ce.components.matrix","ce.components.constraint","ce.components.envelope","ce.components.ribbon","ce.components.crossfader","ce.components.joystick","ce.components.meter","ce.components.transport","ce.components.panic","ce.components.lcd","ce.components.pixel","ce.components.tabcontainer","ce.components.listbox","ce.components.stepsequencer","ce.components.keyboard","ce.components.numpad","ce.components.scrollarea","ce.components.shape","ce.components.curvedisplay","ce.components.menubar"]

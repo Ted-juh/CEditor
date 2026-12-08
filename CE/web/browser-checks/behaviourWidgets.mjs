@@ -429,6 +429,26 @@ try {
       { linked: true, read: 'Cutoff', left: true, right: 230, toggle: false, knobAsType: false },
       { linked, read: await say('curveDisplayRead', 'cutoffSource'), left: followed.x !== alone.x, right: full.x,
         toggle: await say('curveDisplayResonanceSource', 'Power'), knobAsType: await say('curveDisplayTypeSource', 'Cutoff') });
+
+    // Equaliser mode, by script: the bands, one dot each, the curve through the boosted one.
+    const eqDrawn = () => kit.page.evaluate((id) => {
+      const svg = document.querySelector(`[data-control-id="${id}"] svg.curve`);
+      return { mode: svg?.dataset.mode, dots: [...(svg?.querySelectorAll('circle.curve-band') ?? [])]
+        .map((d) => [Number(d.getAttribute('cx')), Number(d.getAttribute('cy'))]) };
+    }, id);
+    const eqSet = [await say('curveDisplayMode', 'eq'), await say('curveDisplayGainRange', 12),
+      await say('curveDisplayBandFrequency', 2, 0.5), await say('curveDisplayBandGain', 2, 1), await say('curveDisplayBandKind', 2, 'peak')];
+    await kit.settle(400);
+    const four = await eqDrawn();
+    const grown = await say('curveDisplayInsert', 'bandGain');
+    await kit.settle(400);
+    const five = await eqDrawn();
+    led.check('CurveDisplay', 'mode + gainRange + bandFrequency + bandGain + insert, by script',
+      'a script makes it an equaliser of plus and minus 12 dB, centres band 2 at full boost, and adds a fifth band: a dot per band, band 2\'s at the middle, 12 dB up a plot that reaches 18',
+      { set: true, mode: 'eq', dots: 4, band2: [120, 30], grown: 5, read: 1, count: 5, noBand: false, badKind: false },
+      { set: eqSet.every((x) => x === true), mode: four.mode, dots: four.dots.length, band2: four.dots[1], grown: five.dots.length,
+        read: await say('curveDisplayRead', 'bandGain', 2), count: await say('curveDisplaySize', 'bandGain'),
+        noBand: await say('curveDisplayBandGain', 9, 1), badKind: await say('curveDisplayBandKind', 1, 'comb') });
   }
   await kit.preview(false);
 

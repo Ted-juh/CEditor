@@ -1963,6 +1963,7 @@ export const SECTION_DEFAULTS = {
   /** Curve — a filter's frequency response, drawn from a type, a slope, a cutoff and a resonance. */
   Curve: {
     _type: 'Curve',
+    mode: 'filter',               // filter | eq — one filter, or an equaliser's bands added together
     filterType: 'lowpass',        // lowpass | highpass | bandpass | notch
     slope: '24',                  // dB per octave: '12' | '24'
     cutoff: 0.6,                  // 0..1 from lowestHz to highestHz, even in octaves
@@ -1976,6 +1977,16 @@ export const SECTION_DEFAULTS = {
     lowestHz: 20,
     highestHz: 20000,
     resonanceDb: 18,
+    // Equaliser mode. Each band is a shelf or a bell at a frequency (0..1 along the axis), with a
+    // gain (0..1, 0.5 flat, the ends gainDb down and up) and, for a bell, a width (0 broad, 1
+    // narrow). Each of the three may follow a control, as the filter's values do.
+    gainDb: 18,
+    bands: [
+      { id: 'b0', kind: 'lowshelf', freq: 0.2, gain: 0.5, q: 0.35, freqSourceId: '', gainSourceId: '', qSourceId: '' },
+      { id: 'b1', kind: 'peak', freq: 0.45, gain: 0.5, q: 0.35, freqSourceId: '', gainSourceId: '', qSourceId: '' },
+      { id: 'b2', kind: 'peak', freq: 0.65, gain: 0.5, q: 0.35, freqSourceId: '', gainSourceId: '', qSourceId: '' },
+      { id: 'b3', kind: 'highshelf', freq: 0.85, gain: 0.5, q: 0.35, freqSourceId: '', gainSourceId: '', qSourceId: '' },
+    ],
     editable: true,
     // Display.
     showGrid: true,

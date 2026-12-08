@@ -159,3 +159,104 @@ test('its Type link takes a selector, and its other two a knob or slider', async
   assert.equal(curve._children.Curve.cutoffSourceId, '');
   assert.equal(curve._children.Curve.slope, '24');
 });
+
+/* ------------------------------------------------------------------------ equaliser mode */
+
+const eqCfg = { ...cfg, mode: 'eq' };
+const one = (kind, gain, q = 0.35, freq = 0.5) => [{ id: 'b', kind, freq, gain, q }];
+
+test('an equaliser\'s plot is even about 0 dB, and a filter\'s falls away below it', async () => {
+  const m = await import('../src/CE_Application/utils/curveLayout.js');
+  assert.equal(m.curveMode(cfg), 'filter');
+  assert.equal(m.curveMode({ mode: 'EQ' }), 'eq');
+  assert.equal(m.curveMode({ mode: 'spectrum' }), 'filter');
+  assert.deepEqual(m.curveDbRange(eqCfg), { top: 24, bottom: -24 });
+  assert.deepEqual(m.curveDbRange({ ...eqCfg, gainDb: 12 }), { top: 18, bottom: -18 });
+  assert.equal(curveDbRange(cfg).bottom, CURVE_FLOOR_DB);
+  assert.deepEqual(m.curveGridDb(eqCfg), [24, 12, 0, -12]);
+});
+
+test('a bell reaches its gain at its frequency and nothing far from it; narrower is narrower', async () => {
+  const m = await import('../src/CE_Application/utils/curveLayout.js');
+  const fc = curveHz(0.5, eqCfg);
+  near(m.curveEqDbAt(fc, one('peak', 1), eqCfg), 18, 1e-9, 'full boost');
+  near(m.curveEqDbAt(fc, one('peak', 0), eqCfg), -18, 1e-9, 'full cut');
+  near(m.curveEqDbAt(fc, one('peak', 0.75), eqCfg), 9, 1e-9, 'half boost');
+  assert.equal(m.curveEqDbAt(fc, one('peak', 0.5), eqCfg), 0);
+  near(m.curveEqDbAt(fc / 100, one('peak', 1), eqCfg), 0, 0.05, 'far below');
+  near(m.curveEqDbAt(fc * 100, one('peak', 1), eqCfg), 0, 0.05, 'far above');
+  const octaveUp = (q) => m.curveEqDbAt(fc * 2, one('peak', 1, q), eqCfg);
+  assert.ok(octaveUp(0) > octaveUp(0.5) && octaveUp(0.5) > octaveUp(1), 'width narrows the bell');
+  near(m.curveBandQ({ q: 0 }), 0.4, 1e-12, 'broadest');
+  near(m.curveBandQ({ q: 1 }), 10, 1e-9, 'narrowest');
+  // A boost and the same cut are mirror images.
+  near(m.curveEqDbAt(fc * 1.5, one('peak', 0.8), eqCfg), -m.curveEqDbAt(fc * 1.5, one('peak', 0.2), eqCfg), 1e-9, 'mirror');
+});
+
+test('a shelf holds its gain on its own side, half of it at its frequency, and none on the other', async () => {
+  const m = await import('../src/CE_Application/utils/curveLayout.js');
+  const fc = curveHz(0.5, eqCfg);
+  near(m.curveEqDbAt(fc / 200, one('lowshelf', 1), eqCfg), 18, 0.01, 'low shelf, below');
+  near(m.curveEqDbAt(fc, one('lowshelf', 1), eqCfg), 9, 1e-9, 'low shelf, at');
+  near(m.curveEqDbAt(fc * 200, one('lowshelf', 1), eqCfg), 0, 0.01, 'low shelf, above');
+  near(m.curveEqDbAt(fc * 200, one('highshelf', 0), eqCfg), -18, 0.01, 'high shelf cut, above');
+  near(m.curveEqDbAt(fc, one('highshelf', 0), eqCfg), -9, 1e-9, 'high shelf cut, at');
+  near(m.curveEqDbAt(fc / 200, one('highshelf', 0), eqCfg), 0, 0.01, 'high shelf cut, below');
+});
+
+test('the bands add, and the links are laid over each band\'s own values', async () => {
+  const m = await import('../src/CE_Application/utils/curveLayout.js');
+  const own = { ...eqCfg, bands: [
+    { id: 'b0', kind: 'lowshelf', freq: 0.2, gain: 0.75, q: 0.35 },
+    { id: 'b1', kind: 'nonsense', freq: 0.6, gain: 0.25, q: 0.9 },
+  ] };
+  const bands = m.curveBands(own);
+  assert.deepEqual(bands.map((b) => b.kind), ['lowshelf', 'peak']);
+  const hz = curveHz(0.4, own);
+  near(m.curveEqDbAt(hz, bands, own), m.curveEqDbAt(hz, [bands[0]], own) + m.curveEqDbAt(hz, [bands[1]], own), 1e-9, 'sum');
+  const live = m.curveBands(own, [{ gain: 1 }, { freq: 0.1, q: 2 }]);
+  assert.deepEqual(live.map((b) => [b.freq, b.gain, b.q]), [[0.2, 1, 0.35], [0.1, 0.25, 1]]);
+  assert.deepEqual(m.curveBands({}), []);
+  // The default bands are flat: a new equaliser is a straight line at 0 dB.
+  const flatBands = m.curveBands(eqCfg);
+  assert.equal(flatBands.length, 4);
+  for (const t of [0, 0.3, 0.5, 1]) assert.equal(m.curveEqDbAt(curveHz(t, eqCfg), flatBands, eqCfg), 0);
+});
+
+test('a band\'s dot is found under the pointer, and a drag keeps it there', async () => {
+  const m = await import('../src/CE_Application/utils/curveLayout.js');
+  const geom = curveGeometry(240, 140, 10);
+  const bands = m.curveBands({ ...eqCfg, bands: [
+    { id: 'a', kind: 'peak', freq: 0.25, gain: 0.5, q: 0.35 },
+    { id: 'b', kind: 'peak', freq: 0.75, gain: 1, q: 0.35 },
+  ] });
+  assert.deepEqual(m.curveBandPx(bands[0], geom, eqCfg), { px: 65, py: 70 });
+  near(m.curveBandPx(bands[1], geom, eqCfg).py, 25, 1e-9, 'full gain, a quarter of the way down a ±24 dB plot');
+  assert.equal(m.curveBandAt(bands, geom, eqCfg, 67, 73), 0);
+  assert.equal(m.curveBandAt(bands, geom, eqCfg, 170, 30), 1);
+  assert.equal(m.curveBandAt(bands, geom, eqCfg, 120, 70), -1, 'between the two is neither');
+  const moved = m.curveBandDrag(bands[0], 22, -15, geom, eqCfg);
+  const after = m.curveBandPx({ ...bands[0], ...moved }, geom, eqCfg);
+  near(after.px, 87, 1e-9, 'sideways');
+  near(after.py, 55, 1e-9, 'up');
+  const fine = m.curveBandDrag(bands[0], 22, -15, geom, eqCfg, true);
+  near(fine.freq - 0.25, (moved.freq - 0.25) / 10, 1e-12, 'fine');
+  assert.deepEqual(m.curveBandDrag(bands[0], 9999, 9999, geom, eqCfg), { freq: 1, gain: 0 });
+  // The curve passes through a sample at each band, so a narrow bell is drawn at its full height.
+  const sharp = m.curveBands({ ...eqCfg, bands: [{ id: 'a', kind: 'peak', freq: 0.4321, gain: 1, q: 1 }] });
+  const dot = m.curveBandPx(sharp[0], geom, eqCfg);
+  assert.ok(m.curveEqPoints(sharp, geom, eqCfg).some((p) => Math.abs(p.x - dot.px) < 1e-9 && Math.abs(p.y - dot.py) < 1e-6));
+  assert.equal(m.formatCurveDb(6), '+6.0 dB');
+  assert.equal(m.formatCurveDb(-12.46), '-12.5 dB');
+  assert.equal(m.formatCurveDb(0), '0.0 dB');
+});
+
+test('a band is added flat and unlinked, and the last one stays', async () => {
+  const { componentListWithElement, componentListWithoutElement } = await import('../src/CE_Application/utils/componentElements.js');
+  const bands = SECTION_DEFAULTS.Curve.bands;
+  const grown = componentListWithElement('Curve', 'bands', bands, SECTION_DEFAULTS.Curve);
+  assert.equal(grown.length, 5);
+  assert.deepEqual(grown[4], { id: 'b4', kind: 'peak', freq: 0.5, gain: 0.5, q: 0.35, freqSourceId: '', gainSourceId: '', qSourceId: '' });
+  assert.equal(componentListWithoutElement('Curve', 'bands', bands, 1).length, 3);
+  assert.equal(componentListWithoutElement('Curve', 'bands', [bands[0]], 0), null);
+});

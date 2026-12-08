@@ -1,11 +1,14 @@
 <script>
-  // Curve Display — a filter's frequency response, drawn: grid, the filled curve, the dot at the
-  // cutoff and a readout. Visual only; following the linked controls and the drag of the dot are
-  // the preview surface's, which shares curveLayout's geometry (pad = 10). The live position
-  // arrives as Curve.__cutoff / __resonance and the linked selector's choice as Curve.__typeText.
+  // Curve Display — a frequency response, drawn: grid, the filled curve, a dot to take hold of and
+  // a readout. One filter, with its dot at the cutoff; or an equaliser, with a dot per band and
+  // the curve shaded from the 0 dB line. Visual only; following the linked controls and the drag
+  // of a dot are the preview surface's, which shares curveLayout's geometry (pad = 10). The live
+  // filter arrives as Curve.__cutoff / __resonance and the linked selector's choice as
+  // Curve.__typeText; the live bands as Curve.__bands, and the one in hand as Curve.__activeBand.
   import {
     curveConfig, curveFilter, curveGeometry, curvePoints, curveDotPx, curveGridHz, curveGridDb,
-    curveXForHz, curveYForDb, curveHz, formatCurveHz,
+    curveXForHz, curveYForDb, curveHz, formatCurveHz, curveMode, curveBands, curveEqPoints,
+    curveBandPx, curveBandDb, formatCurveDb,
   } from '../utils/curveLayout.js';
 
   let { control = null, width = 0, height = 0 } = $props();
@@ -25,12 +28,18 @@
   let cfg = $derived(curveConfig(control));
   let geom = $derived(curveGeometry(width, height, PAD));
   let filter = $derived(curveFilter(cfg, { cutoff: cfg.__cutoff, resonance: cfg.__resonance, typeText: cfg.__typeText }));
-  let points = $derived(curvePoints(filter, geom, cfg));
+  let eq = $derived(curveMode(cfg) === 'eq');
+  let bands = $derived(eq ? curveBands(cfg, cfg.__bands) : []);
+  let points = $derived(eq ? curveEqPoints(bands, geom, cfg) : curvePoints(filter, geom, cfg));
   let line = $derived(points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
   let baseY = $derived(geom.y0 + geom.h);
   let rightX = $derived(geom.x0 + geom.w);
-  let area = $derived(`${geom.x0.toFixed(1)},${baseY.toFixed(1)} ${line} ${rightX.toFixed(1)},${baseY.toFixed(1)}`);
+  // A filter is shaded down to the floor; an equaliser from the 0 dB line, so a cut reads as a cut.
+  let shadeY = $derived(eq ? curveYForDb(0, geom, cfg) : baseY);
+  let area = $derived(`${geom.x0.toFixed(1)},${shadeY.toFixed(1)} ${line} ${rightX.toFixed(1)},${shadeY.toFixed(1)}`);
   let dot = $derived(curveDotPx(filter, geom, cfg));
+  let bandDots = $derived(bands.map((band) => curveBandPx(band, geom, cfg)));
+  let activeBand = $derived(bands[Number.isInteger(cfg.__activeBand) ? cfg.__activeBand : -1] ?? null);
   let gridV = $derived(cfg.showGrid === false ? [] : curveGridHz(cfg).map((g) => ({ ...g, x: curveXForHz(g.hz, geom, cfg) })));
   let gridH = $derived(cfg.showGrid === false ? [] : curveGridDb(cfg).map((db) => ({ db, y: curveYForDb(db, geom, cfg) })));
 
@@ -41,16 +50,21 @@
   let dotCss = $derived(css(cfg.dotColour, 'rgba(242,242,242,1)'));
   let labelCss = $derived(css(cfg.labelColour, 'rgba(185,185,185,1)'));
   let dotR = $derived(Math.max(2, n(cfg.dotRadius, 6)));
+  // A band's dot carries its number, so it is never too small to read one.
+  let bandR = $derived(cfg.showLabels !== false ? Math.max(dotR, 7) : dotR);
 
   let font = $derived(control?._children?.Text?._children?.Font ?? null);
   let fontFamily = $derived(String(font?.family ?? 'Arial'));
   let labelSize = $derived(Math.max(8, n(font?.size, 11)));
-  let readout = $derived(formatCurveHz(curveHz(filter.cutoff, cfg)));
+  // An equaliser has no one frequency to state: its readout is the band in hand, while it is.
+  let readout = $derived(eq
+    ? (activeBand ? `${formatCurveHz(curveHz(activeBand.freq, cfg))}  ${formatCurveDb(curveBandDb(activeBand, cfg))}` : '')
+    : formatCurveHz(curveHz(filter.cutoff, cfg)));
   let clipId = $derived(`curve-clip-${String(control?._children?.Core?.id ?? 'x')}`);
 </script>
 
 <svg class="curve" width={width} height={height} viewBox={`0 0 ${Math.max(1, width)} ${Math.max(1, height)}`} style={`font-family:${fontFamily};`}
-  data-filter-type={filter.filterType} data-slope={filter.slope}>
+  data-mode={eq ? 'eq' : 'filter'} data-filter-type={eq ? undefined : filter.filterType} data-slope={eq ? undefined : filter.slope}>
   <defs><clipPath id={clipId}><rect x={geom.x0} y={geom.y0} width={geom.w} height={geom.h} rx="3" /></clipPath></defs>
   <rect x={geom.x0} y={geom.y0} width={geom.w} height={geom.h} fill={padCss} stroke={gridCss} stroke-width="1" rx="3" />
 
@@ -70,9 +84,19 @@
   </g>
 
   {#if cfg.showDot !== false}
-    <circle class="curve-dot" cx={dot.px} cy={dot.py} r={dotR} fill={dotCss} stroke="rgba(0,0,0,0.55)" stroke-width="1.5" />
+    {#if eq}
+      {#each bandDots as at, index (index)}
+        <circle class="curve-band" data-band={index + 1} cx={at.px} cy={at.py} r={bandR} fill={dotCss} stroke="rgba(0,0,0,0.55)" stroke-width="1.5"
+          opacity={activeBand && bands[index] !== activeBand ? 0.55 : 1} />
+        {#if cfg.showLabels !== false}
+          <text x={at.px} y={at.py} font-size={bandR * 1.4} font-weight="700" fill="rgba(0,0,0,0.85)" text-anchor="middle" dominant-baseline="central">{index + 1}</text>
+        {/if}
+      {/each}
+    {:else}
+      <circle class="curve-dot" cx={dot.px} cy={dot.py} r={dotR} fill={dotCss} stroke="rgba(0,0,0,0.55)" stroke-width="1.5" />
+    {/if}
   {/if}
-  {#if cfg.showReadout !== false}
+  {#if cfg.showReadout !== false && readout}
     <text class="curve-readout" x={geom.x0 + 6} y={geom.y0 + 5} font-size={labelSize} fill={labelCss} dominant-baseline="hanging">{readout}</text>
   {/if}
 </svg>

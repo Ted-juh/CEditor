@@ -16,12 +16,12 @@
   "scriptId": "qa_05_verbs",
   "author": "",
   "version": "1.0.0",
-  "description": "QA-05 — 32 verb families, 563 verbs",
+  "description": "QA-05 — 32 verb families, 573 verbs",
   "enabled": true,
   "locked": false,
   "filePath": null,
   "width": 1600,
-  "height": 8526,
+  "height": 8584,
   "resizable": false,
   "panicShortcut": "Escape",
   "minWidth": 0,
@@ -115,7 +115,7 @@
     "notes": [
       {
         "name": "How to read this sheet",
-        "content": "WHAT THIS SHEET IS\n\nOne group per verb family. Each shows the component the family drives, and beside it every\nverb that can be called on it — 563 across 32 families.\n\nHOW TO RUN THE PASS\n\n  1. Open the Console (Display panel → Console) and pick a component.\n  2. Call verbs off the card beside it and watch the component, not the console. A verb\n     that returns cleanly and changes nothing on screen is the failure this sheet exists\n     to find — the reducer tests already prove the return value.\n  3. Work down a family before moving on. Families are independent; a broken one is usually\n     broken throughout.\n\nWHAT A FAILURE LOOKS LIKE\n\n  - a verb that throws, or that reports success and moves nothing\n  - a toggle verb that only ever turns on\n  - a group headed \"NO COMPONENT carries section ...\" — an orphaned family, which means the\n    section was renamed or moved and the verbs now address nothing\n  - a component that renders but ignores its whole family\n\nWHAT IT CANNOT PROVE\n\nThat a verb does the RIGHT thing — only that it does something visible. Correctness of the\nreducers is componentVerbs.test.js and componentScriptPatches.test.js; this sheet is where\nthe two halves meet, and it is the only place the component and its API are on screen\ntogether."
+        "content": "WHAT THIS SHEET IS\n\nOne group per verb family. Each shows the component the family drives, and beside it every\nverb that can be called on it — 573 across 32 families.\n\nHOW TO RUN THE PASS\n\n  1. Open the Console (Display panel → Console) and pick a component.\n  2. Call verbs off the card beside it and watch the component, not the console. A verb\n     that returns cleanly and changes nothing on screen is the failure this sheet exists\n     to find — the reducer tests already prove the return value.\n  3. Work down a family before moving on. Families are independent; a broken one is usually\n     broken throughout.\n\nWHAT A FAILURE LOOKS LIKE\n\n  - a verb that throws, or that reports success and moves nothing\n  - a toggle verb that only ever turns on\n  - a group headed \"NO COMPONENT carries section ...\" — an orphaned family, which means the\n    section was renamed or moved and the verbs now address nothing\n  - a component that renders but ignores its whole family\n\nWHAT IT CANNOT PROVE\n\nThat a verb does the RIGHT thing — only that it does something visible. Correctness of the\nreducers is componentVerbs.test.js and componentScriptPatches.test.js; this sheet is where\nthe two halves meet, and it is the only place the component and its API are on screen\ntogether."
       }
     ]
   },
@@ -1990,10 +1990,10 @@
     },
     {
       "_children": {
-        "Core": {"name":"group_Curve_Display_curveDisplay_A_filter_s_frequency_response_drawn_the_type_and_slope_where_the_cutoff_sits_and_how_tall_the_resonance_peak_is_and_the_controls_it_follows_","id":"qa_group_30","controlType":"Label"},
+        "Core": {"name":"group_Curve_Display_curveDisplay_A_frequency_response_drawn_one_filter_s_type_slope_cutoff_and_resonance_and_the_controls_they_follow_or_an_equaliser_s_bands_","id":"qa_group_30","controlType":"Label"},
         "Transform": {"x":28,"y":8154,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
-        "Text": {"content":"Curve Display — curveDisplay.*  (A filter's frequency response, drawn: the type and slope, where the cutoff sits and how tall the resonance peak is, and the controls it follows.)","_children":{"Font":{"size":13,"bold":true}}},
+        "Text": {"content":"Curve Display — curveDisplay.*  (A frequency response, drawn: one filter's type, slope, cutoff and resonance and the controls they follow, or an equaliser's bands.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
       },
       "_type": "Control"
@@ -2020,7 +2020,7 @@
         "Core": {"name":"caption_qa_cap_61","id":"qa_cap_61","controlType":"Label"},
         "Transform": {"x":292,"y":8190,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
-        "Text": {"content":"17 verbs","_children":{"Font":{"size":11}}},
+        "Text": {"content":"27 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
       },
       "_type": "Control"
@@ -2028,9 +2028,9 @@
     {
       "_children": {
         "Core": {"name":"verbs_curvedisplay","id":"qa05_curvedisplay_verbs","controlType":"Label"},
-        "Transform": {"x":292,"y":8212,"width":470,"height":133},
+        "Transform": {"x":292,"y":8212,"width":470,"height":198},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
-        "Text": {"content":"curveDisplay.type(enum)       curveDisplay.peak(num)\ncurveDisplay.slope(enum)      curveDisplay.editable[on]\ncurveDisplay.cutoff(num)      curveDisplay.showGrid[on]\ncurveDisplay.resonance(num)   curveDisplay.showLabels[on]\ncurveDisplay.cutoffSource(link)curveDisplay.showDot[on]\ncurveDisplay.resonanceSource(link)curveDisplay.showReadout[on]\ncurveDisplay.typeSource(link) curveDisplay.filled[on]\ncurveDisplay.lowest(num)      curveDisplay.read(read)\ncurveDisplay.highest(num)","_children":{"Font":{"family":"monospace","size":10}}},
+        "Text": {"content":"curveDisplay.mode(enum)       curveDisplay.highest(num)\ncurveDisplay.bandKind(item)   curveDisplay.peak(num)\ncurveDisplay.bandFrequency(item)curveDisplay.editable[on]\ncurveDisplay.bandGain(item)   curveDisplay.showGrid[on]\ncurveDisplay.bandWidth(item)  curveDisplay.showLabels[on]\ncurveDisplay.gainRange(num)   curveDisplay.showDot[on]\ncurveDisplay.type(enum)       curveDisplay.showReadout[on]\ncurveDisplay.slope(enum)      curveDisplay.filled[on]\ncurveDisplay.cutoff(num)      curveDisplay.read(read)\ncurveDisplay.resonance(num)   curveDisplay.size(size)\ncurveDisplay.cutoffSource(link)curveDisplay.fill(fill)\ncurveDisplay.resonanceSource(link)curveDisplay.insert(insert)\ncurveDisplay.typeSource(link) curveDisplay.remove(remove)\ncurveDisplay.lowest(num)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
       },
       "_type": "Control"
@@ -2038,7 +2038,7 @@
     {
       "_children": {
         "Core": {"name":"group_Menu_Bar_menuBar_A_row_of_titles_that_each_drop_a_menu_what_opens_a_menu_where_the_titles_sit_on_the_bar_and_how_tall_the_rows_of_the_menus_are_A_row_is_changed_by_ce_ui_menuRow_","id":"qa_group_31","controlType":"Label"},
-        "Transform": {"x":28,"y":8386,"width":1544,"height":26},
+        "Transform": {"x":28,"y":8444,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Menu Bar — menuBar.*  (A row of titles that each drop a menu: what opens a menu, where the titles sit on the bar, and how tall the rows of the menus are. A row is changed by `ce.ui.menuRow`.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -2048,7 +2048,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_62","id":"qa_cap_62","controlType":"Label"},
-        "Transform": {"x":28,"y":8422,"width":320,"height":18},
+        "Transform": {"x":28,"y":8480,"width":320,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"MenuBar — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2058,14 +2058,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_menubar","id":"qa05_menubar_component","controlType":"MenuBar"},
-        "Transform": {"x":28,"y":8444}
+        "Transform": {"x":28,"y":8502}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_63","id":"qa_cap_63","controlType":"Label"},
-        "Transform": {"x":372,"y":8422,"width":470,"height":18},
+        "Transform": {"x":372,"y":8480,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"4 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2075,7 +2075,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_menubar","id":"qa05_menubar_verbs","controlType":"Label"},
-        "Transform": {"x":372,"y":8444,"width":470,"height":54},
+        "Transform": {"x":372,"y":8502,"width":470,"height":54},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"menuBar.opens(enum)           menuBar.density(enum)\nmenuBar.align(enum)           menuBar.read(read)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}

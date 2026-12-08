@@ -17354,7 +17354,116 @@ Good to know:
 
 #### ce.components.curvedisplay: Curve Display
 
-A filter's frequency response, drawn: the type and slope, where the cutoff sits and how tall the resonance peak is, and the controls it follows.
+A frequency response, drawn: one filter's type, slope, cutoff and resonance and the controls they follow, or an equaliser's bands.
+
+##### `ce.components.curvedisplay.mode(target, mode) -> boolean`
+
+Set whether it draws one filter or an equaliser.
+
+Example: `ce.components.curvedisplay.mode("Filter", "eq")` draws the equaliser's bands, added together.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `mode` (text, required): "filter": one filter, from `type()`, `slope()`, `cutoff()` and `resonance()`, with a dot at its cutoff.<br>"eq": its bands added together, with a dot for each.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Each mode keeps its own settings: changing mode loses neither.
+- Default: "filter".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayMode`.*
+
+##### `ce.components.curvedisplay.bandKind(target, index, kind) -> boolean`
+
+Set what one equaliser band is, by its number.
+
+Example: `ce.components.curvedisplay.bandKind("Filter", 1, "lowshelf")` makes band 1 a low shelf.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `index` (number, required): Band number, counted from 1.<br>A fraction: rounded.<br>Not one of the bands: rejected with a console error.
+- `kind` (text, required): "lowshelf": lifts or lowers everything below its frequency.<br>"peak": a bell, lifting or lowering a band around its frequency.<br>"highshelf": lifts or lowers everything above its frequency.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Drawn only while `mode()` is "eq".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayBandKind`.*
+
+##### `ce.components.curvedisplay.bandFrequency(target, index, freq) -> boolean`
+
+Set where one equaliser band sits, by its number.
+
+Example: `ce.components.curvedisplay.bandFrequency("Filter", 2, 0.5)` puts band 2 halfway along the plot.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `index` (number, required): Band number, counted from 1.<br>A fraction: rounded.<br>Not one of the bands: rejected with a console error.
+- `freq` (number, required): Part of the way from `lowest()` to `highest()`, even in octaves.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While the band's frequency follows a control, set in the inspector, that control's value is drawn instead.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayBandFrequency`.*
+
+##### `ce.components.curvedisplay.bandGain(target, index, gain) -> boolean`
+
+Set how much one equaliser band boosts or cuts, by its number.
+
+Example: `ce.components.curvedisplay.bandGain("Filter", 2, 0.75)` boosts band 2 by half of the range.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `index` (number, required): Band number, counted from 1.<br>A fraction: rounded.<br>Not one of the bands: rejected with a console error.
+- `gain` (number, required): 0.5: flat.<br>1: a boost of `gainRange()` dB.<br>0: a cut of as much.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While the band's gain follows a control, set in the inspector, that control's value is drawn instead.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayBandGain`.*
+
+##### `ce.components.curvedisplay.bandWidth(target, index, q) -> boolean`
+
+Set how narrow one equaliser bell is, by its number.
+
+Example: `ce.components.curvedisplay.bandWidth("Filter", 2, 0.8)` narrows band 2 to a sharp bell.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `index` (number, required): Band number, counted from 1.<br>A fraction: rounded.<br>Not one of the bands: rejected with a console error.
+- `q` (number, required): 0: broad, a Q of 0.4.<br>1: narrow, a Q of 10.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A shelf has no width: kept, and drawn when the band is made a bell.
+- While the band's width follows a control, set in the inspector, that control's value is drawn instead.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayBandWidth`.*
+
+##### `ce.components.curvedisplay.gainRange(target, gainRange) -> boolean`
+
+Set how far an equaliser band boosts and cuts at the ends of its gain.
+
+Example: `ce.components.curvedisplay.gainRange("Filter", 15)` draws full gain as 15 dB up, and none as 15 dB down.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `gainRange` (number, required): Decibels.<br>Range: 1 ↔ 48.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The plot grows to fit it.
+- Default: 18.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayGainRange`.*
 
 ##### `ce.components.curvedisplay.type(target, type) -> boolean`
 
@@ -17652,11 +17761,82 @@ Example: `ce.components.curvedisplay.read("Filter")` gives every setting as a ta
 
 Good to know:
 
-- `read(target)`: every setting as a table, by verb name.
+- `read(target)`: every setting as a table, by verb name. `read(target, "bandFrequency")`: the whole list; `read(target, "bandFrequency", 3)`: one band, counted from 1.
 - Returns the value.
 - Rejected: no result, with a console error.
 
 *Short name: `curveDisplayRead`.*
+
+##### `ce.components.curvedisplay.size(target [, name]) -> number|table`
+
+Read how many elements a list has.
+
+Example: `ce.components.curvedisplay.size("Filter")` gives the length of every list as a table.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): A list verb of this component, by name.<br>Left out: every list, as a table.<br>Not a list verb: rejected with a console error.
+
+Good to know:
+
+- `size(target)`: every list as a table, by verb name; `size(target, "bandFrequency")`: one number.
+- Returns the number.
+- Rejected: no result, with a console error.
+
+*Short name: `curveDisplaySize`.*
+
+##### `ce.components.curvedisplay.fill(target, name, values) -> boolean`
+
+Write a whole list in one call.
+
+Example: `ce.components.curvedisplay.fill("Filter", "bandKind", {"lowshelf", "peak"})` writes bands 1 and 2.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb: rejected with a console error.
+- `values` (list, required): A list, one value per element from the first.<br>Longer than the list: rejected with a console error.<br>Not a list: rejected with a console error.
+
+Good to know:
+
+- One undo step for the whole list, instead of one per element.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayFill`.*
+
+##### `ce.components.curvedisplay.insert(target, name [, index]) -> boolean`
+
+Add one element to a list.
+
+Example: `ce.components.curvedisplay.insert("Filter", "bandFrequency")` adds a band at the end.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb, or a list that cannot grow: rejected with a console error.
+- `index` (number, optional): Position of the new element, counted from 1.<br>A fraction: rounded.<br>Left out: after the last.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- The new element is the canvas's own template. Appended; with an index, inserted before that position, counted from 1.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayInsert`.*
+
+##### `ce.components.curvedisplay.remove(target, name [, index]) -> boolean`
+
+Remove one element from a list.
+
+Example: `ce.components.curvedisplay.remove("Filter", "bandFrequency")` removes the last band.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb, or a list that cannot shrink: rejected with a console error.
+- `index` (number, optional): Element number, counted from 1.<br>A fraction: rounded.<br>Left out: the last.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- The last; with an index, that one, counted from 1. An element the component needs stays: an envelope keeps its endpoints.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayRemove`.*
 
 
 ### Layout

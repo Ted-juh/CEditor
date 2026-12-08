@@ -815,8 +815,8 @@ number, a bar, a needle or a small graph.
 
 ### A curve display
 
-A **Curve Display** (**Insert > Layout & Display > Curve Display**) draws a filter's frequency
-response: flat where the sound passes, falling away where it is cut, with a peak at the cutoff that
+A **Curve Display** (**Insert > Layout & Display > Curve Display**) draws a frequency response,
+of one filter or of an equaliser. A filter's first: flat where the sound passes, falling away where it is cut, with a peak at the cutoff that
 grows with the resonance. It is the picture a synth's own screen shows above its filter knobs.
 
 It holds no value a synth hears. On its **Curve** tab, under **Follows**, point it at the controls
@@ -832,7 +832,9 @@ In Preview, drag the dot: sideways moves the linked Cutoff control and up and do
 Resonance control, and they send whatever they are bound to, as if you had turned them. Hold Shift
 for a tenth of the movement. Nothing jumps when you press: the dot moves from where it is. With no
 control linked, the dot moves the display's own **Cutoff** and **Resonance**, which is all it shows
-on the canvas while you are editing. Turn **Editable** off for a display that only shows.
+on the canvas while you are editing. Preview is a rehearsal, so leaving it puts those two back; in
+an exported plugin they stay where the dot was left. Turn **Editable** off for a display that only
+shows.
 
 The curve is a textbook filter, low-pass, high-pass, band-pass or notch at 12 or 24 dB per octave.
 It is not a model of your synth's filter, and no synth says where a cutoff of 64 sits in hertz. So
@@ -840,6 +842,17 @@ the left and right edges of the plot are yours to set, under **Scale**: **Lowest
 cutoff control at its minimum sits and **Highest** where it sits at its maximum. Take them from the
 synth's manual if the readout in the corner should match the instrument, or turn **Readout** off.
 **Peak** is how tall full resonance is drawn.
+
+Set **Draws** to **Equaliser** and the same control draws an equaliser instead: several bands
+added together, shaded up and down from the 0 dB line, with a numbered dot for each band. Under
+**Bands**, each band is a **Low shelf**, a **Bell** or a **High shelf** with a frequency, a gain
+(0.5 is flat) and, for a bell, a width; **+ Add** adds one and the cross removes one. Under its
+three numbers each band has three pickers, for the controls its frequency, gain and width follow.
+In Preview, press on a band's dot and drag: sideways moves its Frequency control and up and down
+its Gain control, and the corner reads out that band's frequency and gain while you hold it. A
+press between the dots takes hold of nothing. **Range**, under **Scale**, is how many dB a band
+boosts at full gain and cuts at none: take it from the instrument, 15 for an equaliser of plus and
+minus 15 dB. A shelf's corner and a bell's width are textbook shapes too, as the filter's are.
 
 A control set draws it as it draws an envelope: the set's accent for the curve, its field colour
 behind, and a line as heavy as the set's other drawing.

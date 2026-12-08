@@ -53,6 +53,12 @@ export const COMPONENT_ELEMENT_TEMPLATES = {
     colour: ['FF5B9BD5', 'FFF2C94C', 'FF39D98A', 'FF9B8AFF', 'FFF2994A'][list.length % 5],
     muted: false,
   }),
+  // An equaliser band: a flat bell in the middle of the plot, following nothing.
+  'Curve.bands': (list) => ({
+    id: uniqueElementId('b', list),
+    kind: 'peak', freq: 0.5, gain: 0.5, q: 0.35,
+    freqSourceId: '', gainSourceId: '', qSourceId: '',
+  }),
   'TabContainer.pages': (list) => ({
     id: uniqueElementId('p', list),
     label: `Page ${list.length + 1}`,
@@ -131,6 +137,8 @@ export function componentListWithoutElement(section, field, list, at) {
   if (!Number.isInteger(at) || at < 0 || at >= current.length) return null;
   // A step sequencer keeps one track: with none there is no row left to put a step on.
   if (section === 'StepSequencer' && field === 'tracks' && current.length <= 1) return null;
+  // An equaliser keeps one band: with none it is a flat line with nothing to take hold of.
+  if (section === 'Curve' && field === 'bands' && current.length <= 1) return null;
   // A tab container keeps one page: with none there is nowhere for its controls to be.
   if (section === 'TabContainer' && field === 'pages' && current.length <= 1) return null;
   return current.filter((_, i) => i !== at);

@@ -103,7 +103,8 @@
     joystickConfig, joystickPos, joystickGeometry, joyFromPx,
   } from '../utils/joystickLayout.js';
   import {
-    curveConfig, curveFilter, curveGeometry, curveDrag, curveNormal,
+    curveConfig, curveFilter, curveGeometry, curveDrag, curveNormal, curveMode, curveBands,
+    curveBandAt, curveBandDrag,
   } from '../utils/curveLayout.js';
   import { liveValuePatch } from '../scripting/liveValue.js';
   import {
@@ -2836,7 +2837,8 @@
   // linked envelope's way, above). An axis with no link moves the display's own stored value.
   const CURVE_PAD = 10;
   const CURVE_AXES = ['cutoff', 'resonance'];
-  let curveDragState = null; // { id, start, startPoint, sources, locked, changed } while dragging the dot
+  const CURVE_BAND_AXES = ['freq', 'gain', 'q'];
+  let curveDragState = null; // { id, band, axes, start, startPoint, sources, locked, changed } while dragging a dot
   function isCurveControl(control) {
     return String(control?._children?.Core?.controlType ?? '') === 'CurveDisplay';
   }
@@ -2844,11 +2846,15 @@
     const t = control?._children?.Transform ?? {};
     return curveGeometry(numberOr(t.width, 0), numberOr(t.height, 0), CURVE_PAD);
   }
-  // The linked control for one axis, when it is there and still produces a value.
-  function curveSource(control, axis) {
-    const id = String(curveConfig(control)[`${axis}SourceId`] ?? '');
+  // A linked control, when it is there and still produces a value.
+  function curveSourceById(sourceId) {
+    const id = String(sourceId ?? '');
     const source = id ? controlById(id) : null;
     return source && isRangeBehavior(getBehavior(source)) ? source : null;
+  }
+  // The linked control for one of the filter's two values.
+  function curveSource(control, axis) {
+    return curveSourceById(curveConfig(control)[`${axis}SourceId`]);
   }
   // What the links say right now: { cutoff, resonance, typeText }, each absent where there is no
   // link. An unlinked axis reads the drag in progress, if there is one.
@@ -2866,11 +2872,34 @@
     if (typeSource) live.typeText = String(lcdSourceInfo(typeSource)?.text ?? '');
     return live;
   }
+  // The same for an equaliser: beside each band, what its three links say, and for an unlinked
+  // value the drag in progress.
+  function curveLiveBands(control) {
+    const own = sessionFor(control)?.curveBands ?? {};
+    const bands = Array.isArray(curveConfig(control).bands) ? curveConfig(control).bands : [];
+    return bands.map((band, index) => {
+      const live = {};
+      for (const axis of CURVE_BAND_AXES) {
+        const source = curveSourceById(band?.[`${axis}SourceId`]);
+        const at = source ? curveNormal(lcdSourceValueRange(source)) : null;
+        if (at !== null) live[axis] = at;
+        else if (own[index]?.[axis] !== undefined) live[axis] = own[index][axis];
+      }
+      return live;
+    });
+  }
   function applyCurveValueSource(control, resolved) {
     if (!isCurveControl(control)) return resolved;
     const base = resolved?.control ?? control;
     const curve = base?._children?.Curve;
     if (!curve) return resolved;
+    if (curveMode(curve) === 'eq') {
+      const live = curveLiveBands(control);
+      const active = sessionFor(control)?.curveActiveBand;
+      if (!Number.isInteger(active) && !live.some((band) => Object.keys(band).length)) return resolved;
+      const next = { ...curve, __bands: live, __activeBand: active };
+      return { ...resolved, control: { ...base, _children: { ...base._children, Curve: next } } };
+    }
     const live = curveLive(control);
     if (live.cutoff === undefined && live.resonance === undefined && live.typeText === undefined) return resolved;
     const next = { ...curve, __cutoff: live.cutoff, __resonance: live.resonance, __typeText: live.typeText };
@@ -2888,44 +2917,65 @@
     rememberParameter(id);
     return true;
   }
-  // Pointer-down on a curve display: take hold of the dot from wherever the pointer is. The drag
-  // is relative, so a press moves nothing: a jump to the pointer would be a jump in the filter.
+  // Pointer-down on a curve display: take hold of a dot. The filter's from wherever the pointer
+  // is; an equaliser's by pressing on it, since it has several. The drag is relative, so a press
+  // moves nothing: a jump to the pointer would be a jump in the sound.
   function handleCurvePointerDown(control, localPoint) {
     if (!isCurveControl(control) || curveConfig(control).editable === false) return false;
-    const filter = curveFilter(curveConfig(control), curveLive(control));
+    const cfg = curveConfig(control);
+    let band = -1, axes = CURVE_AXES, start, linkOf = (axis) => cfg[`${axis}SourceId`];
+    if (curveMode(cfg) === 'eq') {
+      const bands = curveBands(cfg, curveLiveBands(control));
+      band = curveBandAt(bands, curveGeomFor(control), cfg, localPoint.x, localPoint.y,
+        Math.max(14, numberOr(cfg.dotRadius, 6) + 8));
+      if (band < 0) return false;
+      axes = ['freq', 'gain'];
+      start = { freq: bands[band].freq, gain: bands[band].gain };
+      linkOf = (axis) => cfg.bands[band]?.[`${axis}SourceId`];
+      patchControlSession(getControlId(control), { curveActiveBand: band });
+    } else {
+      const filter = curveFilter(cfg, curveLive(control));
+      start = { cutoff: filter.cutoff, resonance: filter.resonance };
+    }
     const sources = {}, locked = {};
-    for (const axis of CURVE_AXES) {
-      const source = curveSource(control, axis);
+    for (const axis of axes) {
+      const source = curveSourceById(linkOf(axis));
       if (!source) continue;
       if (isDisabled(source) || isReadOnly(source)) { locked[axis] = true; continue; }
       sources[axis] = getControlId(source);
       // The source's echo guard: what it sends must not come back and fight the hand.
       updatePanelPreviewSession(sources[axis], { dragging: true });
     }
-    curveDragState = { id: getControlId(control), start: { cutoff: filter.cutoff, resonance: filter.resonance },
-      startPoint: localPoint, sources, locked, changed: new Set() };
+    curveDragState = { id: getControlId(control), band, axes, start, startPoint: localPoint, sources, locked, changed: new Set() };
     return true;
   }
   function moveCurveDrag(control, local, fine) {
     const drag = curveDragState;
-    const next = curveDrag(drag.start, local.x - drag.startPoint.x, local.y - drag.startPoint.y,
-      curveGeomFor(control), curveConfig(control), fine);
+    const dx = local.x - drag.startPoint.x, dy = local.y - drag.startPoint.y;
+    const next = drag.band >= 0
+      ? curveBandDrag(drag.start, dx, dy, curveGeomFor(control), curveConfig(control), fine)
+      : curveDrag(drag.start, dx, dy, curveGeomFor(control), curveConfig(control), fine);
     const own = {};
-    for (const axis of CURVE_AXES) {
+    for (const axis of drag.axes) {
       if (drag.locked[axis]) continue;
       const source = drag.sources[axis] ? controlById(drag.sources[axis]) : null;
       if (source) { if (writeCurveSource(source, next[axis], true)) drag.changed.add(axis); }
       else own[axis] = next[axis];
     }
-    if (Object.keys(own).length) {
-      patchControlSession(getControlId(control), { curvePos: { ...(sessionFor(control)?.curvePos ?? {}), ...own } });
+    if (!Object.keys(own).length) return;
+    const session = sessionFor(control);
+    if (drag.band >= 0) {
+      const held = session?.curveBands ?? {};
+      patchControlSession(getControlId(control), { curveBands: { ...held, [drag.band]: { ...(held[drag.band] ?? {}), ...own } } });
+    } else {
+      patchControlSession(getControlId(control), { curvePos: { ...(session?.curvePos ?? {}), ...own } });
     }
   }
   function finishCurveDrag(control, cancelled = false) {
     const drag = curveDragState;
     if (!drag) return false;
     curveDragState = null;
-    for (const axis of CURVE_AXES) {
+    for (const axis of drag.axes) {
       const source = drag.sources[axis] ? controlById(drag.sources[axis]) : null;
       if (!source) continue;
       // The last value again, as a commit; or, cancelled, the value the drag started from.
@@ -2935,14 +2985,25 @@
       // Clear the source's echo guard even if the drag did not change a value.
       updatePanelPreviewSession(drag.sources[axis], { dragging: false });
     }
-    const own = sessionFor(control)?.curvePos;
+    const id = getControlId(control);
+    const session = sessionFor(control);
+    if (drag.band >= 0) {
+      const own = session?.curveBands?.[drag.band];
+      const bands = curveConfig(control).bands;
+      if (own && !cancelled && Array.isArray(bands)) {
+        updateControlProperty(id, 'Curve.bands', bands.map((band, index) => (index === drag.band ? { ...band, ...own } : band)));
+      }
+      patchControlSession(id, { curveBands: undefined, curveActiveBand: undefined });
+      return true;
+    }
+    const own = session?.curvePos;
     if (own && typeof own === 'object') {
       if (!cancelled) {
         for (const axis of CURVE_AXES) {
-          if (own[axis] !== undefined) updateControlProperty(getControlId(control), `Curve.${axis}`, own[axis]);
+          if (own[axis] !== undefined) updateControlProperty(id, `Curve.${axis}`, own[axis]);
         }
       }
-      patchControlSession(getControlId(control), { curvePos: undefined });
+      patchControlSession(id, { curvePos: undefined });
     }
     return true;
   }

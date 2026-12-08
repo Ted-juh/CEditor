@@ -49,8 +49,21 @@ export function curveRange(cfg) {
 export function curvePeakDb(cfg) {
   return clamp(num(cfg?.resonanceDb, 18), 0, 48);
 }
-/** The plot's vertical range in dB. */
+/** What it draws: one filter, or an equaliser's bands added together. */
+export const CURVE_MODES = ['filter', 'eq'];
+export function curveMode(cfg) {
+  return String(cfg?.mode ?? '').trim().toLowerCase() === 'eq' ? 'eq' : 'filter';
+}
+/** How far an equaliser band boosts or cuts at the top and bottom of its gain, in dB. */
+export function curveGainDb(cfg) {
+  return clamp(num(cfg?.gainDb, 18), 1, 48);
+}
+/** The plot's vertical range in dB: a filter's falls away below 0, an equaliser's is even about it. */
 export function curveDbRange(cfg) {
+  if (curveMode(cfg) === 'eq') {
+    const reach = curveGainDb(cfg) + CURVE_HEADROOM_DB;
+    return { top: reach, bottom: -reach };
+  }
   return { top: curvePeakDb(cfg) + CURVE_HEADROOM_DB, bottom: CURVE_FLOOR_DB };
 }
 
@@ -228,4 +241,105 @@ export function curveFilter(cfg, live = {}) {
     cutoff: clamp01(num(live.cutoff ?? cfg?.cutoff, 0.6)),
     resonance: clamp01(num(live.resonance ?? cfg?.resonance, 0.3)),
   };
+}
+
+// --- Equaliser mode: several bands, each a shelf or a bell, added together ------------------
+
+/** The kinds of band. The editor's picker and the script verb both read this. */
+export const CURVE_BAND_KINDS = ['lowshelf', 'peak', 'highshelf'];
+export function curveBandKind(value) {
+  const kind = String(value ?? '').trim().toLowerCase();
+  return CURVE_BAND_KINDS.includes(kind) ? kind : 'peak';
+}
+
+/**
+ * The bands the display draws: its own, each as { id, kind, freq, gain, q } with the three
+ * values 0..1, and whatever its sources say laid over them. `live` is a list beside the bands,
+ * each entry { freq, gain, q } with a value only where that band has a source (or a drag).
+ * A gain of 0.5 is flat.
+ */
+export function curveBands(cfg, live = []) {
+  return (Array.isArray(cfg?.bands) ? cfg.bands : []).map((band, index) => {
+    const over = live?.[index] ?? {};
+    return {
+      id: String(band?.id ?? index),
+      kind: curveBandKind(band?.kind),
+      freq: clamp01(num(over.freq ?? band?.freq, 0.5)),
+      gain: clamp01(num(over.gain ?? band?.gain, 0.5)),
+      q: clamp01(num(over.q ?? band?.q, 0.35)),
+    };
+  });
+}
+/** One band's boost or cut in dB. */
+export function curveBandDb(band, cfg) {
+  return (clamp01(num(band?.gain, 0.5)) * 2 - 1) * curveGainDb(cfg);
+}
+/** A bell's Q for a width of 0..1: 0 is broad (0.4), 1 is narrow (10). */
+export function curveBandQ(band) {
+  return 0.4 * Math.pow(25, clamp01(num(band?.q, 0.35)));
+}
+// One band's gain (as a ratio) at w = f / its own frequency. The analogue prototypes of the
+// usual equaliser sections; a shelf's corner is fixed at the flat Q, so Width is a bell's only.
+function bandGain(kind, w, db, q) {
+  if (db === 0) return 1;
+  const a = Math.pow(10, db / 40);
+  const w2 = w * w;
+  if (kind === 'peak') {
+    const up = (1 - w2) * (1 - w2), across = w * w;
+    return Math.sqrt((up + across * (a / q) * (a / q)) / (up + across / ((a * q) * (a * q))));
+  }
+  const mid = (Math.sqrt(a) * w / FLAT_Q) * (Math.sqrt(a) * w / FLAT_Q);
+  const low = (a - w2) * (a - w2) + mid, high = (1 - a * w2) * (1 - a * w2) + mid;
+  return kind === 'lowshelf' ? a * Math.sqrt(low / high) : a * Math.sqrt(high / low);
+}
+/** The equaliser's response in dB at one frequency: every band's, added. */
+export function curveEqDbAt(hz, bands, cfg) {
+  let db = 0;
+  for (const band of bands ?? []) {
+    const gain = bandGain(band.kind, num(hz, 1) / curveHz(band.freq, cfg), curveBandDb(band, cfg), curveBandQ(band));
+    db += 20 * Math.log10(Math.max(gain, 1e-10));
+  }
+  return db;
+}
+/** The equaliser's curve as plot points, with one exactly at each band. */
+export function curveEqPoints(bands, geom, cfg, stepPx = 2) {
+  const { low, high } = curveRange(cfg);
+  const count = Math.max(2, Math.ceil(geom.w / Math.max(0.5, stepPx)) + 1);
+  const at = [];
+  for (let i = 0; i < count; i += 1) at.push(i / (count - 1));
+  for (const band of bands ?? []) at.push(band.freq);
+  at.sort((a, b) => a - b);
+  return at.map((t) => {
+    const hz = low * Math.pow(high / low, t);
+    return { x: geom.x0 + t * geom.w, y: curveYForDb(curveEqDbAt(hz, bands, cfg), geom, cfg) };
+  });
+}
+/** A band's dot: at its frequency and its own gain, whatever its neighbours add there. */
+export function curveBandPx(band, geom, cfg) {
+  return { px: geom.x0 + band.freq * geom.w, py: curveYForDb(curveBandDb(band, cfg), geom, cfg) };
+}
+/** The band whose dot is nearest a point and within `radius` of it, by its place in the list; or -1. */
+export function curveBandAt(bands, geom, cfg, x, y, radius = 14) {
+  let best = -1, bestAt = radius;
+  (bands ?? []).forEach((band, index) => {
+    const dot = curveBandPx(band, geom, cfg);
+    const d = Math.hypot(dot.px - num(x, 0), dot.py - num(y, 0));
+    if (d <= bestAt) { best = index; bestAt = d; }
+  });
+  return best;
+}
+/** A drag of a band's dot: sideways is its frequency, up and down its gain, the dot under the pointer. */
+export function curveBandDrag(start, dxPx, dyPx, geom, cfg, fine = false) {
+  const { top, bottom } = curveDbRange(cfg);
+  const scale = fine ? 0.1 : 1;
+  const dbPerPx = (top - bottom) / geom.h;
+  return {
+    freq: clamp01(num(start?.freq, 0.5) + (num(dxPx, 0) / geom.w) * scale),
+    gain: clamp01(num(start?.gain, 0.5) - ((num(dyPx, 0) * dbPerPx) / (2 * curveGainDb(cfg))) * scale),
+  };
+}
+/** "+6.0 dB", "-12.5 dB", "0.0 dB". */
+export function formatCurveDb(db) {
+  const n = Math.round(num(db, 0) * 10) / 10;
+  return `${n > 0 ? '+' : ''}${n.toFixed(1)} dB`;
 }

@@ -2,7 +2,8 @@
   import { controlSources } from '../utils/controlSources.js';
   import { getSection, updateControlProperty } from '../stores/controls.js';
   import { activePanel } from '../stores/panels.js';
-  import { CURVE_FILTER_TYPES, CURVE_SLOPES, curveSlope } from '../utils/curveLayout.js';
+  import { CURVE_FILTER_TYPES, CURVE_SLOPES, CURVE_MODES, CURVE_BAND_KINDS, curveSlope, curveMode, curveBandKind } from '../utils/curveLayout.js';
+  import { componentListWithElement, componentListWithoutElement } from '../utils/componentElements.js';
   import PropertyCell from '../properties/PropertyCell.svelte';
   import NumberCell from '../properties/NumberCell.svelte';
   import PropertySection from '../properties/PropertySection.svelte';
@@ -12,6 +13,7 @@
   import Link2 from 'lucide-svelte/icons/link-2';
   import Ruler from 'lucide-svelte/icons/ruler';
   import Monitor from 'lucide-svelte/icons/monitor';
+  import SlidersHorizontal from 'lucide-svelte/icons/sliders-horizontal';
 
   let { control = null } = $props();
 
@@ -31,10 +33,32 @@
   function num(v, f = 0) { const n = Number(v); return Number.isFinite(n) ? n : f; }
   const unit = (v, f) => Math.max(0, Math.min(1, num(v, f)));
   const on = (prop) => c?.[prop] !== false;
+
+  const MODE_LABELS = { filter: 'One filter', eq: 'Equaliser' };
+  const BAND_LABELS = { lowshelf: 'Low shelf', peak: 'Bell', highshelf: 'High shelf' };
+  let eq = $derived(curveMode(c) === 'eq');
+  let bands = $derived(Array.isArray(c?.bands) ? c.bands : []);
+  function setBand(index, key, value) {
+    set('bands', bands.map((band, i) => (i === index ? { ...band, [key]: value } : band)));
+  }
+  function addBand() {
+    const next = componentListWithElement('Curve', 'bands', bands, c);
+    if (next) set('bands', next);
+  }
+  function removeBand(index) {
+    const next = componentListWithoutElement('Curve', 'bands', bands, index);
+    if (next) set('bands', next);
+  }
 </script>
 
 {#if c}
   <PropertySection title="Curve" icon={ChartSpline}>
+    <PropertyCell label="Draws" span={4} hint="One filter, with a dot at its cutoff; or an equaliser, with several bands added together and a dot for each.">
+      <select class="val" data-curve-field="mode" value={eq ? 'eq' : 'filter'} onchange={(e) => set('mode', e.target.value)}>
+        {#each CURVE_MODES as mode (mode)}<option value={mode}>{MODE_LABELS[mode]}</option>{/each}
+      </select>
+    </PropertyCell>
+    {#if !eq}
     <PropertyCell label="Type" span={2} hint="The filter drawn. A linked Type selector overrides this while the panel runs.">
       <select class="val" data-curve-field="filterType" value={c.filterType ?? 'lowpass'} onchange={(e) => set('filterType', e.target.value)}>
         {#each CURVE_FILTER_TYPES as type (type)}<option value={type}>{TYPE_LABELS[type]}</option>{/each}
@@ -51,11 +75,45 @@
     <PropertyCell label="Resonance" span={1} compact hint="How tall the peak at the cutoff is, 0 to 1. A linked Resonance control overrides this while the panel runs.">
       <NumberCell label="Res" value={c.resonance ?? 0.3} min={0} max={1} step={0.01} defaultValue={0.3} onchange={(v) => set('resonance', unit(v, 0.3))} />
     </PropertyCell>
-    <PropertyCell label="Editable" span={1} hint="Drag the dot in preview: sideways for cutoff, up and down for resonance. It moves the linked controls, so whatever they send is sent.">
+    {/if}
+    <PropertyCell label="Editable" span={1} hint={eq
+      ? 'Drag a band\'s dot in preview: sideways for its frequency, up and down for its gain. It moves the linked controls, so whatever they send is sent.'
+      : 'Drag the dot in preview: sideways for cutoff, up and down for resonance. It moves the linked controls, so whatever they send is sent.'}>
       <PropertyToggle value={on('editable')} onchange={() => set('editable', !on('editable'))} />
     </PropertyCell>
   </PropertySection>
 
+  {#if eq}
+  <PropertySection title="Bands" icon={SlidersHorizontal}>
+    {#snippet tools()}
+      <button type="button" class="hdr-btn" title="Add a band" data-curve-action="add-band" onclick={addBand}>+ Add</button>
+    {/snippet}
+    {#each bands as band, index (band.id ?? index)}
+      <PropertyCell label={`Band ${index + 1}`} span={4} compact hint="A shelf lifts or lowers everything below (low) or above (high) its frequency; a bell lifts or lowers a band around it. Frequency is 0 to 1 from Lowest to Highest, gain 0 to 1 with 0.5 flat, and width, a bell's only, 0 broad to 1 narrow. Each follows the control picked under it, and dragging the band's dot moves the Frequency and Gain controls.">
+        <div class="band" data-curve-band={index + 1}>
+          <div class="band-row">
+            <span class="band-title">{index + 1}</span>
+            <select class="val" data-band-field="kind" value={curveBandKind(band.kind)} onchange={(e) => setBand(index, 'kind', e.target.value)}>
+              {#each CURVE_BAND_KINDS as kind (kind)}<option value={kind}>{BAND_LABELS[kind]}</option>{/each}
+            </select>
+            <button type="button" class="action-btn danger" title="Remove this band" disabled={bands.length <= 1} onclick={() => removeBand(index)}>✕</button>
+          </div>
+          <div class="band-row">
+            <NumberCell label="Freq" value={band.freq ?? 0.5} min={0} max={1} step={0.01} defaultValue={0.5} onchange={(v) => setBand(index, 'freq', unit(v, 0.5))} />
+            <NumberCell label="Gain" value={band.gain ?? 0.5} min={0} max={1} step={0.01} defaultValue={0.5} onchange={(v) => setBand(index, 'gain', unit(v, 0.5))} />
+            <NumberCell label="Width" value={band.q ?? 0.35} min={0} max={1} step={0.01} defaultValue={0.35} onchange={(v) => setBand(index, 'q', unit(v, 0.35))} />
+          </div>
+          {#each [['freqSourceId', 'Frequency'], ['gainSourceId', 'Gain'], ['qSourceId', 'Width']] as [key, what] (key)}
+            <select class="val" data-band-field={key} title={`The control this band's ${what.toLowerCase()} follows`} value={band[key] ?? ''} onchange={(e) => setBand(index, key, e.target.value)}>
+              <option value="">— {what}: its own —</option>
+              {#each rangeSources as s (s.id)}<option value={s.id}>{what}: {s.name}</option>{/each}
+            </select>
+          {/each}
+        </div>
+      </PropertyCell>
+    {/each}
+  </PropertySection>
+  {:else}
   <PropertySection title="Follows" icon={Link2}>
     <PropertyCell label="Cutoff" span={4} hint="A knob or slider. The curve moves as it does, and dragging the dot sideways moves it.">
       <select class="val" data-curve-field="cutoffSourceId" value={c.cutoffSourceId ?? ''} onchange={(e) => set('cutoffSourceId', e.target.value)}>
@@ -77,6 +135,8 @@
     </PropertyCell>
   </PropertySection>
 
+  {/if}
+
   <PropertySection title="Scale" icon={Ruler}>
     <PropertyCell label="Lowest (Hz)" span={2} compact hint="The frequency at the left edge, where a cutoff of 0 sits. The curve is a textbook filter and no device says where its cutoff is in hertz, so set these two from the instrument's manual if the readout should match it.">
       <NumberCell label="Low" value={c.lowestHz ?? 20} min={1} max={100000} step={1} defaultValue={20} onchange={(v) => set('lowestHz', Math.max(1, num(v, 20)))} />
@@ -84,22 +144,28 @@
     <PropertyCell label="Highest (Hz)" span={2} compact hint="The frequency at the right edge, where a cutoff of 1 sits.">
       <NumberCell label="High" value={c.highestHz ?? 20000} min={2} max={200000} step={1} defaultValue={20000} onchange={(v) => set('highestHz', Math.max(2, num(v, 20000)))} />
     </PropertyCell>
-    <PropertyCell label="Peak (dB)" span={2} compact hint="How tall the peak is drawn at full resonance.">
-      <NumberCell label="Peak" value={c.resonanceDb ?? 18} min={0} max={48} step={1} defaultValue={18} onchange={(v) => set('resonanceDb', Math.max(0, Math.min(48, num(v, 18))))} />
-    </PropertyCell>
+    {#if eq}
+      <PropertyCell label="Range (dB)" span={2} compact hint="How far a band boosts at a gain of 1 and cuts at a gain of 0. Take it from the instrument: an equaliser of plus and minus 15 dB is 15.">
+        <NumberCell label="Range" value={c.gainDb ?? 18} min={1} max={48} step={1} defaultValue={18} onchange={(v) => set('gainDb', Math.max(1, Math.min(48, num(v, 18))))} />
+      </PropertyCell>
+    {:else}
+      <PropertyCell label="Peak (dB)" span={2} compact hint="How tall the peak is drawn at full resonance.">
+        <NumberCell label="Peak" value={c.resonanceDb ?? 18} min={0} max={48} step={1} defaultValue={18} onchange={(v) => set('resonanceDb', Math.max(0, Math.min(48, num(v, 18))))} />
+      </PropertyCell>
+    {/if}
   </PropertySection>
 
   <PropertySection title="Display" icon={Monitor}>
     <PropertyCell label="Grid" span={1} hint="A line per decade (100 Hz, 1 kHz, 10 kHz) and every 12 dB.">
       <PropertyToggle value={on('showGrid')} onchange={() => set('showGrid', !on('showGrid'))} />
     </PropertyCell>
-    <PropertyCell label="Labels" span={1} hint="The frequency under each grid line.">
+    <PropertyCell label="Labels" span={1} hint="The frequency under each grid line, and in an equaliser each band's number on its dot.">
       <PropertyToggle value={on('showLabels')} onchange={() => set('showLabels', !on('showLabels'))} />
     </PropertyCell>
     <PropertyCell label="Dot" span={1} hint="The dot at the cutoff.">
       <PropertyToggle value={on('showDot')} onchange={() => set('showDot', !on('showDot'))} />
     </PropertyCell>
-    <PropertyCell label="Readout" span={1} hint="The cutoff in hertz, top left. As right as Lowest and Highest are.">
+    <PropertyCell label="Readout" span={1} hint="The cutoff in hertz, top left; in an equaliser, the frequency and gain of the band being dragged. As right as Lowest, Highest and Range are.">
       <PropertyToggle value={on('showReadout')} onchange={() => set('showReadout', !on('showReadout'))} />
     </PropertyCell>
     <PropertyCell label="Filled" span={1} hint="Shade the area under the curve.">
@@ -127,4 +193,12 @@
 <style>
   .val { box-sizing: border-box; width: 100%; min-width: 0; height: var(--pp-field-height, 26px); padding: var(--pp-field-padding, 0 6px); background: var(--pp-field-bg, #1A1A1A); border: 1px solid var(--pp-field-border, #333); border-radius: var(--pp-field-radius, 3px); color: var(--pp-field-fg, #DDD); font-size: var(--pp-field-font, 11px); font-family: inherit; outline: none; }
   .val:focus { border-color: var(--pp-field-focus, #5B9BD5); }
+  .band { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+  .band-row { display: flex; gap: 4px; align-items: center; }
+  .band-row > :global(*) { flex: 1 1 0; min-width: 0; }
+  .band-row > .action-btn { flex: 0 0 26px; }
+  .band-row > .band-title { flex: 0 0 18px; text-align: center; font-size: 11px; font-weight: 700; color: var(--pp-field-fg, #DDD); }
+  .hdr-btn, .action-btn { height: 22px; padding: 0 8px; background: var(--pp-field-bg, #1A1A1A); border: 1px solid var(--pp-field-border, #333); border-radius: 3px; color: var(--pp-field-fg, #DDD); font-size: 11px; cursor: pointer; }
+  .action-btn:disabled { opacity: 0.35; cursor: default; }
+  .action-btn.danger:hover:not(:disabled) { border-color: #C0392B; color: #E57373; }
 </style>

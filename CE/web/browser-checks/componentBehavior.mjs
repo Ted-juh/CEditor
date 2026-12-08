@@ -565,6 +565,61 @@ try {
     };
     await verify();await reopen(id);await tab('Curve');await verify();
   });
+  await check('Curve Display equaliser bands are added linked and dragged, one dot each, after reopening',async()=>{
+    const bound=parameterId=>({enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId,dryRun:true}]});
+    const id=await fixture('CurveDisplay',{Curve:{mode:'eq'}},[],[
+      {type:'Knob',sections:{Core:{name:'Mid Freq'},Transform:{x:400,y:50},DeviceBindings:bound('midFreq')}},
+      {type:'Knob',sections:{Core:{name:'Mid Gain'},Transform:{x:520,y:50},DeviceBindings:bound('midGain')}},
+    ]);
+    const svg=()=>node(id).locator('svg.curve'),dots=()=>svg().locator('circle.curve-band');
+    const at=async n=>({x:Number(await dots().nth(n-1).getAttribute('cx')),y:Number(await dots().nth(n-1).getAttribute('cy'))});
+    await tab('Curve');
+    assert.equal(await svg().getAttribute('data-mode'),'eq');assert.equal(await dots().count(),4,'four bands to start from');
+    await props.locator('[data-curve-action="add-band"]').click();await settle();
+    assert.equal(await dots().count(),5,'+ Add adds a band, and its dot');
+    assert.deepEqual(await at(5),{x:150,y:80},'a new band is flat, in the middle of a 280 by 140 plot');
+    const band=n=>props.locator(`[data-curve-band="${n}"]`);
+    // Out of the middle, where the linked band is about to sit: of two dots in one place the later is taken.
+    {const f=band(5).getByRole('textbox',{name:'Freq',exact:true});await f.fill('0.95');await f.press('Enter');await settle();}
+    assert.equal((await at(5)).x,276);
+    await band(2).locator('select[data-band-field="freqSourceId"]').selectOption({label:'Frequency: Mid Freq'});await settle();
+    await band(2).locator('select[data-band-field="gainSourceId"]').selectOption({label:'Gain: Mid Gain'});await settle();
+    const drag=async(n,dx,dy)=>{
+      const from=await at(n),box=await node(id).boundingBox();
+      await page.mouse.move(box.x+from.x,box.y+from.y);await page.mouse.down();await settle();
+      await page.mouse.move(box.x+from.x+dx,box.y+from.y+dy,{steps:6});await settle();
+      const readout=await svg().locator('text.curve-readout').allTextContents();
+      await page.mouse.up();await settle();
+      return {from,to:await at(n),readout};
+    };
+    const verify=async()=>{
+      assert.equal(await dots().count(),5,'the added band is in the file');
+      assert.equal(await band(2).locator('select[data-band-field="gainSourceId"] option:checked').innerText(),'Gain: Mid Gain','the link is on the tab');
+      await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
+      // Band 2 follows two knobs: its dot moves them, and they send.
+      const linked=await drag(2,42,-21);
+      assert.ok(Math.abs(linked.to.x-linked.from.x-42)<4,`the linked band follows the pointer sideways: ${linked.from.x} -> ${linked.to.x}`);
+      assert.ok(Math.abs(linked.to.y-linked.from.y+21)<4,`and up: ${linked.from.y} -> ${linked.to.y}`);
+      assert.match(linked.readout.join(''),/Hz.*\+\d+\.\d dB/,'the readout names the band in hand while it is held');
+      const sent=await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>({id:e.payload.parameterId,phase:e.payload.interactionPhase})));
+      for(const parameter of ['midFreq','midGain']){
+        const mine=sent.filter(e=>e.id===parameter);
+        assert.ok(mine.length>1&&mine.at(-1).phase==='commit',`the ${parameter} knob sent, ending on a commit: ${JSON.stringify(sent)}`);
+      }
+      // Band 4 follows nothing: its dot moves its own values, and nothing is sent for it.
+      const before=sent.length,own=await drag(4,-28,35);
+      assert.deepEqual({x:own.to.x-own.from.x,y:own.to.y-own.from.y},{x:-28,y:35},'an unlinked band stays under the pointer exactly');
+      assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').length),before,'and sends nothing');
+      // A press between the dots takes hold of none.
+      const untouched=[await at(1),await at(3),await at(5)],box=await node(id).boundingBox();
+      await page.mouse.move(box.x+40,box.y+120);await page.mouse.down();await page.mouse.move(box.x+90,box.y+60,{steps:4});await page.mouse.up();await settle();
+      assert.deepEqual([await at(1),await at(3),await at(5)],untouched,'a press on no dot moves no band');
+      // Preview is a rehearsal: leaving it puts the panel back as it was drawn.
+      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+      assert.deepEqual(await at(4),own.from,'leaving Preview restores the band the drag moved');
+    };
+    await verify();await reopen(id);await tab('Curve');await verify();
+  });
   await check('Joystick duplicate corner captions remain valid and visible',async()=>{
     const id=await fixture('VectorJoystick',{Joystick:{cornerLabels:['Same','Same','Same','Same']}});
     assert.deepEqual(await node(id).locator('svg.joystick text').allTextContents(),['Same','Same','Same','Same']);await reopen(id);assert.equal(await node(id).locator('svg.joystick text').count(),4);
