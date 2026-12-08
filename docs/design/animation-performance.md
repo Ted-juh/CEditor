@@ -568,7 +568,20 @@ as one element (one SVG, or a canvas, that the sheet's clip moves) instead of a 
   which shared the row, is a card stacked with it (`CanvasNotices.svelte`); HoSTage's error and its
   five-second "Saved…" float over the workspace's top right instead of pushing the keyboard and rack
   down; and the Stage's trouble row is kept, one height with trouble and without, rather than laid
-  over the stage (`StageTrouble.svelte`).
+  over the stage (`StageTrouble.svelte`). Then the last two: HoSTage's two questions (the earlier
+  rig, the captured patches) joined its floating stack, the earlier-rig one folding to a chip since
+  it waits a session for a restart once answered; and selecting a control no longer moves the panel.
+  The context bar wraps with a control selected (33 to 113 px at 1366, by type and facet; 33 to 87
+  at 1600, 33 to 61 at 1920) and the canvas centred the panel in what was left: half the growth with
+  room round the panel, all of it for one filling the canvas, and the rail's buttons the whole
+  growth. The canvas now gives the growth back out of the space above the panel, in CSS so it lands
+  in the same frame, and scrolls by what that cannot cover (`editor/canvasStage.js`); the rail
+  keeps to the one-row height. Measured on Domino Run and the GAIA panel at 1366, 1600 and 1920,
+  through every control type and facet: no movement, in the first frame either. Left: a panel zoomed
+  to fit by its height, under a bar of three rows or more, has neither room above nor anything to
+  scroll and moves by what is short, 22 to 26 px where it moved 54 to 58. `showcases.mjs` holds a
+  click in a 1366 window at 100% and at 300%; `hostWorkspace.mjs` the workspace through both
+  questions, folded and answered.
 - **A label wraps in WebKitGTK that fits in Chromium.** The Reactor's hint line ("turn CORE · hold
   IGNITE · press SCRAM", 330 px wide) breaks onto a second line and overlaps what is below it in WebKitGTK; font metrics
   differ, and a label sized to fit exactly in Chromium does not fit there.

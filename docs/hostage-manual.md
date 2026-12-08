@@ -226,7 +226,7 @@ its audio comes back on).
   captured patch with a patch saved in the library.
 - **On session open** decides what happens to the captured patch when you open the rack again:
   **Ask first**, **Send it** or **Do nothing**. With **Ask first** HoSTage asks "Restore a captured
-  patch to your hardware?" — **Send it** or **Not now**.
+  patch to your hardware?" in a card at the top right of the workspace — **Send it** or **Not now**.
 - **Make software part** turns the part back into a plugin part.
 
 ### Saving and presets
@@ -858,7 +858,8 @@ so it travels with it. The claim on the CTRL49 stays on each computer.
 `shows` folder beside the program (inside a VST3, in `Contents/Resources/shows`).
 
 **Products built before that** all shared `%APPDATA%\CEditorInstrumentHost\` itself. When a newer
-build of a product starts in its own folder and finds data in the shared one, it asks once:
+build of a product starts in its own folder and finds data in the shared one, it asks once, in a card
+at the top right of the workspace (its **×** folds it to a chip that opens it again):
 
 - **Bring it over** copies the rack, plugin list, sound library, licence and settings into the
   product's own folder the next time it starts. They replace what the product has. Restart it to

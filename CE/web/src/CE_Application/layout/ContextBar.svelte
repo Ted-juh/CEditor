@@ -14,6 +14,10 @@
    * ran under the Device block. The bar was 229 pixels tall for a knob and 459
    * for a button. Now it is 60 and 86 there, and one row (34) at 1920 for a knob.
    *
+   * Its height still follows what is selected (33 to 113 pixels at 1366, by the type and the facet
+   * open), and the canvas under it gives that back to the panel: the panel and the rail beside the
+   * bar stay where they are when a control is selected (editor/canvasStage.js).
+   *
    * What it holds is what an author changes again and again while laying out a
    * panel. The rest is one tab away, in the properties panel: rotation and
    * opacity (Transform), Wheel and Reverse (Mouse), Keys and the button subtype

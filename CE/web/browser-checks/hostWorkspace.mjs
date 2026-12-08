@@ -347,6 +347,14 @@ try {
 
   // A product in a folder of its own is asked, once, about the rig an earlier build kept in the
   // folder every product shared. The preview has no such folder, so the host's answer is set.
+  // The question floats over the workspace with HoSTage's other notices: it was a row above the
+  // keyboard, which dropped by its height when it was asked and came back up when it was answered.
+  // Whatever comes first under the toolbar: the keyboard, or the workspace when it has none.
+  const keyboardTop = () => page.evaluate(() => {
+    const first = document.querySelector('[data-testid="host-keyboard"], main.primary-workspace, .rack-workspace');
+    return first ? first.getBoundingClientRect().top : null;
+  });
+  const unasked = await keyboardTop();
   await page.evaluate(async () => {
     const store = await import('/src/CE_Application/stores/instrumentHost.js');
     store.hostState.update((s) => ({ ...s, product: { ...s.product, data: {
@@ -355,10 +363,36 @@ try {
   });
   const legacyPrompt = page.getByTestId('host-legacy-prompt');
   await legacyPrompt.waitFor();
+  assert.ok(unasked != null, 'the workspace shows, to be held still');
+  assert.equal(await keyboardTop(), unasked, 'asking moves nothing under it');
+  assert.equal(await page.getByTestId('host-notices').evaluate((el) => getComputedStyle(el).position), 'absolute');
+  // Its × folds it to a chip, which opens it again.
+  await page.getByTestId('host-legacy-fold').click();
+  assert.equal(await legacyPrompt.count(), 0, 'folded');
+  assert.match(await page.getByTestId('host-legacy-chip').innerText(), /Earlier rig: bring it over\?/);
+  await page.getByTestId('host-legacy-chip').click();
+  await legacyPrompt.waitFor();
   await page.getByTestId('host-legacy-adopt').click();
   assert.match(await legacyPrompt.innerText(), /Restart it to finish/, 'bringing it over waits for a restart, and says so');
+  await page.getByTestId('host-legacy-fold').click();
+  assert.match(await page.getByTestId('host-legacy-chip').innerText(), /restart to finish/, 'and folds while it waits');
+  await page.getByTestId('host-legacy-chip').click();
   await page.getByTestId('host-legacy-decline').click();
   assert.equal(await legacyPrompt.count(), 0, 'answered, the question goes');
+  assert.equal(await page.getByTestId('host-legacy-chip').count(), 0, 'chip and all');
+  assert.equal(await keyboardTop(), unasked, 'and answering it moves nothing either');
+  // So does total recall's question about captured patches.
+  await page.evaluate(async () => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    store.hostPatchPrompt.set([{ partId: 'p1', patchName: 'Warm brass' }]);
+  });
+  const patchPrompt = page.getByTestId('host-patch-prompt');
+  await patchPrompt.waitFor();
+  assert.match(await patchPrompt.innerText(), /Restore a captured patch[\s\S]*Warm brass/);
+  assert.equal(await keyboardTop(), unasked, 'the patch question moves nothing under it');
+  await patchPrompt.getByRole('button', { name: 'Not now' }).click();
+  assert.equal(await patchPrompt.count(), 0, '"Not now" puts it away');
+  assert.equal(await keyboardTop(), unasked);
   await page.getByTestId('host-utility-product').click();
   assert.match(await page.getByTestId('product-data-folder').innerText(), /products\/8F3A6C2E/,
     'and the Product utility says where this product keeps its data');

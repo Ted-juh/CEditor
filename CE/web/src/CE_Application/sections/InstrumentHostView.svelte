@@ -154,6 +154,11 @@
   let creator = $derived($hostState.creator);
   let creatorLicenceText = $state('');
   let legacyData = $derived($hostState.product.data);
+  const legacyAsking = $derived(legacyData.legacy === 'offered' || legacyData.legacy === 'pending');
+  // The answer the earlier-rig question was folded on: a new one ("Bring it over" makes it
+  // "pending") opens it again.
+  let legacyFoldedOn = $state(null);
+  const legacyFolded = $derived(legacyFoldedOn !== null && legacyFoldedOn === legacyData.legacy);
   let playerInstalled = $derived($hostState.playerInstalled === true);
   const hostUtilities = [
     { id: 'shows', label: 'Shows' },
@@ -992,12 +997,60 @@
   </aside>
   {/if}
 
-  <!-- The error and the five-second "Saved…" float over the top of the workspace, left of a
-       utility drawer when one is open. They were rows above the keyboard: the keyboard and the rack
-       dropped by their height when one came, and the rack came back up five seconds after every
-       save, under whatever the pointer was on. -->
-  {#if $hostLastError || $hostSaveNotice}
+  <!-- What HoSTage has to say floats over the top of the workspace, left of a utility drawer when
+       one is open: the two questions it asks once (the earlier rig, the captured patches), then an
+       error and the five-second "Saved…". Each was a row above the keyboard, so the keyboard and
+       the rack dropped by its height when it came and came back up when it went: five seconds
+       after every save, under whatever the pointer was on, and when a question was answered. The
+       questions come first, so the two that come and go do it below them. -->
+  {#if legacyAsking || $hostPatchPrompt.length > 0 || $hostLastError || $hostSaveNotice}
     <div class="host-notices" class:beside-drawer={utilityDrawerOpen} data-testid="host-notices">
+      <!-- The rig an earlier build kept in the folder every product shared. Nothing there says
+           which product it belonged to, so a product now in a folder of its own asks rather than
+           guesses: an upgrade wants its rig back, and a product installed beside another must not
+           inherit that one's. "Bring it over" then waits for a restart, for the whole session,
+           so its × folds it to a chip, which opens it again; a change of answer opens it too. -->
+      {#if legacyAsking && legacyFolded}
+        <button type="button" class="host-notice-chip" data-testid="host-legacy-chip"
+                title="Show the question about the earlier HoSTage rig" onclick={() => (legacyFoldedOn = null)}>
+          {legacyData.legacy === 'offered' ? 'Earlier rig: bring it over?' : 'Earlier rig: restart to finish'}
+        </button>
+      {:else if legacyAsking}
+        <div class="patch-prompt long" data-testid="host-legacy-prompt">
+          <button type="button" class="ghost notice-fold" data-testid="host-legacy-fold" aria-label="Hide the earlier-rig question"
+                  title="Hide this. The chip it leaves opens it again." onclick={() => (legacyFoldedOn = legacyData.legacy)}>×</button>
+          {#if legacyData.legacy === 'offered'}
+            <span class="patch-prompt-text" title={legacyData.legacyFolder}>
+              This product now keeps its data in a folder of its own. An earlier HoSTage build left a
+              rig, a plug-in list and a sound library in the folder every product shared. Bring them
+              over? They replace what this product has, the next time it starts.
+            </span>
+            <button type="button" data-testid="host-legacy-adopt" onclick={() => adoptLegacyData()}>Bring it over</button>
+            <button type="button" class="ghost" data-testid="host-legacy-decline" onclick={() => declineLegacyData()}>Start fresh</button>
+          {:else}
+            <span class="patch-prompt-text">The earlier rig comes over the next time HoSTage starts. Restart it to finish.</span>
+            <button type="button" class="ghost" data-testid="host-legacy-decline" onclick={() => declineLegacyData()}>Don't bring it over</button>
+          {/if}
+        </div>
+      {/if}
+      <!-- Total recall's one question, asked once when a session opens holding patches set to
+           "ask". Nothing has been transmitted at this point and nothing will be until somebody
+           presses a button here: the thing on the other end of that cable may not be the thing
+           that was there when the patch was captured, and a dump sent at it uninvited overwrites
+           an edit buffer somebody may be standing in front of. "Not now" puts it away. -->
+      {#if $hostPatchPrompt.length > 0}
+        <div class="patch-prompt" data-testid="host-patch-prompt">
+          <span class="patch-prompt-text">
+            Restore {$hostPatchPrompt.length === 1 ? 'a captured patch' : `${$hostPatchPrompt.length} captured patches`}
+            to your hardware? ({$hostPatchPrompt.map((p) => p.patchName).join(', ')})
+          </span>
+          <button type="button" onclick={() => {
+            for (const p of $hostPatchPrompt) sendHardwarePatch(p.partId);
+            hostPatchPrompt.set([]);
+          }}>Send {$hostPatchPrompt.length === 1 ? 'it' : 'them'}</button>
+          <button type="button" class="ghost" onclick={() => hostPatchPrompt.set([])}>Not now</button>
+        </div>
+      {/if}
       {#if $hostLastError}
         <div class="host-error" role="alert">
           <span>{$hostLastError}</span>
@@ -1006,46 +1059,6 @@
       {/if}
       {#if $hostSaveNotice}
         <div class="host-save-notice" role="status" data-testid="host-save-notice">{$hostSaveNotice}</div>
-      {/if}
-    </div>
-  {/if}
-
-  <!-- Total recall's one question, asked once when a session opens holding patches set to
-       "ask". Nothing has been transmitted at this point and nothing will be until somebody
-       presses a button here: the thing on the other end of that cable may not be the thing
-       that was there when the patch was captured, and a dump sent at it uninvited overwrites
-       an edit buffer somebody may be standing in front of. -->
-  {#if $hostPatchPrompt.length > 0}
-    <div class="patch-prompt" data-testid="host-patch-prompt">
-      <span class="patch-prompt-text">
-        Restore {$hostPatchPrompt.length === 1 ? 'a captured patch' : `${$hostPatchPrompt.length} captured patches`}
-        to your hardware? ({$hostPatchPrompt.map((p) => p.patchName).join(', ')})
-      </span>
-      <button type="button" onclick={() => {
-        for (const p of $hostPatchPrompt) sendHardwarePatch(p.partId);
-        hostPatchPrompt.set([]);
-      }}>Send {$hostPatchPrompt.length === 1 ? 'it' : 'them'}</button>
-      <button type="button" class="ghost" onclick={() => hostPatchPrompt.set([])}>Not now</button>
-    </div>
-  {/if}
-
-  <!-- The rig an earlier build kept in the folder every product shared. Nothing there says which
-       product it belonged to, so a product now in a folder of its own asks rather than guesses:
-       an upgrade wants its rig back, and a product installed beside another must not inherit
-       that one's. -->
-  {#if legacyData.legacy === 'offered' || legacyData.legacy === 'pending'}
-    <div class="patch-prompt" data-testid="host-legacy-prompt">
-      {#if legacyData.legacy === 'offered'}
-        <span class="patch-prompt-text" title={legacyData.legacyFolder}>
-          This product now keeps its data in a folder of its own. An earlier HoSTage build left a
-          rig, a plug-in list and a sound library in the folder every product shared. Bring them
-          over? They replace what this product has, the next time it starts.
-        </span>
-        <button type="button" data-testid="host-legacy-adopt" onclick={() => adoptLegacyData()}>Bring it over</button>
-        <button type="button" class="ghost" data-testid="host-legacy-decline" onclick={() => declineLegacyData()}>Start fresh</button>
-      {:else}
-        <span class="patch-prompt-text">The earlier rig comes over the next time HoSTage starts. Restart it to finish.</span>
-        <button type="button" class="ghost" data-testid="host-legacy-decline" onclick={() => declineLegacyData()}>Don't bring it over</button>
       {/if}
     </div>
   {/if}
@@ -3057,21 +3070,29 @@
   .hw-diff { display: inline-flex; gap: 8px; }
   .hw-diff-where { color: #7d8894; min-width: 80px; }
   .hw-diff-bytes { color: #d8e0e8; }
-  /* Inset like the error and save notices beside it, which it ran edge to edge between. */
+  /* A question in the floating stack (.host-notices), a card like the error and the saved
+     message under it. Its buttons wrap under the words when the card is narrow. */
   .patch-prompt {
-    flex: none;
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-    margin: 8px 14px 0;
-    padding: 6px 10px;
+    padding: 8px 10px;
     border: 1px solid #4a6a7a;
-    border-radius: 4px;
+    border-radius: 6px;
     background: #1b262c;
     font-size: 12px;
   }
   .patch-prompt-text { flex: 1; min-width: 200px; color: #cfe0ea; }
+  .patch-prompt:has(> .notice-fold) { padding-right: 34px; }
+  /* Its words too many to sit beside its buttons: the buttons go under them, at the end. */
+  .patch-prompt.long .patch-prompt-text { flex-basis: 100%; }
+  .patch-prompt.long .patch-prompt-text + button { margin-left: auto; }
+  .notice-fold { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; line-height: 1; }
+  .host-notice-chip { align-self: flex-end; padding: 4px 12px; border: 1px solid #4a6a7a; border-radius: 999px;
+    background: #1b262c; color: #cfe0ea; font-size: 12px; cursor: pointer; }
+  .host-notice-chip:hover, .host-notice-chip:focus-visible { border-color: var(--host-accent); }
   .fx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .tile-button {
     flex: none;

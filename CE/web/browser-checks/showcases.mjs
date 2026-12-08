@@ -11,6 +11,8 @@
  *     once enabled, the dominoes' marker plays the ball and the ball's the bell. The banner is a
  *     card over the canvas that folds to a chip and back, an Edit on Panel card stacks under it,
  *     and enabling the scripts moves nothing
+ *   - the editor: a click that selects a control, which wraps the context bar to more rows, moves
+ *     neither the panel nor the rail, at 100% and zoomed in past the canvas
  *   - Clockwork: once its script is enabled, each hand's scene is held at the time of day
  *   - JU-06A: a key lights while its note is held and goes back when it is let go, and stays back
  *     when another note comes
@@ -211,6 +213,81 @@ try {
       assert.ok(ball?.some((a) => a.state === 'running' || a.time > 0), `the ball rolls: ${JSON.stringify(ball)}`);
       assert.ok(ding?.length, `the bell rings: ${JSON.stringify(ding)}`);
       assert.deepEqual(errors, []);
+    });
+  }
+
+  // Selecting a control moves nothing either. The context bar over the canvas wraps to more rows
+  // with a control selected: in a 1366 window a toggle's Text facet takes four (33 -> 113 pixels).
+  // Each pixel came off the canvas, so the click that selected a control moved the panel under the
+  // pointer, by half the growth for a panel with room round it and all of it for one that filled
+  // the canvas, and the rail's buttons with it. The canvas gives the growth back out of the space
+  // above the panel, or scrolls by it when the panel overflows (editor/canvasStage.js).
+  {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await kit.preview(false);
+    const toggle = await page.evaluate(async () => {
+      const { createPanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');
+      const { createControl } = await window.__ceImport('/src/CE_Application/models/componentTypes.js');
+      const { addPanel } = await window.__ceImport('/src/CE_Application/stores/panels.js');
+      const control = createControl('ToggleButton', { Core: { id: 'steady-toggle', name: 'Steady toggle', zIndex: 0 },
+        Transform: { x: 60, y: 60, width: 120, height: 40 } });
+      addPanel({ ...createPanel('Steady'), width: 600, height: 400, controls: [control] });
+      return 'steady-toggle';
+    });
+    await kit.settle(800);
+    const toggleName = 'Steady toggle';
+    const zoomWas = await page.evaluate(async () => {
+      const { editorZoom } = await window.__ceImport('/src/CE_Application/stores/panels.js');
+      let value; editorZoom.subscribe((v) => { value = v; })();
+      return value;
+    });
+    const where = () => page.evaluate(() => ({
+      bar: document.querySelector('.context-bar-area').offsetHeight,
+      panel: document.querySelector('.panel-surface').getBoundingClientRect().top,
+      rail: document.querySelector('.icon-panel-area button').getBoundingClientRect().top,
+      scroll: document.querySelector('.canvas-viewport').scrollTop,
+    }));
+    const steady = async (zoom) => {
+      await page.evaluate(async (zoom) => {
+        const { editorZoom, clearSelection } = await window.__ceImport('/src/CE_Application/stores/panels.js');
+        clearSelection();
+        editorZoom.set(zoom);
+      }, zoom);
+      await kit.settle(600);
+      const seen = [await where()];
+      const at = await kit.box(toggle);
+      await page.mouse.click(at.x + Math.min(30, at.w / 2), at.y + Math.min(15, at.h / 2));
+      await kit.settle(300);
+      await page.locator('.facet-tab[aria-label="Text"]').click();
+      await kit.settle(200);
+      seen.push({ ...(await where()), selected: await page.locator('.context-bar .name-field').inputValue() });
+      await page.locator('.facet-tab[aria-label="Fill"]').click();
+      await kit.settle(200);
+      seen.push(await where());
+      await page.evaluate(async () => (await window.__ceImport('/src/CE_Application/stores/panels.js')).clearSelection());
+      await kit.settle(300);
+      seen.push(await where());
+      return seen;
+    };
+    const roomy = await steady(100);
+    const overflowing = await steady(300);
+    await page.evaluate(async (zoom) => (await window.__ceImport('/src/CE_Application/stores/panels.js')).editorZoom.set(zoom), zoomWas);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await kit.settle(300);
+    for (const [label, seen] of [['with room round it', roomy], ['overflowing the canvas', overflowing]]) {
+      check(`The editor: a click that selects a control leaves a panel ${label} where it was, and the rail`, () => {
+        assert.equal(seen[1].selected, toggleName, `the click selected the toggle: ${JSON.stringify(seen)}`);
+        assert.ok(seen[1].bar >= seen[0].bar + 50, `the bar grew by rows: ${JSON.stringify(seen)}`);
+        for (const s of seen) {
+          assert.ok(Math.abs(s.panel - seen[0].panel) < 0.5, `the panel stays put: ${JSON.stringify(seen)}`);
+          assert.ok(Math.abs(s.rail - seen[0].rail) < 0.5, `so do the rail's buttons: ${JSON.stringify(seen)}`);
+        }
+        assert.equal(seen.at(-1).scroll, seen[0].scroll, 'and the canvas is scrolled where it was');
+      });
+    }
+    check('The editor: a panel overflowing the canvas is held by scrolling, one with room by the space above it', () => {
+      assert.ok(overflowing[1].scroll > overflowing[0].scroll, `scrolled: ${JSON.stringify(overflowing)}`);
+      assert.equal(roomy[1].scroll, roomy[0].scroll, `not scrolled: ${JSON.stringify(roomy)}`);
     });
   }
 

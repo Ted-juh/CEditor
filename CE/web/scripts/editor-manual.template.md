@@ -80,7 +80,8 @@ The CEditor window has these parts:
   your changes go to (**State**), and two buttons: **Device**, what the control is bound to, and
   **Scripts**, how many scripts it has. It is one row; on a narrow window it wraps onto a second or
   third, and only the open section keeps its name — the others show their icon, and their name when
-  you point at them.
+  you point at them. The panel stays where it is when the bar gets taller: the canvas takes the room
+  from the space above the panel, or scrolls by it when the panel is bigger than the canvas.
 - **The tabs**, in the menu bar's row after **Help**. Every open document has a tab: panels,
   device profiles, custom components, script workspaces, the Settings page and the HoSTage host.
   **+ New** and **Open** at the right end of the row start or open documents.

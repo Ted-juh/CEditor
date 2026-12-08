@@ -12,11 +12,16 @@
   let contextBarElement = $state();
   let contextBarHeight = $state(0);
   let canvasTopInset = $state(0);
-  const iconPanelTop = $derived(menuBarHeight + (contextBarElement ? contextBarHeight : 0) + canvasTopInset);
+  // The context bar wraps to more rows with a control selected. The canvas gives the panel back
+  // the height it grows by (editor/canvasStage.js), and the rail keeps to its one-row height, so
+  // neither the panel nor the rail's buttons move when a control is selected.
+  const contextBarGrowthNow = $derived(contextBarElement ? contextBarGrowth(contextBarHeight) : 0);
+  const iconPanelTop = $derived(menuBarHeight + (contextBarElement ? CONTEXT_BAR_REST_HEIGHT : 0) + canvasTopInset);
   import { dragScrub } from './CE_Application/scrub/dragScrubAction';
   import MenuBar from './CE_Application/layout/MenuBar.svelte';
   import IconPanel from './CE_Application/layout/IconPanel.svelte';
   import EditorCanvas from './CE_Application/editor/EditorCanvas.svelte';
+  import { CONTEXT_BAR_REST_HEIGHT, contextBarGrowth } from './CE_Application/editor/canvasStage.js';
   import PropertiesPanel from './CE_Application/panels/PropertiesPanel.svelte';
   import ErrorBoundary from './CE_Application/components/ErrorBoundary.svelte';
   import DisplayPanel from './CE_Application/panels/DisplayPanel.svelte';
@@ -501,7 +506,7 @@
           {/if}
           <div class="editor-canvas-area">
             <ErrorBoundary label="The canvas">
-              <EditorCanvas bind:topInset={canvasTopInset} />
+              <EditorCanvas bind:topInset={canvasTopInset} barGrowth={contextBarGrowthNow} />
             </ErrorBoundary>
           </div>
         </div>
