@@ -850,7 +850,8 @@ added together, shaded up and down from the 0 dB line, with a numbered dot for e
 three numbers each band has three pickers, for the controls its frequency, gain and width follow.
 In Preview, press on a band's dot and drag: sideways moves its Frequency control and up and down
 its Gain control, and the corner reads out that band's frequency and gain while you hold it. A
-press between the dots takes hold of nothing. **Range**, under **Scale**, is how many dB a band
+bell's dot is at its peak; a shelf's is at its corner, half way to its gain, where its curve is.
+A press between the dots takes hold of nothing. **Range**, under **Scale**, is how many dB a band
 boosts at full gain and cuts at none: take it from the instrument, 15 for an equaliser of plus and
 minus 15 dB. A shelf's corner and a bell's width are textbook shapes too, as the filter's are.
 

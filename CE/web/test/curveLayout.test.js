@@ -246,6 +246,18 @@ test('a band\'s dot is found under the pointer, and a drag keeps it there', asyn
   const sharp = m.curveBands({ ...eqCfg, bands: [{ id: 'a', kind: 'peak', freq: 0.4321, gain: 1, q: 1 }] });
   const dot = m.curveBandPx(sharp[0], geom, eqCfg);
   assert.ok(m.curveEqPoints(sharp, geom, eqCfg).some((p) => Math.abs(p.x - dot.px) < 1e-9 && Math.abs(p.y - dot.py) < 1e-6));
+  // A shelf is half way to its gain at its corner, so that is where its dot is: on the curve too.
+  for (const kind of ['lowshelf', 'highshelf']) {
+    const shelf = m.curveBands({ ...eqCfg, bands: [{ id: 'a', kind, freq: 0.5, gain: 1, q: 0.35 }] });
+    const at = m.curveBandPx(shelf[0], geom, eqCfg);
+    near(at.py, 47.5, 1e-9, `${kind}: half of full gain, an eighth of the way down`);
+    assert.ok(m.curveEqPoints(shelf, geom, eqCfg).some((p) => Math.abs(p.x - at.px) < 1e-9 && Math.abs(p.y - at.py) < 1e-6), `${kind}: on its curve`);
+    // And a drag still keeps it under the pointer: its gain moves twice as far as the dot.
+    const flat = { ...shelf[0], gain: 0.5 };
+    const pulled = m.curveBandDrag(flat, 0, -10, geom, eqCfg);
+    near(m.curveBandPx({ ...flat, ...pulled }, geom, eqCfg).py, 60, 1e-9, `${kind}: ten pixels up`);
+    near(pulled.gain - 0.5, 2 * (m.curveBandDrag({ ...flat, kind: 'peak' }, 0, -10, geom, eqCfg).gain - 0.5), 1e-12, `${kind}: twice a bell's gain`);
+  }
   assert.equal(m.formatCurveDb(6), '+6.0 dB');
   assert.equal(m.formatCurveDb(-12.46), '-12.5 dB');
   assert.equal(m.formatCurveDb(0), '0.0 dB');

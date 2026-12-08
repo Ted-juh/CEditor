@@ -112,7 +112,9 @@
     {/if}
   {/if}
   {#if cfg.showReadout !== false && readout}
-    <text class="curve-readout" x={geom.x0 + 6} y={geom.y0 + 5} font-size={labelSize} fill={labelCss} dominant-baseline="hanging">{readout}</text>
+    <!-- Outlined in the plot's own colour: a square wave at full level runs straight through it. -->
+    <text class="curve-readout" x={geom.x0 + 6} y={geom.y0 + 5} font-size={labelSize} fill={labelCss} dominant-baseline="hanging"
+      stroke={padCss} stroke-width="4" stroke-linejoin="round" paint-order="stroke">{readout}</text>
   {/if}
 </svg>
 

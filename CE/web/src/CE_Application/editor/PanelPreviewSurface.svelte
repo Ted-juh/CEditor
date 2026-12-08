@@ -2939,7 +2939,7 @@
         Math.max(14, numberOr(cfg.dotRadius, 6) + 8));
       if (band < 0) return false;
       axes = ['freq', 'gain'];
-      start = { freq: bands[band].freq, gain: bands[band].gain };
+      start = { kind: bands[band].kind, freq: bands[band].freq, gain: bands[band].gain };
       linkOf = (axis) => cfg.bands[band]?.[`${axis}SourceId`];
       patchControlSession(getControlId(control), { curveActiveBand: band });
     } else if (curveMode(cfg) === 'wave') {

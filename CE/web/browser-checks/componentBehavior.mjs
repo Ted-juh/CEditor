@@ -705,8 +705,9 @@ try {
         assert.ok(mine.length>1&&mine.at(-1).phase==='commit',`the ${parameter} knob sent, ending on a commit: ${JSON.stringify(sent)}`);
       }
       // Band 4 follows nothing: its dot moves its own values, and nothing is sent for it.
-      const before=sent.length,own=await drag(4,-28,35);
-      assert.deepEqual({x:own.to.x-own.from.x,y:own.to.y-own.from.y},{x:-28,y:35},'an unlinked band stays under the pointer exactly');
+      // (A shelf: its dot is at half its gain, so it has half the plot's height to move in.)
+      const before=sent.length,own=await drag(4,-28,21);
+      assert.ok(Math.abs(own.to.x-own.from.x+28)<0.01&&Math.abs(own.to.y-own.from.y-21)<0.01,`an unlinked band stays under the pointer exactly: ${JSON.stringify(own)}`);
       assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').length),before,'and sends nothing');
       // A press between the dots takes hold of none.
       const untouched=[await at(1),await at(3),await at(5)],box=await node(id).boundingBox();

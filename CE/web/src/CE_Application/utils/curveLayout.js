@@ -315,9 +315,12 @@ export function curveEqPoints(bands, geom, cfg, stepPx = 2) {
     return { x: geom.x0 + t * geom.w, y: curveYForDb(curveEqDbAt(hz, bands, cfg), geom, cfg) };
   });
 }
-/** A band's dot: at its frequency and its own gain, whatever its neighbours add there. */
+// A bell reaches its gain at its own frequency; a shelf is half way there at its corner, and only
+// arrives further out. So a shelf's dot, at its corner, sits at half its gain: on its own curve.
+const bandDotShare = (kind) => (kind === 'peak' ? 1 : 0.5);
+/** A band's dot: at its frequency, where its own curve is there, whatever its neighbours add. */
 export function curveBandPx(band, geom, cfg) {
-  return { px: geom.x0 + band.freq * geom.w, py: curveYForDb(curveBandDb(band, cfg), geom, cfg) };
+  return { px: geom.x0 + band.freq * geom.w, py: curveYForDb(curveBandDb(band, cfg) * bandDotShare(band?.kind), geom, cfg) };
 }
 /** The band whose dot is nearest a point and within `radius` of it, by its place in the list; or -1. */
 export function curveBandAt(bands, geom, cfg, x, y, radius = 14) {
@@ -329,14 +332,15 @@ export function curveBandAt(bands, geom, cfg, x, y, radius = 14) {
   });
   return best;
 }
-/** A drag of a band's dot: sideways is its frequency, up and down its gain, the dot under the pointer. */
+/** A drag of a band's dot: sideways is its frequency, up and down its gain, the dot under the pointer. `start` is { kind, freq, gain }. */
 export function curveBandDrag(start, dxPx, dyPx, geom, cfg, fine = false) {
   const { top, bottom } = curveDbRange(cfg);
   const scale = fine ? 0.1 : 1;
   const dbPerPx = (top - bottom) / geom.h;
   return {
     freq: clamp01(num(start?.freq, 0.5) + (num(dxPx, 0) / geom.w) * scale),
-    gain: clamp01(num(start?.gain, 0.5) - ((num(dyPx, 0) * dbPerPx) / (2 * curveGainDb(cfg))) * scale),
+    // A shelf's dot is at half its gain, so its gain moves twice as far as the dot does.
+    gain: clamp01(num(start?.gain, 0.5) - ((num(dyPx, 0) * dbPerPx) / (2 * curveGainDb(cfg) * bandDotShare(start?.kind))) * scale),
   };
 }
 /** "+6.0 dB", "-12.5 dB", "0.0 dB". */
