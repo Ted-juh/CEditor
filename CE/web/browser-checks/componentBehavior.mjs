@@ -634,6 +634,7 @@ try {
       await key('ArrowDown');assert.deepEqual(await at(),c,'Down puts it back');
       // To a screen reader it is a slider, its value said in words; Home and End are its first value's ends.
       assert.equal(await node(id).getAttribute('role'),'slider');
+      assert.equal(await node(id).getAttribute('tabindex'),'0','and a tab stop');
       assert.match(await node(id).getAttribute('aria-valuetext'),/^Cutoff [\d.]+ k?Hz, resonance \d+%$/);
       await key('End');assert.equal((await at()).x,290,'End takes the cutoff to the right edge');
       assert.equal(await node(id).getAttribute('aria-valuenow'),'100');
@@ -668,6 +669,24 @@ try {
       assert.deepEqual(await at(dots().nth(2)),moved,'and its dot stays where it is');
       assert.equal(await key('9'),undefined);assert.deepEqual(await at(dots().nth(2)),moved,'a number with no band does nothing');
       await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+    };
+    await verify();await reopen(id);await verify();
+  });
+  await check('Curve Display with Editable off is a picture: no role, no tab stop, and neither pointer nor keys move it, after reopening',async()=>{
+    const id=await fixture('CurveDisplay',{Curve:{editable:false}});
+    const dot=()=>node(id).locator('svg.curve circle.curve-dot');
+    const at=async()=>({x:Number(await dot().getAttribute('cx')),y:Number(await dot().getAttribute('cy'))});
+    const verify=async()=>{
+      await props.getByTitle('Enter Preview',{exact:true}).click();await settle();
+      assert.equal(await node(id).getAttribute('role'),null,'it is not a slider');
+      assert.equal(await node(id).getAttribute('tabindex'),'-1','and Tab passes it by');
+      assert.equal(await node(id).getAttribute('aria-valuetext'),null);
+      const before=await at(),box=await node(id).boundingBox();
+      await page.mouse.move(box.x+before.x,box.y+before.y);await page.mouse.down();await page.mouse.move(box.x+before.x+40,box.y+before.y-20,{steps:4});await page.mouse.up();await settle();
+      assert.deepEqual(await at(),before,'a drag moves nothing');
+      await page.keyboard.press('ArrowRight');await page.keyboard.press('End');await settle();
+      assert.deepEqual(await at(),before,'and nor do the keys');
+      await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
     };
     await verify();await reopen(id);await verify();
   });
