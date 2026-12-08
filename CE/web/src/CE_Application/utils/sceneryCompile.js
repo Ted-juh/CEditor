@@ -29,6 +29,7 @@
 
 import { MOTION_AT_REST } from './motionSources.js';
 import { animationsPlay } from './sceneryModel.js';
+import { statesChangeSomething } from './quietStates.js';
 import { boxElement, svgToDataUrl, whyBackgroundNotDrawable } from './partsToSvg.js';
 import { anchoredPositions, fitSettings, fitsAnyAxis, fittedSizeDeep } from './containerFit.js';
 import { getChildControls, contentOrigin } from './containment.js';
@@ -128,6 +129,11 @@ export function whyControlNotScenery(control) {
     // holding only animations switched off, it draws nothing and is passed over like Text.
     if (name === 'Animations') {
       if (animationsPlay(control)) return 'it has an animation that plays';
+      continue;
+    }
+    // Every type starts with quiet states too (2026-12-08), which change nothing: passed over the same.
+    if (name === 'States') {
+      if (statesChangeSomething(children.States)) return 'a state changes how it looks';
       continue;
     }
     if (MOTION_AT_REST[name]) {

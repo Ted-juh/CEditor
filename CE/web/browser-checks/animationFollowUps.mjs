@@ -14,6 +14,9 @@
  *   - Carry on from here: a second click 100 ms into a pop starts one from the scale it had reached.
  *   - Finish, then once more: a second click changes nothing until the first pop ends, and then it
  *     plays again, though nothing else redraws the knob then.
+ *   - A hover loop on the types that had no states (a Group, a Label, a Meter, a Keyboard), which
+ *     start with quiet ones now: it plays under the pointer and stops when it leaves, and on the
+ *     Group the same run goes on while the pointer is over a knob inside it.
  *
  *   node browser-checks/animationFollowUps.mjs
  */
@@ -235,6 +238,90 @@ try {
     assert.ok(carried && carried.time < POP_MS / 2, `the scale's own run started at the click, the old one was past its middle: ${JSON.stringify(scaleAfter)}`);
     const from = Number(carried.scale);
     assert.ok(from > 1 && from < 1.2, `from its pose, on its way back down: ${carried.scale}`);
+  });
+
+  // --- A hover loop on the types that had no states (2026-12-08) --------------------------------
+  // A Group, a Label, a Meter and a Keyboard started without States, so a loop keyed to Hover had
+  // nothing to play on and never played. Each starts with quiet states now (models/componentTypes.js
+  // QUIET_STATES_BY_TYPE). The real mouse on each plays the loop and taking it away stops it; on the
+  // Group it plays on, the same run, while the pointer is over a knob inside it, as CSS has a
+  // container hovered while any of its children is.
+  await kit.preview(false);
+  await kit.fresh();
+  // All inside the panel, which a fresh one keeps small; the Group last: a control made while a
+  // container is selected goes inside it.
+  const quiet = {
+    label: await kit.make('Label', { 'Transform.x': 340, 'Transform.y': 20, 'Transform.width': 160, 'Transform.height': 40 }),
+    meter: await kit.make('Meter', { 'Transform.x': 340, 'Transform.y': 80, 'Transform.width': 50, 'Transform.height': 140 }),
+    keyboard: await kit.make('Keyboard', { 'Transform.x': 20, 'Transform.y': 230, 'Transform.width': 420, 'Transform.height': 110 }),
+  };
+  const inner = await kit.make('Knob', { 'Transform.width': 90, 'Transform.height': 90 });
+  quiet.group = await kit.make('Group', { 'Transform.x': 20, 'Transform.y': 20, 'Transform.width': 300, 'Transform.height': 190 });
+  await page.evaluate(async ({ inner, group }) => {
+    const { reparentControls } = await window.__ceImport('/src/CE_Application/stores/controls.js');
+    reparentControls([{ id: inner, x: 190, y: 60 }], group);
+  }, { inner, group: quiet.group });
+  for (const id of Object.values(quiet)) await kit.set(id, { 'Animations.enabled': true, 'Animations.glow': glow('stop') });
+  const quietStates = await page.evaluate(async (ids) => {
+    const { panels, activePanelId } = await window.__ceImport('/src/CE_Application/stores/panels.js');
+    const get = (store) => { let value; store.subscribe((v) => { value = v; })(); return value; };
+    const live = get(panels).find((panel) => panel.id === get(activePanelId));
+    return Object.fromEntries(Object.entries(ids).map(([key, id]) => {
+      const flat = (controls, out = []) => { for (const c of controls ?? []) { out.push(c); flat(Object.values(c?._children?.Children?._children ?? {}), out); } return out; };
+      const control = flat(live.controls).find((entry) => entry._children.Core.id === id);
+      return [key, Object.keys(control?._children?.States?._children ?? {})];
+    }));
+  }, quiet);
+  await kit.preview(true);
+  await kit.settle(700);
+  /** The glow's runs on this control's own element (not a control inside it), as the browser reports them. */
+  const glowOn = (id) => page.evaluate(({ id, ms }) => document.getAnimations()
+    .filter((animation) => String(animation.animationName ?? '').startsWith('ce-kf-') && animation.playState === 'running'
+      && animation.effect?.getTiming?.().duration === ms
+      && animation.effect?.target?.closest?.('[data-control-id]')?.getAttribute('data-control-id') === id)
+    .map((animation) => ({ name: animation.animationName, time: Number(animation.currentTime) })), { id, ms: GLOW_MS });
+  const boxOf = async (id) => page.locator(`[data-control-id="${id}"]`).first().boundingBox();
+  const far = { x: 1600, y: 940 };
+  const hovered = {};
+  for (const [key, id] of Object.entries(quiet)) {
+    const b = await boxOf(id);
+    await page.mouse.move(far.x, far.y);
+    await wait(200);
+    const before = await glowOn(id);
+    // The Group by an empty corner, away from the knob; the rest by the middle.
+    const at = key === 'group' ? { x: b.x + 24, y: b.y + b.height - 24 } : { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    await page.mouse.move(at.x, at.y, { steps: 4 });
+    await wait(450);
+    const during = await glowOn(id);
+    let overChild = null;
+    if (key === 'group') {
+      const k = await boxOf(inner);
+      await page.mouse.move(k.x + k.width / 2, k.y + k.height / 2, { steps: 4 });
+      await wait(300);
+      overChild = await glowOn(id);
+    }
+    await page.mouse.move(far.x, far.y, { steps: 4 });
+    await wait(250);
+    hovered[key] = { before, during, overChild, after: await glowOn(id) };
+  }
+  check('a hover loop plays on a Group, a Label, a Meter and a Keyboard, which start with quiet states, and stops when the pointer leaves', () => {
+    assert.deepEqual(quietStates, {
+      label: ['Hover', 'Pressed', 'Disabled'],
+      meter: ['Hover', 'Pressed', 'Disabled'],
+      keyboard: ['Hover', 'Pressed', 'Focused', 'Disabled'],
+      group: ['Hover', 'Pressed', 'Focused', 'Disabled'],
+    });
+    for (const [key, run] of Object.entries(hovered)) {
+      assert.equal(run.before.length, 0, `${key}: nothing before the pointer came: ${JSON.stringify(run.before)}`);
+      assert.equal(run.during.length, 1, `${key}: the loop plays under the pointer: ${JSON.stringify(run.during)}`);
+      assert.equal(run.after.length, 0, `${key}: and stops when it leaves: ${JSON.stringify(run.after)}`);
+    }
+  });
+  check('the Group stays hovered while the pointer is over the knob inside it: the same run goes on', () => {
+    const { during, overChild } = hovered.group;
+    assert.equal(overChild.length, 1, `over the knob: ${JSON.stringify(overChild)}`);
+    assert.equal(overChild[0].name, during[0].name);
+    assert.ok(overChild[0].time > during[0].time, `its clock went on (${during[0].time} → ${overChild[0].time}), not back to 0`);
   });
 
   assert.deepEqual(kit.failures, [], 'no page errors');

@@ -55,7 +55,9 @@ test('the sections a scenery type may declare are all inert', () => {
   // of the fold by isScenery (test/imageMotion.test.js).
   // `Animations` likewise (2026-12-02): every type an animation can go on starts with the section, empty;
   // a control holding an animation that plays is kept out of the fold by isScenery (the test below).
-  assert.deepEqual([...declared].sort(), ['Animations', 'Background', 'ContentLayout', 'Effects', 'Icon', 'Image', 'Label', 'Shape', 'Text']);
+  // `States` likewise (2026-12-08): every type but two starts with quiet states that change nothing
+  // (utils/quietStates.js); a control with a state that changes it is kept out by isScenery.
+  assert.deepEqual([...declared].sort(), ['Animations', 'Background', 'ContentLayout', 'Effects', 'Icon', 'Image', 'Label', 'Shape', 'States', 'Text']);
 });
 
 test('a Label whose motion is on is never folded into the still scenery; one at its defaults is', () => {

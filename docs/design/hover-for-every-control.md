@@ -1,7 +1,8 @@
-# A Hover state for every control — the next assignment
+# A Hover state for every control
 
-*Proposal, 2026-12-02; nothing built.* The owner, on the exploratory run's finding that a Group has no
-Hover state: "Shouldn't those have a hover state? Keep this as the next assignment."
+*Proposal, 2026-12-02; checked in Preview and built, 2026-12-08 (see [As built](#as-built-2026-12-08)).*
+The owner, on the exploratory run's finding that a Group has no Hover state: "Shouldn't those have a
+hover state? Keep this as the next assignment."
 
 ## What was found
 
@@ -65,3 +66,83 @@ hover for those types, and for a container while the pointer is over a child; br
 states per type before building it. Verify locally (npm run test:all, npm run build, npm run
 test:browser, npm run test:component-behavior), commit in the repo's voice, ask before widening CI.
 ```
+
+## As built, 2026-12-08
+
+### What Preview reports
+
+Measured first, with a real mouse and the keys over each of the 44 types in Preview (a probe outside
+the repo; the browser check below keeps the part that matters):
+
+- **Hover and Pressed**: every type reports both, entering and leaving cleanly, except the still ones
+  — Label, Image, Background, Shape (and the TestBox) — which Preview folds into the ground, a still
+  picture the pointer passes through. Held live (as an animation that plays holds them), they report
+  both like the rest. A bare Custom component reports Pressed only once it has a behaviour.
+- **A container with a child**: Group, Container, Tab container and Scroll area, each with a toggle, a
+  label and a meter inside, Child Clicks on and off. The container stays hovered while the pointer is
+  over the child and loses it only when the pointer leaves the container, as CSS has it. A press on
+  the child presses the child only; with Child Clicks off the container takes the press.
+- **Focused**: every type takes it from the keys but the four containers, whose Mouse section says
+  Focusable off.
+- **Dragging**: only the Envelope (a point), the Macro (its knob) and the Looper (a lane) report it.
+  The XY pad, the wheels and the rest hold Pressed through the drag.
+- **Disabled**: Core's Enabled off ends hover, and the state's `disabled` signal is read from it for
+  any control (`interactionRuntime.js resolveInteractionContext`).
+
+### What each type starts with
+
+Quiet states, each answering one signal and changing nothing (`createQuietStates`,
+`models/interactionDefaults.js`; the table is `QUIET_STATES_BY_TYPE`, `models/componentTypes.js`).
+Priority hover, focused, dragging, pressed, disabled, later winning.
+
+| Types | States |
+|---|---|
+| Label, Image, Background, Shape, Meter, Progress bar | Hover, Pressed, Disabled |
+| LCD, Pixel display, Group, Container, Tab container, Scroll area, and 27 performance controls | Hover, Pressed, Focused, Disabled |
+| Envelope, Macro, Looper | Hover, Pressed, Dragging, Focused, Disabled |
+| Custom component, TestBox | none |
+
+A container's Pressed is its own press, as Preview reports it (the owner's call): were it also on
+while a child is held, an animation on a group's press would play on every knob turned inside it.
+
+**Not the Custom component.** It was on the proposed list and came off in the building: a
+component's states are its author's, made in its Designer and carried in its package. Given four by
+default, every linked copy of every package read back as edited — the Roland SH-201's components
+stopped matching their packages — and updating a copy from its package would have stopped. It starts
+with an empty section, as before.
+
+### The fold, and the runtime
+
+A States section used to mark a control as able to change (`sceneryModel.js` DYNAMIC_SECTIONS), so
+giving a Label one would have kept every legend on a big panel live; the GAIA folds 216. It now counts
+only for what it holds, as the Animations section has since 2026-12-02 (`utils/quietStates.js`): quiet
+states fold like Text, and a state that changes how the control looks keeps that control live, per
+control. The scenery image passes them over the same way (`sceneryCompile.js`). A hover animation
+keeps a Label live through `animationsPlay`, as before — and a live Label takes the pointer, so one
+lying over a knob takes the knob's hover. That is the author's choice when they give it one.
+
+`resolveInteractiveControl` copies a control to lay its states on it, and used to skip that only for a
+control with no states at all. A quiet state lays nothing, so the fast path now takes a control whose
+states change nothing (and has no behaviour, parts, bindings or animations), and still reports its
+active states for the Animation tab and the inspector.
+
+### What else changed with it
+
+- A script can now give a Label a state (`ce.panel.define(label, "States", …)` used to answer "has no
+  States section"). The fold stays right: the plan is read off the document, so a state that changes
+  the Label takes it out of the ground (`test/sceneryScripts.test.js`).
+- A hover preset goes on a Label as on a button; the TestBox is the one type a preset that waits on a
+  state is refused for (`test/animationPresetLibrary.test.js`).
+- QA-03, the states sheet, leaves out the types that start with quiet states: a row of identical cells
+  would show nothing (`tools/scripts/qa/sheets/states.mjs`).
+- Saving writes none of them, since they equal the default; an older file reads back with them.
+
+Pinned by `test/quietStates.test.js`, and in the browser by `browser-checks/animationFollowUps.mjs`: a
+hover loop plays under the real mouse on a Group, a Label, a Meter and a Keyboard and stops when it
+leaves, and on the Group the same run goes on while the pointer is over a knob inside it.
+
+### Found on the way, not done here
+
+Preview gives every live control without a role of its own `role="button"` and a Tab stop (`previewRoleFor`,
+`editor/PanelPreviewSurface.svelte`): a live Label, an Image, a Meter or a Progress bar is announced as
+a button and stopped on by Tab. Fixed separately.

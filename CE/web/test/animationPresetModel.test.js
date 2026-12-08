@@ -100,7 +100,9 @@ test('the name/value swap saved from a Label is a recipe that brings the Label s
 
 test('what a preset needs decides where it goes, and says why not', () => {
   const { preset } = buildPreset(liftedButton(), 'lift', fixedId);
-  assert.match(presetDoesNotFit(preset, createControl('Label')), /no states/);
+  // A Label starts with a quiet Hover now; the TestBox, internal, is the one type with no states.
+  assert.equal(presetDoesNotFit(preset, createControl('Label')), '');
+  assert.match(presetDoesNotFit(preset, createControl('TestBox')), /no states/);
   const knobOnly = cleanPreset({ ...preset, animations: { a: { kind: 'transition', targets: [{ path: 'Parts.pointerCurrent.Layout.x' }] } }, states: {} });
   assert.match(presetDoesNotFit(knobOnly, createControl('Button')), /part this control does not have: pointerCurrent/);
   assert.equal(presetDoesNotFit(knobOnly, createControl('Knob')), '');

@@ -896,7 +896,8 @@ gesture (a click, a double-click) on it. Not:
   hands the meter's parts no animations);
 - its level as its value: a plain control's value signal is read from its Behavior, which a meter
   has not got, so On change and Each step never hear it, and nothing hears a clip;
-- anything over the pointer: a meter has no States;
+- anything over the pointer: a meter has no States (2026-12-08: it starts with quiet Hover, Pressed
+  and Disabled now, so this one is open; hover-for-every-control.md);
 - how a needle moves: a bar or needle jumps to each new level, its peak marker the only thing eased;
 - one lamp of a row, or the peak marker, alone;
 - a level in Preview with nothing connected.
@@ -943,7 +944,7 @@ other components' use. The library lists **Meter** after **Choice group**.
 | Needle | Self-test, Wake up, Beat kick, Tap sweep, Shiver, Drop out |
 | Readout | Odometer, Reel, Roll, Push, Crossfade |
 
-A meter has no States, so nothing waits for the pointer to be over it: what a hand plays, a click
+A meter had no States (it starts with quiet ones since 2026-12-08), so nothing waited for the pointer to be over it: what a hand plays, a click
 (Knock, Tap sweep) or a double-click (Drop out) plays. A Needle preset is a value effect, refused on
 a control that draws no value; each ends on the level. A Readout preset goes on the meter's reading,
 a Label showing its value (`on: 'label'`), and plays on each new reading (`textChange`).
@@ -1312,8 +1313,8 @@ The owner's seventh component, chosen over the Pixel Display ("go with the keybo
   Notes arriving on MIDI in do not light it, though the Chord Pad, the Note Ribbon and the Drum Pads
   echo them; no script command presses a key.
 - **What the animation engine reaches.** Only the whole box: Pulse, Pop in and the rest apply (the
-  preset adds the Animations section). It has no states, no parts and no value, so nothing reaches
-  a key.
+  preset adds the Animations section). It has no parts and no value, so nothing reaches a key;
+  its states are quiet ones (2026-12-08), so an animation can wait for the pointer over the keyboard.
 - **The sets.** Every set but Graphite dresses it (`models/instrumentDesigns.js`): ivory keys
   faintly tinted by the panel, sharps darkened by it, the held colour the set's accent (whichever
   of its accents reads best on the ivory), its case the set's frame round its display window.
@@ -1534,7 +1535,8 @@ pitch and mod wheels and the step sequencer as the richest drawn control left.
 - **What moves already.** Only the playhead, and only while a control's value moves it
   (`phaseSourceId`): the envelope has no clock. Its points are dragged in Preview. A script hears
   `onStage` (attack, release, end) as the playhead crosses one.
-- **What the animation engine reaches.** Only the whole box: no parts, no states, no value.
+- **What the animation engine reaches.** Only the whole box: no parts, no value; its states are
+  quiet ones (2026-12-08), Dragging among them, so an animation can wait for a point being dragged.
 - **The sets.** Every set colours it from its tokens (`models/controlSetCoverage.js`: the line in
   the accent, the fill in the field, the points in the cap colour, the sustain in the range colour,
   the playhead in the hot accent) and gives it a line width and point size. GAIA's nine graphs are

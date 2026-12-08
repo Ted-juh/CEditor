@@ -1849,8 +1849,20 @@ with a gradient or a picture has no single colour, so it is listed to check by e
 ### States
 
 A **state** is a situation a control can be in — hovered, pressed, switched on, disabled — together
-with how it looks in that situation. Buttons, sliders, knobs and most other controls you can touch
-have states. Edit them on the **States** tab of the properties panel (one control at a time):
+with how it looks in that situation. Every control has states. Buttons, sliders, knobs and the other
+controls you set a value with start with states that change how they look. The rest — a group, a
+label, a picture, a meter, a keyboard, an XY pad and so on — start with quiet ones: **Hover**,
+**Pressed** and **Disabled**, with **Focused** where the control takes the keys and **Dragging** on the
+Envelope, the Macro and the Looper. A quiet state changes nothing until you give it a look, or put an
+animation on it (see Animations, below). A group stays hovered while the pointer is over a control
+inside it; a press on that control presses the control, not the group. A Custom component's states
+are the ones made in its Designer.
+
+A label or a picture with a state that changes it, or an animation, takes the pointer in Preview like
+any other control, so one lying over a knob takes the knob's hover. One without is usually drawn
+into the still picture Preview makes of the panel's lettering, and the pointer passes through it.
+
+Edit states on the **States** tab of the properties panel (one control at a time):
 
 1. The **States** row shows **Base** — the normal look — and a chip for each state. A dot on a chip
    means that state changes something.
@@ -2053,7 +2065,7 @@ up); **Level**, as the level clips or crosses a line (a flash, a shudder, a red 
 **Ballistics**, how its needle moves (VU, PPM, Bouncy, Lazy, Sticky peak), which are settings and
 not animations, followed as settings are (above); **Segments**, on every lamp of a row, one
 after another; and **Words**, on the words it draws itself (Type on, Shimmer, Shatter, Roll call, and
-Numbers in turn, which turns its scale's numbers on). A meter has no states, so what a hand plays there, a click or a double-click plays.
+Numbers in turn, which turns its scale's numbers on). A meter's states are quiet ones (Hover, Pressed, Disabled): a hand's preset plays on a click or a double-click, and an animation of your own can wait for the pointer over it.
 **LCD** has its own **Motion** (Marquee, Ping-pong and Ticker once scroll a long line; Blink;
 Cursor) and **Screens**, a graphic panel's own layer (Wave, Scanner, Rain, Starfield, Spinner,
 Plasma), which turn the graphic panel on; then its Screen effects, above: **Power**, **Change**,

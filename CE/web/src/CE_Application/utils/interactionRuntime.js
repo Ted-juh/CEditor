@@ -1,6 +1,7 @@
 import { resolveTimedButtonConfig } from './timedButtonPreview.js';
 import { curveIsIdentity, curveSpec, fractionToTravel } from './channelCurves.js';
 import { deepClone } from './deepClone.js';
+import { hasStates, statesChangeSomething } from './quietStates.js';
 import { isChoiceGroupBehavior, isOptionState, selectedChoiceKeys } from './choiceGroupLayout.js';
 import { setNestedValue } from '../stores/controlTreeUtils.js';
 import { getEnumNormalizedValue, normalizeEnumValues, resolveEnumDefaultValue } from './enumBehavior.js';
@@ -1176,18 +1177,26 @@ export function resolveInteractiveControl(control, previewSession = {}, { shareU
   const effectivePreviewSession = isCustomComponent
     ? { ...(previewSession ?? {}), pressed: false }
     : previewSession;
+  // Quiet states (every type starts with Hover and the like, 2026-12-08: utils/quietStates.js) lay
+  // nothing on the control, so they do not cost it the copy below. A Meter written four times a
+  // second on a panel of hundreds would otherwise be copied whole on every write for a Hover that
+  // draws nothing. A state that changes something still takes the full path.
   const hasInteractiveSections = !!behavior
     || Object.keys(parts?._children ?? {}).length > 0
     || Object.keys(bindings?._children ?? {}).length > 0
-    || Object.keys(states?._children ?? {}).length > 0
+    || statesChangeSomething(states)
     || Object.keys(animations?._children ?? {}).length > 0;
 
   if (!hasInteractiveSections) {
     const signals = resolveInteractionContext(control, effectivePreviewSession);
-    return {
-      control,
-      runtime: createEmptyRuntime(signals),
-    };
+    const runtime = createEmptyRuntime(signals);
+    // Still reported, for what reads them: the Animation tab's state chips, the Preview inspector.
+    if (states?.enabled !== false && hasStates(states)) {
+      runtime.activeStates = statesInPrecedence(states)
+        .filter(([, state]) => evaluateState(state, signals))
+        .map(([name]) => name);
+    }
+    return { control, runtime };
   }
 
   const resolved = deepClone(control);

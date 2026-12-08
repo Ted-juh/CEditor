@@ -26,6 +26,7 @@ import { COMPONENT_TYPES } from '../models/componentTypes.js';
 import { getControlCore } from './controlOrder.js';
 import { hasPatterns } from './patternLayers.js';
 import { movesByItself } from './motionSources.js';
+import { statesChangeSomething } from './quietStates.js';
 
 /**
  * Sections whose presence means a control can change, be driven, or be touched.
@@ -40,6 +41,8 @@ import { movesByItself } from './motionSources.js';
 // Not 'Animations' (2026-12-02): every control type an animation can go on now starts with the section,
 // empty, so a Label or a Background carries it as it carries Text. An empty section is as inert as Text;
 // one holding an animation that plays keeps its control out of the fold, per control (isScenery).
+// Nor 'States' (2026-12-08), for the same reason: every type starts with quiet states that change
+// nothing (utils/quietStates.js), and one whose states change how it looks is kept out per control.
 const DYNAMIC_SECTIONS = new Set([
   'Assets',
   'Behavior',
@@ -56,7 +59,6 @@ const DYNAMIC_SECTIONS = new Set([
   'Parts',
   'PublishedProperties',
   'Scripts',
-  'States',
   'Value',
   'ValueChannels',
   'Variants',
@@ -105,6 +107,9 @@ export function isScenery(control) {
   // An animation of its own that plays (any kind, on any trigger): never folded. The section empty,
   // switched off, or holding only animations switched off, it is as still as Text.
   if (animationsPlay(control)) return false;
+  // A state that changes how it looks (a hover colour, a pressed scale): never folded. Quiet states,
+  // which every type starts with, change nothing and are as still as Text.
+  if (statesChangeSomething(control?._children?.States)) return false;
   // A Label that shows something of a control (utils/labelShows.js) reads that control's value as
   // it moves: never folded into the still picture.
   if (String(control?._children?.Text?.shows ?? '')) return false;
@@ -133,9 +138,10 @@ export function isScenery(control) {
  * player host and the live-value/channel path, and the live path requires a `Value` or
  * `ValueChannels` section, which is a dynamic section, which means the control was never scenery.
  * Nor can a script make a foldable control dynamic behind the ground's back: a control's sections
- * come from its type, and both doors that could add one refuse — ce.panel.define answers "has no
- * States section" and set() answers "not a section this control has". sceneryScripts.test.js pins
- * all of it.
+ * come from its type, and set() answers "not a section this control has". ce.panel.define used to
+ * answer "has no States section" for a Label too; since 2026-12-08 every type but the TestBox starts
+ * with quiet states, and a state a script defines is a document write like any other, so the plan,
+ * read off the document, takes that control out of the ground. sceneryScripts.test.js pins all of it.
  *
  * What remains is a rate problem rather than a correctness one — an animation writing a folded
  * label sixty times a second would re-bake the ground sixty times a second — and that is handled

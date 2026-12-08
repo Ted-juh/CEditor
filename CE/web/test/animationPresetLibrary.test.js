@@ -48,10 +48,12 @@ function setUp() {
   initHistory(); addPanel(createPanel('Presets')); flushHistory();
   const [a, b, c] = ['Button', 'Button', 'Button'].map((type) => addControl(type)._children.Core.id);
   const label = addControl('Label')._children.Core.id;
+  // The one type with no states at all (internal): every other starts with Hover and the like.
+  const box = addControl('TestBox')._children.Core.id;
   updateControlProperty(a, 'Animations.lift', LIFT);
   updateControlProperty(a, 'States.Hover.patches.component', { 'Transform.scale': 1.06 });
   flushHistory();
-  return { a, b, c, label };
+  return { a, b, c, label, box };
 }
 const panel = () => get(panels)[0];
 const control = (id) => panel().controls.find((entry) => entry._children.Core.id === id);
@@ -71,15 +73,18 @@ test('saved: the panel carries it, your library keeps it, and the animation it c
 });
 
 test('applied: linked on the controls that can take it, refused with a reason on the one that cannot', () => {
-  const { a, b, c, label } = setUp();
+  const { a, b, c, label, box } = setUp();
   const { preset } = saveAnimationPreset(a, ['lift'], { name: 'Soft lift' });
   flushHistory();
-  const result = applyAnimationPreset([b, c, label], preset.id);
-  assert.deepEqual(result.applied.map((entry) => entry.controlId), [b, c]);
-  assert.deepEqual(result.refused.map((entry) => entry.controlId), [label]);
+  const result = applyAnimationPreset([b, c, label, box], preset.id);
+  // A Label starts with a quiet Hover (models/componentTypes.js QUIET_STATES_BY_TYPE), so a hover
+  // preset goes on it as on a button.
+  assert.deepEqual(result.applied.map((entry) => entry.controlId), [b, c, label]);
+  assert.deepEqual(result.refused.map((entry) => entry.controlId), [box]);
   assert.match(result.refused[0].reason, /no states/);
   assert.equal(presetLink(animation(b, 'lift')).id, preset.id);
   assert.equal(control(b)._children.States._children.Hover.patches.component['Transform.scale'], 1.06, 'the change it eases came with it');
+  assert.equal(control(label)._children.States._children.Hover.patches.component['Transform.scale'], 1.06, 'and to the Label\'s own Hover');
   flushHistory();
   undo();
   assert.equal(animation(b, 'lift'), undefined, 'one undo takes it off every control');

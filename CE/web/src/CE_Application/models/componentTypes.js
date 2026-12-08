@@ -5,7 +5,7 @@ export {
   METER_FAMILY, RIBBON_FAMILY, isMeterFamily, isRibbonFamily,
 } from './componentFamilies.js';
 import { deepClone } from '../utils/deepClone.js';
-import { createDefaultInteractiveSections } from './interactionDefaults.js';
+import { createDefaultInteractiveSections, createQuietStates } from './interactionDefaults.js';
 import { getComponentPorts } from './componentPorts.js';
 import {
   createCustomComponentBlankBindingsDefaults,
@@ -188,7 +188,7 @@ function createButtonType({
  */
 export const COMPONENT_TYPES = {
   Background: {
-    sections: ['Background', 'Effects', 'Animations'],
+    sections: ['Background', 'Effects', 'States', 'Animations'],
     // HOST AUTOMATION.
     // Nothing to automate: this type holds no value, only appearance and layout.
     exportValues: [],
@@ -201,7 +201,7 @@ export const COMPONENT_TYPES = {
 
   Label: {
     // `Label`: its motion (utils/labelMotion.js), drawn in Preview and the player only.
-    sections: ['Background', 'Text', 'Icon', 'Effects', 'ContentLayout', 'Label', 'Animations'],
+    sections: ['Background', 'Text', 'Icon', 'Effects', 'ContentLayout', 'Label', 'States', 'Animations'],
     // HOST AUTOMATION.
     // Nothing to automate: this type holds no value, only appearance and layout.
     exportValues: [],
@@ -575,6 +575,10 @@ export const COMPONENT_TYPES = {
       Mouse: { cursor: 'pointer', interceptClicks: true, focusable: true, tabIndex: 0 },
       Parts: createCustomComponentBlankPartsDefaults(),
       Bindings: createCustomComponentBlankBindingsDefaults(),
+      // Empty, and NOT the quiet states the other types start with (QUIET_STATES_BY_TYPE below). A
+      // component's states are its author's, made in its Designer and carried in its package: given
+      // four by default, every linked copy of every package read back as edited (its states no longer
+      // the package's), and updating it from its package would have stopped.
       States: {
         _type: 'States',
         enabled: true,
@@ -594,7 +598,7 @@ export const COMPONENT_TYPES = {
 
   Container: {
     // `Frame`: its motion (utils/frameMotion.js), drawn in Preview and the player only.
-    sections: ['Background', 'Effects', 'Frame', 'Grid', 'Mouse', 'Animations', 'Children'],
+    sections: ['Background', 'Effects', 'Frame', 'Grid', 'Mouse', 'States', 'Animations', 'Children'],
     // HOST AUTOMATION.
     // Nothing to automate: this type holds no value, only appearance and layout.
     exportValues: [],
@@ -609,7 +613,7 @@ export const COMPONENT_TYPES = {
 
   Group: {
     // `Frame`: its motion (utils/frameMotion.js), as the Container's.
-    sections: ['Background', 'Text', 'Icon', 'Effects', 'Frame', 'ContentLayout', 'Grid', 'Mouse', 'Animations', 'Children'],
+    sections: ['Background', 'Text', 'Icon', 'Effects', 'Frame', 'ContentLayout', 'Grid', 'Mouse', 'States', 'Animations', 'Children'],
     // HOST AUTOMATION.
     // Nothing to automate: this type holds no value, only appearance and layout.
     exportValues: [],
@@ -639,7 +643,7 @@ export const COMPONENT_TYPES = {
 
   Image: {
     // `Image`: its motion (utils/imageMotion.js), drawn in Preview and the player only.
-    sections: ['Background', 'Image', 'Effects', 'Animations'],
+    sections: ['Background', 'Image', 'Effects', 'States', 'Animations'],
     // HOST AUTOMATION.
     // Nothing to automate: this type holds no value, only appearance and layout.
     exportValues: [],
@@ -655,7 +659,7 @@ export const COMPONENT_TYPES = {
   },
 
   LcdDisplay: {
-    sections: ['Background', 'Display', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Display', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     // An OUTPUT. Its content arrives from a binding or a script; a host parameter would let a DAW write
     // what the display is supposed to be reporting. Same ruling as Meter.
@@ -675,7 +679,7 @@ export const COMPONENT_TYPES = {
   },
 
   PixelDisplay: {
-    sections: ['Background', 'Pixel', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Pixel', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     // An OUTPUT. Its content arrives from a binding or a script; a host parameter would let a DAW write
     // what the display is supposed to be reporting. Same ruling as Meter.
@@ -695,7 +699,7 @@ export const COMPONENT_TYPES = {
   },
 
   Macro: {
-    sections: ['Background', 'Macro', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Macro', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. The macro's own position, 0..1. `slots` is where it is routed, which is
     // panel wiring rather than something a host moves.
     exportValues: [{ field: 'value', section: 'Macro', kind: 'float' }],
@@ -714,7 +718,7 @@ export const COMPONENT_TYPES = {
   },
 
   Constellation: {
-    sections: ['Background', 'Constellation', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Constellation', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     exportValues: [
       { field: 'probeX', section: 'Constellation', kind: 'float', suffix: 'x', label: 'X' },
@@ -735,7 +739,7 @@ export const COMPONENT_TYPES = {
   },
 
   Timbre: {
-    sections: ['Background', 'Timbre', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Timbre', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     exportValues: [
       { field: 'x', section: 'Timbre', kind: 'float', suffix: 'x', label: 'X' },
@@ -756,7 +760,7 @@ export const COMPONENT_TYPES = {
   },
 
   Router: {
-    sections: ['Background', 'Router', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Router', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     // Routing configuration -- which source drives what, through which curve. Config, not performance.
     exportValues: [],
@@ -775,7 +779,7 @@ export const COMPONENT_TYPES = {
   },
 
   Turing: {
-    sections: ['Background', 'Turing', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Turing', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. Decided 2026-08-23: the four knobs the front panel of a real Turing machine
     // has. `length` is included deliberately — shortening the loop live is the instrument's defining
     // gesture, not a configuration step.
@@ -804,7 +808,7 @@ export const COMPONENT_TYPES = {
   },
 
   Looper: {
-    sections: ['Background', 'Looper', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Looper', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. Decided 2026-08-23: NOTHING, and the deferral was right to suspect it.
     //
     // `phase` is the playhead — generated output, so a host writing it would be a DAW driving the
@@ -830,7 +834,7 @@ export const COMPONENT_TYPES = {
   ChordPad: {
     // Note-playing control: it emits MIDI notes rather than driving a device
     // parameter, so it carries no DeviceBindings section.
-    sections: ['Background', 'ChordPad', 'Text', 'Effects', 'Animations', 'Scripts'],
+    sections: ['Background', 'ChordPad', 'Text', 'Effects', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     // A note EMITTER. It sends notes; it holds no scalar a host would sweep. Its fields are musical
     // configuration (key, scale, voicing).
@@ -852,7 +856,7 @@ export const COMPONENT_TYPES = {
   Arp: {
     // Like the ChordPad it plays notes rather than driving a parameter, so it
     // carries no DeviceBindings section either.
-    sections: ['Background', 'Arp', 'Text', 'Effects', 'Animations', 'Scripts'],
+    sections: ['Background', 'Arp', 'Text', 'Effects', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. Decided 2026-08-23: all four candidates export, because all four are
     // things a player sweeps mid-performance rather than settings they configure once. Picking a
     // subset would have been the arbitrary choice.
@@ -884,7 +888,7 @@ export const COMPONENT_TYPES = {
   NoteRibbon: {
     // Plays notes rather than driving a parameter — no DeviceBindings, same as
     // the ChordPad and the Arp.
-    sections: ['Background', 'NoteRibbon', 'Text', 'Effects', 'Animations', 'Scripts'],
+    sections: ['Background', 'NoteRibbon', 'Text', 'Effects', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     // A note emitter, as ChordPad. Keyboard configuration, not a value.
     exportValues: [],
@@ -905,7 +909,7 @@ export const COMPONENT_TYPES = {
   DrumPads: {
     // Emits notes rather than driving a parameter — no DeviceBindings, same as
     // the ChordPad, the Arp and the NoteRibbon.
-    sections: ['Background', 'DrumPads', 'Text', 'Effects', 'Animations', 'Scripts'],
+    sections: ['Background', 'DrumPads', 'Text', 'Effects', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     // A note emitter, as ChordPad. Grid and mapping configuration, not a value.
     exportValues: [],
@@ -926,7 +930,7 @@ export const COMPONENT_TYPES = {
   Phrase: {
     // Sequences PITCH — the gap between the Turing (values) and the Arp (notes
     // you're already holding). Emits MIDI, so no DeviceBindings.
-    sections: ['Background', 'Phrase', 'Text', 'Effects', 'Animations', 'Scripts'],
+    sections: ['Background', 'Phrase', 'Text', 'Effects', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. Decided 2026-08-23: the four continuous performance controls, matching the
     // Arp's ruling because they are the same four gestures over a different pattern source.
     //
@@ -956,7 +960,7 @@ export const COMPONENT_TYPES = {
   Setlist: {
     // An ordered list of panel states you advance with a footswitch. Sends
     // program change and writes panel values, so no DeviceBindings of its own.
-    sections: ['Background', 'Setlist', 'Text', 'Effects', 'Animations', 'Scripts'],
+    sections: ['Background', 'Setlist', 'Text', 'Effects', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. Decided 2026-08-23: `index` exports, with a FIXED 0..127 range rather than
     // the scene count.
     //
@@ -987,7 +991,7 @@ export const COMPONENT_TYPES = {
   Harmoniser: {
     // One finger in, a chord out. Reads the MIDI input and emits notes, so no
     // DeviceBindings.
-    sections: ['Background', 'Harmoniser', 'Text', 'Effects', 'Animations', 'Scripts'],
+    sections: ['Background', 'Harmoniser', 'Text', 'Effects', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     // Harmony configuration (key, scale, voicing, voice leading). No single scalar, and each field
     // changes what the notes MEAN rather than how much of something there is.
@@ -1008,7 +1012,7 @@ export const COMPONENT_TYPES = {
   Recorder: {
     // The note twin of the Gesture Looper: records what you play (on the panel
     // or on the MIDI input) and loops it. Emits MIDI, so no DeviceBindings.
-    sections: ['Background', 'Recorder', 'Text', 'Effects', 'Animations', 'Scripts'],
+    sections: ['Background', 'Recorder', 'Text', 'Effects', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     // A transport state machine (`state`, `playing`, `slot`). A host writing 'recording' into it is not
     // automation.
@@ -1030,7 +1034,7 @@ export const COMPONENT_TYPES = {
     // A routing table: notes in on the hardware input, notes out on the raw MIDI
     // path. Like the other note controls it emits MIDI rather than parameter
     // values, so there is no DeviceBindings section.
-    sections: ['Background', 'SplitZone', 'Text', 'Effects', 'Animations', 'Scripts'],
+    sections: ['Background', 'SplitZone', 'Text', 'Effects', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     // Zone configuration: note ranges and channels. Changing it mid-performance is a setup change, not
     // automation.
@@ -1050,7 +1054,7 @@ export const COMPONENT_TYPES = {
 
   Panic: {
     // Emits MIDI directly, like the note-playing controls — no DeviceBindings.
-    sections: ['Background', 'Panic', 'Text', 'Effects', 'Animations', 'Scripts'],
+    sections: ['Background', 'Panic', 'Text', 'Effects', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     // A trigger, not a value. Same family as Button, which declines for the same reason.
     exportValues: [],
@@ -1069,7 +1073,7 @@ export const COMPONENT_TYPES = {
 
   Transport: {
     // Emits MIDI clock directly rather than driving a parameter.
-    sections: ['Background', 'Transport', 'Text', 'Effects', 'Animations', 'Scripts'],
+    sections: ['Background', 'Transport', 'Text', 'Effects', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. Decided 2026-08-23: `swing` exports, `bpm` does not — and the split is the
     // resolution of the snag rather than a compromise around it.
     //
@@ -1098,7 +1102,7 @@ export const COMPONENT_TYPES = {
   },
 
   Constraint: {
-    sections: ['Background', 'Constraint', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Constraint', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION.
     // A rule applied to other controls. The automatable values are the members', not this one's.
     exportValues: [],
@@ -1117,7 +1121,7 @@ export const COMPONENT_TYPES = {
   },
 
   Kinetic: {
-    sections: ['Background', 'Kinetic', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Kinetic', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. Decided 2026-08-23: all three, which is the non-arbitrary answer to "picking
     // one would be arbitrary" — the same reasoning that gave VectorJoystick two rather than one.
     //
@@ -1144,7 +1148,7 @@ export const COMPONENT_TYPES = {
   },
 
   Orbit: {
-    sections: ['Background', 'Orbit', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Orbit', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. Decided 2026-08-23: `rate` exports and `nodes` does not, which turns out not
     // to be a compromise — they are different kinds of thing.
     //
@@ -1174,7 +1178,7 @@ export const COMPONENT_TYPES = {
   },
 
   Ribbon: {
-    sections: ['Background', 'Ribbon', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Ribbon', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. Same shape as the crossfader — one scalar stored 0..1.
     exportValues: [{ field: 'value', section: 'Ribbon', kind: 'float' }],
     ports: getComponentPorts('Ribbon'),
@@ -1194,7 +1198,7 @@ export const COMPONENT_TYPES = {
   Numpad: {
     // Value + DeviceBindings, so a typed number binds like any other value — to a device parameter,
     // or through a script to a preset recall. Nothing about Program Change lives in the component.
-    sections: ['Background', 'Numpad', 'Value', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Numpad', 'Value', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. A keypad is one number, and it already declares its own range. It carries a
     // Value section and no Behavior, which is why deriveExportParameters could not see it: that
     // function's only door for a standard control was `Behavior`, so the one component here that
@@ -1215,7 +1219,7 @@ export const COMPONENT_TYPES = {
   },
 
   Crossfader: {
-    sections: ['Background', 'Crossfader', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Crossfader', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. `mix` is the whole value, stored 0..1 with 0.5 as centre. `bipolar` is a
     // DISPLAY flag — RibbonRenderer's readout does `value * 2 - 1` for it — so the exported range
     // is the stored domain, not the displayed one.
@@ -1235,7 +1239,7 @@ export const COMPONENT_TYPES = {
   },
 
   VectorJoystick: {
-    sections: ['Background', 'Joystick', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Joystick', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. Two parameters, not one. Every host models an XY pad as two automation
     // lanes, and flattening them to a single scalar would lose the axis a user was drawing. Both
     // are stored 0..1 with 0.5 as centre, whatever `bipolar` shows.
@@ -1258,7 +1262,7 @@ export const COMPONENT_TYPES = {
   },
 
   Matrix: {
-    sections: ['Background', 'Matrix', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Matrix', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION: none, deliberately. Two reasons, either sufficient. A parameter per cell is
     // rows x cols parameters and both are per-panel, but the exported list has to be FIXED — a
     // panel whose parameter count changes when someone adds a row is a panel that breaks every
@@ -1279,7 +1283,7 @@ export const COMPONENT_TYPES = {
   },
 
   Envelope: {
-    sections: ['Background', 'Envelope', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Envelope', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION: none, deliberately. An envelope is a shape with a variable number of
     // points, so it has the same fixed-list problem as the matrix; and the thing that does move
     // continuously, `phase`, is driven by `phaseSourceId` — an output, like the meter's.
@@ -1299,7 +1303,7 @@ export const COMPONENT_TYPES = {
   },
 
   Keyboard: {
-    sections: ['Background', 'Keyboard', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Keyboard', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. A keyboard emits NOTES, not a parameter value — a DAW automating "note" on a
     // keyboard would be a DAW playing it, which is what its own MIDI track is for. Declared empty
     // rather than left absent, so QA-08 files it as a decision instead of an oversight.
@@ -1319,7 +1323,7 @@ export const COMPONENT_TYPES = {
   },
 
   StepSequencer: {
-    sections: ['Background', 'StepSequencer', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'StepSequencer', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. Tempo and run state, which are the two things a DAW plausibly drives. The
     // pattern is not automatable: it is a document, and a host parameter per cell would be a
     // thousand lanes.
@@ -1341,7 +1345,7 @@ export const COMPONENT_TYPES = {
   },
 
   TabContainer: {
-    sections: ['Background', 'TabContainer', 'Effects', 'Grid', 'Mouse', 'Animations', 'Children'],
+    sections: ['Background', 'TabContainer', 'Effects', 'Grid', 'Mouse', 'States', 'Animations', 'Children'],
     // HOST AUTOMATION. The page, as a choice — switching pages from a DAW is a real thing to want,
     // and `valueKind: 'choice'` is what makes it arrive as named pages rather than as a float.
     exportValues: [{
@@ -1365,7 +1369,7 @@ export const COMPONENT_TYPES = {
   },
 
   ScrollArea: {
-    sections: ['Background', 'ScrollArea', 'Effects', 'Grid', 'Mouse', 'Animations', 'Children'],
+    sections: ['Background', 'ScrollArea', 'Effects', 'Grid', 'Mouse', 'States', 'Animations', 'Children'],
     // HOST AUTOMATION: none. A scroll position is where somebody is LOOKING, not a parameter of the
     // instrument, and a DAW writing it would move the view under the player's hands.
     exportValues: [],
@@ -1399,7 +1403,7 @@ export const COMPONENT_TYPES = {
   ProgressBar: {
     // Parts: the meter a control set draws it as (models/meterDeviceParts.js), hidden until on.
     // `Progress`: its motion (utils/progressMotion.js), drawn in Preview and the player only.
-    sections: ['Background', 'Meter', 'Progress', 'Text', 'Effects', 'Parts', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Meter', 'Progress', 'Text', 'Effects', 'Parts', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION: none, for the Meter's reason. It reports; a host writing the reading would
     // be arguing with whatever is doing the work.
     exportValues: [],
@@ -1437,7 +1441,7 @@ export const COMPONENT_TYPES = {
    * instruments beats one name and a setting nobody can get wrong twice.
    */
   PitchWheel: {
-    sections: ['Background', 'Ribbon', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Ribbon', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION. One scalar stored 0..1, same as the Ribbon — the bipolar flag changes the
     // readout, not the stored domain, so exporting -1..1 would hand the host a range it does not hold.
     exportValues: [{ field: 'value', section: 'Ribbon', kind: 'float' }],
@@ -1459,7 +1463,7 @@ export const COMPONENT_TYPES = {
 
   /** ModWheel — unipolar, and it LATCHES. See PitchWheel for why these are two types. */
   ModWheel: {
-    sections: ['Background', 'Ribbon', 'Text', 'Effects', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Ribbon', 'Text', 'Effects', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     exportValues: [{ field: 'value', section: 'Ribbon', kind: 'float' }],
     ports: getComponentPorts('Ribbon'),
     defaultOverrides: {
@@ -1484,7 +1488,7 @@ export const COMPONENT_TYPES = {
    * need a renderer, so they need a type.
    */
   Shape: {
-    sections: ['Background', 'Shape', 'Effects', 'Animations'],
+    sections: ['Background', 'Shape', 'Effects', 'States', 'Animations'],
     // HOST AUTOMATION: none. Decoration holds no value.
     exportValues: [],
     defaultOverrides: {
@@ -1497,7 +1501,7 @@ export const COMPONENT_TYPES = {
 
   Meter: {
     // Parts: the meter a control set draws it as (models/meterDeviceParts.js), hidden until on.
-    sections: ['Background', 'Meter', 'Text', 'Effects', 'Parts', 'DeviceBindings', 'Animations', 'Scripts'],
+    sections: ['Background', 'Meter', 'Text', 'Effects', 'Parts', 'DeviceBindings', 'States', 'Animations', 'Scripts'],
     // HOST AUTOMATION: none, deliberately. A meter DISPLAYS a level that arrives from somewhere
     // else — `valueSourceId` names where — so a host parameter would let a DAW write a reading the
     // component is supposed to be reporting. An output is not an automation target. Declared
@@ -1529,6 +1533,86 @@ export const COMPONENT_TYPES = {
     },
   },
 };
+
+/**
+ * THE QUIET STATES EACH TYPE STARTS WITH (2026-12-08).
+ *
+ * Fourteen types start with states that have looks: the buttons, the choice group, the combobox and
+ * listbox, the slider and knob, number and range. The rest had none, so an animation keyed to a state
+ * had nothing to play on: a Group's hover, a Label's press, a Keyboard switched off. Each now starts
+ * with quiet ones, which change nothing on their own (models/interactionDefaults.js
+ * createQuietStates), so no panel looks any different for having them.
+ *
+ * Which states, per type, from what Preview reports for it under a real mouse and the keys:
+ *
+ *   - Pressed everywhere: a press on any of these sets it. A container's is its OWN press — a press on
+ *     a control inside it presses that control, not the container (with Child Clicks off the container
+ *     takes the press, as it takes the pointer).
+ *   - Hover everywhere. A container stays hovered while the pointer is over a control inside it, as CSS
+ *     has it: the child is inside the container's element, so the pointer has not left it.
+ *   - Focused where the control takes the keys: not the still ones (a Label, an Image) nor a meter or a
+ *     progress bar. A container takes them when its Mouse section says Focusable.
+ *   - Dragging only where Preview reports a drag: the Envelope's points, the Macro's knob, the Looper's
+ *     lane. The XY pad, the wheels and the rest hold Pressed for the whole drag.
+ *   - Disabled everywhere: it answers Core's Enabled, which every control has.
+ *
+ * Not the TestBox, which is internal and has no Animations either; nor the Custom component, whose
+ * states are its author's (see its States above).
+ */
+const STILL_STATES = ['hover', 'pressed', 'disabled'];
+const KEYED_STATES = ['hover', 'pressed', 'focused', 'disabled'];
+const DRAGGED_STATES = ['hover', 'pressed', 'dragging', 'focused', 'disabled'];
+export const QUIET_STATES_BY_TYPE = {
+  Background: STILL_STATES,
+  Label: STILL_STATES,
+  Image: STILL_STATES,
+  Shape: STILL_STATES,
+  Meter: STILL_STATES,
+  ProgressBar: STILL_STATES,
+  LcdDisplay: KEYED_STATES,
+  PixelDisplay: KEYED_STATES,
+  Group: KEYED_STATES,
+  Container: KEYED_STATES,
+  TabContainer: KEYED_STATES,
+  ScrollArea: KEYED_STATES,
+  Envelope: DRAGGED_STATES,
+  Macro: DRAGGED_STATES,
+  Looper: DRAGGED_STATES,
+  Constellation: KEYED_STATES,
+  Timbre: KEYED_STATES,
+  Router: KEYED_STATES,
+  Turing: KEYED_STATES,
+  ChordPad: KEYED_STATES,
+  Arp: KEYED_STATES,
+  NoteRibbon: KEYED_STATES,
+  DrumPads: KEYED_STATES,
+  Phrase: KEYED_STATES,
+  Setlist: KEYED_STATES,
+  Harmoniser: KEYED_STATES,
+  Recorder: KEYED_STATES,
+  SplitZone: KEYED_STATES,
+  Panic: KEYED_STATES,
+  Transport: KEYED_STATES,
+  Constraint: KEYED_STATES,
+  Kinetic: KEYED_STATES,
+  Orbit: KEYED_STATES,
+  Ribbon: KEYED_STATES,
+  Numpad: KEYED_STATES,
+  Crossfader: KEYED_STATES,
+  VectorJoystick: KEYED_STATES,
+  Matrix: KEYED_STATES,
+  Keyboard: KEYED_STATES,
+  StepSequencer: KEYED_STATES,
+  PitchWheel: KEYED_STATES,
+  ModWheel: KEYED_STATES,
+};
+for (const [type, names] of Object.entries(QUIET_STATES_BY_TYPE)) {
+  const template = COMPONENT_TYPES[type];
+  if (!template) throw new Error(`QUIET_STATES_BY_TYPE: no type called ${type}`);
+  if (!template.sections.includes('States')) throw new Error(`QUIET_STATES_BY_TYPE: ${type} does not declare a States section`);
+  if (template.defaultOverrides?.States) throw new Error(`QUIET_STATES_BY_TYPE: ${type} has states of its own`);
+  template.defaultOverrides = { ...(template.defaultOverrides ?? {}), States: createQuietStates(names) };
+}
 
 // --- Internal helpers ---
 
