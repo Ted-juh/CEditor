@@ -813,6 +813,16 @@ one — and a **Pixel Display** is a dot-matrix screen. Edit them in the dock's 
 holds no values of its own: each line or element shows the value of another control, as text, a
 number, a bar, a needle or a small graph.
 
+### An envelope's axes
+
+An **Envelope** draws its shape and, until asked, nothing about what the shape is measured in. On
+its **Envelope** tab, under **Axes**, turn **Names** on and it writes two things in the corners of
+the plot: the level's name top left, and bottom right the time's name with what the whole axis
+stands for, "Time · 1000 ms". **Time** and **Level** are the names, **Span** the number and
+**Unit** the word after it; an empty name is left out, and the span stands alone. The span is a
+readout only: it does not change the shape. A script sets the same five with `envelopeShowAxisLabels`,
+`envelopeXLabel`, `envelopeYLabel`, `envelopeTimeMax` and `envelopeTimeUnit`.
+
 ### A curve display
 
 A **Curve Display** (**Insert > Layout & Display > Curve Display**) draws a frequency response,

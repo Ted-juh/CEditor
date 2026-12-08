@@ -6,7 +6,7 @@
   // the same envelopeLayout geometry (pad = 10) so hit-tests line up.
   import {
     envelopeConfig, envelopePoints, envelopeGeometry, envToPx,
-    envPath, envFillPath, envValueAt,
+    envPath, envFillPath, envValueAt, envelopeAxisLabels,
   } from '../utils/envelopeLayout.js';
   import { linkedEnvelopeConfig } from '../utils/linkedEnvelope.js';
   import { envelopeLabelPosition } from '../utils/envelopeLabels.js';
@@ -67,6 +67,7 @@
   let nodeR = $derived(Math.max(2, n(cfg.nodeRadius, 4)));
   let lineW = $derived(Math.max(1, n(cfg.lineWidth, 2)));
   let baseY = $derived(geom.y0 + geom.h);
+  let axis = $derived(envelopeAxisLabels(cfg));
   // Where each stage letter goes: the side of its node furthest from the line (utils/envelopeLabels.js).
   let labelAt = $derived.by(() => {
     if (!linked) return [];
@@ -93,6 +94,14 @@
 
   {#if fill}<path d={fill} fill={fillCss} stroke="none" />{/if}
   {#if line}<path d={line} fill="none" stroke={lineCss} stroke-width={lineW} stroke-linejoin="round" stroke-linecap="round" />{/if}
+
+  <!-- The axes' names, in the plot's corners: the level's where it is highest, the time's where it ends. -->
+  {#if axis.y}
+    <text class="axis-label" data-envelope-axis="y" x={geom.x0 + 4} y={geom.y0 + 3} dominant-baseline="hanging" fill={nodeCss} font-size="9" font-family="sans-serif">{axis.y}</text>
+  {/if}
+  {#if axis.x}
+    <text class="axis-label" data-envelope-axis="x" x={geom.x0 + geom.w - 4} y={baseY - 4} text-anchor="end" fill={nodeCss} font-size="9" font-family="sans-serif">{axis.x}</text>
+  {/if}
 
   {#if sustainX !== null}
     <line x1={sustainX} y1={geom.y0} x2={sustainX} y2={baseY} stroke={sustainCss} stroke-width="1.25" stroke-dasharray="3 3" />
@@ -133,5 +142,6 @@
 <style>
   .envelope { position: absolute; inset: 0; display: block; pointer-events: none; overflow: visible; }
   circle.active { filter: drop-shadow(0 0 3px rgba(255,255,255,0.6)); }
+  .axis-label { paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 2.5px; stroke-linejoin: round; opacity: 0.8; }
   .stage-letter { paint-order: stroke; stroke: rgba(0, 0, 0, 0.85); stroke-width: 3px; stroke-linejoin: round; }
 </style>

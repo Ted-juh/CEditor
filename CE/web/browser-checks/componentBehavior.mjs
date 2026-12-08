@@ -523,6 +523,26 @@ try {
     await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).click({position:{x:234,y:38}});await settle();assert.equal(await puck().getAttribute('cx'),'66');assert.ok(Math.abs(Number(await puck().getAttribute('cy'))-38)<0.00001);
     const outputs=await page.evaluate(()=>Object.fromEntries(window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>[e.payload.parameterId,e.payload.value])));assert.ok(Math.abs(outputs.x-0.2)<0.00001&&Math.abs(outputs.y-0.8)<0.00001,'only X returns and both outputs match visible position');
   });
+  await check('Envelope axis names are off until asked, then drawn in the corners as set, after reopening',async()=>{
+    const id=await fixture('Envelope');
+    const axis=which=>node(id).locator(`svg.envelope text[data-envelope-axis="${which}"]`);
+    const field=async(name,value)=>{const f=props.locator(`input[data-envelope-field="${name}"]`);await f.fill(value);await f.press('Enter');await settle();};
+    await tab('Envelope');
+    assert.equal(await node(id).locator('svg.envelope text.axis-label').count(),0,'an envelope draws no names until asked');
+    await toggle('Names');
+    assert.equal(await axis('y').textContent(),'Level');assert.equal(await axis('x').textContent(),'Time · 1000 ms','the defaults, once shown');
+    await field('yLabel','Cutoff');await field('xLabel','Stage');await field('timeUnit','s');await number('Span',2.5);
+    const verify=async()=>{
+      assert.equal(await axis('y').textContent(),'Cutoff');assert.equal(await axis('x').textContent(),'Stage · 2.5 s');
+      const box=await node(id).boundingBox(),y=await axis('y').boundingBox(),x=await axis('x').boundingBox();
+      assert.ok(y.x-box.x<30&&y.y-box.y<30,'the level\'s name is top left');
+      assert.ok(box.x+box.width-(x.x+x.width)<30&&box.y+box.height-(x.y+x.height)<30,'the time\'s is bottom right');
+      assert.ok(x.x>=box.x&&y.x+y.width<=box.x+box.width,'and both are inside the control');
+    };
+    await verify();await reopen(id);await tab('Envelope');await verify();
+    await field('xLabel','');await field('yLabel','');
+    assert.equal(await axis('y').count(),0,'an empty name is not drawn');assert.equal(await axis('x').textContent(),'2.5 s','and the span stands alone');
+  });
   await check('Curve Display follows its linked knobs and selector and its dot moves them after reopening',async()=>{
     const bound=parameterId=>({enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId,dryRun:true}]});
     const rows=['LP 24','HP 12'].map((displayText,i)=>({id:String(i),internalValue:displayText,displayText,enabled:true,selectedByDefault:i===1}));

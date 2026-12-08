@@ -17,6 +17,7 @@
   import Repeat from 'lucide-svelte/icons/repeat';
   import Play from 'lucide-svelte/icons/play';
   import Palette from 'lucide-svelte/icons/palette';
+  import Ruler from 'lucide-svelte/icons/ruler';
 
   let { control = null } = $props();
 
@@ -152,6 +153,24 @@
         </PropertyCell>
       {/if}
     {/if}
+  </PropertySection>
+
+  <PropertySection title="Axes" icon={Ruler}>
+    <PropertyCell label="Names" span={1} hint="Write the two names on the plot: the level's top left, the time's bottom right with what its whole length stands for.">
+      <PropertyToggle value={e.showAxisLabels === true} onchange={() => set('showAxisLabels', !(e.showAxisLabels === true))} />
+    </PropertyCell>
+    <PropertyCell label="Span" span={1} compact hint="What the whole time axis stands for, in the unit beside it. The times read out only: it does not change the shape.">
+      <NumberCell label="Span" value={e.timeMax ?? 1000} min={1} max={600000} step={10} defaultValue={1000} onchange={(v) => set('timeMax', Math.max(1, Math.min(600000, num(v, 1000))))} />
+    </PropertyCell>
+    <PropertyCell label="Unit" span={2} hint="The unit written after the span: ms, s, or nothing.">
+      <input class="val" type="text" data-envelope-field="timeUnit" aria-label="Unit" value={e.timeUnit ?? 'ms'} onchange={(ev) => set('timeUnit', ev.target.value.trim())} />
+    </PropertyCell>
+    <PropertyCell label="Time" span={2} hint="The name of the axis along the bottom. Empty: only the span is written.">
+      <input class="val" type="text" data-envelope-field="xLabel" aria-label="Time axis name" value={e.xLabel ?? ''} onchange={(ev) => set('xLabel', ev.target.value)} />
+    </PropertyCell>
+    <PropertyCell label="Level" span={2} hint="The name of the axis up the side. Empty: none is written.">
+      <input class="val" type="text" data-envelope-field="yLabel" aria-label="Level axis name" value={e.yLabel ?? ''} onchange={(ev) => set('yLabel', ev.target.value)} />
+    </PropertyCell>
   </PropertySection>
 
   <PropertySection title="Style" icon={Palette}>

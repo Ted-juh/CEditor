@@ -16,12 +16,12 @@
   "scriptId": "qa_05_verbs",
   "author": "",
   "version": "1.0.0",
-  "description": "QA-05 — 32 verb families, 581 verbs",
+  "description": "QA-05 — 32 verb families, 585 verbs",
   "enabled": true,
   "locked": false,
   "filePath": null,
   "width": 1600,
-  "height": 8636,
+  "height": 8662,
   "resizable": false,
   "panicShortcut": "Escape",
   "minWidth": 0,
@@ -115,7 +115,7 @@
     "notes": [
       {
         "name": "How to read this sheet",
-        "content": "WHAT THIS SHEET IS\n\nOne group per verb family. Each shows the component the family drives, and beside it every\nverb that can be called on it — 581 across 32 families.\n\nHOW TO RUN THE PASS\n\n  1. Open the Console (Display panel → Console) and pick a component.\n  2. Call verbs off the card beside it and watch the component, not the console. A verb\n     that returns cleanly and changes nothing on screen is the failure this sheet exists\n     to find — the reducer tests already prove the return value.\n  3. Work down a family before moving on. Families are independent; a broken one is usually\n     broken throughout.\n\nWHAT A FAILURE LOOKS LIKE\n\n  - a verb that throws, or that reports success and moves nothing\n  - a toggle verb that only ever turns on\n  - a group headed \"NO COMPONENT carries section ...\" — an orphaned family, which means the\n    section was renamed or moved and the verbs now address nothing\n  - a component that renders but ignores its whole family\n\nWHAT IT CANNOT PROVE\n\nThat a verb does the RIGHT thing — only that it does something visible. Correctness of the\nreducers is componentVerbs.test.js and componentScriptPatches.test.js; this sheet is where\nthe two halves meet, and it is the only place the component and its API are on screen\ntogether."
+        "content": "WHAT THIS SHEET IS\n\nOne group per verb family. Each shows the component the family drives, and beside it every\nverb that can be called on it — 585 across 32 families.\n\nHOW TO RUN THE PASS\n\n  1. Open the Console (Display panel → Console) and pick a component.\n  2. Call verbs off the card beside it and watch the component, not the console. A verb\n     that returns cleanly and changes nothing on screen is the failure this sheet exists\n     to find — the reducer tests already prove the return value.\n  3. Work down a family before moving on. Families are independent; a broken one is usually\n     broken throughout.\n\nWHAT A FAILURE LOOKS LIKE\n\n  - a verb that throws, or that reports success and moves nothing\n  - a toggle verb that only ever turns on\n  - a group headed \"NO COMPONENT carries section ...\" — an orphaned family, which means the\n    section was renamed or moved and the verbs now address nothing\n  - a component that renders but ignores its whole family\n\nWHAT IT CANNOT PROVE\n\nThat a verb does the RIGHT thing — only that it does something visible. Correctness of the\nreducers is componentVerbs.test.js and componentScriptPatches.test.js; this sheet is where\nthe two halves meet, and it is the only place the component and its API are on screen\ntogether."
       }
     ]
   },
@@ -1268,7 +1268,7 @@
         "Core": {"name":"caption_qa_cap_29","id":"qa_cap_29","controlType":"Label"},
         "Transform": {"x":332,"y":4022,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
-        "Text": {"content":"23 verbs","_children":{"Font":{"size":11}}},
+        "Text": {"content":"27 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
       },
       "_type": "Control"
@@ -1276,9 +1276,9 @@
     {
       "_children": {
         "Core": {"name":"verbs_envelope","id":"qa05_envelope_verbs","controlType":"Label"},
-        "Transform": {"x":332,"y":4044,"width":470,"height":172},
+        "Transform": {"x":332,"y":4044,"width":470,"height":198},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
-        "Text": {"content":"envelope.preset(enum)         envelope.snapY(num)\nenvelope.pointX(item)         envelope.fillUnder[on]\nenvelope.pointY(item)         envelope.phaseSource(link)\nenvelope.pointCurve(item)     envelope.editable[on]\nenvelope.sustain(int)         envelope.showPlayhead[on]\nenvelope.loop[on]             envelope.showGrid[on]\nenvelope.loopStart(int)       envelope.read(read)\nenvelope.loopEnd(int)         envelope.size(size)\nenvelope.timeMax(num)         envelope.fill(fill)\nenvelope.phase(num)           envelope.insert(insert)\nenvelope.addOnDoubleClick[on] envelope.remove(remove)\nenvelope.snapX(num)","_children":{"Font":{"family":"monospace","size":10}}},
+        "Text": {"content":"envelope.preset(enum)         envelope.addOnDoubleClick[on]\nenvelope.pointX(item)         envelope.snapX(num)\nenvelope.pointY(item)         envelope.snapY(num)\nenvelope.pointCurve(item)     envelope.fillUnder[on]\nenvelope.sustain(int)         envelope.phaseSource(link)\nenvelope.loop[on]             envelope.editable[on]\nenvelope.loopStart(int)       envelope.showPlayhead[on]\nenvelope.loopEnd(int)         envelope.showGrid[on]\nenvelope.timeMax(num)         envelope.read(read)\nenvelope.showAxisLabels[on]   envelope.size(size)\nenvelope.xLabel(str)          envelope.fill(fill)\nenvelope.yLabel(str)          envelope.insert(insert)\nenvelope.timeUnit(str)        envelope.remove(remove)\nenvelope.phase(num)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
       },
       "_type": "Control"
@@ -1286,7 +1286,7 @@
     {
       "_children": {
         "Core": {"name":"group_Ribbon_ribbon_Drive_a_touch_strip_or_wheel_such_as_a_pitch_or_mod_wheel_its_value_its_style_and_where_it_goes_when_let_go_","id":"qa_group_15","controlType":"Label"},
-        "Transform": {"x":28,"y":4250,"width":1544,"height":26},
+        "Transform": {"x":28,"y":4276,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Ribbon — ribbon.*  (Drive a touch strip or wheel, such as a pitch or mod wheel: its value, its style, and where it goes when let go.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1296,7 +1296,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_30","id":"qa_cap_30","controlType":"Label"},
-        "Transform": {"x":28,"y":4286,"width":132,"height":18},
+        "Transform": {"x":28,"y":4312,"width":132,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"Ribbon — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1306,14 +1306,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_ribbon","id":"qa05_ribbon_component","controlType":"Ribbon"},
-        "Transform": {"x":28,"y":4308}
+        "Transform": {"x":28,"y":4334}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_31","id":"qa_cap_31","controlType":"Label"},
-        "Transform": {"x":184,"y":4286,"width":470,"height":18},
+        "Transform": {"x":184,"y":4312,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"15 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1323,7 +1323,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_ribbon","id":"qa05_ribbon_verbs","controlType":"Label"},
-        "Transform": {"x":184,"y":4308,"width":470,"height":120},
+        "Transform": {"x":184,"y":4334,"width":470,"height":120},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"ribbon.value(num)             ribbon.style(enum)\nribbon.bipolar[on]            ribbon.label(str)\nribbon.returnMode(enum)       ribbon.valuePrecision(int)\nribbon.returnValue(num)       ribbon.editable[on]\nribbon.returnTime(num)        ribbon.showGlow[on]\nribbon.returnCurve(enum)      ribbon.showValue[on]\nribbon.snap(num)              ribbon.read(read)\nribbon.orientation(enum)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1333,7 +1333,7 @@
     {
       "_children": {
         "Core": {"name":"group_Crossfader_crossfader_Blend_between_two_sides_A_and_B_the_blend_how_the_two_levels_follow_it_its_centre_snap_and_where_it_goes_when_let_go_","id":"qa_group_16","controlType":"Label"},
-        "Transform": {"x":28,"y":4492,"width":1544,"height":26},
+        "Transform": {"x":28,"y":4518,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Crossfader — crossfader.*  (Blend between two sides, A and B: the blend, how the two levels follow it, its centre snap, and where it goes when let go.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1343,7 +1343,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_32","id":"qa_cap_32","controlType":"Label"},
-        "Transform": {"x":28,"y":4528,"width":200,"height":18},
+        "Transform": {"x":28,"y":4554,"width":200,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"Crossfader — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1353,14 +1353,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_crossfader","id":"qa05_crossfader_component","controlType":"Crossfader"},
-        "Transform": {"x":28,"y":4550}
+        "Transform": {"x":28,"y":4576}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_33","id":"qa_cap_33","controlType":"Label"},
-        "Transform": {"x":252,"y":4528,"width":470,"height":18},
+        "Transform": {"x":252,"y":4554,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"15 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1370,7 +1370,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_crossfader","id":"qa05_crossfader_verbs","controlType":"Label"},
-        "Transform": {"x":252,"y":4550,"width":470,"height":120},
+        "Transform": {"x":252,"y":4576,"width":470,"height":120},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"crossfader.mix(num)           crossfader.orientation(enum)\ncrossfader.law(enum)          crossfader.labelA(str)\ncrossfader.bipolar[on]        crossfader.labelB(str)\ncrossfader.detent(num)        crossfader.editable[on]\ncrossfader.returnMode(enum)   crossfader.showLabels[on]\ncrossfader.returnValue(num)   crossfader.showGains[on]\ncrossfader.returnTime(num)    crossfader.read(read)\ncrossfader.returnCurve(enum)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1380,7 +1380,7 @@
     {
       "_children": {
         "Core": {"name":"group_Vector_Joystick_joystick_Move_a_puck_over_a_square_sending_where_it_is_on_each_axis_and_how_near_it_is_to_each_corner_and_where_it_goes_when_let_go_","id":"qa_group_17","controlType":"Label"},
-        "Transform": {"x":28,"y":4704,"width":1544,"height":26},
+        "Transform": {"x":28,"y":4730,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Vector Joystick — joystick.*  (Move a puck over a square, sending where it is on each axis and how near it is to each corner, and where it goes when let go.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1390,7 +1390,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_34","id":"qa_cap_34","controlType":"Label"},
-        "Transform": {"x":28,"y":4740,"width":160,"height":18},
+        "Transform": {"x":28,"y":4766,"width":160,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"VectorJoystick — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1400,14 +1400,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_joystick","id":"qa05_joystick_component","controlType":"VectorJoystick"},
-        "Transform": {"x":28,"y":4762}
+        "Transform": {"x":28,"y":4788}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_35","id":"qa_cap_35","controlType":"Label"},
-        "Transform": {"x":212,"y":4740,"width":470,"height":18},
+        "Transform": {"x":212,"y":4766,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"16 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1417,7 +1417,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_joystick","id":"qa05_joystick_verbs","controlType":"Label"},
-        "Transform": {"x":212,"y":4762,"width":470,"height":120},
+        "Transform": {"x":212,"y":4788,"width":470,"height":120},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"joystick.move(xy)             joystick.editable[on]\njoystick.bipolar[on]          joystick.showGrid[on]\njoystick.returnMode(enum)     joystick.showCrosshair[on]\njoystick.returnValue(num)     joystick.showCorners[on]\njoystick.returnTime(num)      joystick.showTrail[on]\njoystick.returnCurve(enum)    joystick.read(read)\njoystick.returnAxes(enum)     joystick.size(size)\njoystick.cornerLabel(line)    joystick.fill(fill)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1427,7 +1427,7 @@
     {
       "_children": {
         "Core": {"name":"group_Meter_meter_Show_a_level_on_a_bar_or_an_arc_its_value_and_range_scale_colour_zones_peak_marker_caption_and_readout_","id":"qa_group_18","controlType":"Label"},
-        "Transform": {"x":28,"y":4956,"width":1544,"height":26},
+        "Transform": {"x":28,"y":4982,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Meter — meter.*  (Show a level on a bar or an arc: its value and range, scale, colour zones, peak marker, caption and readout.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1437,7 +1437,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_36","id":"qa_cap_36","controlType":"Label"},
-        "Transform": {"x":28,"y":4992,"width":220,"height":18},
+        "Transform": {"x":28,"y":5018,"width":220,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"ProgressBar — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1447,14 +1447,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_meter","id":"qa05_meter_component","controlType":"ProgressBar"},
-        "Transform": {"x":28,"y":5014}
+        "Transform": {"x":28,"y":5040}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_37","id":"qa_cap_37","controlType":"Label"},
-        "Transform": {"x":272,"y":4992,"width":470,"height":18},
+        "Transform": {"x":272,"y":5018,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"23 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1464,7 +1464,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_meter","id":"qa05_meter_verbs","controlType":"Label"},
-        "Transform": {"x":272,"y":5014,"width":470,"height":172},
+        "Transform": {"x":272,"y":5040,"width":470,"height":172},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"meter.value(num)              meter.valuePrefix(str)\nmeter.scale(enum)             meter.valueSuffix(str)\nmeter.peakHold[on]            meter.zoneAt(item)\nmeter.holdMs(num)             meter.source(link)\nmeter.decay(num)              meter.showTicks[on]\nmeter.valueMin(num)           meter.showScaleLabels[on]\nmeter.valueMax(num)           meter.read(read)\nmeter.dbFloor(num)            meter.size(size)\nmeter.dbCeil(num)             meter.fill(fill)\nmeter.orientation(enum)       meter.insert(insert)\nmeter.gradient[on]            meter.remove(remove)\nmeter.valuePrecision(int)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1474,7 +1474,7 @@
     {
       "_children": {
         "Core": {"name":"group_Transport_transport_Set_the_panel_s_clock_its_tempo_swing_time_signature_loop_and_count_in_where_it_follows_and_its_MIDI_clock_out_Reading_it_is_ce_time_","id":"qa_group_19","controlType":"Label"},
-        "Transform": {"x":28,"y":5220,"width":1544,"height":26},
+        "Transform": {"x":28,"y":5246,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Transport — transport.*  (Set the panel's clock: its tempo, swing, time signature, loop and count-in, where it follows, and its MIDI clock out. Reading it is ce.time.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1484,7 +1484,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_38","id":"qa_cap_38","controlType":"Label"},
-        "Transform": {"x":28,"y":5256,"width":230,"height":18},
+        "Transform": {"x":28,"y":5282,"width":230,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"Transport — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1494,14 +1494,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_transport","id":"qa05_transport_component","controlType":"Transport"},
-        "Transform": {"x":28,"y":5278}
+        "Transform": {"x":28,"y":5304}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_39","id":"qa_cap_39","controlType":"Label"},
-        "Transform": {"x":282,"y":5256,"width":470,"height":18},
+        "Transform": {"x":282,"y":5282,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"16 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1511,7 +1511,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_transport","id":"qa05_transport_verbs","controlType":"Label"},
-        "Transform": {"x":282,"y":5278,"width":470,"height":120},
+        "Transform": {"x":282,"y":5304,"width":470,"height":120},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"transport.bpm(num)            transport.countIn(int)\ntransport.swing(num)          transport.clockOut[on]\ntransport.source(enum)        transport.clockDevice(str)\ntransport.beatsPerBar(int)    transport.runOnLoad[on]\ntransport.beatUnit(int)       transport.editable[on]\ntransport.loop[on]            transport.showPosition[on]\ntransport.loopStart(int)      transport.showTap[on]\ntransport.loopBars(num)       transport.read(read)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1521,7 +1521,7 @@
     {
       "_children": {
         "Core": {"name":"group_Panic_panicSet_Set_what_a_Panic_button_sends_when_pressed_which_channels_and_whether_it_also_resets_the_controllers_centres_pitch_bend_and_stops_the_panel_s_own_notes_","id":"qa_group_20","controlType":"Label"},
-        "Transform": {"x":28,"y":5432,"width":1544,"height":26},
+        "Transform": {"x":28,"y":5458,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Panic — panicSet.*  (Set what a Panic button sends when pressed: which channels, and whether it also resets the controllers, centres pitch bend and stops the panel's own notes.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1531,7 +1531,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_40","id":"qa_cap_40","controlType":"Label"},
-        "Transform": {"x":28,"y":5468,"width":132,"height":18},
+        "Transform": {"x":28,"y":5494,"width":132,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"Panic — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1541,14 +1541,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_panic","id":"qa05_panic_component","controlType":"Panic"},
-        "Transform": {"x":28,"y":5490}
+        "Transform": {"x":28,"y":5516}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_41","id":"qa_cap_41","controlType":"Label"},
-        "Transform": {"x":184,"y":5468,"width":470,"height":18},
+        "Transform": {"x":184,"y":5494,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"9 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1558,7 +1558,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_panic","id":"qa05_panic_verbs","controlType":"Label"},
-        "Transform": {"x":184,"y":5490,"width":470,"height":81},
+        "Transform": {"x":184,"y":5516,"width":470,"height":81},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"panicSet.scope(enum)          panicSet.label(str)\npanicSet.channel(int)         panicSet.editable[on]\npanicSet.resetControllers[on] panicSet.showSummary[on]\npanicSet.centreBend[on]       panicSet.read(read)\npanicSet.clearLocal[on]","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1568,7 +1568,7 @@
     {
       "_children": {
         "Core": {"name":"group_LCD_Display_lcd_Write_to_a_character_LCD_by_layout_row_and_column_plus_backlight_brightness_and_scrolling_","id":"qa_group_21","controlType":"Label"},
-        "Transform": {"x":28,"y":5605,"width":1544,"height":26},
+        "Transform": {"x":28,"y":5631,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"LCD Display — lcd.*  (Write to a character LCD by layout, row and column, plus backlight, brightness and scrolling.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1578,7 +1578,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_42","id":"qa_cap_42","controlType":"Label"},
-        "Transform": {"x":28,"y":5641,"width":260,"height":18},
+        "Transform": {"x":28,"y":5667,"width":260,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"LcdDisplay — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1588,14 +1588,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_lcd","id":"qa05_lcd_component","controlType":"LcdDisplay"},
-        "Transform": {"x":28,"y":5663}
+        "Transform": {"x":28,"y":5689}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_43","id":"qa_cap_43","controlType":"Label"},
-        "Transform": {"x":312,"y":5641,"width":470,"height":18},
+        "Transform": {"x":312,"y":5667,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"44 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1605,7 +1605,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_lcd","id":"qa05_lcd_verbs","controlType":"Label"},
-        "Transform": {"x":312,"y":5663,"width":470,"height":302},
+        "Transform": {"x":312,"y":5689,"width":470,"height":302},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"lcd.text(line)                lcd.valuePrecision(int)\nlcd.clear(line)               lcd.valuePrefix(str)\nlcd.backlight[on]             lcd.valueSuffix(str)\nlcd.brightness(num)           lcd.valueSource(link)\nlcd.contrast(num)             lcd.brightnessSource(link)\nlcd.scroll(enum)              lcd.backlightSource(link)\nlcd.scrollSpeed(num)          lcd.glyph(item)\nlcd.blink[on]                 lcd.editText(str)\nlcd.cursor(enum)              lcd.zoneText(elem)\nlcd.cursorAt(xy)              lcd.zoneLabel(elem)\nlcd.value(num)                lcd.zoneShow(elem)\nlcd.anim(enum)                lcd.zoneAt(elem)\nlcd.animPreset(enum)          lcd.zoneSource(elem)\nlcd.animSpeed(num)            lcd.zoneKind(elem)\nlcd.animFps(num)              lcd.layout(layout)\nlcd.animLoop[on]              lcd.showGlass[on]\nlcd.scrollMode(enum)          lcd.showGhost[on]\nlcd.scrollRepeat(int)         lcd.showScanlines[on]\nlcd.blinkRate(num)            lcd.showGrid[on]\nlcd.cursorBlink[on]           lcd.read(read)\nlcd.valueMin(num)             lcd.size(size)\nlcd.valueMax(num)             lcd.fill(fill)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1615,7 +1615,7 @@
     {
       "_children": {
         "Core": {"name":"group_Pixel_Display_pixel_Draw_on_a_pixel_screen_by_named_elements_what_each_is_shows_and_where_plus_its_layouts_backlight_brightness_and_animation_","id":"qa_group_22","controlType":"Label"},
-        "Transform": {"x":28,"y":5999,"width":1544,"height":26},
+        "Transform": {"x":28,"y":6025,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Pixel Display — pixel.*  (Draw on a pixel screen by named elements: what each is, shows and where, plus its layouts, backlight, brightness and animation.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1625,7 +1625,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_44","id":"qa_cap_44","controlType":"Label"},
-        "Transform": {"x":28,"y":6035,"width":260,"height":18},
+        "Transform": {"x":28,"y":6061,"width":260,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"PixelDisplay — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1635,14 +1635,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_pixel","id":"qa05_pixel_component","controlType":"PixelDisplay"},
-        "Transform": {"x":28,"y":6057}
+        "Transform": {"x":28,"y":6083}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_45","id":"qa_cap_45","controlType":"Label"},
-        "Transform": {"x":312,"y":6035,"width":470,"height":18},
+        "Transform": {"x":312,"y":6061,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"31 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1652,7 +1652,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_pixel","id":"qa05_pixel_verbs","controlType":"Label"},
-        "Transform": {"x":312,"y":6057,"width":470,"height":224},
+        "Transform": {"x":312,"y":6083,"width":470,"height":224},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"pixel.text(elem)              pixel.anim(enum)\npixel.label(elem)             pixel.animPreset(enum)\npixel.show(elem)              pixel.animSpeed(num)\npixel.blink(elem)             pixel.animLoop[on]\npixel.x(elem)                 pixel.animFps(num)\npixel.y(elem)                 pixel.layoutTransition(enum)\npixel.w(elem)                 pixel.transitionMs(int)\npixel.h(elem)                 pixel.brightnessSource(link)\npixel.kind(elem)              pixel.backlightSource(link)\npixel.source(elem)            pixel.layout(layout)\npixel.editText(str)           pixel.showGlass[on]\npixel.backlight[on]           pixel.showGhost[on]\npixel.brightness(num)         pixel.showScanlines[on]\npixel.contrast(num)           pixel.showGrid[on]\npixel.gamma(num)              pixel.read(read)\npixel.glow(num)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1662,7 +1662,7 @@
     {
       "_children": {
         "Core": {"name":"group_Tab_Container_tabContainer_Pages_of_controls_and_a_strip_of_tabs_to_switch_between_them_which_page_shows_what_a_tab_is_called_where_the_strip_is_and_adding_and_removing_pages_","id":"qa_group_23","controlType":"Label"},
-        "Transform": {"x":28,"y":6315,"width":1544,"height":26},
+        "Transform": {"x":28,"y":6341,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Tab Container — tabContainer.*  (Pages of controls and a strip of tabs to switch between them: which page shows, what a tab is called, where the strip is, and adding and removing pages.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1672,7 +1672,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_46","id":"qa_cap_46","controlType":"Label"},
-        "Transform": {"x":28,"y":6351,"width":320,"height":18},
+        "Transform": {"x":28,"y":6377,"width":320,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"TabContainer — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1682,14 +1682,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_tabcontainer","id":"qa05_tabcontainer_component","controlType":"TabContainer"},
-        "Transform": {"x":28,"y":6373}
+        "Transform": {"x":28,"y":6399}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_47","id":"qa_cap_47","controlType":"Label"},
-        "Transform": {"x":372,"y":6351,"width":470,"height":18},
+        "Transform": {"x":372,"y":6377,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"9 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1699,7 +1699,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_tabcontainer","id":"qa05_tabcontainer_verbs","controlType":"Label"},
-        "Transform": {"x":372,"y":6373,"width":470,"height":81},
+        "Transform": {"x":372,"y":6399,"width":470,"height":81},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"tabContainer.page(int)        tabContainer.size(size)\ntabContainer.label(item)      tabContainer.fill(fill)\ntabContainer.showStrip[on]    tabContainer.insert(insert)\ntabContainer.edge(enum)       tabContainer.remove(remove)\ntabContainer.read(read)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1709,7 +1709,7 @@
     {
       "_children": {
         "Core": {"name":"group_Listbox_listbox_A_scrolling_list_to_pick_a_row_from_how_a_pick_is_made_and_confirmed_how_it_is_searched_and_scrolled_what_each_row_shows_and_whether_a_pick_recalls_a_preset_","id":"qa_group_24","controlType":"Label"},
-        "Transform": {"x":28,"y":6627,"width":1544,"height":26},
+        "Transform": {"x":28,"y":6653,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Listbox — listbox.*  (A scrolling list to pick a row from: how a pick is made and confirmed, how it is searched and scrolled, what each row shows, and whether a pick recalls a preset.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1719,7 +1719,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_48","id":"qa_cap_48","controlType":"Label"},
-        "Transform": {"x":28,"y":6663,"width":160,"height":18},
+        "Transform": {"x":28,"y":6689,"width":160,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"Listbox — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1729,14 +1729,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_listbox","id":"qa05_listbox_component","controlType":"Listbox"},
-        "Transform": {"x":28,"y":6685}
+        "Transform": {"x":28,"y":6711}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_49","id":"qa_cap_49","controlType":"Label"},
-        "Transform": {"x":212,"y":6663,"width":470,"height":18},
+        "Transform": {"x":212,"y":6689,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"19 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1746,7 +1746,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_listbox","id":"qa05_listbox_verbs","controlType":"Label"},
-        "Transform": {"x":212,"y":6685,"width":470,"height":146},
+        "Transform": {"x":212,"y":6711,"width":470,"height":146},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"listbox.confirmMode(enum)     listbox.dragScroll[on]\nlistbox.multiSelect[on]       listbox.momentum[on]\nlistbox.recallOnSelect[on]    listbox.density(enum)\nlistbox.nowPlaying[on]        listbox.twoLine[on]\nlistbox.filterBox[on]         listbox.showIcons[on]\nlistbox.typeAhead(enum)       listbox.showBadges[on]\nlistbox.highlightMatch[on]    listbox.showSwatch[on]\nlistbox.keyboardNav[on]       listbox.emptyText(str)\nlistbox.scrollIntoView[on]    listbox.read(read)\nlistbox.scrollMode(enum)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1756,7 +1756,7 @@
     {
       "_children": {
         "Core": {"name":"group_Step_Sequencer_stepSequencer_A_grid_of_steps_that_plays_a_note_per_track_as_a_playhead_crosses_it_starting_and_stopping_it_its_tempo_and_step_length_which_way_it_walks_the_tracks_and_the_steps_that_are_on_","id":"qa_group_25","controlType":"Label"},
-        "Transform": {"x":28,"y":6919,"width":1544,"height":26},
+        "Transform": {"x":28,"y":6945,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Step Sequencer — stepSequencer.*  (A grid of steps that plays a note per track as a playhead crosses it: starting and stopping it, its tempo and step length, which way it walks, the tracks, and the steps that are on.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1766,7 +1766,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_50","id":"qa_cap_50","controlType":"Label"},
-        "Transform": {"x":28,"y":6955,"width":420,"height":18},
+        "Transform": {"x":28,"y":6981,"width":420,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"StepSequencer — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1776,14 +1776,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_stepsequencer","id":"qa05_stepsequencer_component","controlType":"StepSequencer"},
-        "Transform": {"x":28,"y":6977}
+        "Transform": {"x":28,"y":7003}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_51","id":"qa_cap_51","controlType":"Label"},
-        "Transform": {"x":472,"y":6955,"width":470,"height":18},
+        "Transform": {"x":472,"y":6981,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"19 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1793,7 +1793,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_stepsequencer","id":"qa05_stepsequencer_verbs","controlType":"Label"},
-        "Transform": {"x":472,"y":6977,"width":470,"height":146},
+        "Transform": {"x":472,"y":7003,"width":470,"height":146},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"stepSequencer.running[on]     stepSequencer.label(item)\nstepSequencer.sync[on]        stepSequencer.note(item)\nstepSequencer.bpm(num)        stepSequencer.channel(item)\nstepSequencer.division(enum)  stepSequencer.mute(item)\nstepSequencer.direction(enum) stepSequencer.read(read)\nstepSequencer.length(int)     stepSequencer.size(size)\nstepSequencer.gate(num)       stepSequencer.fill(fill)\nstepSequencer.step(act)       stepSequencer.insert(insert)\nstepSequencer.velocity(act)   stepSequencer.remove(remove)\nstepSequencer.clear(act)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1803,7 +1803,7 @@
     {
       "_children": {
         "Core": {"name":"group_Keyboard_keyboard_A_piano_keyboard_to_play_notes_from_which_keys_it_has_what_it_sends_for_them_whether_keys_stay_down_and_what_it_does_with_a_key_outside_its_scale_","id":"qa_group_26","controlType":"Label"},
-        "Transform": {"x":28,"y":7157,"width":1544,"height":26},
+        "Transform": {"x":28,"y":7183,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Keyboard — keyboard.*  (A piano keyboard to play notes from: which keys it has, what it sends for them, whether keys stay down, and what it does with a key outside its scale.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1813,7 +1813,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_52","id":"qa_cap_52","controlType":"Label"},
-        "Transform": {"x":28,"y":7193,"width":320,"height":18},
+        "Transform": {"x":28,"y":7219,"width":320,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"Keyboard — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1823,14 +1823,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_keyboard","id":"qa05_keyboard_component","controlType":"Keyboard"},
-        "Transform": {"x":28,"y":7215}
+        "Transform": {"x":28,"y":7241}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_53","id":"qa_cap_53","controlType":"Label"},
-        "Transform": {"x":372,"y":7193,"width":470,"height":18},
+        "Transform": {"x":372,"y":7219,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"13 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1840,7 +1840,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_keyboard","id":"qa05_keyboard_verbs","controlType":"Label"},
-        "Transform": {"x":372,"y":7215,"width":470,"height":107},
+        "Transform": {"x":372,"y":7241,"width":470,"height":107},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"keyboard.lowNote(int)         keyboard.scaleLock(enum)\nkeyboard.highNote(int)        keyboard.key(int)\nkeyboard.octave(int)          keyboard.scale(enum)\nkeyboard.transpose(int)       keyboard.followPanelKey[on]\nkeyboard.channel(int)         keyboard.showLabels[on]\nkeyboard.velocity(int)        keyboard.read(read)\nkeyboard.latch[on]","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1850,7 +1850,7 @@
     {
       "_children": {
         "Core": {"name":"group_Numpad_numpad_A_keypad_to_type_a_number_on_the_lowest_and_highest_it_takes_how_many_digits_when_an_entry_is_sent_and_which_of_its_keys_and_its_readout_it_shows_","id":"qa_group_27","controlType":"Label"},
-        "Transform": {"x":28,"y":7356,"width":1544,"height":26},
+        "Transform": {"x":28,"y":7382,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Numpad — numpad.*  (A keypad to type a number on: the lowest and highest it takes, how many digits, when an entry is sent, and which of its keys and its readout it shows.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1860,7 +1860,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_54","id":"qa_cap_54","controlType":"Label"},
-        "Transform": {"x":28,"y":7392,"width":168,"height":18},
+        "Transform": {"x":28,"y":7418,"width":168,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"Numpad — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1870,14 +1870,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_numpad","id":"qa05_numpad_component","controlType":"Numpad"},
-        "Transform": {"x":28,"y":7414}
+        "Transform": {"x":28,"y":7440}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_55","id":"qa_cap_55","controlType":"Label"},
-        "Transform": {"x":220,"y":7392,"width":470,"height":18},
+        "Transform": {"x":220,"y":7418,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"11 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1887,7 +1887,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_numpad","id":"qa05_numpad_verbs","controlType":"Label"},
-        "Transform": {"x":220,"y":7414,"width":470,"height":94},
+        "Transform": {"x":220,"y":7440,"width":470,"height":94},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"numpad.min(int)               numpad.editable[on]\nnumpad.max(int)               numpad.showDisplay[on]\nnumpad.digits(int)            numpad.showClear[on]\nnumpad.commitOnLength[on]     numpad.showEnter[on]\nnumpad.displayOffset(int)     numpad.read(read)\nnumpad.placeholder(enum)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1897,7 +1897,7 @@
     {
       "_children": {
         "Core": {"name":"group_Scroll_Area_scrollArea_A_window_onto_controls_that_take_more_room_than_it_has_where_it_is_scrolled_to_which_ways_it_scrolls_and_how_the_wheel_moves_it_","id":"qa_group_28","controlType":"Label"},
-        "Transform": {"x":28,"y":7680,"width":1544,"height":26},
+        "Transform": {"x":28,"y":7706,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Scroll Area — scrollArea.*  (A window onto controls that take more room than it has: where it is scrolled to, which ways it scrolls, and how the wheel moves it.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1907,7 +1907,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_56","id":"qa_cap_56","controlType":"Label"},
-        "Transform": {"x":28,"y":7716,"width":280,"height":18},
+        "Transform": {"x":28,"y":7742,"width":280,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"ScrollArea — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1917,14 +1917,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_scrollarea","id":"qa05_scrollarea_component","controlType":"ScrollArea"},
-        "Transform": {"x":28,"y":7738}
+        "Transform": {"x":28,"y":7764}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_57","id":"qa_cap_57","controlType":"Label"},
-        "Transform": {"x":332,"y":7716,"width":470,"height":18},
+        "Transform": {"x":332,"y":7742,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"5 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1934,7 +1934,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_scrollarea","id":"qa05_scrollarea_verbs","controlType":"Label"},
-        "Transform": {"x":332,"y":7738,"width":470,"height":55},
+        "Transform": {"x":332,"y":7764,"width":470,"height":55},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"scrollArea.to(act)            scrollArea.lineHeight(num)\nscrollArea.direction(enum)    scrollArea.read(read)\nscrollArea.scrollMode(enum)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1944,7 +1944,7 @@
     {
       "_children": {
         "Core": {"name":"group_Shape_shape_A_drawn_shape_that_fills_its_control_s_box_which_shape_the_angle_it_is_turned_to_whether_it_is_filled_and_outlined_and_how_the_outline_is_drawn_","id":"qa_group_29","controlType":"Label"},
-        "Transform": {"x":28,"y":7972,"width":1544,"height":26},
+        "Transform": {"x":28,"y":7998,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Shape — shape.*  (A drawn shape that fills its control's box: which shape, the angle it is turned to, whether it is filled and outlined, and how the outline is drawn.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -1954,7 +1954,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_58","id":"qa_cap_58","controlType":"Label"},
-        "Transform": {"x":28,"y":8008,"width":132,"height":18},
+        "Transform": {"x":28,"y":8034,"width":132,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"Shape — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1964,14 +1964,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_shape","id":"qa05_shape_component","controlType":"Shape"},
-        "Transform": {"x":28,"y":8030}
+        "Transform": {"x":28,"y":8056}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_59","id":"qa_cap_59","controlType":"Label"},
-        "Transform": {"x":184,"y":8008,"width":470,"height":18},
+        "Transform": {"x":184,"y":8034,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"10 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -1981,7 +1981,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_shape","id":"qa05_shape_verbs","controlType":"Label"},
-        "Transform": {"x":184,"y":8030,"width":470,"height":81},
+        "Transform": {"x":184,"y":8056,"width":470,"height":81},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"shape.kind(enum)              shape.strokeStyle(enum)\nshape.rotation(num)           shape.strokeDash(num)\nshape.filled[on]              shape.lineCap(enum)\nshape.outlined[on]            shape.cornerRadius(num)\nshape.strokeWidth(num)        shape.read(read)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -1991,7 +1991,7 @@
     {
       "_children": {
         "Core": {"name":"group_Curve_Display_curveDisplay_A_curve_drawn_one_filter_s_response_and_the_controls_it_follows_an_equaliser_s_bands_or_an_oscillator_s_waveform_","id":"qa_group_30","controlType":"Label"},
-        "Transform": {"x":28,"y":8154,"width":1544,"height":26},
+        "Transform": {"x":28,"y":8180,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Curve Display — curveDisplay.*  (A curve, drawn: one filter's response and the controls it follows, an equaliser's bands, or an oscillator's waveform.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -2001,7 +2001,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_60","id":"qa_cap_60","controlType":"Label"},
-        "Transform": {"x":28,"y":8190,"width":240,"height":18},
+        "Transform": {"x":28,"y":8216,"width":240,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"CurveDisplay — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2011,14 +2011,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_curvedisplay","id":"qa05_curvedisplay_component","controlType":"CurveDisplay"},
-        "Transform": {"x":28,"y":8212}
+        "Transform": {"x":28,"y":8238}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_61","id":"qa_cap_61","controlType":"Label"},
-        "Transform": {"x":292,"y":8190,"width":470,"height":18},
+        "Transform": {"x":292,"y":8216,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"35 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2028,7 +2028,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_curvedisplay","id":"qa05_curvedisplay_verbs","controlType":"Label"},
-        "Transform": {"x":292,"y":8212,"width":470,"height":250},
+        "Transform": {"x":292,"y":8238,"width":470,"height":250},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"curveDisplay.mode(enum)       curveDisplay.cutoffSource(link)\ncurveDisplay.bandKind(item)   curveDisplay.resonanceSource(link)\ncurveDisplay.bandFrequency(item)curveDisplay.typeSource(link)\ncurveDisplay.bandGain(item)   curveDisplay.lowest(num)\ncurveDisplay.bandWidth(item)  curveDisplay.highest(num)\ncurveDisplay.gainRange(num)   curveDisplay.peak(num)\ncurveDisplay.bandSource(act)  curveDisplay.editable[on]\ncurveDisplay.wave(enum)       curveDisplay.showGrid[on]\ncurveDisplay.waveWidth(num)   curveDisplay.showLabels[on]\ncurveDisplay.waveLevel(num)   curveDisplay.showDot[on]\ncurveDisplay.cycles(int)      curveDisplay.showReadout[on]\ncurveDisplay.waveSource(link) curveDisplay.filled[on]\ncurveDisplay.waveWidthSource(link)curveDisplay.read(read)\ncurveDisplay.waveLevelSource(link)curveDisplay.size(size)\ncurveDisplay.type(enum)       curveDisplay.fill(fill)\ncurveDisplay.slope(enum)      curveDisplay.insert(insert)\ncurveDisplay.cutoff(num)      curveDisplay.remove(remove)\ncurveDisplay.resonance(num)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}
@@ -2038,7 +2038,7 @@
     {
       "_children": {
         "Core": {"name":"group_Menu_Bar_menuBar_A_row_of_titles_that_each_drop_a_menu_what_opens_a_menu_where_the_titles_sit_on_the_bar_and_how_tall_the_rows_of_the_menus_are_A_row_is_changed_by_ce_ui_menuRow_","id":"qa_group_31","controlType":"Label"},
-        "Transform": {"x":28,"y":8496,"width":1544,"height":26},
+        "Transform": {"x":28,"y":8522,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"Menu Bar — menuBar.*  (A row of titles that each drop a menu: what opens a menu, where the titles sit on the bar, and how tall the rows of the menus are. A row is changed by `ce.ui.menuRow`.)","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
@@ -2048,7 +2048,7 @@
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_62","id":"qa_cap_62","controlType":"Label"},
-        "Transform": {"x":28,"y":8532,"width":320,"height":18},
+        "Transform": {"x":28,"y":8558,"width":320,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"MenuBar — the component these drive","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2058,14 +2058,14 @@
     {
       "_children": {
         "Core": {"name":"qa05_menubar","id":"qa05_menubar_component","controlType":"MenuBar"},
-        "Transform": {"x":28,"y":8554}
+        "Transform": {"x":28,"y":8580}
       },
       "_type": "Control"
     },
     {
       "_children": {
         "Core": {"name":"caption_qa_cap_63","id":"qa_cap_63","controlType":"Label"},
-        "Transform": {"x":372,"y":8532,"width":470,"height":18},
+        "Transform": {"x":372,"y":8558,"width":470,"height":18},
         "Background": {"_children":{"Fill":{"colour":"00000000"}}},
         "Text": {"content":"4 verbs","_children":{"Font":{"size":11}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":2,"paddingRight":2,"paddingTop":0,"paddingBottom":0}
@@ -2075,7 +2075,7 @@
     {
       "_children": {
         "Core": {"name":"verbs_menubar","id":"qa05_menubar_verbs","controlType":"Label"},
-        "Transform": {"x":372,"y":8554,"width":470,"height":54},
+        "Transform": {"x":372,"y":8580,"width":470,"height":54},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
         "Text": {"content":"menuBar.opens(enum)           menuBar.density(enum)\nmenuBar.align(enum)           menuBar.read(read)","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":6}

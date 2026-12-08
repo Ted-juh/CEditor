@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizePoints, envelopeGeometry, envToPx, envFromPx, envWarp, envValueAt,
   envHitNode, envDragNode, envAddNode, envRemoveNode, envelopePreset, envPath,
-  envelopeStageValues,
+  envelopeStageValues, envelopeAxisLabels,
 } from '../src/CE_Application/utils/envelopeLayout.js';
 
 function envControl(points, sustainIndex) {
@@ -120,4 +120,16 @@ test('envPath emits a move + line commands across all segments', () => {
   const d = envPath([{ x: 0, y: 0 }, { x: 1, y: 1, curve: 'linear' }], g, 4);
   assert.ok(d.startsWith('M '));
   assert.equal((d.match(/L /g) || []).length, 4); // 4 sample steps in the one segment
+});
+
+test('the axes say nothing until asked, then the level\'s name and the time\'s with its span', () => {
+  const cfg = { xLabel: 'Time', yLabel: 'Level', timeMax: 1000, timeUnit: 'ms' };
+  assert.deepEqual(envelopeAxisLabels(cfg), { x: '', y: '' }, 'off unless showAxisLabels is true');
+  assert.deepEqual(envelopeAxisLabels({ ...cfg, showAxisLabels: true }), { x: 'Time · 1000 ms', y: 'Level' });
+  // What the GAIA panel stores: a name, a span, no unit.
+  assert.deepEqual(envelopeAxisLabels({ showAxisLabels: true, xLabel: 'Relative stage value', timeUnit: '', timeMax: 127 }),
+    { x: 'Relative stage value · 127', y: '' });
+  assert.equal(envelopeAxisLabels({ ...cfg, showAxisLabels: true, xLabel: '  ', timeMax: 2.5, timeUnit: 's' }).x, '2.5 s', 'no name leaves the span');
+  assert.equal(envelopeAxisLabels({ ...cfg, showAxisLabels: true, timeMax: 0 }).x, 'Time', 'no span leaves the name');
+  assert.equal(envelopeAxisLabels({ ...cfg, showAxisLabels: true, timeMax: 1 / 3 }).x, 'Time · 0.33 ms');
 });

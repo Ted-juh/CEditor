@@ -2060,10 +2060,12 @@ export const SECTION_DEFAULTS = {
     addOnDoubleClick: true,
     snapX: 0,                     // grid snap step for x (0 = free)
     snapY: 0,                     // grid snap step for y (0 = free)
-    // Axis + readout.
+    // Axis + readout. The two names and the span are written on the plot while showAxisLabels is
+    // on: off to start with, since envelopes were drawn without them before anything read these.
+    showAxisLabels: false,
     xLabel: 'Time',
     yLabel: 'Level',
-    timeMax: 1000,                // ms represented by x = 1 (readout only)
+    timeMax: 1000,                // what x = 1 stands for, in timeUnit (readout only)
     timeUnit: 'ms',
     // A moving playhead dot at the current phase (driven live by a source).
     showPlayhead: false,

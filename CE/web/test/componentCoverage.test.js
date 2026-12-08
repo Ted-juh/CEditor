@@ -87,12 +87,6 @@ const EXEMPT = {
   'lcd.cols': 'ditto',
   'pixel.pixelsW': 'ditto',
   'pixel.pixelsH': 'ditto',
-  // Stored and read by NOTHING. Found by the same audit that produced this test: the Envelope
-  // editor has no control for any of the three and no renderer mentions them. A verb for a field
-  // nobody reads would be a lie in the reference, so they stay out until something consumes them.
-  'envelope.xLabel': 'stored and read by nothing — no editor control, no renderer use',
-  'envelope.yLabel': 'ditto',
-  'envelope.timeUnit': 'ditto',
   // Collections whose shape belongs to the component's own editor.
   'timbre.targets': 'the morph targets a Timbre pad blends between — an authoring choice (open)',
   'constellation.targets': 'ditto (open)',

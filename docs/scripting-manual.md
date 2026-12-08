@@ -13528,6 +13528,77 @@ Good to know:
 
 *Short name: `envelopeTimeMax`.*
 
+##### `ce.components.envelope.showAxisLabels(target [, showAxisLabels]) -> boolean`
+
+Show or hide the axes' names on the plot: the level's top left, the time's bottom right with `timeMax()` and its unit.
+
+Example: `ce.components.envelope.showAxisLabels("Envelope")` shows the axis labels if they are hidden, and hides them if they are shown.
+
+- `target` (control name, required): The Envelope's control, by name.<br>Not an Envelope: rejected with a console error.
+- `showAxisLabels` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: hidden.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `envelopeShowAxisLabels`.*
+
+##### `ce.components.envelope.xLabel(target, xLabel) -> boolean`
+
+Set the name written for the time axis, bottom right.
+
+Example: `ce.components.envelope.xLabel("Envelope", "Attack to release")` names the time axis Attack to release.
+
+- `target` (control name, required): The Envelope's control, by name.<br>Not an Envelope: rejected with a console error.
+- `xLabel` (text, required): The name.<br>"": none; the span is still written.<br>A number: written as text.<br>Left out: rejected with a console error.
+
+Good to know:
+
+- Shown while `showAxisLabels()` is on.
+- Default: "Time".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `envelopeXLabel`.*
+
+##### `ce.components.envelope.yLabel(target, yLabel) -> boolean`
+
+Set the name written for the level axis, top left.
+
+Example: `ce.components.envelope.yLabel("Envelope", "Cutoff")` names the level axis Cutoff.
+
+- `target` (control name, required): The Envelope's control, by name.<br>Not an Envelope: rejected with a console error.
+- `yLabel` (text, required): The name.<br>"": none.<br>A number: written as text.<br>Left out: rejected with a console error.
+
+Good to know:
+
+- Shown while `showAxisLabels()` is on.
+- Default: "Level".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `envelopeYLabel`.*
+
+##### `ce.components.envelope.timeUnit(target, timeUnit) -> boolean`
+
+Set the unit written after the time axis's span.
+
+Example: `ce.components.envelope.timeUnit("Envelope", "s")` writes the span in seconds.
+
+- `target` (control name, required): The Envelope's control, by name.<br>Not an Envelope: rejected with a console error.
+- `timeUnit` (text, required): The unit.<br>"": none.<br>A number: written as text.<br>Left out: rejected with a console error.
+
+Good to know:
+
+- Only the word changes: `timeMax()` is the number.
+- Default: "ms".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `envelopeTimeUnit`.*
+
 ##### `ce.components.envelope.phase(target, phase) -> boolean`
 
 Put the playhead at a point along the time axis.
