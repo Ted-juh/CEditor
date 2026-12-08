@@ -104,7 +104,7 @@
   } from '../utils/joystickLayout.js';
   import {
     curveConfig, curveFilter, curveGeometry, curveDrag, curveNormal, curveMode, curveBands,
-    curveBandAt, curveBandDrag, curveWave, curveWaveDrag,
+    curveBandAt, curveBandDrag, curveWave, curveWaveDrag, curveHz, curveBandDb, formatCurveHz, formatCurveDb, formatCurveWave,
   } from '../utils/curveLayout.js';
   import { liveValuePatch } from '../scripting/liveValue.js';
   import {
@@ -3026,6 +3026,26 @@
   // with Shift. An equaliser has several dots, so 1 to 9 choose the band the arrows move, and
   // [ and ] narrow and widen a bell, which no drag does. A linked control is moved by at least
   // one of its own steps and sends as a turn of it would; an unlinked value is the display's own.
+  // What a curve display is to a screen reader: a slider, since the keys move it, whose value is
+  // said in words. Its number is the first value, across the plot, as a percentage.
+  function curveSpoken(control) {
+    const cfg = curveConfig(control);
+    const percent = (value) => `${Math.round(numberOr(value, 0) * 100)}%`;
+    if (curveMode(cfg) === 'eq') {
+      const bands = curveBands(cfg, curveLiveBands(control));
+      const held = sessionFor(control)?.curveKeyBand;
+      const index = Number.isInteger(held) && held < bands.length ? held : 0;
+      const band = bands[index];
+      if (!band) return { now: 0, text: 'No bands' };
+      return { now: Math.round(band.freq * 100), text: `Band ${index + 1} of ${bands.length}, ${formatCurveHz(curveHz(band.freq, cfg))}, ${formatCurveDb(curveBandDb(band, cfg))}` };
+    }
+    if (curveMode(cfg) === 'wave') {
+      const wave = curveWave(cfg, curveLive(control, CURVE_WAVE_AXES));
+      return { now: Math.round(wave.width * 100), text: `${formatCurveWave(wave)}, level ${percent(wave.level)}` };
+    }
+    const filter = curveFilter(cfg, curveLive(control));
+    return { now: Math.round(filter.cutoff * 100), text: `Cutoff ${formatCurveHz(curveHz(filter.cutoff, cfg))}, resonance ${percent(filter.resonance)}` };
+  }
   const CURVE_KEY_MOVES = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowDown: [1, -1], ArrowUp: [1, 1],
     '[': [2, -1], ']': [2, 1], '{': [2, -1], '}': [2, 1] };
   function curveKey(control, event) {
@@ -3059,10 +3079,12 @@
       axes = CURVE_AXES;
       current = { cutoff: filter.cutoff, resonance: filter.resonance };
     }
-    const move = CURVE_KEY_MOVES[event.key];
+    // Home and End are a slider's: the first value, all the way down and all the way up.
+    const end = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : null;
+    const move = end === null ? CURVE_KEY_MOVES[event.key] : [0, end ? 1 : -1];
     const axis = move ? axes[move[0]] : undefined;
     if (!axis) return false;
-    const step = (event.shiftKey && move[0] < 2 ? 0.1 : 0.01) * move[1];
+    const step = end === null ? (event.shiftKey && move[0] < 2 ? 0.1 : 0.01) * move[1] : move[1];
     const from = numberOr(current[axis], 0.5);
     const unit = (value) => Math.min(1, Math.max(0, value));
     if (band >= 0) patchControlSession(id, { curveKeyBand: band, curveActiveBand: band });
@@ -10251,6 +10273,8 @@
     // focus; a button role on the wrapper creates nested interactive controls and a duplicate stop.
     if (isTextInputControl(control)) return '';
     if (isMenuBar(control)) return 'menubar';
+    // A curve display the keys can move is a slider; one that only shows is no control at all.
+    if (isCurveControl(control)) return curveConfig(control).editable === false ? '' : 'slider';
 
     const behavior = getBehavior(control);
     const family = String(behavior?.family ?? 'trigger');
@@ -10359,12 +10383,12 @@
         lit: barLit.id === getControlId(control) ? barLit.part : barHover.id === getControlId(control) ? barHover.part : '',
         states: menuRowStateOf($menuRowStates, componentTargetName(control)),
       } : undefined,
-      previewAriaValueNow: isSliderControl(control) ? currentSliderRoleValue(control, currentSliderActiveHandle(control))
+      previewAriaValueNow: isCurveControl(control) ? (previewRoleFor(control) ? curveSpoken(control).now : undefined) : isSliderControl(control) ? currentSliderRoleValue(control, currentSliderActiveHandle(control))
         : isTwoValueSpinner(control) ? (spinnerActiveHandle(control) === 'end' ? getRangeEndValue(behavior, session) : getRangeStartValue(behavior, session))
         : isRangeControl(control) ? currentRangeValue(control) : undefined,
-      previewAriaValueMin: isRangeControl(control) ? getRangeMin(behavior) : undefined,
-      previewAriaValueMax: isRangeControl(control) ? getRangeMax(behavior) : undefined,
-      previewAriaValueText: isSliderControl(control) ? formatSliderReadout(behavior, session)
+      previewAriaValueMin: isRangeControl(control) ? getRangeMin(behavior) : isCurveControl(control) && previewRoleFor(control) ? 0 : undefined,
+      previewAriaValueMax: isRangeControl(control) ? getRangeMax(behavior) : isCurveControl(control) && previewRoleFor(control) ? 100 : undefined,
+      previewAriaValueText: isCurveControl(control) ? (previewRoleFor(control) ? curveSpoken(control).text : undefined) : isSliderControl(control) ? formatSliderReadout(behavior, session)
         : isTwoValueSpinner(control) ? `${spinnerFieldValue(control, 'lowField')} – ${spinnerFieldValue(control, 'highField')}`
         : isRangeControl(control) ? resolveRangeDisplayValue(behavior, session) : undefined,
       previewValueField: previewRoleFor(control) === 'spinbutton' && !isTwoValueSpinner(control) ? {

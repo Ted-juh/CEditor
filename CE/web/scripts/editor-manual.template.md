@@ -868,7 +868,9 @@ The keys do what the pointer does. Tab to the display in Preview and the arrows 
 left and right its first value, up and down its second, a hundredth of the plot a press and a
 tenth with Shift. A linked control moves by at least one of its own steps, and sends. In an
 equaliser the arrows move band 1 until a number, **1** to **9**, chooses another, and **[** and
-**]** narrow and widen a bell, which no drag does.
+**]** narrow and widen a bell, which no drag does. **Home** and **End** take the first value all
+the way down and up. A screen reader hears the display as a slider and its value in words, "Cutoff
+1.26 kHz, resonance 30%"; with **Editable** off it is a picture, and Tab passes it by.
 
 A script can do all of this: `curveDisplayMode`, the links by the controls' names
 (`curveDisplayCutoffSource`, `curveDisplayWaveWidthSource`, and `curveDisplayBandSource` for one

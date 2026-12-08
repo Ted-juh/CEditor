@@ -632,6 +632,13 @@ try {
       await key('ArrowUp');const d=await at();
       assert.ok(d.y<c.y&&d.x===c.x,`Up raises the peak: ${c.y} -> ${d.y}`);
       await key('ArrowDown');assert.deepEqual(await at(),c,'Down puts it back');
+      // To a screen reader it is a slider, its value said in words; Home and End are its first value's ends.
+      assert.equal(await node(id).getAttribute('role'),'slider');
+      assert.match(await node(id).getAttribute('aria-valuetext'),/^Cutoff [\d.]+ k?Hz, resonance \d+%$/);
+      await key('End');assert.equal((await at()).x,290,'End takes the cutoff to the right edge');
+      assert.equal(await node(id).getAttribute('aria-valuenow'),'100');
+      await key('Home');assert.equal((await at()).x,10,'Home to the left');
+      assert.equal((await at()).y,c.y,'neither moves the second value');
       assert.deepEqual(await sends(),[],'nothing is linked, so nothing is sent');
       await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
       // Linked: the knob moves by at least one of its steps, and sends a commit a press.
@@ -655,6 +662,7 @@ try {
       assert.ok(Math.abs(moved.x-three.x-2.8)<0.01&&moved.y<three.y,`3 then the arrows move band 3: ${JSON.stringify(three)} -> ${JSON.stringify(moved)}`);
       assert.match((await svg().locator('text.curve-readout').allTextContents()).join(''),/Hz.*dB/,'the readout names the chosen band');
       const line=()=>svg().locator('.curve-line').getAttribute('points').then(p=>p??svg().locator('.curve-line').getAttribute('d'));
+      assert.match(await node(id).getAttribute('aria-valuetext'),/^Band 3 of 4, [\d.]+ k?Hz, [+-]?\d+\.\d dB$/,'a screen reader hears the chosen band');
       const narrow=await line();await key(']');
       assert.notEqual(await line(),narrow,'] widens the bell: the curve changes');
       assert.deepEqual(await at(dots().nth(2)),moved,'and its dot stays where it is');
