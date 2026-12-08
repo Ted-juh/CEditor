@@ -84,7 +84,9 @@
   {#each gridV as g (g.hz)}
     <line x1={g.x} y1={geom.y0} x2={g.x} y2={baseY} stroke={gridCss} stroke-width="1" />
     {#if cfg.showLabels !== false && g.label}
-      <text x={g.x + 3} y={baseY - 3} font-size={Math.max(7, labelSize - 2)} fill={labelCss} opacity="0.7">{g.label}</text>
+      <!-- A label with no room left before the plot's edge goes on the other side of its line. -->
+      {@const tight = g.x + 3 + String(g.label).length * Math.max(7, labelSize - 2) * 0.62 > geom.x0 + geom.w}
+      <text x={tight ? g.x - 3 : g.x + 3} y={baseY - 3} text-anchor={tight ? 'end' : 'start'} font-size={Math.max(7, labelSize - 2)} fill={labelCss} opacity="0.7">{g.label}</text>
     {/if}
   {/each}
   {#each gridH as g (g.db)}
