@@ -20,7 +20,7 @@
   import CanvasControl from './CanvasControl.svelte';
   import GuideLines from './GuideLines.svelte';
   import { isDisplayOnly } from '../utils/displayMode.js';
-  import { needsImageRole, resolveAriaLabel, resolveTooltip } from '../utils/coreAccessibility.js';
+  import { needsImageRole, resolveAriaLabel, resolveTooltip, roleWithNothingToOperate } from '../utils/coreAccessibility.js';
   import { captionsByOwner, spokenName } from '../utils/accessibilityCheck.js';
   import { isMeterFamily, isRibbonFamily } from '../models/componentFamilies.js';
   import {
@@ -10068,6 +10068,10 @@
     // TextInput renders a native input inside CanvasControl. The inner textbox owns semantics and
     // focus; a button role on the wrapper creates nested interactive controls and a duplicate stop.
     if (isTextInputControl(control)) return '';
+    // A Label, a Meter, a Group: no Behavior, and nothing to press. Read as a trigger below, each was
+    // a button with a Tab stop (utils/coreAccessibility.js says which types, and which are left out).
+    const quiet = roleWithNothingToOperate(control);
+    if (quiet !== undefined) return quiet;
 
     const behavior = getBehavior(control);
     const family = String(behavior?.family ?? 'trigger');

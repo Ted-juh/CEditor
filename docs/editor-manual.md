@@ -1837,6 +1837,11 @@ the field beside each, which becomes its Screen-reader text — and the names se
 grouped ("FADER" on nine buttons), which a listener cannot tell apart. Click a name to select it on the
 canvas.
 
+A control with nothing to operate (a Label, an Image, a Shape, a Background, a Meter, a Progress bar) is
+not announced as something to press, and Tab passes over it. Give one Screen-reader text and it is read
+as a picture of that name: a Meter named "Input level" is read "Input level, image". A Group or a
+Container is announced as a group of the controls in it.
+
 **Text contrast.** Press **Check** and every text on the panel is measured against what is drawn behind
 it — the control's plate, a gradient, the panel's picture — as the canvas draws it. Text that reaches
 less than the WCAG AA standard is listed with its contrast and what it needs: 4.5:1, or 3:1 for large

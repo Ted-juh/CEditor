@@ -17,6 +17,9 @@
  *   - A hover loop on the types that had no states (a Group, a Label, a Meter, a Keyboard), which
  *     start with quiet ones now: it plays under the pointer and stops when it leaves, and on the
  *     Group the same run goes on while the pointer is over a knob inside it.
+ *   - And on those still ones nothing can be pressed: the Label and the Meter are no buttons and no
+ *     Tab stops (the Meter, named for a screen reader, an image of that name), the Group a group,
+ *     and Tab from the Label goes past the Meter to the Keyboard.
  *
  *   node browser-checks/animationFollowUps.mjs
  */
@@ -262,6 +265,7 @@ try {
     reparentControls([{ id: inner, x: 190, y: 60 }], group);
   }, { inner, group: quiet.group });
   for (const id of Object.values(quiet)) await kit.set(id, { 'Animations.enabled': true, 'Animations.glow': glow('stop') });
+  await kit.set(quiet.meter, { 'Core.screenReaderText': 'Input level' });
   const quietStates = await page.evaluate(async (ids) => {
     const { panels, activePanelId } = await window.__ceImport('/src/CE_Application/stores/panels.js');
     const get = (store) => { let value; store.subscribe((v) => { value = v; })(); return value; };
@@ -322,6 +326,29 @@ try {
     assert.equal(overChild.length, 1, `over the knob: ${JSON.stringify(overChild)}`);
     assert.equal(overChild[0].name, during[0].name);
     assert.ok(overChild[0].time > during[0].time, `its clock went on (${during[0].time} → ${overChild[0].time}), not back to 0`);
+  });
+
+  // --- And none of the still ones is a button (2026-12-08) ---------------------------------------
+  // Preview read a missing Behavior section as a trigger, so the live Label and the Meter were
+  // role="button" with a Tab stop, and so was the Group (off the Tab order by its Mouse section).
+  // Nothing on any of them can be pressed (utils/coreAccessibility.js roleWithNothingToOperate).
+  const seen = (id) => page.evaluate((id) => {
+    const el = document.querySelector(`[data-control-id="${id}"]`);
+    return { role: el?.getAttribute('role') ?? null, tabindex: el?.getAttribute('tabindex') ?? null, label: el?.getAttribute('aria-label') ?? null };
+  }, id);
+  const roles = { label: await seen(quiet.label), meter: await seen(quiet.meter), keyboard: await seen(quiet.keyboard),
+    group: await seen(quiet.group), knob: await seen(inner) };
+  await page.evaluate((id) => document.querySelector(`[data-control-id="${id}"]`)?.focus(), quiet.label);
+  await page.keyboard.press('Tab');
+  await wait(150);
+  const tabbedTo = await page.evaluate(() => document.activeElement?.closest?.('[data-control-id]')?.getAttribute('data-control-id') ?? null);
+  check('a Label, a Meter and a Group are no buttons and no Tab stops; Tab from the Label passes the Meter for the Keyboard', () => {
+    assert.deepEqual({ role: roles.label.role, tabindex: roles.label.tabindex }, { role: null, tabindex: '-1' });
+    assert.deepEqual(roles.meter, { role: 'img', tabindex: '-1', label: 'Input level' }, 'a meter its author named is read as an image of that name');
+    assert.deepEqual({ role: roles.group.role, tabindex: roles.group.tabindex }, { role: 'group', tabindex: '-1' });
+    assert.deepEqual({ role: roles.knob.role, tabindex: roles.knob.tabindex }, { role: 'slider', tabindex: '0' });
+    assert.equal(roles.keyboard.tabindex, '0', 'the Keyboard has no Behavior section either and takes keys: it keeps its stop');
+    assert.equal(tabbedTo, quiet.keyboard);
   });
 
   assert.deepEqual(kit.failures, [], 'no page errors');

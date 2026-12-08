@@ -60,3 +60,36 @@ export function needsImageRole(control = null, previewRole = '') {
   return !String(previewRole ?? '').trim()
     && String(control?._children?.Core?.screenReaderText ?? '').trim() !== '';
 }
+
+/**
+ * The role Preview gives a control with nothing to operate, or undefined for any other control,
+ * whose Behavior (or whose own renderer) decides.
+ *
+ * A MISSING BEHAVIOR SECTION IS NOT A TRIGGER. The surface read it as one (`family ?? 'trigger'`),
+ * so every live Label, Image, Shape, Background, Meter and Progress bar was `role="button"` with a
+ * Tab stop and a hand cursor: a screen reader announced each legend as a button, and Tab stopped on
+ * each one on its way to the next real control, the stop a display is refused for the same reason
+ * (`mouseBehavior.js isFocusableFor`). These six have no behaviour and nothing a click or a key
+ * changes, so they get no role. '' leaves `needsImageRole` above to make one an `img` when its author
+ * wrote it a screen-reader name, which is the case that function was written for and never reached:
+ * the button role came first.
+ *
+ * A Group and a Container hold controls, so they are a 'group'. Their Mouse section already kept
+ * them off the Tab order; it was the announcement that was wrong.
+ *
+ * NOT HERE, ON PURPOSE: the LCD and the Pixel display, whose edit zones the keys drive; the Tab
+ * container and the Scroll area, which switch and scroll; and the performance controls, which have
+ * no Behavior section either and take the pointer and the keys. They keep the role and the stop they
+ * had. One of the six that has grown a Behavior section is decided by it, like any other control.
+ */
+const NOTHING_TO_OPERATE = new Set(['Background', 'Label', 'Image', 'Shape', 'Meter', 'ProgressBar']);
+const HOLDS_CONTROLS = new Set(['Group', 'Container']);
+
+export function roleWithNothingToOperate(control = null) {
+  const children = control?._children;
+  if (!children || children.Behavior) return undefined;
+  const type = String(children.Core?.controlType ?? '');
+  if (NOTHING_TO_OPERATE.has(type)) return '';
+  if (HOLDS_CONTROLS.has(type)) return 'group';
+  return undefined;
+}

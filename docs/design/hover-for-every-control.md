@@ -141,8 +141,24 @@ Pinned by `test/quietStates.test.js`, and in the browser by `browser-checks/anim
 hover loop plays under the real mouse on a Group, a Label, a Meter and a Keyboard and stops when it
 leaves, and on the Group the same run goes on while the pointer is over a knob inside it.
 
-### Found on the way, not done here
+### Found on the way, and fixed separately
 
-Preview gives every live control without a role of its own `role="button"` and a Tab stop (`previewRoleFor`,
-`editor/PanelPreviewSurface.svelte`): a live Label, an Image, a Meter or a Progress bar is announced as
-a button and stopped on by Tab. Fixed separately.
+Preview gave every live control without a Behavior section `role="button"` and a Tab stop
+(`previewRoleFor`, `editor/PanelPreviewSurface.svelte`, read a missing section as a trigger): a live
+Label, an Image, a Meter or a Progress bar was announced as a button, drawn with a hand cursor, and
+stopped on by Tab on the way to the next real control. And `needsImageRole`, written so that a meter
+with Screen-reader text is read as an image of that name, never reached one: the button role came
+first.
+
+Fixed in the commit after this one (`utils/coreAccessibility.js roleWithNothingToOperate`): the
+Background, Label, Image, Shape, Meter and Progress bar get no role and no stop, so a named one is an
+`img`; a Group and a Container are a `group`. Left as they were, on purpose: the LCD and the Pixel
+display (their edit zones take keys), the Tab container and the Scroll area, and the performance
+controls, which have no Behavior section either and take the pointer and the keys. Whether those
+should be announced as something better than a button is a question of its own; the Access tool's
+`isOperable` does not count them at all, which is the same question from the other side.
+
+A script can still hear a click on a Label or a Meter (`onClick`), as before; what goes is the Tab
+stop a keyboard reached one by, which came with the button role nobody asked for. Pinned by
+`test/coreAccessibility.test.js` and `browser-checks/animationFollowUps.mjs`, where Tab from a live
+Label goes past a Meter to the Keyboard.
