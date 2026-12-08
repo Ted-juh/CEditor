@@ -104,7 +104,7 @@
   } from '../utils/joystickLayout.js';
   import {
     curveConfig, curveFilter, curveGeometry, curveDrag, curveNormal, curveMode, curveBands,
-    curveBandAt, curveBandDrag,
+    curveBandAt, curveBandDrag, curveWave, curveWaveDrag,
   } from '../utils/curveLayout.js';
   import { liveValuePatch } from '../scripting/liveValue.js';
   import {
@@ -2838,6 +2838,7 @@
   const CURVE_PAD = 10;
   const CURVE_AXES = ['cutoff', 'resonance'];
   const CURVE_BAND_AXES = ['freq', 'gain', 'q'];
+  const CURVE_WAVE_AXES = ['waveWidth', 'waveLevel'];
   let curveDragState = null; // { id, band, axes, start, startPoint, sources, locked, changed } while dragging a dot
   function isCurveControl(control) {
     return String(control?._children?.Core?.controlType ?? '') === 'CurveDisplay';
@@ -2858,18 +2859,20 @@
   }
   // What the links say right now: { cutoff, resonance, typeText }, each absent where there is no
   // link. An unlinked axis reads the drag in progress, if there is one.
-  function curveLive(control) {
+  function curveLive(control, axes = CURVE_AXES) {
     const own = sessionFor(control)?.curvePos;
     const live = {};
-    for (const axis of CURVE_AXES) {
+    for (const axis of axes) {
       const source = curveSource(control, axis);
       const at = source ? curveNormal(lcdSourceValueRange(source)) : null;
       if (at !== null) live[axis] = at;
       else if (own && typeof own === 'object' && own[axis] !== undefined) live[axis] = own[axis];
     }
-    const typeId = String(curveConfig(control).typeSourceId ?? '');
+    // The selector: the filter's names its type, the waveform's its shape.
+    const wave = axes === CURVE_WAVE_AXES;
+    const typeId = String(curveConfig(control)[wave ? 'waveSourceId' : 'typeSourceId'] ?? '');
     const typeSource = typeId ? controlById(typeId) : null;
-    if (typeSource) live.typeText = String(lcdSourceInfo(typeSource)?.text ?? '');
+    if (typeSource) live[wave ? 'shapeText' : 'typeText'] = String(lcdSourceInfo(typeSource)?.text ?? '');
     return live;
   }
   // The same for an equaliser: beside each band, what its three links say, and for an unlinked
@@ -2898,6 +2901,12 @@
       const active = sessionFor(control)?.curveActiveBand;
       if (!Number.isInteger(active) && !live.some((band) => Object.keys(band).length)) return resolved;
       const next = { ...curve, __bands: live, __activeBand: active };
+      return { ...resolved, control: { ...base, _children: { ...base._children, Curve: next } } };
+    }
+    if (curveMode(curve) === 'wave') {
+      const live = curveLive(control, CURVE_WAVE_AXES);
+      if (!Object.keys(live).length) return resolved;
+      const next = { ...curve, __waveWidth: live.waveWidth, __waveLevel: live.waveLevel, __shapeText: live.shapeText };
       return { ...resolved, control: { ...base, _children: { ...base._children, Curve: next } } };
     }
     const live = curveLive(control);
@@ -2933,6 +2942,10 @@
       start = { freq: bands[band].freq, gain: bands[band].gain };
       linkOf = (axis) => cfg.bands[band]?.[`${axis}SourceId`];
       patchControlSession(getControlId(control), { curveActiveBand: band });
+    } else if (curveMode(cfg) === 'wave') {
+      const wave = curveWave(cfg, curveLive(control, CURVE_WAVE_AXES));
+      axes = CURVE_WAVE_AXES;
+      start = { waveWidth: wave.width, waveLevel: wave.level };
     } else {
       const filter = curveFilter(cfg, curveLive(control));
       start = { cutoff: filter.cutoff, resonance: filter.resonance };
@@ -2954,7 +2967,8 @@
     const dx = local.x - drag.startPoint.x, dy = local.y - drag.startPoint.y;
     const next = drag.band >= 0
       ? curveBandDrag(drag.start, dx, dy, curveGeomFor(control), curveConfig(control), fine)
-      : curveDrag(drag.start, dx, dy, curveGeomFor(control), curveConfig(control), fine);
+      : drag.axes === CURVE_WAVE_AXES ? curveWaveDrag(drag.start, dx, dy, curveGeomFor(control), fine)
+        : curveDrag(drag.start, dx, dy, curveGeomFor(control), curveConfig(control), fine);
     const own = {};
     for (const axis of drag.axes) {
       if (drag.locked[axis]) continue;
@@ -2999,7 +3013,7 @@
     const own = session?.curvePos;
     if (own && typeof own === 'object') {
       if (!cancelled) {
-        for (const axis of CURVE_AXES) {
+        for (const axis of drag.axes) {
           if (own[axis] !== undefined) updateControlProperty(id, `Curve.${axis}`, own[axis]);
         }
       }

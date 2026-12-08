@@ -449,6 +449,43 @@ try {
       { set: eqSet.every((x) => x === true), mode: four.mode, dots: four.dots.length, band2: four.dots[1], grown: five.dots.length,
         read: await say('curveDisplayRead', 'bandGain', 2), count: await say('curveDisplaySize', 'bandGain'),
         noBand: await say('curveDisplayBandGain', 9, 1), badKind: await say('curveDisplayBandKind', 1, 'comb') });
+
+    // A band's links, by script: band 3's frequency follows the knob, which is still turned right up.
+    const bandLinked = await say('curveDisplayBandSource', 3, 'frequency', 'Cutoff');
+    await kit.settle(400);
+    const tied = await eqDrawn();
+    const bandRead = await say('curveDisplayRead', 'bandSource');
+    led.check('CurveDisplay', 'bandSource, by script',
+      'band 3\'s frequency is linked to a knob by name and its dot goes to the right edge, where the knob is; reading names the link; a toggle, a band that is not there and a value a band has not are refused; no name unlinks',
+      { linked: true, x: 230, read: 'Cutoff, , ', toggle: false, noBand: false, noValue: false, unlinked: true, readAfter: ', , ' },
+      { linked: bandLinked, x: tied.dots[2]?.[0], read: bandRead?.[2], toggle: await say('curveDisplayBandSource', 3, 'gain', 'Power'),
+        noBand: await say('curveDisplayBandSource', 9, 'gain', 'Cutoff'), noValue: await say('curveDisplayBandSource', 3, 'slope', 'Cutoff'),
+        unlinked: await say('curveDisplayBandSource', 3, 'frequency'), readAfter: (await say('curveDisplayRead', 'bandSource'))?.[2] });
+
+    // Waveform mode, by script.
+    const waveDrawn = () => kit.page.evaluate((id) => {
+      const svg = document.querySelector(`[data-control-id="${id}"] svg.curve`);
+      const dot = svg?.querySelector('circle.curve-dot');
+      return { mode: svg?.dataset.mode, wave: svg?.dataset.wave, x: Number(dot?.getAttribute('cx')), y: Number(dot?.getAttribute('cy')),
+        bands: svg?.querySelectorAll('circle.curve-band').length, readout: svg?.querySelector('.curve-readout')?.textContent ?? '' };
+    }, id);
+    const waveSet = [await say('curveDisplayMode', 'wave'), await say('curveDisplayWave', 'pulse'), await say('curveDisplayWaveWidth', 0.25),
+      await say('curveDisplayCycles', 3)];
+    await kit.settle(400);
+    const tall = await waveDrawn();
+    const lowered = await say('curveDisplayWaveLevel', 0.5);
+    await kit.settle(400);
+    const half = await waveDrawn();
+    const widthLinked = await say('curveDisplayWaveWidthSource', 'Cutoff');
+    await kit.settle(400);
+    const wide = await waveDrawn();
+    led.check('CurveDisplay', 'wave + waveWidth + waveLevel + cycles + waveWidthSource, by script',
+      'a script makes it a waveform, a pulse a quarter wide: the dot a quarter of the way along, no band dots, the readout naming shape and width; half the level brings the dot down; linked to the knob, the width goes where the knob is; a knob is refused as a shape selector, and so is a shape there is not',
+      { set: true, mode: 'wave', wave: 'pulse', x: 65, bands: 0, readout: 'Pulse 28%', lowered: true, lower: true, linked: true, right: 230,
+        cycles: 3, knobAsShape: false, badShape: false },
+      { set: waveSet.every((x) => x === true), mode: tall.mode, wave: tall.wave, x: tall.x, bands: tall.bands, readout: tall.readout,
+        lowered, lower: half.y > tall.y, linked: widthLinked, right: wide.x, cycles: await say('curveDisplayRead', 'cycles'),
+        knobAsShape: await say('curveDisplayWaveSource', 'Cutoff'), badShape: await say('curveDisplayWave', 'comb') });
   }
   await kit.preview(false);
 

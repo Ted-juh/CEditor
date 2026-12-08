@@ -2,7 +2,7 @@
   import { controlSources } from '../utils/controlSources.js';
   import { getSection, updateControlProperty } from '../stores/controls.js';
   import { activePanel } from '../stores/panels.js';
-  import { CURVE_FILTER_TYPES, CURVE_SLOPES, CURVE_MODES, CURVE_BAND_KINDS, curveSlope, curveMode, curveBandKind } from '../utils/curveLayout.js';
+  import { CURVE_FILTER_TYPES, CURVE_SLOPES, CURVE_MODES, CURVE_BAND_KINDS, CURVE_WAVE_SHAPES, curveSlope, curveMode, curveBandKind, curveWaveShape, curveWaveHasWidth } from '../utils/curveLayout.js';
   import { componentListWithElement, componentListWithoutElement } from '../utils/componentElements.js';
   import PropertyCell from '../properties/PropertyCell.svelte';
   import NumberCell from '../properties/NumberCell.svelte';
@@ -14,6 +14,7 @@
   import Ruler from 'lucide-svelte/icons/ruler';
   import Monitor from 'lucide-svelte/icons/monitor';
   import SlidersHorizontal from 'lucide-svelte/icons/sliders-horizontal';
+  import AudioWaveform from 'lucide-svelte/icons/audio-waveform';
 
   let { control = null } = $props();
 
@@ -34,9 +35,12 @@
   const unit = (v, f) => Math.max(0, Math.min(1, num(v, f)));
   const on = (prop) => c?.[prop] !== false;
 
-  const MODE_LABELS = { filter: 'One filter', eq: 'Equaliser' };
+  const MODE_LABELS = { filter: 'One filter', eq: 'Equaliser', wave: 'Waveform' };
+  const WAVE_LABELS = { sine: 'Sine', triangle: 'Triangle', saw: 'Saw', square: 'Square', pulse: 'Pulse', noise: 'Noise' };
   const BAND_LABELS = { lowshelf: 'Low shelf', peak: 'Bell', highshelf: 'High shelf' };
-  let eq = $derived(curveMode(c) === 'eq');
+  let mode = $derived(curveMode(c));
+  let eq = $derived(mode === 'eq');
+  let isWave = $derived(mode === 'wave');
   let bands = $derived(Array.isArray(c?.bands) ? c.bands : []);
   function setBand(index, key, value) {
     set('bands', bands.map((band, i) => (i === index ? { ...band, [key]: value } : band)));
@@ -53,12 +57,27 @@
 
 {#if c}
   <PropertySection title="Curve" icon={ChartSpline}>
-    <PropertyCell label="Draws" span={4} hint="One filter, with a dot at its cutoff; or an equaliser, with several bands added together and a dot for each.">
-      <select class="val" data-curve-field="mode" value={eq ? 'eq' : 'filter'} onchange={(e) => set('mode', e.target.value)}>
+    <PropertyCell label="Draws" span={4} hint="One filter, with a dot at its cutoff; an equaliser, with several bands added together and a dot for each; or an oscillator's waveform.">
+      <select class="val" data-curve-field="mode" value={mode} onchange={(e) => set('mode', e.target.value)}>
         {#each CURVE_MODES as mode (mode)}<option value={mode}>{MODE_LABELS[mode]}</option>{/each}
       </select>
     </PropertyCell>
-    {#if !eq}
+    {#if isWave}
+    <PropertyCell label="Shape" span={2} hint="The waveform drawn. A linked Shape selector overrides this while the panel runs.">
+      <select class="val" data-curve-field="waveShape" value={curveWaveShape(c.waveShape)} onchange={(e) => set('waveShape', e.target.value)}>
+        {#each CURVE_WAVE_SHAPES as shape (shape)}<option value={shape}>{WAVE_LABELS[shape]}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Cycles" span={1} compact hint="How many cycles are drawn across the plot.">
+      <NumberCell label="Cyc" value={c.waveCycles ?? 2} min={1} max={8} step={1} defaultValue={2} onchange={(v) => set('waveCycles', Math.max(1, Math.min(8, Math.round(num(v, 2)))))} />
+    </PropertyCell>
+    <PropertyCell label="Width" span={1} compact hint="A pulse's width, 0.5 a square; a triangle's lean, 0.5 even and 1 a rising saw. The other shapes have none. A linked Width control overrides this while the panel runs.">
+      <NumberCell label="Wid" value={c.waveWidth ?? 0.5} min={0} max={1} step={0.01} defaultValue={0.5} onchange={(v) => set('waveWidth', unit(v, 0.5))} />
+    </PropertyCell>
+    <PropertyCell label="Level" span={1} compact hint="How tall the waveform is drawn, 0 to 1. A linked Level control overrides this while the panel runs.">
+      <NumberCell label="Lev" value={c.waveLevel ?? 1} min={0} max={1} step={0.01} defaultValue={1} onchange={(v) => set('waveLevel', unit(v, 1))} />
+    </PropertyCell>
+    {:else if !eq}
     <PropertyCell label="Type" span={2} hint="The filter drawn. A linked Type selector overrides this while the panel runs.">
       <select class="val" data-curve-field="filterType" value={c.filterType ?? 'lowpass'} onchange={(e) => set('filterType', e.target.value)}>
         {#each CURVE_FILTER_TYPES as type (type)}<option value={type}>{TYPE_LABELS[type]}</option>{/each}
@@ -76,8 +95,9 @@
       <NumberCell label="Res" value={c.resonance ?? 0.3} min={0} max={1} step={0.01} defaultValue={0.3} onchange={(v) => set('resonance', unit(v, 0.3))} />
     </PropertyCell>
     {/if}
-    <PropertyCell label="Editable" span={1} hint={eq
-      ? 'Drag a band\'s dot in preview: sideways for its frequency, up and down for its gain. It moves the linked controls, so whatever they send is sent.'
+    <PropertyCell label="Editable" span={1} hint={isWave
+      ? 'Drag the dot in preview: sideways for width, up and down for level. It moves the linked controls, so whatever they send is sent.'
+      : eq ? 'Drag a band\'s dot in preview: sideways for its frequency, up and down for its gain. It moves the linked controls, so whatever they send is sent.'
       : 'Drag the dot in preview: sideways for cutoff, up and down for resonance. It moves the linked controls, so whatever they send is sent.'}>
       <PropertyToggle value={on('editable')} onchange={() => set('editable', !on('editable'))} />
     </PropertyCell>
@@ -113,6 +133,27 @@
       </PropertyCell>
     {/each}
   </PropertySection>
+  {:else if isWave}
+  <PropertySection title="Follows" icon={AudioWaveform}>
+    <PropertyCell label="Shape" span={4} hint={'A combo box, radio group or other selector. The chosen label is read for a shape: "Sine", "Tri", "Saw", "Square", "Pulse" or "PWM", "Noise". A label that names none leaves the shape as set above.'}>
+      <select class="val" data-curve-field="waveSourceId" value={c.waveSourceId ?? ''} onchange={(e) => set('waveSourceId', e.target.value)}>
+        <option value="">— Its own shape —</option>
+        {#each choiceSources as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Width" span={4} hint="A knob or slider: the pulse width, or the triangle's lean. Dragging the dot sideways moves it.">
+      <select class="val" data-curve-field="waveWidthSourceId" value={c.waveWidthSourceId ?? ''} onchange={(e) => set('waveWidthSourceId', e.target.value)}>
+        <option value="">— Its own width —</option>
+        {#each rangeSources as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+      </select>
+    </PropertyCell>
+    <PropertyCell label="Level" span={4} hint="A knob or slider: the oscillator's level. Dragging the dot up and down moves it.">
+      <select class="val" data-curve-field="waveLevelSourceId" value={c.waveLevelSourceId ?? ''} onchange={(e) => set('waveLevelSourceId', e.target.value)}>
+        <option value="">— Its own level —</option>
+        {#each rangeSources as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+      </select>
+    </PropertyCell>
+  </PropertySection>
   {:else}
   <PropertySection title="Follows" icon={Link2}>
     <PropertyCell label="Cutoff" span={4} hint="A knob or slider. The curve moves as it does, and dragging the dot sideways moves it.">
@@ -137,6 +178,7 @@
 
   {/if}
 
+  {#if !isWave}
   <PropertySection title="Scale" icon={Ruler}>
     <PropertyCell label="Lowest (Hz)" span={2} compact hint="The frequency at the left edge, where a cutoff of 0 sits. The curve is a textbook filter and no device says where its cutoff is in hertz, so set these two from the instrument's manual if the readout should match it.">
       <NumberCell label="Low" value={c.lowestHz ?? 20} min={1} max={100000} step={1} defaultValue={20} onchange={(v) => set('lowestHz', Math.max(1, num(v, 20)))} />
@@ -155,8 +197,10 @@
     {/if}
   </PropertySection>
 
+  {/if}
+
   <PropertySection title="Display" icon={Monitor}>
-    <PropertyCell label="Grid" span={1} hint="A line per decade (100 Hz, 1 kHz, 10 kHz) and every 12 dB.">
+    <PropertyCell label="Grid" span={1} hint="A line per decade (100 Hz, 1 kHz, 10 kHz) and every 12 dB; for a waveform, one between cycles and one through its centre.">
       <PropertyToggle value={on('showGrid')} onchange={() => set('showGrid', !on('showGrid'))} />
     </PropertyCell>
     <PropertyCell label="Labels" span={1} hint="The frequency under each grid line, and in an equaliser each band's number on its dot.">
@@ -165,7 +209,7 @@
     <PropertyCell label="Dot" span={1} hint="The dot at the cutoff.">
       <PropertyToggle value={on('showDot')} onchange={() => set('showDot', !on('showDot'))} />
     </PropertyCell>
-    <PropertyCell label="Readout" span={1} hint="The cutoff in hertz, top left; in an equaliser, the frequency and gain of the band being dragged. As right as Lowest, Highest and Range are.">
+    <PropertyCell label="Readout" span={1} hint="The cutoff in hertz, top left; in an equaliser, the frequency and gain of the band being dragged; for a waveform, its shape and width. The hertz and decibels are as right as Lowest, Highest and Range are.">
       <PropertyToggle value={on('showReadout')} onchange={() => set('showReadout', !on('showReadout'))} />
     </PropertyCell>
     <PropertyCell label="Filled" span={1} hint="Shade the area under the curve.">

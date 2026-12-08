@@ -816,7 +816,7 @@ number, a bar, a needle or a small graph.
 ### A curve display
 
 A **Curve Display** (**Insert > Layout & Display > Curve Display**) draws a frequency response,
-of one filter or of an equaliser. A filter's first: flat where the sound passes, falling away where it is cut, with a peak at the cutoff that
+of one filter or of an equaliser, or an oscillator's waveform. A filter's first: flat where the sound passes, falling away where it is cut, with a peak at the cutoff that
 grows with the resonance. It is the picture a synth's own screen shows above its filter knobs.
 
 It holds no value a synth hears. On its **Curve** tab, under **Follows**, point it at the controls
@@ -853,6 +853,19 @@ its Gain control, and the corner reads out that band's frequency and gain while 
 press between the dots takes hold of nothing. **Range**, under **Scale**, is how many dB a band
 boosts at full gain and cuts at none: take it from the instrument, 15 for an equaliser of plus and
 minus 15 dB. A shelf's corner and a bell's width are textbook shapes too, as the filter's are.
+
+Set **Draws** to **Waveform** and it draws an oscillator instead: a sine, triangle, saw, square,
+pulse or noise, as many **Cycles** of it as you ask for. **Width** is a pulse's width and a
+triangle's lean (0.5 is even; towards 1 it becomes a rising saw); the other shapes have none.
+**Level** is how tall it is drawn. Under **Follows**, **Shape** takes a selector and reads the
+chosen entry's label, so "Saw", "SQR", "Tri" and "PWM" work as written, and **Width** and
+**Level** take a knob or slider each. In Preview the dot sits on the top of the wave: sideways
+moves the Width control and up and down the Level control. The picture is the textbook shape, not
+a recording of the synth's output.
+
+A script can do all of this: `curveDisplayMode`, the links by the controls' names
+(`curveDisplayCutoffSource`, `curveDisplayWaveWidthSource`, and `curveDisplayBandSource` for one
+band's frequency, gain or width), and every value the tab has. The scripting manual lists them.
 
 A control set draws it as it draws an envelope: the set's accent for the curve, its field colour
 behind, and a line as heavy as the set's other drawing.

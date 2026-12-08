@@ -251,10 +251,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "Ribbon_1719767988144.value",
-      "label": "Ribbon_1719767988144",
-      "controlName": "Ribbon_1719767988144",
-      "path": "Ribbon_1719767988144.value",
+      "id": "Ribbon_1719767988145.value",
+      "label": "Ribbon_1719767988145",
+      "controlName": "Ribbon_1719767988145",
+      "path": "Ribbon_1719767988145.value",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -267,10 +267,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "VectorJoystick_1719767988148.x",
-      "label": "VectorJoystick_1719767988148 X",
-      "controlName": "VectorJoystick_1719767988148",
-      "path": "VectorJoystick_1719767988148.x",
+      "id": "VectorJoystick_1719767988149.x",
+      "label": "VectorJoystick_1719767988149 X",
+      "controlName": "VectorJoystick_1719767988149",
+      "path": "VectorJoystick_1719767988149.x",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -283,10 +283,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "VectorJoystick_1719767988148.y",
-      "label": "VectorJoystick_1719767988148 Y",
-      "controlName": "VectorJoystick_1719767988148",
-      "path": "VectorJoystick_1719767988148.y",
+      "id": "VectorJoystick_1719767988149.y",
+      "label": "VectorJoystick_1719767988149 Y",
+      "controlName": "VectorJoystick_1719767988149",
+      "path": "VectorJoystick_1719767988149.y",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -619,7 +619,7 @@
     {
       "_children": {
         "Core": {"name":"Envelope_1719767988143","controlSetId":"tolex","id":"ctrl_1719767988143","controlType":"Envelope"},
-        "Transform": {"x":284,"y":348,"width":220,"height":120},
+        "Transform": {"x":284,"y":348,"width":106,"height":120},
         "Background": {"_children":{"Fill":{"colour":"FFF7EEDA","gradient":{"type":"radial","centerX":38,"centerY":30,"radiusX":70,"radiusY":70,"edge":0,"stops":[{"color":"F6EFE0","position":0},{"color":"F1E6CF","position":55},{"color":"A9A191","position":100}]}},"Border":{"thickness":1.5,"colour":"FF3A2E1E"},"Corners":{"radius":10}}},
         "Envelope": {"lineWidth":3,"nodeRadius":6,"lineColour":"FFC8342B","fillColour":"20000000","nodeColour":"FFF1E6CC","gridColour":"88F1E6CC","sustainColour":"FFE2B24A","playheadColour":"FFE85A4F"},
         "Text": {"_children":{"Fill":{"colour":"FFF1E6CC"}}},
@@ -629,7 +629,18 @@
     },
     {
       "_children": {
-        "Core": {"name":"Ribbon_1719767988144","controlSetId":"tolex","id":"ctrl_1719767988144","controlType":"Ribbon"},
+        "Core": {"name":"CurveDisplay_1719767988144","controlSetId":"tolex","id":"ctrl_1719767988144","controlType":"CurveDisplay"},
+        "Transform": {"x":398,"y":348,"width":106,"height":120},
+        "Background": {"_children":{"Fill":{"colour":"FFF7EEDA","gradient":{"type":"radial","centerX":38,"centerY":30,"radiusX":70,"radiusY":70,"edge":0,"stops":[{"color":"F6EFE0","position":0},{"color":"F1E6CF","position":55},{"color":"A9A191","position":100}]}},"Border":{"thickness":1.5,"colour":"FF3A2E1E"},"Corners":{"radius":10}}},
+        "Curve": {"lineWidth":3,"dotRadius":8,"padColour":"FFF7EEDA","gridColour":"88F1E6CC","lineColour":"FFC8342B","fillColour":"33C8342B","dotColour":"FFF1E6CC","labelColour":"FF202020"},
+        "Text": {"_children":{"Fill":{"colour":"FFF1E6CC"},"Font":{"family":"Libre Franklin"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":2,"blur":2,"spread":0,"colour":"88000000"}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Ribbon_1719767988145","controlSetId":"tolex","id":"ctrl_1719767988145","controlType":"Ribbon"},
         "Transform": {"x":284,"y":484,"width":220,"height":76},
         "Background": {"_children":{"Fill":{"colour":"FFF7EEDA","gradient":{"type":"radial","centerX":38,"centerY":30,"radiusX":70,"radiusY":70,"edge":0,"stops":[{"color":"F6EFE0","position":0},{"color":"F1E6CF","position":55},{"color":"A9A191","position":100}]}},"Border":{"thickness":1.5,"colour":"FF3A2E1E"},"Corners":{"radius":10}}},
         "Ribbon": {"orientation":"horizontal","style":"wheel3d","showGlow":false,"indicatorSize":8,"trackColour":"FFB8892E","fillColour":"FFE2B24A","indicatorColour":"FFF1E6CC","glowColour":"FFC8342B","wheelColour":"FFF1E6CC","labelColour":"FF202020"},
@@ -640,7 +651,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Meter_1719767988145","controlSetId":"tolex","id":"ctrl_1719767988145","controlType":"Meter"},
+        "Core": {"name":"Meter_1719767988146","controlSetId":"tolex","id":"ctrl_1719767988146","controlType":"Meter"},
         "Transform": {"x":540,"y":342,"width":312,"height":86},
         "Background": {"_children":{"Fill":{"colour":"FFF7EEDA","gradient":{"type":"radial","centerX":38,"centerY":30,"radiusX":70,"radiusY":70,"edge":0,"stops":[{"color":"F6EFE0","position":0},{"color":"F1E6CF","position":55},{"color":"A9A191","position":100}]}},"Border":{"thickness":1.5,"colour":"FF3A2E1E"},"Corners":{"radius":10}}},
         "Meter": {"value":0.7,"segments":10,"segmentGap":3,"trackColour":"FFB8892E","fillColour":"FFE2B24A","thickness":16,"rounded":true,"peakColour":"FFE85A4F","showTicks":true,"valuePrecision":2},
@@ -664,7 +675,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Label_1719767988146","controlSetId":"tolex","id":"ctrl_1719767988146","attachedTo":"ctrl_1719767988145","controlType":"Label"},
+        "Core": {"name":"Label_1719767988147","controlSetId":"tolex","id":"ctrl_1719767988147","attachedTo":"ctrl_1719767988146","controlType":"Label"},
         "Transform": {"x":676,"y":430,"width":40,"height":19},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FFF1E6CC"},"Font":{"family":"JetBrains Mono","weight":"normal","weightValue":700,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"value"},
@@ -674,7 +685,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Matrix_1719767988147","controlSetId":"tolex","id":"ctrl_1719767988147","controlType":"Matrix"},
+        "Core": {"name":"Matrix_1719767988148","controlSetId":"tolex","id":"ctrl_1719767988148","controlType":"Matrix"},
         "Transform": {"x":540,"y":466,"width":166,"height":100},
         "Background": {"_children":{"Fill":{"colour":"FFF7EEDA","gradient":{"type":"radial","centerX":38,"centerY":30,"radiusX":70,"radiusY":70,"edge":0,"stops":[{"color":"F6EFE0","position":0},{"color":"F1E6CF","position":55},{"color":"A9A191","position":100}]}},"Border":{"thickness":1.5,"colour":"FF3A2E1E"},"Corners":{"radius":10}}},
         "Matrix": {"rows":["LFO","ENV","VEL"],"cols":["OSC","FLT","AMP"],"amounts":[0.6,0,-0.4,0,0.7,0,0,0.4,0.8],"cellStyle":"dot","rowHeaderW":42,"cellBg":"FFF7EEDA","gridColour":"88F1E6CC","posColour":"FFC8342B","negColour":"FFE2B24A","labelColour":"FF202020","activeColour":"FFE85A4F"},
@@ -685,7 +696,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"VectorJoystick_1719767988148","controlSetId":"tolex","id":"ctrl_1719767988148","controlType":"VectorJoystick"},
+        "Core": {"name":"VectorJoystick_1719767988149","controlSetId":"tolex","id":"ctrl_1719767988149","controlType":"VectorJoystick"},
         "Transform": {"x":728,"y":466,"width":124,"height":100},
         "Background": {"_children":{"Fill":{"colour":"FFF7EEDA","gradient":{"type":"radial","centerX":38,"centerY":30,"radiusX":70,"radiusY":70,"edge":0,"stops":[{"color":"F6EFE0","position":0},{"color":"F1E6CF","position":55},{"color":"A9A191","position":100}]}},"Border":{"thickness":1.5,"colour":"FF3A2E1E"},"Corners":{"radius":10}}},
         "Joystick": {"puckRadius":14,"padColour":"FFF7EEDA","gridColour":"88F1E6CC","crosshairColour":"FFC8342B","puckColour":"FFF1E6CC","cornerColour":"FFCDBF9E","labelColour":"FF202020"},
@@ -696,7 +707,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Label_1719767988149","controlSetId":"tolex","id":"ctrl_1719767988149","controlType":"Label"},
+        "Core": {"name":"Label_1719767988150","controlSetId":"tolex","id":"ctrl_1719767988150","controlType":"Label"},
         "Transform": {"x":26,"y":590,"width":820,"height":26},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Copy a control into your panel. Its pinned design travels with it.","_children":{"Fill":{"colour":"FFF1E6CC"},"Font":{"family":"Libre Franklin","weight":"Bold","weightValue":700,"letterSpacing":0.9}}},

@@ -4551,6 +4551,51 @@ const COMPONENT_ACTS = {
   },
 };
 
+/**
+ * Which control one value of a Curve Display's equaliser band follows. The inspector's three
+ * pickers under each band, by name: the same rule as every link (componentLinkAction), written
+ * into one band of the list instead of one field of the section.
+ */
+const CURVE_BAND_LINKS = { frequency: 'freqSourceId', gain: 'gainSourceId', width: 'qSourceId' };
+COMPONENT_ACTS.curveBandSource = {
+  run(verb, path, cfg, args) {
+    const bands = Array.isArray(cfg.bands) ? cfg.bands : [];
+    const band = actWhole(args[0]);
+    if (band === null) return actRefused(verb, path, args, `${shownValue(args[0])} is not a band number.`);
+    const refusal = indexRefusal(band, bands.length, 'band');
+    if (refusal) return actRefused(verb, path, args, refusal);
+    const field = CURVE_BAND_LINKS[String(args[1] ?? '').trim().toLowerCase()];
+    if (!field) return actRefused(verb, path, args, `${shownValue(args[1])} is not a value a band has. One of: "frequency", "gain", "width".`);
+    const wanted = args[2] === undefined || args[2] === null ? '' : String(args[2]).trim();
+    let id = '';
+    if (wanted) {
+      const controls = activePanel()?.controls ?? [];
+      const selfId = String(findControlByName(path)?._children?.Core?.id ?? '');
+      const found = sourceByName(controls, wanted);
+      if (!found) return actRefused(verb, path, args, `There is no control called ${shownValue(wanted)} on this panel.`);
+      if (!sourceAccepts('range', found, selfId)) {
+        return actRefused(verb, path, args, String(found._children?.Core?.id ?? '') === selfId
+          ? 'A control cannot drive itself.' : `${shownValue(wanted)} is not ${SOURCE_KINDS.range.label}.`);
+      }
+      id = String(found._children.Core.id);
+    }
+    if (String(bands[band - 1]?.[field] ?? '') === id) {
+      addScriptTrace('log', '', `${verb.family} ${path}: bandSource(${band}, "${args[1]}") — already that way`);
+      return true;
+    }
+    const next = bands.map((entry, index) => (index === band - 1 ? { ...entry, [field]: id } : entry));
+    if (!writeComponentFields(verb, path, { bands: next })) return false;
+    addScriptTrace('log', '', `${verb.family} ${path}: bandSource(${band}, "${args[1]}") → ${wanted ? `"${wanted}"` : 'unlinked'}`);
+    return true;
+  },
+  // Band by band, the names it follows: "frequency, gain, width", '' where it follows nothing.
+  read(verb, path, cfg) {
+    const controls = activePanel()?.controls ?? [];
+    return (Array.isArray(cfg.bands) ? cfg.bands : []).map((band) =>
+      Object.values(CURVE_BAND_LINKS).map((field) => sourceName(controls, band?.[field])).join(', '));
+  },
+};
+
 /** Where a Scroll Area is: the preview's position while one runs it, else where it starts. */
 function scrollAreaNow(path, cfg) {
   const id = findControlByName(path)?._children?.Core?.id;

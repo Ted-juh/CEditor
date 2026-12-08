@@ -50,7 +50,7 @@ import { PHRASE_SEEDS, PHRASE_DIRECTIONS } from '../utils/phraseLayout.js';
 import { RECORDER_SOURCES } from '../utils/noteRecorderLayout.js';
 import { ZONE_SHOW_KINDS } from '../utils/lcdZones.js';
 import { PIXEL_ELEMENT_KINDS } from '../utils/pixelElements.js';
-import { CURVE_FILTER_TYPES, CURVE_SLOPES, CURVE_MODES, CURVE_BAND_KINDS } from '../utils/curveLayout.js';
+import { CURVE_FILTER_TYPES, CURVE_SLOPES, CURVE_MODES, CURVE_BAND_KINDS, CURVE_WAVE_SHAPES } from '../utils/curveLayout.js';
 
 /* The LCD and the Pixel display have no layout module of their own — their behaviour lives in the
  * renderer and the editor. Declared here rather than invented into a new module, and held to the
@@ -168,6 +168,7 @@ export const VERB_VALUES = {
   'menubar.density': MENU_DENSITIES,
   'curvedisplay.type': CURVE_FILTER_TYPES,
   'curvedisplay.mode': CURVE_MODES,
+  'curvedisplay.wave': CURVE_WAVE_SHAPES,
   'curvedisplay.bandKind': CURVE_BAND_KINDS,
   'curvedisplay.slope': CURVE_SLOPES,
   'shape.kind': SHAPE_KINDS,

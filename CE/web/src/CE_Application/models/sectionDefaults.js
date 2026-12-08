@@ -1963,7 +1963,7 @@ export const SECTION_DEFAULTS = {
   /** Curve — a filter's frequency response, drawn from a type, a slope, a cutoff and a resonance. */
   Curve: {
     _type: 'Curve',
-    mode: 'filter',               // filter | eq — one filter, or an equaliser's bands added together
+    mode: 'filter',               // filter | eq | wave — one filter, an equaliser's bands, or a waveform
     filterType: 'lowpass',        // lowpass | highpass | bandpass | notch
     slope: '24',                  // dB per octave: '12' | '24'
     cutoff: 0.6,                  // 0..1 from lowestHz to highestHz, even in octaves
@@ -1987,6 +1987,15 @@ export const SECTION_DEFAULTS = {
       { id: 'b2', kind: 'peak', freq: 0.65, gain: 0.5, q: 0.35, freqSourceId: '', gainSourceId: '', qSourceId: '' },
       { id: 'b3', kind: 'highshelf', freq: 0.85, gain: 0.5, q: 0.35, freqSourceId: '', gainSourceId: '', qSourceId: '' },
     ],
+    // Waveform mode. An oscillator's shape over a few cycles. Width is a pulse's duty and a
+    // triangle's lean; the shape may follow a selector, and width and level a control each.
+    waveShape: 'sine',            // sine | triangle | saw | square | pulse | noise
+    waveWidth: 0.5,
+    waveLevel: 1,
+    waveCycles: 2,
+    waveSourceId: '',
+    waveWidthSourceId: '',
+    waveLevelSourceId: '',
     editable: true,
     // Display.
     showGrid: true,

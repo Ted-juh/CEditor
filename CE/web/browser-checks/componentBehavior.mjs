@@ -565,6 +565,50 @@ try {
     };
     await verify();await reopen(id);await tab('Curve');await verify();
   });
+  await check('Curve Display waveform takes its shape from a selector and its dot moves the linked width and level after reopening',async()=>{
+    const bound=parameterId=>({enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId,dryRun:true}]});
+    const rows=['Saw','Pulse'].map((displayText,i)=>({id:String(i),internalValue:displayText,displayText,enabled:true,selectedByDefault:i===1}));
+    const id=await fixture('CurveDisplay',{},[],[
+      {type:'Knob',sections:{Core:{name:'Pulse Width'},Transform:{x:400,y:50},DeviceBindings:bound('pulseWidth')}},
+      {type:'Knob',sections:{Core:{name:'Osc Level'},Transform:{x:520,y:50},DeviceBindings:bound('oscLevel')}},
+      {type:'Combobox',sections:{Core:{name:'Wave'},Transform:{x:400,y:200},Value:{rows},Behavior:{defaultValue:'Pulse'}}},
+    ]);
+    const svg=()=>node(id).locator('svg.curve'),dot=()=>svg().locator('circle.curve-dot');
+    const at=async()=>({x:Number(await dot().getAttribute('cx')),y:Number(await dot().getAttribute('cy'))});
+    await tab('Curve');
+    await props.locator('select[data-curve-field="mode"]').selectOption('wave');await settle();
+    assert.equal(await svg().getAttribute('data-mode'),'wave');assert.equal(await svg().getAttribute('data-wave'),'sine','a sine until told otherwise');
+    assert.equal(await svg().locator('circle.curve-band').count(),0,'a waveform has no bands');
+    await props.locator('select[data-curve-field="waveShape"]').selectOption('triangle');await settle();
+    assert.equal(await svg().getAttribute('data-wave'),'triangle','Shape sets what is drawn');
+    await number('Wid',0.25);
+    assert.equal((await at()).x,80,'a width of 0.25 puts the dot a quarter of the way along a 280 pixel plot');
+    const link=async(field,name)=>{await props.locator(`select[data-curve-field="${field}"]`).selectOption({label:name});await settle();};
+    await link('waveSourceId','Wave');await link('waveWidthSourceId','Pulse Width');await link('waveLevelSourceId','Osc Level');
+    const verify=async()=>{
+      assert.equal(await props.locator('select[data-curve-field="waveWidthSourceId"] option:checked').innerText(),'Pulse Width','the link is on the tab');
+      await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
+      assert.equal(await svg().getAttribute('data-wave'),'pulse','the selector\'s chosen label names the shape');
+      assert.match((await svg().locator('text.curve-readout').allTextContents()).join(''),/^Pulse \d+%$/,'the readout names the shape and its width');
+      const before=await at(),box=await node(id).boundingBox();
+      await page.mouse.move(box.x+before.x,box.y+before.y);await page.mouse.down();await settle();
+      await page.mouse.move(box.x+before.x+42,box.y+before.y-14,{steps:6});await settle();
+      const during=await at();
+      await page.mouse.up();await settle();
+      // A knob moves in whole steps, so the dot lands within a step of the pointer.
+      assert.ok(Math.abs(during.x-before.x-42)<4,`the dot follows the pointer sideways: ${before.x} -> ${during.x}`);
+      assert.ok(Math.abs(during.y-before.y+14)<4,`and up: ${before.y} -> ${during.y}`);
+      assert.deepEqual(await at(),during,'letting go leaves it where it was dragged to');
+      const sent=await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>({id:e.payload.parameterId,value:e.payload.value,phase:e.payload.interactionPhase})));
+      for(const parameter of ['pulseWidth','oscLevel']){
+        const mine=sent.filter(e=>e.id===parameter);
+        assert.ok(mine.length>1&&mine.at(-1).phase==='commit',`the ${parameter} knob sent, ending on a commit: ${JSON.stringify(sent)}`);
+        assert.ok(mine.at(-1).value>=mine[0].value,`${parameter} rose: ${JSON.stringify(mine)}`);
+      }
+      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+    };
+    await verify();await reopen(id);await tab('Curve');await verify();
+  });
   await check('Curve Display equaliser bands are added linked and dragged, one dot each, after reopening',async()=>{
     const bound=parameterId=>({enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId,dryRun:true}]});
     const id=await fixture('CurveDisplay',{Curve:{mode:'eq'}},[],[

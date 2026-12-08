@@ -162,7 +162,7 @@ the other, each whatever the one before did, and ends on a summary; on Windows t
 find Chrome or Edge themselves when `CHROMIUM_PATH` is not set.
 
 `npm run test:component-behavior` runs the component acceptance harness, `componentBehavior.mjs`:
-100 cases, each a control edited through the inspector, driven by the pointer and the keys, saved
+101 cases, each a control edited through the inspector, driven by the pointer and the keys, saved
 and reopened. It splits itself into workers (above): about two minutes here, and CI's job of the
 same name. Run it when you touch a control's renderer, the inspector or the preview's input
 handling; `CEDITOR_BEHAVIOR_CASE="Meter|Crossfader"` runs the cases whose names contain either, in

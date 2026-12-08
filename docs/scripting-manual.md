@@ -17354,16 +17354,16 @@ Good to know:
 
 #### ce.components.curvedisplay: Curve Display
 
-A frequency response, drawn: one filter's type, slope, cutoff and resonance and the controls they follow, or an equaliser's bands.
+A curve, drawn: one filter's response and the controls it follows, an equaliser's bands, or an oscillator's waveform.
 
 ##### `ce.components.curvedisplay.mode(target, mode) -> boolean`
 
-Set whether it draws one filter or an equaliser.
+Set whether it draws one filter, an equaliser or a waveform.
 
 Example: `ce.components.curvedisplay.mode("Filter", "eq")` draws the equaliser's bands, added together.
 
 - `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
-- `mode` (text, required): "filter": one filter, from `type()`, `slope()`, `cutoff()` and `resonance()`, with a dot at its cutoff.<br>"eq": its bands added together, with a dot for each.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+- `mode` (text, required): "filter": one filter, from `type()`, `slope()`, `cutoff()` and `resonance()`, with a dot at its cutoff.<br>"eq": its bands added together, with a dot for each.<br>"wave": an oscillator's waveform, from `wave()`, `waveWidth()` and `waveLevel()`.<br>Case-insensitive.<br>Invalid: rejected with a console error.
 
 Good to know:
 
@@ -17464,6 +17464,150 @@ Good to know:
 - Rejected: false, with a console error. Nothing changes.
 
 *Short name: `curveDisplayGainRange`.*
+
+##### `ce.components.curvedisplay.bandSource(target, band, value [, name]) -> boolean`
+
+Name the control one value of an equaliser band follows.
+
+Example: `ce.components.curvedisplay.bandSource("Filter", 2, "gain", "Mid Gain")` makes band 2's gain follow the control called Mid Gain.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `band` (number, required): Band number, counted from 1.<br>A fraction: rounded.<br>Not one of the bands: rejected with a console error.
+- `value` (text, required): "frequency": where the band sits. Dragging its dot sideways moves the control.<br>"gain": how much it boosts or cuts. Dragging its dot up and down moves the control.<br>"width": how narrow a bell is.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its range is the value's 0 to 1.<br>Not a knob, slider or other range control: rejected with a console error.
+
+Good to know:
+
+- Read back with `read()`: the names band by band, as "frequency, gain, width".
+- Returns true if the link was made or cleared, false if refused.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayBandSource`.*
+
+##### `ce.components.curvedisplay.wave(target, wave) -> boolean`
+
+Set which waveform it draws.
+
+Example: `ce.components.curvedisplay.wave("Filter", "saw")` draws a sawtooth.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `wave` (text, required): A shape: "sine", "triangle", "saw", "square", "pulse" or "noise".<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Drawn only while `mode()` is "wave".
+- While a selector is linked by `waveSource()`, a shape its chosen label names is drawn instead.
+- Default: "sine".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayWave`.*
+
+##### `ce.components.curvedisplay.waveWidth(target, waveWidth) -> boolean`
+
+Set a pulse's width or a triangle's lean.
+
+Example: `ce.components.curvedisplay.waveWidth("Filter", 0.25)` narrows the pulse to about a quarter of its cycle.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `waveWidth` (number, required): 0.5: a square pulse, an even triangle.<br>1: the widest pulse; a triangle leant into a rising saw.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The other shapes have no width: kept, and drawn when the shape is a pulse or a triangle.
+- While a control is linked by `waveWidthSource()`, that control's value is drawn instead.
+- Default: 0.5.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayWaveWidth`.*
+
+##### `ce.components.curvedisplay.waveLevel(target, waveLevel) -> boolean`
+
+Set how tall the waveform is drawn.
+
+Example: `ce.components.curvedisplay.waveLevel("Filter", 0.5)` draws the waveform at half height.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `waveLevel` (number, required): 0: a flat line.<br>1: full height.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While a control is linked by `waveLevelSource()`, that control's value is drawn instead.
+- Default: 1.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayWaveLevel`.*
+
+##### `ce.components.curvedisplay.cycles(target, cycles) -> boolean`
+
+Set how many cycles of the waveform are drawn.
+
+Example: `ce.components.curvedisplay.cycles("Filter", 3)` draws three cycles across the plot.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `cycles` (number, required): Whole cycles.<br>Range: 1 ↔ 8, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: 2.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayCycles`.*
+
+##### `ce.components.curvedisplay.waveSource(target [, name]) -> boolean`
+
+Name the selector whose choice is the waveform.
+
+Example: `ce.components.curvedisplay.waveSource("Filter", "Osc Wave")` makes the waveform follow the selector called Osc Wave.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its chosen label is read for a shape, as in "Sine", "Tri", "Saw", "Square", "PWM" or "Noise". A label that names none leaves the shape as `wave()` set it.<br>Not on this panel, or not a combo box, radio group or other selector: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "waveSource")` gives the control's name.
+
+*Short name: `curveDisplayWaveSource`.*
+
+##### `ce.components.curvedisplay.waveWidthSource(target [, name]) -> boolean`
+
+Name the control whose value is the width.
+
+Example: `ce.components.curvedisplay.waveWidthSource("Filter", "Pulse Width")` makes the pulse follow the control called Pulse Width.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its range is the narrowest to the widest. Dragging the dot sideways moves it.<br>Not on this panel, or not a knob, slider or other range control: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "waveWidthSource")` gives the control's name.
+
+*Short name: `curveDisplayWaveWidthSource`.*
+
+##### `ce.components.curvedisplay.waveLevelSource(target [, name]) -> boolean`
+
+Name the control whose value is the level.
+
+Example: `ce.components.curvedisplay.waveLevelSource("Filter", "Osc Level")` makes the waveform's height follow the control called Osc Level.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its range is a flat line to full height. Dragging the dot up and down moves it.<br>Not on this panel, or not a knob, slider or other range control: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "waveLevelSource")` gives the control's name.
+
+*Short name: `curveDisplayWaveLevelSource`.*
 
 ##### `ce.components.curvedisplay.type(target, type) -> boolean`
 

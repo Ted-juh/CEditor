@@ -260,3 +260,81 @@ test('a band is added flat and unlinked, and the last one stays', async () => {
   assert.equal(componentListWithoutElement('Curve', 'bands', bands, 1).length, 3);
   assert.equal(componentListWithoutElement('Curve', 'bands', [bands[0]], 0), null);
 });
+
+/* -------------------------------------------------------------------------- waveform mode */
+
+test('a waveform is its corners: a square\'s edges are upright, a saw\'s fall is, a sine is smooth', async () => {
+  const m = await import('../src/CE_Application/utils/curveLayout.js');
+  assert.equal(m.curveMode({ mode: 'wave' }), 'wave');
+  assert.deepEqual(m.curveWaveCycle('square'), [[0, 1], [0.5, 1], [0.5, -1], [1, -1], [1, 1]]);
+  assert.deepEqual(m.curveWaveCycle('saw'), [[0, -1], [1, 1], [1, -1]]);
+  assert.deepEqual(m.curveWaveCycle('triangle', 0.5), [[0, -1], [0.5, 1], [1, -1]]);
+  // Width is a pulse's duty and a triangle's lean, and never closes either.
+  assert.deepEqual(m.curveWaveCycle('pulse', 0.5), m.curveWaveCycle('square'));
+  near(m.curveWaveCycle('pulse', 0)[1][0], 0.05, 1e-12, 'narrowest pulse');
+  near(m.curveWaveCycle('pulse', 1)[1][0], 0.95, 1e-12, 'widest pulse');
+  near(m.curveWaveCycle('triangle', 1)[1][0], 0.95, 1e-12, 'a triangle leant into a saw');
+  assert.deepEqual(m.curveWaveCycle('square', 0.1), m.curveWaveCycle('square', 0.9), 'a square has no width');
+  const sine = m.curveWaveCycle('sine');
+  assert.equal(sine.length, 49);
+  near(sine[12][1], 1, 1e-12, 'a quarter of the way through is the top');
+  near(sine[48][1], 0, 1e-12, 'and it ends where it began');
+  // Noise is the same noise every time it is drawn, and differs from cycle to cycle.
+  assert.deepEqual(m.curveWaveCycle('noise', 0.5, 1), m.curveWaveCycle('noise', 0.5, 1));
+  assert.notDeepEqual(m.curveWaveCycle('noise', 0.5, 0), m.curveWaveCycle('noise', 0.5, 1));
+  for (const [, v] of m.curveWaveCycle('noise')) assert.ok(v >= -1 && v <= 1);
+});
+
+test('the waveform is drawn over its cycles, as tall as its level, inside the plot', async () => {
+  const m = await import('../src/CE_Application/utils/curveLayout.js');
+  const geom = curveGeometry(240, 140, 10);
+  const wave = m.curveWave({ waveShape: 'square', waveCycles: 2, waveLevel: 1 });
+  assert.deepEqual(wave, { shape: 'square', width: 0.5, level: 1, cycles: 2 });
+  const points = m.curveWavePoints(wave, geom);
+  assert.deepEqual(points.slice(0, 5), [{ x: 10, y: 16 }, { x: 65, y: 16 }, { x: 65, y: 124 }, { x: 120, y: 124 }, { x: 120, y: 16 }]);
+  assert.equal(points.at(-1).x, 230);
+  assert.equal(m.curveWaveY(0, 1, geom), 70, 'the centre line');
+  assert.equal(m.curveWaveY(1, 0.5, geom), 43, 'half level is half as tall');
+  assert.equal(m.curveWaveY(1, 0, geom), 70, 'no level is a flat line');
+  assert.equal(m.curveWaveCycles({ waveCycles: 99 }), 8);
+  assert.equal(m.curveWaveCycles({ waveCycles: 0 }), 1);
+  assert.equal(m.curveWaveCycles({}), 2);
+  for (const shape of m.CURVE_WAVE_SHAPES) {
+    for (const p of m.curveWavePoints(m.curveWave({ waveShape: shape, waveCycles: 3 }), geom)) {
+      assert.ok(p.x >= 10 && p.x <= 230 + 1e-9 && p.y >= 10 && p.y <= 130, `${shape}: ${p.x},${p.y}`);
+    }
+  }
+});
+
+test('the waveform\'s links are laid over its own settings, and a label names a shape or none', async () => {
+  const m = await import('../src/CE_Application/utils/curveLayout.js');
+  const own = { waveShape: 'saw', waveWidth: 0.2, waveLevel: 0.8, waveCycles: 1 };
+  assert.deepEqual(m.curveWave(own, { waveWidth: 0.9, shapeText: 'PWM' }), { shape: 'pulse', width: 0.9, level: 0.8, cycles: 1 });
+  assert.deepEqual(m.curveWave(own, { waveLevel: 7, shapeText: 'Off' }), { shape: 'saw', width: 0.2, level: 1, cycles: 1 });
+  assert.equal(m.curveWaveShape('wobble'), 'sine');
+  const read = (text) => m.curveWaveFromText(text);
+  assert.deepEqual(['Sine', 'SIN', 'Tri', 'Triangle', 'Saw', 'Sawtooth', 'Ramp', 'Square', 'SQR', 'Pulse', 'PWM', 'PW', 'Noise', 'White noise'].map(read),
+    ['sine', 'sine', 'triangle', 'triangle', 'saw', 'saw', 'saw', 'square', 'square', 'pulse', 'pulse', 'pulse', 'noise', 'noise']);
+  assert.equal(read('Wavetable 3'), null);
+  assert.equal(read(''), null);
+  assert.equal(m.formatCurveWave(m.curveWave({ waveShape: 'sine' })), 'Sine');
+  assert.equal(m.formatCurveWave(m.curveWave({ waveShape: 'pulse', waveWidth: 0.25 })), 'Pulse 28%');
+  assert.equal(m.curveWaveHasWidth('triangle'), true);
+  assert.equal(m.curveWaveHasWidth('saw'), false);
+});
+
+test('dragging the waveform\'s dot keeps it under the pointer: sideways width, up and down level', async () => {
+  const m = await import('../src/CE_Application/utils/curveLayout.js');
+  const geom = curveGeometry(240, 140, 10);
+  const start = { waveWidth: 0.5, waveLevel: 0.5 };
+  const dotAt = (pos) => m.curveWaveDotPx(m.curveWave({ waveShape: 'pulse', ...pos }), geom);
+  const before = dotAt(start);
+  assert.deepEqual(before, { px: 120, py: 43 });
+  const moved = m.curveWaveDrag(start, 33, -12, geom);
+  const after = dotAt(moved);
+  near(after.px - before.px, 33, 1e-9, 'sideways');
+  near(after.py - before.py, -12, 1e-9, 'up');
+  const fine = m.curveWaveDrag(start, 33, -12, geom, true);
+  near(fine.waveWidth - 0.5, (moved.waveWidth - 0.5) / 10, 1e-12, 'fine');
+  assert.deepEqual(m.curveWaveDrag(start, 9999, 9999, geom), { waveWidth: 1, waveLevel: 0 });
+});
