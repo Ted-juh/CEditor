@@ -344,7 +344,7 @@ inline constexpr const char* kSectionTemplates =
     "\"Numpad\":{\"_type\":\"Numpad\"},"
     "\"Crossfader\":{\"_type\":\"Crossfader\"},"
     "\"Joystick\":{\"_type\":\"Joystick\",\"cornerLabels\":[0,0,0,0]},"
-    "\"Curve\":{\"_type\":\"Curve\"},"
+    "\"Curve\":{\"_type\":\"Curve\",\"bands\":[{},{},{},{}]},"
     "\"Matrix\":{\"_type\":\"Matrix\",\"rows\":[0,0,0,0],\"cols\":[0,0,0,0],\"amounts\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"
     "\"Envelope\":{\"_type\":\"Envelope\",\"points\":[{},{},{},{}]},"
     "\"Parts\":{\"_type\":\"Parts\",\"_children\":{}},"

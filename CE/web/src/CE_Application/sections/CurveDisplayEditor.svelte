@@ -134,7 +134,7 @@
     {/each}
   </PropertySection>
   {:else if isWave}
-  <PropertySection title="Follows" icon={AudioWaveform}>
+  <PropertySection title="Follows" collapseKey="Follows (waveform)" icon={AudioWaveform}>
     <PropertyCell label="Shape" span={4} hint={'A combo box, radio group or other selector. The chosen label is read for a shape: "Sine", "Tri", "Saw", "Square", "Pulse" or "PWM", "Noise". A label that names none leaves the shape as set above.'}>
       <select class="val" data-curve-field="waveSourceId" value={c.waveSourceId ?? ''} onchange={(e) => set('waveSourceId', e.target.value)}>
         <option value="">— Its own shape —</option>
