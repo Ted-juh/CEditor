@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
+import { MARQUEE_REST_MS, MARQUEE_SPEED } from '../src/CE_Application/utils/labelMotion.js';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
@@ -167,6 +168,14 @@ try {
     await kit.settle(200);
     const run = await sample([ids.Underline, ids.Marker, ids.Caret, ids.Marquee], 7600, 30);
     await shot('label-4-ink');
+    // The marquee once more, for one whole round: rest, across, rest, back. 7.6 s caught both rests only
+    // when it began inside the first, and a round is longer (2026-12-09: words 250 px over the room, a
+    // round of 10.7 s, and the first rest over before sampling began). Any window of a travel and a rest
+    // reaches both ends, so the run above gives the span the round is timed from (utils/labelMotion.js
+    // marqueeAt), and a window one round long holds all of each rest wherever in the round it starts.
+    const reach = run[3].map((s) => Number.parseFloat(s.translate)).filter(Number.isFinite);
+    const round = 2 * (MARQUEE_REST_MS + ((Math.max(...reach) - Math.min(...reach)) / MARQUEE_SPEED) * 1000);
+    const [marquee] = await sample([ids.Marquee], Math.min(20000, round + 300), 30);
     check('Ink: the underline drawn on from nothing to the words\' width as they change, under them', () => {
       const r = run[0];
       assert.ok(r.some((s) => s.underline <= 2) && r.some((s) => s.underline > 40), JSON.stringify(r.map((s) => s.underline).slice(0, 20)));
@@ -188,7 +197,7 @@ try {
       assert.ok(run[2].some((s) => s.caretOpacity === 0) && run[2].some((s) => s.caretOpacity === 1));
     });
     check('Ink: words too long for it scrolled across and back, resting at each end', () => {
-      const r = run[3];
+      const r = marquee;
       const x = r.map((s) => Number.parseFloat(s.translate));
       assert.ok(r.every((s) => s.marquee === '1'), 'too long');
       const lo = Math.min(...x);
