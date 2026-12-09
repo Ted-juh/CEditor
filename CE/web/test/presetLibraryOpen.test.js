@@ -14,12 +14,15 @@ import { applyPresetPatch, presetDoesNotFit, presetRefusal } from '../src/CE_App
 import { COMPONENT_TYPES, createControl } from '../src/CE_Application/models/componentTypes.js';
 
 const NONE_OF_THEIR_OWN = ['Background', 'CustomComponent', 'TestBox'];
+// The Menu Bar came after the Components showcase that made every other type's presets, and has
+// none yet: the library opens on all of them, as for the Background. Give it some and this goes.
+const NONE_YET = ['MenuBar'];
 
 test('every kind of control opens the library on a component of its own, one with presets that fit it', () => {
   for (const type of Object.keys(COMPONENT_TYPES)) {
     const control = createControl(type);
     const name = presetComponentOf(control);
-    if (NONE_OF_THEIR_OWN.includes(type)) {
+    if (NONE_OF_THEIR_OWN.includes(type) || NONE_YET.includes(type)) {
       assert.equal(name, '', `${type} has no presets of its own`);
       continue;
     }

@@ -47,11 +47,11 @@ test('which states each type gets: Pressed and Hover everywhere, Focused where i
   for (const type of ['Envelope', 'Macro', 'Looper']) {
     assert.deepEqual(by[type], ['Hover', 'Pressed', 'Dragging', 'Focused', 'Disabled'], `${type}: Preview reports its drag`);
   }
-  for (const type of ['Group', 'Container', 'TabContainer', 'ScrollArea', 'LcdDisplay', 'PixelDisplay', 'Keyboard', 'DrumPads', 'Matrix',
+  for (const type of ['Group', 'Container', 'TabContainer', 'ScrollArea', 'MenuBar', 'LcdDisplay', 'PixelDisplay', 'Keyboard', 'DrumPads', 'Matrix',
     'VectorJoystick', 'PitchWheel', 'ModWheel', 'Crossfader', 'StepSequencer', 'ChordPad', 'Arp', 'Numpad', 'Transport', 'Panic']) {
     assert.deepEqual(by[type], ['Hover', 'Pressed', 'Focused', 'Disabled'], type);
   }
-  assert.equal(Object.keys(QUIET_STATES_BY_TYPE).length, 42);
+  assert.equal(Object.keys(QUIET_STATES_BY_TYPE).length, 43);
 });
 
 test('a quiet state answers one signal and changes nothing; the section lists them by precedence', () => {

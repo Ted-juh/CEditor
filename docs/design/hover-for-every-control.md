@@ -98,9 +98,18 @@ Priority hover, focused, dragging, pressed, disabled, later winning.
 | Types | States |
 |---|---|
 | Label, Image, Background, Shape, Meter, Progress bar | Hover, Pressed, Disabled |
-| LCD, Pixel display, Group, Container, Tab container, Scroll area, and 27 performance controls | Hover, Pressed, Focused, Disabled |
+| LCD, Pixel display, Group, Container, Tab container, Scroll area, Menu Bar, and 27 performance controls | Hover, Pressed, Focused, Disabled |
 | Envelope, Macro, Looper | Hover, Pressed, Dragging, Focused, Disabled |
 | Custom component, TestBox | none |
+
+**The Menu Bar (2026-12-09)** came in with the merge of main after this was built, with neither a
+States nor an Animations section, and was given both. Measured in Preview the same way: Hover over a
+title, Pressed while it is held, Focused when Tab reaches it (the bar is a `menubar` with a Tab stop of
+its own). Two things it does that the rest do not. Hover ends when the pointer moves into an open
+menu, which is drawn over the panel rather than inside the bar. And when Escape closes a menu, the
+browser's focus goes back to the bar but Preview does not report Focused until the bar is tabbed to
+again; left as found. It has no animation presets of its own yet: it came after the Components
+showcase that made every other type's (`test/presetLibraryOpen.test.js` names it as the one without).
 
 A container's Pressed is its own press, as Preview reports it (the owner's call): were it also on
 while a child is held, an animation on a group's press would play on every knob turned inside it.

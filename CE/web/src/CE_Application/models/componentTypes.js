@@ -1347,7 +1347,9 @@ export const COMPONENT_TYPES = {
   // A strip of titles, each dropping a menu (utils/menuBarModel.js). No value and nothing for a
   // DAW to automate: what a row does is its own action, and a script hears onMenuPick.
   MenuBar: {
-    sections: ['Background', 'MenuBar', 'Effects', 'Scripts'],
+    // States and Animations as every other type (QUIET_STATES_BY_TYPE below): the bar takes the
+    // pointer, a press and the keys in Preview, so an animation can wait for any of them.
+    sections: ['Background', 'MenuBar', 'Effects', 'States', 'Animations', 'Scripts'],
     ports: getComponentPorts('MenuBar'),
     // HOST AUTOMATION. None: a bar holds no value. What a row changes is another control's, and
     // that control is what a host automates.
@@ -1595,6 +1597,7 @@ export const QUIET_STATES_BY_TYPE = {
   Container: KEYED_STATES,
   TabContainer: KEYED_STATES,
   ScrollArea: KEYED_STATES,
+  MenuBar: KEYED_STATES,
   Envelope: DRAGGED_STATES,
   Macro: DRAGGED_STATES,
   Looper: DRAGGED_STATES,

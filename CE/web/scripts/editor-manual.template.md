@@ -447,6 +447,10 @@ From the keyboard, Tab reaches the bar; Left and Right choose a title, Home and 
 the last; Enter, Space or Down opens its menu with the first row lit. With a menu open, Left and
 Right go to the next title's menu, and Escape closes the menu and leaves the keyboard on the bar.
 
+Like every control, a Menu Bar starts with quiet states — **Hover**, **Pressed**, **Focused** and
+**Disabled** — that change nothing until you give them a look or an animation (see States). Hover
+ends when the pointer moves into an open menu: the menu is drawn over the panel, not inside the bar.
+
 A script hears every pick as `onMenuPick` on the bar: `info.id` is the row, `info.menu` the title
 it is under, and `info.path` the ids from the title down. A script can also keep the bar true
 while the panel runs: `ce.ui.menuRow("Bar", "sync", { checked = true })` ticks a row, and the
