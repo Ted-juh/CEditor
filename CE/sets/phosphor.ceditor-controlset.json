@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "dcffd73e",
+  "fingerprint": "192fe05a",
   "set": {
     "id": "phosphor",
     "name": "Phosphor",
@@ -872,6 +872,26 @@
           "DrumPads.accentColour": "{accent}",
           "DrumPads.hitColour": "{accent.hot}",
           "DrumPads.labelColour": "FFF2F2F2"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 3,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "FF39FF7A",
+          "Background.Fill.gradientEnabled": false,
+          "MenuBar.titleStyle": "outline",
+          "MenuBar.titleRadius": 3,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 0,
+          "MenuBar.bold": false,
+          "MenuBar.density": "compact",
+          "MenuBar.fontFamily": "JetBrains Mono",
+          "MenuBar.textColour": "FFF2F2F2",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FF202020",
+          "MenuBar.accent": "FF39FF7A"
         }
       },
       "Numpad": {

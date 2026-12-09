@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "16358300",
+  "fingerprint": "bf1be9cf",
   "set": {
     "id": "ivory",
     "name": "Ivory",
@@ -946,6 +946,25 @@
           "DrumPads.accentColour": "{accent}",
           "DrumPads.hitColour": "{accent.hot}",
           "DrumPads.labelColour": "FF202020"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 0,
+          "Background.Border.thickness": 1,
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.colour": "{control.field}",
+          "MenuBar.titleStyle": "outline",
+          "MenuBar.titleRadius": 0,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 0,
+          "MenuBar.bold": false,
+          "MenuBar.density": "compact",
+          "MenuBar.fontFamily": "DM Sans",
+          "MenuBar.textColour": "FF202020",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FFF2F2F2",
+          "MenuBar.accent": "FF2F6F9A"
         }
       },
       "Numpad": {

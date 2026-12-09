@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "4707684e",
+  "fingerprint": "d228f2c3",
   "set": {
     "id": "leatherbound",
     "name": "Future Lab",
@@ -2248,6 +2248,75 @@
           "DrumPads.labelColour": "FFF2F2F2",
           "DrumPads.padForm": "physical-leatherbound",
           "DrumPads.padLayout": "grid"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 4,
+          "Background.Border.thickness": 1,
+          "Background.Effects.Material.enabled": true,
+          "Background.Effects.Material.kind": "glass",
+          "Background.Effects.Material.strength": 50,
+          "Background.Effects.Material.shine": 120,
+          "Background.Effects.Material.grain": 100,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.gradient": {
+            "type": "linear",
+            "angle": 180,
+            "edge": 100,
+            "stops": [
+              {
+                "color": "FFFFFF",
+                "position": 0
+              },
+              {
+                "color": "FFFFFF",
+                "position": 48
+              },
+              {
+                "color": "161A21",
+                "position": 48
+              },
+              {
+                "color": "161A21",
+                "position": 100
+              }
+            ]
+          },
+          "Background.Fill.gradientOpacity": 22,
+          "Background.Border.colour": "AA8B8D90",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 4,
+              "spread": 0,
+              "colour": "66000000"
+            },
+            {
+              "enabled": true,
+              "type": "outer-glow",
+              "offsetX": 0,
+              "offsetY": 0,
+              "blur": 8,
+              "spread": 0,
+              "colour": "55FFFFFF"
+            }
+          ],
+          "MenuBar.titleStyle": "underline",
+          "MenuBar.titleRadius": 4,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 2,
+          "MenuBar.bold": true,
+          "MenuBar.density": "normal",
+          "MenuBar.fontFamily": "Space Grotesk",
+          "MenuBar.textColour": "FFF2F2F2",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FF202020",
+          "MenuBar.accent": "FF91C9D4"
         }
       },
       "Numpad": {

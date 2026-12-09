@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "42e39bc3",
+  "fingerprint": "188e449c",
   "set": {
     "id": "backlit",
     "name": "Backlit",
@@ -1614,6 +1614,66 @@
           "DrumPads.accentColour": "{accent}",
           "DrumPads.hitColour": "{accent.hot}",
           "DrumPads.labelColour": "FFF2F2F2"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 9,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.gradient": {
+            "type": "linear",
+            "angle": 180,
+            "edge": 0,
+            "stops": [
+              {
+                "color": "47494D",
+                "position": 0
+              },
+              {
+                "color": "1F2126",
+                "position": 55
+              },
+              {
+                "color": "16171B",
+                "position": 100
+              }
+            ]
+          },
+          "Background.Fill.gradientOpacity": 100,
+          "Background.Border.colour": "FF101113",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 1,
+              "blur": 2,
+              "spread": 0,
+              "colour": "40FFFFFF"
+            },
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 3,
+              "spread": 0,
+              "colour": "99000000"
+            }
+          ],
+          "MenuBar.titleStyle": "underline",
+          "MenuBar.titleRadius": 9,
+          "MenuBar.itemPadding": 14,
+          "MenuBar.gap": 6,
+          "MenuBar.bold": true,
+          "MenuBar.density": "normal",
+          "MenuBar.fontFamily": "Space Grotesk",
+          "MenuBar.textColour": "FFF2F2F2",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FF202020",
+          "MenuBar.accent": "FF4DD9FF"
         }
       },
       "Numpad": {

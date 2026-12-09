@@ -36,6 +36,7 @@
   import { chordName, noteLabel } from '../utils/chordNames.js';
   import StepSequencerRenderer from './StepSequencerRenderer.svelte';
   import TabContainerRenderer from './TabContainerRenderer.svelte';
+  import MenuBarRenderer from './MenuBarRenderer.svelte';
   import { isChildOnActivePage, tabGeometry, tabPages, activePageIndex } from '../utils/tabContainerLayout.js';
   import TabMotion from './TabMotion.svelte';
   import ScrollMotion from './ScrollMotion.svelte';
@@ -223,6 +224,8 @@
     previewAriaDisabled = undefined,
     previewAriaChecked = undefined,
     previewAriaExpanded = undefined,
+    previewAriaHasPopup = undefined,
+    previewMenuBar = null,
     previewAriaValueNow = undefined,
     previewAriaValueMin = undefined,
     previewAriaValueMax = undefined,
@@ -475,6 +478,9 @@
   );
   // The keyframe player (utils/keyframePlayer.js) wants to know when the states or the value
   // change — not every frame the overlay changes — so it is fed strings that only change then.
+  // This drawing of the control, to the player: the tab's stage draws the same control under the
+  // same id, and its leaving must not take the canvas's player with it.
+  const keyframeOwner = {};
   let keyframeStatesKey = $derived((interactionRuntime?.activeStates ?? []).join('|'));
   let keyframeValueKey = $derived(interactionRuntime?.signals?.valueNormalized ?? null);
   let keyframesEnabled = $derived(previewSession?.animationsEnabled !== false && getSection(control, 'Animations')?.enabled !== false);
@@ -485,9 +491,10 @@
       activeStates: keyframeStatesKey ? keyframeStatesKey.split('|') : [],
       valueNormalized: keyframeValueKey,
       enabled: keyframesEnabled,
+      owner: keyframeOwner,
     });
   });
-  onDestroy(() => { if (core?.id) disposeKeyframePlayer(core.id); });
+  onDestroy(() => { if (core?.id) disposeKeyframePlayer(core.id, keyframeOwner); });
   // A Macro whose knob follows the set hosts the set's Knob, drawn by this same component
   // (utils/macroKnob.js). The knob is rebuilt only when its box or what it takes from the set
   // changes, never as the Macro turns: the key is a string, so an unchanged key notifies nothing,
@@ -3933,6 +3940,7 @@
   aria-activedescendant={previewInteractive && isRadioGroupControl ? choiceActiveId : undefined}
   aria-orientation={previewInteractive && isRadioGroupControl ? choiceOrientation(sourceBehavior) : undefined}
   aria-expanded={previewInteractive ? previewAriaExpanded : undefined}
+  aria-haspopup={previewInteractive ? previewAriaHasPopup : undefined}
   aria-valuenow={previewInteractive ? previewAriaValueNow : undefined}
   aria-valuemin={previewInteractive ? previewAriaValueMin : undefined}
   aria-valuemax={previewInteractive ? previewAriaValueMax : undefined}
@@ -3989,6 +3997,9 @@
       />
     {:else if ownRenderer === 'StepSequencer'}
       <StepSequencerRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
+    {:else if ownRenderer === 'MenuBar'}
+      <MenuBarRenderer control={renderControl} width={displayW} height={displayH}
+        open={previewMenuBar?.open ?? ''} lit={previewMenuBar?.lit ?? ''} states={previewMenuBar?.states ?? null} />
     {:else if ownRenderer === 'TabContainer'}
       <TabContainerRenderer control={renderControl} width={displayW} height={displayH} />
     {:else if ownRenderer === 'ScrollArea'}

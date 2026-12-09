@@ -12,7 +12,7 @@ import AnimationTab from '../src/CE_Application/components/AnimationTab.svelte';
 import { panels, activePanelId, selectedComponentIds } from '../src/CE_Application/stores/panels.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { createCustomComponentPartsDefaults } from '../src/CE_Application/utils/customComponentFactory.js';
-import { undo } from '../src/CE_Application/stores/history.js';
+import { initHistory, undo } from '../src/CE_Application/stores/history.js';
 import { debugDockState } from '../src/CE_Application/stores/debugDock.js';
 import { displayTabRequest } from '../src/CE_Application/stores/displayTab.js';
 import { keyframeOverlays } from '../src/CE_Application/stores/keyframeOverlays.js';
@@ -117,9 +117,22 @@ choice._children.Core.name = 'Shape';
 choice._children.Transform.x = 600;
 choice._children.Transform.y = 250;
 
-panels.set([{ id: 'p1', name: 'Check', width: 900, height: 400, bgColour: 'FF1E1E1E', controls: [control, knob, timed, choice] }]);
+// A second control, not selected: where "copy to the selected controls" and Paste go.
+const OTHER_ID = 'ctrl_other';
+const other = createControl('CustomComponent');
+other._children.Core.id = OTHER_ID;
+other._children.Core.name = 'Small Knob';
+other._children.Parts = createCustomComponentPartsDefaults();
+other._children.Animations = { _type: 'Animations', enabled: true, debug: false, _children: {} };
+
+panels.set([{ id: 'p1', name: 'Check', width: 900, height: 400, bgColour: 'FF1E1E1E', controls: [control, knob, timed, choice, other] }]);
 activePanelId.set('p1');
 selectedComponentIds.set(new Set([CONTROL_ID]));
+
+// As the app does at start (App.svelte): without it only the tab's explicit transactions become
+// undo steps here, and an ordinary edit, a dragged group of keyframes say, is not in the history at
+// all, so an undo after one goes back past it.
+initHistory();
 
 mount(AnimationTab, { target: document.getElementById('host') });
 
@@ -177,6 +190,13 @@ window.__anim = {
   },
   stepsCell: () => [...document.querySelectorAll('.r')].some((row) => textOf(row.querySelector('.lab')) === 'Steps'),
   stepBackRow: () => [...document.querySelectorAll('.r')].some((row) => textOf(row.querySelector('.lab')) === 'Step back'),
+  // The second control, and the selection.
+  select: (ids) => selectedComponentIds.set(new Set(ids)),
+  mainId: () => CONTROL_ID,
+  otherId: () => OTHER_ID,
+  otherAnimations: () => JSON.parse(JSON.stringify(get(panels)[0].controls.find((c) => c._children.Core.id === OTHER_ID)._children.Animations._children)),
+  // Back on the first control, after the knob, the timed button and the choice group had the tab.
+  selectMain: () => { selectedComponentIds.set(new Set([CONTROL_ID])); activateEditorTarget('animation', CONTROL_ID); },
   head: () => textOf(document.querySelector('.who')),
   alarm: () => textOf(document.querySelector('.alarm')),
 

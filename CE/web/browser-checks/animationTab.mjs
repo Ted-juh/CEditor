@@ -763,7 +763,8 @@ assert.deepEqual((await ev(() => window.__anim.storedKeyframes('seqDemo'))).at(-
 // Back to a part first: the path bar stays where it was last put, which was Channels.
 await ev(() => window.__anim.choosePart(window.__anim.firstPart()));
 await page.waitForTimeout(200);
-for (const label of ['Rotation', 'Opacity', 'Fill colour', 'Text colour', 'Width', 'Height', 'X position']) {
+// (A path the sequence already has a track on is not added twice, so there are spares.)
+for (const label of ['Rotation', 'Opacity', 'Fill colour', 'Text colour', 'Width', 'Height', 'X position', 'Y position', 'Border colour']) {
   await ev((l) => window.__anim.chooseChange(l), label);
   await page.waitForTimeout(200);
   await ev(() => window.__anim.add());
@@ -1087,6 +1088,513 @@ check('"when its options change" is offered on a choice group, and on nothing el
   assert.equal(cascadeNode.trigger.type, 'optionsChange');
   assert.ok(!knobTriggers.includes('optionsChange'), `a timed button: ${knobTriggers.join(', ')}`);
 });
+
+// The tab was last on the choice group; what follows is about the first control again.
+await ev(() => window.__anim.selectMain());
+await settle();
+
+{
+// In a block of its own: the sections above and this one were written side by side, with some of the
+// same names.
+// --- What went wrong in use: selections that did not follow, a preview that did not stop -------
+
+// A rename keeps the animation's place: the order of the list is who wins a clash.
+const orderBefore = await ev(() => window.__anim.storedNames());
+await ev((name) => window.__anim.beginRename(name), orderBefore[0]);
+await settle();
+await ev(() => window.__anim.typeRename('renamedFirst'));
+await settle();
+await ev(() => window.__anim.clickRename());
+await settle();
+check('a rename keeps the animation where it was in the list', async () => {});
+assert.deepEqual(await ev(() => window.__anim.storedNames()), ['renamedFirst', ...orderBefore.slice(1)]);
+await ev(() => window.__anim.undo());
+await settle();
+assert.deepEqual(await ev(() => window.__anim.storedNames()), orderBefore, 'and is still one undo step');
+
+// Digits alone are a key JavaScript lists first, so the name gets a letter and stays last.
+await ev(() => window.__anim.typeNewName('7'));
+await settle();
+await ev(() => window.__anim.clickAdd());
+await settle();
+check('a name of digits alone does not jump to the top of the list', async () => {});
+assert.deepEqual(await ev(() => window.__anim.storedNames()), [...orderBefore, 'anim7']);
+await ev(() => window.__anim.removeAnimation('anim7'));
+await settle();
+
+// A sequence with two tracks, each seeded with its keyframe at 0.
+await ev(() => window.__anim.typeNewName('fixSeq'));
+await settle();
+await ev(() => window.__anim.clickAdd());
+await settle();
+await ev(() => window.__anim.openAdd());
+await settle();
+await ev(() => window.__anim.add());
+await settle();
+await ev(() => window.__anim.chooseChange('Opacity'));
+await settle();
+await ev(() => window.__anim.add());
+await settle();
+await ev(() => window.__anim.pickKind('sequence'));
+await page.waitForTimeout(500);
+const fixLabels = await ev(() => window.__anim.trackLabels());
+assert.equal(fixLabels.length, 2, fixLabels.join(' | '));
+const trackState = () => ev(() => ({
+  labels: [...document.querySelectorAll('.seqtl .tl-track .lbl')].map((n) => n.textContent.trim()),
+  selected: [...document.querySelectorAll('.seqtl .tl-track')].map((t) => t.classList.contains('sel')),
+  where: document.querySelector('.kfbox .where')?.textContent.trim() ?? null,
+}));
+const clickKeyframe = async (track, index) => {
+  const at = await ev(([t, i]) => {
+    const r = document.querySelectorAll('.seqtl .tl-track')[t].querySelectorAll('.kf')[i].getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  }, [track, index]);
+  await page.mouse.click(at[0], at[1]);
+  await settle();
+};
+
+// Removing a track: the keyframe selected on it goes with it, and does not land on the track that
+// slides up into its place — where Delete keyframe then deleted the wrong track's.
+await clickKeyframe(0, 0);
+assert.equal((await trackState()).where, fixLabels[0]);
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelector('.drop').click());
+await settle();
+const afterOwn = await trackState();
+check('removing a track does not leave its keyframe selection on the track that slides up', () => {
+  assert.deepEqual(afterOwn.labels, [fixLabels[1]]);
+  assert.equal(afterOwn.where, null);
+});
+
+// The track comes back, below the other, and both go with their rows when the rows move.
+await ev(() => window.__anim.openAdd());
+await settle();
+await ev((label) => window.__anim.chooseChange(label), fixLabels[0].split(' · ')[0]);
+await settle();
+await ev(() => window.__anim.add());
+await settle();
+assert.deepEqual((await trackState()).labels, [fixLabels[1], fixLabels[0]]);
+await clickKeyframe(1, 0);
+await ev(() => document.querySelectorAll('.seqtl .tl-track .tl-name')[0].focus());
+await page.keyboard.press('Alt+ArrowDown');
+await settle();
+const reordered = await trackState();
+check('moving a track takes the selection and the selected keyframe with their rows', () => {
+  assert.deepEqual(reordered.labels, [fixLabels[0], fixLabels[1]]);
+  assert.deepEqual(reordered.selected, [true, false]);
+  assert.equal(reordered.where, fixLabels[0]);
+});
+
+// Removing the track above: the selection moves up with its own track.
+await clickKeyframe(1, 0);
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelector('.drop').click());
+await settle();
+const afterAbove = await trackState();
+check('removing the track above keeps the selected keyframe on its own track', () => {
+  assert.deepEqual(afterAbove.labels, [fixLabels[1]]);
+  assert.equal(afterAbove.where, fixLabels[1]);
+});
+
+// One arrow key beside a neighbour used to delete the neighbour.
+await ev(() => document.querySelector('.tl-ruler').focus());
+await page.keyboard.press('ArrowRight');
+await settle();
+await ev(() => window.__anim.selectTrack(0));
+await settle();
+await ev(() => window.__anim.addKeyframe());
+await settle();
+const besideTimes = async () => (await ev(() => window.__anim.storedKeyframes('fixSeq')))[0].map((k) => k[0]);
+assert.deepEqual(await besideTimes(), [0, 10]);
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')[1].focus());
+await page.keyboard.press('ArrowLeft');
+await settle();
+check('nudging a keyframe onto its neighbour deletes nothing', async () => {});
+assert.deepEqual(await besideTimes(), [0, 10]);
+await page.keyboard.press('ArrowRight');
+await settle();
+assert.deepEqual(await besideTimes(), [0, 20], 'and it still moves where there is room');
+
+// The 20 ms keyframe goes to 500 ms with another value, so there is something to see move.
+const fixInputs = await page.$$('.kfbox input');
+await fixInputs[0].fill('500');
+await fixInputs[0].press('Enter');
+await settle();
+const fixValue = (await page.$$('.kfbox input'))[1];
+await fixValue.fill('0.2');
+await fixValue.press('Enter');
+await settle();
+await ev(() => document.querySelector('.tl-ruler').focus());
+await page.keyboard.press('Home');
+await settle();
+const firstPath = async () => Object.values((await ev(() => window.__anim.overlay())) ?? {})[0];
+const atRest = await firstPath();
+
+// The stage performs the trigger of the sequence that is open, and it is seen to move.
+await ev(() => window.__anim.showSide('Preview'));
+await page.waitForTimeout(500);
+await ev(() => window.__anim.clickPlay());
+const seen = new Set();
+const litMeanwhile = new Set();
+for (let i = 0; i < 14; i += 1) {
+  await page.waitForTimeout(120);
+  seen.add(await firstPath());
+  for (const name of await ev(() => window.__anim.lamps())) litMeanwhile.add(name);
+}
+check('the stage plays the open sequence instead of sitting under the playhead pose', () => {
+  assert.ok(seen.size > 2, `poses seen: ${[...seen].join(', ')}`);
+});
+check('and a sequence that fires lights its lamp, as a transition does', () => {
+  assert.ok(litMeanwhile.has('fixSeq'), [...litMeanwhile].join(', '));
+});
+await page.waitForTimeout(1500);
+await ev(() => window.__anim.showSide('Details'));
+await page.waitForTimeout(500);
+check('closing the stage leaves the playhead pose on the canvas', async () => {});
+assert.equal(await firstPath(), atRest);
+
+// A Length shorter than the last keyframe was stored and changed nothing; it stops at the keyframe.
+const lengthCell = await page.evaluateHandle(() => [...document.querySelectorAll('.setcol .r')].find((r) => /Length/.test(r.textContent)).querySelector('input'));
+await lengthCell.asElement().fill('700');
+await lengthCell.asElement().press('Enter');
+await settle();
+assert.equal((await ev(() => window.__anim.storedLoopHold('fixSeq'))).duration, 700);
+await lengthCell.asElement().fill('200');
+await lengthCell.asElement().press('Enter');
+await settle();
+check('a sequence cannot be made shorter than its last keyframe', async () => {});
+assert.equal((await ev(() => window.__anim.storedLoopHold('fixSeq'))).duration, 500);
+
+// A second track on a path the sequence already drives is not offered.
+await ev(() => window.__anim.openAdd());
+await settle();
+await ev((label) => window.__anim.chooseChange(label), fixLabels[1].split(' · ')[0]);
+await settle();
+check('a sequence is not given a second track on the same path', async () => {});
+assert.equal(await ev(() => window.__anim.addDisabledNow()), true);
+assert.match(await ev(() => document.querySelector('.addbox .hint')?.textContent ?? ''), /already has/);
+
+// A looping preview stops when the animation is edited, and when another is selected; in the
+// second case its Stop button went with it.
+await ev(() => window.__anim.clickSegment('Loop', 'Loop'));
+await settle();
+await ev(() => window.__anim.play());
+await page.waitForTimeout(300);
+assert.equal(await ev(() => !!document.querySelector('.transport .mk[aria-label="Stop"]')), true);
+await ev(() => window.__anim.clickSegment('After', 'Return'));
+await settle();
+check('an edit stops the preview, which was playing the animation as it was before', async () => {});
+assert.equal(await ev(() => !!document.querySelector('.transport .mk[aria-label="Stop"]')), false);
+await ev(() => window.__anim.play());
+await page.waitForTimeout(300);
+await ev((name) => window.__anim.selectAnimation(name), orderBefore[0]);
+await page.waitForTimeout(400);
+const afterSelect = [];
+for (let i = 0; i < 4; i += 1) { await page.waitForTimeout(200); afterSelect.push(JSON.stringify(await ev(() => window.__anim.overlay()))); }
+check('selecting another animation stops a looping preview', () => {
+  assert.equal(new Set(afterSelect).size, 1, afterSelect.join(' | '));
+});
+await ev(() => window.__anim.selectAnimation('fixSeq'));
+await settle();
+check('and the playhead starts again for the animation now in hand', async () => {});
+assert.match(await ev(() => window.__anim.playheadText()), /^0 ms/);
+await ev(() => window.__anim.removeAnimation('fixSeq'));
+await settle();
+
+// --- Order, copies, and several keyframes at once ----------------------------------------------
+
+const rowTool = (name, label) => ev(([n, l]) => {
+  const row = [...document.querySelectorAll('.arow')].find((r) => r.querySelector('.nm').textContent.trim() === n);
+  row?.querySelector(`.rt[aria-label="${l} ${n}"]`)?.click();
+}, [name, label]);
+const listNote = () => ev(() => document.querySelector('.renerr.note')?.textContent.trim() ?? '');
+
+// The order of the list is who wins a clash, so it can be set: Alt+Down on a row, or its grip.
+const order0 = await ev(() => window.__anim.storedNames());
+assert.ok(order0.length >= 2, order0.join(', '));
+await ev(() => document.querySelectorAll('.arow')[0].focus());
+await page.keyboard.press('Alt+ArrowDown');
+await settle();
+check('Alt+Down moves an animation down the list, in the document too', async () => {});
+assert.deepEqual(await ev(() => window.__anim.storedNames()), [order0[1], order0[0], ...order0.slice(2)]);
+assert.equal(await ev(() => document.activeElement?.querySelector?.('.nm')?.textContent.trim()), order0[0], 'the focus goes with the row');
+const gripOf = (index) => ev((i) => {
+  const r = document.querySelectorAll('.arow .grip')[i].getBoundingClientRect();
+  return [r.left + r.width / 2, r.top + r.height / 2];
+}, index);
+const fromGrip = await gripOf(1);
+const toGrip = await gripOf(0);
+await page.mouse.move(fromGrip[0], fromGrip[1]);
+await page.mouse.down();
+await page.mouse.move(toGrip[0], toGrip[1] - 4, { steps: 4 });
+await page.mouse.up();
+await settle();
+check('and dragging a row by its grip puts it back', async () => {});
+assert.deepEqual(await ev(() => window.__anim.storedNames()), order0);
+// A row dragged down lands in the gap the pointer is in. Just inside the top of the row two below,
+// that is the gap above it: one place down, not two.
+assert.ok(order0.length >= 3, order0.join(', '));
+const rowTop = (index) => ev((i) => document.querySelectorAll('.arow')[i].getBoundingClientRect().top, index);
+const downFrom = await gripOf(0);
+await page.mouse.move(downFrom[0], downFrom[1]);
+await page.mouse.down();
+await page.mouse.move(downFrom[0], (await rowTop(2)) + 3, { steps: 4 });
+await page.mouse.up();
+await settle();
+check('a row dragged to just inside the row two below lands one place down', async () => {});
+assert.deepEqual(await ev(() => window.__anim.storedNames()), [order0[1], order0[0], ...order0.slice(2)]);
+await ev(() => document.querySelectorAll('.arow')[1].focus());
+await page.keyboard.press('Alt+ArrowUp');
+await settle();
+assert.deepEqual(await ev(() => window.__anim.storedNames()), order0);
+
+// Duplicate: a copy right after the row, selected.
+await rowTool(order0[0], 'Duplicate');
+await settle();
+const copyName = `${order0[0]}Copy`;
+check('Duplicate puts a copy right after the animation and selects it', async () => {});
+assert.deepEqual(await ev(() => window.__anim.storedNames()), [order0[0], copyName, ...order0.slice(1)]);
+assert.equal(await ev(() => window.__anim.selectedAnimation()), copyName);
+assert.deepEqual(
+  { ...(await ev((n) => window.__anim.storedAnimation(n), copyName)), name: order0[0] },
+  await ev((n) => window.__anim.storedAnimation(n), order0[0]),
+  'the copy is the animation, under its own name',
+);
+await ev((n) => window.__anim.removeAnimation(n), copyName);
+await settle();
+
+// Copy and Paste: the Paste button is there once something was copied.
+assert.equal(await ev(() => !!document.querySelector('.ic.paste')), false);
+await rowTool(order0[0], 'Copy');
+await settle();
+assert.match(await listNote(), /copied/);
+await ev(() => document.querySelector('.ic.paste').click());
+await settle();
+check('Copy, then Paste, adds the animation under a free name', async () => {});
+assert.deepEqual(await ev(() => window.__anim.storedNames()), [...order0, `${order0[0]}2`]);
+await ev((n) => window.__anim.removeAnimation(n), `${order0[0]}2`);
+await settle();
+
+// Onto the other selected control, as one undo step.
+await ev((n) => window.__anim.selectAnimation(n), order0[0]);
+await settle();
+assert.equal(await ev(() => !!document.querySelector('.mk.tosel')), false, 'nothing else is selected yet');
+await ev(() => window.__anim.select([window.__anim.mainId(), window.__anim.otherId()]));
+await settle();
+await ev(() => document.querySelector('.mk.tosel').click());
+await settle();
+check('the selected animation is copied onto the other selected control', async () => {});
+assert.deepEqual(Object.keys(await ev(() => window.__anim.otherAnimations())), [order0[0]]);
+assert.match(await listNote(), /copied to Small Knob/);
+// Asked again, it adds nothing: the control already holds that very animation.
+await ev(() => document.querySelector('.mk.tosel').click());
+await settle();
+check('copying to the selection twice does not leave a second copy', async () => {});
+assert.deepEqual(Object.keys(await ev(() => window.__anim.otherAnimations())), [order0[0]]);
+assert.match(await listNote(), /already has it/);
+await page.waitForTimeout(600);
+await ev(() => window.__anim.undo());
+await settle();
+assert.deepEqual(Object.keys(await ev(() => window.__anim.otherAnimations())), [], 'and one undo takes it off again');
+await ev(() => window.__anim.select([window.__anim.mainId()]));
+await settle();
+
+// Several keyframes at once.
+await ev(() => window.__anim.typeNewName('multiSeq'));
+await settle();
+await ev(() => window.__anim.clickAdd());
+await settle();
+await ev(() => window.__anim.openAdd());
+await settle();
+await ev(() => window.__anim.chooseChange('Opacity'));
+await settle();
+await ev(() => window.__anim.add());
+await settle();
+await ev(() => window.__anim.pickKind('sequence'));
+await page.waitForTimeout(500);
+await ev(() => window.__anim.selectTrack(0));
+await settle();
+for (let i = 0; i < 2; i += 1) {
+  await ev(() => document.querySelector('.tl-ruler').focus());
+  await page.keyboard.press('Shift+ArrowRight');
+  await settle();
+  await ev(() => window.__anim.addKeyframe());
+  await settle();
+}
+const multiTimes = async () => (await ev(() => window.__anim.storedKeyframes('multiSeq')))[0].map((k) => k[0]);
+assert.deepEqual(await multiTimes(), [0, 100, 200]);
+const keyAt = (index) => ev((i) => {
+  const r = document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')[i].getBoundingClientRect();
+  return [r.left + r.width / 2, r.top + r.height / 2];
+}, index);
+const onFlags = () => ev(() => [...document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')].map((k) => k.classList.contains('on')));
+const transportSays = () => ev(() => document.querySelector('.transport .kfat')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
+
+let keyPoint = await keyAt(1);
+await page.mouse.click(keyPoint[0], keyPoint[1]);
+await settle();
+keyPoint = await keyAt(2);
+await page.keyboard.down('Shift');
+await page.mouse.click(keyPoint[0], keyPoint[1]);
+await page.keyboard.up('Shift');
+await settle();
+check('Shift and a click adds a keyframe to the selection', async () => {});
+assert.deepEqual(await onFlags(), [false, true, true]);
+assert.equal(await transportSays(), '2 keyframes selected');
+
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')[1].focus());
+await page.keyboard.press('Shift+ArrowRight');
+await settle();
+check('an arrow key moves every selected keyframe by as much', async () => {});
+assert.deepEqual(await multiTimes(), [0, 200, 300]);
+assert.deepEqual(await onFlags(), [false, true, true], 'and they stay selected');
+await page.keyboard.press('Shift+ArrowLeft');
+await settle();
+assert.deepEqual(await multiTimes(), [0, 100, 200]);
+await page.keyboard.press('Shift+ArrowLeft');
+await settle();
+check('a move that would put one on a keyframe that is staying moves none of them, and says so', async () => {});
+assert.deepEqual(await multiTimes(), [0, 100, 200]);
+assert.match(await ev(() => document.querySelector('.transport .kfnote')?.textContent ?? ''), /Not moved/);
+
+// Copy, and paste at the playhead: the same shape, starting there.
+await page.keyboard.press('Control+c');
+await settle();
+await ev(() => document.querySelector('.tl-ruler').focus());
+for (let i = 0; i < 3; i += 1) await page.keyboard.press('Shift+ArrowRight');
+await settle();
+await page.keyboard.press('Control+v');
+await settle();
+check('Ctrl+C and Ctrl+V put the copied keyframes at the playhead, the same distance apart', async () => {});
+assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
+assert.deepEqual(await onFlags(), [false, false, false, true, true], 'and the pasted ones are selected');
+// Pasted again in the same place, they take the place of the two already there, and the tab says so.
+await page.keyboard.press('Control+v');
+await settle();
+check('a paste onto keyframes already there says it took their place', async () => {});
+assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
+assert.match(await ev(() => document.querySelector('.transport .kfnote')?.textContent ?? ''), /2 took the place of keyframes already there/);
+
+// History groups edits made in quick succession, so the paste is given time to be a step of its own.
+await page.waitForTimeout(700);
+await ev(() => document.querySelector('.kfbox .danger').click());
+await settle();
+check('Delete removes every selected keyframe, as one undo step', async () => {});
+assert.deepEqual(await multiTimes(), [0, 100, 200]);
+await page.waitForTimeout(600);
+await ev(() => window.__anim.undo());
+await settle();
+assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
+
+// Ctrl+A, and a drag of one of them moves them all.
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')[0].focus());
+await page.keyboard.press('Control+a');
+await settle();
+assert.equal(await transportSays(), '5 keyframes selected');
+keyPoint = await keyAt(1);
+const further = await keyAt(2);
+await page.mouse.move(keyPoint[0], keyPoint[1]);
+await page.mouse.down();
+await page.mouse.move(keyPoint[0] + (further[0] - keyPoint[0]), keyPoint[1], { steps: 5 });
+await page.mouse.up();
+await settle();
+const groupDragged = await multiTimes();
+check('dragging one of several selected keyframes moves them all, keeping their shape', () => {
+  assert.equal(groupDragged.length, 5);
+  assert.ok(groupDragged[0] > 0, groupDragged.join(', '));
+  assert.deepEqual(groupDragged.map((time) => time - groupDragged[0]), [0, 100, 200, 500, 600]);
+});
+assert.equal(await transportSays(), '5 keyframes selected');
+// The drag was one gesture, so one undo puts all five back and takes nothing else with them.
+await page.waitForTimeout(600);
+await ev(() => window.__anim.undo());
+await settle();
+check('one undo puts a dragged group back where it was', async () => {});
+assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
+// The selection remembers the times it was made at, and those keyframes are not there any more:
+// held by position alone it would now sit on whatever is in those places.
+assert.equal(await transportSays(), '', 'and a selection made of the places they had been is let go');
+// A held arrow key is one gesture too: the repeats land inside the history's debounce, so however
+// far the group went, one undo brings it all the way back.
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')[0].focus());
+await page.keyboard.press('Control+a');
+await settle();
+for (let i = 0; i < 4; i += 1) {
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.waitForTimeout(60);
+}
+await settle();
+assert.deepEqual(await multiTimes(), [400, 500, 600, 900, 1000]);
+await page.waitForTimeout(600);
+await ev(() => window.__anim.undo());
+await settle();
+check('a held arrow key on a group is one undo step, however far it went', async () => {});
+assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')[0].focus());
+await page.keyboard.press('Control+a');
+await settle();
+assert.equal(await transportSays(), '5 keyframes selected');
+keyPoint = await keyAt(0);
+await page.mouse.click(keyPoint[0], keyPoint[1]);
+await settle();
+check('a click on one of them, without a drag, selects that one alone', async () => {});
+assert.deepEqual(await onFlags(), [true, false, false, false, false]);
+
+// A group dragged back stops where its earliest keyframe reaches 0. The one in the hand used to go
+// on alone to 0, the rest drawn piled up beside it, and the drop was then refused whole.
+await page.keyboard.press('Control+a');
+await settle();
+keyPoint = await keyAt(2);
+await page.mouse.move(keyPoint[0], keyPoint[1]);
+await page.mouse.down();
+await page.mouse.move(keyPoint[0] - 300, keyPoint[1], { steps: 5 });
+const heldAt = await ev(() => [...document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')].map((k) => k.getBoundingClientRect().left));
+await page.mouse.up();
+await settle();
+check('a group dragged back stops with its first keyframe at 0, and is not refused', async () => {});
+assert.deepEqual(await multiTimes(), [0, 100, 200, 500, 600]);
+assert.equal(new Set(heldAt.map((x) => Math.round(x))).size, 5, 'no two of them are drawn in one place while held');
+assert.equal(await ev(() => document.querySelector('.transport .kfnote')?.textContent ?? ''), '');
+
+// A keyframe moved with the arrows while another is the selected one is taken in hand first. The
+// move re-sorts the track, and the selection, held by position, used to stay on the old place.
+keyPoint = await keyAt(2);
+await page.mouse.click(keyPoint[0], keyPoint[1]);
+await settle();
+assert.deepEqual(await onFlags(), [false, false, true, false, false]);
+await ev(() => document.querySelectorAll('.seqtl .tl-track')[0].querySelectorAll('.kf')[0].focus());
+await page.keyboard.press('Shift+ArrowRight');
+await settle();
+check('a keyframe nudged while another was selected becomes the selected one', async () => {});
+assert.deepEqual(await multiTimes(), [100, 110, 200, 500, 600]);
+assert.deepEqual(await onFlags(), [false, true, false, false, false]);
+
+// A selection is let go when an undo leaves other keyframes in its places. Two are copied and
+// pasted earlier on the track, which selects the pasted two; the undo takes those away, and the
+// places they had now hold the two that were copied.
+keyPoint = await keyAt(3);
+await page.mouse.click(keyPoint[0], keyPoint[1]);
+keyPoint = await keyAt(4);
+await page.keyboard.down('Shift');
+await page.mouse.click(keyPoint[0], keyPoint[1]);
+await page.keyboard.up('Shift');
+await settle();
+await page.keyboard.press('Control+c');
+await ev(() => document.querySelector('.tl-ruler').focus());
+for (let i = 0; i < 2; i += 1) await page.keyboard.press('Shift+ArrowLeft');
+await settle();
+await page.keyboard.press('Control+v');
+await settle();
+assert.deepEqual(await multiTimes(), [100, 110, 200, 300, 400, 500, 600]);
+assert.deepEqual(await onFlags(), [false, false, false, true, true, false, false]);
+await page.waitForTimeout(600);
+await ev(() => window.__anim.undo());
+await settle();
+check('an undo that leaves other keyframes where the selected ones were lets the selection go', async () => {});
+assert.deepEqual(await multiTimes(), [100, 110, 200, 500, 600]);
+assert.deepEqual(await onFlags(), [false, false, false, false, false]);
+assert.equal(await transportSays(), '');
+await ev(() => window.__anim.removeAnimation('multiSeq'));
+await settle();
+}
 
 // --- The rules --------------------------------------------------------------------------------
 

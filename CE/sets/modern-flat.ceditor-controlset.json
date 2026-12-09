@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "14bd2f5b",
+  "fingerprint": "17a6164b",
   "set": {
     "id": "diesel",
     "name": "Modern Flat",
@@ -1445,6 +1445,25 @@
           "DrumPads.labelColour": "FFF2F2F2",
           "DrumPads.padForm": "physical-diesel",
           "DrumPads.padLayout": "grid"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 4,
+          "Background.Border.thickness": 1,
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.colour": "{control.field}",
+          "MenuBar.titleStyle": "underline",
+          "MenuBar.titleRadius": 4,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 2,
+          "MenuBar.bold": true,
+          "MenuBar.density": "normal",
+          "MenuBar.fontFamily": "DM Sans",
+          "MenuBar.textColour": "FFF2F2F2",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FF202020",
+          "MenuBar.accent": "FF9DCAC4"
         }
       },
       "Numpad": {

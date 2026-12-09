@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "0258ee20",
+  "fingerprint": "3ed66dab",
   "set": {
     "id": "digital-grid",
     "name": "Digital Grid",
@@ -1649,6 +1649,26 @@
           "DrumPads.labelColour": "FFF2F2F2",
           "DrumPads.padForm": "physical-digital-grid",
           "DrumPads.padLayout": "grid"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 4,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "FF39FF7A",
+          "Background.Fill.gradientEnabled": false,
+          "MenuBar.titleStyle": "underline",
+          "MenuBar.titleRadius": 4,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 2,
+          "MenuBar.bold": true,
+          "MenuBar.density": "normal",
+          "MenuBar.fontFamily": "JetBrains Mono",
+          "MenuBar.textColour": "FFF2F2F2",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FF202020",
+          "MenuBar.accent": "FFAFC7A8"
         }
       },
       "Numpad": {

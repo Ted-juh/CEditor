@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "278d796c",
+  "fingerprint": "ab55dc22",
   "set": {
     "id": "arcade",
     "name": "Arcade",
@@ -778,6 +778,37 @@
           "DrumPads.labelColour": "FF202020",
           "DrumPads.padForm": "diamond",
           "DrumPads.padLayout": "grid"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 4,
+          "Background.Border.thickness": 3,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "FF1B1B1B",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 3,
+              "offsetY": 3,
+              "blur": 0,
+              "spread": 0,
+              "colour": "FF1B1B1B"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "MenuBar.titleStyle": "fill",
+          "MenuBar.titleRadius": 4,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 2,
+          "MenuBar.bold": true,
+          "MenuBar.density": "normal",
+          "MenuBar.fontFamily": "Rubik",
+          "MenuBar.textColour": "FFF2F2F2",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FFF2F2F2",
+          "MenuBar.accent": "FFFF7085"
         }
       },
       "Numpad": {

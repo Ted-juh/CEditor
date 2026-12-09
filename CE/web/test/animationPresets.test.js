@@ -149,3 +149,14 @@ test('gradient sheen sweeps the fill gradient on a loop, and only goes on a cont
   assert.equal(out.parts.size, 0);
   assert.equal(out.colours.get('')?.gradient?.length, 1);
 });
+
+test('a control with no States section gets one with the preset’s state, not the animation alone', () => {
+  const control = createControl('CustomComponent');
+  delete control._children.States;
+  const { patch, name } = presetPatch(control, 'hoverLift');
+  assert.ok(patch[`Animations.${name}`]);
+  assert.equal(patch.States._type, 'States');
+  assert.equal(patch.States._children.Hover.patches.component['Transform.scale'], 1.04);
+  for (const [path, value] of Object.entries(patch)) assert.equal(setNestedValue(control, path, value), true, `${path} lands`);
+  assert.deepEqual(controlStateNames(control), ['hover']);
+});

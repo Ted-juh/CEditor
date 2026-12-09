@@ -318,6 +318,143 @@ box. A flat button keeps the text printed on its face, where it lights up and mo
 **+ Text** works there too, if you would rather have the words beside it. Sets drawn as
 illustrations (Iris, Satellite and the classic forms) print their captions as part of the drawing.
 
+### A menu on a control
+
+Any control can have a menu of its own, and so can the panel. Select the control, open its
+**Core** tab and scroll to **Menu** and **Menu rows**; for the panel's own menu, click the empty
+canvas and look in the panel's **Core** tab.
+
+**Opens** says how the menu is reached:
+
+- **off**: the control has no menu. This is how every control starts.
+- **right-click**: a context menu. It opens where you right-click the control in Preview and in
+  the exported plugin.
+- **click**: the control is a menu button. A click drops the menu under it, and a second click
+  closes it. Put several menu buttons side by side and they work as a menu bar: with one open,
+  pointing at the next opens that one. **Insert > Buttons & Choices > Menu Button** adds a button
+  set up this way, with two rows to start from.
+- **press**: a menu button whose menu drops as the button goes down. Keep it down, move to a row
+  and let go to pick it in one movement; let go on the button and the menu stays open, as with
+  **click**.
+- **hover**: a menu button whose menu drops when the pointer rests on it, and closes a moment
+  after the pointer has left both the button and the menu.
+
+A menu works from the keyboard as well. On a menu button, Enter, Space or the Down arrow opens the
+menu with its first row lit; the arrows move, Enter picks and Escape closes, and at the top of the
+menu Left and Right go to the next menu button on the same line. The menu key, or Shift+F10, opens
+a control's context menu.
+
+**Title** puts a heading above the rows, **Width** sets how wide the menu is (0 fits the longest
+row), **Row height** makes the rows compact for a small panel or roomy for a touch screen, **Accent**
+is the colour of the lit row and of a tick (empty keeps the menu's own blue), and
+**Reset row** adds a first row, *Reset to default*, that puts the control back to its default
+value.
+
+**Add row** adds a row and **Add separator** a dividing line. Each row has a label, an id, an
+optional hint shown at the right, an optional shortcut, an optional icon from your icon library,
+and what picking it does:
+
+| Action | What picking the row does |
+|---|---|
+| **Nothing** | Nothing by itself. A script hears `onMenuPick` and decides. |
+| **Set value** | Sets a control to the value you type. Leave the value empty for its default. |
+| **Toggle value** | Switches a control between its two values, or between the ends of its range. |
+| **Cycle value** | Moves a control to its next value, and from the last back to the first. |
+| **Choose value** | Opens a submenu of the control's own value rows, with the current one ticked. |
+| **MIDI learn** | Waits for the next controller you move on your MIDI gear, and from then on that controller moves the control. The row is ticked and names the controller; pick it again to let the controller go. |
+| **Run action** | Runs an action a script defined with `defineAction()`. |
+
+The control a row changes is the one whose menu it is, unless you name another in the row. A row
+that sets a value is ticked while the control holds that value. To make a submenu, choose a row in
+another row's **Under** list; a menu goes three levels deep at most. A submenu opens beside its row,
+to the right or else the left; in a panel with room for neither it opens under the row or above
+it, never over the rows that led to it. A label too long for its menu is cut with an ellipsis, and
+travels to its end and back while its row is lit. **Enabled** off greys a row,
+**Danger** draws it as a warning, and the arrows move a row up and down the list.
+
+**Shortcut** gives a row a key of its own, written as a key and its modifiers joined by +, such
+as `Alt+N` or `F2`. Pressing it while the panel has the keyboard does what picking the row does,
+without opening the menu, and a script hears the same `onMenuPick`. The row shows the key at its
+right unless you gave it a hint. A greyed row's key does nothing, nor does a key on a row that
+only opens a submenu. The field refuses a key the panel cannot have and says why when you point at
+it: the panel's panic key, the editor's own keys such as Ctrl+S, keys a DAW takes first, and a key
+another row of the same menu already has. If a script makes a shortcut on the same key with
+`ce.keys.shortcut`, the script's wins. On a Menu Bar a title can have a key too: it opens the
+title's menu, which is how Alt+F opens File. When a title's key is Alt and a letter or digit of
+its label, that character is underlined on the bar. Any other key of a title shows in a tip
+under it, when the pointer has rested on the title or the keyboard is on it.
+
+**MIDI learn** is for whoever plays the panel, not for you building it: what it learns is kept
+while the panel is open and is not saved in the panel. To tie a controller to a control for good,
+give the control a device binding instead.
+
+A value a row sets is sent to your synth exactly as if you had moved the control. A panel's own
+menu opens for a right-click anywhere no control has a context menu of its own; a script hears a
+pick from it as `onPanelMenuPick`.
+
+Every menu a panel shows is drawn in the panel's control set: a control's own menu, the panel's, a
+Menu Bar's and one a script opens. The sheet takes the set's field colour, with text chosen to
+read on it, the set's corners and lettering, and the set's accent for the lit row and the ticks. A
+menu's own **Accent** still wins over the set's. On Graphite a menu keeps its own dark look.
+
+A script can open a menu too, with `ce.ui.menu()`. On a control that also has rows of its own,
+`onContextMenu` is asked first: if it opens a menu, or returns true, the control's own menu stays
+shut.
+
+### A menu bar
+
+A row of menu buttons works as a menu bar, and a **Menu Bar** is that bar as one control: one thing
+to place and style, with its titles laid out for you and all its rows in one list.
+**Insert > Buttons & Choices > Menu Bar** adds one with File, Edit and Help to start from. Its own
+tab, **Menu bar**, has everything about it.
+
+**Opens** is **click**, **press** or **hover**, each as on a menu button. With a menu open,
+moving to another title opens that one. **Row height**, **Menu width** and **Accent** are the
+menus' own, as in a control's menu.
+
+Under **Titles**: **Align** puts the titles at the left, the centre or the right of the bar,
+**Padding** is the space either side of a title's text and **Gap** the space between two titles,
+**Font size**, **Bold**, **Font** and **Weight** are the titles' lettering (Font lists the fonts
+the Text tab offers, and its first entry keeps the panel's own; Weight is for a font with a weight
+axis, and its first entry leaves the weight to Bold), **Lit title** says how the title that is lit is drawn (a filled box, a frame, a line under it
+or a filled capsule) and **Corner** how round it is, and the three colours are a title's text, the
+title that is lit (its menu is open, or the pointer or the keyboard is on it) and that title's
+text when it is filled. The bar itself is an ordinary background: its fill, border and corners are on the
+**Background** tab.
+
+**Titles and rows** is the list of a control's menu, one level taller. A row under nothing is a
+**title** on the bar; **Add title** adds one, and **Add row under** on a title's card adds a row
+to its menu. Rows have the same label, id, hint, shortcut, icon and action as any menu row, the same
+**Under** list makes a submenu, and a title's menu goes three levels deep. **Add separator** at
+the top of the list leaves a gap between two groups of titles. A title with no rows under it is a
+plain item, the way a bar's Help or Panic is: clicking it does what its own action says. A title
+with **Enabled** off is greyed, and its menu cannot be opened.
+
+A bar with more titles than fit shows as many as do and then **»**. Its menu lists the titles that
+are not showing, each with its own menu under it, so nothing is out of reach on a narrow panel: a
+row there does what it does on a wide bar, and a script hears the same `onMenuPick`. The keyboard
+goes from the last title to » and round, and a hidden title's own key drops its menu under ». A
+bar too narrow even for its first title shows it cut short, and its text travels to its end and
+back while the title is lit.
+
+A control set draws a Menu Bar as it draws the rest of the panel: the bar takes the set's field
+colour and corners, the lit title the set's accent and the form of the set's keys (framed on an
+outlined set, underlined on a recessed one, a capsule on a glass one), the titles its lettering,
+and the menus' lit row its accent. Graphite leaves the bar as you made it. What you set on the bar
+yourself stays yours, as on any control.
+
+From the keyboard, Tab reaches the bar; Left and Right choose a title, Home and End the first and
+the last; Enter, Space or Down opens its menu with the first row lit. With a menu open, Left and
+Right go to the next title's menu, and Escape closes the menu and leaves the keyboard on the bar.
+
+A script hears every pick as `onMenuPick` on the bar: `info.id` is the row, `info.menu` the title
+it is under, and `info.path` the ids from the title down. A script can also keep the bar true
+while the panel runs: `ce.ui.menuRow("Bar", "sync", { checked = true })` ticks a row, and the
+same call greys one, renames one or changes its hint; a title is a row too, so it greys or renames
+a title. `ce.ui.menuOpen("Bar", "file")` opens a title's menu, for a shortcut such as Alt+F. Both
+work on a control's own menu as well. What a script changes is kept while the panel is open and is
+not saved in the panel.
+
 ### Containers and grouping
 
 A **container** holds other controls, so that they move together. **Ctrl+G** (Edit → Group into

@@ -5,6 +5,7 @@
   // callback. Every route out of here goes through answerDialog(), including the ones that are not
   // clicks — Escape, and the backdrop — because a dialog that can be closed without settling would
   // leave a script waiting for an answer that never comes.
+  import { tick } from 'svelte';
   import { scriptDialog, answerDialog } from '../stores/scriptUi.js';
 
   let dialogEl = $state(null);
@@ -30,7 +31,9 @@
       ?? dialogEl.querySelector('.dialog-default')
       ?? dialogEl.querySelector('button');
     target?.focus();
-    if (target?.select) target.select();
+    // Selected once the field holds its starting text, which arrives after this runs: selecting
+    // an empty field left "Init" unselected, and what was typed was added to it.
+    if (target?.select) tick().then(() => { if (target.isConnected) target.select(); });
   });
 
   /** The answer this dialog's SHAPE produces. The shape decides the type — a label, a string, or

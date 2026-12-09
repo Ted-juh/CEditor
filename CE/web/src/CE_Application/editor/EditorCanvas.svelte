@@ -1,4 +1,5 @@
 <script>
+  import { findInsertItem, insertOverrides } from '../models/insertCatalog.js';
   // barGrowth: how far the context bar above the canvas has grown past its one row
   // (canvasStage.js). The panel is placed as though it had not, and stays where it is.
   let { topInset = $bindable(0), barGrowth = 0 } = $props();
@@ -767,7 +768,7 @@
     };
 
     if (payload.kind === 'type' && payload.type) {
-      addControl(payload.type, {}, { at });
+      addControl(payload.type, insertOverrides(findInsertItem(payload.type, payload.preset)), { at });
       return;
     }
     if (payload.kind === 'package' && payload.id) {

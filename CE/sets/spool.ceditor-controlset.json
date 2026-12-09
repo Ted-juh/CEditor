@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "00476334",
+  "fingerprint": "2dbaa203",
   "set": {
     "id": "spool",
     "name": "Spool",
@@ -1463,6 +1463,60 @@
           "DrumPads.labelColour": "FF202020",
           "DrumPads.padForm": "reel",
           "DrumPads.padLayout": "grid"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 4,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.gradient": {
+            "type": "radial",
+            "centerX": 38,
+            "centerY": 30,
+            "radiusX": 70,
+            "radiusY": 70,
+            "edge": 0,
+            "stops": [
+              {
+                "color": "F6EFE0",
+                "position": 0
+              },
+              {
+                "color": "F1E6CF",
+                "position": 55
+              },
+              {
+                "color": "A9A191",
+                "position": 100
+              }
+            ]
+          },
+          "Background.Fill.gradientOpacity": 100,
+          "Background.Border.colour": "FF3A2E1E",
+          "Background.Border.thickness": 1.5,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 2,
+              "spread": 0,
+              "colour": "88000000"
+            }
+          ],
+          "MenuBar.titleStyle": "fill",
+          "MenuBar.titleRadius": 4,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 2,
+          "MenuBar.bold": true,
+          "MenuBar.density": "normal",
+          "MenuBar.fontFamily": "Libre Franklin",
+          "MenuBar.textColour": "FFF2F2F2",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FFF2F2F2",
+          "MenuBar.accent": "FFDF744A"
         }
       },
       "Numpad": {

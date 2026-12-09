@@ -28,6 +28,7 @@
  * does not grow for panels with no keyframe animation.
  */
 import { setKeyframeOverlay } from '../stores/keyframeOverlays.js';
+import { noteAnimationsFired } from '../stores/animationActivity.js';
 import { buildKeyframeTimeline, keyframeAnimations, keyframesDuration, normalizeKeyframes, triggerFires, triggerHeld } from './keyframeModel.js';
 import { baseValueAt } from './animationModel.js';
 import { statesInPrecedence } from './interactionRuntime.js';
@@ -84,6 +85,10 @@ function drive(ms, step, done) {
 const players = new Map(); // controlId → player
 const scrubs = new Map();  // controlId → { name, key, built, overlay }
 
+// Who posed last. The tab's playhead and a running animation can both hold a pose for the same
+// animation, and the one that moved most recently is the one to show: the playhead while it is
+// being dragged, the animation while it plays. Each stamps itself here when it moves.
+let moves = 0;
 const sameList = (a = [], b = []) => a.length === b.length && a.every((v, i) => v === b[i]);
 const defKey = (animation) => JSON.stringify(animation);
 
@@ -95,8 +100,12 @@ function publish(player) {
     Object.assign(merged, run.overlay);
     any = true;
   }
+  // The playhead's pose goes on top of everything — except its own animation playing, or
+  // following a value that has just changed. It used to cover that too, so the tab's stage could
+  // perform the trigger of the sequence it had open and show nothing move.
   const scrub = scrubs.get(player.controlId);
-  if (scrub?.overlay) { Object.assign(merged, scrub.overlay); any = true; }
+  const own = scrub ? player.runs.get(scrub.name) : null;
+  if (scrub?.overlay && !(own?.overlay && (own.at ?? 0) > (scrub.at ?? 0))) { Object.assign(merged, scrub.overlay); any = true; }
   setKeyframeOverlay(player.controlId, any ? merged : null);
 }
 
@@ -126,6 +135,8 @@ function carriedSequence(animation, from) {
 
 function startRun(player, name, animation, { from = null } = {}) {
   stopRun(player, name);
+  // The Animation tab's lamp: a sequence that caught a change says so, as a transition does.
+  noteAnimationsFired(player.controlId, [name]);
   // `done`: through, and holding its last frame. `queued`: fired again while it played, to play once
   // more at the end. `releasing`: its state has ended and a release is driving it (stops it).
   const run = { name, key: defKey(animation), built: null, overlay: null, pending: true, done: false, queued: false, releasing: null };
@@ -135,7 +146,7 @@ function startRun(player, name, animation, { from = null } = {}) {
     if (player.disposed || player.runs.get(name) !== run) return;
     run.built = buildKeyframeTimeline(anime, played, {
       loop: animation.loop === true,
-      onUpdate: () => { if (!run.releasing) { run.overlay = run.built.overlay(); publish(player); } },
+      onUpdate: () => { if (!run.releasing) { run.overlay = run.built.overlay(); run.at = ++moves; publish(player); } },
       onComplete: () => {
         if (run.releasing || player.runs.get(name) !== run) return;
         // Fired again while it played: once more, from the top.
@@ -214,6 +225,7 @@ function releaseRun(player, name, animation, control) {
     run.releasing = drive(span, (k) => {
       built.timeline.seek(at + (to - at) * k, true);
       run.overlay = built.overlay();
+      run.at = ++moves;
       publish(player);
     }, finish);
     return;
@@ -237,6 +249,7 @@ function releaseRun(player, name, animation, control) {
   run.releasing = drive(ms, (k) => {
     glide.timeline.seek(ms * k, true);
     run.overlay = glide.overlay();
+    run.at = ++moves;
     publish(player);
   }, finish);
 }
@@ -245,8 +258,11 @@ function followValue(player, name, animation, value) {
   let run = player.runs.get(name);
   const key = defKey(animation);
   if (!run || run.key !== key) {
+    // A rebuild (first sight, or the definition edited) is not the value moving: it keeps the
+    // stamp the run had, so an edit in the tab does not take the pose from the playhead.
+    const at = run?.at ?? 0;
     stopRun(player, name);
-    run = { name, key, built: null, overlay: null, pending: true, follow: true };
+    run = { name, key, built: null, overlay: null, pending: true, follow: true, at };
     player.runs.set(name, run);
     loadAnime().then((anime) => {
       if (player.disposed || player.runs.get(name) !== run) return;
@@ -256,6 +272,7 @@ function followValue(player, name, animation, value) {
     });
     return;
   }
+  run.at = ++moves;
   if (run.built) seekRun(player, run, value);
 }
 
@@ -270,7 +287,7 @@ function seekRun(player, run, value) {
  * Bring a control's player up to date. Called whenever the control, its active states or its
  * value change; cheap when nothing relevant did.
  */
-export function syncKeyframePlayer(controlId, control, { activeStates = [], valueNormalized = null, enabled = true } = {}) {
+export function syncKeyframePlayer(controlId, control, { activeStates = [], valueNormalized = null, enabled = true, owner = null } = {}) {
   const id = String(controlId ?? '');
   if (!id) return;
   const defs = keyframeAnimations(control);
@@ -279,10 +296,11 @@ export function syncKeyframePlayer(controlId, control, { activeStates = [], valu
     if (player) disposeKeyframePlayer(id);
     return;
   }
+  if (player && owner) player.owners.add(owner);
   if (!player) {
     // First sight of the control: remember where it is, fire nothing. A control that mounts in
     // the hover state is not being hovered INTO.
-    player = { controlId: id, states: [...activeStates], value: valueNormalized, runs: new Map(), disposed: false };
+    player = { controlId: id, states: [...activeStates], value: valueNormalized, runs: new Map(), disposed: false, owners: new Set(owner ? [owner] : []) };
     players.set(id, player);
     if (enabled) {
       for (const [name, animation] of defs) {
@@ -332,17 +350,30 @@ export function syncKeyframePlayer(controlId, control, { activeStates = [], valu
   }
 }
 
-/** Forget a control: stop everything and clear its overlay. */
-export function disposeKeyframePlayer(controlId) {
+/**
+ * Forget a control: stop everything it was running.
+ *
+ * One control can be drawn twice under one id — on the canvas and on the Animation tab's stage —
+ * and both feed the one player. `owner` is whatever a drawing passed to syncKeyframePlayer: when
+ * it goes and another is still there, the player stays. Without an owner the player goes whoever
+ * is left, as it always did.
+ *
+ * The tab's playhead pose is not the player's to take: it stays until the tab clears it
+ * (clearKeyframeScrub). Closing the stage used to take it off the canvas, playhead unmoved.
+ */
+export function disposeKeyframePlayer(controlId, owner = null) {
   const id = String(controlId ?? '');
   const player = players.get(id);
+  if (player && owner) {
+    player.owners.delete(owner);
+    if (player.owners.size) return;
+  }
   if (player) {
     player.disposed = true;
     for (const name of [...player.runs.keys()]) stopRun(player, name);
     players.delete(id);
   }
-  scrubs.delete(id);
-  setKeyframeOverlay(id, null);
+  setKeyframeOverlay(id, scrubs.get(id)?.overlay ?? null);
 }
 
 // --- The Animation tab's playhead -----------------------------------------------------------------
@@ -373,6 +404,7 @@ export function scrubKeyframes(controlId, name, animation, time) {
 function seekScrub(id, scrub, time) {
   scrub.built.timeline.seek(Math.max(0, Math.min(scrub.built.duration, Number(time) || 0)));
   scrub.overlay = scrub.built.overlay();
+  scrub.at = ++moves;
   const player = players.get(id);
   if (player) publish(player);
   else setKeyframeOverlay(id, scrub.overlay);
@@ -401,7 +433,7 @@ export function playKeyframesPreview(controlId, name, animation, { ontime = null
       loop: animation.loop === true,
       onUpdate: (values) => {
         if (stopped) return;
-        const scrub = { name, key: 'preview', built, overlay: built.overlay(), time: values._t };
+        const scrub = { name, key: 'preview', built, overlay: built.overlay(), time: values._t, at: ++moves };
         scrubs.set(id, scrub);
         const player = players.get(id);
         if (player) publish(player); else setKeyframeOverlay(id, scrub.overlay);

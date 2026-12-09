@@ -42,6 +42,17 @@ the player had not. A run now starts WebKitGTK's processes when the editor opens
 closes each editor within seconds, long before a software-rendered page paints. A passing GUI test
 on Linux therefore shows that the editor opens and closes cleanly, not that the panel draws.
 
+## A panel with a Menu Bar
+
+On 2026-12-06 a panel made for the purpose went through all three: a Menu Bar (titles, a submenu,
+row shortcuts, a font), a knob its rows set, and a script that calls `ce.ui.menuRow` from
+`onPanelReady`. pluginval passed the VST3 and the LV2 with the editor tests on, clap-validator
+passed the CLAP (34 passed, 9 not applicable, the denormals warning the GAIA panel also gets). The
+player log held no refused write and no script error. It did hold, twice, the notice a panel-view
+member gives when a script calls it with the window closed, which is what `ce.ui.menuRow` is
+meant to say there: a bar's rows are the panel view's, and a script that sets them in
+`onPanelReady` sets them again each time the window opens.
+
 ## What it found the first time it ran
 
 The first run was against the Roland GAIA panel exported as VST3, CLAP and LV2 on Linux. It

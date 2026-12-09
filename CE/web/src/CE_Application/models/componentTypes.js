@@ -1344,6 +1344,26 @@ export const COMPONENT_TYPES = {
     },
   },
 
+  // A strip of titles, each dropping a menu (utils/menuBarModel.js). No value and nothing for a
+  // DAW to automate: what a row does is its own action, and a script hears onMenuPick.
+  MenuBar: {
+    sections: ['Background', 'MenuBar', 'Effects', 'Scripts'],
+    ports: getComponentPorts('MenuBar'),
+    // HOST AUTOMATION. None: a bar holds no value. What a row changes is another control's, and
+    // that control is what a host automates.
+    exportValues: [],
+    defaultOverrides: {
+      Transform: { width: 320, height: 26 },
+      Background: {
+        _children: {
+          Fill: { colour: 'FF202024' },
+          Border: { enabled: true, thickness: 1, colour: 'FF000000' },
+          Corners: { radius: 4 },
+        },
+      },
+    },
+  },
+
   TabContainer: {
     sections: ['Background', 'TabContainer', 'Effects', 'Grid', 'Mouse', 'States', 'Animations', 'Children'],
     // HOST AUTOMATION. The page, as a choice — switching pages from a DAW is a real thing to want,

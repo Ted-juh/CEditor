@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "140d8db7",
+  "fingerprint": "12ca9974",
   "set": {
     "id": "porcelain",
     "name": "Compact Analog",
@@ -2020,6 +2020,45 @@
           "DrumPads.labelColour": "FF202020",
           "DrumPads.padForm": "physical-porcelain",
           "DrumPads.padLayout": "grid"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 4,
+          "Background.Border.thickness": 0,
+          "Background.Fill.colour": "{control.field}",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": -3,
+              "offsetY": -3,
+              "blur": 6,
+              "spread": 0,
+              "colour": "E6FFFFFF"
+            },
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 4,
+              "offsetY": 4,
+              "blur": 8,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "MenuBar.titleStyle": "underline",
+          "MenuBar.titleRadius": 4,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 2,
+          "MenuBar.bold": true,
+          "MenuBar.density": "normal",
+          "MenuBar.fontFamily": "Nunito Sans",
+          "MenuBar.textColour": "FF202020",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FFF2F2F2",
+          "MenuBar.accent": "FF477A83"
         }
       },
       "Numpad": {

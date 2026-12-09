@@ -191,6 +191,8 @@ export function hitZoneActionWord(action) {
 
 const TYPE_LABELS = new Map(
   INSERT_CATEGORIES.flatMap((category) => category.items ?? [])
+    // A preset is its type under another name in the Insert menu; the control is still its type.
+    .filter((item) => !item.preset)
     // "Harmoniser (one finger, full chord)" is the Insert menu's description; the type is the name.
     .map((item) => [item.type, String(item.label ?? '').replace(/\s*\(.*\)\s*$/, '')]),
 );

@@ -22,7 +22,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
-import { INSERT_CATEGORIES } from '../src/CE_Application/models/insertCatalog.js';
+import { INSERT_CATEGORIES, insertKey } from '../src/CE_Application/models/insertCatalog.js';
 import { shortcutSections } from '../src/CE_Application/utils/shortcutSheet.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -47,6 +47,8 @@ export const COMPONENT_NOTES = {
   Shape: 'A drawn shape: a rectangle, ellipse, line, triangle, star, arrow and more.',
   // Buttons & Choices
   MomentaryButton: 'A button that is on only while it is held down.',
+  MenuBar: 'A bar of titles such as File, Edit and Help, each dropping a menu of rows you write.',
+  'MomentaryButton:menuButton': 'A button that drops a menu of rows you write: see A menu on a control.',
   ToggleButton: 'A button that switches on with one click and off with the next.',
   RadioButtonGroup: 'A few settings side by side, one of them chosen (or several, if you allow it): a strip, a row of keys, rings, lamps or tabs.',
   CyclicButton: 'A single button that steps through a list of settings each time it is clicked.',
@@ -102,12 +104,12 @@ function componentCatalogue() {
   const listed = new Set();
   const sections = INSERT_CATEGORIES.map((category) => {
     const rows = category.items.map((item) => {
-      const note = COMPONENT_NOTES[item.type];
+      const note = COMPONENT_NOTES[insertKey(item)];
       if (!note) {
-        throw new Error(`generate-editor-manual: "${item.type}" is in the insert catalogue with no `
+        throw new Error(`generate-editor-manual: "${insertKey(item)}" is in the insert catalogue with no `
           + 'entry in COMPONENT_NOTES — say in a sentence what it is for');
       }
-      listed.add(item.type);
+      listed.add(insertKey(item));
       return `| **${cell(item.label)}** | ${cell(note)} |`;
     });
     return `### ${category.label}\n\n| Component | What it is for |\n|---|---|\n${rows.join('\n')}`;

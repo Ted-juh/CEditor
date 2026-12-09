@@ -15,6 +15,9 @@
   import PropertyToggle from '../properties/PropertyToggle.svelte';
   import PropertyColor from '../properties/PropertyColor.svelte';
   import LayerEffectsSection from './LayerEffectsSection.svelte';
+  import MenuEditor from '../sections/MenuEditor.svelte';
+  import { flatControls } from '../utils/containment.js';
+  import { registeredActions } from '../scripting/panelRuntime.js';
   import PaintBucket from 'lucide-svelte/icons/paint-bucket';
   import Blend from 'lucide-svelte/icons/blend';
   import Image from 'lucide-svelte/icons/image';
@@ -608,6 +611,13 @@
       </div>
     </PropertySection>
 
+    <MenuEditor
+      forPanel
+      menu={panel.menu}
+      onwrite={(next) => updatePanel(panel.id, { menu: next })}
+      controlNames={flatControls(panel.controls ?? []).map((c) => String(c?._children?.Core?.name ?? '')).filter(Boolean)}
+      actionNames={registeredActions()}
+    />
   {:else if tabId === 'background'}
     <!-- The control set: one visual language every ready-made control draws from. Switching it
          restyles every control that has not been given a colour of its own — see

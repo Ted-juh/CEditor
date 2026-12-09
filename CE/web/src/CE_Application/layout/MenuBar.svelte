@@ -7,7 +7,7 @@
   import { undoAvailable, redoAvailable } from '../stores/history.js';
   import { hasClipboardContent } from '../stores/clipboard.js';
   import { styleClipboard, copyControlStyle, applyStyleToSelection } from '../stores/styleClipboard.js';
-  import { INSERT_CATEGORIES } from '../models/insertCatalog.js';
+  import { INSERT_CATEGORIES, insertOverrides } from '../models/insertCatalog.js';
   import { openNewPanelDialog } from '../stores/newPanelDialog.js';
   import { addControl, duplicateControl, removeControl, groupSelectionIntoContainer, ungroupContainer } from '../stores/controls.js';
   import { createComponentFromSelectionWithPrompt } from '../stores/componentFromSelectionActions.js';
@@ -332,7 +332,7 @@
       ...category.items.map((item) => ({
         label: item.label,
         enabled: hasPanel,
-        action: () => addControl(item.type),
+        action: () => addControl(item.type, insertOverrides(item)),
       })),
     ]),
     Build: [

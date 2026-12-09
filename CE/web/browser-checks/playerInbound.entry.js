@@ -157,6 +157,184 @@ const panelWithKeys = {
   ],
 };
 
+// The same panel with scripts that use ce.ui.menu (playerMenu.mjs): a right-click on any control
+// opens a menu at the pointer, and Ctrl+M drops one down under the tempo knob.
+const panelWithMenu = {
+  ...panelDocument,
+  scripts: [
+    keysScript('menu-context', 'onContextMenu', [
+      'function onContextMenu(mouse) {',
+      '  log("CONTEXT " + mouse.x + "," + mouse.y + " " + (mouse.keyboard ? "key" : "mouse"));',
+      '  var opened = ce.ui.menu({ title: "Knob", items: [',
+      '    "Reset",',
+      '    { id: "lock", label: "Locked", checked: true, hint: "L" },',
+      '    { separator: true },',
+      '    { id: "curve", label: "Response", items: [{ id: "lin", label: "Linear" }, { id: "exp", label: "Exponential" }] },',
+      '    { id: "gone", label: "Remove", enabled: false, kind: "danger" },',
+      '  ] }, function (pick) { log("PICK " + (pick ? pick.id + " " + pick.path.join("/") : "none")); });',
+      '  log("OPENED " + opened);',
+      '}',
+    ].join('\n')),
+    keysScript('menu-ready', 'onPanelReady', [
+      'function onPanelReady() {',
+      '  ce.keys.shortcut("Ctrl+M", function () {',
+      '    ce.ui.menu({ at: "tempo", items: ["Alpha", "Beta", "Gamma"] }, function (pick) { log("DROP " + (pick ? pick.label : "none")); });',
+      '  });',
+      '  log("MENU READY");',
+      '}',
+    ].join('\n')),
+  ],
+};
+
+// A panel whose menus are authored, not scripted (playerMenu.mjs): the cutoff knob has a context
+// menu of its own, two buttons are menu buttons, and the panel has a menu for its background.
+const menuRow = (fields) => ({ hint: '', icon: '', iconName: '', action: 'none', target: '', value: '', run: '', enabled: true, danger: false, parent: '', ...fields });
+function withOwnMenus(scripts) {
+  const controls = panelDocument.controls.map((control) => JSON.parse(JSON.stringify(control)));
+  const cutoff = controls.find((control) => control._children.Core.id === 'cutoff');
+  cutoff._children.Core.menu = {
+    opens: 'right-click', title: 'Cutoff', width: 0, reset: true,
+    rows: [
+      menuRow({ id: 'low', label: 'Low', action: 'setValue', value: '10' }),
+      menuRow({ id: 'high', label: 'High', action: 'setValue', value: '100', hint: 'H' }),
+      { id: 'sep1', separator: true, parent: '' },
+      menuRow({ id: 'other', label: 'Other knobs' }),
+      menuRow({ id: 'tempoUp', label: 'Tempo to 90', action: 'setValue', target: 'tempo', value: '90', parent: 'other' }),
+      menuRow({ id: 'shout', label: 'Shout', action: 'script', run: 'shout', parent: 'other' }),
+      menuRow({ id: 'mine', label: 'Script row' }),
+      menuRow({ id: 'learn', label: 'MIDI learn', action: 'learn' }),
+    ],
+  };
+  const button = (id, x, rows, density = 'normal', opens = 'click', y = 20, accent = '') => createControl('MomentaryButton', {
+    Core: { id, name: id, menu: { opens, title: '', width: 0, density, accent, reset: false, rows } },
+    Transform: { x, y, width: 70, height: 26 },
+  });
+  return {
+    ...panelDocument,
+    menu: { opens: 'right-click', title: '', width: 0, reset: false, rows: [menuRow({ id: 'about', label: 'About this panel' })] },
+    icons: [
+      { id: 'ic-new', name: 'New', isVector: true, dataUrl: `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M12 11v6M9 14h6"/></svg>')}` },
+      { id: 'ic-dial', name: 'Dial', isVector: true, dataUrl: `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-5"/></svg>')}` },
+    ],
+    controls: [
+      ...controls,
+      // New has an icon by its id, Cutoff low by its name; the panel carries both (panel.icons).
+      button('File', 220, [menuRow({ id: 'new', label: 'New', icon: 'ic-new', iconName: 'New' }), menuRow({ id: 'low', label: 'Cutoff low', iconName: 'Dial', action: 'setValue', target: 'cutoff', value: '10' })]),
+      button('Edit', 295, [menuRow({ id: 'undo', label: 'Undo' })], 'roomy'),
+      // On a line of their own, so they are no part of the bar above: one opens on a press, one on hover.
+      button('Press', 40, [menuRow({ id: 'p1', label: 'Tempo to 70', action: 'setValue', target: 'tempo', value: '70' }), menuRow({ id: 'p2', label: 'Tempo to 80', action: 'setValue', target: 'tempo', value: '80' })], 'normal', 'press', 250, 'FFE0A030'),
+      button('Hover', 140, [menuRow({ id: 'h1', label: 'Hovered' })], 'normal', 'hover', 250),
+    ],
+    scripts,
+  };
+}
+const panelWithOwnMenus = withOwnMenus([]);
+const panelWithOwnMenusHeard = withOwnMenus([
+  keysScript('own-pick', 'onMenuPick', 'function onMenuPick(info) { log("PICKED " + info.id + " " + info.path.join("/") + " " + info.label); }'),
+  keysScript('own-panel-pick', 'onPanelMenuPick', 'function onPanelMenuPick(info) { log("PANEL PICKED " + info.id + " " + info.label); }'),
+  // Shift held keeps the right-click: the control's own menu stays shut.
+  keysScript('own-context', 'onContextMenu', 'function onContextMenu(mouse) { var keep = (mouse.modifiers & 1) === 1; log("OWN CONTEXT " + keep); return keep; }'),
+  keysScript('own-ready', 'onPanelReady', [
+    'function onPanelReady() {',
+    '  defineAction("shout", function (pick) { log("SHOUT " + pick.id); });',
+    '  log("OWN READY");',
+    '}',
+  ].join('\n')),
+]);
+
+// A Menu Bar (playerMenuBar.mjs): one control, four titles. File has a submenu, Edit's rows are a
+// script's to answer, Panic is a title with no rows (a plain item) and Locked is greyed.
+function withMenuBar(scripts, bar = {}, { barWidth = 320, fileLabel = 'File', lead = false, newLabel = 'New' } = {}) {
+  return {
+    ...panelDocument,
+    width: 520,
+    icons: panelWithOwnMenus.icons,
+    controls: [
+      ...panelDocument.controls.map((control) => JSON.parse(JSON.stringify(control))),
+      createControl('MenuBar', {
+        Core: { id: 'Bar', name: 'Bar' },
+        Transform: { x: 180, y: 20, width: barWidth, height: 26 },
+        MenuBar: {
+          ...bar,
+          rows: [
+            ...(lead ? [menuRow({ id: 'go', label: 'Go' })] : []),
+            menuRow({ id: 'file', label: fileLabel }),
+            menuRow({ id: 'new', label: newLabel, icon: 'ic-new', iconName: 'New', hint: 'Ctrl+N', parent: 'file' }),
+            menuRow({ id: 'low', label: 'Cutoff low', action: 'setValue', target: 'cutoff', value: '10', parent: 'file', shortcut: 'Alt+L' }),
+            { id: 'sep1', separator: true, parent: 'file' },
+            menuRow({ id: 'recent', label: 'Recent', parent: 'file' }),
+            menuRow({ id: 'first', label: 'Tempo to 90', action: 'setValue', target: 'tempo', value: '90', parent: 'recent' }),
+            menuRow({ id: 'edit', label: 'Edit', shortcut: 'Alt+E' }),
+            menuRow({ id: 'sync', label: 'Sync', parent: 'edit', shortcut: 'Alt+S' }),
+            menuRow({ id: 'tempoRow', label: 'Set tempo', parent: 'edit' }),
+            menuRow({ id: 'panic', label: 'Panic', action: 'script', run: 'panic', shortcut: 'Alt+P' }),
+            menuRow({ id: 'locked', label: 'Locked', enabled: false }),
+            menuRow({ id: 'never', label: 'Never', parent: 'locked', shortcut: 'Alt+K' }),
+          ],
+        },
+      }),
+    ],
+    scripts,
+  };
+}
+const barScripts = [
+  keysScript('bar-pick', 'onMenuPick', [
+    'var sync = false;',
+    'function onMenuPick(info) {',
+    '  log("BAR " + info.menu + " " + info.id + " " + info.path.join("/") + " " + info.label);',
+    '  if (info.id === "sync") {',
+    '    sync = !sync;',
+    '    ce.ui.menuRow("Bar", "sync", { checked: sync });',
+    '    ce.ui.menuRow("bar", "tempoRow", { enabled: !sync, label: sync ? "Tempo follows the host" : "Set tempo", hint: sync ? "sync" : "" });',
+    '    ce.ui.menuRow("Bar", "edit", { label: sync ? "Edit*" : "Edit" });',
+    '  }',
+    '}',
+  ].join('\n')),
+  keysScript('bar-ready', 'onPanelReady', [
+    'function onPanelReady() {',
+    '  defineAction("panic", function (pick) { log("PANIC " + pick.id); });',
+    '  ce.keys.shortcut("Ctrl+B", function () { log("OPEN " + ce.ui.menuOpen("Bar", "edit")); });',
+    '  log("KEYED " + ce.ui.menuRow("Bar", "tempoRow", { shortcut: "alt+t" }));',
+    '  ce.ui.menuRow("Bar", "file", { shortcut: "alt+1" });',
+    '  log("NO ROW " + ce.ui.menuRow("Bar", "nope", { checked: true }));',
+    '  log("NO BAR " + ce.ui.menuRow("Nobody", "sync", { checked: true }));',
+    '  log("NO TITLE " + ce.ui.menuOpen("Bar", "nope"));',
+    '  log("NO MENU " + ce.ui.menuOpen("tempo"));',
+    '  log("BAR READY");',
+    '}',
+  ].join('\n')),
+];
+const panelWithBar = withMenuBar(barScripts);
+const panelWithBarPress = withMenuBar(barScripts, { opens: 'press', accent: 'FFE0A030', align: 'right', litColour: 'FF7A4A10', bold: true, density: 'roomy' });
+// Under a control set (Tolex: cream fields, a red accent), which draws the bar and its menus.
+const panelWithBarSet = { ...withMenuBar(barScripts), controlSet: { id: 'tolex' }, controlSets: [] };
+// Too narrow for its titles: File fits, and Edit, Panic and Locked are under "»".
+const panelWithBarNarrow = withMenuBar(barScripts, {}, { barWidth: 96 });
+// Too narrow even for its first title, which is cut short and travels while it is lit.
+const panelWithBarCut = withMenuBar(barScripts, {}, { barWidth: 96, fileLabel: 'File and everything else' });
+// Three levels under "»" with the panel's edge close: Go fits, File is under "»" with its Recent
+// submenu, and one row is longer than a menu may be wide.
+const panelWithBarDeep = withMenuBar(barScripts, {}, { barWidth: 70, lead: true, newLabel: 'New from a template with a name that no menu of any reasonable width could hold in full' });
+const panelWithBarHover = withMenuBar(barScripts, { opens: 'hover', align: 'center', menuWidth: 240 });
+
+// What a script says to and asks of the person at the panel (playerUi.mjs): a message, a status
+// line and the three questions, each logging its answer.
+const panelWithUi = {
+  ...panelDocument,
+  scripts: [
+    keysScript('ui-ready', 'onPanelReady', [
+      'function onPanelReady() {',
+      '  ce.ui.notify("Patch sent", { duration: 0 });',
+      '  ce.ui.status("Connected to GAIA");',
+      '  ce.keys.shortcut("Ctrl+M", function () { log("DIALOG " + ce.ui.dialog({ title: "Overwrite patch?", message: "A11 is not empty.", buttons: ["Overwrite", "Cancel"] }, function (a) { log("ANSWER " + a); })); });',
+      '  ce.keys.shortcut("Ctrl+K", function () { log("PROMPT " + ce.ui.prompt({ title: "Patch name", value: "Init" }, function (a) { log("NAMED " + a); })); });',
+      '  ce.keys.shortcut("Ctrl+L", function () { log("CHOOSE " + ce.ui.choose({ title: "Bank", items: ["A", "B", "C"] }, function (a) { log("CHOSE " + a); })); });',
+      '  log("UI READY");',
+      '}',
+    ].join('\n')),
+  ],
+};
+
 // What the Player would fetch over the bridge, under the profile id it defaults to.
 profileSources.set({
   'roland-gaia': { profileId: 'roland-gaia', source: JSON.stringify(gaiaProfile), native: true },
@@ -165,7 +343,7 @@ profileSources.set({
 mount(Player, { target: document.getElementById('host') });
 
 window.__player = {
-  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : panelDocument }),
+  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : variant === 'ui' ? panelWithUi : variant === 'own' ? panelWithOwnMenus : variant === 'ownHeard' ? panelWithOwnMenusHeard : variant === 'bar' ? panelWithBar : variant === 'barPress' ? panelWithBarPress : variant === 'barHover' ? panelWithBarHover : variant === 'barSet' ? panelWithBarSet : variant === 'barNarrow' ? panelWithBarNarrow : variant === 'barCut' ? panelWithBarCut : variant === 'barDeep' ? panelWithBarDeep : panelDocument }),
   // What the panel's scripts said, and a control's preview session (playerKeys.mjs).
   trace: () => get(scriptTrace).map((t) => t.message),
   session: (controlId) => get(panelPreviewSessions)?.[controlId] ?? null,
