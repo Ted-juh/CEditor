@@ -129,6 +129,7 @@
     SEQUENCE_KIND,
     EASING_NAMES,
     offeredTargetsFor,
+    resolvedPartsOf,
     baseValueAt,
     sequenceTargetStatus,
     KEYFRAME_TRIGGER_TYPES,
