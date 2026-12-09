@@ -213,11 +213,21 @@
           const x = Math.max(geom.x0 + half(text), Math.min(geom.x0 + geom.w - half(text), at.px));
           const base = Math.max(geom.y0 + 10, at.py - 10);
           // A short stage (a delay, a hold) throws its word a moment after the last, from the point
-          // beside it: the two were drawn on each other. Stacked clear of the words still showing,
-          // below first, as the older ones rise away.
-          const clash = (y) => words.some((w) => Math.abs(w.px - x) < half(w.text) + half(text) && Math.abs(w.py - y) < 12);
-          const y = [0, 13, -13, 26, -26].map((dy) => Math.max(geom.y0 + 10, Math.min(geom.y0 + geom.h - 2, base + dy))).find((v) => !clash(v)) ?? base;
-          words = [...words.slice(-2), { key, text, px: x, py: y }];
+          // beside it: the two were drawn on each other. So it goes clear of the words still showing.
+          // Every word rises RISE px over its life, fastest at first (ease-out, env-rise below), so
+          // one placed below an older word only falls further behind it, while one placed above can
+          // be caught: the older word has the head start and rises into it. A slower machine throws
+          // the second word later and the older one is further on: on CI, DELAY rose through ATTACK
+          // 13 px above it. Above another word, then, a word keeps a whole rise clear; below, a line.
+          // Failing a slot on its own column, it goes beside the words in the way.
+          const RISE = 18;
+          const clear = (px, py) => !words.some((w) => Math.abs(w.px - px) < half(w.text) + half(text)
+            && (py >= w.py ? py - w.py < 12 : w.py - py < 12 + RISE));
+          const ys = [0, 13, 26, 39, -13, -26, -39, -52].map((dy) => Math.max(geom.y0 + 10, Math.min(geom.y0 + geom.h - 2, base + dy)));
+          const xs = [x, ...words.flatMap((w) => [w.px + half(w.text) + half(text) + 2, w.px - half(w.text) - half(text) - 2])]
+            .filter((px) => px >= geom.x0 + half(text) && px <= geom.x0 + geom.w - half(text));
+          const spot = xs.flatMap((px) => ys.map((py) => ({ px, py }))).find((s) => clear(s.px, s.py)) ?? { px: x, py: base };
+          words = [...words.slice(-2), { key, text, px: spot.px, py: spot.py }];
           later(() => { words = words.filter((w) => w.key !== key); }, 1100);
         }
       }
