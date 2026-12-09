@@ -13,6 +13,7 @@
   import MeterDeviceParts from './MeterDeviceParts.svelte';
   import { meterDeviceDrawn } from '../models/meterDeviceParts.js';
   import { meterFigures } from '../utils/meterParts.js';
+  import { meterBoxPlan, meterPartsInPlan } from '../utils/meterBoxLayout.js';
   // `captionShown`: a Label of its own shows this button's text (utils/attachedLabels.js
   // textShownOwners), so a key or switch drawn from its parts prints no caption and fills its box.
   // `drawnValue`: what a value effect draws instead of a knob's value or a meter's place, 0 to 1, or null (step 6).
@@ -64,6 +65,12 @@
   let captionWeight = $derived(Number(font.weightValue) || (/bold/i.test(String(font.weight ?? '')) ? 700 : 400));
   let captionSpacing = $derived(Math.max(0, Number(font.letterSpacing) || 0));
   let lay = $derived(!knob && !meter && !bareDevice ? buttonAnatomyLayout(width, height, label, { letterSpacing: captionSpacing }) : null);
+  // A bar meter drawn with its parts is laid out in the box's own proportions, stretched along its
+  // reading the way its Orientation runs (utils/meterBoxLayout.js); a picture (a needle, a counter)
+  // is fitted whole, cut to what it draws.
+  let meterParts = $derived(control?._children?.Parts?._children ?? {});
+  let meterLay = $derived(meterPartsDrawn ? meterBoxPlan(meterParts, width, height, { orientation: cfg.orientation }) : null);
+  let meterFrameBox = $derived(meterLay ? `0 0 ${meterLay.frame.width} ${meterLay.frame.height}` : '');
   const point = (a,r,cx=80,cy=76) => ({x:cx+Math.sin(a*Math.PI/180)*r,y:cy-Math.cos(a*Math.PI/180)*r});
   // Text effects on a knob form's words: its ring of ticks one piece a tick, round it in order; its
   // readout whole, as SVG text plays one (utils/anatomyWords.js markPieceStyles).
@@ -111,7 +118,7 @@
   function polygon(n,r1,r2) { return Array.from({length:n*2},(_,i)=>{const q=point(i*180/n,i%2?r2:r1);return `${q.x},${q.y}`;}).join(' '); }
 </script>
 
-<svg class="anatomy" data-form={partsDrawn || meterPartsDrawn ? 'parts' : form} data-position={p} data-active={active} viewBox={lay ? `0 0 ${width} ${height}` : `0 0 160 ${vh}`} {width} {height} aria-hidden="true" style={`--face:${face};--ink:${ink};--accent:${accent};font-family:${captionFamily};`}>
+<svg class="anatomy" data-form={partsDrawn || meterPartsDrawn ? 'parts' : form} data-position={p} data-active={active} viewBox={lay ? `0 0 ${width} ${height}` : (meterFrameBox || `0 0 160 ${vh}`)} {width} {height} aria-hidden="true" style={`--face:${face};--ink:${ink};--accent:${accent};font-family:${captionFamily};`}>
   <defs>
     <linearGradient id={`${uid}-metal`} x2="0" y2="1"><stop stop-color="#fff" stop-opacity={.8*depth}/><stop offset=".42" stop-color={face}/><stop offset=".55" stop-color={face}/><stop offset="1" stop-color="#000" stop-opacity={.65*depth}/></linearGradient>
     <radialGradient id={`${uid}-dome`} cx=".32" cy=".25" r=".8"><stop stop-color="#fff" stop-opacity={.85*depth}/><stop offset=".45" stop-color={face}/><stop offset="1" stop-color="#000" stop-opacity={.6*depth}/></radialGradient>
@@ -177,7 +184,7 @@
     </g>
     {#if core.formShowValue!==false && !['lens','vernier','encoder'].includes(form)}{#if readoutClip}{@const rb = readoutBox(80, 164, 12)}<g clip-path={`url(#${uid}-ro164)`}><clipPath id={`${uid}-ro164`}><rect x={rb.x} y={rb.y} width={rb.width} height={rb.height}/></clipPath><text x="80" y="164" text-anchor="middle" {...readoutAttrs(legend)} font-size="12" font-family="monospace">{core.formShowValue!==false ? readout : ""}</text></g>{:else}<text x="80" y="164" text-anchor="middle" {...readoutAttrs(legend)} font-size="12" font-family="monospace">{core.formShowValue!==false ? readout : ""}</text>{/if}{/if}
   {:else if meter && meterPartsDrawn}
-    <MeterDeviceParts parts={control?._children?.Parts?._children ?? {}} {p} peak={cfg.__peak ?? null} meter={cfg} figures={meterFigures(cfg.__value ?? cfg.value ?? 0, cfg.valuePrecision)} uid={`${uid}-meter`} {partAnimations} {partColours} {partTransitions} {partTexts} />
+    <MeterDeviceParts parts={meterLay ? meterPartsInPlan(meterLay, meterParts) : meterParts} frame={meterLay?.frame} {p} peak={cfg.__peak ?? null} meter={cfg} figures={meterFigures(cfg.__value ?? cfg.value ?? 0, cfg.valuePrecision)} uid={`${uid}-meter`} {partAnimations} {partColours} {partTransitions} {partTexts} />
     <!-- Its reading is a Label of its own beside it (utils/labelShows.js); a legend part prints what the design prints. -->
   {:else if meter}
     <g transform={`translate(80 46) scale(${size}) translate(-80 -46)`}>

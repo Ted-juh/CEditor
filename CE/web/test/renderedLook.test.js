@@ -217,7 +217,8 @@ test('the export bakes each control as it is drawn, and the slider and the butto
   assert.match(button, /\{#if item\.rendered\}\s*<image data-rendered-look=\{item\.name\}/);
   const meter = read('CE_Application/editor/MeterDeviceParts.svelte');
   assert.match(meter, /rendered: renderedPart\(name, part, drawing\),/);
-  assert.match(meter, /const spec = renderedMeterPartSpec\(part, \{ colour, topColour: part\?\.renderTopColour \|\| null, lamp: \$activeControlSet\?\.lamp, name \}\);/);
+  // In the meter's frame: a bar's laid out in its box (utils/meterBoxLayout.js), which the bake lays out alike.
+  assert.match(meter, /const spec = renderedMeterPartSpec\(part, \{ colour, topColour: part\?\.renderTopColour \|\| null, lamp: \$activeControlSet\?\.lamp, name, frame \}\);/);
   // After every lamp drawn alone, when something plays on them (the Meter, phase 2), which a rendered
   // housing or clip lamp never is: neither lights cells.
   assert.match(meter, /\{:else if item\.rendered\}\s*<image data-rendered-look=\{item\.name\}/);

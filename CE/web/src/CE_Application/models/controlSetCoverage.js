@@ -53,8 +53,12 @@ const RELATED = {
 // Graphite keeps Graphite's flat buttons and switch: a button that carries its legend on its own
 // face is what the set every new panel starts on should insert. The direction's tiles and sliding
 // tabs, a key drawn beside its caption, stay one click away, and are what Graphite's starter draws.
+// Its meters are its own too, the bar the plain meter draws, with an arc and segments among its
+// orientations and settings: the direction's bar form, in its 160 by 100 frame, drew every meter on a
+// new panel as a sliver in the middle of its box (2026-12-09). The form fills its box now
+// (utils/meterBoxLayout.js), and stays a click away under Control design.
 const BUTTON_TYPES = ['Button', 'MomentaryButton', 'ToggleButton', 'TimedButton', 'OneShotButton'];
-const OWN_MECHANISMS = { saddle: 'all', ceramic: 'all', 'graphite-studio': BUTTON_TYPES };
+const OWN_MECHANISMS = { saddle: 'all', ceramic: 'all', 'graphite-studio': [...BUTTON_TYPES, 'Meter', 'ProgressBar'] };
 const keepsOwn = (id, type) => OWN_MECHANISMS[id] === 'all' || (OWN_MECHANISMS[id] ?? []).includes(type);
 
 export function extendControlSet(set) {

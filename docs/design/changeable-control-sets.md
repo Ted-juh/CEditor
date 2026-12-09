@@ -1157,3 +1157,41 @@ Taken by the owner, 2026-11-26:
     (`.slider-svg.clipped`), so what the box cut before is cut the same. Not where the control paints a
     fill of its own on its box, whose rounded corners the box's clip cuts the drawing to. Held by
     `knobShowcase`, which fails without it.
+
+11. **A meter's parts fill its box** (2026-12-09). A new panel's meter is 220 by 34 and its
+    progress bar 220 by 20, and the designed Graphite drew both with the bar form's parts in their
+    160 by 100 frame, fitted whole: a 49 by 10 bar and a 29 by 6 one, in the middle of their boxes.
+    62 of the 66 offered sets draw a meter with parts, about 40 of them as a bar of some kind. The
+    parts went one way only, so the Meter tab hid Orientation; and a colour frame on the whole
+    control painted nothing, since a part resets the colours it would have taken and an anatomy
+    control has no face of its own to paint (a button's the same, Console's key among them).
+
+    As built, all four of the owner's options:
+    - **A bar lays itself out in the box** (`utils/meterBoxLayout.js`). A meter whose parts read
+      along one axis (a fill, a slide, a row lit in turn) takes a frame of the box's proportions:
+      the drawing is cropped to what it reaches, fills the box across, and only the run of the
+      reading stretches along it, so a cursor ends where its scale ends and a cap, a lamp or the
+      legend keeps its size. Round lamps in a row gain lamps rather than stretching into ovals.
+      **Orientation** (Horizontal, Vertical) is offered again for these and decides the direction:
+      a design drawn the other way is reflected across the diagonal (its boxes, travel, fill edge,
+      patterns, gradients; an asymmetric shape becomes its reflected outline, so a pointer still
+      points at its scale). A box too short for the drawing fits it whole. The canvas
+      (ControlAnatomy), the layer export (`meterDeviceLayers`) and the rendered housing all draw in
+      that frame, so the export still matches the canvas. The bake of a rendered housing or lamp
+      lays the meter out alike (`renderedLookJobs`' `layMeter`, given `meterLaidOut` by the editor
+      and the export tools, since `renderedLookCore.js` imports nothing): a housing stretched along
+      a bar is a longer block than the one designed, and its image is found by its spec.
+    - **A picture is cut to what it draws** (a needle, an arc, a counter's figures, or nothing that
+      moves), its swing's reach included, and fitted whole; Orientation is not offered. A new
+      meter or progress bar whose set draws a picture is inserted in a box of that shape
+      (`meterPictureSize`, `stores/controls.js`): Console's VU 149 by 75.
+    - **The designed Graphite draws its meters plain** (`controlSetCoverage.js`, `OWN_MECHANISMS`),
+      as Graphite Classic always did, with the arc, segments and colour settings the parts bar has
+      not got. The bar form is a click away under Control design. A document that saved meters
+      on the designed Graphite now draws them plain, and an animation played on one of their parts
+      has no part to play on until the form is picked again.
+    - **A colour frame on the whole control paints its body part** (`utils/partsBody.js`,
+      `controlColoursOnBody`): a meter's housing, else its face, track or indicator; a button's
+      key, else its housing. The Animation tab names the part under the frames. A knob drawn with
+      parts still paints nothing from a frame on the whole control: its renderer resets the colours
+      itself, a gap left for another day.

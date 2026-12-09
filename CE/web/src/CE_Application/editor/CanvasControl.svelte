@@ -115,7 +115,8 @@
   import { systemReducedMotion } from '../stores/reducedMotion.js';
   import { noteAnimationsFired, animationPlays, requestAnimationPlay } from '../stores/animationActivity.js';
   import { splitText, textEffectSpan, textPieceStyles, reelColumns, REEL_WINDOW, odometerChanged, wordsHistory } from '../utils/textEffects.js';
-  import { createKeyframePlayer, animationDeclaration, colourVariables } from '../utils/keyframeAnimation.js';
+  import { createKeyframePlayer, animationDeclaration, colourVariables, controlColoursOnBody } from '../utils/keyframeAnimation.js';
+  import { bodyPartOf } from '../utils/partsBody.js';
   import { transport } from '../stores/transport.js';
   import {
     getMouseSection,
@@ -2257,6 +2258,9 @@
   // has any sets them; then it and every part set all four, so a pulse stays where it was put.
   let keyframeColours = $derived(activeKeyframes?.colours?.size ? activeKeyframes.colours : null);
   let rootColourCSS = $derived(keyframeColours ? colourVariables(keyframeColours.get('') ?? null) : '');
+  // A meter or button drawn with its parts has no face of its own: the control's fill frames paint the
+  // part that stands for it, its case or its key (utils/partsBody.js).
+  let anatomyColours = $derived(keyframeColours && hasAnatomy ? controlColoursOnBody(keyframeColours, bodyPartOf(renderControl)) : keyframeColours);
   let canvasTransformCSS = $derived.by(() => {
     const transforms = [];
     if (Math.abs(displayRotation) > 0.001) transforms.push(`rotate(${displayRotation}deg)`);
@@ -3957,7 +3961,7 @@
     {/if}
     {#if hasAnatomy}
       <ControlAnatomy control={renderControl} runtime={interactionRuntime} {drawnValue} width={displayW} height={displayH} checked={interactionRuntime ? lampLit : behavior?.defaultValue === true} label={rawTextContent} captionShown={captionShownByLabel} partTexts={activeKeyframes?.texts ?? null}
-        partAnimations={activeKeyframes?.parts ?? null} partColours={keyframeColours} partTransitions={activeTransitions?.partTransitions ?? null} />
+        partAnimations={activeKeyframes?.parts ?? null} partColours={anatomyColours} partTransitions={activeTransitions?.partTransitions ?? null} />
     {/if}
     {#if background && !separateBackground && !hasAnatomy}
       <BackgroundRenderer {background} width={displayW} height={displayH} absorbFill={!!absorbedFillCSS} reducedMotion={patternsStill} patternAnimations={activeKeyframes?.patterns ?? null} patternTiming={activeTransitions?.rootTransitions?.get?.('colour') ?? null} {imageMoves} />

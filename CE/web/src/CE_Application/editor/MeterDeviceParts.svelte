@@ -1,7 +1,9 @@
 <script>
   /**
    * A meter drawn with its own parts (models/meterDeviceParts.js), in the form frame's 160 by 100
-   * units: ControlAnatomy places the frame, as it does for a form. Its reading is a Label of its own.
+   * units, or for a bar meter in `frame`, its box's own proportions (utils/meterBoxLayout.js, the
+   * parts handed on laid out in it): ControlAnatomy places the frame, as it does for a form. Its
+   * reading is a Label of its own.
    * What each part draws at the reading comes from utils/meterParts.js; this paints it, each part
    * with its fill, a gradient laid over it, a border and a finish, its lit cells and its zone in
    * the active colour, and where the meter's colour zones decide, in theirs. A scale's numerals are
@@ -34,10 +36,11 @@
   import { numeralPieces, wordPieces, wordsSplit } from '../utils/svgWords.js';
   import { measureLetters } from './measureLetters.js';
 
-  let { parts = {}, p = 0, peak = null, figures = '0', meter = {}, uid = 'meter', partAnimations = null, partColours = null, partTransitions = null, partTexts = null } = $props();
+  let { parts = {}, p = 0, peak = null, figures = '0', meter = {}, uid = 'meter', partAnimations = null, partColours = null, partTransitions = null, partTexts = null,
+    frame = METER_FRAME } = $props();
 
-  const W = METER_FRAME.width;
-  const H = METER_FRAME.height;
+  let W = $derived(frame.width);
+  let H = $derived(frame.height);
 
   function css(value, fallback = 'transparent') {
     const raw = String(value ?? '').trim().replace(/^#/, '');
@@ -83,7 +86,7 @@
       const background = part?._children?.Background ?? null;
       const fill = background?._children?.Fill ?? {};
       const border = background?._children?.Border ?? {};
-      const drawing = meterPartDrawing(name, part, { p, peak, figures, meter });
+      const drawing = meterPartDrawing(name, part, { p, peak, figures, meter, frame });
       const opacity = numberOr(part.opacity, 1);
       const activeColour = String(part.activeColour ?? '').trim();
       // The base paths in the part's own paint, and those the meter's zones colour, apart.
@@ -96,7 +99,7 @@
         zoned: drawing.paths.filter((path) => path.role === 'base' && path.colour).map((path) => ({ d: path.d, colour: css(path.colour) })),
         lit: drawing.paths.filter((path) => path.role === 'lit'),
         zone: drawing.paths.filter((path) => path.role === 'zone').map((path) => path.d).join(' '),
-        litOffset: meterLitOffset(part),
+        litOffset: meterLitOffset(part, frame),
         // A fill that is a gradient only (Fill Type: Gradient) shows no colour under it.
         colour: fill.solidEnabled === false ? 'transparent' : css(fill.colour, 'transparent'),
         textColour: css(drawing.textColour ?? fill.colour, 'transparent'),
@@ -198,7 +201,7 @@
     if (!(box?.w > 0) || !(box?.h > 0)) return null;
     const lit = drawing.paths.some((path) => path.role === 'lit') && String(part?.activeColour ?? '').trim();
     const colour = lit ? part.activeColour : part?._children?.Background?._children?.Fill?.colour;
-    const spec = renderedMeterPartSpec(part, { colour, topColour: part?.renderTopColour || null, lamp: $activeControlSet?.lamp, name });
+    const spec = renderedMeterPartSpec(part, { colour, topColour: part?.renderTopColour || null, lamp: $activeControlSet?.lamp, name, frame });
     if (!spec) return null;
     const big = Math.max(box.w, box.h);
     const frame = renderedFrame(spec);

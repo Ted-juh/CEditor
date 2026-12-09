@@ -1029,6 +1029,21 @@ export function animationDeclaration(list, { svg = false, extra = [], origin = n
 }
 
 /**
+ * The control's own fill frames (`colours`, part to channels, '' the control) moved onto `body`, the
+ * part that stands for a control drawn with its parts (utils/partsBody.js): its shapes paint with the
+ * shape channel, ahead of the part's own frames, so a frame aimed at the part still wins. `colours`
+ * unchanged where there is no body or nothing on the control.
+ */
+export function controlColoursOnBody(colours, body) {
+  const own = colours?.get?.('');
+  if (!body || !own?.shape?.length) return colours;
+  const part = colours.get(body) ?? {};
+  const next = new Map(colours);
+  next.set(body, { ...Object.fromEntries(CHANNEL_NAMES.map((channel) => [channel, []])), ...part, shape: [...own.shape, ...(part.shape ?? [])] });
+  return next;
+}
+
+/**
  * The custom properties that carry one control's or part's colour animations to the layers that
  * paint it, and its gradient's turn and shift. All five, always — `none` where there is nothing — because they inherit: a part that
  * left them unset would paint with its control's pulse. `skip` names channels the element applies

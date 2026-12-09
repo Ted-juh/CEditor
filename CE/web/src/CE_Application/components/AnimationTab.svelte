@@ -87,6 +87,9 @@
   import { LEVEL_TRIGGER_TYPES, NOTE_TRIGGER_TYPES } from '../utils/keyframeAnimation.js';
   import { keyboardPartNames, KEYBOARD_PARTS } from '../utils/keyboardLayout.js';
   import { METER_CELL_PART, METER_DEVICE_TYPES, meterPartNames } from '../models/meterDeviceParts.js';
+  import { drawnForInspector } from '../models/controlSetFamilies.js';
+  import { activeControlSet, controlSetSources } from '../stores/controlSets.js';
+  import { bodyPartOf } from '../utils/partsBody.js';
   import { activePanel, selectedComponentIds, openAnimationDesigner } from '../stores/panels.js';
   import Maximize2 from 'lucide-svelte/icons/maximize-2';
   import { updateControlProperty, removeControlNode, getSection, applyControlPatch } from '../stores/controls.js';
@@ -243,6 +246,13 @@
     const owner = partName ? resolvedPartsOf(control)?.[partName] : control;
     const fill = owner?._children?.Background?._children?.Fill;
     return fill?.gradientEnabled === true && !!fill?.gradient;
+  });
+  // A meter or button its set draws with its parts has no face of its own: a keyframe animation on
+  // the control colours the part that stands for it (utils/partsBody.js), named under the frames.
+  let fillBody = $derived.by(() => {
+    if (!keyframes || String(selected?.targets?.[0]?.path ?? '').startsWith('Parts.')) return '';
+    if (!(selected?.frames ?? []).some((frame) => frame?.fill !== undefined)) return '';
+    return bodyPartOf(drawnForInspector(control, $activeControlSet, $controlSetSources));
   });
   // …and whether it paints an image, whose pan, zoom and spin its frames can then move.
   let paintsImage = $derived.by(() => {
@@ -1190,6 +1200,9 @@ onMount(() => {
                 {/if}
                 <FramesEditor frames={selected.frames} gradient={paintsGradient} image={paintsImage} onchange={(next) => setProp('frames', next)} />
                 <p class="hint">Scale, turn, move and fade, and two colours: fill recolours a solid fill, a shape or a line; text, its text. A gradient or an image keeps its own colours.</p>
+                {#if fillBody}
+                  <p class="hint" data-fill-body={fillBody}>Drawn with its parts, this control has no face of its own: fill colours its {fillBody[0].toUpperCase() + fillBody.slice(1)}. Play it on another part to colour that one.</p>
+                {/if}
               </div>
             </div>
           {:else if textKind}

@@ -22,6 +22,7 @@
 
 import { writable } from 'svelte/store';
 import { createRenderedLookRenderer, renderedBakeKey, renderedLookJobs, renderedLookKey } from './renderedLookCore.js';
+import { meterLaidOut } from './meterBoxLayout.js';
 
 export {
   RENDERED_BLOCK_TOPS, RENDERED_DEVICE_FRAME, RENDERED_FRAME, RENDERED_MARGIN, RENDERED_MATERIALS, RENDERED_METER_FRAME, RENDERED_PROFILES, RENDERED_TOPS,
@@ -118,7 +119,7 @@ export async function bakeRenderedLooks(controls, { lamp = null, size = 320, res
     const drawn = resolve ? resolve(control) : control;
     const parts = Object.values(drawn?._children?.Parts?._children ?? {});
     plates += parts.filter((part) => String(part?.look ?? '') === 'rendered' && part?.visible !== false).length;
-    for (const { spec, angle } of renderedLookJobs(drawn, { lamp, resolveColour })) {
+    for (const { spec, angle } of renderedLookJobs(drawn, { lamp, resolveColour, layMeter: meterLaidOut })) {
       const key = renderedBakeKey(spec, angle);
       if (images[key]) continue;
       try {

@@ -459,6 +459,17 @@ so, and keeps its rendered fields for when they are off.
 While
 the parts draw the meter, the plain meter's own fill, arc and tick settings are hidden.
 
+How the parts fit the meter's box depends on what they draw. A **bar** (a part that fills, a cursor
+that slides along, a row of lamps lit in turn) runs the length of the box and fills it across: only
+the stretch of the reading grows, so a cursor still ends where its scale ends, and a cap, a lamp or
+the legend keeps its size. Round lamps in a row stay round, with more of them along a longer bar.
+**Orientation** on the **Meter** tab then offers **Horizontal** and **Vertical**: Vertical stands the
+bar up, filling from its foot, and a column drawn standing lies down under Horizontal. A box too
+short for the drawing shows it whole instead of squeezing it. A **picture** (a needle, an arc, a
+counter's figures) keeps its shape and is fitted whole, cut to what it draws, and Orientation is not
+offered for it. A new meter or progress bar whose set draws it as a picture is placed in a box of the
+picture's shape: a console's VU meter lands about 149 by 75.
+
 Two things move a meter by itself, under **Motion** on its **Meter** tab. **Rise** and **Fall** say
 how long its drawing takes to reach a new level going up and coming back, and **Overshoot** how far
 past it the needle swings first: a VU meter's 300 ms with a little overshoot, a PPM's quick rise
@@ -478,7 +489,9 @@ size and position, effects and icon — so you can often work without the proper
 
 A **control set** is a complete visual style for the ready-made controls: the colours and, for many
 sets, the shape of the knobs and the finish of the buttons and the panel. Every new panel starts with
-**Graphite**. Choose another on the panel's **Background** tab under **Control set**; every control that
+**Graphite**, whose meters and progress bars are drawn plain, with every orientation and colour
+setting of their own; **Control design** on a meter's **Core** tab gives one the bar's parts
+instead. Choose another on the panel's **Background** tab under **Control set**; every control that
 has not been given its own look follows the change. On a control's **Core** tab, **Control design**
 pins that one control to a different design, form and size.
 
@@ -1927,6 +1940,11 @@ There are four kinds, and two more for what a value draws:
   **pan** it across or down (percent of the box), **zoom** it and **spin** it, inside its clip: a
   slow push into a photograph, or a dial face turning behind the knob. **Image drift** and **Image
   spin** in the Animation Designer's **Paint** effects are ready-made ones.
+  A control drawn with its parts (a meter or a button from most sets) has no face of its own for a
+  colour frame on the whole control to paint, so its fill colours the part that stands for it: a
+  meter's housing (else its face, its track, its indicator), a button's key (else its housing). The
+  Animation tab names that part under the frames. To colour another part, play the animation on
+  that part.
 - **Sequence** — a timeline of keyframes on several tracks, which you can scrub with a playhead.
 - **Text** — an effect on the control's words themselves: **Typewriter**, **Explode**, **Roll**,
   **Push**, **Wipe**, **Crossfade**, **Shimmer**, **Part**, **Reel**, **Odometer**, **Fly** and

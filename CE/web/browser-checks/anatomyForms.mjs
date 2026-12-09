@@ -1,6 +1,7 @@
 /**
  * Anatomy forms, checked where they are drawn: a button or switch reads at the sizes people give it
- * (utils/anatomyLayout.js), and the flat disc knob shows its value.
+ * (utils/anatomyLayout.js), a bar meter fills its box lying or standing (utils/meterBoxLayout.js),
+ * and the flat disc knob shows its value.
  *
  * The forms are drawn in a fixed 160 by 100 frame, device above caption. Scaled whole into a
  * button's usual 132 by 40, the frame met the box at 0.4: a sliver of a device and a 4px caption,
@@ -115,6 +116,42 @@ try {
     console.log(`  ok  ${id}: buttons and switches read at ${shown.sizes.map(([w, h]) => `${w}x${h}`).join(', ')}`);
   }
 
+  // A meter drawn with parts fills its box (utils/meterBoxLayout.js): Frost's glass and Ivory's ruler,
+  // half way, lying in a new panel's 220 by 34 and standing in a 34 by 200 set to Vertical. Frost's
+  // glass is drawn standing, so lying it is turned. Fitted whole in the 160 by 100 frame, as before,
+  // it was a 22 by 28 px column in the first box and a 14 by 17 px one in the second.
+  const meters = async (set) => {
+    const shown = await page.evaluate((s) => window.__controlSetShot.showMeters(s), set);
+    await page.waitForFunction((n) => document.querySelectorAll('[data-control-id] svg.anatomy').length >= n, shown.controls, { timeout: 30000 });
+    await page.waitForTimeout(300);
+    return page.evaluate((ids) => ids.map((id) => {
+      const root = document.querySelector(`[data-control-id="${id}"]`);
+      const rect = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+      return { box: rect(root), parts: Object.fromEntries([...root.querySelectorAll('svg.anatomy [data-part]')].map((g) => [g.getAttribute('data-part'), rect(g)])) };
+    }), shown.ids);
+  };
+  const [frostLying, frostStanding] = await meters('frost');
+  for (const [where, m, along] of [['lying', frostLying, 'x'], ['standing', frostStanding, 'y']]) {
+    const size = along === 'x' ? 'w' : 'h';
+    const { track, indicator } = m.parts;
+    assert.ok(track && indicator, `Frost ${where}: a groove and a fill (${Object.keys(m.parts)})`);
+    assert.ok(inside(track, m.box, 1), `Frost ${where}: the groove inside the box`);
+    assert.ok(track[size] >= 0.95 * m.box[size], `Frost ${where}: the groove runs the box, ${track[size].toFixed(1)} of ${m.box[size]}`);
+    const share = indicator[size] / track[size];
+    assert.ok(share > 0.4 && share < 0.6, `Frost ${where}: half full fills half the groove (${share.toFixed(2)})`);
+    // From its start: the left lying, the foot standing.
+    const gap = along === 'x' ? indicator.x - track.x : (track.y + track.h) - (indicator.y + indicator.h);
+    assert.ok(gap >= 0 && gap < 6, `Frost ${where}: the fill starts at the groove's ${along === 'x' ? 'left' : 'foot'} (${gap.toFixed(1)} px)`);
+  }
+  const [ivoryLying, ivoryStanding] = await meters('ivory');
+  for (const [where, m, along] of [['lying', ivoryLying, 'x'], ['standing', ivoryStanding, 'y']]) {
+    const { scale, indicator } = m.parts;
+    const mid = (r) => (along === 'x' ? r.x + r.w / 2 : r.y + r.h / 2);
+    assert.ok(Math.abs(mid(indicator) - mid(scale)) < 2, `Ivory ${where}: the cursor half way along its scale (${mid(indicator).toFixed(1)}, ${mid(scale).toFixed(1)})`);
+    assert.ok((along === 'x' ? scale.w / m.box.w : scale.h / m.box.h) > 0.9, `Ivory ${where}: the scale runs the box`);
+  }
+  console.log('  ok  a bar meter drawn with parts fills its box, lying and standing');
+
   // Graphite's knob, at the specimen's values and at zero: the arc's end and the pointer line lie on
   // one ray from the centre.
   const knobs = async () => {
@@ -153,7 +190,7 @@ try {
   assert.ok(atZero.length >= 1 && atZero.every((knob) => noLength(knob.arc)), `a knob at zero draws no arc: ${JSON.stringify(atZero)}`);
   console.log('  ok  Graphite\'s knob draws its value as an arc that ends where its pointer points');
   assert.deepEqual(errors, [], 'the page must render without throwing');
-  console.log('anatomyForms: buttons and switches read at the sizes people give them; the knob shows its value');
+  console.log('anatomyForms: buttons and switches read at the sizes people give them; meters fill their boxes; the knob shows its value');
 } finally {
   await browser.close();
   server.close();
