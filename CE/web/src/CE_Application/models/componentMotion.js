@@ -30,6 +30,7 @@ import {
   PIXEL_ENTRY_EFFECTS, PIXEL_ENTRY_LABELS, PIXEL_TEST_SIGNALS, PIXEL_TEST_SIGNAL_LABELS,
 } from '../utils/pixelEffects.js';
 import { fieldShown, selectOptions, toggleOn } from '../utils/inspectorFields.js';
+import { flatControls } from '../utils/containment.js';
 
 const ANIM_PRESETS = [['wave', 'Wave'], ['scanner', 'Scanner'], ['rain', 'Rain'], ['starfield', 'Starfield'], ['spinner', 'Spinner'], ['plasma', 'Plasma']];
 const animPreset = (values) => String(values?.animMode ?? 'off') === 'preset';
@@ -261,3 +262,30 @@ export function settingWords(path, value) {
   const shown = typeof value === 'string' ? value : JSON.stringify(value);
   return `${name.charAt(0).toUpperCase()}${name.slice(1)}: ${shown}`;
 }
+
+/**
+ * What of each control's own motion has no place on a scene's clock, and so is none of its scenes: its
+ * transitions, which ease a state change rather than play over time (a Knob's Lift, Grip and Readout),
+ * and its component's own motion, settings of its section (above: a Tab container's Slide). The
+ * Designer lists them under Controls' own, off the timeline, with the way into the Animation tab, where
+ * they are edited. `[{ controlId, name, transitions, motion }]`, each a list of words, for the controls
+ * that have any.
+ *
+ * Here rather than in utils/sceneModel.js beside the scenes: the panel runtime and every control's
+ * renderer import sceneModel.js, so the exported player does, and this reads the inspector's field sets
+ * (motionSummary's words), 74 kB a running panel has no other use for.
+ */
+export function controlsOffTimeline(controls) {
+  const out = [];
+  for (const control of flatControls(controls ?? [])) {
+    const controlId = control?._children?.Core?.id;
+    if (!controlId) continue;
+    const transitions = Object.entries(control._children.Animations?._children ?? {})
+      .filter(([, node]) => String(node?.kind ?? 'transition') === 'transition')
+      .map(([name]) => name);
+    const motion = motionSummary(control).sections.flatMap(({ on }) => on.map((item) => item.words));
+    if (transitions.length || motion.length) out.push({ controlId, name: String(control._children.Core.name || controlId), transitions, motion });
+  }
+  return out;
+}
+

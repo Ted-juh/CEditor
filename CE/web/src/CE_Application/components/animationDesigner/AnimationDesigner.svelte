@@ -65,8 +65,8 @@
     SCENE_EFFECTS, SCENE_EFFECT_CATEGORIES, sceneEffect, effectFromPreset, newScene, newClip, addClip, moveClip,
     patternPlacesOf, effectOnlyMoves,
     resizeClip, removeClip, duplicateClip, setClipEffect, setClipTarget, tracksOf, controlScenes, clipAnimation, targetLabel,
-    controlsOffTimeline,
   } from '../../utils/sceneModel.js';
+  import { controlsOffTimeline } from '../../models/componentMotion.js';
   import { flatControls, flatControlsWithPanelRects } from '../../utils/containment.js';
   import { buildSolidStyle, buildGradientStyle, buildLayerStyle } from '../../utils/backgroundCSS.js';
 

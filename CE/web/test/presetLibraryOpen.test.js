@@ -76,7 +76,7 @@ test('a preset goes on a panel named by id, as the Animation Designer puts one o
 });
 
 test('the Designer lists off the timeline what has no place on it: transitions and a component\'s own motion', async () => {
-  const { controlsOffTimeline } = await import('../src/CE_Application/utils/sceneModel.js');
+  const { controlsOffTimeline } = await import('../src/CE_Application/models/componentMotion.js');
   const knob = createControl('Knob', { name: 'Cutoff' });
   knob._children.Animations._children.lift = { _type: 'Animation', name: 'lift', kind: 'transition', trigger: { type: 'stateChange', to: ['hover'] }, targets: [] };
   knob._children.Animations._children.glow = { _type: 'Animation', name: 'glow', kind: 'keyframes', trigger: { type: 'always' }, targets: [], frames: [] };

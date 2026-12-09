@@ -19,11 +19,11 @@ import * as FIELD_SETS from '../src/CE_Application/models/inspectorFieldSets.js'
 import CrossfaderEditor from '../src/CE_Application/sections/CrossfaderEditor.svelte';
 import ChordPadEditor from '../src/CE_Application/sections/ChordPadEditor.svelte';
 
-const { KINETIC_FIELDS, CROSSFADER_FIELDS, CROSSFADER_HANDLE_FIELDS, CROSSFADER_RETURN_FIELDS, scriptRangeOf } = FIELD_SETS;
+const { KINETIC_FIELDS, CROSSFADER_FIELDS, CROSSFADER_HANDLE_FIELDS, CROSSFADER_RETURN_FIELDS } = FIELD_SETS;
 const CROSSFADER_ALL = [...CROSSFADER_HANDLE_FIELDS, ...CROSSFADER_FIELDS, ...CROSSFADER_RETURN_FIELDS];
 /** Every field set, with the model section it edits — all of them, so a new section is covered. */
 const SETS = Object.entries(FIELD_SETS.FIELD_SETS);
-import { COMPONENT_FAMILIES } from '../src/CE_Application/scripting/componentVerbs.js';
+import { COMPONENT_FAMILIES, scriptFieldRange } from '../src/CE_Application/scripting/componentVerbs.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import KineticEditor from '../src/CE_Application/sections/KineticEditor.svelte';
 
@@ -113,7 +113,7 @@ test('the scripting API reads its ranges from the field sets, so the two cannot 
   // channel, modCc, echoChannel; Chord Pad inversion, noteSpan, gridCols, octave, velocity, channel,
   // strum, echoChannel; Meter valuePrecision; Mod Matrix step.
   assert.equal(linked, 29);
-  assert.throws(() => scriptRangeOf('Kinetic', 'gravityy'), /no ranged field Kinetic.gravityy/, 'a verb naming a field that is not here fails at load');
+  assert.throws(() => scriptFieldRange('Kinetic', 'gravityy'), /no ranged field Kinetic.gravityy/, 'a verb naming a field that is not here fails at load');
 });
 
 test('a script may reach further than the inspector, never less far', () => {

@@ -56,7 +56,8 @@
   import { LICENCE_NOTICE, SIGNING_NOTICE } from '../utils/legalNotices.js';
   import { presetLibrary } from '../stores/presetLibrarian.js';
   import { bakeProgramBank, bakeReport, MAX_PROGRAMS } from '../utils/programBank.js';
-  import { panelModules, panelModuleCost, allModules, isExtensionModule } from '../scripting/panelApi.js';
+  import { panelModules, allModules, isExtensionModule } from '../scripting/panelApiRuntime.js';
+  import { panelModuleCost } from '../scripting/panelModuleCost.js';
   import { missingExtensionsFor } from '../scripting/extensionModules.js';
   import {
     scriptModules, scriptModuleProblems, browseForScriptModule,

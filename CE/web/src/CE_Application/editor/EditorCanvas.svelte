@@ -47,8 +47,14 @@
   import { canOpenDocumentationWindow } from '../bridge/documentationWindow.js';
   import { isEditorShortcutFocus } from '../utils/editorShortcutFocus.js';
   import { isTextEntryTarget } from '../utils/textEntry.js';
-  import BehaviorDesigner from './BehaviorDesigner.svelte';
-  import AnimationDesigner from '../components/animationDesigner/AnimationDesigner.svelte';
+  // The Script and Animation Designers load when one is first opened, not with the editor. Between
+  // them they are 0.9 MB of the editor's start-up chunk (the code editor, the script API with its
+  // reference text, the Values tab's readers, the preset library, the inspector's field sets), parsed
+  // at every start for two tabs many sessions never open. A second opening finds them loaded.
+  let behaviorDesigner = null;
+  let animationDesigner = null;
+  const loadBehaviorDesigner = () => (behaviorDesigner ??= import('./BehaviorDesigner.svelte').then((m) => m.default));
+  const loadAnimationDesigner = () => (animationDesigner ??= import('../components/animationDesigner/AnimationDesigner.svelte').then((m) => m.default));
   import CustomDesignSurfaceEditor from '../sections/CustomDesignSurfaceEditor.svelte';
   import ScreenBuilderEditor from '../sections/ScreenBuilderEditor.svelte';
   import { addGuide, deleteSelectedGuide, selectedGuide } from '../stores/guides.js';
@@ -1113,23 +1119,31 @@
         <DeviceProfileDesignerV2 profileId={$activeEditorTab.id} />
       {:else if $activeEditorTab?.type === 'animation'}
         {#key $activeEditorTab.id}
-          <AnimationDesigner panelId={$activeEditorTab.id} />
+          {#await loadAnimationDesigner() then AnimationDesigner}
+            <AnimationDesigner panelId={$activeEditorTab.id} />
+          {:catch error}
+            <p class="designer-load-error" role="alert">The Animation Designer could not be loaded: {error?.message ?? error}</p>
+          {/await}
         {/key}
       {:else if $activeEditorTab?.type === 'script'}
         {#key $activeEditorTab.id}
-          <BehaviorDesigner
-            panelName={scriptPanel?.name ?? 'Scripts'}
-            panelId={scriptPanel?.id ?? null}
-            documentId={$activeEditorTab.id}
-            panel={scriptPanel}
-            controls={behaviorControls}
-            initialScripts={(scriptDoc?.scripts ?? []).filter(isSourceScript)}
-            onEnableModule={enableScriptModule}
-            onSave={() => saveActiveEditorDocument()}
-            onChange={(scripts, documentId) => {
-              updateScriptDocument(documentId, { scripts });
-              if (scriptPanel) updatePanel(scriptPanel.id, { scripts });
-            }} />
+          {#await loadBehaviorDesigner() then BehaviorDesigner}
+            <BehaviorDesigner
+              panelName={scriptPanel?.name ?? 'Scripts'}
+              panelId={scriptPanel?.id ?? null}
+              documentId={$activeEditorTab.id}
+              panel={scriptPanel}
+              controls={behaviorControls}
+              initialScripts={(scriptDoc?.scripts ?? []).filter(isSourceScript)}
+              onEnableModule={enableScriptModule}
+              onSave={() => saveActiveEditorDocument()}
+              onChange={(scripts, documentId) => {
+                updateScriptDocument(documentId, { scripts });
+                if (scriptPanel) updatePanel(scriptPanel.id, { scripts });
+              }} />
+          {:catch error}
+            <p class="designer-load-error" role="alert">The Script Designer could not be loaded: {error?.message ?? error}</p>
+          {/await}
         {/key}
       {:else if canvasPanel}
         {#if selectedIsCustomComponent && !$previewModeEnabled}
@@ -1228,6 +1242,12 @@
 </div>
 
 <style>
+  .designer-load-error {
+    margin: 16px;
+    color: var(--red, #e5484d);
+    font-size: 12px;
+  }
+
   .editor-wrapper {
     width: 100%;
     height: 100%;

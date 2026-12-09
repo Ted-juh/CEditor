@@ -127,8 +127,8 @@ import {
   MODULES, MODULE_BY_ID, moduleMemberMap, MEMBER_MODULE, isValueMember, MEMBER_BY_ID,
   CE_API_VERSION, RUNTIME_ANY, panelModules, moduleGateMessage, modulesUsedBy, resolveModules,
   allModules, moduleById, memberMapFor, registeredExtensions, EVENT_BY_ID, optionChecks, memberPath,
-  andList, unknownOptionsMessage, CONTROL_EVENTS,
-} from './panelApi.js';
+  andList, unknownOptionsMessage, ALL_EVENTS,
+} from './panelApiRuntime.js';
 // Each section type's template: what get() checks a path against, and create's `<section>` keys.
 import { SECTION_DEFAULTS } from '../models/sectionDefaults.js';
 // The entries the app makes for a control's lists: what ce.panel.define holds a spec against.
@@ -4590,7 +4590,7 @@ function hookRefused(scriptId, verb, what, name, fn) {
 }
 
 /** What is done to a control on screen: a click, the pointer, the wheel. Only a live control hears it. */
-const CONTROL_EVENT_HANDLERS = new Set(CONTROL_EVENTS.map((event) => event.fn));
+const CONTROL_EVENT_HANDLERS = new Set(ALL_EVENTS.filter((event) => event.group === 'control').map((event) => event.fn));
 
 function addListener(scriptId, target, event, fn) {
   if (hookRefused(scriptId, 'ce.core.on', 'event', event, fn)) return;

@@ -1,5 +1,5 @@
 import { deriveExportParameters } from '../utils/exportParameters.js';
-import { panelModules, CE_API_VERSION } from '../scripting/panelApi.js';
+import { panelModules, CE_API_VERSION } from '../scripting/panelApiRuntime.js';
 import { extensionsToBundle } from '../scripting/extensionModules.js';
 import { ensureTs, transpileTs } from '../scripting/tsService.js';
 import { packagePanelForSharing, openSharedPanel } from './panelSharing.js';

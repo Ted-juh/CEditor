@@ -94,8 +94,11 @@ In order, each a small step that pays for itself:
    Only the LCD and Pixel editors are parsed now; at 1,300 lines each they are the ones to move when
    they are next edited, not before.
 3. **One range for the inspector and the scripting API.** *Done, 2026-09-29.* A ranged field is
-   now also where a script verb gets its range: `componentVerbs.js` reads `scriptRangeOf(section,
-   key)` from `models/inspectorFieldSets.js` instead of repeating the numbers. A script reaches the
+   now also where a script verb gets its range: `componentVerbs.js` reads `scriptFieldRange(section,
+   key)` instead of repeating the numbers. Since 2026-12-09 that reads
+   `scripting/scriptFieldRanges.generated.js`, written from the field sets by `npm run
+   gen:runtime-tables`, so that a running panel does not load the field sets themselves (74 kB of
+   labels and tooltips); `test/runtimeTables.test.js` holds the table fresh. A script reaches the
    field's own range unless the field declares a wider `script` range. Three do, as they always
    did: Kinetic's gravity (−4..4 against the inspector's 0..4), its bounce (up to 1.5 against
    100 %), and Crossfader's detent (0..1 against 0..0.5). A test holds that a script range is never

@@ -309,7 +309,7 @@ its sessions are not the control's, and no pointer reaches it.
 Library… and by the Designer's library under **Components**, judged on the control picked on the stage.
 With the Designer in front its panel is not the active one, so `applyAnimationPreset` takes `{ panelId }`;
 the Designer keeps the controls a preset went on whole in its undo snapshot, with the panel's presets, so
-one undo takes a preset off. **Controls' own** gains **Off the timeline** (`sceneModel.js`
+one undo takes a preset off. **Controls' own** gains **Off the timeline** (`componentMotion.js`
 `controlsOffTimeline`): each control's transitions and own motion, read only, with **Animation tab**.
 `browser-checks/designerLibrary.mjs`, on Knob Touch.
 

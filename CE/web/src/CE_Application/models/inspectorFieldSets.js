@@ -5,8 +5,10 @@
 // properties/FieldList.svelte draws them. `slot` entries are the editor's own snippets, kept in place.
 //
 // These are also the scripting API's ranges. componentVerbs.js reads each of these fields' min/max
-// through scriptRangeOf() below instead of repeating the numbers, so the inspector and a script
-// cannot disagree about a field. `script: { min, max }` marks the few where a script deliberately
+// instead of repeating the numbers, so the inspector and a script cannot disagree about a field. It
+// reads them from scriptFieldRanges.generated.js, which scripts/generate-runtime-tables.mjs writes
+// from these sets (`npm run gen:runtime-tables` after changing a range), so that the exported player,
+// which reaches componentVerbs.js, does not carry this file. `script: { min, max }` marks the few where a script deliberately
 // reaches further than the inspector; test/inspectorFields.test.js holds that it is never narrower,
 // and holds every select that names a `table` to exactly the values the component reads.
 
@@ -681,7 +683,6 @@ import {
   CHORDPAD_MODES, CHORDPAD_VOICINGS, CHORD_TYPES, SCALES, SCALE_LABELS,
 } from '../utils/chordPadLayout.js';
 import { SCALE_NAMES } from '../scripting/musicTheory.js';
-import { scriptRange } from '../utils/inspectorFields.js';
 
 export const KINETIC_FIELDS = [
   { key: 'running', kind: 'toggle', label: 'Run', span: 1, defaultOn: true, hint: 'Integrate the physics in preview / player.' },
@@ -1095,15 +1096,3 @@ export const FIELD_SETS = {
   Matrix: [...MATRIX_FIELDS, ...MATRIX_MOTION_FIELDS],
   Meter: [...METER_FIELDS, ...METER_VALUE_FIELDS, ...METER_FILL_FIELDS, ...METER_PEAK_FIELDS, ...METER_MOTION_FIELDS, ...METER_READOUT_FIELDS, ...METER_ARC_FIELDS],
 };
-
-/**
- * The range a script verb for `section.key` uses — read by componentVerbs.js. Throws for a field
- * that is not here or has no range, so a verb pointing at the wrong name fails at load rather than
- * quietly losing its clamp.
- */
-export function scriptRangeOf(section, key) {
-  const field = (FIELD_SETS[section] ?? []).find((entry) => entry.key === key);
-  const range = field ? scriptRange(field) : null;
-  if (!range) throw new Error(`inspectorFieldSets: no ranged field ${section}.${key} for a script verb to read`);
-  return range;
-}

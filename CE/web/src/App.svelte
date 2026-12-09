@@ -32,7 +32,6 @@
   import { runStartupUpdateCheck } from './CE_Application/stores/updateChannel.js';
   import ContextBar from './CE_Application/layout/ContextBar.svelte';
   import CutoutDebugPage from './CE_Application/debug/CutoutDebugPage.svelte';
-  import BehaviorDesigner from './CE_Application/editor/BehaviorDesigner.svelte';
   import TabBar from './CE_Application/editor/TabBar.svelte';
   import { initPanelBridge, panels, openSettingsTab, activeEditorTab, flushUnsavedSessionSnapshot, addPanel, activePanel, clearSelection, closeActiveEditorTab, openPanelFromFile, saveActiveEditorDocument, selectComponent, selectedComponentIds } from './CE_Application/stores/panels.js';
   import { get } from 'svelte/store';
@@ -460,7 +459,10 @@
 <svelte:window onkeydown={handleGlobalKeyDown} onkeyup={handleGlobalKeyUp} onresize={handleWindowResize} onbeforeunload={handleBeforeUnload} oncontextmenu={(e) => e.preventDefault()} ondragover={handleWindowDragOver} ondrop={handleWindowDrop} />
 
 {#if isBehaviorDebug}
-  <BehaviorDesigner controls={behaviorSampleControls} initialScripts={behaviorSampleScripts} />
+  <!-- Loaded only for this route: the Script Designer is not part of the editor's start (EditorCanvas). -->
+  {#await import('./CE_Application/editor/BehaviorDesigner.svelte') then { default: BehaviorDesigner }}
+    <BehaviorDesigner controls={behaviorSampleControls} initialScripts={behaviorSampleScripts} />
+  {/await}
 {:else if isCutoutDebug}
   <CutoutDebugPage />
 {:else}

@@ -248,6 +248,18 @@ export default defineConfig(({ command }) => ({
     // 4.04 MB, the Step Sequencer added 17 kB). No one module ran away. The trim worth having is the
     // script API's documentation text, most of panelApi.js, which the runtime never reads: raised
     // as its own task, to bring this chunk back down rather than to meet this number.
+    //
+    // Done on 2026-12-09, once the merge of main had taken the shared chunk to 4.59 MB, over the
+    // line again. The runtime now reads panelApiRuntime.js and a generated, word-free index of the
+    // API (panelApiIndex.generated.js); panelApi.js keeps the words and puts them back onto the same
+    // entries when the editor loads it. The script verbs read their ranges from a generated table
+    // (scriptFieldRanges.generated.js) instead of the inspector's field sets. Both are written by
+    // `npm run gen:runtime-tables`, and test/runtimeTables.test.js holds them fresh and holds the
+    // player and host entries clear of panelApi.js and inspectorFieldSets.js. The shared chunk
+    // came to 4.30 MB. The words then landed in `main`, at 4.69 MB, so the Script and Animation
+    // Designers load on first open (EditorCanvas.svelte) and take the words with them: `main` is
+    // 3.33 MB. The C++, C# and Java previews and the JS sandbox (about 250 kB) are the next trim,
+    // loaded only by a panel that has scripts in those languages.
     chunkSizeWarningLimit: 4500,
     rollupOptions: {
       // Tree-shaking off: profiling showed Rollup's `include` pass (includeCallArguments alone
