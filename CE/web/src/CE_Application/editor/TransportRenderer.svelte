@@ -217,7 +217,7 @@
     {@const px = tempoX + bpm.toFixed(1).length * bpmSize * 0.58 + 16}
     {@const py = geom.y + geom.h - 5}
     {@const len = geom.h * 0.66}
-    {@const a = (running ? pendulumAt(beats) : 0)}
+    {@const a = running ? pendulumAt(beats) : 0}
     <g class="tr-pendulum" data-angle={a.toFixed(1)} transform={`rotate(${a.toFixed(2)} ${px.toFixed(2)} ${py.toFixed(2)})`}>
       <line x1={px} y1={py} x2={px} y2={py - len} stroke={labelCss} stroke-width="1.5" stroke-linecap="round" />
       <rect x={px - 3} y={py - len * 0.62} width="6" height="4" rx="1" fill={accentCss} />
