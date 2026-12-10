@@ -61,6 +61,7 @@ const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => n
       const lights = [...el.querySelectorAll('.kb-light')];
       out[i].push({
         t: Math.round(performance.now() - t0),
+        at: performance.now(),
         down: keys.filter((k) => k.classList.contains('down')).map((k) => Number(k.dataset.key)),
         fading: lights.filter((l) => !l.classList.contains('on')).map((l) => Number(getComputedStyle(l).opacity)).filter((o) => o > 0.02 && o < 0.98).length,
         litFills: [...new Set(lights.filter((l) => l.classList.contains('on')).map((l) => l.getAttribute('fill')))],
@@ -191,30 +192,37 @@ try {
     const reveal = together[1].find((s) => s.moving > 0);
     assert.ok(reveal && reveal.moving < reveal.keyNotes.length, `only the keys in A minor: ${reveal?.moving} of ${reveal?.keyNotes.length}`);
   });
+  // This keyboard's Demo plays a phrase all the while, and each of its notes sets a ripple off from that
+  // note: the key last gone down is what a ripple runs out from (KeyboardRenderer). On CI the press
+  // landed on 60, aimed there, and the first ripple seen was the Demo's from 55, a busy runner having
+  // taken the press late (2026-12-10). So the Demo is stopped and its last ripple let run out (26 ms a
+  // key and 380 ms, about a second), and every ripple seen after the press runs out from the key the
+  // press landed on, read as it lands.
+  await kit.set(ids.Ripple, { 'Keyboard.demo': 'off' });
+  await page.waitForTimeout(1500);
   const ripple = await box(ids.Ripple);
-  // The key the press lands on, read as it lands: aimed at the middle (60), it landed on 55 with five
-  // checks at once here and on a busy CI runner (2026-12-10), the box having moved between being
-  // measured and being pressed. What is held is that the ripple starts from the key pressed.
   await page.evaluate((sel) => {
     window.__cePressedKey = null;
+    window.__cePressedAt = null;
     window.addEventListener('pointerdown', (e) => {
       const under = [...document.querySelectorAll(`${sel} [data-key]`)].filter((k) => {
         const r = k.getBoundingClientRect();
         return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
       });
       window.__cePressedKey = under.length === 1 ? Number(under[0].dataset.key) : under.map((k) => Number(k.dataset.key));
+      window.__cePressedAt = performance.now();
     }, { capture: true, once: true });
   }, inPreview(ids.Ripple));
-  const rippling = sample([ids.Ripple], 300, 30);
+  const rippling = sample([ids.Ripple], 700, 20);
   await page.mouse.click(ripple.x + ripple.w * 0.5, ripple.y + ripple.h * 0.85);
-  const run = (await rippling)[0].find((s) => s.moving > 20);
-  const pressedKey = await page.evaluate(() => window.__cePressedKey);
+  const ripples = (await rippling)[0];
+  const { pressedKey, pressedAt } = await page.evaluate(() => ({ pressedKey: window.__cePressedKey, pressedAt: window.__cePressedAt }));
+  const origin = (s) => s.keyNotes.map((note, i) => [note, parseFloat(s.delays[i])]).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+  const after = ripples.filter((s) => pressedAt != null && s.at >= pressedAt && s.moving > 20);
   check('Together: a ripple runs out from the key pressed', () => {
-    assert.ok(run, 'it plays on every key');
-    const delays = run.keyNotes.map((note, i) => [note, parseFloat(run.delays[i])]);
-    const first = delays.reduce((a, b) => (b[1] < a[1] ? b : a));
+    assert.ok(after.length, 'it plays on every key');
     assert.ok(typeof pressedKey === 'number', `one key under the press: ${JSON.stringify(pressedKey)}`);
-    assert.equal(first[0], pressedKey, `from the key pressed, ${pressedKey}: ${first[0]} first`);
+    assert.ok(after.every((s) => origin(s) === pressedKey), `from the key pressed, ${pressedKey}: ${[...new Set(after.map(origin))].join(' ')} first`);
   });
 
   // --- Not on the canvas ----------------------------------------------------------------------------
