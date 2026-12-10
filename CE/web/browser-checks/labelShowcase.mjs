@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
-import { MARQUEE_REST_MS, MARQUEE_SPEED } from '../src/CE_Application/utils/labelMotion.js';
+import { MARQUEE_REST_MS, MARQUEE_SPEED, inkAt } from '../src/CE_Application/utils/labelMotion.js';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
@@ -162,6 +162,27 @@ try {
     });
   }
 
+  // Drawn on: at each change of words the line (or the marker) starts again from nothing and grows to
+  // their width over INK_MS. Its frame at nothing is one frame, which samples 30 ms apart see only some of
+  // the time: here 'Drive' at 0 px and 'Resonance' at 10 of 114, and CI saw no underline at 2 px or under
+  // in 7.6 s (2026-12-10, a busy runner). What is held instead: after a change it is seen part-way, a
+  // tenth to nine tenths of its width (some 260 ms of the easing, nine samples or so), and the first
+  // sample after a change is no wider than inkAt of the gap since the sample before (and a frame) allows,
+  // so one standing at full width across a change fails, however late the sample. With LabelMotion's ink
+  // held at 1 it failed both (2026-12-10).
+  const drawnOnAtChange = (r, key) => {
+    const runOf = (i) => { const out = []; for (let k = i; k < r.length && r[k].words === r[i].words; k += 1) out.push(r[k]); return out; };
+    const changes = r.map((s, i) => (i > 0 && s.words && s.words !== r[i - 1].words ? i : -1)).filter((i) => i > 0);
+    const seen = changes.map((i) => {
+      const same = runOf(i);
+      const settled = Math.max(...same.map((s) => s[key]));
+      const partway = same.filter((s) => s[key] > settled * 0.1 && s[key] < settled * 0.9).length;
+      return { words: r[i].words, first: r[i][key], gap: Math.round(r[i].t - r[i - 1].t), settled, partway, n: same.length };
+    }).filter((c) => c.n > 4 && c.settled > 40);
+    assert.ok(seen.length >= 2 && seen.filter((c) => c.partway > 0).length >= 2, `${key}: ${JSON.stringify(seen)}`);
+    assert.ok(seen.every((c) => c.first <= c.settled * inkAt(c.gap + 34) + 3), `${key}: ${JSON.stringify(seen)}`);
+  };
+
   if (want('ink')) {
     ids = await open('Ink');
     await kit.preview(true);
@@ -178,7 +199,7 @@ try {
     const [marquee] = await sample([ids.Marquee], Math.min(20000, round + 300), 30);
     check('Ink: the underline drawn on from nothing to the words\' width as they change, under them', () => {
       const r = run[0];
-      assert.ok(r.some((s) => s.underline <= 2) && r.some((s) => s.underline > 40), JSON.stringify(r.map((s) => s.underline).slice(0, 20)));
+      drawnOnAtChange(r, 'underline');
       const whole = r.filter((s) => s.wordsBox && s.underlineBox && Math.abs(s.underline - s.wordsBox.w) < 2);
       assert.ok(whole.length > 10, 'as wide as the words, once drawn');
       const under = (s) => Math.abs(s.underlineBox.x - s.wordsBox.x) < 2 && s.underlineBox.y >= s.wordsBox.y + s.wordsBox.h * 0.7 && s.underlineBox.y <= s.wordsBox.y + s.wordsBox.h + 2;
@@ -186,7 +207,7 @@ try {
     });
     check('Ink: the marker swept on behind the words', () => {
       const r = run[1];
-      assert.ok(r.some((s) => s.marker <= 3) && r.some((s) => s.marker > 40));
+      drawnOnAtChange(r, 'marker');
       assert.ok(r.every((s) => s.markerZ === '-1'));
       const whole = r.filter((s) => s.wordsBox && s.markerBox && s.markerBox.w > s.wordsBox.w + 5);
       assert.ok(whole.length > 10 && whole.every((s) => s.markerBox.x < s.wordsBox.x && s.markerBox.x + s.markerBox.w > s.wordsBox.x + s.wordsBox.w), JSON.stringify(whole[0]));
