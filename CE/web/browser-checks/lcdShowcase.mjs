@@ -206,28 +206,46 @@ try {
   ids = await open('Change', { scripts: false });
   await kit.preview(true);
   await page.waitForTimeout(400);
-  /** Turns a knob round by hand (a circle inside it), watching its LCD from before to after. */
-  const turnByHand = async (knob, lcd) => {
+  /** Turns a knob round by hand (a circle inside it), watching its LCD from before to after; `way` -1 turns it back. */
+  const turnOnce = async (knob, lcd, way = 1) => {
     const [cx, cy] = await page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, inPreview(ids[knob]));
     const at = (deg) => [cx + 14 * Math.sin(deg * Math.PI / 180), cy - 14 * Math.cos(deg * Math.PI / 180)];
     // Long enough to see it settle after the hand lets go however long the turn took: a fixed 2.4 s from
     // before the turn ended with the effect still playing whenever a loaded machine slowed the turn
     // (three runs in four alone, 2026-11-30, beside the harness).
+    await page.evaluate(() => { window.__ceMoves = []; window.__ceMoveRec = () => window.__ceMoves.push(performance.now()); window.addEventListener('pointermove', window.__ceMoveRec, true); });
     const watching = sample([ids[lcd]], 3800, 16);
-    await page.mouse.move(...at(-60));
+    await page.mouse.move(...at(-60 * way));
     await page.mouse.down();
     const downAt = await page.evaluate(() => performance.now());
-    for (let k = 1; k <= 40; k += 1) { await page.mouse.move(...at(-60 + k * 3)); await page.waitForTimeout(16); }
+    for (let k = 1; k <= 40; k += 1) { await page.mouse.move(...at(way * (-60 + k * 3))); await page.waitForTimeout(16); }
     await page.mouse.up();
     const upAt = await page.evaluate(() => performance.now());
     const run = (await watching)[0];
-    return { run, late: run.filter((s) => s.at > downAt + 600 && s.at < upAt), after: run.filter((s) => s.at >= upAt), steps: new Set(run.filter((s) => s.at < upAt).map((s) => s.rows[1])).size };
+    const moves = await page.evaluate(() => { window.removeEventListener('pointermove', window.__ceMoveRec, true); return window.__ceMoves; });
+    // The longest the page went without a move of the hand, or without running at all, while it turned.
+    const times = (list) => list.filter((at) => at >= downAt && at <= upAt);
+    const gap = (list) => list.slice(1).reduce((most, at, i) => Math.max(most, at - list[i]), 0);
+    const still = Math.round(Math.max(gap(times(moves)), gap(times(run.map((s) => s.at)))));
+    return { run, still, late: run.filter((s) => s.at > downAt + 600 && s.at < upAt), after: run.filter((s) => s.at >= upAt), steps: new Set(run.filter((s) => s.at < upAt).map((s) => s.rows[1])).size };
+  };
+  // A turn is a run of changes each closer than QUIET_MS (180 ms) to the last, and a page that went
+  // longer than that without a move, or without running, has let the value settle mid-turn, which the
+  // screen rightly plays: on CI, three checks at once, it did. So a turn the machine broke is turned
+  // again, back the other way, up to four times, and the checks are of the first it did not break.
+  const turnByHand = async (knob, lcd) => {
+    let turned;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      turned = await turnOnce(knob, lcd, attempt % 2 ? -1 : 1);
+      if (turned.still < 120) break;
+    }
+    return turned;
   };
   for (const [knob, lcd, label] of [['DecodeKnob', 'Decode', 'Decode'], ['TypeOverKnob', 'TypeOver', 'Type over']]) {
     const turned = await turnByHand(knob, lcd);
     check(`${label}: a value turned by hand plays nothing while it turns, then once as it settles`, () => {
       assert.ok(turned.steps > 6, `the value moved: ${turned.steps} readings`);
-      assert.ok(turned.late.length && turned.late.every((s) => !s.fx.length), `nothing while it turns: ${turned.late.map((s) => s.fx.join('')).join(' ')}`);
+      assert.ok(turned.late.length && turned.late.every((s) => !s.fx.length), `nothing while it turns (the page still for ${turned.still} ms at most): ${turned.late.map((s) => s.fx.join('')).join(' ')}`);
       assert.ok(turned.after.some((s) => s.fx.includes('glyph')), `then once: ${turned.after.map((s) => s.fx.length).join(' ')}`);
       assert.ok(!turned.after.at(-1).fx.length, 'and settles');
     });

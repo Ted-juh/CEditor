@@ -362,12 +362,25 @@ try {
       const { updatePanelPreviewSession } = await window.__ceImport('/src/CE_Application/stores/interactionPreview.js');
       updatePanelPreviewSession(id, { valueOverrideEnabled: true, valueOverride: 0.5 });
     }, ids.Vco1Wave);
-    await kit.settle(900);
-    const named = [await words(ids.ScreenName), await words(ids.ScreenValue)];
-    const scope = await page.evaluate((list) => list.map((id) => Number(getComputedStyle(document.querySelector(`.panel-surface .canvas-control[data-control-id="${id}"]`)).opacity)), [ids.ScopeSQR, ids.ScopeTRI, ids.ScopeSAW]);
+    // Waited for, not paused for: the panel's script writes the screen and fades the scope in, and on
+    // CI, three checks at once, 900 ms found the value's line still empty. Whatever it shows by 8 s is
+    // what is checked.
+    const scopeOf = () => page.evaluate((list) => list.map((id) => Number(getComputedStyle(document.querySelector(`.panel-surface .canvas-control[data-control-id="${id}"]`)).opacity)), [ids.ScopeSQR, ids.ScopeTRI, ids.ScopeSAW]);
+    let named = [];
+    let scope = [];
+    for (const until = Date.now() + 8000; ;) {
+      named = [await words(ids.ScreenName), await words(ids.ScreenValue)];
+      scope = await scopeOf();
+      if ((named[0] === 'VCO1 WAVE' && named[1] === 'TRI' && scope[1] > 0.9 && scope[0] < 0.1 && scope[2] < 0.1) || Date.now() > until) break;
+      await page.waitForTimeout(100);
+    }
     await midiIn('C0 29');
-    await kit.settle(1000);
-    const program = await words(ids.ScreenProgram);
+    let program = '';
+    for (const until = Date.now() + 8000; ;) {
+      program = await words(ids.ScreenProgram);
+      if (program === 'PROGRAM 042' || Date.now() > until) break;
+      await page.waitForTimeout(100);
+    }
     const errors = await errorsInConsole();
     check('minilogue xd: once enabled, the screen names the touched control and its choice, and the scope shows that wave', () => {
       assert.equal(banner, 1);

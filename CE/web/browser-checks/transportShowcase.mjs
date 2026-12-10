@@ -137,7 +137,11 @@ try {
     const run = await sample([ids.BeatFlash, ids.BeatLamps, ids.Pendulum, ids.DownbeatRing], 4500, 20);
     await shot('transport-2-beat');
     check('Beat: the face flashes on the beat; the lamps count the bar; the pendulum swings end to end; a ring each bar', () => {
-      assert.ok(run[0].some((s) => s.flash > 0.2) && run[0].some((s) => s.flash === 0));
+      // Counted as flashes, each a rise from dark: a beat's flash lasts a quarter of it (150 ms at 100
+      // bpm), and some seven beats come in the 4.5 s. Not as a flash over 0.2, which only the first
+      // 25 ms of a downbeat reaches, twice in the run: three checks at once on CI drew no frame in either.
+      const flashes = run[0].filter((s, i) => i && s.flash > 0 && run[0][i - 1].flash === 0).length;
+      assert.ok(flashes >= 4 && run[0].some((s) => s.flash === 0), `${flashes} flashes`);
       assert.deepEqual([...new Set(run[1].map((s) => s.lit))].sort(), [0, 1, 2, 3]);
       const angles = run[2].map((s) => s.angle);
       assert.ok(Math.min(...angles) < -24 && Math.max(...angles) > 24, `${Math.min(...angles)} to ${Math.max(...angles)}`);
