@@ -109,6 +109,7 @@ inline constexpr ColourField kColourFields[] = {
     { "Font", "overlinecolour", true, true, false },
     { "Font", "strikethroughcolour", true, true, false },
     { "Font", "underlinecolour", true, true, false },
+    { "Frame", "accentcolour", false, true, false },
     { "Grid", "colour", false, true, false },
     { "Harmoniser", "addedcolour", false, true, false },
     { "Harmoniser", "blackcolour", false, true, false },
@@ -136,6 +137,7 @@ inline constexpr ColourField kColourFields[] = {
     { "Kinetic", "labelcolour", false, true, false },
     { "Kinetic", "trailcolour", false, true, false },
     { "Kinetic", "wallcolour", false, true, false },
+    { "Label", "markercolour", false, true, false },
     { "Listbox", "accentcolour", true, true, false },
     { "Looper", "gridcolour", false, true, false },
     { "Looper", "labelcolour", false, true, false },
@@ -210,6 +212,7 @@ inline constexpr ColourField kColourFields[] = {
     { "Router", "gridcolour", false, true, false },
     { "Router", "inputcolour", false, true, false },
     { "Router", "labelcolour", false, true, false },
+    { "ScrollArea", "accentcolour", false, true, false },
     { "ScrollArea", "thumbcolour", false, true, false },
     { "ScrollArea", "trackcolour", false, true, false },
     { "Setlist", "currentcolour", false, true, false },
@@ -329,6 +332,13 @@ inline constexpr const char* kSectionTemplates =
     "\"Harmoniser\":{\"_type\":\"Harmoniser\",\"shape\":[0,0,0],\"degreeChords\":{}},"
     "\"Recorder\":{\"_type\":\"Recorder\",\"slots\":[],\"chain\":[],\"take\":{\"events\":[],\"pending\":{}}},"
     "\"SplitZone\":{\"_type\":\"SplitZone\",\"zones\":[{\"ccList\":[]},{\"ccList\":[]}]},"
+    "\"Frame\":{\"_type\":\"Frame\"},"
+    "\"Image\":{\"_type\":\"Image\"},"
+    "\"Progress\":{\"_type\":\"Progress\"},"
+    "\"Spinner\":{\"_type\":\"Spinner\"},"
+    "\"TextInput\":{\"_type\":\"TextInput\"},"
+    "\"Combobox\":{\"_type\":\"Combobox\"},"
+    "\"Label\":{\"_type\":\"Label\"},"
     "\"Panic\":{\"_type\":\"Panic\"},"
     "\"Transport\":{\"_type\":\"Transport\"},"
     "\"Constraint\":{\"_type\":\"Constraint\",\"members\":[{},{},{}]},"
@@ -576,6 +586,7 @@ inline constexpr Token kBaseControlSetTokens[] = {
     { "border.surface", "66FFFFFF" },
     { "border.field", "665B5B5B" },
     { "border.mixed", "FFFFD166" },
+    { "control.readout", "{control.cap}" },
     { "section.surface", "{surface}" },
 };
 

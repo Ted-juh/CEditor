@@ -8,6 +8,9 @@
   import NumberCell from '../properties/NumberCell.svelte';
   import Siren from 'lucide-svelte/icons/siren';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { PANIC_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -54,6 +57,11 @@
     <PropertyCell label="" span={4} hint="Sound-off is sent before notes-off, so long release tails are cut too." compact>
       <div class="note">Sends {count} message{count === 1 ? '' : 's'} on the 'mainSynth' role</div>
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a message sent (utils/panicMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={PANIC_MOTION_FIELDS} values={p} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

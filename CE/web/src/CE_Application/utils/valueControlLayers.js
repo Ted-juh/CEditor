@@ -44,6 +44,7 @@ import { formLayersRefusal } from '../models/formAsParts.js';
 import { BUTTON_DEVICE_PARTS, DEVICE_FRAME } from '../models/buttonDeviceParts.js';
 import { METER_DEVICE_PARTS, METER_FRAME } from '../models/meterDeviceParts.js';
 import { meterLitOffset, meterPartDrawing, meterZoneColour } from './meterParts.js';
+import { meterBoxPlan, meterPartsInPlan } from './meterBoxLayout.js';
 import { REVEAL_ALL_MASK_SRC } from './partMask.js';
 import { decibelPosition, meterArcAngle, meterFillColourAt, meterSegmentCenter, meterTickLabel, meterTicks, meterZones } from './meterLayout.js';
 import { normalLineHeight } from './textLineHeight.js';
@@ -2024,21 +2025,26 @@ export function meterDeviceLayersRefusal(resolved) {
 
 /**
  * A meter drawn with device parts (models/meterDeviceParts.js, utils/meterParts.js) as layers, placed
- * as ControlAnatomy fits the 160 by 100 frame in the box: each part a path layer in its own box,
+ * as ControlAnatomy places them: a bar meter laid out in the box's own proportions
+ * (utils/meterBoxLayout.js), a picture's 160 by 100 frame fitted whole: each part a path layer in its own box,
  * swinging (a needle) or sliding (a pointer, a marker) with the reading, a fill growing from its edge,
  * lit cells each lit from its own level, a scale's marks and numerals, and a fixed legend. Its reading
  * is a Label of its own (utils/labelShows.js), which comes in as a text layer of its own.
  */
 export function meterDeviceLayers({ resolved, styled = resolved, rect, channel, prefix, zIndex, uniqueName }) {
-  const geometry = resolved?._children?.Parts?._children ?? {};
-  const colours = styled?._children?.Parts?._children ?? geometry;
   const meter = resolved?._children?.Meter ?? {};
   const width = Math.max(1, rect.width);
   const height = Math.max(1, rect.height);
+  const designed = resolved?._children?.Parts?._children ?? {};
+  // The same plan lays out the parts as styled (their colours), so both stand where the panel draws them.
+  const lay = meterBoxPlan(designed, width, height, { orientation: meter.orientation });
+  const geometry = meterPartsInPlan(lay, designed);
+  const colours = meterPartsInPlan(lay, styled?._children?.Parts?._children ?? designed);
+  const frame = lay?.frame ?? METER_FRAME;
   const origin = { x: rect.x, y: rect.y };
   const source = `channel.${channel}.normalized`;
-  const W = METER_FRAME.width;
-  const H = METER_FRAME.height;
+  const W = frame.width;
+  const H = frame.height;
   const S = Math.min(width / W, height / H);
   const ox = (width - W * S) / 2;
   const oy = (height - H * S) / 2;
@@ -2161,7 +2167,7 @@ export function meterDeviceLayers({ resolved, styled = resolved, rect, channel, 
     if (byLevel) zoneMarks.push(mark);
     const fill = styledPart?._children?.Background?._children?.Fill ?? {};
     const textColour = fill.colour ?? 'FFFFFFFF';
-    const rest = meterPartDrawing(name, part, { p: 0, meter });
+    const rest = meterPartDrawing(name, part, { p: 0, meter, frame });
     const box = rest.box;
     if (!(box.w > 0 && box.h > 0)) continue;
     const pivot = { x: box.x + (num(part.pivotX, 50) / 100) * box.w, y: box.y + (num(part.pivotY, 50) / 100) * box.h };
@@ -2260,7 +2266,7 @@ export function meterDeviceLayers({ resolved, styled = resolved, rect, channel, 
       const parts = part?._children?.Background?._children ?? {};
       const litColour = String(styledPart.activeColour ?? part.activeColour ?? '').trim() || fill.colour;
       const litOpacity = part.activeOpacity != null ? num(part.activeOpacity, 1) : opacity;
-      const offset = meterLitOffset(part);
+      const offset = meterLitOffset(part, frame);
       const bottom = String(part.lightFrom ?? 'left') === 'bottom';
       const cells = devicePatternCells(String(part.pattern ?? 'solid'), box.x, box.y, box.w, box.h, {
         count: part.patternCount, rows: part.patternRows, cellWidth: part.cellWidth, cellHeight: part.cellHeight,

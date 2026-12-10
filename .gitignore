@@ -58,3 +58,11 @@ build-installer.log
 # Python bytecode (the Blender add-on and its test, run from the checkout)
 __pycache__/
 *.pyc
+
+# What each run of the component behaviour harness writes (browser-checks/componentBehavior.mjs): the panels
+# its cases save and reopen, its workers' folders, and a failed case's screenshot. results.json is tracked
+# and rewritten by every run; the few files of these kinds committed before stay tracked.
+/work/component-behavior/worker-*/
+/work/component-behavior/ctrl_*.cepanel
+/work/component-behavior/*.png
+/CE/web/browser-checks/.state/

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "a7f46a5b",
+  "fingerprint": "bbaf801b",
   "set": {
     "id": "atlas",
     "name": "Atlas",
@@ -71,6 +71,7 @@
       "display.screen": "FF0E1A2C",
       "display.backlight": "FF2B3545",
       "panel.surface": "FF172D3B",
+      "control.readout": "{control.cap}",
       "section.surface": "FF12232E"
     },
     "lamp": {
@@ -374,6 +375,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "JetBrains Mono",
           "Background.Fill.gradientEnabled": false,
@@ -399,6 +401,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "JetBrains Mono",
           "Background.Fill.gradientEnabled": false,
@@ -461,6 +464,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

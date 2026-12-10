@@ -6,7 +6,7 @@
   import { NOTE_SHARP, NOTE_FLAT, useFlats, noteName } from '../utils/chordPadLayout.js';
   import FieldList from '../properties/FieldList.svelte';
   import {
-    NOTERIBBON_APPEARANCE_FIELDS, NOTERIBBON_KEYBOARD_FIELDS, NOTERIBBON_PERFORMANCE_FIELDS,
+    NOTERIBBON_APPEARANCE_FIELDS, NOTERIBBON_KEYBOARD_FIELDS, NOTERIBBON_PERFORMANCE_FIELDS, NOTERIBBON_MOTION_FIELDS,
   } from '../models/inspectorFieldSets.js';
   import PropertyCell from '../properties/PropertyCell.svelte';
   import PanelKeyCell from '../properties/PanelKeyCell.svelte';
@@ -81,6 +81,11 @@
 
   <PropertySection title="Performance" icon={Activity}>
     <FieldList fields={NOTERIBBON_PERFORMANCE_FIELDS} values={r} {set} slots={{ bendNote, echoColour, info }} />
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never sent (utils/noteRibbonMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={NOTERIBBON_MOTION_FIELDS} values={r} {set} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

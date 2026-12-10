@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "3cdbbb89",
+  "fingerprint": "8da4e6b1",
   "set": {
     "id": "balance",
     "name": "Balance",
@@ -71,6 +71,7 @@
       "border.field": "66807A6E",
       "border.mixed": "FFB98A00",
       "panel.surface": "FFEEECE4",
+      "control.readout": "{control.cap}",
       "section.surface": "FFF4F3ED"
     },
     "lamp": {
@@ -336,6 +337,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "DM Sans",
           "Background.Fill.gradientEnabled": false,
@@ -361,6 +363,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "DM Sans",
           "Background.Fill.gradientEnabled": false,
@@ -423,6 +426,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

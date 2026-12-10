@@ -1,0 +1,341 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "85eb71fb-c0b5-4e1a-9f3d-85eb71fb85eb",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Pixel Display Phosphor",
+  "scriptId": "component_pixel-phosphor",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 346,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF242B36",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [
+    {
+      "id": "component_pixel-phosphor_1",
+      "name": "Pages",
+      "language": "javascript",
+      "source": "// Turns the burn-in display's page every five seconds: what each page showed that long stays\n// faintly on the other, and heals.\nconst screens = [\"BurnIn\"];\nconst page = {};\nfunction turn() {\n  for (const name of screens) {\n    page[name] = ((page[name] ?? 1) % 2) + 1;\n    ce.components.pixel.layout(name, page[name]);\n  }\n  after(5000, turn);\n}\nafter(5000, turn);\n"
+    }
+  ],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "digital-grid"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1786799867000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pixel Display · Phosphor","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1786799867001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"how its dots glow and go out. The burn-in display turns its page every five seconds.","_children":{"Fill":{"colour":"FFAFC7A8"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Afterglow","id":"ctrl_1786799867002","description":"Afterglow: a dot fades as it goes out, leaving trails behind what moves.","controlType":"PixelDisplay"},
+        "Transform": {"x":60,"y":96,"height":136},
+        "Pixel": {"elements":[{"id":"el_afterglow_1","name":"wave1","kind":"wave","x":4,"y":4,"w":120,"h":36,"align":"left","waveShape":"sine","waveCycles":2,"waveSpeed":0.6},{"id":"el_afterglow_2","name":"static2","kind":"static","x":4,"y":50,"w":120,"h":8,"align":"left","text":"P31 GREEN PHOSPHOR - AFTERGLOW","scroll":true}],"afterglowMs":450},
+        "Animations": {"presetSettings":{"ce:pixel:afterglow":{"revision":1,"fields":{"Pixel.afterglowMs":450}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"AfterglowCaption","id":"ctrl_1786799867003","controlType":"Label"},
+        "Transform": {"x":40,"y":244,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Afterglow","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"AfterglowHow","id":"ctrl_1786799867004","controlType":"Label"},
+        "Transform": {"x":40,"y":266,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A DOT GOES OUT","_children":{"Fill":{"colour":"FF8CF0B0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"AfterglowWhat","id":"ctrl_1786799867005","controlType":"Label"},
+        "Transform": {"x":44,"y":284,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a dot fades as it goes out, leaving trails behind what moves","_children":{"Fill":{"colour":"FFAFC7A8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RefreshRoll","id":"ctrl_1786799867006","description":"Refresh roll: a brighter band rolls down the glass, as a filmed tube's does.","controlType":"PixelDisplay"},
+        "Transform": {"x":380,"y":96,"height":136},
+        "Pixel": {"elements":[{"id":"el_refreshroll_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":8,"align":"left","text":"SCOPE"},{"id":"el_refreshroll_2","name":"bitmap2","kind":"bitmap","x":4,"y":16,"w":120,"h":28,"align":"left","bits":"000000000000011111100000000000000000000000000000000000000000000000000000011111100000000000000000000000000000000000000000000000000001110000111000000000000000000000000000000000000000000000000001110000111000000000000000000000000000000000000000000000000011000000001100000000000000000000000000000000000000000000000011000000001100000000000000000000000000000000000000000000001110000000000111000000000000000000000000000000000000000000001110000000000111000000000000000000000000000000000000000000011000000000000001100000000000000000000000000000000000000000011000000000000001100000000000000000000000000000000000000000010000000000000000100000000000000000000000000000000000000000010000000000000000100000000000000000000000000000000000000000110000000000000000110000000000000000000000000000000000000000110000000000000000110000000000000000000000000000000000000001100000000000000000011000000000000000000000000000000000000001100000000000000000011000000000000000000000000000000000000011000000000000000000001100000000000000000000000000000000000011000000000000000000001100000000000000000000000000000000000110000000000000000000000110000000000000000000000000000000000110000000000000000000000110000000000000000000000000000000000100000000000000000000000010000000000000000000000000000000000100000000000000000000000010000000000000000000000000000000001100000000000000000000000011000000000000000000000000000000001100000000000000000000000011000000000000000000000000000000011000000000000000000000000001100000000000000000000000000000011000000000000000000000000001100000000000000000000000000000010000000000000000000000000000110000000000000000000000000000010000000000000000000000000000110000000000000000000000000000110000000000000000000000000000010000000000000000000000000000110000000000000000000000000000010000000000000000000000000000000000000000000000000000000000011000000000000000000000000001100000000000000000000000000000011000000000000000000000000001000000000000000000000000000000001100000000000000000000000011000000000000000000000000000000001100000000000000000000000011000000000000000000000000000000000100000000000000000000000010000000000000000000000000000000000100000000000000000000000010000000000000000000000000000000000110000000000000000000000110000000000000000000000000000000000110000000000000000000000110000000000000000000000000000000000011000000000000000000001100000000000000000000000000000000000011000000000000000000001100000000000000000000000000000000000001100000000000000000011000000000000000000000000000000000000001100000000000000000011000000000000000000000000000000000000000110000000000000000110000000000000000000000000000000000000000110000000000000000110000000000000000000000000000000000000000010000000000000000100000000000000000000000000000000000000000010000000000000000100000000000000000000000000000000000000000011000000000000001100000000000000000000000000000000000000000011000000000000001100000000000000000000000000000000000000000001110000000000111000000000000000000000000000000000000000000001110000000000111000000000000000000000000000000000000000000000011000000001100000000000000000000000000000000000000000000000011000000001100000000000000000000000000000000000000000000000001110000111000000000000000000000000000000000000000000000000001110000111000000000000000000000000000000000000000000000000000011111100000000000000000000000000000000000000000000000000000011111100000000000"},{"id":"el_refreshroll_3","name":"static3","kind":"static","x":4,"y":50,"w":0,"h":8,"align":"left","text":"CH 1  1V/DIV"}],"refreshRoll":true},
+        "Animations": {"presetSettings":{"ce:pixel:refresh-roll":{"revision":1,"fields":{"Pixel.refreshRoll":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RefreshRollCaption","id":"ctrl_1786799867007","controlType":"Label"},
+        "Transform": {"x":360,"y":244,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Refresh roll","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RefreshRollHow","id":"ctrl_1786799867008","controlType":"Label"},
+        "Transform": {"x":360,"y":266,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8CF0B0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RefreshRollWhat","id":"ctrl_1786799867009","controlType":"Label"},
+        "Transform": {"x":364,"y":284,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a brighter band rolls down the glass, as a filmed tube's does","_children":{"Fill":{"colour":"FFAFC7A8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BurnIn","id":"ctrl_1786799867010","description":"Burn-in: what was lit a long while stays faintly, and heals.","controlType":"PixelDisplay"},
+        "Transform": {"x":700,"y":96,"height":136},
+        "Pixel": {"layouts":[{"id":"one","name":"One","elements":[{"id":"el_burnina_1","name":"static1","kind":"static","x":4,"y":4,"w":0,"h":24,"align":"left","text":"CH 1"},{"id":"el_burnina_2","name":"static2","kind":"static","x":4,"y":36,"w":0,"h":8,"align":"left","text":"GAIN +6 DB"},{"id":"el_burnina_3","name":"static3","kind":"static","x":4,"y":50,"w":0,"h":8,"align":"left","text":"MUTE  SOLO"}]},{"id":"two","name":"Two","elements":[{"id":"el_burninb_1","name":"static1","kind":"static","x":60,"y":4,"w":0,"h":24,"align":"left","text":"CH 2"},{"id":"el_burninb_2","name":"static2","kind":"static","x":60,"y":36,"w":0,"h":8,"align":"left","text":"PAN L 40"},{"id":"el_burninb_3","name":"static3","kind":"static","x":60,"y":50,"w":0,"h":8,"align":"left","text":"SEND A"}]}],"burnIn":true,"pages":{"defaultLayoutId":"one"}},
+        "Animations": {"presetSettings":{"ce:pixel:burn-in":{"revision":1,"fields":{"Pixel.burnIn":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BurnInCaption","id":"ctrl_1786799867011","controlType":"Label"},
+        "Transform": {"x":680,"y":244,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Burn-in","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BurnInHow","id":"ctrl_1786799867012","controlType":"Label"},
+        "Transform": {"x":680,"y":266,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A DOT GOES OUT","_children":{"Fill":{"colour":"FF8CF0B0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BurnInWhat","id":"ctrl_1786799867013","controlType":"Label"},
+        "Transform": {"x":684,"y":284,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what was lit a long while stays faintly, and heals","_children":{"Fill":{"colour":"FFAFC7A8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:afterglow",
+      "name": "Afterglow",
+      "category": "Pixel Display",
+      "tags": [
+        "Phosphor",
+        "a dot goes out"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.afterglowMs": 450
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:refresh-roll",
+      "name": "Refresh roll",
+      "category": "Pixel Display",
+      "tags": [
+        "Phosphor",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.refreshRoll": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:burn-in",
+      "name": "Burn-in",
+      "category": "Pixel Display",
+      "tags": [
+        "Phosphor",
+        "a dot goes out"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.burnIn": true
+      }
+    }
+  ]
+}

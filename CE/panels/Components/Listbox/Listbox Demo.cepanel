@@ -1,0 +1,336 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "66d1e266-c0b5-4e1a-9f3d-66d1e26666d1",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Listbox Demo",
+  "scriptId": "component_listbox-demo",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1004,
+  "height": 376,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF0B0D0B",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Browse.value",
+      "label": "Browse",
+      "controlName": "Browse",
+      "path": "Browse.value",
+      "min": 0,
+      "max": 9,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Warm Pad",
+        "Glass Bell",
+        "Acid Bass",
+        "Soft Strings",
+        "Brass Stab",
+        "Wire Lead",
+        "Choir Air",
+        "Sub Drone",
+        "Pluck Echo",
+        "Night Keys"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Jump.value",
+      "label": "Jump",
+      "controlName": "Jump",
+      "path": "Jump.value",
+      "min": 0,
+      "max": 9,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Analog Brass",
+        "Sync Lead",
+        "Fat Bass",
+        "Pulse Pad",
+        "Hollow Keys",
+        "Noise Sweep",
+        "Bell Tree",
+        "Saw Stack",
+        "Rubber Bass",
+        "Moon Pad"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "phosphor"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1715031014000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Listbox · Demo","_children":{"Fill":{"colour":"FFD6FFE3"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1715031014001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":944,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the list browsed in Preview, never sent, never in a plug-in. Point at it to take over.","_children":{"Fill":{"colour":"FF9CC7AA"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Browse","id":"ctrl_1715031014002","description":"Browse: the highlight walks the list, picking now and then.","controlType":"Listbox"},
+        "Transform": {"x":289,"y":112,"width":190,"height":150},
+        "Behavior": {"defaultValue":"p1"},
+        "Value": {"rows":[{"id":"p1","displayText":"Warm Pad","internalValue":"p1","sendValue":0,"selectedByDefault":true,"icon":"♪","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p2","displayText":"Glass Bell","internalValue":"p2","sendValue":1,"icon":"◆","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p3","displayText":"Acid Bass","internalValue":"p3","sendValue":2,"icon":"●","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p4","displayText":"Soft Strings","internalValue":"p4","sendValue":3,"icon":"▲","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p5","displayText":"Brass Stab","internalValue":"p5","sendValue":4,"icon":"■","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p6","displayText":"Wire Lead","internalValue":"p6","sendValue":5,"icon":"✦","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p7","displayText":"Choir Air","internalValue":"p7","sendValue":6,"icon":"◐","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p8","displayText":"Sub Drone","internalValue":"p8","sendValue":7,"icon":"♫","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p9","displayText":"Pluck Echo","internalValue":"p9","sendValue":8,"icon":"✶","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p10","displayText":"Night Keys","internalValue":"p10","sendValue":9,"icon":"◇","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Listbox": {"demo":"browse"},
+        "Animations": {"presetSettings":{"ce:listbox:browse":{"revision":1,"fields":{"Listbox.demo":"browse"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BrowseCaption","id":"ctrl_1715031014003","controlType":"Label"},
+        "Transform": {"x":276,"y":274,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Browse","_children":{"Fill":{"colour":"FFD6FFE3"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BrowseHow","id":"ctrl_1715031014004","controlType":"Label"},
+        "Transform": {"x":276,"y":296,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FF39FF7A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BrowseWhat","id":"ctrl_1715031014005","controlType":"Label"},
+        "Transform": {"x":278,"y":314,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the highlight walks the list, picking now and then","_children":{"Fill":{"colour":"FF9CC7AA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Jump","id":"ctrl_1715031014006","description":"Jump: any other row picked now and then.","controlType":"Listbox"},
+        "Transform": {"x":525,"y":112,"width":190,"height":150},
+        "Behavior": {"defaultValue":"p1"},
+        "Value": {"rows":[{"id":"p1","displayText":"Analog Brass","internalValue":"p1","sendValue":0,"selectedByDefault":true,"icon":"♪","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p2","displayText":"Sync Lead","internalValue":"p2","sendValue":1,"icon":"◆","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p3","displayText":"Fat Bass","internalValue":"p3","sendValue":2,"icon":"●","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p4","displayText":"Pulse Pad","internalValue":"p4","sendValue":3,"icon":"▲","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p5","displayText":"Hollow Keys","internalValue":"p5","sendValue":4,"icon":"■","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p6","displayText":"Noise Sweep","internalValue":"p6","sendValue":5,"icon":"✦","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p7","displayText":"Bell Tree","internalValue":"p7","sendValue":6,"icon":"◐","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p8","displayText":"Saw Stack","internalValue":"p8","sendValue":7,"icon":"♫","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p9","displayText":"Rubber Bass","internalValue":"p9","sendValue":8,"icon":"✶","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p10","displayText":"Moon Pad","internalValue":"p10","sendValue":9,"icon":"◇","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Listbox": {"demo":"jump"},
+        "Animations": {"presetSettings":{"ce:listbox:jump":{"revision":1,"fields":{"Listbox.demo":"jump"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"JumpCaption","id":"ctrl_1715031014007","controlType":"Label"},
+        "Transform": {"x":512,"y":274,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Jump","_children":{"Fill":{"colour":"FFD6FFE3"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"JumpHow","id":"ctrl_1715031014008","controlType":"Label"},
+        "Transform": {"x":512,"y":296,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FF39FF7A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"JumpWhat","id":"ctrl_1715031014009","controlType":"Label"},
+        "Transform": {"x":514,"y":314,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"any other row picked now and then","_children":{"Fill":{"colour":"FF9CC7AA"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:listbox:browse",
+      "name": "Browse",
+      "category": "Listbox",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Listbox.demo": "browse"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:listbox:jump",
+      "name": "Jump",
+      "category": "Listbox",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Listbox.demo": "jump"
+      }
+    }
+  ]
+}

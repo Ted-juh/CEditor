@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "211f98ac",
+  "fingerprint": "0a9c9d1a",
   "set": {
     "id": "rackmount",
     "name": "Rackmount",
@@ -71,6 +71,7 @@
       "display.screen": "FFF3E9C8",
       "display.backlight": "FFF4ECCF",
       "panel.surface": "FFA9ADB2",
+      "control.readout": "{text.label}",
       "section.surface": "FFC7CACD"
     },
     "lamp": {
@@ -1168,6 +1169,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Barlow",
           "Background.Fill.gradientEnabled": false,
@@ -1206,6 +1208,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Barlow",
           "Background.Fill.gradientEnabled": false,
@@ -1294,6 +1297,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": true,

@@ -13,8 +13,14 @@
   import Piano from 'lucide-svelte/icons/piano';
   import Music from 'lucide-svelte/icons/music';
   import Palette from 'lucide-svelte/icons/palette';
+  import Sparkles from 'lucide-svelte/icons/sparkles';
+  import Radio from 'lucide-svelte/icons/radio';
   import SwatchCluster from '../properties/SwatchCluster.svelte';
   import { NOTE_SHARP, SCALE_LABELS } from '../utils/chordPadLayout.js';
+
+  import FieldList from '../properties/FieldList.svelte';
+  // Its motion's fields, described once (models/componentMotion.js): the Animation tab draws the same.
+  import { KEYBOARD_MOTION_GROUPS } from '../models/componentMotion.js';
 
   let { control = null } = $props();
 
@@ -73,6 +79,16 @@
         <option value="refuse">Send nothing</option>
       </select>
     </PropertyCell>
+  </PropertySection>
+
+  <!-- How a key goes down and lights, in Preview and the plug-in: drawing only, what a key sends is
+       not changed by any of it (utils/keyboardLayout.js keyboardLook). -->
+  <PropertySection title="Action & light" icon={Sparkles}>
+    <FieldList fields={KEYBOARD_MOTION_GROUPS[0].fields} values={k} {set} />
+  </PropertySection>
+
+  <PropertySection title="Notes in" icon={Radio}>
+    <FieldList fields={KEYBOARD_MOTION_GROUPS[1].fields} values={k} {set} />
   </PropertySection>
 
   <PropertySection title="Colours" icon={Palette}>

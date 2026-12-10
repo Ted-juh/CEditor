@@ -1,0 +1,334 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "a47b3233-c0b5-4e1a-9f3d-a47b3233a47b",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Split Zone Zones",
+  "scriptId": "component_splitzone-zones",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1158,
+  "height": 356,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF141518",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "diesel"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1759537203000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Split Zone · Zones","_children":{"Fill":{"colour":"FFEDEEF0"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1759537203001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1098,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the zones and their splits. Each is played by a Demo in Preview, split at a note of its own.","_children":{"Fill":{"colour":"FF9FA4AB"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Edges","id":"ctrl_1759537203002","description":"Edges: the split points marked, ready to drag.","controlType":"SplitZone"},
+        "Transform": {"x":43,"y":112,"width":340,"height":130},
+        "SplitZone": {"zones":[{"id":"z0","label":"Bass","lowNote":36,"highNote":57,"channel":1,"transpose":-12,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF5B9BD5"},{"id":"z1","label":"Lead","lowNote":58,"highNote":96,"channel":2,"transpose":0,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF39D98A"}],"edgeMarks":true,"demo":"play"},
+        "Animations": {"presetSettings":{"ce:splitzone:edges":{"revision":1,"fields":{"SplitZone.edgeMarks":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"EdgesCaption","id":"ctrl_1759537203003","controlType":"Label"},
+        "Transform": {"x":40,"y":254,"width":346,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Edges","_children":{"Fill":{"colour":"FFEDEEF0"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"EdgesHow","id":"ctrl_1759537203004","controlType":"Label"},
+        "Transform": {"x":40,"y":276,"width":346,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFB59CFF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"EdgesWhat","id":"ctrl_1759537203005","controlType":"Label"},
+        "Transform": {"x":42,"y":294,"width":342,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the split points marked, ready to drag","_children":{"Fill":{"colour":"FF9FA4AB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Tint","id":"ctrl_1759537203006","description":"Tint: each zone's keys tinted its colour.","controlType":"SplitZone"},
+        "Transform": {"x":409,"y":112,"width":340,"height":130},
+        "SplitZone": {"zones":[{"id":"z0","label":"Bass","lowNote":36,"highNote":58,"channel":1,"transpose":-12,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF5B9BD5"},{"id":"z1","label":"Lead","lowNote":59,"highNote":96,"channel":2,"transpose":0,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF39D98A"}],"zoneTint":true,"demo":"play"},
+        "Animations": {"presetSettings":{"ce:splitzone:tint":{"revision":1,"fields":{"SplitZone.zoneTint":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TintCaption","id":"ctrl_1759537203007","controlType":"Label"},
+        "Transform": {"x":406,"y":254,"width":346,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Tint","_children":{"Fill":{"colour":"FFEDEEF0"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TintHow","id":"ctrl_1759537203008","controlType":"Label"},
+        "Transform": {"x":406,"y":276,"width":346,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFB59CFF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TintWhat","id":"ctrl_1759537203009","controlType":"Label"},
+        "Transform": {"x":408,"y":294,"width":342,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each zone's keys tinted its colour","_children":{"Fill":{"colour":"FF9FA4AB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Counts","id":"ctrl_1759537203010","description":"Counts: each band counting the notes it plays.","controlType":"SplitZone"},
+        "Transform": {"x":775,"y":112,"width":340,"height":130},
+        "SplitZone": {"bandCounts":true,"demo":"play"},
+        "Animations": {"presetSettings":{"ce:splitzone:counts":{"revision":1,"fields":{"SplitZone.bandCounts":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CountsCaption","id":"ctrl_1759537203011","controlType":"Label"},
+        "Transform": {"x":772,"y":254,"width":346,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Counts","_children":{"Fill":{"colour":"FFEDEEF0"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CountsHow","id":"ctrl_1759537203012","controlType":"Label"},
+        "Transform": {"x":772,"y":276,"width":346,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY HELD","_children":{"Fill":{"colour":"FFB59CFF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CountsWhat","id":"ctrl_1759537203013","controlType":"Label"},
+        "Transform": {"x":774,"y":294,"width":342,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each band counting the notes it plays","_children":{"Fill":{"colour":"FF9FA4AB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:splitzone:edges",
+      "name": "Edges",
+      "category": "SplitZone",
+      "tags": [
+        "Zones",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "SplitZone.edgeMarks": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:splitzone:tint",
+      "name": "Tint",
+      "category": "SplitZone",
+      "tags": [
+        "Zones",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "SplitZone.zoneTint": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:splitzone:counts",
+      "name": "Counts",
+      "category": "SplitZone",
+      "tags": [
+        "Zones",
+        "a key held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "SplitZone.bandCounts": true
+      }
+    }
+  ]
+}

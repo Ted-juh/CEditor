@@ -1,0 +1,279 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "0ccc227d-c0b5-4e1a-9f3d-0ccc227d0ccc",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Split Zone Demo",
+  "scriptId": "component_splitzone-demo",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1158,
+  "height": 356,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF10151F",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "chrome"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1734704765000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Split Zone · Demo","_children":{"Fill":{"colour":"FFEEF3F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1734704765001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1098,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"notes or splits moved by themselves in Preview, never sent, never in a plug-in. Press a key to take over.","_children":{"Fill":{"colour":"FF9AA6B4"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Play","id":"ctrl_1734704765002","description":"Play: a hand plays across the zones; never sent.","controlType":"SplitZone"},
+        "Transform": {"x":226,"y":112,"width":340,"height":130},
+        "SplitZone": {"zones":[{"id":"z0","label":"Bass","lowNote":36,"highNote":57,"channel":1,"transpose":-12,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF5B9BD5"},{"id":"z1","label":"Lead","lowNote":58,"highNote":96,"channel":2,"transpose":0,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF39D98A"}],"demo":"play"},
+        "Animations": {"presetSettings":{"ce:splitzone:play":{"revision":1,"fields":{"SplitZone.demo":"play"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PlayCaption","id":"ctrl_1734704765003","controlType":"Label"},
+        "Transform": {"x":223,"y":254,"width":346,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Play","_children":{"Fill":{"colour":"FFEEF3F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PlayHow","id":"ctrl_1734704765004","controlType":"Label"},
+        "Transform": {"x":223,"y":276,"width":346,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FF2FC4FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PlayWhat","id":"ctrl_1734704765005","controlType":"Label"},
+        "Transform": {"x":225,"y":294,"width":342,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a hand plays across the zones; never sent","_children":{"Fill":{"colour":"FF9AA6B4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Split","id":"ctrl_1734704765006","description":"Split: a hand drags the split back and forth; drawn.","controlType":"SplitZone"},
+        "Transform": {"x":592,"y":112,"width":340,"height":130},
+        "SplitZone": {"zones":[{"id":"z0","label":"Bass","lowNote":36,"highNote":58,"channel":1,"transpose":-12,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF5B9BD5"},{"id":"z1","label":"Lead","lowNote":59,"highNote":96,"channel":2,"transpose":0,"curve":"linear","velLow":1,"velHigh":127,"fixedVelocity":100,"velSwitchLow":1,"velSwitchHigh":127,"ccMode":"all","ccList":[],"sustain":true,"bendMode":"lastPlayed","pressureMode":"lastPlayed","polyPressure":true,"enabled":true,"colour":"FF39D98A"}],"demo":"split"},
+        "Animations": {"presetSettings":{"ce:splitzone:split":{"revision":1,"fields":{"SplitZone.demo":"split"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SplitCaption","id":"ctrl_1734704765007","controlType":"Label"},
+        "Transform": {"x":589,"y":254,"width":346,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Split","_children":{"Fill":{"colour":"FFEEF3F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SplitHow","id":"ctrl_1734704765008","controlType":"Label"},
+        "Transform": {"x":589,"y":276,"width":346,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FF2FC4FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SplitWhat","id":"ctrl_1734704765009","controlType":"Label"},
+        "Transform": {"x":591,"y":294,"width":342,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a hand drags the split back and forth; drawn","_children":{"Fill":{"colour":"FF9AA6B4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:splitzone:play",
+      "name": "Play",
+      "category": "SplitZone",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "SplitZone.demo": "play"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:splitzone:split",
+      "name": "Split",
+      "category": "SplitZone",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "SplitZone.demo": "split"
+      }
+    }
+  ]
+}

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "a65cc8f9",
+  "fingerprint": "97257983",
   "set": {
     "id": "graphite-studio",
     "name": "Graphite",
@@ -71,6 +71,7 @@
       "border.surface": "66FFFFFF",
       "border.field": "665B5B5B",
       "border.mixed": "FFFFD166",
+      "control.readout": "{control.cap}",
       "section.surface": "FF1E2023"
     },
     "lamp": {
@@ -269,6 +270,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "DM Sans",
           "Background.Fill.gradientEnabled": false,
@@ -294,6 +296,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "DM Sans",
           "Background.Fill.gradientEnabled": false,
@@ -356,6 +359,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,
@@ -383,7 +387,7 @@
           "Background.Border.thickness": 1,
           "Background.Fill.gradientEnabled": false,
           "Background.Fill.colour": "{control.field}",
-          "Text.Fill.colour": "{text.primary}",
+          "Text.Fill.colour": "FFF2F2F2",
           "Text.Font.family": "DM Sans",
           "Meter.segments": 0,
           "Meter.segmentGap": 3,
@@ -393,34 +397,6 @@
           "Meter.trackColour": "{control.track}",
           "Meter.fillColour": "{control.fill}",
           "Meter.peakColour": "{accent.hot}"
-        },
-        "parts": {
-          "track": {
-            "visible": true,
-            "opacity": 0.22,
-            "Background.Fill.colour": "FFF2F2F2",
-            "Background.Fill.gradientEnabled": false,
-            "Background.Border.enabled": false,
-            "Background.Corners.radius": 0,
-            "Layout.x": 5,
-            "Layout.y": 34,
-            "Layout.width": 90,
-            "Layout.height": 30
-          },
-          "indicator": {
-            "visible": true,
-            "opacity": 1,
-            "Background.Fill.colour": "{accent}",
-            "Background.Fill.gradientEnabled": false,
-            "Background.Border.enabled": false,
-            "Background.Corners.radius": 0,
-            "Layout.x": 5,
-            "Layout.y": 34,
-            "Layout.width": 90,
-            "Layout.height": 30,
-            "motion": "fill",
-            "fillFrom": "left"
-          }
         }
       },
       "ProgressBar": {
@@ -429,7 +405,7 @@
           "Background.Border.thickness": 1,
           "Background.Fill.gradientEnabled": false,
           "Background.Fill.colour": "{control.field}",
-          "Text.Fill.colour": "{text.primary}",
+          "Text.Fill.colour": "FFF2F2F2",
           "Text.Font.family": "DM Sans",
           "Meter.segments": 0,
           "Meter.segmentGap": 3,
@@ -439,34 +415,6 @@
           "Meter.trackColour": "{control.track}",
           "Meter.fillColour": "{control.fill}",
           "Meter.peakColour": "{accent.hot}"
-        },
-        "parts": {
-          "track": {
-            "visible": true,
-            "opacity": 0.22,
-            "Background.Fill.colour": "FFF2F2F2",
-            "Background.Fill.gradientEnabled": false,
-            "Background.Border.enabled": false,
-            "Background.Corners.radius": 0,
-            "Layout.x": 5,
-            "Layout.y": 34,
-            "Layout.width": 90,
-            "Layout.height": 30
-          },
-          "indicator": {
-            "visible": true,
-            "opacity": 1,
-            "Background.Fill.colour": "{accent}",
-            "Background.Fill.gradientEnabled": false,
-            "Background.Border.enabled": false,
-            "Background.Corners.radius": 0,
-            "Layout.x": 5,
-            "Layout.y": 34,
-            "Layout.width": 90,
-            "Layout.height": 30,
-            "motion": "fill",
-            "fillFrom": "left"
-          }
         }
       },
       "Ribbon": {

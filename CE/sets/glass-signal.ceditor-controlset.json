@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "dc5bcf69",
+  "fingerprint": "e59259b3",
   "set": {
     "id": "gemstone",
     "name": "Glass Signal",
@@ -71,6 +71,7 @@
       "display.screen": "FF2B2358",
       "display.backlight": "FF443D6C",
       "panel.surface": "FF1E2A35",
+      "control.readout": "{control.cap}",
       "section.surface": "FF172129"
     },
     "lamp": {
@@ -1550,6 +1551,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Space Grotesk",
           "Background.Fill.gradientEnabled": false,
@@ -1575,6 +1577,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Space Grotesk",
           "Background.Fill.gradientEnabled": false,
@@ -1637,6 +1640,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

@@ -7,6 +7,7 @@
  */
 
 import { flatControlsWithPanelRects } from './containment.js';
+import { stageTop } from '../editor/canvasStage.js';
 
 // -----------------------------------------------------------------------------
 // Pan controller
@@ -245,13 +246,15 @@ export function computeSelectionBounds(panel, ids) {
 
 /**
  * Compute the panel-surface offset within the viewport's scroll content for
- * a given panel size and zoom. Mirrors the flex centering in EditorCanvas:
- * the panel is centered when smaller than the viewport, otherwise sits at
- * the 40px padding edge.
+ * a given panel size and zoom. Mirrors the centering in EditorCanvas: the
+ * panel is centered when smaller than the viewport, otherwise sits at the
+ * 40px padding edge; vertically, less whatever the context bar has grown past
+ * its one row (editor/canvasStage.js), which the viewport carries as
+ * data-bar-growth.
  */
 function contentOffsets(panel, viewportEl, scale) {
   const left = Math.max(40, (viewportEl.clientWidth - panel.width * scale) / 2);
-  const top  = Math.max(40, (viewportEl.clientHeight - panel.height * scale) / 2);
+  const top = stageTop(viewportEl.clientHeight, panel.height * scale, viewportEl.dataset?.barGrowth);
   return { left, top };
 }
 

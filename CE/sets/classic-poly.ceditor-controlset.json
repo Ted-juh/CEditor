@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "5040f400",
+  "fingerprint": "390bd6be",
   "set": {
     "id": "bakelite",
     "name": "Classic Poly",
@@ -71,6 +71,7 @@
       "display.screen": "FF141A12",
       "display.backlight": "FF30352E",
       "panel.surface": "FF24262A",
+      "control.readout": "{text.label}",
       "section.surface": "FF1C1E21"
     },
     "lamp": {
@@ -1672,6 +1673,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Barlow",
           "Background.Fill.gradientEnabled": false,
@@ -1697,6 +1699,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Barlow",
           "Background.Fill.gradientEnabled": false,
@@ -1759,6 +1762,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

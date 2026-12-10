@@ -48,7 +48,26 @@ test('the sections a scenery type may declare are all inert', () => {
   // `Shape` is classified INERT: it holds a primitive kind, colours and a stroke — appearance and
   // nothing else. A Shape carries no value, cannot be bound, clicked or scripted, and there is
   // no path by which one changes at runtime.
-  assert.deepEqual([...declared].sort(), ['Background', 'ContentLayout', 'Effects', 'Icon', 'Shape', 'Text']);
+  // `Label` is classified INERT AS A SECTION (2026-12-01): its motion, the Components showcase's, is off
+  // by default, and a Label with any of it on is kept out of the fold by isScenery, per control, as one
+  // that shows a value is — the test below.
+  // `Image` likewise (2026-12-01): the Image's motion, off by default; an Image with any of it on is kept out
+  // of the fold by isScenery (test/imageMotion.test.js).
+  // `Animations` likewise (2026-12-02): every type an animation can go on starts with the section, empty;
+  // a control holding an animation that plays is kept out of the fold by isScenery (the test below).
+  // `States` likewise (2026-12-08): every type but two starts with quiet states that change nothing
+  // (utils/quietStates.js); a control with a state that changes it is kept out by isScenery.
+  assert.deepEqual([...declared].sort(), ['Animations', 'Background', 'ContentLayout', 'Effects', 'Icon', 'Image', 'Label', 'Shape', 'States', 'Text']);
+});
+
+test('a Label whose motion is on is never folded into the still scenery; one at its defaults is', () => {
+  const made = createControl('Label');
+  assert.equal(isScenery(made), true);
+  for (const [key, value] of [['inkUnderline', true], ['marker', true], ['caret', true], ['marquee', true], ['demo', 'words']]) {
+    const moving = structuredClone(made);
+    moving._children.Label[key] = value;
+    assert.equal(isScenery(moving), false, key);
+  }
 });
 
 test('nothing that can be bound, clicked, valued or scripted is scenery', () => {
@@ -66,6 +85,19 @@ test('an unknown type is not scenery', () => {
   // A panel from a newer version, or a hand-edited one. Nothing is known about it, so it stays live.
   assert.equal(isSceneryType('SomethingFromTheFuture'), false);
   assert.equal(isSceneryType(undefined), false);
+});
+
+test('a Label with an animation that plays is never folded; its empty section, or one switched off, folds', () => {
+  const label = createControl('Label', { Core: { id: 'l' } });
+  assert.ok(label._children.Animations, 'a Label starts with the section');
+  assert.equal(isScenery(label), true, 'empty, it folds');
+  label._children.Animations._children.pulse = { _type: 'Animation', name: 'pulse', kind: 'keyframes', trigger: { type: 'always' }, frames: [{ at: 0, scale: 1 }] };
+  assert.equal(isScenery(label), false, 'an animation that plays');
+  label._children.Animations._children.pulse.enabled = false;
+  assert.equal(isScenery(label), true, 'the animation switched off');
+  label._children.Animations._children.pulse.enabled = true;
+  label._children.Animations.enabled = false;
+  assert.equal(isScenery(label), true, 'the section switched off');
 });
 
 test('a control that grew a section its type never declared is not scenery', () => {

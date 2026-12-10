@@ -72,9 +72,19 @@ try {
   await page.keyboard.press('Enter');
   assert.equal((await state()).performance.transport.tempo, 98, 'or is typed');
   const tap = page.getByTestId('host-tap-tempo');
+  // The tempo is the mean gap of the taps as the page took them. Four clicks sent half a second apart
+  // reached a busy runner nearer 600 ms apart (CI read 99.2, 2026-12-10), so the page's own times of
+  // the taps say what it should be.
+  await page.evaluate(() => {
+    window.__ceTaps = [];
+    document.querySelector('[data-testid="host-tap-tempo"]').addEventListener('click', () => window.__ceTaps.push(performance.now()), true);
+  });
   for (let i = 0; i < 4; i++) { await tap.click(); await page.waitForTimeout(500); }
   const tapped = (await state()).performance.transport.tempo;
-  assert.ok(tapped > 100 && tapped < 125, `four taps half a second apart set about 120 (${tapped})`);
+  const taps = await page.evaluate(() => window.__ceTaps);
+  const fromTaps = Math.round(600000 / ((taps.at(-1) - taps[0]) / (taps.length - 1))) / 10;
+  assert.ok(taps.length === 4 && taps.slice(1).every((at, i) => at - taps[i] < 2500), `four taps: ${taps.map((at) => Math.round(at)).join(' ')}`);
+  assert.ok(Math.abs(tapped - fromTaps) <= 0.2 && tapped > 60 && tapped < 125, `four taps about half a second apart set the tempo their gaps make: ${tapped}, from ${fromTaps}`);
   await page.getByTestId('host-ts-denominator').press('ArrowUp');
   // The command area is aligned to the end, so when it is too wide it runs left, under Build and
   // Stage, where the scroll width does not see it. Measure that too.
@@ -358,6 +368,14 @@ try {
 
   // A product in a folder of its own is asked, once, about the rig an earlier build kept in the
   // folder every product shared. The preview has no such folder, so the host's answer is set.
+  // The question floats over the workspace with HoSTage's other notices: it was a row above the
+  // keyboard, which dropped by its height when it was asked and came back up when it was answered.
+  // Whatever comes first under the toolbar: the keyboard, or the workspace when it has none.
+  const keyboardTop = () => page.evaluate(() => {
+    const first = document.querySelector('[data-testid="host-keyboard"], main.primary-workspace, .rack-workspace');
+    return first ? first.getBoundingClientRect().top : null;
+  });
+  const unasked = await keyboardTop();
   await page.evaluate(async () => {
     const store = await import('/src/CE_Application/stores/instrumentHost.js');
     store.hostState.update((s) => ({ ...s, product: { ...s.product, data: {
@@ -366,10 +384,36 @@ try {
   });
   const legacyPrompt = page.getByTestId('host-legacy-prompt');
   await legacyPrompt.waitFor();
+  assert.ok(unasked != null, 'the workspace shows, to be held still');
+  assert.equal(await keyboardTop(), unasked, 'asking moves nothing under it');
+  assert.equal(await page.getByTestId('host-notices').evaluate((el) => getComputedStyle(el).position), 'absolute');
+  // Its × folds it to a chip, which opens it again.
+  await page.getByTestId('host-legacy-fold').click();
+  assert.equal(await legacyPrompt.count(), 0, 'folded');
+  assert.match(await page.getByTestId('host-legacy-chip').innerText(), /Earlier rig: bring it over\?/);
+  await page.getByTestId('host-legacy-chip').click();
+  await legacyPrompt.waitFor();
   await page.getByTestId('host-legacy-adopt').click();
   assert.match(await legacyPrompt.innerText(), /Restart it to finish/, 'bringing it over waits for a restart, and says so');
+  await page.getByTestId('host-legacy-fold').click();
+  assert.match(await page.getByTestId('host-legacy-chip').innerText(), /restart to finish/, 'and folds while it waits');
+  await page.getByTestId('host-legacy-chip').click();
   await page.getByTestId('host-legacy-decline').click();
   assert.equal(await legacyPrompt.count(), 0, 'answered, the question goes');
+  assert.equal(await page.getByTestId('host-legacy-chip').count(), 0, 'chip and all');
+  assert.equal(await keyboardTop(), unasked, 'and answering it moves nothing either');
+  // So does total recall's question about captured patches.
+  await page.evaluate(async () => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    store.hostPatchPrompt.set([{ partId: 'p1', patchName: 'Warm brass' }]);
+  });
+  const patchPrompt = page.getByTestId('host-patch-prompt');
+  await patchPrompt.waitFor();
+  assert.match(await patchPrompt.innerText(), /Restore a captured patch[\s\S]*Warm brass/);
+  assert.equal(await keyboardTop(), unasked, 'the patch question moves nothing under it');
+  await patchPrompt.getByRole('button', { name: 'Not now' }).click();
+  assert.equal(await patchPrompt.count(), 0, '"Not now" puts it away');
+  assert.equal(await keyboardTop(), unasked);
   await page.getByTestId('host-utility-product').click();
   assert.match(await page.getByTestId('product-data-folder').innerText(), /products\/8F3A6C2E/,
     'and the Product utility says where this product keeps its data');

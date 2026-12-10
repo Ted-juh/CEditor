@@ -1,0 +1,518 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "b8319a6b-c0b5-4e1a-9f3d-b8319a6bb831",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Step Sequencer Playhead",
+  "scriptId": "component_stepseq-playhead",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1000,
+  "height": 574,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF202629",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Line.bpm",
+      "label": "Line Tempo",
+      "controlName": "Line",
+      "path": "Line.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Line.run",
+      "label": "Line Run",
+      "controlName": "Line",
+      "path": "Line.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Glide.bpm",
+      "label": "Glide Tempo",
+      "controlName": "Glide",
+      "path": "Glide.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Glide.run",
+      "label": "Glide Run",
+      "controlName": "Glide",
+      "path": "Glide.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Comet.bpm",
+      "label": "Comet Tempo",
+      "controlName": "Comet",
+      "path": "Comet.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Comet.run",
+      "label": "Comet Run",
+      "controlName": "Comet",
+      "path": "Comet.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Ring.bpm",
+      "label": "Ring Tempo",
+      "controlName": "Ring",
+      "path": "Ring.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Ring.run",
+      "label": "Ring Run",
+      "controlName": "Ring",
+      "path": "Ring.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "deep-flute"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1730258539000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":700,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Step Sequencer · Playhead","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1730258539001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":940,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"how the step it is on is shown. Each walks its pattern by itself in Preview, drawn and never sent.","_children":{"Fill":{"colour":"FFC9CDCC"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Line","id":"ctrl_1730258539002","description":"Line: a thin line marks the step, in place of the column.","controlType":"StepSequencer"},
+        "Transform": {"x":45,"y":96,"width":440},
+        "StepSequencer": {"bpm":104,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"playheadStyle":"line","demo":true},
+        "Animations": {"presetSettings":{"ce:stepseq:line":{"revision":1,"fields":{"StepSequencer.playheadStyle":"line"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LineCaption","id":"ctrl_1730258539003","controlType":"Label"},
+        "Transform": {"x":40,"y":238,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Line","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LineHow","id":"ctrl_1730258539004","controlType":"Label"},
+        "Transform": {"x":40,"y":260,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT PLAYS","_children":{"Fill":{"colour":"FFE0B96F"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LineWhat","id":"ctrl_1730258539005","controlType":"Label"},
+        "Transform": {"x":44,"y":278,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a thin line marks the step, in place of the column","_children":{"Fill":{"colour":"FFC9CDCC"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Glide","id":"ctrl_1730258539006","description":"Glide: the playhead slides to the next step instead of jumping.","controlType":"StepSequencer"},
+        "Transform": {"x":515,"y":96,"width":440},
+        "StepSequencer": {"bpm":112,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"glide":true,"demo":true},
+        "Animations": {"presetSettings":{"ce:stepseq:glide":{"revision":1,"fields":{"StepSequencer.glide":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlideCaption","id":"ctrl_1730258539007","controlType":"Label"},
+        "Transform": {"x":510,"y":238,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Glide","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlideHow","id":"ctrl_1730258539008","controlType":"Label"},
+        "Transform": {"x":510,"y":260,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT PLAYS","_children":{"Fill":{"colour":"FFE0B96F"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlideWhat","id":"ctrl_1730258539009","controlType":"Label"},
+        "Transform": {"x":514,"y":278,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the playhead slides to the next step instead of jumping","_children":{"Fill":{"colour":"FFC9CDCC"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Comet","id":"ctrl_1730258539010","description":"Comet: the steps just played fade out behind the playhead.","controlType":"StepSequencer"},
+        "Transform": {"x":45,"y":330,"width":440},
+        "StepSequencer": {"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"comet":true,"demo":true},
+        "Animations": {"presetSettings":{"ce:stepseq:comet":{"revision":1,"fields":{"StepSequencer.comet":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CometCaption","id":"ctrl_1730258539011","controlType":"Label"},
+        "Transform": {"x":40,"y":472,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Comet","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CometHow","id":"ctrl_1730258539012","controlType":"Label"},
+        "Transform": {"x":40,"y":494,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT PLAYS","_children":{"Fill":{"colour":"FFE0B96F"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CometWhat","id":"ctrl_1730258539013","controlType":"Label"},
+        "Transform": {"x":44,"y":512,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the steps just played fade out behind the playhead","_children":{"Fill":{"colour":"FFC9CDCC"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Ring","id":"ctrl_1730258539014","description":"Ring: an outline round each cell of the step it is on.","controlType":"StepSequencer"},
+        "Transform": {"x":515,"y":330,"width":440},
+        "StepSequencer": {"bpm":96,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"playheadStyle":"ring","demo":true},
+        "Animations": {"presetSettings":{"ce:stepseq:ring":{"revision":1,"fields":{"StepSequencer.playheadStyle":"ring"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingCaption","id":"ctrl_1730258539015","controlType":"Label"},
+        "Transform": {"x":510,"y":472,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Ring","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingHow","id":"ctrl_1730258539016","controlType":"Label"},
+        "Transform": {"x":510,"y":494,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT PLAYS","_children":{"Fill":{"colour":"FFE0B96F"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingWhat","id":"ctrl_1730258539017","controlType":"Label"},
+        "Transform": {"x":514,"y":512,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"an outline round each cell of the step it is on","_children":{"Fill":{"colour":"FFC9CDCC"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:stepseq:line",
+      "name": "Line",
+      "category": "Step Sequencer",
+      "tags": [
+        "Playhead",
+        "as it plays"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "StepSequencer.playheadStyle": "line"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:stepseq:glide",
+      "name": "Glide",
+      "category": "Step Sequencer",
+      "tags": [
+        "Playhead",
+        "as it plays"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "StepSequencer.glide": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:stepseq:comet",
+      "name": "Comet",
+      "category": "Step Sequencer",
+      "tags": [
+        "Playhead",
+        "as it plays"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "StepSequencer.comet": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:stepseq:ring",
+      "name": "Ring",
+      "category": "Step Sequencer",
+      "tags": [
+        "Playhead",
+        "as it plays"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "StepSequencer.playheadStyle": "ring"
+      }
+    }
+  ]
+}

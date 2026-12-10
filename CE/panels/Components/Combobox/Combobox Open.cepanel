@@ -1,0 +1,485 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "28220adf-c0b5-4e1a-9f3d-28220adf2822",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Combobox Open",
+  "scriptId": "component_combobox-open",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1004,
+  "height": 300,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1A2330",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "ArrowTurn.value",
+      "label": "ArrowTurn",
+      "controlName": "ArrowTurn",
+      "path": "ArrowTurn.value",
+      "min": 0,
+      "max": 4,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Saw",
+        "Square",
+        "Triangle",
+        "Sine",
+        "Noise"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Drop.value",
+      "label": "Drop",
+      "controlName": "Drop",
+      "path": "Drop.value",
+      "min": 0,
+      "max": 4,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "LP 24",
+        "LP 12",
+        "Band pass",
+        "High pass",
+        "Notch"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Glide.value",
+      "label": "Glide",
+      "controlName": "Glide",
+      "path": "Glide.value",
+      "min": 0,
+      "max": 3,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Poly",
+        "Mono",
+        "Legato",
+        "Unison"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "PickFlash.value",
+      "label": "PickFlash",
+      "controlName": "PickFlash",
+      "path": "PickFlash.value",
+      "min": 0,
+      "max": 4,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Up",
+        "Down",
+        "Up-Down",
+        "Random",
+        "As played"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "frost"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1743319647000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Combobox · Open","_children":{"Fill":{"colour":"FFEAF2FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1743319647001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":944,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the list opening. Click one to open its list; Pick flash is chosen by a Demo.","_children":{"Fill":{"colour":"FFA9B8C8"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ArrowTurn","id":"ctrl_1743319647002","description":"Arrow turn: the arrow turned over while the list is open.","controlType":"Combobox"},
+        "Transform": {"x":58,"y":112,"width":180},
+        "Text": {"content":"Saw"},
+        "Behavior": {"defaultValue":"opt_1"},
+        "Value": {"rows":[{"id":"opt_1","displayText":"Saw","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"Square","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Triangle","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"Sine","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_5","displayText":"Noise","internalValue":"opt_5","sendValue":4,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Combobox": {"arrowTurn":true},
+        "Animations": {"presetSettings":{"ce:combobox:arrow-turn":{"revision":1,"fields":{"Combobox.arrowTurn":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ArrowTurnCaption","id":"ctrl_1743319647003","controlType":"Label"},
+        "Transform": {"x":40,"y":158,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Arrow turn","_children":{"Fill":{"colour":"FFEAF2FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ArrowTurnHow","id":"ctrl_1743319647004","controlType":"Label"},
+        "Transform": {"x":40,"y":180,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LIST OPENS","_children":{"Fill":{"colour":"FF9CD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ArrowTurnWhat","id":"ctrl_1743319647005","controlType":"Label"},
+        "Transform": {"x":42,"y":198,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the arrow turned over while the list is open","_children":{"Fill":{"colour":"FFA9B8C8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Drop","id":"ctrl_1743319647006","description":"Drop: the list drops open, its rows one after another.","controlType":"Combobox"},
+        "Transform": {"x":294,"y":112,"width":180},
+        "Text": {"content":"LP 24"},
+        "Behavior": {"defaultValue":"opt_1"},
+        "Value": {"rows":[{"id":"opt_1","displayText":"LP 24","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"LP 12","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Band pass","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"High pass","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_5","displayText":"Notch","internalValue":"opt_5","sendValue":4,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Combobox": {"listDrop":true},
+        "Animations": {"presetSettings":{"ce:combobox:drop":{"revision":1,"fields":{"Combobox.listDrop":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DropCaption","id":"ctrl_1743319647007","controlType":"Label"},
+        "Transform": {"x":276,"y":158,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Drop","_children":{"Fill":{"colour":"FFEAF2FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DropHow","id":"ctrl_1743319647008","controlType":"Label"},
+        "Transform": {"x":276,"y":180,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LIST OPENS","_children":{"Fill":{"colour":"FF9CD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DropWhat","id":"ctrl_1743319647009","controlType":"Label"},
+        "Transform": {"x":278,"y":198,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the list drops open, its rows one after another","_children":{"Fill":{"colour":"FFA9B8C8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Glide","id":"ctrl_1743319647010","description":"Glide: the highlight glides from row to row.","controlType":"Combobox"},
+        "Transform": {"x":530,"y":112,"width":180},
+        "Text": {"content":"Poly"},
+        "Behavior": {"defaultValue":"opt_1"},
+        "Value": {"rows":[{"id":"opt_1","displayText":"Poly","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"Mono","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Legato","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"Unison","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Combobox": {"highlightGlide":true},
+        "Animations": {"presetSettings":{"ce:combobox:glide":{"revision":1,"fields":{"Combobox.highlightGlide":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlideCaption","id":"ctrl_1743319647011","controlType":"Label"},
+        "Transform": {"x":512,"y":158,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Glide","_children":{"Fill":{"colour":"FFEAF2FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlideHow","id":"ctrl_1743319647012","controlType":"Label"},
+        "Transform": {"x":512,"y":180,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LIST OPEN","_children":{"Fill":{"colour":"FF9CD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlideWhat","id":"ctrl_1743319647013","controlType":"Label"},
+        "Transform": {"x":514,"y":198,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the highlight glides from row to row","_children":{"Fill":{"colour":"FFA9B8C8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PickFlash","id":"ctrl_1743319647014","description":"Pick flash: the box flashes as a choice lands.","controlType":"Combobox"},
+        "Transform": {"x":766,"y":112,"width":180},
+        "Text": {"content":"Up"},
+        "Behavior": {"defaultValue":"opt_1"},
+        "Value": {"rows":[{"id":"opt_1","displayText":"Up","internalValue":"opt_1","sendValue":0,"selectedByDefault":true,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_2","displayText":"Down","internalValue":"opt_2","sendValue":1,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_3","displayText":"Up-Down","internalValue":"opt_3","sendValue":2,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_4","displayText":"Random","internalValue":"opt_4","sendValue":3,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"opt_5","displayText":"As played","internalValue":"opt_5","sendValue":4,"icon":"","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Combobox": {"pickFlash":true,"demo":"step"},
+        "Animations": {"presetSettings":{"ce:combobox:pick-flash":{"revision":1,"fields":{"Combobox.pickFlash":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PickFlashCaption","id":"ctrl_1743319647015","controlType":"Label"},
+        "Transform": {"x":748,"y":158,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pick flash","_children":{"Fill":{"colour":"FFEAF2FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PickFlashHow","id":"ctrl_1743319647016","controlType":"Label"},
+        "Transform": {"x":748,"y":180,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"CHOICE LANDS","_children":{"Fill":{"colour":"FF9CD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PickFlashWhat","id":"ctrl_1743319647017","controlType":"Label"},
+        "Transform": {"x":750,"y":198,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the box flashes as a choice lands","_children":{"Fill":{"colour":"FFA9B8C8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:arrow-turn",
+      "name": "Arrow turn",
+      "category": "Combobox",
+      "tags": [
+        "Open",
+        "list opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Combobox.arrowTurn": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:drop",
+      "name": "Drop",
+      "category": "Combobox",
+      "tags": [
+        "Open",
+        "list opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Combobox.listDrop": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:glide",
+      "name": "Glide",
+      "category": "Combobox",
+      "tags": [
+        "Open",
+        "list open"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Combobox.highlightGlide": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:combobox:pick-flash",
+      "name": "Pick flash",
+      "category": "Combobox",
+      "tags": [
+        "Open",
+        "choice lands"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Combobox.pickFlash": true
+      }
+    }
+  ]
+}

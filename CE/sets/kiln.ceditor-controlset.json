@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "8af3e58d",
+  "fingerprint": "7776d681",
   "set": {
     "id": "kiln",
     "name": "Kiln",
@@ -71,6 +71,7 @@
       "display.screen": "FF262A33",
       "display.backlight": "FF40444B",
       "panel.surface": "FFEEE7DC",
+      "control.readout": "{text.label}",
       "section.surface": "FFF4EFE8"
     },
     "lamp": {
@@ -615,6 +616,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Nunito Sans",
           "Background.Fill.gradientEnabled": false,
@@ -640,6 +642,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Nunito Sans",
           "Background.Fill.gradientEnabled": false,
@@ -702,6 +705,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

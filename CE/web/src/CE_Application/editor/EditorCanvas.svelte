@@ -1,6 +1,8 @@
 <script>
   import { findInsertItem, insertOverrides } from '../models/insertCatalog.js';
-  let { topInset = $bindable(0) } = $props();
+  // barGrowth: how far the context bar above the canvas has grown past its one row
+  // (canvasStage.js). The panel is placed as though it had not, and stays where it is.
+  let { topInset = $bindable(0), barGrowth = 0 } = $props();
   let rulerCorner = $state();
   let rulerHeight = $state(0);
 
@@ -36,6 +38,7 @@
   // was removed once its power-user features (raw JSON / tests / dump parse) moved to V2's Advanced screen.
   import DeviceProfileDesignerV2 from './DeviceProfileDesignerV2.svelte';
   import EditorRuler from './EditorRuler.svelte';
+  import CanvasNotices from '../components/CanvasNotices.svelte';
   import SettingsView from './SettingsView.svelte';
   import InstrumentHostView from '../sections/InstrumentHostView.svelte';
   import DocumentationView from '../layout/DocumentationView.svelte';
@@ -44,7 +47,14 @@
   import { canOpenDocumentationWindow } from '../bridge/documentationWindow.js';
   import { isEditorShortcutFocus } from '../utils/editorShortcutFocus.js';
   import { isTextEntryTarget } from '../utils/textEntry.js';
-  import BehaviorDesigner from './BehaviorDesigner.svelte';
+  // The Script and Animation Designers load when one is first opened, not with the editor. Between
+  // them they are 0.9 MB of the editor's start-up chunk (the code editor, the script API with its
+  // reference text, the Values tab's readers, the preset library, the inspector's field sets), parsed
+  // at every start for two tabs many sessions never open. A second opening finds them loaded.
+  let behaviorDesigner = null;
+  let animationDesigner = null;
+  const loadBehaviorDesigner = () => (behaviorDesigner ??= import('./BehaviorDesigner.svelte').then((m) => m.default));
+  const loadAnimationDesigner = () => (animationDesigner ??= import('../components/animationDesigner/AnimationDesigner.svelte').then((m) => m.default));
   import CustomDesignSurfaceEditor from '../sections/CustomDesignSurfaceEditor.svelte';
   import ScreenBuilderEditor from '../sections/ScreenBuilderEditor.svelte';
   import { addGuide, deleteSelectedGuide, selectedGuide } from '../stores/guides.js';
@@ -63,7 +73,7 @@
   import { componentDesignerStatus, requestComponentDesignerPreview } from '../stores/componentDesignerStatus.js';
   import { createScriptWorkspaceDocument, scriptDocuments, updateScriptDocument, getOrCreateScriptDocForPanel } from '../stores/scriptWorkspace.js';
   import { createScreenDocument } from '../stores/screenBuilder.js';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { isSourceScript } from '../scripting/scriptModel.js';
   import { backgroundPreviewPreparation, previewPreparationDelayMs } from '../stores/runtimePreferences.js';
   import { preparePreviewInBackground } from '../utils/previewPreparation.js';
@@ -71,6 +81,7 @@
   import { openNewPanelDialog } from '../stores/newPanelDialog.js';
   import { copyControlStyle, applyStyleToSelection } from '../stores/styleClipboard.js';
   import { pictureSurface } from '../stores/pictureExport.js';
+  import { stagePadding, stageShortfall } from './canvasStage.js';
 
   let zoom = $derived($editorZoom);
   let scale = $derived(zoom / 100);
@@ -261,7 +272,9 @@
   let scaledPanelWidth = $derived(canvasPanel ? canvasPanel.width * scale : 0);
   let scaledPanelHeight = $derived(canvasPanel ? canvasPanel.height * scale : 0);
   let stageMarginLeft = $derived(Math.max(40, (metrics.width - scaledPanelWidth) / 2));
-  let stageMarginTop = $derived(Math.max(40, (metrics.height - scaledPanelHeight) / 2));
+  // The vertical placement is the stage's CSS (canvasStage.js says why): it lands in the same
+  // frame as the context bar's change of height, where a measured height arrives one frame late.
+  let stagePad = $derived(stagePadding(barGrowth));
   let previewBadge = $derived(
     $previewModeEnabled
       ? ($previewInspection?.control?._children?.Core?.name
@@ -325,6 +338,24 @@
       if (!viewportEl || canvasPanel?.id !== panelId) return;
       viewportEl.scrollLeft = 0;
       viewportEl.scrollTop = 0;
+    });
+  });
+
+  // What the space above the panel cannot give back when the context bar grows, the canvas takes
+  // by scrolling, so a panel that overflows the canvas stays where it is as well (canvasStage.js).
+  // Only a change of the bar's height scrolls it: the shortfall before and after are taken with
+  // the panel and canvas as they are now, so a zoom or a scroll in between changes nothing. This
+  // runs after the stage's padding has changed and before the frame is drawn.
+  let lastBarGrowth = 0;
+  $effect(() => {
+    const growth = barGrowth;
+    untrack(() => {
+      const previous = lastBarGrowth;
+      lastBarGrowth = growth;
+      if (growth === previous || !viewportEl || !canvasPanel) return;
+      const reference = viewportEl.clientHeight + growth;
+      const change = stageShortfall(reference, scaledPanelHeight, growth) - stageShortfall(reference, scaledPanelHeight, previous);
+      if (change) viewportEl.scrollTop += change;
     });
   });
 
@@ -1002,23 +1033,22 @@
           <div class="designer-panel-pane">
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
-            <div class="canvas-viewport designer-split-viewport" class:with-rulers={$showRulers} use:bindViewport class:panel-active={canvasPanel}
+            <div class="canvas-viewport designer-split-viewport" class:with-rulers={$showRulers} use:bindViewport class:panel-active={canvasPanel} data-bar-growth={barGrowth}
                  onclick={handleCanvasClick} oncontextmenu={handleContextMenu}
                  onmousemove={handleCanvasMouseMove} onmouseleave={clearMeasure}
                  onmousedown={panCtrl.handleMouseDown} use:bindCanvasCapture use:nonPassiveWheel={zoomCtrl.handleWheel}>
-              <div class="canvas-stage">
+              <div class="canvas-stage" style:--stage-top="{stagePad.top}px" style:--stage-tail="{stagePad.tail}px">
                 <div
                   class="zoom-container"
                   use:bindZoomContainer
-                  style="width: {scaledPanelWidth}px; height: {scaledPanelHeight}px; margin-left: {stageMarginLeft}px; margin-top: {stageMarginTop}px;"
+                  style="width: {scaledPanelWidth}px; height: {scaledPanelHeight}px; margin-left: {stageMarginLeft}px;"
                 >
                   {#if $previewModeEnabled}
                     <PanelPreviewSurface
                       panel={canvasPanel}
                       {scale}
                       {bgLayers}
-                      {gridStyle}
-                      bind:surfaceRef={panelSurfaceEl}
+                                            bind:surfaceRef={panelSurfaceEl}
                     />
                   {:else}
                     <PanelSurface
@@ -1053,6 +1083,8 @@
             {#if !$previewModeEnabled}
               <CanvasContextMenu bind:target={ctxMenu} panel={canvasPanel} />
             {/if}
+            <!-- The notices about the panel, over its pane: not the device profile's. -->
+            <CanvasNotices />
           </div>
           {#if !splitDeviceOnLeft}
             <button class="editor-split-resizer" aria-label="Resize editor split" onpointerdown={handleSplitResizeStart}></button>
@@ -1085,21 +1117,33 @@
         {/key}
       {:else if $activeEditorTab?.type === 'deviceProfile'}
         <DeviceProfileDesignerV2 profileId={$activeEditorTab.id} />
+      {:else if $activeEditorTab?.type === 'animation'}
+        {#key $activeEditorTab.id}
+          {#await loadAnimationDesigner() then AnimationDesigner}
+            <AnimationDesigner panelId={$activeEditorTab.id} />
+          {:catch error}
+            <p class="designer-load-error" role="alert">The Animation Designer could not be loaded: {error?.message ?? error}</p>
+          {/await}
+        {/key}
       {:else if $activeEditorTab?.type === 'script'}
         {#key $activeEditorTab.id}
-          <BehaviorDesigner
-            panelName={scriptPanel?.name ?? 'Scripts'}
-            panelId={scriptPanel?.id ?? null}
-            documentId={$activeEditorTab.id}
-            panel={scriptPanel}
-            controls={behaviorControls}
-            initialScripts={(scriptDoc?.scripts ?? []).filter(isSourceScript)}
-            onEnableModule={enableScriptModule}
-            onSave={() => saveActiveEditorDocument()}
-            onChange={(scripts, documentId) => {
-              updateScriptDocument(documentId, { scripts });
-              if (scriptPanel) updatePanel(scriptPanel.id, { scripts });
-            }} />
+          {#await loadBehaviorDesigner() then BehaviorDesigner}
+            <BehaviorDesigner
+              panelName={scriptPanel?.name ?? 'Scripts'}
+              panelId={scriptPanel?.id ?? null}
+              documentId={$activeEditorTab.id}
+              panel={scriptPanel}
+              controls={behaviorControls}
+              initialScripts={(scriptDoc?.scripts ?? []).filter(isSourceScript)}
+              onEnableModule={enableScriptModule}
+              onSave={() => saveActiveEditorDocument()}
+              onChange={(scripts, documentId) => {
+                updateScriptDocument(documentId, { scripts });
+                if (scriptPanel) updatePanel(scriptPanel.id, { scripts });
+              }} />
+          {:catch error}
+            <p class="designer-load-error" role="alert">The Script Designer could not be loaded: {error?.message ?? error}</p>
+          {/await}
         {/key}
       {:else if canvasPanel}
         {#if selectedIsCustomComponent && !$previewModeEnabled}
@@ -1119,23 +1163,22 @@
         {/if}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div class="canvas-viewport" class:with-rulers={$showRulers} use:bindViewport class:panel-active={canvasPanel}
+        <div class="canvas-viewport" class:with-rulers={$showRulers} use:bindViewport class:panel-active={canvasPanel} data-bar-growth={barGrowth}
              onclick={handleCanvasClick} oncontextmenu={handleContextMenu}
              onmousemove={handleCanvasMouseMove} onmouseleave={clearMeasure}
              onmousedown={panCtrl.handleMouseDown} use:bindCanvasCapture use:nonPassiveWheel={zoomCtrl.handleWheel}>
-          <div class="canvas-stage">
+          <div class="canvas-stage" style:--stage-top="{stagePad.top}px" style:--stage-tail="{stagePad.tail}px">
             <div
               class="zoom-container"
               use:bindZoomContainer
-              style="width: {scaledPanelWidth}px; height: {scaledPanelHeight}px; margin-left: {stageMarginLeft}px; margin-top: {stageMarginTop}px;"
+              style="width: {scaledPanelWidth}px; height: {scaledPanelHeight}px; margin-left: {stageMarginLeft}px;"
             >
               {#if $previewModeEnabled}
                 <PanelPreviewSurface
                   panel={canvasPanel}
                   {scale}
                   {bgLayers}
-                  {gridStyle}
-                  bind:surfaceRef={panelSurfaceEl}
+                                    bind:surfaceRef={panelSurfaceEl}
                 />
               {:else}
                 <PanelSurface
@@ -1172,6 +1215,9 @@
           <EditorRuler orientation="vertical" length={metrics.height} scrollOffset={metrics.scrollTop} contentOffset={metrics.contentTop} {scale} markers={rulerSnapMarkersY} onGuideCreate={(o, p) => addGuide(o, p)} />
           <div class="ruler-corner" bind:this={rulerCorner} bind:offsetHeight={rulerHeight}></div>
         {/if}
+        <!-- "Scripts are paused" and Edit on Panel as cards over the canvas, so their coming and going
+             moves nothing: as rows of the window they made the canvas shorter (the component). -->
+        <CanvasNotices rulers={$showRulers} />
         {#if !$previewModeEnabled}
           <CanvasContextMenu bind:target={ctxMenu} panel={canvasPanel} />
         {/if}
@@ -1196,6 +1242,12 @@
 </div>
 
 <style>
+  .designer-load-error {
+    margin: 16px;
+    color: var(--red, #e5484d);
+    font-size: 12px;
+  }
+
   .editor-wrapper {
     width: 100%;
     height: 100%;
@@ -1504,13 +1556,32 @@
     background: #5B9BD5;
   }
 
+  /* The panel is centred between --stage-top above it and a spacer of --stage-tail after it
+     (canvasStage.js, stagePadding): 40 and 40 with a one-row context bar, and as the bar grows the
+     space above gives back what the canvas lost, so the panel stays where it is on screen. The
+     stage is the viewport's height, not at least it: the spacer shrinks first when the panel does
+     not fit, and a panel taller than the canvas then overflows the stage from --stage-top with
+     nothing after it, scrolling as it always has. Auto margins centre it only in room that is
+     there, so it never goes above the top it cannot be scrolled back to. */
   .canvas-stage {
+    box-sizing: border-box;
     min-width: 100%;
-    min-height: 100%;
+    height: 100%;
     position: relative;
+    display: flex;
+    flex-direction: column;
+    padding-top: var(--stage-top, 40px);
+  }
+
+  .canvas-stage::after {
+    content: '';
+    flex: 0 1 var(--stage-tail, 40px);
+    min-height: 0;
   }
 
   .zoom-container {
+    flex: none;
+    margin-block: auto;
     position: relative;
     outline: 1px solid rgba(91, 155, 213, 0.35);
     outline-offset: 2px;

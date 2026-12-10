@@ -1,0 +1,454 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "7f649448-c0b5-4e1a-9f3d-7f6494487f64",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Transport Position",
+  "scriptId": "component_transport-position",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 312,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF0F1B2D",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "BarOdometer.swing",
+      "label": "BarOdometer Swing",
+      "controlName": "BarOdometer",
+      "path": "BarOdometer.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Transport",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "BarProgress.swing",
+      "label": "BarProgress Swing",
+      "controlName": "BarProgress",
+      "path": "BarProgress.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Transport",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LoopSweep.swing",
+      "label": "LoopSweep Swing",
+      "controlName": "LoopSweep",
+      "path": "LoopSweep.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Transport",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "CountInThrown.swing",
+      "label": "CountInThrown Swing",
+      "controlName": "CountInThrown",
+      "path": "CountInThrown.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Transport",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "blueprint"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1767297992000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Transport · Position","_children":{"Fill":{"colour":"FFEAF1FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1767297992001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"where it is. Each runs a clock drawn by itself in Preview: the loop goes round two bars, the count-in counts one.","_children":{"Fill":{"colour":"FFBCCADB"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BarOdometer","id":"ctrl_1767297992002","description":"Bar odometer: the bar number rolls over as each bar begins.","controlType":"Transport"},
+        "Transform": {"x":43,"y":126,"width":236,"height":72},
+        "Transport": {"bpm":150,"barOdometer":true,"demo":"run"},
+        "Animations": {"presetSettings":{"ce:transport:bar-odometer":{"revision":1,"fields":{"Transport.barOdometer":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BarOdometerCaption","id":"ctrl_1767297992003","controlType":"Label"},
+        "Transform": {"x":40,"y":210,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Bar odometer","_children":{"Fill":{"colour":"FFEAF1FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BarOdometerHow","id":"ctrl_1767297992004","controlType":"Label"},
+        "Transform": {"x":40,"y":232,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"EACH BAR","_children":{"Fill":{"colour":"FFFFD166"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BarOdometerWhat","id":"ctrl_1767297992005","controlType":"Label"},
+        "Transform": {"x":42,"y":250,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the bar number rolls over as each bar begins","_children":{"Fill":{"colour":"FFBCCADB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BarProgress","id":"ctrl_1767297992006","description":"Bar progress: a line filling through each bar.","controlType":"Transport"},
+        "Transform": {"x":305,"y":126,"width":236,"height":72},
+        "Transport": {"bpm":150,"barProgress":true,"demo":"run"},
+        "Animations": {"presetSettings":{"ce:transport:bar-progress":{"revision":1,"fields":{"Transport.barProgress":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BarProgressCaption","id":"ctrl_1767297992007","controlType":"Label"},
+        "Transform": {"x":302,"y":210,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Bar progress","_children":{"Fill":{"colour":"FFEAF1FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BarProgressHow","id":"ctrl_1767297992008","controlType":"Label"},
+        "Transform": {"x":302,"y":232,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT PLAYS","_children":{"Fill":{"colour":"FFFFD166"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BarProgressWhat","id":"ctrl_1767297992009","controlType":"Label"},
+        "Transform": {"x":304,"y":250,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a line filling through each bar","_children":{"Fill":{"colour":"FFBCCADB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LoopSweep","id":"ctrl_1767297992010","description":"Loop sweep: where it is in its loop, along the top.","controlType":"Transport"},
+        "Transform": {"x":567,"y":126,"width":236,"height":72},
+        "Transport": {"bpm":132,"loopEnabled":true,"loopLengthBars":2,"loopSweep":true,"demo":"run"},
+        "Animations": {"presetSettings":{"ce:transport:loop-sweep":{"revision":1,"fields":{"Transport.loopSweep":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LoopSweepCaption","id":"ctrl_1767297992011","controlType":"Label"},
+        "Transform": {"x":564,"y":210,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Loop sweep","_children":{"Fill":{"colour":"FFEAF1FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LoopSweepHow","id":"ctrl_1767297992012","controlType":"Label"},
+        "Transform": {"x":564,"y":232,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT LOOPS","_children":{"Fill":{"colour":"FFFFD166"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LoopSweepWhat","id":"ctrl_1767297992013","controlType":"Label"},
+        "Transform": {"x":566,"y":250,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"where it is in its loop, along the top","_children":{"Fill":{"colour":"FFBCCADB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CountInThrown","id":"ctrl_1767297992014","description":"Count-in thrown: the count-in's numbers thrown up over the face.","controlType":"Transport"},
+        "Transform": {"x":829,"y":126,"width":236,"height":72},
+        "Transport": {"bpm":100,"countInBars":1,"countInThrown":true,"demo":"countin"},
+        "Animations": {"presetSettings":{"ce:transport:count-in-thrown":{"revision":1,"fields":{"Transport.countInThrown":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CountInThrownCaption","id":"ctrl_1767297992015","controlType":"Label"},
+        "Transform": {"x":826,"y":210,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Count-in thrown","_children":{"Fill":{"colour":"FFEAF1FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CountInThrownHow","id":"ctrl_1767297992016","controlType":"Label"},
+        "Transform": {"x":826,"y":232,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"COUNTING IN","_children":{"Fill":{"colour":"FFFFD166"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CountInThrownWhat","id":"ctrl_1767297992017","controlType":"Label"},
+        "Transform": {"x":828,"y":250,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the count-in's numbers thrown up over the face","_children":{"Fill":{"colour":"FFBCCADB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:transport:bar-odometer",
+      "name": "Bar odometer",
+      "category": "Transport",
+      "tags": [
+        "Position",
+        "each bar"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Transport.barOdometer": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:transport:bar-progress",
+      "name": "Bar progress",
+      "category": "Transport",
+      "tags": [
+        "Position",
+        "as it plays"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Transport.barProgress": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:transport:loop-sweep",
+      "name": "Loop sweep",
+      "category": "Transport",
+      "tags": [
+        "Position",
+        "as it loops"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Transport.loopSweep": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:transport:count-in-thrown",
+      "name": "Count-in thrown",
+      "category": "Transport",
+      "tags": [
+        "Position",
+        "counting in"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Transport.countInThrown": true
+      }
+    }
+  ]
+}

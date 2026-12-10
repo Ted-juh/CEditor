@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "a8326638",
+  "fingerprint": "7a440170",
   "set": {
     "id": "ladder",
     "name": "Ladder",
@@ -71,6 +71,7 @@
       "display.screen": "FFF3E9C8",
       "display.backlight": "FFF4ECCF",
       "panel.surface": "FF1B1B1D",
+      "control.readout": "{control.cap}",
       "section.surface": "FF151517"
     },
     "lamp": {
@@ -1120,6 +1121,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -1149,6 +1151,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -1219,6 +1222,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": true,

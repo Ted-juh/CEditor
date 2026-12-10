@@ -1,0 +1,389 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "682a0344-c0b5-4e1a-9f3d-682a0344682a",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Drum Pads Light",
+  "scriptId": "component_drumpads-light",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 450,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF16181C",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "backlit"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1737583812000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Drum Pads · Light","_children":{"Fill":{"colour":"FFEEF3F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1737583812001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"how hard, how lately, how often. Each strikes a groove by itself; strike higher on a pad for harder.","_children":{"Fill":{"colour":"FFBEC6CC"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VelocityLight","id":"ctrl_1737583812002","description":"Velocity light: a pad lit as brightly as it was struck.","controlType":"DrumPads"},
+        "Transform": {"x":48,"y":96,"width":226,"height":240},
+        "DrumPads": {"velocityFrom":"position","velocityLight":true,"demo":"breakbeat"},
+        "Animations": {"presetSettings":{"ce:drumpads:velocity-light":{"revision":1,"fields":{"DrumPads.velocityLight":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VelocityLightCaption","id":"ctrl_1737583812003","controlType":"Label"},
+        "Transform": {"x":40,"y":348,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Velocity light","_children":{"Fill":{"colour":"FFEEF3F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VelocityLightHow","id":"ctrl_1737583812004","controlType":"Label"},
+        "Transform": {"x":40,"y":370,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WHILE HELD","_children":{"Fill":{"colour":"FF7FE3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VelocityLightWhat","id":"ctrl_1737583812005","controlType":"Label"},
+        "Transform": {"x":42,"y":388,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a pad lit as brightly as it was struck","_children":{"Fill":{"colour":"FFBEC6CC"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Afterglow","id":"ctrl_1737583812006","description":"Afterglow: a pad stays warm a moment after it is let go.","controlType":"DrumPads"},
+        "Transform": {"x":310,"y":96,"width":226,"height":240},
+        "DrumPads": {"velocityFrom":"position","afterglow":true,"demo":"rock"},
+        "Animations": {"presetSettings":{"ce:drumpads:afterglow":{"revision":1,"fields":{"DrumPads.afterglow":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"AfterglowCaption","id":"ctrl_1737583812007","controlType":"Label"},
+        "Transform": {"x":302,"y":348,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Afterglow","_children":{"Fill":{"colour":"FFEEF3F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"AfterglowHow","id":"ctrl_1737583812008","controlType":"Label"},
+        "Transform": {"x":302,"y":370,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LET GO","_children":{"Fill":{"colour":"FF7FE3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"AfterglowWhat","id":"ctrl_1737583812009","controlType":"Label"},
+        "Transform": {"x":304,"y":388,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a pad stays warm a moment after it is let go","_children":{"Fill":{"colour":"FFBEC6CC"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Heat","id":"ctrl_1737583812010","description":"Heat: pads warm by how often they are struck, and cool.","controlType":"DrumPads"},
+        "Transform": {"x":572,"y":96,"width":226,"height":240},
+        "DrumPads": {"velocityFrom":"position","heat":true,"demo":"four"},
+        "Animations": {"presetSettings":{"ce:drumpads:heat":{"revision":1,"fields":{"DrumPads.heat":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeatCaption","id":"ctrl_1737583812011","controlType":"Label"},
+        "Transform": {"x":564,"y":348,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Heat","_children":{"Fill":{"colour":"FFEEF3F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeatHow","id":"ctrl_1737583812012","controlType":"Label"},
+        "Transform": {"x":564,"y":370,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"OVER TIME","_children":{"Fill":{"colour":"FF7FE3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeatWhat","id":"ctrl_1737583812013","controlType":"Label"},
+        "Transform": {"x":566,"y":388,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"pads warm by how often they are struck, and cool","_children":{"Fill":{"colour":"FFBEC6CC"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChokeSnuff","id":"ctrl_1737583812014","description":"Choke snuff: a pad cut by its choke group is pinched out.","controlType":"DrumPads"},
+        "Transform": {"x":834,"y":96,"width":226,"height":240},
+        "DrumPads": {"velocityFrom":"position","chokeSnuff":true,"demo":"four"},
+        "Animations": {"presetSettings":{"ce:drumpads:choke-snuff":{"revision":1,"fields":{"DrumPads.chokeSnuff":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChokeSnuffCaption","id":"ctrl_1737583812015","controlType":"Label"},
+        "Transform": {"x":826,"y":348,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Choke snuff","_children":{"Fill":{"colour":"FFEEF3F6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChokeSnuffHow","id":"ctrl_1737583812016","controlType":"Label"},
+        "Transform": {"x":826,"y":370,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"CHOKED","_children":{"Fill":{"colour":"FF7FE3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChokeSnuffWhat","id":"ctrl_1737583812017","controlType":"Label"},
+        "Transform": {"x":828,"y":388,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a pad cut by its choke group is pinched out","_children":{"Fill":{"colour":"FFBEC6CC"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:velocity-light",
+      "name": "Velocity light",
+      "category": "Drum Pads",
+      "tags": [
+        "Light",
+        "while held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.velocityLight": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:afterglow",
+      "name": "Afterglow",
+      "category": "Drum Pads",
+      "tags": [
+        "Light",
+        "let go"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.afterglow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:heat",
+      "name": "Heat",
+      "category": "Drum Pads",
+      "tags": [
+        "Light",
+        "over time"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.heat": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:drumpads:choke-snuff",
+      "name": "Choke snuff",
+      "category": "Drum Pads",
+      "tags": [
+        "Light",
+        "choked"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "DrumPads.chokeSnuff": true
+      }
+    }
+  ]
+}

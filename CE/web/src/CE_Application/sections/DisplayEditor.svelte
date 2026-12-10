@@ -9,6 +9,10 @@
     toggleGlyphBit, invertGlyphBits, shiftGlyphBits, barGlyphSet,
   } from '../utils/lcdUserGlyphs.js';
   import { SECTION_DEFAULTS } from '../models/sectionDefaults.js';
+  import { CHANGE_EFFECTS, CHANGE_LABELS, PAGE_EFFECTS, PAGE_LABELS, POWER_EFFECTS, POWER_LABELS } from '../utils/lcdEffects.js';
+  import FieldList from '../properties/FieldList.svelte';
+  // Its motion's fields, described once (models/componentMotion.js): the Animation tab draws the same.
+  import { LCD_MOTION_GROUPS } from '../models/componentMotion.js';
   import { lcdDesignLayoutIds, setLcdDesignLayout } from '../stores/lcdDesignLayout.js';
   // Reset only appearance (never content: layouts/zones/text/sources).
   const APPEARANCE_KEYS = ['litColour', 'unlitColour', 'screenColour', 'backlightColour', 'glassTint',
@@ -884,14 +888,7 @@
     {#if !dockGroup || dockGroup === 'motion'}
   <div class="screen-section" class:wide={false} data-screen-section="Animation">
   <PropertySection title="Animation" icon={Film}>
-      <PropertyCell label="Mode" span={4} hint="Dot-matrix animation played behind the zones/text. File = GIF/APNG or a sprite sheet; Preset = built-in effects.">
-        <select class="val" value={display.animMode ?? 'off'} onchange={(event) => set('animMode', event.target.value)}>
-          <option value="off">Off</option>
-          <option value="file">File (GIF / sprite sheet)</option>
-          <option value="preset">Preset</option>
-        </select>
-      </PropertyCell>
-      {#if String(display.animMode ?? 'off') === 'file'}
+      {#snippet animFile()}
         <PropertyCell label="File" span={4} hint="Animated GIF/APNG/WebP (decoded frame-by-frame), or one image holding sprite frames side-by-side.">
           <input class="val" type="file" accept="image/*" onchange={onPickAnim} />
         </PropertyCell>
@@ -909,22 +906,8 @@
             <button class="val add-field" type="button" onclick={() => set('animSrc', '')}>Clear animation</button>
           </PropertyCell>
         {/if}
-      {/if}
-      {#if String(display.animMode ?? 'off') === 'preset'}
-        <PropertyCell label="Preset" span={2} hint="Built-in dot-matrix effect.">
-          <select class="val" value={display.animPreset ?? 'wave'} onchange={(event) => set('animPreset', event.target.value)}>
-            <option value="wave">Wave</option>
-            <option value="scanner">Scanner</option>
-            <option value="rain">Rain</option>
-            <option value="starfield">Starfield</option>
-            <option value="spinner">Spinner</option>
-            <option value="plasma">Plasma</option>
-          </select>
-        </PropertyCell>
-        <PropertyCell label="Speed" span={2} hint="Preset speed multiplier.">
-          <PropertyScrub value={display.animSpeed ?? 1} step={0.1} min={0.1} max={5} defaultValue={1} onchange={(value) => set('animSpeed', value)} />
-        </PropertyCell>
-      {/if}
+      {/snippet}
+      <FieldList fields={LCD_MOTION_GROUPS[2].fields} values={display} {set} slots={{ animFile }} />
     </PropertySection>
   </div>
   {/if}
@@ -1016,62 +999,31 @@
   {#if !dockGroup || dockGroup === 'motion'}
   <div class="screen-section" class:wide={false} data-screen-section="Motion">
   <PropertySection title="Motion" icon={Play}>
-    <PropertyCell label="Scroll" span={2} hint="Marquee a line that's longer than the column count.">
-      <Segmented
-        ariaLabel="Scroll direction"
-        value={display.scroll ?? 'off'}
-        options={[
-          { value: 'off', label: 'Off' },
-          { value: 'left', label: 'Left' },
-          { value: 'right', label: 'Right' },
-        ]}
-        onchange={(v) => set('scroll', v)}
-      />
-    </PropertyCell>
-    <PropertyCell label="Scroll Mode" span={2} hint="Loop wraps around; bounce ping-pongs back and forth.">
-      <Segmented
-        ariaLabel="Scroll mode"
-        value={display.scrollMode ?? 'loop'}
-        options={[
-          { value: 'loop', label: 'Loop' },
-          { value: 'bounce', label: 'Bounce' },
-        ]}
-        onchange={(v) => set('scrollMode', v)}
-      />
-    </PropertyCell>
-    <PropertyCell label="Speed" span={2} hint="Scroll speed in characters per second.">
-      <PropertyScrub value={display.scrollSpeed ?? 4} step={1} min={0} max={60} defaultValue={4} onchange={(value) => set('scrollSpeed', value)} />
-    </PropertyCell>
-    <PropertyCell label="Gap" span={1} compact hint="Blank characters between loop repeats.">
-      <NumberCell label="Gap" value={display.scrollGap ?? 3} defaultValue={3} step={1} min={0} onchange={(value) => set('scrollGap', Math.round(value))} />
-    </PropertyCell>
-    <PropertyCell label="Repeat" span={1} compact hint="Number of times to scroll, then settle. 0 = loop forever.">
-      <NumberCell label="Rep" value={display.scrollRepeat ?? 0} defaultValue={0} step={1} min={0} onchange={(value) => set('scrollRepeat', Math.round(value))} />
-    </PropertyCell>
-    <PropertyCell label="Blink" span={1} hint="Blink the lit text on and off.">
-      <PropertyToggle value={display.blink === true} onchange={() => toggle('blink', false)} />
-    </PropertyCell>
-    <PropertyCell label="Blink Rate" span={1} compact hint="Time on, then off, in milliseconds.">
-      <NumberCell label="Rate" value={display.blinkRate ?? 500} defaultValue={500} step={50} min={60} max={5000} onchange={(value) => set('blinkRate', value)} />
-    </PropertyCell>
-    <PropertyCell label="Cursor" span={2} hint="Show a cursor cell.">
-      <select class="val" value={display.cursor ?? 'off'} onchange={(event) => set('cursor', event.target.value)}>
-        <option value="off">Off</option>
-        <option value="block">Block</option>
-        <option value="underline">Underline</option>
-      </select>
-    </PropertyCell>
-    <PropertyCell label="Cursor Blink" span={1} hint="Blink the cursor.">
-      <PropertyToggle value={display.cursorBlink !== false} onchange={() => toggle('cursorBlink', true)} />
-    </PropertyCell>
     <!-- Counted from 1, as ce.components.lcd.cursorAt counts them; stored from 0, as the renderer
          reads them. They said 0-based here, so the inspector's column 0 was a script's column 1. -->
-    <PropertyCell label="Cursor Row" span={1} compact hint="Cursor row, counted from 1.">
-      <NumberCell label="Row" value={(display.cursorRow ?? 0) + 1} defaultValue={1} step={1} min={1} max={display.rows ?? 2} onchange={(value) => set('cursorRow', Math.round(value) - 1)} />
-    </PropertyCell>
-    <PropertyCell label="Cursor Col" span={1} compact hint="Cursor column, counted from 1.">
-      <NumberCell label="Col" value={(display.cursorCol ?? 0) + 1} defaultValue={1} step={1} min={1} max={display.cols ?? 16} onchange={(value) => set('cursorCol', Math.round(value) - 1)} />
-    </PropertyCell>
+    {#snippet cursorRow()}
+      <PropertyCell label="Cursor Row" span={1} compact hint="Cursor row, counted from 1.">
+        <NumberCell label="Row" value={(display.cursorRow ?? 0) + 1} defaultValue={1} step={1} min={1} max={display.rows ?? 2} onchange={(value) => set('cursorRow', Math.round(value) - 1)} />
+      </PropertyCell>
+    {/snippet}
+    {#snippet cursorCol()}
+      <PropertyCell label="Cursor Col" span={1} compact hint="Cursor column, counted from 1.">
+        <NumberCell label="Col" value={(display.cursorCol ?? 0) + 1} defaultValue={1} step={1} min={1} max={display.cols ?? 16} onchange={(value) => set('cursorCol', Math.round(value) - 1)} />
+      </PropertyCell>
+    {/snippet}
+    <FieldList fields={LCD_MOTION_GROUPS[0].fields} values={display} {set} slots={{ cursorRow, cursorCol }} />
+  </PropertySection>
+  </div>
+  <!-- What plays in the screen itself, a cell at a time, in Preview and an exported plug-in
+       (utils/lcdEffects.js). Each plays once, when something happens, inside the cells. -->
+  <div class="screen-section" class:wide={false} data-screen-section="Screen effects">
+  <PropertySection title="Screen effects" icon={Sparkles}>
+    {#snippet splash()}
+      <PropertyCell label="Splash" span={2} hint="The boot splash's words, a | between rows. Empty: READY.">
+        <input class="val" type="text" value={display.splashText ?? ''} placeholder="READY" onchange={(event) => set('splashText', event.target.value)} />
+      </PropertyCell>
+    {/snippet}
+    <FieldList fields={LCD_MOTION_GROUPS[1].fields} values={display} {set} slots={{ splash }} />
   </PropertySection>
   </div>
   {/if}

@@ -145,21 +145,57 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 49 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 106 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
 
+**`runAll.mjs` alone does not rebuild the bundle.** Most checks load `dist-scenery/`, which only
+`npm run test:browser` builds. Changed the source and running one check? Build first —
+`npx vite build --config browser-checks/vite.config.mjs`, about 45 s — or the check runs the code
+as it was. On 2026-11-26, a single `scenePlayback` run here tested the scene runtime from before a
+change, while CI failed the same check on the change itself.
+
 **Both browser runs go side by side** (`browser-checks/parallelSlots.mjs` says how): half the logical
 processors as workers, at most eight, each with a dev-server port and a Vite cache of its own, so
-eight here and two on CI's four cores. On 2026-11-23, on a 32-thread machine: the 46 browser checks
+eight here and two on CI's four cores, where the browser-checks job asks for three
+(`CEDITOR_TEST_JOBS=3`): measured 2026-12-10 on four cores, all 106 checks took 28.2 min on two
+workers, 20.6 on three and 17.2 on four, where four failed for want of CPU. A check that fails only
+with others beside it is usually waiting on a fixed pause or on how fast input arrives; make it
+wait for what it means (`pointerGestures.mjs` stamps a flick's events). On 2026-11-23, on a 32-thread machine: the 46 browser checks
 in 1.8 min (8 one at a time), the 96 harness cases in 2.2 min (about 17). `CEDITOR_TEST_JOBS=1`
 runs either one at a time, as before; any other number sets the workers. A worker's port is
 5300 + n for the checks and 5400 + n for the harness, so neither touches a dev server on 5173.
 
+**The checks that drive the editor share one warm dev server a worker** (on 5500 + n, which
+`runAll.mjs` starts and hands them as `CE_BEHAVIOUR_URL`). Each of the 59 that boot through
+`behaviourKit.mjs` used to start a server of its own and compile the editor afresh, about 20 s
+before doing anything (2026-12-10: envelopeShowcase 65 s alone, 44 s on a warm server; all 106
+checks 35.7 -> 26.6 min on two workers). A check is
+still a process and a browser of its own. `CEDITOR_SHARED_DEV_SERVER=0` gives each its own server
+again, for when a failure might be one check leaving something behind on the server.
+
+**`--changed` runs only the checks something they read has changed for**, and CI's browser-checks
+job runs that way (`npm run test:browser -- --changed`, here as there). Every pass is kept in
+`browser-checks/.state/` (gitignored; CI keeps it in the Actions cache, by branch, a new branch
+starting from main's) with a fingerprint of all the check read: what its process read and imported,
+what the dev server served it, and, for the checks that drive the editor, which of those it ran code
+in. A file a check loaded and never called into counts only by its top level (a `shape:` input), so
+an edit inside a renderer's function reruns the checks that drew that control and not the rest. A
+check due only a refresh (another browser or Node, a pass over seven days old) runs after the others
+as time allows; `--budget-min=N` starts nothing after N minutes and fails the run only for a check
+that had to run. A run without `--changed` runs everything and records it all afresh.
+`checkDeps.mjs`'s header says what it cannot see; `test/checkDeps.test.js` holds the rules;
+`--list` says what would run. It saves most on a focused change: replayed over 60 commits
+(2026-12-10), 18 would have run in ten minutes or less, and 42 still needed nearly all 106, since
+they changed code every editor check runs (the canvas, the preview surface, the control registry).
+
 `npm run test:everything` runs `test:all`, `test:browser` and `test:component-behavior` one after
 the other, each whatever the one before did, and ends on a summary; on Windows the browser checks
-find Chrome or Edge themselves when `CHROMIUM_PATH` is not set.
+find Chrome or Edge themselves when `CHROMIUM_PATH` is not set. Off Windows they look for
+`/opt/pw-browsers/chromium-1194`; where the container's Playwright browser is another build, every
+check fails at launch ("executable doesn't exist"), so set `CHROMIUM_PATH=/opt/pw-browsers/chromium`
+(the link to whichever build is there; 2026-11-28 it was 1243).
 
 `npm run test:component-behavior` runs the component acceptance harness, `componentBehavior.mjs`:
 98 cases, each a control edited through the inspector, driven by the pointer and the keys, saved
@@ -275,10 +311,14 @@ apt-get install -y wine libgtk-3-dev libwebkit2gtk-4.1-dev libcurl4-openssl-dev 
 # that suffix, and nothing requires the file behind it to be a Windows binary.
 mkdir -p /tmp/juce-wine && export WINEPREFIX=/tmp/juce-wine/prefix WINEDEBUG=-all
 for h in juceaide juce_lv2_helper juce_vst3_helper; do
-  printf '#!/bin/sh\nexport WINEDEBUG=-all WINEPREFIX=/tmp/juce-wine/prefix\nexec wine %s "$@"\n' \
+  printf '#!/bin/sh\nunset TMPDIR\nexport WINEDEBUG=-all WINEPREFIX=/tmp/juce-wine/prefix\nexec wine %s "$@"\n' \
     "$PWD/JUCE/bin/JUCE-8.0.7/$h.exe" > /tmp/juce-wine/$h.exe
   chmod +x /tmp/juce-wine/$h.exe
 done
+
+# `unset TMPDIR` is not decoration either: Ubuntu's Wine 9.0 aborts at start ("free(): invalid
+# pointer", every run, juceaide's first among them) whenever TMPDIR is set at all, and some shells
+# here set it (2026-11-28).
 
 cmake -B build/app -G Ninja -DCMAKE_BUILD_TYPE=Release -DCEDITOR_BUILD_APP=ON \
       -DCEDITOR_SCRIPTING=ON -DCEDITOR_DEV_MODE=OFF -DCEDITOR_SCANNER_WORKER=ON \
@@ -308,7 +348,11 @@ Three things in that configure are not decoration:
 
 **Running it.** No display, no audio device: use Xvfb, and tell WebKit not to look for a GPU.
 The page takes 60-90 seconds to paint the first time under software rendering; a white window
-for a minute is not a failure.
+for a minute is not a failure. A window that stays black long after its log says the page is
+shown (the exported player's standalone did, 2026-11-28: "[webview] panel shown" in
+`/tmp/ceditor-player-scripts.log` after four seconds, black for minutes) has not been asked to
+paint: bare Xvfb has no window manager to expose it. Resize it once, `xdotool windowsize <id> 900
+640`, and it paints.
 
 ```bash
 Xvfb :99 -screen 0 1920x1080x24 &
@@ -337,6 +381,146 @@ plug-in's programs reached the library without the browser being told, and a plu
 its program on a thread of its own (Surge does) was measured before the sound existed. One lives
 in vendored JUCE: the Linux webview bridge framed messages in characters and sent bytes, so any
 non-ASCII patch name desynchronised the pipe for good.
+
+**WebKitGTK draws SVG differently, and Chromium cannot show you how.** The browser checks run
+Chromium, which is what Windows draws with; Linux draws with WebKit, and on 2026-11-24 the default
+knob drew there as squares. These rules came out of it, measured in WebKitGTK 2.52; the first two are
+held by `test/shapeClip.test.js` (the reasons are in `editor/SliderShapeFill.svelte`):
+
+- **Inside a `<foreignObject>`, nothing with a layer of its own** — positioned, clipped, translucent,
+  transformed. WebKit paints such a layer outside the SVG: past a mask or clip on the foreignObject,
+  and over everything the SVG draws after it (the knob's pointer).
+- **No `opacity` or `style` on the `<foreignObject>` itself**; put them on a `<g>` around it. WebKit
+  fades it through a layer it places without the foreignObject's `x` and `y`, and cuts that much off
+  its far side.
+- **A filter that HTML uses gives its region in fractions of the box** (`objectBoundingBox`, the
+  default), never `filterUnits="userSpaceOnUse"`: WebKit puts a user-space region somewhere other
+  than the element, and the element is not drawn at all. Every control a control set gave a shadow
+  was blank on Linux until `ShadowFilter.svelte` changed. Held by `test/webkitFilterRegions.test.js`;
+  filters on SVG elements inside an SVG are not affected.
+
+A CSS `filter` is a layer too, so a fill's material and shadows go on SVG groups around it instead,
+one group per filter: WebKit ignores a list of them on one (`utils/svgFillEffects.js`).
+
+**And a filter is slow there under anything that moves.** WebKitGTK as the app runs it does not
+composite: it repaints whatever overlaps what changed, and repaints a filtered element by running
+its filter again, whether that element moved or not. So a filter over or under something that
+redraws every frame costs the filter every frame: a hammered panel finish under four moving bars,
+2 frames a second; three XY pads under their set's bevel, 13. Moving the filter onto a still layer
+is not enough (15); drawing its result once into a bitmap is (62). `utils/materialRaster.js` does
+that for a finish and a material's light, `components/ShadowCast.svelte` for the shadows of a
+control that redraws itself (the XY pad, the Step Sequencer, the wheels, the drum pads, the
+crossfader, the chord pad, the arp, the note ribbon, the transport, the matrix, the looper, the macro,
+the Turing machine, the recorder, the orbit, the kinetic, the constellation, the timbre pad, the router, the phrase, the setlist, the harmoniser, the splitter, the constraint, the numpad and the panic button: `editor/CanvasControl.svelte`, `castShape`). `meterButtonParts.py` with `joystickMotion.js` notes the frame rates.
+
+To see WebKit draw a fixture page: serve `dist-scenery/`, load it in a WebKit2 4.1 `WebView` from
+`/usr/bin/python3.12` with `gi` under `Xvfb` (the three environment variables in "Running it",
+above), and grab the window with ImageMagick's `import -window root`.
+`browser-checks/webkitgtk/meterButtonParts.py` does that for the editor on the Vite dev server and
+runs a scenario in the page (lamps, a legend a letter at a time, Reel, thrown words), clicking with
+xdotool; its header has the commands. Given `lcdScreen.js` as a third argument it runs the LCD's
+Screen effects instead (power, the backlight, a change, a page), on a wider screen; given
+`keyboardKeys.js`, the Keyboard's keys (travel, light, the sweep, names thrown); given
+`pixelScreen.js`, the Pixel Display's Screen effects (power, a message, change, pages, phosphor); given
+`envelopeMotion.js`, the Envelope's motion (drawn on, points in, words thrown, the sweep, a ring under the
+pointer); given `joystickMotion.js`, the XY pad's (drawn on, a ripple through a mask, a glow, the puck
+stretched and settling, trails, the corners, the readouts, the demos), pressing and releasing with
+xdotool, and the frame rate of each panel; given `stepSequencerMotion.js`, the Step Sequencer's (rings,
+a line, cells popped on the sets' shaped cells, rings spreading, notes thrown, a step clicked and a run
+painted by a real hand), and its panels' frame rates; given `wheelMotion.js`, the pitch and mod
+wheels' (a lift by a real hand, ridges, the light, rail, lamp and LEDs beside the wheel, an arc, a value
+thrown), and their frame rates; given `drumPadMotion.js`, the Drum Pads' (flashes over a pad, rings,
+a press, heat, a choked pad pinched out, a roll held by a real hand, names thrown, the header ticker
+inside its clip), and their frame rates; given `crossfaderMotion.js`, the Crossfader's (a lift by a real
+hand, the trail, the lights at the groove's ends, the wash, the readout, a side's name thrown), and
+their frame rates; given `chordArpMotion.js`, the Chord Pad's and the Arp's (a progression and a walk by
+their Demos, a chord taken by a real hand, a bloom, keys in turn, the needle, the voice lines, a ring
+sliding, a pop, words thrown), and their frame rates; given `noteRibbonMotion.js`, the Note Ribbon's
+(a finger by its Demo, a zone played by a real hand, the zone lit under the touch, a trail, rings, the
+bubble growing, names thrown, the pitch with its cents), and their frame rates; given
+`transportMotion.js`, the Transport's (a Demo clock that never starts the real one, Play pressed by a real
+hand, the flash, the lamps, the needle, the readout rolling inside its clip, the line, the tempo's
+pulse), and their frame rates; given `matrixMotion.js`, the Matrix's (pulses along the routes, glows on
+their cells, the sources' lamps, the sums, a halo and a value thrown by the Patch demo's hand, a flash set
+by the panel's script, a cell taken by a real hand), and their frame rates; given `looperMotion.js`, the
+Looper's (laps flashing, a wash behind the playhead, the part played lit, glows about the beads, the
+numbers, sparks, levels, a rim, a pen and a take swapped by the Demo's hand, a take recorded by a real
+hand), and their frame rates; given `macroMotion.js`, the Macro's (the set's knob turned by the Demo, a
+glow and ticks round the ring, a trail, values thrown, light along the lanes, the reach, the curves,
+wires, a flash at an end, chevrons, a knob turned by a real hand), and their frame rates; given
+`turingMotion.js`, the Turing machine's (a glow round the step playing, flashes, a trail, values thrown,
+ghosts, the lock, the seam, the gate's light, threshold and ring, the bars painted by a real hand), and
+their frame rates; given `recorderMotion.js`, the Recorder's (notes outlined as they sound, the
+playhead's glow, names thrown, a row lit, the rim, the ink tip, veils, the count-in, stalks, the
+contour, a recorder armed by a real hand), and their frame rates; given `orbitMotion.js`, the Orbit's
+(arcs on the rings, laps, edge ticks, meters, shadows, the scope, sparks, an orbit taken by a real
+hand), and their frame rates; given `kineticMotion.js`, the Kinetic's (a ball squashed about its own
+centre, ghosts, a wall flashing, rings, the crosshair, the meter, a box taken by a real hand), and their
+frame rates; given `constellationMotion.js`, the Constellation's (the probe's path, ripples, lines ending
+on the stars, twinkles on their stars, a name thrown, bars along the foot, light along the links, the
+Tour's hand, a map taken by a real hand), and their frame rates; given `timbreMotion.js`, the Timbre's
+(the puck's path, ripples, the tint under it, the crosshair, lines ending on the anchors, swells on them,
+a name thrown, bars along the top, the ring round the puck, the Visit's hand, a pad taken by a real hand),
+and their frame rates; given `routerMotion.js`, the Router's (the history across the input bar, the lamp,
+the value, the trace and the light inside the translated curve, node rings, wires ending on the lanes,
+peak ticks, glows, the Sweep's hand, a curve node taken by a real hand), and their frame rates; given
+`phraseMotion.js`, the Phrase's (a column outlined round its cells, flashes over notes, names above their
+cells, the contour through cell centres, the gutter lit, a bar line in its gap, velocities inside their
+cells, the Compose hand, a cell painted by a real hand), and their frame rates; given `setlistMotion.js`,
+the Setlist's (a highlight sliding between rows, a flash over a row, a name over the list, the lamp, the
+up-next outline, the progress, a beat in a row, the pedal, a hand on a row, a row clicked by a real
+hand), and their frame rates; given `harmoniserMotion.js`, the Harmoniser's (blooms covering their keys,
+arcs over the keyboard, a name over it, intervals and names inside their keys, glows round them, a
+released key fading, the Melody hand, a key pressed by a real hand), and their frame rates; given
+`splitZoneMotion.js`, the Split Zone's (lines from keys into bands, flashes over bands, words above them,
+landing rings, the split at a band's edge, tints over the keys, counts in the bands, the hands on a key
+and on the split, a key pressed by a real hand), and their frame rates; given `constraintMotion.js`, the
+Constraint's (arrows over bars, the stack along the foot, light between bar tops, the badge, ghosts a
+bar wide, a glow round a bar, deltas over bars, the hand on a bar, a bar dragged by a real hand), and
+their frame rates; given `numpadMotion.js`, the Numpad's (flashes over keys, rings round them, digits in
+flight, the cursor, the commit flash, the roll's nested clip, the range, the hand on a key, a key pressed
+by a real hand), and their frame rates; given `panicMotion.js`, the Panic's (the hazard border's dashes
+running inside the face, the beacon round it, ticks along its top, the shockwave, "sent" in the corner,
+the Drill's hand, a real press), and their frame rates; given `stripMotion.js`, the touch strip's (rings,
+a trail, a glow and the Tap's finger on the strip's middle line, the bend light, rail and LEDs, a value
+thrown, a strip touched by a real hand), and their frame rates; given `labelMotion.js`, the Label's (an
+underline under the words and as wide, a marker over them, a caret after the last letter, a marquee's
+words scrolled inside it, swaps, the Demo's words), and their frame rates; given `comboboxMotion.js`, the
+Combobox's (the arrow turned while a list opened by a real hand is open, the list dropping open under the
+box, the highlight block landing on the row under the pointer, the flash, the dots and the count, the
+Demo's choices), and their frame rates; given `listboxMotion.js`, the Listbox's (the indicator landing on
+the pick, the flash and the pulse over it, the highlight kept in view as the list glides or jumps, a slid
+row and a grown one, the cascade, the Demo's picks), and their frame rates; given `textInputMotion.js`, the
+Text input's (the ring just outside the field and the name above it, neither clipped by the box, the line
+along its foot, a real click taking the keys, the key flash, the count, the Demo's words in the native
+field), and their frame rates; given `spinnerMotion.js`, the Number's and the Range's (the flash on the − or
++ the value went by, the change thrown from the field's middle, the field flash, the old number, the edge
+glow on the side it went, the bar inside the box, the Demo's numbers in the native fields), and their frame
+rates; given `progressMotion.js`, the Progress bar's (the stripes' layer as long as the fill, the flash over
+the row, a mark at each quarter, the percentage at the fill's end and centred on the row), and their frame
+rates; given `shapeMotion.js`, the Shape's (the outline drawn on, the trace along it, the shape turning and
+its rings growing about its own centre, the Morph's kinds), and their frame rates; given `tabContainerMotion.js`, the Tab container's (the bar on the tab
+showing at the strip's foot, the flash over the new tab, the page's children coming in along the strip
+inside its clip, the fade, the name over the page, a tab clicked by a real hand), and their frame rates; given
+`scrollAreaMotion.js`, the Scroll area's (the rows drawn where the content is, the glide, the fade as
+`-webkit-mask-image` on the clip, the light over the thumb, the chevron at the foot, a real wheel notch
+taking the Demo over: `CMD:{"scroll":"down"}`), and their frame rates; given `imageMotion.js`, the
+Image's (its copy of the picture with the box's own gone under it, the drift inside the box's clip, the
+develop's filter and the wipe's clip-path on HTML, the box tilting toward a pointer moved by xdotool, the
+Demo's hand), and their frame rates; given `frameMotion.js`,
+the Group's and the Container's (the light on the border, the brackets in the corners, what it holds
+arriving, the frame lit by a press through xdotool, the Spotlight's ring on each control), and their frame
+rates; given `menuBarMotion.js`, the Menu Bar's (the line under the title lit, inside its sides and gliding
+between them, the flash and the ring over a title the Tour lit, a real pointer taking the Tour over, a real
+click opening a menu), and their frame rates. A fourth thing it learned: WebKit measures a nested `<svg>` with
+`getBoundingClientRect` by what it holds, not by the viewport that clips it, so a check of a clip reads
+the nested svg's own `x`, `y`, `width` and `height`. Two things it learned: an `import()` in a WebKit user script
+resolves against the user script, not the page, so the loader goes in through a `<script>` element;
+and a title is cut at about a thousand characters, so a report is read back with
+`evaluate_javascript`, not sent in the title. A third: restart the dev server after editing a
+component it has served. Its hot updates leave the app on timestamped copies of the stores, and the
+scenario's loader imports the plain ones, so `addPanel` adds to a store nothing draws: "No document
+open", and every check fails with nothing found (2026-11-29).
 
 Note that the eleven C++ test targets, the Windows-only `#if JUCE_WINDOWS` branches and MSVC's
 opinion of the source are still what they were: a green run here is not a Windows run.

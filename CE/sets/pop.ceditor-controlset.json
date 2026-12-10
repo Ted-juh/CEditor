@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "435092f8",
+  "fingerprint": "edf2b8c4",
   "set": {
     "id": "pop",
     "name": "Pop",
@@ -71,6 +71,7 @@
       "display.screen": "FF1B1B1B",
       "display.backlight": "FF363636",
       "panel.surface": "FFF6D96B",
+      "control.readout": "{text.label}",
       "section.surface": "FFF9E69F"
     },
     "lamp": {
@@ -705,6 +706,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Rubik",
           "Background.Fill.gradientEnabled": false,
@@ -730,6 +732,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Rubik",
           "Background.Fill.gradientEnabled": false,
@@ -792,6 +795,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

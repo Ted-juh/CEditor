@@ -31,12 +31,17 @@
 
   let {
     rows = [],
+    // The control the rows are on, so a knob can say where it draws no words (utils/anatomyWords.js).
+    control = null,
     partNames = [],
     sequencePartNames = partNames, // a sequence also reaches generator-made parts
     stateNames = [],
     clashes = [],
     fired = null,
     selectedName = '',
+    // What the list says when it is empty: the tab's own words for a control that moves without
+    // animations (its Motion row), else the usual.
+    emptyNote = undefined,
     onselect = () => {},
     ontoggle = () => {},
     onrename = () => {},
@@ -93,7 +98,7 @@
 <div class="list" role="listbox" tabindex="-1" aria-label="Animations"
      onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
   {#each rows as row, rowIndex (row.name)}
-    {@const dead = deadTargetCount(row, row.kind === 'sequence' ? sequencePartNames : partNames)}
+    {@const dead = deadTargetCount(row, row.kind === 'sequence' ? sequencePartNames : partNames, { control })}
     {@const unknown = unknownTriggerStates(row, stateNames)}
     {@const loses = clashesFor(row.name, clashes).filter((clash) => clash.role === 'loses')}
     <div
@@ -136,7 +141,7 @@
       </span>
 
       <span class="meta">
-        <span class="sum" title={`${row.duration} ms ${row.kind}, ${triggerSummary(row)}`}>{row.duration}ms{row.kind === 'keyframes' ? ' keyframes' : row.kind === 'sequence' ? ' sequence' : ''}, {triggerSummary(row)}</span>
+        <span class="sum" title={`${row.duration} ms ${row.kind}, ${triggerSummary(row)}`}>{row.duration}ms{row.kind === 'keyframes' ? ' keyframes' : row.kind === 'sequence' ? ' sequence' : row.kind === 'value' ? ' value' : ''}, {triggerSummary(row)}</span>
         {#if dead}
           <i class="bad" title={`${dead} of this animation's targets do nothing`}>
             <TriangleAlert size={12} aria-hidden="true" /> {dead}
@@ -176,7 +181,7 @@
   {/each}
 
   {#if !rows.length}
-    <p class="none">No animations yet. Name one below and add it.</p>
+    <p class="none">{emptyNote ?? 'No animations yet. Name one below and add it.'}</p>
   {/if}
 </div>
 

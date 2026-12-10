@@ -12,11 +12,16 @@
   let contextBarElement = $state();
   let contextBarHeight = $state(0);
   let canvasTopInset = $state(0);
-  const iconPanelTop = $derived(menuBarHeight + (contextBarElement ? contextBarHeight : 0) + canvasTopInset);
+  // The context bar wraps to more rows with a control selected. The canvas gives the panel back
+  // the height it grows by (editor/canvasStage.js), and the rail keeps to its one-row height, so
+  // neither the panel nor the rail's buttons move when a control is selected.
+  const contextBarGrowthNow = $derived(contextBarElement ? contextBarGrowth(contextBarHeight) : 0);
+  const iconPanelTop = $derived(menuBarHeight + (contextBarElement ? CONTEXT_BAR_REST_HEIGHT : 0) + canvasTopInset);
   import { dragScrub } from './CE_Application/scrub/dragScrubAction';
   import MenuBar from './CE_Application/layout/MenuBar.svelte';
   import IconPanel from './CE_Application/layout/IconPanel.svelte';
   import EditorCanvas from './CE_Application/editor/EditorCanvas.svelte';
+  import { CONTEXT_BAR_REST_HEIGHT, contextBarGrowth } from './CE_Application/editor/canvasStage.js';
   import PropertiesPanel from './CE_Application/panels/PropertiesPanel.svelte';
   import ErrorBoundary from './CE_Application/components/ErrorBoundary.svelte';
   import DisplayPanel from './CE_Application/panels/DisplayPanel.svelte';
@@ -27,7 +32,6 @@
   import { runStartupUpdateCheck } from './CE_Application/stores/updateChannel.js';
   import ContextBar from './CE_Application/layout/ContextBar.svelte';
   import CutoutDebugPage from './CE_Application/debug/CutoutDebugPage.svelte';
-  import BehaviorDesigner from './CE_Application/editor/BehaviorDesigner.svelte';
   import TabBar from './CE_Application/editor/TabBar.svelte';
   import { initPanelBridge, panels, openSettingsTab, activeEditorTab, flushUnsavedSessionSnapshot, addPanel, activePanel, clearSelection, closeActiveEditorTab, openPanelFromFile, saveActiveEditorDocument, selectComponent, selectedComponentIds } from './CE_Application/stores/panels.js';
   import { get } from 'svelte/store';
@@ -79,7 +83,6 @@
   import { clampDockHeight, maxDisplayDockHeight, resolveDockHeight } from './CE_Application/utils/displayDock.js';
   import { advanceWorkspaceSwap, workspaceSwapPhase } from './CE_Application/utils/chromeMotion.js';
   import { startPerfDebugStallWatch, syncPerfDebugToNative } from './CE_Application/utils/perfDebug.js';
-  import { createCustomComponentStressPanel, createCustomComponentStressTest } from './CE_Application/utils/customComponentStressTest.js';
   import { resolveWorkspaceChrome } from './CE_Application/utils/workspaceChrome.js';
 
   const debugRoute = typeof window !== 'undefined'
@@ -407,7 +410,7 @@
     flushUnsavedSessionSnapshot({ unloading: true });
   }
 
-  function maybeLoadCustomComponentStressTest() {
+  async function maybeLoadCustomComponentStressTest() {
     if (typeof window === 'undefined' || isCutoutDebug) return;
     const params = new URLSearchParams(window.location.search);
     if (!params.has('custom_component_stress')) return;
@@ -415,6 +418,9 @@
     const sessionKey = `ce.customComponentStress.loaded.${requestId}`;
     if (window.sessionStorage?.getItem(sessionKey) === 'true') return;
 
+    // Loaded only when the URL asks for it: 62 kB of generator that every start used to parse for
+    // a page nobody opens (vite.config.js, chunkSizeWarningLimit).
+    const { createCustomComponentStressPanel, createCustomComponentStressTest } = await import('./CE_Application/utils/customComponentStressTest.js');
     const stress = createCustomComponentStressTest();
     const entries = stress.definitions
       .map((definition) => customComponentLibrary.saveControl(definition.component, definition.metadata))
@@ -453,7 +459,10 @@
 <svelte:window onkeydown={handleGlobalKeyDown} onkeyup={handleGlobalKeyUp} onresize={handleWindowResize} onbeforeunload={handleBeforeUnload} oncontextmenu={(e) => e.preventDefault()} ondragover={handleWindowDragOver} ondrop={handleWindowDrop} />
 
 {#if isBehaviorDebug}
-  <BehaviorDesigner controls={behaviorSampleControls} initialScripts={behaviorSampleScripts} />
+  <!-- Loaded only for this route: the Script Designer is not part of the editor's start (EditorCanvas). -->
+  {#await import('./CE_Application/editor/BehaviorDesigner.svelte') then { default: BehaviorDesigner }}
+    <BehaviorDesigner controls={behaviorSampleControls} initialScripts={behaviorSampleScripts} />
+  {/await}
 {:else if isCutoutDebug}
   <CutoutDebugPage />
 {:else}
@@ -499,7 +508,7 @@
           {/if}
           <div class="editor-canvas-area">
             <ErrorBoundary label="The canvas">
-              <EditorCanvas bind:topInset={canvasTopInset} />
+              <EditorCanvas bind:topInset={canvasTopInset} barGrowth={contextBarGrowthNow} />
             </ErrorBoundary>
           </div>
         </div>
@@ -541,7 +550,8 @@
       </div>
     {/if}
 
-    <!-- "Scripts are paused": a row of its own, empty unless the panel's scripts wait for trust. -->
+    <!-- "Scripts are paused" and Edit on Panel: a row of their own, empty unless one shows and no
+         canvas shows it as a card (the panel canvas does: components/CanvasNotices.svelte). -->
     <div class="trust-area">
       <ScriptTrustBanner />
       <SetEditBanner />

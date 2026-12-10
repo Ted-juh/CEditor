@@ -1,0 +1,341 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "e26f404a-c0b5-4e1a-9f3d-e26f404ae26f",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Matrix Hand",
+  "scriptId": "component_matrix-hand",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 376,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1C242A",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [
+    {
+      "id": "component_matrix-hand_1",
+      "name": "Set from outside",
+      "language": "javascript",
+      "source": "// Sets one route of the Change flash matrix every second, as a script or the synth would: each change\n// is a jump the matrix flashes. ce.components.matrix.cell(control, source, destination, amount).\nconst moves = [[1, 1, 0.8], [2, 3, -0.6], [3, 2, 0.5], [1, 1, 0], [4, 4, -0.9], [2, 3, 0], [3, 2, 0], [4, 4, 0]];\nlet k = 0;\nfunction patch() {\n  const [source, destination, amount] = moves[k % moves.length];\n  ce.components.matrix.cell('ChangeFlash', source, destination, amount);\n  k += 1;\n  after(1000, patch);\n}\nafter(1000, patch);\n"
+    }
+  ],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "diesel"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1718941770000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Matrix · Hand","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1718941770001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a cell as it changes. A hand drawn by itself in Preview patches the first two; the panel's script sets the third.","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValueThrown","id":"ctrl_1718941770002","description":"Value thrown: the amount thrown up as a hand lets go of a cell.","controlType":"Matrix"},
+        "Transform": {"x":174,"y":112,"width":236,"height":150},
+        "Matrix": {"valueThrown":true,"demo":"patch"},
+        "Animations": {"presetSettings":{"ce:matrix:value-thrown":{"revision":1,"fields":{"Matrix.valueThrown":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValueThrownCaption","id":"ctrl_1718941770003","controlType":"Label"},
+        "Transform": {"x":171,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Value thrown","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValueThrownHow","id":"ctrl_1718941770004","controlType":"Label"},
+        "Transform": {"x":171,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LET GO","_children":{"Fill":{"colour":"FF9DCAC4"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValueThrownWhat","id":"ctrl_1718941770005","controlType":"Label"},
+        "Transform": {"x":173,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the amount thrown up as a hand lets go of a cell","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ActiveHalo","id":"ctrl_1718941770006","description":"Active halo: the cell held, its row and its column lit.","controlType":"Matrix"},
+        "Transform": {"x":436,"y":112,"width":236,"height":150},
+        "Matrix": {"activeHalo":true,"demo":"patch"},
+        "Animations": {"presetSettings":{"ce:matrix:active-halo":{"revision":1,"fields":{"Matrix.activeHalo":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ActiveHaloCaption","id":"ctrl_1718941770007","controlType":"Label"},
+        "Transform": {"x":433,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Active halo","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ActiveHaloHow","id":"ctrl_1718941770008","controlType":"Label"},
+        "Transform": {"x":433,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WHILE HELD","_children":{"Fill":{"colour":"FF9DCAC4"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ActiveHaloWhat","id":"ctrl_1718941770009","controlType":"Label"},
+        "Transform": {"x":435,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the cell held, its row and its column lit","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChangeFlash","id":"ctrl_1718941770010","description":"Change flash: a cell set by a script or the synth flashes.","controlType":"Matrix"},
+        "Transform": {"x":698,"y":112,"width":236,"height":150},
+        "Matrix": {"amounts":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"changeFlash":true},
+        "Animations": {"presetSettings":{"ce:matrix:change-flash":{"revision":1,"fields":{"Matrix.changeFlash":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChangeFlashCaption","id":"ctrl_1718941770011","controlType":"Label"},
+        "Transform": {"x":695,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Change flash","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChangeFlashHow","id":"ctrl_1718941770012","controlType":"Label"},
+        "Transform": {"x":695,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"SET FROM OUTSIDE","_children":{"Fill":{"colour":"FF9DCAC4"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChangeFlashWhat","id":"ctrl_1718941770013","controlType":"Label"},
+        "Transform": {"x":697,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a cell set by a script or the synth flashes","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:matrix:value-thrown",
+      "name": "Value thrown",
+      "category": "Matrix",
+      "tags": [
+        "Hand",
+        "let go"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Matrix.valueThrown": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:matrix:active-halo",
+      "name": "Active halo",
+      "category": "Matrix",
+      "tags": [
+        "Hand",
+        "while held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Matrix.activeHalo": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:matrix:change-flash",
+      "name": "Change flash",
+      "category": "Matrix",
+      "tags": [
+        "Hand",
+        "set from outside"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Matrix.changeFlash": true
+      }
+    }
+  ]
+}

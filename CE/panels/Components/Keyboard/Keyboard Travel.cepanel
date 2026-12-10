@@ -1,0 +1,405 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "b3e3eaa7-c0b5-4e1a-9f3d-b3e3eaa7b3e3",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Keyboard Travel",
+  "scriptId": "component_keyboard-travel",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 820,
+  "height": 494,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF171C26",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "iris"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1748058407000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Keyboard · Travel","_children":{"Fill":{"colour":"FFF4F6FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1748058407001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":760,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"how a key goes down and comes up. Each plays a phrase in Preview; play it yourself too.","_children":{"Fill":{"colour":"FFAEB6C4"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Dip","id":"ctrl_1748058407002","description":"Dip: a key goes down: its front lip closes and a shadow falls from behind.","controlType":"Keyboard"},
+        "Transform": {"x":50,"y":96,"width":340,"height":96},
+        "Keyboard": {"keyTravel":"dip","demo":"phrase"},
+        "Text": {"_children":{"Fill":{"colour":"FFF4F6FA"}}},
+        "Animations": {"presetSettings":{"ce:keyboard:dip":{"revision":1,"fields":{"Keyboard.keyTravel":"dip","Keyboard.pressMs":40,"Keyboard.releaseMs":90,"Keyboard.spring":0}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DipCaption","id":"ctrl_1748058407003","controlType":"Label"},
+        "Transform": {"x":40,"y":204,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Dip","_children":{"Fill":{"colour":"FFF4F6FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DipHow","id":"ctrl_1748058407004","controlType":"Label"},
+        "Transform": {"x":40,"y":226,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY PRESSED","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DipWhat","id":"ctrl_1748058407005","controlType":"Label"},
+        "Transform": {"x":44,"y":244,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a key goes down: its front lip closes and a shadow falls from behind","_children":{"Fill":{"colour":"FFAEB6C4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpringBack","id":"ctrl_1748058407006","description":"Spring back: comes back up past rest and settles, as a sprung key does.","controlType":"Keyboard"},
+        "Transform": {"x":430,"y":96,"width":340,"height":96},
+        "Keyboard": {"keyTravel":"dip","pressMs":35,"releaseMs":340,"spring":0.55,"demo":"phrase"},
+        "Text": {"_children":{"Fill":{"colour":"FFF4F6FA"}}},
+        "Animations": {"presetSettings":{"ce:keyboard:spring-back":{"revision":1,"fields":{"Keyboard.keyTravel":"dip","Keyboard.pressMs":35,"Keyboard.releaseMs":340,"Keyboard.spring":0.55}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpringBackCaption","id":"ctrl_1748058407007","controlType":"Label"},
+        "Transform": {"x":420,"y":204,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Spring back","_children":{"Fill":{"colour":"FFF4F6FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpringBackHow","id":"ctrl_1748058407008","controlType":"Label"},
+        "Transform": {"x":420,"y":226,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY LET GO","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpringBackWhat","id":"ctrl_1748058407009","controlType":"Label"},
+        "Transform": {"x":424,"y":244,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"comes back up past rest and settles, as a sprung key does","_children":{"Fill":{"colour":"FFAEB6C4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeavyAction","id":"ctrl_1748058407010","description":"Heavy action: goes down and comes up slowly, as a weighted key does.","controlType":"Keyboard"},
+        "Transform": {"x":50,"y":290,"width":340,"height":96},
+        "Keyboard": {"keyTravel":"dip","pressMs":130,"releaseMs":260,"demo":"phrase"},
+        "Text": {"_children":{"Fill":{"colour":"FFF4F6FA"}}},
+        "Animations": {"presetSettings":{"ce:keyboard:heavy-action":{"revision":1,"fields":{"Keyboard.keyTravel":"dip","Keyboard.pressMs":130,"Keyboard.releaseMs":260,"Keyboard.spring":0}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeavyActionCaption","id":"ctrl_1748058407011","controlType":"Label"},
+        "Transform": {"x":40,"y":398,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Heavy action","_children":{"Fill":{"colour":"FFF4F6FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeavyActionHow","id":"ctrl_1748058407012","controlType":"Label"},
+        "Transform": {"x":40,"y":420,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY PRESSED","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeavyActionWhat","id":"ctrl_1748058407013","controlType":"Label"},
+        "Transform": {"x":44,"y":438,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"goes down and comes up slowly, as a weighted key does","_children":{"Fill":{"colour":"FFAEB6C4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Feather","id":"ctrl_1748058407014","description":"Feather: goes down and up almost at once, as a light synth action does.","controlType":"Keyboard"},
+        "Transform": {"x":430,"y":290,"width":340,"height":96},
+        "Keyboard": {"keyTravel":"dip","pressMs":12,"releaseMs":40,"demo":"phrase"},
+        "Text": {"_children":{"Fill":{"colour":"FFF4F6FA"}}},
+        "Animations": {"presetSettings":{"ce:keyboard:feather":{"revision":1,"fields":{"Keyboard.keyTravel":"dip","Keyboard.pressMs":12,"Keyboard.releaseMs":40,"Keyboard.spring":0}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FeatherCaption","id":"ctrl_1748058407015","controlType":"Label"},
+        "Transform": {"x":420,"y":398,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Feather","_children":{"Fill":{"colour":"FFF4F6FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FeatherHow","id":"ctrl_1748058407016","controlType":"Label"},
+        "Transform": {"x":420,"y":420,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY PRESSED","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FeatherWhat","id":"ctrl_1748058407017","controlType":"Label"},
+        "Transform": {"x":424,"y":438,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"goes down and up almost at once, as a light synth action does","_children":{"Fill":{"colour":"FFAEB6C4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:dip",
+      "name": "Dip",
+      "category": "Keyboard",
+      "tags": [
+        "Travel",
+        "a key pressed"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.keyTravel": "dip",
+        "Keyboard.pressMs": 40,
+        "Keyboard.releaseMs": 90,
+        "Keyboard.spring": 0
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:spring-back",
+      "name": "Spring back",
+      "category": "Keyboard",
+      "tags": [
+        "Travel",
+        "a key let go"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.keyTravel": "dip",
+        "Keyboard.pressMs": 35,
+        "Keyboard.releaseMs": 340,
+        "Keyboard.spring": 0.55
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:heavy-action",
+      "name": "Heavy action",
+      "category": "Keyboard",
+      "tags": [
+        "Travel",
+        "a key pressed"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.keyTravel": "dip",
+        "Keyboard.pressMs": 130,
+        "Keyboard.releaseMs": 260,
+        "Keyboard.spring": 0
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:feather",
+      "name": "Feather",
+      "category": "Keyboard",
+      "tags": [
+        "Travel",
+        "a key pressed"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.keyTravel": "dip",
+        "Keyboard.pressMs": 12,
+        "Keyboard.releaseMs": 40,
+        "Keyboard.spring": 0
+      }
+    }
+  ]
+}

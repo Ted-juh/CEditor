@@ -1,0 +1,402 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "e8a84cb8-c0b5-4e1a-9f3d-e8a84cb8e8a8",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Envelope Play",
+  "scriptId": "component_envelope-play",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 734,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF282620",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "spool"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1733343800000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Envelope · Play","_children":{"Fill":{"colour":"FFF4EEE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1733343800001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"it runs itself as notes are played. Each plays its own notes in Preview; play the keyboard too: hold a key and press another.","_children":{"Fill":{"colour":"FFC9C1B2"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RunOnNotes","id":"ctrl_1733343800002","description":"Run on notes: runs to sustain, waits there while the note is held, releases as it ends.","controlType":"Envelope"},
+        "Transform": {"x":50,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"runonnotes0","x":0,"y":0,"curve":"linear","tension":0},{"id":"runonnotes1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"runonnotes2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"runonnotes3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"showPlayhead":true,"playOn":"notes","demo":true},
+        "Animations": {"presetSettings":{"ce:envelope:run-on-notes":{"revision":1,"fields":{"Envelope.playOn":"notes","Envelope.showPlayhead":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RunOnNotesCaption","id":"ctrl_1733343800003","controlType":"Label"},
+        "Transform": {"x":40,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Run on notes","_children":{"Fill":{"colour":"FFF4EEE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RunOnNotesHow","id":"ctrl_1733343800004","controlType":"Label"},
+        "Transform": {"x":40,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NOTE PLAYED","_children":{"Fill":{"colour":"FFDF744A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RunOnNotesWhat","id":"ctrl_1733343800005","controlType":"Label"},
+        "Transform": {"x":44,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"runs to sustain, waits there while the note is held, releases as it ends","_children":{"Fill":{"colour":"FFC9C1B2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Demo","id":"ctrl_1733343800006","description":"Demo: plays notes of its own, a long one and a short one; never in a plug-in.","controlType":"Envelope"},
+        "Transform": {"x":370,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"demo0","x":0,"y":0,"curve":"linear","tension":0},{"id":"demo1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"demo2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"demo3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"showPlayhead":true,"demo":true},
+        "Animations": {"presetSettings":{"ce:envelope:demo":{"revision":1,"fields":{"Envelope.demo":true,"Envelope.showPlayhead":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DemoCaption","id":"ctrl_1733343800007","controlType":"Label"},
+        "Transform": {"x":360,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Demo","_children":{"Fill":{"colour":"FFF4EEE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DemoHow","id":"ctrl_1733343800008","controlType":"Label"},
+        "Transform": {"x":360,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FFDF744A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DemoWhat","id":"ctrl_1733343800009","controlType":"Label"},
+        "Transform": {"x":364,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"plays notes of its own, a long one and a short one; never in a plug-in","_children":{"Fill":{"colour":"FFC9C1B2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LoopWhileHeld","id":"ctrl_1733343800010","description":"Loop while held: while a note is held the playhead loops its stretch of the curve, then releases.","controlType":"Envelope"},
+        "Transform": {"x":690,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"loopwhileheld0","x":0,"y":0,"curve":"linear","tension":0},{"id":"loopwhileheld1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"loopwhileheld2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"loopwhileheld3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"showPlayhead":true,"playOn":"notes","demo":true,"holdMode":"loop"},
+        "Animations": {"presetSettings":{"ce:envelope:loop-while-held":{"revision":1,"fields":{"Envelope.playOn":"notes","Envelope.holdMode":"loop","Envelope.showPlayhead":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LoopWhileHeldCaption","id":"ctrl_1733343800011","controlType":"Label"},
+        "Transform": {"x":680,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Loop while held","_children":{"Fill":{"colour":"FFF4EEE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LoopWhileHeldHow","id":"ctrl_1733343800012","controlType":"Label"},
+        "Transform": {"x":680,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NOTE HELD","_children":{"Fill":{"colour":"FFDF744A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LoopWhileHeldWhat","id":"ctrl_1733343800013","controlType":"Label"},
+        "Transform": {"x":684,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"while a note is held the playhead loops its stretch of the curve, then releases","_children":{"Fill":{"colour":"FFC9C1B2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Legato","id":"ctrl_1733343800014","description":"Legato: a note played while another is held carries on rather than starting again.","controlType":"Envelope"},
+        "Transform": {"x":50,"y":350,"height":150},
+        "Envelope": {"points":[{"id":"legato0","x":0,"y":0,"curve":"linear","tension":0},{"id":"legato1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"legato2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"legato3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"showPlayhead":true,"playOn":"notes","demo":true,"legato":true},
+        "Animations": {"presetSettings":{"ce:envelope:legato":{"revision":1,"fields":{"Envelope.playOn":"notes","Envelope.legato":true,"Envelope.showPlayhead":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LegatoCaption","id":"ctrl_1733343800015","controlType":"Label"},
+        "Transform": {"x":40,"y":512,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Legato","_children":{"Fill":{"colour":"FFF4EEE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LegatoHow","id":"ctrl_1733343800016","controlType":"Label"},
+        "Transform": {"x":40,"y":534,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"NOTES OVERLAPPING","_children":{"Fill":{"colour":"FFDF744A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LegatoWhat","id":"ctrl_1733343800017","controlType":"Label"},
+        "Transform": {"x":44,"y":552,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a note played while another is held carries on rather than starting again","_children":{"Fill":{"colour":"FFC9C1B2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Keys","id":"ctrl_1733343800018","description":"Played, it runs every envelope here that runs on notes. It sends its notes as any keyboard does; the envelopes send nothing.","controlType":"Keyboard"},
+        "Transform": {"x":30,"y":610,"width":960,"height":96}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:envelope:run-on-notes",
+      "name": "Run on notes",
+      "category": "Envelope",
+      "tags": [
+        "Play",
+        "a note played"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Envelope.playOn": "notes",
+        "Envelope.showPlayhead": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:envelope:demo",
+      "name": "Demo",
+      "category": "Envelope",
+      "tags": [
+        "Play",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Envelope.demo": true,
+        "Envelope.showPlayhead": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:envelope:loop-while-held",
+      "name": "Loop while held",
+      "category": "Envelope",
+      "tags": [
+        "Play",
+        "a note held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Envelope.playOn": "notes",
+        "Envelope.holdMode": "loop",
+        "Envelope.showPlayhead": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:envelope:legato",
+      "name": "Legato",
+      "category": "Envelope",
+      "tags": [
+        "Play",
+        "notes overlapping"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Envelope.playOn": "notes",
+        "Envelope.legato": true,
+        "Envelope.showPlayhead": true
+      }
+    }
+  ]
+}

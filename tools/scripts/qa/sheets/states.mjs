@@ -15,9 +15,11 @@
 // THE RATCHET: every state name in `SECTION_DEFAULTS.States.priority` gets a column, and every
 // component type that carries a States section gets a row — both read from the model, so adding a
 // state or giving a component States puts it on this sheet and fails `qaPanels.test.js` until the
-// generator is re-run.
+// generator is re-run. Not the types that start with QUIET states (2026-12-08: a Group, a Label, a
+// Keyboard and the rest start with Hover and the like, changing nothing; componentTypes.js
+// QUIET_STATES_BY_TYPE): a row of forty-odd identical cells would have nothing to show.
 
-import { COMPONENT_TYPES, createControl } from '../../../../CE/web/src/CE_Application/models/componentTypes.js';
+import { COMPONENT_TYPES, QUIET_STATES_BY_TYPE, createControl } from '../../../../CE/web/src/CE_Application/models/componentTypes.js';
 import { SECTION_DEFAULTS } from '../../../../CE/web/src/CE_Application/models/sectionDefaults.js';
 import { createPanel } from '../../../../CE/web/src/CE_Application/stores/panelModel.js';
 import { flowGroups, styleSheet } from '../layout.mjs';
@@ -25,9 +27,10 @@ import { flowGroups, styleSheet } from '../layout.mjs';
 /** The states the runtime can be in, in the order it resolves them. Read from the model. */
 export const STATE_NAMES = [...(SECTION_DEFAULTS.States?.priority ?? [])];
 
-/** Component types that carry a States section — the only ones a state can apply to. */
+/** Component types that carry a States section of their own — the only ones a state can apply to. */
 export function statefulTypes() {
   return Object.keys(COMPONENT_TYPES).filter((type) => {
+    if (Object.hasOwn(QUIET_STATES_BY_TYPE, type)) return false;
     try {
       return !!createControl(type)?._children?.States;
     } catch {

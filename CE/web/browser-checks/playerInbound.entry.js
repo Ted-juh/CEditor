@@ -316,6 +316,8 @@ const panelWithBarCut = withMenuBar(barScripts, {}, { barWidth: 96, fileLabel: '
 // submenu, and one row is longer than a menu may be wide.
 const panelWithBarDeep = withMenuBar(barScripts, {}, { barWidth: 70, lead: true, newLabel: 'New from a template with a name that no menu of any reasonable width could hold in full' });
 const panelWithBarHover = withMenuBar(barScripts, { opens: 'hover', align: 'center', menuWidth: 240 });
+// Its motion (utils/menuBarMotion.js): the line, the flash and the ring play in a plug-in, the Tour never.
+const panelWithBarMotion = withMenuBar(barScripts, { indicator: true, titleFlash: true, titleRipple: true, demo: 'tour' });
 
 // What a script says to and asks of the person at the panel (playerUi.mjs): a message, a status
 // line and the three questions, each logging its answer.
@@ -342,8 +344,22 @@ profileSources.set({
 
 mount(Player, { target: document.getElementById('host') });
 
+// The same panel with a script in each language the player interprets (playerKeys.mjs): the
+// sandbox and the C++, C# and Java interpreters are imported when the first script in them runs, not
+// with the page, so this is a built page finding each of those files as a script asks for it.
+const languageScript = (language, source) => ({ id: `ready-${language}`, name: language, event: 'onPanelReady', source, language, scope: 'panel', target: '*', enabled: true });
+const panelWithLanguages = {
+  ...panelDocument,
+  scripts: [
+    languageScript('javascript', 'function onPanelReady() { log("READY javascript"); }'),
+    languageScript('cpp', 'void onPanelReady(Ctx ctx, Event e) { ctx.log("READY cpp"); }'),
+    languageScript('csharp', 'public static class Panel { public static void OnPanelReady(dynamic ctx, dynamic e) { ctx.Log("READY csharp"); } }'),
+    languageScript('java', 'public class Panel { public static void onPanelReady(Ctx ctx, Event e) { ctx.log("READY java"); } }'),
+  ],
+};
+
 window.__player = {
-  load: (variant) => fire('loadPanel', { panel: variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : variant === 'ui' ? panelWithUi : variant === 'own' ? panelWithOwnMenus : variant === 'ownHeard' ? panelWithOwnMenusHeard : variant === 'bar' ? panelWithBar : variant === 'barPress' ? panelWithBarPress : variant === 'barHover' ? panelWithBarHover : variant === 'barSet' ? panelWithBarSet : variant === 'barNarrow' ? panelWithBarNarrow : variant === 'barCut' ? panelWithBarCut : variant === 'barDeep' ? panelWithBarDeep : panelDocument }),
+  load: (variant) => fire('loadPanel', { panel: variant === 'languages' ? panelWithLanguages : variant === 'screen' ? panelWithScreen : variant === 'keys' ? panelWithKeys : variant === 'menu' ? panelWithMenu : variant === 'ui' ? panelWithUi : variant === 'own' ? panelWithOwnMenus : variant === 'ownHeard' ? panelWithOwnMenusHeard : variant === 'bar' ? panelWithBar : variant === 'barPress' ? panelWithBarPress : variant === 'barHover' ? panelWithBarHover : variant === 'barSet' ? panelWithBarSet : variant === 'barNarrow' ? panelWithBarNarrow : variant === 'barCut' ? panelWithBarCut : variant === 'barDeep' ? panelWithBarDeep : variant === 'barMotion' ? panelWithBarMotion : panelDocument }),
   // What the panel's scripts said, and a control's preview session (playerKeys.mjs).
   trace: () => get(scriptTrace).map((t) => t.message),
   session: (controlId) => get(panelPreviewSessions)?.[controlId] ?? null,

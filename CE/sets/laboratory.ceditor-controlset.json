@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "321381f4",
+  "fingerprint": "f6ba905e",
   "set": {
     "id": "laboratory",
     "name": "Laboratory",
@@ -71,6 +71,7 @@
       "display.screen": "FF1A1208",
       "display.backlight": "FF352E26",
       "panel.surface": "FF5F6B5E",
+      "control.readout": "{text.label}",
       "section.surface": "FF4A5349"
     },
     "lamp": {
@@ -1654,6 +1655,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -1692,6 +1694,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -1780,6 +1783,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": true,

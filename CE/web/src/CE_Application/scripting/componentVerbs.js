@@ -35,7 +35,7 @@
 // 1-based indexing throughout, on purpose: it is what the editor's own lists show, and a script
 // that says "scene 3" should mean the third one whichever language it is written in.
 
-import { scriptRangeOf } from '../models/inspectorFieldSets.js';
+import { SCRIPT_FIELD_RANGES } from './scriptFieldRanges.generated.js';
 import { VERB_VALUES } from './componentTables.js';
 import { pitchClassOf } from './musicTheory.js';
 import { envelopePreset } from '../utils/envelopeLayout.js';
@@ -214,7 +214,16 @@ const toggleGloss = (field) => {
 
 // A verb whose field the inspector draws from data takes its range from that field set instead of
 // repeating it here (models/inspectorFieldSets.js), so a script and the inspector cannot disagree.
-const FIELD = scriptRangeOf;
+// It reads the ranges from scriptFieldRanges.generated.js, which scripts/generate-runtime-tables.mjs
+// writes from those sets, rather than from the sets: they are the editor's, labels, hints and the
+// motion demos' menus, 74 kB the exported player would carry for 37 pairs of numbers. A field that is
+// not there fails at load, as it did when this read the sets themselves.
+export function scriptFieldRange(section, key) {
+  const range = SCRIPT_FIELD_RANGES[section]?.[key];
+  if (!range) throw new Error(`componentVerbs: no ranged field ${section}.${key} for a script verb to read`);
+  return { min: range.min, max: range.max };
+}
+const FIELD = scriptFieldRange;
 
 // The Arpeggiator's rate, the inspector's range (item 2 of the owner's review of the arp): it took
 // 0.01 to 200, the engine plays nothing slower than 0.1, and above about 60 the preview, moving once

@@ -235,7 +235,8 @@ test('dock tabs expose keyboard tab semantics and icon buttons have accessible n
 
 test('document colour scans and MIDI test fallbacks release their timers', () => {
   const display = src('CE_Application/panels/DisplayPanel.svelte');
-  assert.match(display, /documentColourTimer = setTimeout\(scan, 80\)/);
+  // A second apart in Preview, where a running script writes the panel many times a second.
+  assert.match(display, /documentColourTimer = setTimeout\(scan, \$previewModeEnabled \? 1000 : 80\)/);
   assert.match(display, /onDestroy\(\(\) => \{[\s\S]*clearTimeout\(documentColourTimer\)/);
 
   const midi = src('CE_Application/settings/MidiSettings.svelte');

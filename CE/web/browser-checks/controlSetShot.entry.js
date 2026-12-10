@@ -120,6 +120,20 @@ window.__controlSetShot = {
     mounted = mount(ControlSetShotHarness, { target: document.getElementById('host'), props: { panel } });
     return { controls: controls.length, sizes, ids: controls.map((c) => c._children.Core.id) };
   },
+  /**
+   * A meter half full, lying and standing, under one set (anatomyForms.mjs): a new panel's 220 by
+   * 34 and a 34 by 200 one set to Vertical. A bar drawn with parts fills either (utils/meterBoxLayout.js).
+   */
+  showMeters(setId) {
+    if (mounted) unmount(mounted);
+    const controls = [
+      createControl('Meter', { Transform: { x: 20, y: 20, width: 220, height: 34 }, Meter: { orientation: 'horizontal', value: 0.5 } }),
+      createControl('Meter', { Transform: { x: 280, y: 20, width: 34, height: 200 }, Meter: { orientation: 'vertical', value: 0.5 } }),
+    ];
+    const panel = { ...createPanel(), id: 1, width: 900, height: 290, controls, controlSet: normalizeControlSet(setId) };
+    mounted = mount(ControlSetShotHarness, { target: document.getElementById('host'), props: { panel } });
+    return { controls: controls.length, ids: controls.map((c) => c._children.Core.id) };
+  },
   /** The same specimen under a set given as an object — a set file's contents, or a probe. */
   showSet(set) {
     if (mounted) unmount(mounted);

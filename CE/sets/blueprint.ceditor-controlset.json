@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "1735ee69",
+  "fingerprint": "9b5c1889",
   "set": {
     "id": "blueprint",
     "name": "Blueprint",
@@ -71,6 +71,7 @@
       "display.screen": "FF0E1A2C",
       "display.backlight": "FF2B3545",
       "panel.surface": "FF14243A",
+      "control.readout": "{control.cap}",
       "section.surface": "FF101C2D"
     },
     "lamp": {
@@ -621,6 +622,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "JetBrains Mono",
           "Background.Fill.gradientEnabled": false,
@@ -636,6 +638,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "JetBrains Mono",
           "Background.Fill.gradientEnabled": false,
@@ -678,6 +681,7 @@
           "ScrollArea.scrollbarSize": 5,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

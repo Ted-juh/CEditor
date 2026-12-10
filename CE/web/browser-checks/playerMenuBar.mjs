@@ -138,6 +138,11 @@ const titles = () => page.evaluate(() => [...document.querySelectorAll('[data-me
 const clickTitle = async (id) => { await pause(160); const at = await titleBox(id); await page.mouse.click(at.x, at.y); return at; };
 const pickRow = async (level, id) => { const at = await rowPoint(level, id); await page.mouse.click(at.x, at.y); };
 const value = (id) => page.evaluate((controlId) => window.__player.value(controlId), id);
+/** What Preview says about the bar's focus: its Focused state, and the keyboard's ring. */
+const barFocus = () => page.evaluate(() => ({
+  focused: window.__player.session('Bar')?.focused === true,
+  ring: document.querySelector('[data-control-id="Bar"]').classList.contains('preview-keyboard-focus'),
+}));
 const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-control-id') ?? '');
 async function load(variant) {
   await page.evaluate((v) => window.__player.load(v), variant);
@@ -246,12 +251,28 @@ try {
   await page.keyboard.press('Escape');
   await gone();
   assert.equal(await focused(), 'Bar', 'Escape gives the bar the keyboard back');
+  // A bar the pointer was last on and the keys then worked is Focused, as a key on any control
+  // makes it: the keys a bar takes for itself used to say nothing.
+  assert.deepEqual(await barFocus(), { focused: true, ring: true }, 'and Preview says the keyboard is on it');
   await page.keyboard.press('ArrowRight');
   await until(async () => (await titleBox('edit')).lit, 'and the arrows carry on from the title that was open');
   await page.keyboard.press('ArrowDown');
   await shown();
   await page.keyboard.press('Escape');
   await gone();
+  // A title the pointer opened leaves the bar unfocused; keys that then close its menu give the bar
+  // the keyboard, and Preview says so.
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await until(async () => !(await barFocus()).focused, 'a bar the focus left is not Focused');
+  await clickTitle('file');
+  await shown();
+  assert.deepEqual(await barFocus(), { focused: false, ring: false }, 'a title the pointer opened is not the keyboard');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await gone();
+  assert.equal(await focused(), 'Bar');
+  await until(async () => (await barFocus()).focused, 'the keys that closed its menu give the bar the keyboard');
+  assert.ok((await barFocus()).ring, 'with the ring');
   console.log('PASS keys');
 
   // script
@@ -518,6 +539,54 @@ try {
   await page.keyboard.press('Home');
   await until(async () => (await labelLeft()) < still - 5, 'lit, the text travels so the rest of it can be read');
   console.log('PASS cut');
+
+  // motion: a line sliding to the title lit, a flash and a ring as a menu opens; the Tour never in a plug-in
+  await load('barMotion');
+  await until(() => page.evaluate(() => !!document.querySelector('[data-control-id="Bar"] .mbm')), 'the bar draws its motion');
+  const overlay = () => page.evaluate(() => {
+    const el = document.querySelector('[data-control-id="Bar"] .mbm');
+    const line = el.querySelector('.mbm-line');
+    const box = line?.getBoundingClientRect();
+    return {
+      demo: el.dataset.menubarDemo, playing: el.dataset.menubarPlaying, shown: el.dataset.menubarShown,
+      line: line ? { on: !line.classList.contains('mbm-line-off'), left: box.left, right: box.right, top: box.top } : null,
+      flash: !!el.querySelector('.mbm-flash'), ring: !!el.querySelector('.mbm-ring'),
+    };
+  });
+  await pause(1500);
+  assert.deepEqual(await overlay(), { demo: 'tour', playing: '0', shown: '', line: null, flash: false, ring: false },
+    'a Tour on, and still nothing lit: a plug-in never plays the Demo');
+  const under = async (id) => {
+    const title = await titleBox(id);
+    const now = await overlay();
+    return now.line?.on && Math.abs(now.line.left - title.left) < 8 && Math.abs(now.line.right - title.right) < 8
+      && now.line.top >= title.bottom - 4 && now.line.top <= title.bottom + 3;
+  };
+  let at2 = await titleBox('file');
+  await page.mouse.move(at2.x, at2.y);
+  await until(() => under('file'), 'the line under the title the pointer is on');
+  at2 = await titleBox('panic');
+  await page.mouse.move(at2.x, at2.y, { steps: 4 });
+  await until(() => under('panic'), 'and it follows the pointer along the bar');
+  assert.equal((await overlay()).flash, false, 'a title only lit does not flash');
+  const flashed = page.evaluate(() => new Promise((resolve) => {
+    const el = document.querySelector('[data-control-id="Bar"] .mbm');
+    const seen = { flash: false, ring: false };
+    const look = () => { seen.flash ||= !!el.querySelector('.mbm-flash'); seen.ring ||= !!el.querySelector('.mbm-ring'); };
+    const watch = new MutationObserver(look);
+    watch.observe(el, { childList: true, subtree: true });
+    setTimeout(() => { watch.disconnect(); look(); resolve(seen); }, 1200);
+  }));
+  await clickTitle('file');
+  await shown();
+  assert.deepEqual(await flashed, { flash: true, ring: true }, 'the title whose menu opens flashes, and a ring spreads from it');
+  await until(async () => !(await overlay()).flash && !(await overlay()).ring, 'both fade and are gone');
+  assert.ok(await under('file'), 'the line is under the open title');
+  await page.keyboard.press('Escape');
+  await gone();
+  await page.mouse.move(700, 600);
+  await until(async () => (await overlay()).line?.on === false, 'with nothing lit the line goes');
+  console.log('PASS motion');
 
   assert.deepEqual(errors, [], `page errors:\n${errors.join('\n')}`);
 } catch (error) {

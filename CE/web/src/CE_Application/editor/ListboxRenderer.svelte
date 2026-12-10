@@ -8,6 +8,10 @@
     listboxRowHeight, listboxRowGap, listboxPadTop,
     listboxContentHeight, listboxMaxScroll, listboxFilterHeight,
   } from '../utils/listboxLayout.js';
+  import { onDestroy, untrack } from 'svelte';
+  import {
+    listboxMotionOf, flashAt, cascadeDelay, demoAt, scrollToShow, demoPlays, FLASH_MS, CASCADE_MS,
+  } from '../utils/listboxMotion.js';
 
   let {
     control = null, width = 0, height = 0,
@@ -26,6 +30,7 @@
     ariaDisabled = undefined,
     onfocus = null,
     onblur = null,
+    live = false,                // Preview and the plug-in: the showcase's motion plays (utils/listboxMotion.js)
   } = $props();
 
   function css(hex, fallback = 'rgba(224,224,224,1)') {
@@ -60,6 +65,84 @@
   let selStyle = $derived(String(cfg.selectionStyle ?? 'bar'));
   let stride = $derived(rowH + gap);
 
+  // --- Motion (utils/listboxMotion.js; the Components showcase's Listbox) ----------------------------------
+  // In Preview and the plug-in only; the Demo in Preview only (`__testSignals`), never in a plug-in, and
+  // drawn: it moves the highlight, the pick and the scroll as drawn, and sends nothing. A pointer over the
+  // list takes it over; two seconds after it leaves, or after a pick, it carries on. Under reduced motion
+  // nothing moves: no Demo, no flash, no pulse, the rows there at once.
+  function prefersReducedMotion() {
+    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  let motion = $derived(listboxMotionOf(cfg));
+  let fxLive = $derived(live && !prefersReducedMotion());
+  let demoOn = $derived(fxLive && motion.demo !== 'off' && cfg.__testSignals !== false && cfg.multiSelect !== true);
+  let now = $state(nowMs());
+  let releasedAt = $state(-1);
+  let demoSince = $state(nowMs());
+  let flashedAt = $state(-1);
+  let held = $derived(hoveredIndex >= 0);
+  let wasHeld = false;
+  $effect(() => {
+    const h = held;
+    untrack(() => { if (wasHeld && !h) releasedAt = nowMs(); wasHeld = h; });
+  });
+  let lastPicked = null;
+  $effect(() => {
+    const v = String(selectedValue ?? '');
+    untrack(() => { if (lastPicked !== null && v !== lastPicked) releasedAt = nowMs(); lastPicked = v; });
+  });
+  let places = $derived(rows.map((r, i) => (isSelectableRow(r) ? i : -1)).filter((i) => i >= 0));
+  let playing = $derived(demoOn && places.length > 0 && demoPlays(now, releasedAt, held));
+  let demoStart = $state(0);
+  let wasPlaying = false;
+  $effect(() => {
+    const on = playing;
+    untrack(() => {
+      if (on && !wasPlaying) {
+        const at = places.findIndex((i) => String(rowValue(rows[i])) === String(selectedValue ?? ''));
+        demoStart = Math.max(0, at);
+        demoSince = nowMs();
+      }
+      wasPlaying = on;
+    });
+  });
+  let demo = $derived(playing ? demoAt(now - demoSince, places, demoStart, motion.demo) : null);
+  // What is drawn: the Demo's highlight, pick and scroll, or the real ones.
+  let drawnHover = $derived(demo ? demo.hover : hoveredIndex);
+  let drawnSelected = $derived(demo && demo.pick >= 0 ? rowValue(rows[demo.pick]) : selectedValue);
+  let drawnScroll = $derived(demo ? scrollToShow(demo.hover, stride, 0, rowH, Math.max(0, height - padTop - padBottom), maxScroll) : scrollTop);
+  let pickedIndex = $derived(rows.findIndex((r) => r.isHeader !== true && isSelected(r)));
+  let lastIndex = null;
+  $effect(() => {
+    const at = pickedIndex;
+    untrack(() => { if (lastIndex !== null && at !== lastIndex && fxLive) flashedAt = nowMs(); lastIndex = at; });
+  });
+  let flash = $derived(motion.pickFlash && fxLive ? flashAt(now - flashedAt) : 0);
+  // The rows arrive once, as the list is first drawn live.
+  let cascading = $state(false);
+  let cascadeDone = false;
+  $effect(() => {
+    if (!(motion.cascade && fxLive) || cascadeDone) return;
+    untrack(() => {
+      cascadeDone = true;
+      cascading = true;
+      setTimeout(() => { cascading = false; }, cascadeDelay(rows.length) + CASCADE_MS + 60);
+    });
+  });
+  let moving = $derived(demoOn || (flashedAt >= 0 && now - flashedAt < FLASH_MS + 40));
+  let raf = 0;
+  function tick() {
+    raf = 0;
+    now = nowMs();
+    if (moving) raf = requestAnimationFrame(tick);
+  }
+  $effect(() => {
+    void flashedAt; void releasedAt;
+    if (moving || flashedAt >= 0) untrack(() => { if (!raf && typeof requestAnimationFrame !== 'undefined') raf = requestAnimationFrame(tick); });
+  });
+  onDestroy(() => { if (raf) cancelAnimationFrame(raf); });
+
   // Sliding selection indicator (animated): the visible-row index of the
   // single-selected row, so a bar can transition between rows.
   let selIndex = $derived.by(() => {
@@ -90,14 +173,14 @@
     if (!showScrollbar || contentH <= 0) return null;
     const trackH = Math.max(1, height);
     const h = Math.max(18, Math.round((trackH / contentH) * trackH));
-    const t = Math.round((Math.max(0, scrollTop) / Math.max(1, maxScroll)) * (trackH - h));
+    const t = Math.round((Math.max(0, drawnScroll) / Math.max(1, maxScroll)) * (trackH - h));
     return { top: Math.max(0, Math.min(trackH - h, t)), height: h };
   });
 
   function rowValue(row) { return row?.internalValue ?? row?.id ?? ''; }
   function isSelected(row) {
     if (selectedValues && typeof selectedValues.has === 'function') return selectedValues.has(String(rowValue(row)));
-    return String(rowValue(row)) === String(selectedValue ?? '');
+    return String(rowValue(row)) === String(drawnSelected ?? '');
   }
   function isNowPlaying(row) {
     return nowPlayingValue !== undefined && String(rowValue(row)) === String(nowPlayingValue);
@@ -122,6 +205,9 @@
 
 <div
   class="listbox"
+  data-lb-playing={playing ? '1' : '0'}
+  data-lb-hover={drawnHover}
+  data-lb-pick={pickedIndex}
   class:zebra={cfg.zebra === true}
   class:fade-edges={cfg.fadeEdges === true}
   class:focused={focused === true}
@@ -144,7 +230,7 @@
     <div class="listbox-empty" style={`padding-left:${padLeft}px;`}>{cfg.emptyText ?? 'No items'}</div>
   {:else}
     <div class="listbox-viewport" style={`padding-top:${padTop}px; clip-path:inset(${listboxFilterHeight(control)}px 0 0 0);`}>
-    <div class="listbox-scroll" style={`transform: translateY(${-Math.max(0, scrollTop)}px);`}>
+    <div class="listbox-scroll" class:lb-demo-scroll={playing && cfg.scrollMode === 'smooth'} style={`transform: translateY(${-Math.max(0, drawnScroll)}px);`}>
       {#if selIndex >= 0}
         <div class="listbox-sel-indicator" class:ind-outline={selStyle === 'outline'} style={`transform: translateY(${selIndex * stride}px); height:${rowH}px;`}></div>
       {/if}
@@ -162,7 +248,8 @@
             class:disabled
             class:active-descendant={i === activeIndex && focused}
             class:pending={isPending(row) && !sel}
-            class:hovered={i === hoveredIndex && cfg.hoverHighlight !== false}
+            class:hovered={i === drawnHover && cfg.hoverHighlight !== false}
+            class:lb-cascade={cascading}
             class:card={cfg.cardRows === true}
             class:sel-bar={sel && selStyle === 'bar' && cfg.selectionAnim !== true}
             class:sel-stripe={sel && selStyle === 'stripe' && cfg.selectionAnim !== true}
@@ -176,8 +263,10 @@
             role="option"
             aria-selected={sel}
             aria-disabled={disabled}
-            style={`height:${rowH}px; margin-bottom:${gap}px; padding-left:${padLeft}px; text-align:${alignH};`}
+            style={`height:${rowH}px; margin-bottom:${gap}px; padding-left:${padLeft}px; text-align:${alignH};${cascading ? ` animation-delay:${cascadeDelay(i)}ms;` : ''}`}
           >
+            {#if sel && motion.pickPulse && fxLive}<span class="lb-pulse" aria-hidden="true"></span>{/if}
+            {#if sel && motion.pickFlash && flash > 0}<span class="lb-flash" aria-hidden="true" style={`opacity:${(flash * 0.6).toFixed(3)};`}></span>{/if}
             {#if cfg.showSwatch === true && row.swatch}
               <span class="lb-swatch" style={`background:${css(row.swatch, 'transparent')};`}></span>
             {/if}
@@ -311,6 +400,13 @@
   }
 
   /* Hover animations */
+  /* The showcase's motion (utils/listboxMotion.js). */
+  .listbox-scroll.lb-demo-scroll { transition: transform 320ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .listbox-row.lb-cascade { animation: lb-in 260ms ease-out backwards; }
+  @keyframes lb-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+  .lb-flash, .lb-pulse { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: var(--lb-accent); }
+  .lb-pulse { animation: lb-pulse 1.8s ease-in-out infinite; opacity: 0; }
+  @keyframes lb-pulse { 0%, 100% { opacity: 0; } 50% { opacity: 0.28; } }
   .listbox-row.hovered.hov-glow { box-shadow: inset 0 0 0 1px var(--lb-accent), 0 0 8px -2px var(--lb-accent); }
   .listbox-row.hovered.hov-slide { transform: translateX(3px); }
   .listbox-row.hovered.hov-scale { transform: scale(1.02); z-index: 1; }

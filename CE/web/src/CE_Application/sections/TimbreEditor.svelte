@@ -13,6 +13,9 @@
   import Target from 'lucide-svelte/icons/target';
   import Anchor from 'lucide-svelte/icons/anchor';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { TIMBRE_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   import { componentListWithElement } from '../utils/componentElements.js';
   let { control = null } = $props();
@@ -114,6 +117,11 @@
         <div class="note" class:warn={addr.addressable < addr.total}>{addr.addressable} of {addr.total} targets are MIDI-addressable</div>
       </PropertyCell>
     {/if}
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a value sent (utils/timbreMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={TIMBRE_MOTION_FIELDS} values={tb} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

@@ -1,0 +1,458 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "2f68aac0-c0b5-4e1a-9f3d-2f68aac02f68",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Pitch and mod wheels Trace",
+  "scriptId": "component_wheel-trace",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 980,
+  "height": 410,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1C242A",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "BendArcPitch.value",
+      "label": "BendArcPitch",
+      "controlName": "BendArcPitch",
+      "path": "BendArcPitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "BendArcMod.value",
+      "label": "BendArcMod",
+      "controlName": "BendArcMod",
+      "path": "BendArcMod.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "EchoPitch.value",
+      "label": "EchoPitch",
+      "controlName": "EchoPitch",
+      "path": "EchoPitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "EchoMod.value",
+      "label": "EchoMod",
+      "controlName": "EchoMod",
+      "path": "EchoMod.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "TicksPitch.value",
+      "label": "TicksPitch",
+      "controlName": "TicksPitch",
+      "path": "TicksPitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "TicksMod.value",
+      "label": "TicksMod",
+      "controlName": "TicksMod",
+      "path": "TicksMod.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "diesel"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1775388608000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pitch and mod wheels · Trace","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1775388608001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":920,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"where it is against its rest, and where it was. Each moves by itself in Preview.","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BendArcPitch","id":"ctrl_1775388608002","description":"Bend arc: an arc beside it from rest to where it is.","controlType":"PitchWheel"},
+        "Transform": {"x":79,"y":96,"width":56,"height":200},
+        "Ribbon": {"bendArc":true,"demo":"vibrato"},
+        "Animations": {"presetSettings":{"ce:wheel:bend-arc":{"revision":1,"fields":{"Ribbon.bendArc":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BendArcMod","id":"ctrl_1775388608003","description":"Bend arc: an arc beside it from rest to where it is.","controlType":"ModWheel"},
+        "Transform": {"x":155,"y":96,"width":56,"height":200},
+        "Ribbon": {"bendArc":true,"demo":"swell"},
+        "Animations": {"presetSettings":{"ce:wheel:bend-arc":{"revision":1,"fields":{"Ribbon.bendArc":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BendArcCaption","id":"ctrl_1775388608004","controlType":"Label"},
+        "Transform": {"x":40,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Bend arc","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BendArcHow","id":"ctrl_1775388608005","controlType":"Label"},
+        "Transform": {"x":40,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FF9DCAC4"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BendArcWhat","id":"ctrl_1775388608006","controlType":"Label"},
+        "Transform": {"x":42,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"an arc beside it from rest to where it is","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"EchoPitch","id":"ctrl_1775388608007","description":"Echo: ghosts of the notch where it just was.","controlType":"PitchWheel"},
+        "Transform": {"x":309,"y":96,"width":56,"height":200},
+        "Ribbon": {"echo":true,"demo":"sweep"},
+        "Animations": {"presetSettings":{"ce:wheel:echo":{"revision":1,"fields":{"Ribbon.echo":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"EchoMod","id":"ctrl_1775388608008","description":"Echo: ghosts of the notch where it just was.","controlType":"ModWheel"},
+        "Transform": {"x":385,"y":96,"width":56,"height":200},
+        "Ribbon": {"echo":true,"demo":"sweep"},
+        "Animations": {"presetSettings":{"ce:wheel:echo":{"revision":1,"fields":{"Ribbon.echo":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"EchoCaption","id":"ctrl_1775388608009","controlType":"Label"},
+        "Transform": {"x":270,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Echo","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"EchoHow","id":"ctrl_1775388608010","controlType":"Label"},
+        "Transform": {"x":270,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FF9DCAC4"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"EchoWhat","id":"ctrl_1775388608011","controlType":"Label"},
+        "Transform": {"x":272,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ghosts of the notch where it just was","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TicksPitch","id":"ctrl_1775388608012","description":"Ticks: marks along the slot, a semitone apart, the nearest lit.","controlType":"PitchWheel"},
+        "Transform": {"x":539,"y":96,"width":56,"height":200},
+        "Ribbon": {"ticks":true,"demo":"vibrato"},
+        "Animations": {"presetSettings":{"ce:wheel:ticks":{"revision":1,"fields":{"Ribbon.ticks":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TicksMod","id":"ctrl_1775388608013","description":"Ticks: marks along the slot, a semitone apart, the nearest lit.","controlType":"ModWheel"},
+        "Transform": {"x":615,"y":96,"width":56,"height":200},
+        "Ribbon": {"ticks":true,"demo":"swell"},
+        "Animations": {"presetSettings":{"ce:wheel:ticks":{"revision":1,"fields":{"Ribbon.ticks":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TicksCaption","id":"ctrl_1775388608014","controlType":"Label"},
+        "Transform": {"x":500,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Ticks","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TicksHow","id":"ctrl_1775388608015","controlType":"Label"},
+        "Transform": {"x":500,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FF9DCAC4"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TicksWhat","id":"ctrl_1775388608016","controlType":"Label"},
+        "Transform": {"x":502,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"marks along the slot, a semitone apart, the nearest lit","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:wheel:bend-arc",
+      "name": "Bend arc",
+      "category": "Pitch and mod wheels",
+      "tags": [
+        "Trace",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.bendArc": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:wheel:echo",
+      "name": "Echo",
+      "category": "Pitch and mod wheels",
+      "tags": [
+        "Trace",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.echo": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:wheel:ticks",
+      "name": "Ticks",
+      "category": "Pitch and mod wheels",
+      "tags": [
+        "Trace",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.ticks": true
+      }
+    }
+  ]
+}

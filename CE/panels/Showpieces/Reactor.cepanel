@@ -1,0 +1,4082 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "341ecc15-5a0e-4c3b-a7d1-341ecc15341e",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Reactor",
+  "scriptId": "showpiece_reactor",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1000,
+  "height": 640,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF04070B",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Core.value",
+      "label": "Core",
+      "controlName": "Core",
+      "path": "Core.value",
+      "min": 0,
+      "max": 100,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Field.x",
+      "label": "Field X",
+      "controlName": "Field",
+      "path": "Field.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Field.y",
+      "label": "Field Y",
+      "controlName": "Field",
+      "path": "Field.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Gain.value",
+      "label": "Gain",
+      "controlName": "Gain",
+      "path": "Gain.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.35,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Damp.value",
+      "label": "Damp",
+      "controlName": "Damp",
+      "path": "Damp.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Flow.value",
+      "label": "Flow",
+      "controlName": "Flow",
+      "path": "Flow.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.6499999999999999,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [
+    {
+      "id": "showpiece_reactor_1",
+      "name": "Reactor",
+      "language": "javascript",
+      "source": "// Unit 7's operator: what the screen's first line says, and where the core's value goes. The core's\n// value drives the Output scene, so moving it with ce.anim.to moves the whole panel.\nfunction say(words) { ce.components.lcd.text('Status', 1, words); }\nfunction spin(to, duration, curve) { ce.anim.to('Core', to, { duration: duration, curve: curve }); }\n\ndefineAction('booted', function () { say('UNIT 7   ONLINE'); spin(32, 2600, 'outCubic'); });\ndefineAction('ignite', function () { say('** IGNITION **'); spin(97, 1700, 'outBack'); });\ndefineAction('stable', function () { say('CORE   STABLE'); spin(60, 2600, 'inOutCubic'); });\ndefineAction('scram', function () { say('SCRAM  COOLING'); spin(0, 2800, 'outCubic'); });\n\n// A panel opened from a file runs its scripts once they are trusted, by when the boot's marker has\n// passed with nothing to answer it: start the core here too.\nsay('UNIT 7   ONLINE');\nspin(32, 2600, 'outCubic');\n"
+    }
+  ],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "edge-light"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Hull","id":"ctrl_1764433557000","controlType":"Label"},
+        "Transform": {"width":1000,"height":640},
+        "Background": {"_children":{"Fill":{"colour":"00000000","solidEnabled":false,"gradientEnabled":true,"gradient":{"type":"linear","angle":180,"stops":[{"position":0,"color":"#0a121b"},{"position":100,"color":"#030508"}]}},"Border":{"enabled":false},"Patterns":{"_type":"Patterns","_children":{"pattern1":{"_type":"Pattern","enabled":true,"src":"builtin:grid","tint":"FF10324A","opacity":45,"blend":"normal","scale":2.2,"repeat":"both","align":"center","offsetX":0,"offsetY":0,"place":"behind","speed":0,"direction":0,"flipX":false,"flipY":false},"pattern2":{"_type":"Pattern","enabled":true,"src":"builtin:scanlines","tint":"FF2AD2FF","opacity":7,"blend":"normal","scale":1,"repeat":"both","align":"center","offsetX":0,"offsetY":0,"place":"behind","speed":12,"direction":90,"flipX":false,"flipY":false}}}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Heat","id":"ctrl_1764433557001","controlType":"Label"},
+        "Transform": {"x":170,"y":-18,"width":660,"height":560,"opacity":0},
+        "Background": {"_children":{"Fill":{"colour":"00000000","solidEnabled":false,"gradientEnabled":true,"gradient":{"type":"radial","centerX":50,"centerY":50,"stops":[{"position":0,"color":"#8CFF5A1E"},{"position":45,"color":"#2EFF3C14"},{"position":100,"color":"#00000000"}]}},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingOuter","id":"ctrl_1764433557002","controlType":"Label"},
+        "Transform": {"x":320,"y":82,"width":360,"height":360},
+        "Background": {"_children":{"Fill":{"colour":"00000000","imageEnabled":true,"imageSrc":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22360%22%20height%3D%22360%22%20viewBox%3D%220%200%20360%20360%22%3E%3Ccircle%20cx%3D%22180%22%20cy%3D%22180%22%20r%3D%22174%22%20fill%3D%22none%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%222%22%2F%3E%3Cline%20x1%3D%22180%22%20y1%3D%2222%22%20x2%3D%22180%22%20y2%3D%2210%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22197%22%20y1%3D%2217.9%22%20x2%3D%22197.8%22%20y2%3D%2210.9%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22213.9%22%20y1%3D%2220.6%22%20x2%3D%22215.3%22%20y2%3D%2213.7%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22230.4%22%20y1%3D%2225%22%20x2%3D%22232.5%22%20y2%3D%2218.3%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22246.3%22%20y1%3D%2231.1%22%20x2%3D%22249.1%22%20y2%3D%2224.7%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22259%22%20y1%3D%2243.2%22%20x2%3D%22265%22%20y2%3D%2232.8%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22275.8%22%20y1%3D%2248.1%22%20x2%3D%22279.9%22%20y2%3D%2242.5%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22289.1%22%20y1%3D%2258.9%22%20x2%3D%22293.8%22%20y2%3D%2253.7%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22301.1%22%20y1%3D%2270.9%22%20x2%3D%22306.3%22%20y2%3D%2266.2%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22311.9%22%20y1%3D%2284.2%22%20x2%3D%22317.5%22%20y2%3D%2280.1%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22316.8%22%20y1%3D%22101%22%20x2%3D%22327.2%22%20y2%3D%2295%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22328.9%22%20y1%3D%22113.7%22%20x2%3D%22335.3%22%20y2%3D%22110.9%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22335%22%20y1%3D%22129.6%22%20x2%3D%22341.7%22%20y2%3D%22127.5%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22339.4%22%20y1%3D%22146.1%22%20x2%3D%22346.3%22%20y2%3D%22144.7%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22342.1%22%20y1%3D%22163%22%20x2%3D%22349.1%22%20y2%3D%22162.2%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22338%22%20y1%3D%22180%22%20x2%3D%22350%22%20y2%3D%22180%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22342.1%22%20y1%3D%22197%22%20x2%3D%22349.1%22%20y2%3D%22197.8%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22339.4%22%20y1%3D%22213.9%22%20x2%3D%22346.3%22%20y2%3D%22215.3%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22335%22%20y1%3D%22230.4%22%20x2%3D%22341.7%22%20y2%3D%22232.5%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22328.9%22%20y1%3D%22246.3%22%20x2%3D%22335.3%22%20y2%3D%22249.1%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22316.8%22%20y1%3D%22259%22%20x2%3D%22327.2%22%20y2%3D%22265%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22311.9%22%20y1%3D%22275.8%22%20x2%3D%22317.5%22%20y2%3D%22279.9%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22301.1%22%20y1%3D%22289.1%22%20x2%3D%22306.3%22%20y2%3D%22293.8%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22289.1%22%20y1%3D%22301.1%22%20x2%3D%22293.8%22%20y2%3D%22306.3%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22275.8%22%20y1%3D%22311.9%22%20x2%3D%22279.9%22%20y2%3D%22317.5%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22259%22%20y1%3D%22316.8%22%20x2%3D%22265%22%20y2%3D%22327.2%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22246.3%22%20y1%3D%22328.9%22%20x2%3D%22249.1%22%20y2%3D%22335.3%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22230.4%22%20y1%3D%22335%22%20x2%3D%22232.5%22%20y2%3D%22341.7%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22213.9%22%20y1%3D%22339.4%22%20x2%3D%22215.3%22%20y2%3D%22346.3%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22197%22%20y1%3D%22342.1%22%20x2%3D%22197.8%22%20y2%3D%22349.1%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22180%22%20y1%3D%22338%22%20x2%3D%22180%22%20y2%3D%22350%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22163%22%20y1%3D%22342.1%22%20x2%3D%22162.2%22%20y2%3D%22349.1%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22146.1%22%20y1%3D%22339.4%22%20x2%3D%22144.7%22%20y2%3D%22346.3%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22129.6%22%20y1%3D%22335%22%20x2%3D%22127.5%22%20y2%3D%22341.7%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22113.7%22%20y1%3D%22328.9%22%20x2%3D%22110.9%22%20y2%3D%22335.3%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22101%22%20y1%3D%22316.8%22%20x2%3D%2295%22%20y2%3D%22327.2%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%2284.2%22%20y1%3D%22311.9%22%20x2%3D%2280.1%22%20y2%3D%22317.5%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2270.9%22%20y1%3D%22301.1%22%20x2%3D%2266.2%22%20y2%3D%22306.3%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2258.9%22%20y1%3D%22289.1%22%20x2%3D%2253.7%22%20y2%3D%22293.8%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2248.1%22%20y1%3D%22275.8%22%20x2%3D%2242.5%22%20y2%3D%22279.9%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2243.2%22%20y1%3D%22259%22%20x2%3D%2232.8%22%20y2%3D%22265%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%2231.1%22%20y1%3D%22246.3%22%20x2%3D%2224.7%22%20y2%3D%22249.1%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2225%22%20y1%3D%22230.4%22%20x2%3D%2218.3%22%20y2%3D%22232.5%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2220.6%22%20y1%3D%22213.9%22%20x2%3D%2213.7%22%20y2%3D%22215.3%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2217.9%22%20y1%3D%22197%22%20x2%3D%2210.9%22%20y2%3D%22197.8%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2222%22%20y1%3D%22180%22%20x2%3D%2210%22%20y2%3D%22180%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%2217.9%22%20y1%3D%22163%22%20x2%3D%2210.9%22%20y2%3D%22162.2%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2220.6%22%20y1%3D%22146.1%22%20x2%3D%2213.7%22%20y2%3D%22144.7%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2225%22%20y1%3D%22129.6%22%20x2%3D%2218.3%22%20y2%3D%22127.5%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2231.1%22%20y1%3D%22113.7%22%20x2%3D%2224.7%22%20y2%3D%22110.9%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2243.2%22%20y1%3D%22101%22%20x2%3D%2232.8%22%20y2%3D%2295%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%2248.1%22%20y1%3D%2284.2%22%20x2%3D%2242.5%22%20y2%3D%2280.1%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2258.9%22%20y1%3D%2270.9%22%20x2%3D%2253.7%22%20y2%3D%2266.2%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2270.9%22%20y1%3D%2258.9%22%20x2%3D%2266.2%22%20y2%3D%2253.7%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2284.2%22%20y1%3D%2248.1%22%20x2%3D%2280.1%22%20y2%3D%2242.5%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22101%22%20y1%3D%2243.2%22%20x2%3D%2295%22%20y2%3D%2232.8%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22113.7%22%20y1%3D%2231.1%22%20x2%3D%22110.9%22%20y2%3D%2224.7%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22129.6%22%20y1%3D%2225%22%20x2%3D%22127.5%22%20y2%3D%2218.3%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22146.1%22%20y1%3D%2220.6%22%20x2%3D%22144.7%22%20y2%3D%2213.7%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22163%22%20y1%3D%2217.9%22%20x2%3D%22162.2%22%20y2%3D%2210.9%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M200.9%2031.5%20A150%20150%200%200%201%20312.4%20109.6%22%20fill%3D%22none%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M298.2%20272.3%20A150%20150%200%200%201%20174.8%20329.9%22%20fill%3D%22none%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M40.9%20236.2%20A150%20150%200%200%201%2052.8%20100.5%22%20fill%3D%22none%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E","imageFit":"contain"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HotOuter","id":"ctrl_1764433557003","controlType":"Label"},
+        "Transform": {"x":320,"y":82,"width":360,"height":360,"opacity":0},
+        "Background": {"_children":{"Fill":{"colour":"00000000","imageEnabled":true,"imageSrc":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22360%22%20height%3D%22360%22%20viewBox%3D%220%200%20360%20360%22%3E%3Ccircle%20cx%3D%22180%22%20cy%3D%22180%22%20r%3D%22174%22%20fill%3D%22none%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%222%22%2F%3E%3Cline%20x1%3D%22180%22%20y1%3D%2222%22%20x2%3D%22180%22%20y2%3D%2210%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22197%22%20y1%3D%2217.9%22%20x2%3D%22197.8%22%20y2%3D%2210.9%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22213.9%22%20y1%3D%2220.6%22%20x2%3D%22215.3%22%20y2%3D%2213.7%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22230.4%22%20y1%3D%2225%22%20x2%3D%22232.5%22%20y2%3D%2218.3%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22246.3%22%20y1%3D%2231.1%22%20x2%3D%22249.1%22%20y2%3D%2224.7%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22259%22%20y1%3D%2243.2%22%20x2%3D%22265%22%20y2%3D%2232.8%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22275.8%22%20y1%3D%2248.1%22%20x2%3D%22279.9%22%20y2%3D%2242.5%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22289.1%22%20y1%3D%2258.9%22%20x2%3D%22293.8%22%20y2%3D%2253.7%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22301.1%22%20y1%3D%2270.9%22%20x2%3D%22306.3%22%20y2%3D%2266.2%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22311.9%22%20y1%3D%2284.2%22%20x2%3D%22317.5%22%20y2%3D%2280.1%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22316.8%22%20y1%3D%22101%22%20x2%3D%22327.2%22%20y2%3D%2295%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22328.9%22%20y1%3D%22113.7%22%20x2%3D%22335.3%22%20y2%3D%22110.9%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22335%22%20y1%3D%22129.6%22%20x2%3D%22341.7%22%20y2%3D%22127.5%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22339.4%22%20y1%3D%22146.1%22%20x2%3D%22346.3%22%20y2%3D%22144.7%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22342.1%22%20y1%3D%22163%22%20x2%3D%22349.1%22%20y2%3D%22162.2%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22338%22%20y1%3D%22180%22%20x2%3D%22350%22%20y2%3D%22180%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22342.1%22%20y1%3D%22197%22%20x2%3D%22349.1%22%20y2%3D%22197.8%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22339.4%22%20y1%3D%22213.9%22%20x2%3D%22346.3%22%20y2%3D%22215.3%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22335%22%20y1%3D%22230.4%22%20x2%3D%22341.7%22%20y2%3D%22232.5%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22328.9%22%20y1%3D%22246.3%22%20x2%3D%22335.3%22%20y2%3D%22249.1%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22316.8%22%20y1%3D%22259%22%20x2%3D%22327.2%22%20y2%3D%22265%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22311.9%22%20y1%3D%22275.8%22%20x2%3D%22317.5%22%20y2%3D%22279.9%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22301.1%22%20y1%3D%22289.1%22%20x2%3D%22306.3%22%20y2%3D%22293.8%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22289.1%22%20y1%3D%22301.1%22%20x2%3D%22293.8%22%20y2%3D%22306.3%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22275.8%22%20y1%3D%22311.9%22%20x2%3D%22279.9%22%20y2%3D%22317.5%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22259%22%20y1%3D%22316.8%22%20x2%3D%22265%22%20y2%3D%22327.2%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22246.3%22%20y1%3D%22328.9%22%20x2%3D%22249.1%22%20y2%3D%22335.3%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22230.4%22%20y1%3D%22335%22%20x2%3D%22232.5%22%20y2%3D%22341.7%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22213.9%22%20y1%3D%22339.4%22%20x2%3D%22215.3%22%20y2%3D%22346.3%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22197%22%20y1%3D%22342.1%22%20x2%3D%22197.8%22%20y2%3D%22349.1%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22180%22%20y1%3D%22338%22%20x2%3D%22180%22%20y2%3D%22350%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22163%22%20y1%3D%22342.1%22%20x2%3D%22162.2%22%20y2%3D%22349.1%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22146.1%22%20y1%3D%22339.4%22%20x2%3D%22144.7%22%20y2%3D%22346.3%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22129.6%22%20y1%3D%22335%22%20x2%3D%22127.5%22%20y2%3D%22341.7%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22113.7%22%20y1%3D%22328.9%22%20x2%3D%22110.9%22%20y2%3D%22335.3%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22101%22%20y1%3D%22316.8%22%20x2%3D%2295%22%20y2%3D%22327.2%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%2284.2%22%20y1%3D%22311.9%22%20x2%3D%2280.1%22%20y2%3D%22317.5%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2270.9%22%20y1%3D%22301.1%22%20x2%3D%2266.2%22%20y2%3D%22306.3%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2258.9%22%20y1%3D%22289.1%22%20x2%3D%2253.7%22%20y2%3D%22293.8%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2248.1%22%20y1%3D%22275.8%22%20x2%3D%2242.5%22%20y2%3D%22279.9%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2243.2%22%20y1%3D%22259%22%20x2%3D%2232.8%22%20y2%3D%22265%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%2231.1%22%20y1%3D%22246.3%22%20x2%3D%2224.7%22%20y2%3D%22249.1%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2225%22%20y1%3D%22230.4%22%20x2%3D%2218.3%22%20y2%3D%22232.5%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2220.6%22%20y1%3D%22213.9%22%20x2%3D%2213.7%22%20y2%3D%22215.3%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2217.9%22%20y1%3D%22197%22%20x2%3D%2210.9%22%20y2%3D%22197.8%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2222%22%20y1%3D%22180%22%20x2%3D%2210%22%20y2%3D%22180%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%2217.9%22%20y1%3D%22163%22%20x2%3D%2210.9%22%20y2%3D%22162.2%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2220.6%22%20y1%3D%22146.1%22%20x2%3D%2213.7%22%20y2%3D%22144.7%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2225%22%20y1%3D%22129.6%22%20x2%3D%2218.3%22%20y2%3D%22127.5%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2231.1%22%20y1%3D%22113.7%22%20x2%3D%2224.7%22%20y2%3D%22110.9%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2243.2%22%20y1%3D%22101%22%20x2%3D%2232.8%22%20y2%3D%2295%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%2248.1%22%20y1%3D%2284.2%22%20x2%3D%2242.5%22%20y2%3D%2280.1%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2258.9%22%20y1%3D%2270.9%22%20x2%3D%2253.7%22%20y2%3D%2266.2%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2270.9%22%20y1%3D%2258.9%22%20x2%3D%2266.2%22%20y2%3D%2253.7%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%2284.2%22%20y1%3D%2248.1%22%20x2%3D%2280.1%22%20y2%3D%2242.5%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22101%22%20y1%3D%2243.2%22%20x2%3D%2295%22%20y2%3D%2232.8%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Cline%20x1%3D%22113.7%22%20y1%3D%2231.1%22%20x2%3D%22110.9%22%20y2%3D%2224.7%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22129.6%22%20y1%3D%2225%22%20x2%3D%22127.5%22%20y2%3D%2218.3%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22146.1%22%20y1%3D%2220.6%22%20x2%3D%22144.7%22%20y2%3D%2213.7%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cline%20x1%3D%22163%22%20y1%3D%2217.9%22%20x2%3D%22162.2%22%20y2%3D%2210.9%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M200.9%2031.5%20A150%20150%200%200%201%20312.4%20109.6%22%20fill%3D%22none%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M298.2%20272.3%20A150%20150%200%200%201%20174.8%20329.9%22%20fill%3D%22none%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M40.9%20236.2%20A150%20150%200%200%201%2052.8%20100.5%22%20fill%3D%22none%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E","imageFit":"contain"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingMiddle","id":"ctrl_1764433557004","controlType":"Label"},
+        "Transform": {"x":365,"y":127,"width":270,"height":270},
+        "Background": {"_children":{"Fill":{"colour":"00000000","imageEnabled":true,"imageSrc":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22270%22%20height%3D%22270%22%20viewBox%3D%220%200%20270%20270%22%3E%3Ccircle%20cx%3D%22135%22%20cy%3D%22135%22%20r%3D%22130%22%20fill%3D%22none%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%224%209%22%2F%3E%3Cpath%20d%3D%22M175.4%2024.1%20A118%20118%200%200%201%20175.4%20245.9%22%20fill%3D%22none%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Cpath%20d%3D%22M94.6%20245.9%20A118%20118%200%200%201%2094.6%2024.1%22%20fill%3D%22none%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Ccircle%20cx%3D%22175.4%22%20cy%3D%2224.1%22%20r%3D%227%22%20fill%3D%22%232a8fc2%22%2F%3E%3Ccircle%20cx%3D%22175.4%22%20cy%3D%22245.9%22%20r%3D%227%22%20fill%3D%22%232a8fc2%22%2F%3E%3Ccircle%20cx%3D%2294.6%22%20cy%3D%22245.9%22%20r%3D%227%22%20fill%3D%22%232a8fc2%22%2F%3E%3Ccircle%20cx%3D%2294.6%22%20cy%3D%2224.1%22%20r%3D%227%22%20fill%3D%22%232a8fc2%22%2F%3E%3C%2Fsvg%3E","imageFit":"contain"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HotMiddle","id":"ctrl_1764433557005","controlType":"Label"},
+        "Transform": {"x":365,"y":127,"width":270,"height":270,"opacity":0},
+        "Background": {"_children":{"Fill":{"colour":"00000000","imageEnabled":true,"imageSrc":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22270%22%20height%3D%22270%22%20viewBox%3D%220%200%20270%20270%22%3E%3Ccircle%20cx%3D%22135%22%20cy%3D%22135%22%20r%3D%22130%22%20fill%3D%22none%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%224%209%22%2F%3E%3Cpath%20d%3D%22M175.4%2024.1%20A118%20118%200%200%201%20175.4%20245.9%22%20fill%3D%22none%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Cpath%20d%3D%22M94.6%20245.9%20A118%20118%200%200%201%2094.6%2024.1%22%20fill%3D%22none%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Ccircle%20cx%3D%22175.4%22%20cy%3D%2224.1%22%20r%3D%227%22%20fill%3D%22%23ff6a2a%22%2F%3E%3Ccircle%20cx%3D%22175.4%22%20cy%3D%22245.9%22%20r%3D%227%22%20fill%3D%22%23ff6a2a%22%2F%3E%3Ccircle%20cx%3D%2294.6%22%20cy%3D%22245.9%22%20r%3D%227%22%20fill%3D%22%23ff6a2a%22%2F%3E%3Ccircle%20cx%3D%2294.6%22%20cy%3D%2224.1%22%20r%3D%227%22%20fill%3D%22%23ff6a2a%22%2F%3E%3C%2Fsvg%3E","imageFit":"contain"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RingInner","id":"ctrl_1764433557006","controlType":"Label"},
+        "Transform": {"x":405,"y":167,"width":190,"height":190},
+        "Background": {"_children":{"Fill":{"colour":"00000000","imageEnabled":true,"imageSrc":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22190%22%20height%3D%22190%22%20viewBox%3D%220%200%20190%20190%22%3E%3Cpolygon%20points%3D%2295%2C7%20171.2%2C51%20171.2%2C139%2095%2C183%2018.8%2C139%2018.8%2C51%22%20fill%3D%22none%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%223%22%2F%3E%3Ccircle%20cx%3D%2295%22%20cy%3D%2295%22%20r%3D%2266%22%20fill%3D%22none%22%20stroke%3D%22%231d6f99%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%222%206%22%2F%3E%3Cline%20x1%3D%22124%22%20y1%3D%2244.8%22%20x2%3D%22135%22%20y2%3D%2225.7%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%22124%22%20y1%3D%22145.2%22%20x2%3D%22135%22%20y2%3D%22164.3%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%2237%22%20y1%3D%2295%22%20x2%3D%2215%22%20y2%3D%2295%22%20stroke%3D%22%233fd2ff%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E","imageFit":"contain"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HotInner","id":"ctrl_1764433557007","controlType":"Label"},
+        "Transform": {"x":405,"y":167,"width":190,"height":190,"opacity":0},
+        "Background": {"_children":{"Fill":{"colour":"00000000","imageEnabled":true,"imageSrc":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22190%22%20height%3D%22190%22%20viewBox%3D%220%200%20190%20190%22%3E%3Cpolygon%20points%3D%2295%2C7%20171.2%2C51%20171.2%2C139%2095%2C183%2018.8%2C139%2018.8%2C51%22%20fill%3D%22none%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%223%22%2F%3E%3Ccircle%20cx%3D%2295%22%20cy%3D%2295%22%20r%3D%2266%22%20fill%3D%22none%22%20stroke%3D%22%239a3a12%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%222%206%22%2F%3E%3Cline%20x1%3D%22124%22%20y1%3D%2244.8%22%20x2%3D%22135%22%20y2%3D%2225.7%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%22124%22%20y1%3D%22145.2%22%20x2%3D%22135%22%20y2%3D%22164.3%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%2237%22%20y1%3D%2295%22%20x2%3D%2215%22%20y2%3D%2295%22%20stroke%3D%22%23ffb347%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E","imageFit":"contain"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Heart","id":"ctrl_1764433557008","controlType":"Label"},
+        "Transform": {"x":445,"y":207,"width":110,"height":110},
+        "Background": {"_children":{"Fill":{"colour":"FF1F6FFF"},"Border":{"enabled":false},"Corners":{"radius":55}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"outer-glow","offsetX":0,"offsetY":0,"blur":34,"spread":1,"colour":"CC3FA9FF"}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Shock1","id":"ctrl_1764433557009","controlType":"Label"},
+        "Transform": {"x":380,"y":142,"width":240,"height":240,"opacity":0},
+        "Background": {"_children":{"Fill":{"colour":"00000000","imageEnabled":true,"imageSrc":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%22%20height%3D%22100%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2250%22%20r%3D%2246%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E","imageFit":"contain"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Shock2","id":"ctrl_1764433557010","controlType":"Label"},
+        "Transform": {"x":380,"y":142,"width":240,"height":240,"opacity":0},
+        "Background": {"_children":{"Fill":{"colour":"00000000","imageEnabled":true,"imageSrc":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%22%20height%3D%22100%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2250%22%20r%3D%2246%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E","imageFit":"contain"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Shock3","id":"ctrl_1764433557011","controlType":"Label"},
+        "Transform": {"x":380,"y":142,"width":240,"height":240,"opacity":0},
+        "Background": {"_children":{"Fill":{"colour":"00000000","imageEnabled":true,"imageSrc":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%22%20height%3D%22100%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2250%22%20r%3D%2246%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E","imageFit":"contain"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Flash","id":"ctrl_1764433557012","controlType":"Label"},
+        "Transform": {"width":1000,"height":640,"opacity":0},
+        "Background": {"_children":{"Fill":{"colour":"FFEAF6FF"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScramWash","id":"ctrl_1764433557013","controlType":"Label"},
+        "Transform": {"width":1000,"height":640,"opacity":0},
+        "Background": {"_children":{"Fill":{"colour":"FFFF2020"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":14}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Critical","id":"ctrl_1764433557014","controlType":"Label"},
+        "Transform": {"x":390,"y":246,"width":220,"opacity":0},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"CRITICAL","_children":{"Fill":{"colour":"FFFFFFFF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24,"letterSpacing":6}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"outer-glow","offsetX":0,"offsetY":0,"blur":16,"spread":1,"colour":"FFFF3B1F"}]}}},
+        "Animations": {"_children":{"flicker":{"_type":"Animation","name":"flicker","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"duration":520,"delay":0,"easing":"linear","iterations":"infinite","direction":"alternate","targets":[{"path":"Transform"}],"frames":[{"at":0,"text":"FFFFFFFF"},{"at":0.5,"text":"FFFFD9C9"},{"at":1,"text":"FFFF5A3C"}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScramWord","id":"ctrl_1764433557015","controlType":"Label"},
+        "Transform": {"x":340,"y":222,"width":320,"height":80,"opacity":0},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"SCRAM","_children":{"Fill":{"colour":"FFFFE9E6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":64,"letterSpacing":14}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"outer-glow","offsetX":0,"offsetY":0,"blur":24,"spread":1,"colour":"FFFF2A1A"}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1764433557016","controlType":"Label"},
+        "Transform": {"x":40,"y":26,"width":380,"height":60},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"REACTOR","_children":{"Fill":{"colour":"FFE6F4FF"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":48,"letterSpacing":14},"Position":{"justification":"left"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"outer-glow","offsetX":0,"offsetY":0,"blur":18,"spread":1,"colour":"993FD2FF"}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Subtitle","id":"ctrl_1764433557017","controlType":"Label"},
+        "Transform": {"x":44,"y":88,"width":380,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"COLD FUSION  ·  UNIT 7","_children":{"Fill":{"colour":"FF5FA8C8"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":500,"size":13,"letterSpacing":3},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Status","id":"ctrl_1764433557018","controlType":"LcdDisplay"},
+        "Transform": {"x":640,"y":26,"width":320,"height":86},
+        "Display": {"palette":"vfdCyan","lines":["UNIT 7  STANDBY","CORE {value}%"],"litColour":"FF3FF0E0","unlitColour":"223FF0E0","screenColour":"FF001014","backlightColour":"FF00343E","splashText":"REACTOR|UNIT 7","valueMax":100,"valueSourceId":"ctrl_1764433557019"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Core","id":"ctrl_1764433557019","controlType":"Knob"},
+        "Transform": {"x":434,"y":462,"width":132,"height":132},
+        "Mouse": {"dragMode":"vertical"},
+        "Behavior": {"defaultValue":0,"max":100,"step":1,"defaultCurrentValue":0,"precision":0},
+        "States": {"_children":{"Dragging":{"patches":{"parts":{"bodyCap":{"Background.Border.enabled":true,"Background.Border.thickness":2.5,"Background.Border.colour":"{accent.hot}"}}}}}},
+        "Animations": {"_children":{"stream":{"_type":"Animation","name":"stream","enabled":true,"kind":"emit","trigger":{"type":"valueStep"},"targets":[],"shows":"value","from":"tip","direction":"pointer","travel":24,"size":12,"duration":650,"delay":0,"easing":"outCubic","iterations":1,"preset":{"id":"ce:knob:number-stream","revision":1,"from":"stream"}},"detent":{"_type":"Animation","name":"detent","enabled":true,"kind":"keyframes","trigger":{"type":"valueStep"},"targets":[{"path":"Parts.pointerCurrent"}],"frames":[{"at":0,"scale":1},{"at":0.3,"scale":1.45,"fill":"FFFFFFFF"},{"at":1,"scale":1}],"duration":160,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:knob:detent","revision":1,"from":"detent"}},"glow":{"_type":"Animation","name":"glow","enabled":true,"kind":"keyframes","trigger":{"type":"stateChange","to":["dragging"]},"targets":[{"path":"Parts.bodyTrackFill"}],"frames":[{"at":0,"opacity":1},{"at":0.5,"opacity":0.5},{"at":1,"opacity":1}],"duration":720,"delay":0,"easing":"inOutQuad","iterations":"infinite","direction":"normal","preset":{"id":"ce:knob:glow","revision":1,"from":"glow"}},"breathe":{"_type":"Animation","name":"breathe","enabled":true,"kind":"keyframes","trigger":{"type":"stateChange","from":["*"],"to":["hover"]},"duration":700,"delay":0,"easing":"inOutQuad","iterations":"infinite","direction":"alternate","release":"round","targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":1,"scale":1.045}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CoreName","id":"ctrl_1764433557020","controlType":"Label"},
+        "Transform": {"x":440,"y":596,"height":20},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"CORE","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":600,"size":13,"letterSpacing":4}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Temp","controlSetId":"graphite","id":"ctrl_1764433557021","controlType":"Meter"},
+        "Transform": {"x":52,"y":160,"width":54,"height":300},
+        "Meter": {"orientation":"vertical","valueSourceId":"ctrl_1764433557019","segments":18,"segmentGap":3,"trackColour":"FF0A1219","zones":[{"from":0,"colour":"FF3FA9FF"},{"from":0.6,"colour":"FFFFB547"},{"from":0.85,"colour":"FFFF4A3A"}],"riseTime":15,"fallTime":4000},
+        "Animations": {"_children":{"peakFlare":{"_type":"Animation","name":"peakFlare","enabled":true,"kind":"keyframes","trigger":{"type":"level","at":0.8,"way":"up"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.25,"scale":1.06},{"at":1,"scale":1}],"duration":520,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:meter:peak-flare","revision":1,"from":"peakFlare"}}},"presetSettings":{"ce:meter:lazy":{"revision":1,"fields":{"Meter.riseTime":900,"Meter.fallTime":1400,"Meter.overshoot":0}},"ce:meter:sticky-peak":{"revision":1,"fields":{"Meter.riseTime":15,"Meter.fallTime":4000,"Meter.overshoot":0}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Flux","controlSetId":"graphite","id":"ctrl_1764433557022","controlType":"Meter"},
+        "Transform": {"x":132,"y":160,"width":54,"height":300},
+        "Meter": {"orientation":"vertical","valueSourceId":"ctrl_1764433557019","segments":18,"segmentGap":3,"trackColour":"FF0A1219","zones":[{"from":0,"colour":"FF3FA9FF"},{"from":0.6,"colour":"FFFFB547"},{"from":0.85,"colour":"FFFF4A3A"}],"riseTime":180,"fallTime":260,"overshoot":0.25},
+        "Animations": {"_children":{"cascade":{"_type":"Animation","name":"cascade","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Parts.cell"}],"frames":[{"at":0,"opacity":0,"scale":0.4},{"at":1,"opacity":1,"scale":1}],"duration":280,"delay":300,"easing":"outQuad","iterations":1,"direction":"normal","optionStagger":80,"optionOrder":"forward","preset":{"id":"ce:meter:cascade","revision":1,"from":"cascade"}},"clipShake":{"_type":"Animation","name":"clipShake","enabled":true,"kind":"keyframes","trigger":{"type":"clip"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"x":0},{"at":0.15,"x":-4},{"at":0.35,"x":4},{"at":0.55,"x":-3},{"at":0.75,"x":2},{"at":1,"x":0}],"duration":420,"delay":0,"easing":"linear","iterations":1,"direction":"normal","preset":{"id":"ce:meter:clip-shake","revision":1,"from":"clipShake"}}},"presetSettings":{"ce:meter:bouncy":{"revision":1,"fields":{"Meter.riseTime":180,"Meter.fallTime":260,"Meter.overshoot":0.25}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TempName","id":"ctrl_1764433557023","controlType":"Label"},
+        "Transform": {"x":40,"y":466,"width":78,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"TEMP","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":600,"letterSpacing":3}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FluxName","id":"ctrl_1764433557024","controlType":"Label"},
+        "Transform": {"x":120,"y":466,"width":78,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"FLUX","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":600,"letterSpacing":3}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Field","id":"ctrl_1764433557025","controlType":"VectorJoystick"},
+        "Transform": {"x":760,"y":140,"width":200,"height":200},
+        "Joystick": {"showTrail":true,"touchRipple":true,"trailStyle":"comet","litGrid":true,"demo":"figure8"},
+        "Animations": {"presetSettings":{"ce:joystick:comet":{"revision":1,"fields":{"Joystick.showTrail":true,"Joystick.trailStyle":"comet"}},"ce:joystick:lit-grid":{"revision":1,"fields":{"Joystick.litGrid":true}},"ce:joystick:figure-eight":{"revision":1,"fields":{"Joystick.demo":"figure8"}},"ce:joystick:touch-ripple":{"revision":1,"fields":{"Joystick.touchRipple":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FieldName","id":"ctrl_1764433557026","controlType":"Label"},
+        "Transform": {"x":760,"y":344,"width":200,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"CONTAINMENT FIELD","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":600,"size":11,"letterSpacing":2}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Scope","id":"ctrl_1764433557027","controlType":"PixelDisplay"},
+        "Transform": {"x":760,"y":372,"width":200,"height":88},
+        "Pixel": {"animMode":"preset","powerOn":"crt","afterglowMs":450},
+        "Animations": {"presetSettings":{"ce:pixel:wave":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"wave","Pixel.animSpeed":1,"Pixel.animColour":false}},"ce:pixel:crt-on":{"revision":1,"fields":{"Pixel.powerOn":"crt"}},"ce:pixel:afterglow":{"revision":1,"fields":{"Pixel.afterglowMs":450}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Gain","id":"ctrl_1764433557028","controlType":"Knob"},
+        "Transform": {"x":650,"y":484,"width":84,"height":84},
+        "Mouse": {"dragMode":"vertical"},
+        "Behavior": {"defaultValue":0.35,"defaultCurrentValue":0.35,"showHandleLabels":true},
+        "Parts": {
+          "_children": {
+            "labelCurrent": {"anchor":"centre"}
+          }
+        },
+        "Animations": {"_children":{"pointerSlide":{"duration":420,"easing":"outBack","preset":{"id":"ce:knob:spring","revision":1,"from":"pointerSlide"}},"rangeSlide":{"duration":420,"easing":"outBack","preset":{"id":"ce:knob:spring","revision":1,"from":"rangeSlide"}},"odometer":{"_type":"Animation","name":"odometer","enabled":true,"kind":"text","effect":"odometer","way":"in","delay":0,"easing":"outQuad","iterations":1,"split":"letter","order":"forward","stagger":0,"duration":240,"direction":"turn","trigger":{"type":"valueStep"},"targets":[{"path":"Parts.labelCurrent"}],"preset":{"id":"ce:knob:odometer","revision":1,"from":"odometer"}},"pop":{"_type":"Animation","name":"pop","enabled":true,"kind":"keyframes","trigger":{"type":"event","event":"doubleClick"},"duration":420,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","again":"carry","targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.45,"scale":1.18,"rotate":8},{"at":1,"scale":1,"rotate":0}]}},"presetSettings":{"ce:knob:odometer":{"revision":1,"fields":{"Behavior.showHandleLabels":true,"Parts.labelCurrent.anchor":"centre"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GainName","id":"ctrl_1764433557029","controlType":"Label"},
+        "Transform": {"x":642,"y":572,"width":100,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"GAIN","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":600,"letterSpacing":3}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Damp","id":"ctrl_1764433557030","controlType":"Knob"},
+        "Transform": {"x":760,"y":484,"width":84,"height":84},
+        "Mouse": {"dragMode":"vertical"},
+        "Animations": {"_children":{"pointerSlide":{"duration":0,"easing":"linear","preset":{"id":"ce:knob:snap","revision":1,"from":"pointerSlide"}},"rangeSlide":{"duration":0,"easing":"linear","preset":{"id":"ce:knob:snap","revision":1,"from":"rangeSlide"}},"delta":{"_type":"Animation","name":"delta","enabled":true,"kind":"emit","trigger":{"type":"stateChange","from":["dragging"],"to":["*"],"leaving":true},"targets":[],"shows":"delta","from":"centre","direction":"up","travel":34,"size":18,"duration":1200,"delay":0,"easing":"outCubic","iterations":1,"preset":{"id":"ce:knob:delta","revision":1,"from":"delta"}},"pop":{"_type":"Animation","name":"pop","enabled":true,"kind":"keyframes","trigger":{"type":"event","event":"doubleClick"},"duration":420,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","again":"carry","targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.45,"scale":1.18,"rotate":8},{"at":1,"scale":1,"rotate":0}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DampName","id":"ctrl_1764433557031","controlType":"Label"},
+        "Transform": {"x":752,"y":572,"width":100,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"DAMP","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":600,"letterSpacing":3}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Flow","id":"ctrl_1764433557032","controlType":"Knob"},
+        "Transform": {"x":870,"y":484,"width":84,"height":84},
+        "Mouse": {"dragMode":"vertical"},
+        "Behavior": {"defaultValue":0.6499999999999999,"defaultCurrentValue":0.6499999999999999,"showHandleLabels":true},
+        "Parts": {
+          "_children": {
+            "labelCurrent": {"opacity":0}
+          }
+        },
+        "States": {"_children":{"Dragging":{"patches":{"parts":{"labelCurrent":{"opacity":1}}}}}},
+        "Animations": {"_children":{"pointerSlide":{"duration":320,"preset":{"id":"ce:knob:glide","revision":1,"from":"pointerSlide"}},"rangeSlide":{"duration":320,"preset":{"id":"ce:knob:glide","revision":1,"from":"rangeSlide"}},"tipLabel":{"_type":"Animation","name":"tipLabel","enabled":true,"kind":"transition","trigger":{"type":"stateChange","from":["*"],"to":["dragging"],"reverse":true},"targets":[{"path":"Parts.labelCurrent.opacity","properties":["opacity"]}],"duration":160,"delay":0,"easing":"outCubic","preset":{"id":"ce:knob:tip-label","revision":1,"from":"tipLabel"}},"pop":{"_type":"Animation","name":"pop","enabled":true,"kind":"keyframes","trigger":{"type":"event","event":"doubleClick"},"duration":420,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","again":"carry","targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.45,"scale":1.18,"rotate":8},{"at":1,"scale":1,"rotate":0}]}},"presetSettings":{"ce:knob:tip-label":{"revision":1,"fields":{"Behavior.showHandleLabels":true,"Parts.labelCurrent.opacity":0}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlowName","id":"ctrl_1764433557033","controlType":"Label"},
+        "Transform": {"x":862,"y":572,"width":100,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"FLOW","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"JetBrains Mono","weight":"Medium","weightValue":600,"letterSpacing":3}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Ignite","controlSetId":"aerospace","id":"ctrl_1764433557034","controlType":"TimedButton"},
+        "Transform": {"x":40,"y":510,"width":150,"height":74},
+        "Text": {"content":"IGNITE","_children":{"Font":{"family":"JetBrains Mono","weight":"Bold","weightValue":700,"size":13,"letterSpacing":3}}},
+        "Behavior": {"holdDuration":900},
+        "States": {"_children":{"Pressed":{"patches":{"component":{"Transform.scale":0.9}}},"Executed":{"_type":"State","name":"Executed","group":"interaction","description":"Lamp fills (animation preset).","enabled":true,"when":{"executed":true},"patches":{"component":{},"parts":{}}}}},
+        "Animations": {"_children":{"lampFills":{"_type":"Animation","name":"lampFills","enabled":true,"kind":"keyframes","trigger":{"type":"hold"},"targets":[{"path":"Parts.indicator"}],"frames":[{"at":0,"scale":1},{"at":1,"scale":1.3,"fill":"FF2BB673"}],"duration":1500,"delay":0,"easing":"linear","iterations":1,"direction":"normal","preset":{"id":"ce:button:lamp-fills","revision":1,"from":"lampFills"}},"lampFired":{"_type":"Animation","name":"lampFired","enabled":true,"kind":"keyframes","trigger":{"type":"stateChange","from":["*"],"to":["executed"]},"targets":[{"path":"Parts.indicator"}],"frames":[{"at":0,"scale":1.3,"fill":"FF2BB673"},{"at":0.7,"scale":1,"fill":"FF2BB673"},{"at":1}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:button:lamp-fills","revision":1,"from":"lampFired"}},"confirmed":{"_type":"Animation","name":"confirmed","enabled":true,"kind":"emit","trigger":{"type":"stateChange","from":["*"],"to":["executed"]},"targets":[],"shows":"words","from":"tip","direction":"up","travel":34,"size":16,"duration":900,"delay":0,"easing":"outCubic","iterations":1,"words":"OK","preset":{"id":"ce:button:confirmed","revision":1,"from":"confirmed"}},"sink":{"_type":"Animation","name":"sink","enabled":true,"kind":"transition","trigger":{"type":"stateChange","from":["*"],"to":["pressed"],"reverse":true},"targets":[{"path":"Transform.scale","properties":["transform"]}],"duration":110,"delay":0,"easing":"outQuad","preset":{"id":"ce:button:sink","revision":1,"from":"sink"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Scram","controlSetId":"laboratory","id":"ctrl_1764433557035","controlType":"Button"},
+        "Transform": {"x":214,"y":510,"width":150,"height":74},
+        "Text": {"content":"SCRAM","_children":{"Font":{"family":"JetBrains Mono","weight":"Bold","weightValue":700,"size":13,"letterSpacing":3}}},
+        "Animations": {"_children":{"alarm":{"_type":"Animation","name":"alarm","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"x":0},{"at":0.04,"x":-5},{"at":0.08,"x":5},{"at":0.12,"x":-4},{"at":0.16,"x":3},{"at":0.2,"x":0},{"at":1,"x":0}],"duration":2000,"delay":0,"easing":"linear","iterations":"infinite","direction":"normal","preset":{"id":"ce:button:alarm","revision":1,"from":"alarm"}},"jelly":{"_type":"Animation","name":"jelly","enabled":true,"kind":"keyframes","trigger":{"type":"stateChange","from":["*"],"to":["pressed"]},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.2,"scale":0.88},{"at":0.45,"scale":1.06},{"at":0.65,"scale":0.96},{"at":0.85,"scale":1.02},{"at":1,"scale":1}],"duration":560,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:button:jelly","revision":1,"from":"jelly"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Hint","id":"ctrl_1764433557036","controlType":"Label"},
+        "Transform": {"x":40,"y":606,"width":330,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"turn CORE  ·  hold IGNITE  ·  press SCRAM","_children":{"Fill":{"colour":"FF5F7F92"},"Font":{"family":"JetBrains Mono","size":11},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationScenes": [
+    {
+      "id": "sc_reactor",
+      "name": "Boot",
+      "trigger": {
+        "type": "panelOpen"
+      },
+      "length": 3200,
+      "loop": false,
+      "clips": [
+        {
+          "id": "cl_reactor_1",
+          "controlId": "ctrl_1764433557000",
+          "target": "Transform",
+          "start": 0,
+          "length": 500,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0
+              },
+              {
+                "at": 1,
+                "opacity": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_2",
+          "controlId": "ctrl_1764433557000",
+          "target": "Patterns.pattern1",
+          "start": 200,
+          "length": 900,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0
+              },
+              {
+                "at": 1,
+                "opacity": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_3",
+          "controlId": "ctrl_1764433557002",
+          "target": "Transform",
+          "start": 250,
+          "length": 1100,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.15,
+                "rotate": -140,
+                "opacity": 0
+              },
+              {
+                "at": 0.7,
+                "scale": 1.06,
+                "rotate": 8,
+                "opacity": 1
+              },
+              {
+                "at": 1,
+                "scale": 1,
+                "rotate": 0,
+                "opacity": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_4",
+          "controlId": "ctrl_1764433557004",
+          "target": "Transform",
+          "start": 420,
+          "length": 1100,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.15,
+                "rotate": -140,
+                "opacity": 0
+              },
+              {
+                "at": 0.7,
+                "scale": 1.06,
+                "rotate": 8,
+                "opacity": 1
+              },
+              {
+                "at": 1,
+                "scale": 1,
+                "rotate": 0,
+                "opacity": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_5",
+          "controlId": "ctrl_1764433557006",
+          "target": "Transform",
+          "start": 590,
+          "length": 1100,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.15,
+                "rotate": -140,
+                "opacity": 0
+              },
+              {
+                "at": 0.7,
+                "scale": 1.06,
+                "rotate": 8,
+                "opacity": 1
+              },
+              {
+                "at": 1,
+                "scale": 1,
+                "rotate": 0,
+                "opacity": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_6",
+          "controlId": "ctrl_1764433557008",
+          "target": "Transform",
+          "start": 900,
+          "length": 800,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outQuad",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0,
+                "fill": "FF05090F"
+              },
+              {
+                "at": 0.55,
+                "scale": 1.3,
+                "fill": "FFBFE9FF"
+              },
+              {
+                "at": 1,
+                "scale": 1,
+                "fill": "FF1F6FFF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_7",
+          "controlId": "ctrl_1764433557016",
+          "target": "Text",
+          "start": 300,
+          "length": 800,
+          "effect": {
+            "kind": "text",
+            "effect": "typewriter",
+            "way": "in",
+            "iterations": 1,
+            "stagger": 75,
+            "duration": 180
+          }
+        },
+        {
+          "id": "cl_reactor_8",
+          "controlId": "ctrl_1764433557016",
+          "target": "Text",
+          "start": 1400,
+          "length": 900,
+          "effect": {
+            "kind": "text",
+            "effect": "shimmer",
+            "way": "in",
+            "iterations": 1,
+            "colour": "FFFFFFFF",
+            "stagger": 50,
+            "duration": 450
+          }
+        },
+        {
+          "id": "cl_reactor_9",
+          "controlId": "ctrl_1764433557017",
+          "target": "Text",
+          "start": 900,
+          "length": 1000,
+          "effect": {
+            "kind": "text",
+            "effect": "reel",
+            "way": "in",
+            "iterations": 1,
+            "stagger": 40,
+            "duration": 500,
+            "spins": 5
+          }
+        },
+        {
+          "id": "cl_reactor_10",
+          "controlId": "ctrl_1764433557021",
+          "target": "Value",
+          "start": 600,
+          "length": 1400,
+          "effect": {
+            "kind": "value",
+            "easing": "inOutCubic",
+            "frames": [
+              {
+                "at": 0,
+                "value": 0
+              },
+              {
+                "at": 0.5,
+                "value": 1
+              },
+              {
+                "at": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_11",
+          "controlId": "ctrl_1764433557022",
+          "target": "Value",
+          "start": 750,
+          "length": 1400,
+          "effect": {
+            "kind": "value",
+            "easing": "inOutCubic",
+            "frames": [
+              {
+                "at": 0,
+                "value": 0
+              },
+              {
+                "at": 0.5,
+                "value": 1
+              },
+              {
+                "at": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_12",
+          "controlId": "ctrl_1764433557028",
+          "target": "Value",
+          "start": 1200,
+          "length": 900,
+          "effect": {
+            "kind": "value",
+            "easing": "outBack",
+            "frames": [
+              {
+                "at": 0,
+                "value": 0
+              },
+              {
+                "at": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_13",
+          "controlId": "ctrl_1764433557030",
+          "target": "Value",
+          "start": 1340,
+          "length": 900,
+          "effect": {
+            "kind": "value",
+            "easing": "outBack",
+            "frames": [
+              {
+                "at": 0,
+                "value": 0
+              },
+              {
+                "at": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_14",
+          "controlId": "ctrl_1764433557032",
+          "target": "Value",
+          "start": 1480,
+          "length": 900,
+          "effect": {
+            "kind": "value",
+            "easing": "outBack",
+            "frames": [
+              {
+                "at": 0,
+                "value": 0
+              },
+              {
+                "at": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_15",
+          "controlId": "ctrl_1764433557034",
+          "target": "Transform",
+          "start": 1500,
+          "length": 600,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.4,
+                "opacity": 0,
+                "y": 24
+              },
+              {
+                "at": 0.7,
+                "scale": 1.06,
+                "opacity": 1,
+                "y": -3
+              },
+              {
+                "at": 1,
+                "scale": 1,
+                "opacity": 1,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_16",
+          "controlId": "ctrl_1764433557035",
+          "target": "Transform",
+          "start": 1590,
+          "length": 600,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.4,
+                "opacity": 0,
+                "y": 24
+              },
+              {
+                "at": 0.7,
+                "scale": 1.06,
+                "opacity": 1,
+                "y": -3
+              },
+              {
+                "at": 1,
+                "scale": 1,
+                "opacity": 1,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_17",
+          "controlId": "ctrl_1764433557028",
+          "target": "Transform",
+          "start": 1680,
+          "length": 600,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.4,
+                "opacity": 0,
+                "y": 24
+              },
+              {
+                "at": 0.7,
+                "scale": 1.06,
+                "opacity": 1,
+                "y": -3
+              },
+              {
+                "at": 1,
+                "scale": 1,
+                "opacity": 1,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_18",
+          "controlId": "ctrl_1764433557030",
+          "target": "Transform",
+          "start": 1770,
+          "length": 600,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.4,
+                "opacity": 0,
+                "y": 24
+              },
+              {
+                "at": 0.7,
+                "scale": 1.06,
+                "opacity": 1,
+                "y": -3
+              },
+              {
+                "at": 1,
+                "scale": 1,
+                "opacity": 1,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_19",
+          "controlId": "ctrl_1764433557032",
+          "target": "Transform",
+          "start": 1860,
+          "length": 600,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.4,
+                "opacity": 0,
+                "y": 24
+              },
+              {
+                "at": 0.7,
+                "scale": 1.06,
+                "opacity": 1,
+                "y": -3
+              },
+              {
+                "at": 1,
+                "scale": 1,
+                "opacity": 1,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_20",
+          "controlId": "ctrl_1764433557019",
+          "target": "Transform",
+          "start": 1950,
+          "length": 600,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.4,
+                "opacity": 0,
+                "y": 24
+              },
+              {
+                "at": 0.7,
+                "scale": 1.06,
+                "opacity": 1,
+                "y": -3
+              },
+              {
+                "at": 1,
+                "scale": 1,
+                "opacity": 1,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_21",
+          "controlId": "ctrl_1764433557025",
+          "target": "Transform",
+          "start": 700,
+          "length": 700,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0,
+                "x": 40
+              },
+              {
+                "at": 1,
+                "opacity": 1,
+                "x": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_22",
+          "controlId": "ctrl_1764433557027",
+          "target": "Transform",
+          "start": 820,
+          "length": 700,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0,
+                "x": 40
+              },
+              {
+                "at": 1,
+                "opacity": 1,
+                "x": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_23",
+          "controlId": "ctrl_1764433557018",
+          "target": "Transform",
+          "start": 940,
+          "length": 700,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0,
+                "x": 40
+              },
+              {
+                "at": 1,
+                "opacity": 1,
+                "x": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_24",
+          "controlId": "ctrl_1764433557021",
+          "target": "Transform",
+          "start": 1060,
+          "length": 700,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0,
+                "x": -40
+              },
+              {
+                "at": 1,
+                "opacity": 1,
+                "x": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_25",
+          "controlId": "ctrl_1764433557022",
+          "target": "Transform",
+          "start": 1180,
+          "length": 700,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0,
+                "x": -40
+              },
+              {
+                "at": 1,
+                "opacity": 1,
+                "x": 0
+              }
+            ]
+          }
+        }
+      ],
+      "markers": [
+        {
+          "id": "mk_reactor_1_1",
+          "at": 3000,
+          "action": "booted"
+        }
+      ]
+    },
+    {
+      "id": "sc_reactor_2",
+      "name": "Output",
+      "trigger": {
+        "type": "script"
+      },
+      "length": 1000,
+      "loop": false,
+      "clips": [
+        {
+          "id": "cl_reactor_26",
+          "controlId": "ctrl_1764433557002",
+          "target": "Transform",
+          "start": 0,
+          "length": 1000,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "rotate": 0
+              },
+              {
+                "at": 1,
+                "rotate": 540
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_27",
+          "controlId": "ctrl_1764433557003",
+          "target": "Transform",
+          "start": 0,
+          "length": 1000,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "rotate": 0,
+                "opacity": 0
+              },
+              {
+                "at": 0.45,
+                "opacity": 0
+              },
+              {
+                "at": 1,
+                "rotate": 540,
+                "opacity": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_28",
+          "controlId": "ctrl_1764433557004",
+          "target": "Transform",
+          "start": 0,
+          "length": 1000,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "rotate": 0
+              },
+              {
+                "at": 1,
+                "rotate": -900
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_29",
+          "controlId": "ctrl_1764433557005",
+          "target": "Transform",
+          "start": 0,
+          "length": 1000,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "rotate": 0,
+                "opacity": 0
+              },
+              {
+                "at": 0.45,
+                "opacity": 0
+              },
+              {
+                "at": 1,
+                "rotate": -900,
+                "opacity": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_30",
+          "controlId": "ctrl_1764433557006",
+          "target": "Transform",
+          "start": 0,
+          "length": 1000,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "rotate": 0
+              },
+              {
+                "at": 1,
+                "rotate": 1440
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_31",
+          "controlId": "ctrl_1764433557007",
+          "target": "Transform",
+          "start": 0,
+          "length": 1000,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "rotate": 0,
+                "opacity": 0
+              },
+              {
+                "at": 0.45,
+                "opacity": 0
+              },
+              {
+                "at": 1,
+                "rotate": 1440,
+                "opacity": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_32",
+          "controlId": "ctrl_1764433557008",
+          "target": "Transform",
+          "start": 0,
+          "length": 1000,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.86,
+                "fill": "FF1F6FFF"
+              },
+              {
+                "at": 0.45,
+                "scale": 1.02,
+                "fill": "FF7FD8FF"
+              },
+              {
+                "at": 0.7,
+                "scale": 1.12,
+                "fill": "FFFFB347"
+              },
+              {
+                "at": 0.88,
+                "scale": 1.22,
+                "fill": "FFFF5A2A"
+              },
+              {
+                "at": 1,
+                "scale": 1.34,
+                "fill": "FFFFF6EC"
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_33",
+          "controlId": "ctrl_1764433557001",
+          "target": "Transform",
+          "start": 0,
+          "length": 1000,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0
+              },
+              {
+                "at": 0.5,
+                "opacity": 0
+              },
+              {
+                "at": 1,
+                "opacity": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_34",
+          "controlId": "ctrl_1764433557014",
+          "target": "Transform",
+          "start": 0,
+          "length": 1000,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0,
+                "scale": 0.8
+              },
+              {
+                "at": 0.8,
+                "opacity": 0,
+                "scale": 0.8
+              },
+              {
+                "at": 0.86,
+                "opacity": 1,
+                "scale": 1.15
+              },
+              {
+                "at": 1,
+                "opacity": 1,
+                "scale": 1
+              }
+            ]
+          }
+        }
+      ],
+      "clock": {
+        "source": "value",
+        "controlId": "ctrl_1764433557019",
+        "span": 130,
+        "direction": "up",
+        "follow": "smooth",
+        "release": "stay"
+      }
+    },
+    {
+      "id": "sc_reactor_3",
+      "name": "Ignition",
+      "trigger": {
+        "type": "state",
+        "controlId": "ctrl_1764433557034",
+        "to": "executed"
+      },
+      "length": 2900,
+      "loop": false,
+      "again": "finish",
+      "clips": [
+        {
+          "id": "cl_reactor_35",
+          "controlId": "ctrl_1764433557009",
+          "target": "Transform",
+          "start": 0,
+          "length": 1300,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.35,
+                "opacity": 0.95
+              },
+              {
+                "at": 1,
+                "scale": 4.6,
+                "opacity": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_36",
+          "controlId": "ctrl_1764433557010",
+          "target": "Transform",
+          "start": 170,
+          "length": 1300,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.35,
+                "opacity": 0.95
+              },
+              {
+                "at": 1,
+                "scale": 4.6,
+                "opacity": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_37",
+          "controlId": "ctrl_1764433557011",
+          "target": "Transform",
+          "start": 340,
+          "length": 1300,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "scale": 0.35,
+                "opacity": 0.95
+              },
+              {
+                "at": 1,
+                "scale": 4.6,
+                "opacity": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_38",
+          "controlId": "ctrl_1764433557012",
+          "target": "Transform",
+          "start": 0,
+          "length": 560,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0
+              },
+              {
+                "at": 0.08,
+                "opacity": 0.42
+              },
+              {
+                "at": 1,
+                "opacity": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_39",
+          "controlId": "ctrl_1764433557016",
+          "target": "Transform",
+          "start": 426,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_40",
+          "controlId": "ctrl_1764433557017",
+          "target": "Transform",
+          "start": 401,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_41",
+          "controlId": "ctrl_1764433557018",
+          "target": "Transform",
+          "start": 441,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_42",
+          "controlId": "ctrl_1764433557021",
+          "target": "Transform",
+          "start": 501,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_43",
+          "controlId": "ctrl_1764433557022",
+          "target": "Transform",
+          "start": 430,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_44",
+          "controlId": "ctrl_1764433557025",
+          "target": "Transform",
+          "start": 445,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_45",
+          "controlId": "ctrl_1764433557027",
+          "target": "Transform",
+          "start": 472,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_46",
+          "controlId": "ctrl_1764433557019",
+          "target": "Transform",
+          "start": 359,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_47",
+          "controlId": "ctrl_1764433557028",
+          "target": "Transform",
+          "start": 414,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_48",
+          "controlId": "ctrl_1764433557030",
+          "target": "Transform",
+          "start": 481,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_49",
+          "controlId": "ctrl_1764433557032",
+          "target": "Transform",
+          "start": 560,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_50",
+          "controlId": "ctrl_1764433557034",
+          "target": "Transform",
+          "start": 551,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_51",
+          "controlId": "ctrl_1764433557035",
+          "target": "Transform",
+          "start": 439,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -7,
+                "y": 4.2
+              },
+              {
+                "at": 0.3,
+                "x": 7,
+                "y": -3.5
+              },
+              {
+                "at": 0.45,
+                "x": -4.2,
+                "y": 2.8000000000000003
+              },
+              {
+                "at": 0.6,
+                "x": 2.8000000000000003,
+                "y": -2.1
+              },
+              {
+                "at": 0.8,
+                "x": -1.4000000000000001,
+                "y": 0.7000000000000001
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_52",
+          "controlId": "ctrl_1764433557002",
+          "target": "Transform",
+          "start": 120,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -5,
+                "y": 3
+              },
+              {
+                "at": 0.3,
+                "x": 5,
+                "y": -2.5
+              },
+              {
+                "at": 0.45,
+                "x": -3,
+                "y": 2
+              },
+              {
+                "at": 0.6,
+                "x": 2,
+                "y": -1.5
+              },
+              {
+                "at": 0.8,
+                "x": -1,
+                "y": 0.5
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_53",
+          "controlId": "ctrl_1764433557004",
+          "target": "Transform",
+          "start": 120,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -5,
+                "y": 3
+              },
+              {
+                "at": 0.3,
+                "x": 5,
+                "y": -2.5
+              },
+              {
+                "at": 0.45,
+                "x": -3,
+                "y": 2
+              },
+              {
+                "at": 0.6,
+                "x": 2,
+                "y": -1.5
+              },
+              {
+                "at": 0.8,
+                "x": -1,
+                "y": 0.5
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_54",
+          "controlId": "ctrl_1764433557006",
+          "target": "Transform",
+          "start": 120,
+          "length": 520,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -5,
+                "y": 3
+              },
+              {
+                "at": 0.3,
+                "x": 5,
+                "y": -2.5
+              },
+              {
+                "at": 0.45,
+                "x": -3,
+                "y": 2
+              },
+              {
+                "at": 0.6,
+                "x": 2,
+                "y": -1.5
+              },
+              {
+                "at": 0.8,
+                "x": -1,
+                "y": 0.5
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_55",
+          "controlId": "ctrl_1764433557016",
+          "target": "Text",
+          "start": 260,
+          "length": 1000,
+          "effect": {
+            "kind": "text",
+            "effect": "explode",
+            "way": "in",
+            "iterations": 1,
+            "split": "letter",
+            "stagger": 45,
+            "duration": 520,
+            "scatter": 60,
+            "scale": 2.2
+          }
+        },
+        {
+          "id": "cl_reactor_56",
+          "controlId": "ctrl_1764433557017",
+          "target": "Text",
+          "start": 1300,
+          "length": 900,
+          "effect": {
+            "kind": "text",
+            "effect": "reel",
+            "way": "in",
+            "iterations": 1,
+            "stagger": 30,
+            "duration": 420,
+            "spins": 4
+          }
+        }
+      ],
+      "markers": [
+        {
+          "id": "mk_reactor_3_1",
+          "at": 200,
+          "action": "ignite"
+        },
+        {
+          "id": "mk_reactor_3_2",
+          "at": 2800,
+          "action": "stable"
+        }
+      ]
+    },
+    {
+      "id": "sc_reactor_4",
+      "name": "Scram",
+      "trigger": {
+        "type": "event",
+        "controlId": "ctrl_1764433557035",
+        "event": "click"
+      },
+      "length": 1600,
+      "loop": false,
+      "again": "finish",
+      "clips": [
+        {
+          "id": "cl_reactor_57",
+          "controlId": "ctrl_1764433557013",
+          "target": "Transform",
+          "start": 0,
+          "length": 1500,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outQuad",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0
+              },
+              {
+                "at": 0.1,
+                "opacity": 0.45
+              },
+              {
+                "at": 0.3,
+                "opacity": 0.1
+              },
+              {
+                "at": 0.45,
+                "opacity": 0.35
+              },
+              {
+                "at": 1,
+                "opacity": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_58",
+          "controlId": "ctrl_1764433557015",
+          "target": "Transform",
+          "start": 0,
+          "length": 1600,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "outCubic",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0,
+                "scale": 1.8
+              },
+              {
+                "at": 0.12,
+                "opacity": 1,
+                "scale": 1
+              },
+              {
+                "at": 0.75,
+                "opacity": 1,
+                "scale": 1
+              },
+              {
+                "at": 1,
+                "opacity": 0,
+                "scale": 0.9
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_59",
+          "controlId": "ctrl_1764433557015",
+          "target": "Text",
+          "start": 0,
+          "length": 700,
+          "effect": {
+            "kind": "text",
+            "effect": "explode",
+            "way": "in",
+            "iterations": 1,
+            "split": "letter",
+            "stagger": 40,
+            "duration": 300,
+            "scatter": 30,
+            "scale": 1.6
+          }
+        },
+        {
+          "id": "cl_reactor_60",
+          "controlId": "ctrl_1764433557002",
+          "target": "Transform",
+          "start": 60,
+          "length": 600,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -4,
+                "y": 2.4
+              },
+              {
+                "at": 0.3,
+                "x": 4,
+                "y": -2
+              },
+              {
+                "at": 0.45,
+                "x": -2.4,
+                "y": 1.6
+              },
+              {
+                "at": 0.6,
+                "x": 1.6,
+                "y": -1.2
+              },
+              {
+                "at": 0.8,
+                "x": -0.8,
+                "y": 0.4
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_61",
+          "controlId": "ctrl_1764433557004",
+          "target": "Transform",
+          "start": 60,
+          "length": 600,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -4,
+                "y": 2.4
+              },
+              {
+                "at": 0.3,
+                "x": 4,
+                "y": -2
+              },
+              {
+                "at": 0.45,
+                "x": -2.4,
+                "y": 1.6
+              },
+              {
+                "at": 0.6,
+                "x": 1.6,
+                "y": -1.2
+              },
+              {
+                "at": 0.8,
+                "x": -0.8,
+                "y": 0.4
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cl_reactor_62",
+          "controlId": "ctrl_1764433557006",
+          "target": "Transform",
+          "start": 60,
+          "length": 600,
+          "effect": {
+            "kind": "keyframes",
+            "easing": "linear",
+            "iterations": 1,
+            "direction": "normal",
+            "frames": [
+              {
+                "at": 0,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "at": 0.15,
+                "x": -4,
+                "y": 2.4
+              },
+              {
+                "at": 0.3,
+                "x": 4,
+                "y": -2
+              },
+              {
+                "at": 0.45,
+                "x": -2.4,
+                "y": 1.6
+              },
+              {
+                "at": 0.6,
+                "x": 1.6,
+                "y": -1.2
+              },
+              {
+                "at": 0.8,
+                "x": -0.8,
+                "y": 0.4
+              },
+              {
+                "at": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          }
+        }
+      ],
+      "markers": [
+        {
+          "id": "mk_reactor_4_1",
+          "at": 60,
+          "action": "scram"
+        }
+      ]
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:knob:number-stream",
+      "name": "Number stream",
+      "category": "Knob",
+      "tags": [
+        "Numbers",
+        "each step"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "stream": {
+          "_type": "Animation",
+          "name": "stream",
+          "enabled": true,
+          "kind": "emit",
+          "trigger": {
+            "type": "valueStep"
+          },
+          "targets": [],
+          "shows": "value",
+          "from": "tip",
+          "direction": "pointer",
+          "travel": 24,
+          "size": 12,
+          "duration": 650,
+          "delay": 0,
+          "easing": "outCubic",
+          "iterations": 1
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:knob:detent",
+      "name": "Detent",
+      "category": "Knob",
+      "tags": [
+        "Turning",
+        "each step"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "detent": {
+          "_type": "Animation",
+          "name": "detent",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "valueStep"
+          },
+          "targets": [
+            {
+              "path": "Parts.pointerCurrent"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "scale": 1
+            },
+            {
+              "at": 0.3,
+              "scale": 1.45,
+              "fill": "FFFFFFFF"
+            },
+            {
+              "at": 1,
+              "scale": 1
+            }
+          ],
+          "duration": 160,
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:knob:glow",
+      "name": "Glow",
+      "category": "Knob",
+      "tags": [
+        "Touch",
+        "while turning"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "glow": {
+          "_type": "Animation",
+          "name": "glow",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "stateChange",
+            "to": [
+              "dragging"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Parts.bodyTrackFill"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "opacity": 1
+            },
+            {
+              "at": 0.5,
+              "opacity": 0.5
+            },
+            {
+              "at": 1,
+              "opacity": 1
+            }
+          ],
+          "duration": 720,
+          "delay": 0,
+          "easing": "inOutQuad",
+          "iterations": "infinite",
+          "direction": "normal"
+        }
+      },
+      "states": {
+        "Dragging": {
+          "when": {
+            "dragging": true
+          },
+          "patches": {
+            "component": {},
+            "parts": {
+              "bodyCap": {
+                "Background.Border.enabled": true,
+                "Background.Border.thickness": 2.5,
+                "Background.Border.colour": "{accent.hot}"
+              }
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:meter:lazy",
+      "name": "Lazy",
+      "category": "Meter",
+      "tags": [
+        "Ballistics",
+        "its needle"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Meter.riseTime": 900,
+        "Meter.fallTime": 1400,
+        "Meter.overshoot": 0
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:meter:sticky-peak",
+      "name": "Sticky peak",
+      "category": "Meter",
+      "tags": [
+        "Ballistics",
+        "its needle"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Meter.riseTime": 15,
+        "Meter.fallTime": 4000,
+        "Meter.overshoot": 0
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:meter:peak-flare",
+      "name": "Peak flare",
+      "category": "Meter",
+      "tags": [
+        "Level",
+        "level past 80%"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "peakFlare": {
+          "_type": "Animation",
+          "name": "peakFlare",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "level",
+            "at": 0.8,
+            "way": "up"
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "scale": 1
+            },
+            {
+              "at": 0.25,
+              "scale": 1.06
+            },
+            {
+              "at": 1,
+              "scale": 1
+            }
+          ],
+          "duration": 520,
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:meter:bouncy",
+      "name": "Bouncy",
+      "category": "Meter",
+      "tags": [
+        "Ballistics",
+        "its needle"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Meter.riseTime": 180,
+        "Meter.fallTime": 260,
+        "Meter.overshoot": 0.25
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:meter:cascade",
+      "name": "Cascade",
+      "category": "Meter",
+      "tags": [
+        "Segments",
+        "panel opens"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "cascade": {
+          "_type": "Animation",
+          "name": "cascade",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Parts.cell"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "opacity": 0,
+              "scale": 0.4
+            },
+            {
+              "at": 1,
+              "opacity": 1,
+              "scale": 1
+            }
+          ],
+          "duration": 280,
+          "delay": 300,
+          "easing": "outQuad",
+          "iterations": 1,
+          "direction": "normal",
+          "optionStagger": 80,
+          "optionOrder": "forward"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:meter:clip-shake",
+      "name": "Clip shake",
+      "category": "Meter",
+      "tags": [
+        "Level",
+        "as it clips"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "clipShake": {
+          "_type": "Animation",
+          "name": "clipShake",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "clip"
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "x": 0
+            },
+            {
+              "at": 0.15,
+              "x": -4
+            },
+            {
+              "at": 0.35,
+              "x": 4
+            },
+            {
+              "at": 0.55,
+              "x": -3
+            },
+            {
+              "at": 0.75,
+              "x": 2
+            },
+            {
+              "at": 1,
+              "x": 0
+            }
+          ],
+          "duration": 420,
+          "delay": 0,
+          "easing": "linear",
+          "iterations": 1,
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:comet",
+      "name": "Comet",
+      "category": "XY pad",
+      "tags": [
+        "Trail",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.showTrail": true,
+        "Joystick.trailStyle": "comet"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:lit-grid",
+      "name": "Lit grid",
+      "category": "XY pad",
+      "tags": [
+        "Field",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.litGrid": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:figure-eight",
+      "name": "Figure eight",
+      "category": "XY pad",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.demo": "figure8"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:touch-ripple",
+      "name": "Touch ripple",
+      "category": "XY pad",
+      "tags": [
+        "Puck",
+        "a touch"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.touchRipple": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:wave",
+      "name": "Wave",
+      "category": "Pixel Display",
+      "tags": [
+        "Screens",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.animMode": "preset",
+        "Pixel.animPreset": "wave",
+        "Pixel.animSpeed": 1,
+        "Pixel.animColour": false
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:crt-on",
+      "name": "CRT on",
+      "category": "Pixel Display",
+      "tags": [
+        "Power",
+        "panel opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.powerOn": "crt"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:afterglow",
+      "name": "Afterglow",
+      "category": "Pixel Display",
+      "tags": [
+        "Phosphor",
+        "a dot goes out"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.afterglowMs": 450
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:knob:odometer",
+      "name": "Odometer",
+      "category": "Knob",
+      "tags": [
+        "Numbers",
+        "each step"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "odometer": {
+          "_type": "Animation",
+          "name": "odometer",
+          "enabled": true,
+          "kind": "text",
+          "effect": "odometer",
+          "way": "in",
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "split": "letter",
+          "order": "forward",
+          "stagger": 0,
+          "duration": 240,
+          "direction": "turn",
+          "trigger": {
+            "type": "valueStep"
+          },
+          "targets": [
+            {
+              "path": "Parts.labelCurrent"
+            }
+          ]
+        }
+      },
+      "states": {},
+      "fields": {
+        "Behavior.showHandleLabels": true,
+        "Parts.labelCurrent.anchor": "centre"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:knob:spring",
+      "name": "Spring",
+      "category": "Knob",
+      "tags": [
+        "Turning",
+        "turn"
+      ],
+      "size": "recipe",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "pointerSlide": {
+          "_type": "Animation",
+          "name": "pointerSlide",
+          "enabled": true,
+          "kind": "transition",
+          "trigger": {
+            "type": "valueChange",
+            "source": "value.normalized"
+          },
+          "targets": [
+            {
+              "path": "Parts.pointerCurrent.Layout.x",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerCurrent.Layout.y",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerStart.Layout.x",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerStart.Layout.y",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerEnd.Layout.x",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerEnd.Layout.y",
+              "properties": [
+                "transform"
+              ]
+            }
+          ],
+          "duration": 420,
+          "delay": 0,
+          "easing": "outBack"
+        },
+        "rangeSlide": {
+          "_type": "Animation",
+          "name": "rangeSlide",
+          "enabled": true,
+          "kind": "transition",
+          "trigger": {
+            "type": "valueChange",
+            "source": "value.normalized"
+          },
+          "targets": [
+            {
+              "path": "Parts.bodyTrackFill.Layout.width",
+              "properties": [
+                "size"
+              ]
+            },
+            {
+              "path": "Parts.bodySelectedRange.Layout.width",
+              "properties": [
+                "size"
+              ]
+            }
+          ],
+          "duration": 420,
+          "delay": 0,
+          "easing": "outBack"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:knob:delta",
+      "name": "Delta",
+      "category": "Knob",
+      "tags": [
+        "Numbers",
+        "let go"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "delta": {
+          "_type": "Animation",
+          "name": "delta",
+          "enabled": true,
+          "kind": "emit",
+          "trigger": {
+            "type": "stateChange",
+            "from": [
+              "dragging"
+            ],
+            "to": [
+              "*"
+            ],
+            "leaving": true
+          },
+          "targets": [],
+          "shows": "delta",
+          "from": "centre",
+          "direction": "up",
+          "travel": 34,
+          "size": 18,
+          "duration": 1200,
+          "delay": 0,
+          "easing": "outCubic",
+          "iterations": 1
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:knob:snap",
+      "name": "Snap",
+      "category": "Knob",
+      "tags": [
+        "Turning",
+        "turn"
+      ],
+      "size": "recipe",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "pointerSlide": {
+          "_type": "Animation",
+          "name": "pointerSlide",
+          "enabled": true,
+          "kind": "transition",
+          "trigger": {
+            "type": "valueChange",
+            "source": "value.normalized"
+          },
+          "targets": [
+            {
+              "path": "Parts.pointerCurrent.Layout.x",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerCurrent.Layout.y",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerStart.Layout.x",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerStart.Layout.y",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerEnd.Layout.x",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerEnd.Layout.y",
+              "properties": [
+                "transform"
+              ]
+            }
+          ],
+          "duration": 0,
+          "delay": 0,
+          "easing": "linear"
+        },
+        "rangeSlide": {
+          "_type": "Animation",
+          "name": "rangeSlide",
+          "enabled": true,
+          "kind": "transition",
+          "trigger": {
+            "type": "valueChange",
+            "source": "value.normalized"
+          },
+          "targets": [
+            {
+              "path": "Parts.bodyTrackFill.Layout.width",
+              "properties": [
+                "size"
+              ]
+            },
+            {
+              "path": "Parts.bodySelectedRange.Layout.width",
+              "properties": [
+                "size"
+              ]
+            }
+          ],
+          "duration": 0,
+          "delay": 0,
+          "easing": "linear"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:knob:tip-label",
+      "name": "Tip label",
+      "category": "Knob",
+      "tags": [
+        "Numbers",
+        "while turning"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "tipLabel": {
+          "_type": "Animation",
+          "name": "tipLabel",
+          "enabled": true,
+          "kind": "transition",
+          "trigger": {
+            "type": "stateChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "dragging"
+            ],
+            "reverse": true
+          },
+          "targets": [
+            {
+              "path": "Parts.labelCurrent.opacity",
+              "properties": [
+                "opacity"
+              ]
+            }
+          ],
+          "duration": 160,
+          "delay": 0,
+          "easing": "outCubic"
+        }
+      },
+      "states": {
+        "Dragging": {
+          "when": {
+            "dragging": true
+          },
+          "patches": {
+            "component": {},
+            "parts": {
+              "labelCurrent": {
+                "opacity": 1
+              }
+            }
+          }
+        }
+      },
+      "fields": {
+        "Behavior.showHandleLabels": true,
+        "Parts.labelCurrent.opacity": 0
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:knob:glide",
+      "name": "Glide",
+      "category": "Knob",
+      "tags": [
+        "Turning",
+        "turn"
+      ],
+      "size": "recipe",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "pointerSlide": {
+          "_type": "Animation",
+          "name": "pointerSlide",
+          "enabled": true,
+          "kind": "transition",
+          "trigger": {
+            "type": "valueChange",
+            "source": "value.normalized"
+          },
+          "targets": [
+            {
+              "path": "Parts.pointerCurrent.Layout.x",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerCurrent.Layout.y",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerStart.Layout.x",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerStart.Layout.y",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerEnd.Layout.x",
+              "properties": [
+                "transform"
+              ]
+            },
+            {
+              "path": "Parts.pointerEnd.Layout.y",
+              "properties": [
+                "transform"
+              ]
+            }
+          ],
+          "duration": 320,
+          "delay": 0,
+          "easing": "outCubic"
+        },
+        "rangeSlide": {
+          "_type": "Animation",
+          "name": "rangeSlide",
+          "enabled": true,
+          "kind": "transition",
+          "trigger": {
+            "type": "valueChange",
+            "source": "value.normalized"
+          },
+          "targets": [
+            {
+              "path": "Parts.bodyTrackFill.Layout.width",
+              "properties": [
+                "size"
+              ]
+            },
+            {
+              "path": "Parts.bodySelectedRange.Layout.width",
+              "properties": [
+                "size"
+              ]
+            }
+          ],
+          "duration": 320,
+          "delay": 0,
+          "easing": "outCubic"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:button:lamp-fills",
+      "name": "Lamp fills",
+      "category": "Button",
+      "tags": [
+        "Hold",
+        "hold to confirm"
+      ],
+      "size": "recipe",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "lampFills": {
+          "_type": "Animation",
+          "name": "lampFills",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "hold"
+          },
+          "targets": [
+            {
+              "path": "Parts.indicator"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "scale": 1
+            },
+            {
+              "at": 1,
+              "scale": 1.3,
+              "fill": "FF2BB673"
+            }
+          ],
+          "duration": 1500,
+          "delay": 0,
+          "easing": "linear",
+          "iterations": 1,
+          "direction": "normal"
+        },
+        "lampFired": {
+          "_type": "Animation",
+          "name": "lampFired",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "stateChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "executed"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Parts.indicator"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "scale": 1.3,
+              "fill": "FF2BB673"
+            },
+            {
+              "at": 0.7,
+              "scale": 1,
+              "fill": "FF2BB673"
+            },
+            {
+              "at": 1
+            }
+          ],
+          "duration": 700,
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "direction": "normal"
+        }
+      },
+      "states": {
+        "Executed": {
+          "when": {
+            "executed": true
+          },
+          "patches": {
+            "component": {},
+            "parts": {}
+          }
+        }
+      },
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:button:confirmed",
+      "name": "Confirmed",
+      "category": "Button",
+      "tags": [
+        "Hold",
+        "when it fires"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "confirmed": {
+          "_type": "Animation",
+          "name": "confirmed",
+          "enabled": true,
+          "kind": "emit",
+          "trigger": {
+            "type": "stateChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "executed"
+            ]
+          },
+          "targets": [],
+          "shows": "words",
+          "from": "tip",
+          "direction": "up",
+          "travel": 34,
+          "size": 16,
+          "duration": 900,
+          "delay": 0,
+          "easing": "outCubic",
+          "iterations": 1,
+          "words": "OK"
+        }
+      },
+      "states": {
+        "Executed": {
+          "when": {
+            "executed": true
+          },
+          "patches": {
+            "component": {},
+            "parts": {}
+          }
+        }
+      },
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:button:sink",
+      "name": "Sink",
+      "category": "Button",
+      "tags": [
+        "Press",
+        "press"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "sink": {
+          "_type": "Animation",
+          "name": "sink",
+          "enabled": true,
+          "kind": "transition",
+          "trigger": {
+            "type": "stateChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "pressed"
+            ],
+            "reverse": true
+          },
+          "targets": [
+            {
+              "path": "Transform.scale",
+              "properties": [
+                "transform"
+              ]
+            }
+          ],
+          "duration": 110,
+          "delay": 0,
+          "easing": "outQuad"
+        }
+      },
+      "states": {
+        "Pressed": {
+          "when": {
+            "pressed": true
+          },
+          "patches": {
+            "component": {
+              "Transform.scale": 0.9
+            },
+            "parts": {}
+          }
+        }
+      },
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:button:alarm",
+      "name": "Alarm",
+      "category": "Button",
+      "tags": [
+        "Attention",
+        "always"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "alarm": {
+          "_type": "Animation",
+          "name": "alarm",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "x": 0
+            },
+            {
+              "at": 0.04,
+              "x": -5
+            },
+            {
+              "at": 0.08,
+              "x": 5
+            },
+            {
+              "at": 0.12,
+              "x": -4
+            },
+            {
+              "at": 0.16,
+              "x": 3
+            },
+            {
+              "at": 0.2,
+              "x": 0
+            },
+            {
+              "at": 1,
+              "x": 0
+            }
+          ],
+          "duration": 2000,
+          "delay": 0,
+          "easing": "linear",
+          "iterations": "infinite",
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:button:jelly",
+      "name": "Jelly",
+      "category": "Button",
+      "tags": [
+        "Press",
+        "press"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "jelly": {
+          "_type": "Animation",
+          "name": "jelly",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "stateChange",
+            "from": [
+              "*"
+            ],
+            "to": [
+              "pressed"
+            ]
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "scale": 1
+            },
+            {
+              "at": 0.2,
+              "scale": 0.88
+            },
+            {
+              "at": 0.45,
+              "scale": 1.06
+            },
+            {
+              "at": 0.65,
+              "scale": 0.96
+            },
+            {
+              "at": 0.85,
+              "scale": 1.02
+            },
+            {
+              "at": 1,
+              "scale": 1
+            }
+          ],
+          "duration": 560,
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    }
+  ]
+}

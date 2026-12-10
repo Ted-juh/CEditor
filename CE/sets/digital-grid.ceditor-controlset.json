@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "c27f0d71",
+  "fingerprint": "3ed66dab",
   "set": {
     "id": "digital-grid",
     "name": "Digital Grid",
@@ -71,6 +71,7 @@
       "display.screen": "FF050705",
       "display.backlight": "FF232523",
       "panel.surface": "FF242B36",
+      "control.readout": "{text.label}",
       "section.surface": "FF1C222A"
     },
     "lamp": {
@@ -1207,6 +1208,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "JetBrains Mono",
           "Background.Fill.gradientEnabled": false,
@@ -1232,6 +1234,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "JetBrains Mono",
           "Background.Fill.gradientEnabled": false,
@@ -1294,6 +1297,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

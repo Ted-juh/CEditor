@@ -1,0 +1,582 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "7d121ae6-c0b5-4e1a-9f3d-7d121ae67d12",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Kinetic Ball",
+  "scriptId": "component_kinetic-ball",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 376,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF10161F",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Squash.gravity",
+      "label": "Squash Gravity",
+      "controlName": "Squash",
+      "path": "Squash.gravity",
+      "min": -1,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "gravity",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Squash.restitution",
+      "label": "Squash Restitution",
+      "controlName": "Squash",
+      "path": "Squash.restitution",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.96,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "restitution",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Squash.friction",
+      "label": "Squash Friction",
+      "controlName": "Squash",
+      "path": "Squash.friction",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.02,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "friction",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Heat.gravity",
+      "label": "Heat Gravity",
+      "controlName": "Heat",
+      "path": "Heat.gravity",
+      "min": -1,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "gravity",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Heat.restitution",
+      "label": "Heat Restitution",
+      "controlName": "Heat",
+      "path": "Heat.restitution",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.96,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "restitution",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Heat.friction",
+      "label": "Heat Friction",
+      "controlName": "Heat",
+      "path": "Heat.friction",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.02,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "friction",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Ghosts.gravity",
+      "label": "Ghosts Gravity",
+      "controlName": "Ghosts",
+      "path": "Ghosts.gravity",
+      "min": -1,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "gravity",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Ghosts.restitution",
+      "label": "Ghosts Restitution",
+      "controlName": "Ghosts",
+      "path": "Ghosts.restitution",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.96,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "restitution",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Ghosts.friction",
+      "label": "Ghosts Friction",
+      "controlName": "Ghosts",
+      "path": "Ghosts.friction",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.02,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "friction",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Arrow.gravity",
+      "label": "Arrow Gravity",
+      "controlName": "Arrow",
+      "path": "Arrow.gravity",
+      "min": -1,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "gravity",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Arrow.restitution",
+      "label": "Arrow Restitution",
+      "controlName": "Arrow",
+      "path": "Arrow.restitution",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.96,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "restitution",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Arrow.friction",
+      "label": "Arrow Friction",
+      "controlName": "Arrow",
+      "path": "Arrow.friction",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.02,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Kinetic",
+      "field": "friction",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "neon"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1728338534000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Kinetic · Ball","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1728338534001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the ball in flight. Each box runs its ball in Preview.","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Squash","id":"ctrl_1728338534002","description":"Squash: stretched in flight, squashed against a wall.","controlType":"Kinetic"},
+        "Transform": {"x":43,"y":112,"width":236,"height":150},
+        "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.25,"y":0.3,"vx":0.4662074762029983,"vy":0.5874951822206126},"squash":true},
+        "Animations": {"presetSettings":{"ce:kinetic:squash":{"revision":1,"fields":{"Kinetic.squash":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SquashCaption","id":"ctrl_1728338534003","controlType":"Label"},
+        "Transform": {"x":40,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Squash","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SquashHow","id":"ctrl_1728338534004","controlType":"Label"},
+        "Transform": {"x":40,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT FLIES","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SquashWhat","id":"ctrl_1728338534005","controlType":"Label"},
+        "Transform": {"x":42,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"stretched in flight, squashed against a wall","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Heat","id":"ctrl_1728338534006","description":"Heat: the ball glows hotter the faster it goes.","controlType":"Kinetic"},
+        "Transform": {"x":305,"y":112,"width":236,"height":150},
+        "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.4,"y":0.42,"vx":-0.44137583794150936,"vy":0.6063723028646926},"speedGlow":true},
+        "Animations": {"presetSettings":{"ce:kinetic:heat":{"revision":1,"fields":{"Kinetic.speedGlow":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeatCaption","id":"ctrl_1728338534007","controlType":"Label"},
+        "Transform": {"x":302,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Heat","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeatHow","id":"ctrl_1728338534008","controlType":"Label"},
+        "Transform": {"x":302,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT FLIES","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeatWhat","id":"ctrl_1728338534009","controlType":"Label"},
+        "Transform": {"x":304,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the ball glows hotter the faster it goes","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Ghosts","id":"ctrl_1728338534010","description":"Ghosts: ghosts of the ball left behind it.","controlType":"Kinetic"},
+        "Transform": {"x":567,"y":112,"width":236,"height":150},
+        "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.55,"y":0.54,"vx":-0.7023425154680972,"vy":-0.26308742076721486},"ghosts":true},
+        "Animations": {"presetSettings":{"ce:kinetic:ghosts":{"revision":1,"fields":{"Kinetic.ghosts":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostsCaption","id":"ctrl_1728338534011","controlType":"Label"},
+        "Transform": {"x":564,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Ghosts","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostsHow","id":"ctrl_1728338534012","controlType":"Label"},
+        "Transform": {"x":564,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT FLIES","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostsWhat","id":"ctrl_1728338534013","controlType":"Label"},
+        "Transform": {"x":566,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ghosts of the ball left behind it","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Arrow","id":"ctrl_1728338534014","description":"Arrow: an arrow the way it flies, as long as it is fast.","controlType":"Kinetic"},
+        "Transform": {"x":829,"y":112,"width":236,"height":150},
+        "Kinetic": {"restitution":0.96,"friction":0.02,"initial":{"x":0.7,"y":0.3,"vx":0.06562423757958545,"vy":-0.7471234566268804},"velocityArrow":true},
+        "Animations": {"presetSettings":{"ce:kinetic:arrow":{"revision":1,"fields":{"Kinetic.velocityArrow":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ArrowCaption","id":"ctrl_1728338534015","controlType":"Label"},
+        "Transform": {"x":826,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Arrow","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ArrowHow","id":"ctrl_1728338534016","controlType":"Label"},
+        "Transform": {"x":826,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT FLIES","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ArrowWhat","id":"ctrl_1728338534017","controlType":"Label"},
+        "Transform": {"x":828,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"an arrow the way it flies, as long as it is fast","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:squash",
+      "name": "Squash",
+      "category": "Kinetic",
+      "tags": [
+        "Ball",
+        "as it flies"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.squash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:heat",
+      "name": "Heat",
+      "category": "Kinetic",
+      "tags": [
+        "Ball",
+        "as it flies"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.speedGlow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:ghosts",
+      "name": "Ghosts",
+      "category": "Kinetic",
+      "tags": [
+        "Ball",
+        "as it flies"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.ghosts": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:kinetic:arrow",
+      "name": "Arrow",
+      "category": "Kinetic",
+      "tags": [
+        "Ball",
+        "as it flies"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Kinetic.velocityArrow": true
+      }
+    }
+  ]
+}

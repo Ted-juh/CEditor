@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "2b1c1f95",
+  "fingerprint": "5178789b",
   "set": {
     "id": "chicken-head",
     "name": "Chicken Head",
@@ -71,6 +71,7 @@
       "border.field": "CCB8892E",
       "border.mixed": "FFC98A2A",
       "panel.surface": "FF312C27",
+      "control.readout": "{control.cap}",
       "section.surface": "FF26221E"
     },
     "lamp": {
@@ -2256,6 +2257,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -2281,6 +2283,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -2343,6 +2346,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "51213523",
+  "fingerprint": "ad674adc",
   "set": {
     "id": "saddle",
     "name": "Saddle & Brass",
@@ -71,6 +71,7 @@
       "display.screen": "FF1A1208",
       "display.backlight": "FF352E26",
       "panel.surface": "FFB3873A",
+      "control.readout": "FF000000",
       "section.surface": "FFCEB17F"
     },
     "lamp": {
@@ -935,6 +936,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -960,6 +962,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -1022,6 +1025,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

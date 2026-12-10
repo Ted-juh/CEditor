@@ -1,0 +1,396 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "fe0d6533-c0b5-4e1a-9f3d-fe0d6533fe0d",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Envelope Shape",
+  "scriptId": "component_envelope-shape",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 614,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FFE8E3D7",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [
+    {
+      "id": "component_envelope-shape_1",
+      "name": "Reshape",
+      "language": "javascript",
+      "source": "// Reshapes the Morph and Ghost envelopes now and then, as a fader moved or a preset chosen would:\n// their peak, their sustain level and when they reach it. ce.components.envelope.pointX/pointY.\nconst shapes = [[0.18, 1, 0.42, 0.62], [0.3, 0.8, 0.55, 0.3], [0.1, 1, 0.3, 0.85], [0.24, 0.9, 0.62, 0.45]];\nlet turn = 0;\nfunction reshape() {\n  const [ax, ay, sx, sy] = shapes[turn % shapes.length];\n  for (const name of ['Morph', 'Ghost']) {\n    ce.components.envelope.pointX(name, 3, sx);\n    ce.components.envelope.pointY(name, 3, sy);\n    ce.components.envelope.pointX(name, 2, ax);\n    ce.components.envelope.pointY(name, 2, ay);\n  }\n  turn += 1;\n  after(1800, reshape);\n}\nafter(1500, reshape);\n"
+    }
+  ],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "tessera"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1732290739000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Envelope · Shape","_children":{"Fill":{"colour":"FF2A2520"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1732290739001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"as its shape changes (a script reshapes two of them), and as the panel opens: stop and start Preview to see that again.","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Morph","id":"ctrl_1732290739002","description":"Morph: a new shape is eased into, not jumped to.","controlType":"Envelope"},
+        "Transform": {"x":50,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"morph0","x":0,"y":0,"curve":"linear","tension":0},{"id":"morph1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"morph2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"morph3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"morphMs":280},
+        "Animations": {"presetSettings":{"ce:envelope:morph":{"revision":1,"fields":{"Envelope.morphMs":280}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MorphCaption","id":"ctrl_1732290739003","controlType":"Label"},
+        "Transform": {"x":40,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Morph","_children":{"Fill":{"colour":"FF2A2520"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MorphHow","id":"ctrl_1732290739004","controlType":"Label"},
+        "Transform": {"x":40,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS SHAPE CHANGES","_children":{"Fill":{"colour":"FF8E3E1C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MorphWhat","id":"ctrl_1732290739005","controlType":"Label"},
+        "Transform": {"x":44,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a new shape is eased into, not jumped to","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Ghost","id":"ctrl_1732290739006","description":"Ghost: the old shape stays faintly, then fades.","controlType":"Envelope"},
+        "Transform": {"x":370,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"ghost0","x":0,"y":0,"curve":"linear","tension":0},{"id":"ghost1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"ghost2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"ghost3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"ghost":true},
+        "Animations": {"presetSettings":{"ce:envelope:ghost":{"revision":1,"fields":{"Envelope.ghost":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostCaption","id":"ctrl_1732290739007","controlType":"Label"},
+        "Transform": {"x":360,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Ghost","_children":{"Fill":{"colour":"FF2A2520"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostHow","id":"ctrl_1732290739008","controlType":"Label"},
+        "Transform": {"x":360,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS SHAPE CHANGES","_children":{"Fill":{"colour":"FF8E3E1C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostWhat","id":"ctrl_1732290739009","controlType":"Label"},
+        "Transform": {"x":364,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the old shape stays faintly, then fades","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrawOn","id":"ctrl_1732290739010","description":"Draw on: the curve draws itself left to right, the fill coming up under it.","controlType":"Envelope"},
+        "Transform": {"x":690,"y":96,"height":150},
+        "Envelope": {"points":[{"id":"drawon0","x":0,"y":0,"curve":"linear","tension":0},{"id":"drawon1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"drawon2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"drawon3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"drawOn":true},
+        "Animations": {"presetSettings":{"ce:envelope:draw-on":{"revision":1,"fields":{"Envelope.drawOn":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrawOnCaption","id":"ctrl_1732290739011","controlType":"Label"},
+        "Transform": {"x":680,"y":258,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Draw on","_children":{"Fill":{"colour":"FF2A2520"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrawOnHow","id":"ctrl_1732290739012","controlType":"Label"},
+        "Transform": {"x":680,"y":280,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FF8E3E1C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrawOnWhat","id":"ctrl_1732290739013","controlType":"Label"},
+        "Transform": {"x":684,"y":298,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the curve draws itself left to right, the fill coming up under it","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PointsIn","id":"ctrl_1732290739014","description":"Points in: its points pop in one after another.","controlType":"Envelope"},
+        "Transform": {"x":50,"y":350,"height":150},
+        "Envelope": {"points":[{"id":"pointsin0","x":0,"y":0,"curve":"linear","tension":0},{"id":"pointsin1","x":0.18,"y":1,"curve":"log","tension":0},{"id":"pointsin2","x":0.42,"y":0.62,"curve":"exp","tension":0},{"id":"pointsin3","x":1,"y":0,"curve":"exp","tension":0}],"timeMax":1400,"pointsIn":true},
+        "Animations": {"presetSettings":{"ce:envelope:points-in":{"revision":1,"fields":{"Envelope.pointsIn":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PointsInCaption","id":"ctrl_1732290739015","controlType":"Label"},
+        "Transform": {"x":40,"y":512,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Points in","_children":{"Fill":{"colour":"FF2A2520"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PointsInHow","id":"ctrl_1732290739016","controlType":"Label"},
+        "Transform": {"x":40,"y":534,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FF8E3E1C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PointsInWhat","id":"ctrl_1732290739017","controlType":"Label"},
+        "Transform": {"x":44,"y":552,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"its points pop in one after another","_children":{"Fill":{"colour":"FF4A443C"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:envelope:morph",
+      "name": "Morph",
+      "category": "Envelope",
+      "tags": [
+        "Shape",
+        "its shape changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Envelope.morphMs": 280
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:envelope:ghost",
+      "name": "Ghost",
+      "category": "Envelope",
+      "tags": [
+        "Shape",
+        "its shape changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Envelope.ghost": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:envelope:draw-on",
+      "name": "Draw on",
+      "category": "Envelope",
+      "tags": [
+        "Shape",
+        "panel opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Envelope.drawOn": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:envelope:points-in",
+      "name": "Points in",
+      "category": "Envelope",
+      "tags": [
+        "Shape",
+        "panel opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Envelope.pointsIn": true
+      }
+    }
+  ]
+}

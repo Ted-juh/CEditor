@@ -23,6 +23,9 @@
   import LayoutGrid from 'lucide-svelte/icons/layout-grid';
   import ListMusic from 'lucide-svelte/icons/list-music';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { PHRASE_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -315,6 +318,11 @@
       ontoggle={(v) => set('chainOn', v)}
       onloop={(v) => set('chainLoop', v)}
     />
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a note sent (utils/phraseMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={PHRASE_MOTION_FIELDS} values={p} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

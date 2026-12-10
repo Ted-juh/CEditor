@@ -36,6 +36,7 @@ import { COMPONENT_TYPES, createControl } from '../models/componentTypes.js';
 import { SECTION_DEFAULTS } from '../models/sectionDefaults.js';
 import { createPartNode } from '../utils/customComponentFactory.js';
 import { ENTRY_BASELINES } from './documentEntries.js';
+import { valueAtPath } from './controlTreeUtils.js';
 
 /** Reserved key: the names present in the pristine control that this document deleted. */
 const REMOVED = '_removed';
@@ -125,6 +126,18 @@ function sharedPristineFor(controlType) {
 }
 
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * What a control of this type holds at `path` before anything changes it: its pristine form, the one a
+ * saved control is a difference from. A copy, or undefined where the pristine has nothing there. Unlike
+ * createControl it takes no id, so a reader can ask as often as it likes (utils/presetSettings.js, to put
+ * a preset's settings back).
+ */
+export function pristineValueAt(controlType, path) {
+  const pristine = sharedPristineFor(controlType);
+  const value = pristine ? valueAtPath(pristine, path) : undefined;
+  return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+}
 
 function sameValue(left, right) {
   if (left === right) return true;
@@ -709,6 +722,8 @@ export function unknownKeys(sparse) {
   return found;
 }
 
+const OPEN_MAPS = { Animations: new Set(['presetSettings']) };
+
 const ARRAY_ENTRY_BASELINES = { 'DeviceBindings.bindings': ENTRY_BASELINES.DeviceBindings, 'Value.rows': ENTRY_BASELINES.Value };
 
 function partVocabulary(part) {
@@ -728,6 +743,11 @@ function walkKnown(node, base, path, pattern, found) {
       if (isPlainObject(value)) walkKnownChildren(value, base?._children, path, pattern, found);
       continue;
     }
+    // A map a section may carry beside its fields that no default has, its keys free: the presets
+    // whose settings a control follows (utils/presetSettings.js SETTINGS_LINK_KEY), on its Animations.
+    // The section's type from the default when the saved copy has none: saving strips what equals the
+    // default, `_type` among it, once the type starts with the section (2026-12-02: every type does).
+    if (OPEN_MAPS[node?._type ?? base?._type]?.has(key) && isPlainObject(value)) continue;
     if (!isPlainObject(base) || !Object.hasOwn(base, key)) {
       note(key);
       continue;

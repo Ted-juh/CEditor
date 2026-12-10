@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "330c8357",
+  "fingerprint": "b31e72cd",
   "set": {
     "id": "brassworks",
     "name": "Vintage Mono",
@@ -71,6 +71,7 @@
       "border.field": "CCB8892E",
       "border.mixed": "FFC98A2A",
       "panel.surface": "FF242321",
+      "control.readout": "{text.label}",
       "section.surface": "FF1C1B1A"
     },
     "lamp": {
@@ -1929,6 +1930,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -1954,6 +1956,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -2016,6 +2019,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

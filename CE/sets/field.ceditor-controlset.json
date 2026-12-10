@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "d91b803f",
+  "fingerprint": "368d6b43",
   "set": {
     "id": "field",
     "name": "Field",
@@ -71,6 +71,7 @@
       "display.screen": "FF140505",
       "display.backlight": "FF302323",
       "panel.surface": "FF4F5A3C",
+      "control.readout": "{text.label}",
       "section.surface": "FF3E462F"
     },
     "lamp": {
@@ -1120,6 +1121,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Allerta Stencil",
           "Background.Fill.gradientEnabled": false,
@@ -1149,6 +1151,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Allerta Stencil",
           "Background.Fill.gradientEnabled": false,
@@ -1219,6 +1222,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": true,

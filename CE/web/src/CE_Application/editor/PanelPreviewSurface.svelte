@@ -12,18 +12,22 @@
   import { keyedStoreView } from '../utils/keyedStoreView.js';
   import { sharedAnimationFrame } from '../utils/sharedAnimationFrame.js';
   import { hostWindowShown } from '../stores/hostWindow.js';
-  import { onDestroy, setContext, untrack, tick } from 'svelte';
+  import { getContext, onDestroy, setContext, untrack, tick } from 'svelte';
   import { choiceKeyIndex } from '../utils/choiceKeyboard.js';
   import { CONTROL_SET_CONTEXT_KEY, CONTROL_SET_LAMP_CONTEXT_KEY, CONTROL_SET_SOURCES_CONTEXT_KEY, controlSetForPanel } from '../models/controlSets.js';
+  import { keptIfSame, samePlain } from '../utils/keptIfSame.js';
+  import { pinned } from '../utils/pinned.svelte.js';
+  const NO_SETS = Object.freeze([]);
   import { PANEL_SURFACE_CONTEXT_KEY } from '../utils/linearEdges.js';
   import { resolveControlFamily, resolveControlForSet } from '../models/controlSetFamilies.js';
-  import { materialActive } from '../utils/materialFilter.js';
-  import MaterialFilter from '../../CE_Panel/components/MaterialFilter.svelte';
-  import { keyboardConfig, keyboardContext, keyboardNoteAt, keyboardPress } from '../utils/keyboardLayout.js';
+  import PanelSolidLayer from './PanelSolidLayer.svelte';
+  import { SURFACE_SCALE_CONTEXT_KEY } from '../utils/materialRaster.js';
+  import { keyboardConfig, keyboardContext, keyboardNoteAt, keyboardPress, keyboardRange } from '../utils/keyboardLayout.js';
+  import { demoHeld } from '../utils/keyboardDemo.js';
   import CanvasControl from './CanvasControl.svelte';
   import GuideLines from './GuideLines.svelte';
   import { isDisplayOnly } from '../utils/displayMode.js';
-  import { needsImageRole, resolveAriaLabel, resolveTooltip } from '../utils/coreAccessibility.js';
+  import { needsImageRole, resolveAriaLabel, resolveTooltip, roleWithNothingToOperate, performanceKindOf } from '../utils/coreAccessibility.js';
   import { captionsByOwner, spokenName } from '../utils/accessibilityCheck.js';
   import { isMeterFamily, isRibbonFamily } from '../models/componentFamilies.js';
   import {
@@ -66,18 +70,23 @@
     updatePanelPreviewSession,
     commitPanelPreviewSelectAction,
     setPreviewInspectedControlId,
+    previewSwitchOn,
   } from '../stores/interactionPreview.js';
   import { keyframeOverlays } from '../stores/keyframeOverlays.js';
   import { sortControlsForRender } from '../utils/controlOrder.js';
   import { sceneryHoldSet } from '../utils/sceneryModel.js';
   import { scriptTouchedControlIds } from '../stores/scriptTouchedControls.js';
+  import { sceneControlIds, sceneMoveReach } from '../utils/sceneFormat.js';
+  import { SCENE_STAGE, createSceneRunStore, registerSceneRun } from '../stores/sceneStage.js';
+  import { partRectOf, pointInRect, pointerInRect } from '../utils/sceneClock.js';
+  import { systemReducedMotion } from '../stores/reducedMotion.js';
   import { countRolesInPanels, resolveClockDevice } from '../utils/deviceRoles.js';
   import { layerNames, normalizeLayerName, normalizePanelLayers } from '../utils/panelLayers.js';
   import { buildSceneryRenderPlan, controlItem } from '../utils/sceneryRenderPlan.js';
   import { initialMountCount, nextMountCount, mountIncomplete, scheduleNextSlice } from '../utils/progressiveMount.js';
   import SceneryGround from './SceneryGround.svelte';
   import { flatControls, controlPanelRect } from '../utils/containment.js';
-  import { resolveRadioGroupLayout, resolveRadioGroupValueAtPoint } from '../utils/radioGroupLayout.js';
+  import { choiceKeyAtPoint, choiceSelectionMode, isChoiceGroupBehavior, selectedChoiceKeys, stepChoice } from '../utils/choiceGroupLayout.js';
   import {
     listboxRows, listboxRowStride, listboxRowIndexAtPoint, listboxMaxScroll, isSelectableRow,
     listboxConfig, listboxIndexOfValue, listboxStep, listboxScrollIntoView, listboxRowHeight,
@@ -88,11 +97,15 @@
   import { recallRowSlot } from '../stores/presetChoiceSync.js';
   import { visibleChoiceRows, dependsOnId, dependentControl, sortDependentControls } from '../utils/dependentChoices.js';
   import { decibelFraction, decibelPosition, meterPosition, meterPeak, meterZoneIndexAt } from '../utils/meterLayout.js';
+  import { meterBallistics, meterTestLevel, meterValueAt, stepNeedle } from '../utils/meterMotion.js';
   import { meterNeedsPeak } from '../models/meterDeviceParts.js';
   import {
     envelopeConfig, envelopePoints, envelopeGeometry, envHitNode, envFromPx,
     envDragNode, envAddNode, envRemoveNode, normalizePoints,
   } from '../utils/envelopeLayout.js';
+  import {
+    createVoice, demoNotes, envelopeMotionOf, envelopeRuns, envelopeTimeline, stepVoice, voicePosition,
+  } from '../utils/envelopeMotion.js';
   import { controlPortValues, isFanoutControl } from '../utils/controlPortValues.js';
   import {
     matrixConfig, matrixAmounts, matrixGeometry, matrixCellAtPoint, matrixCellRect,
@@ -101,6 +114,7 @@
   import {
     joystickConfig, joystickPos, joystickGeometry, joyFromPx,
   } from '../utils/joystickLayout.js';
+  import { joystickMotionOf, joystickMoves } from '../utils/joystickMotion.js';
   import {
     crossfaderConfig, crossfaderMix, crossfaderGeometry, crossfaderMixFromPx,
     crossfaderDetent,
@@ -159,8 +173,36 @@
   } from '../utils/arpLayout.js';
   import {
     advanceStep, gateMs, sequencerConfig, sequencerDirection, sequencerSteps, sequencerSynced,
-    stepMs, stepNotes, syncedStepsBetween,
+    stepMs, stepNotes, syncedStepsBetween, sequencerGeometry, sequencerTracks, sequencerPattern,
+    isCellOn as isSeqCellOn, cellAtPoint as seqCellAt, toggleCell as toggleSeqCell,
   } from '../utils/stepSequencerLayout.js';
+  import { stepMotionOf, stepMotionMoves } from '../utils/stepSequencerMotion.js';
+  import { wheelMotionOf, wheelMoves } from '../utils/wheelMotion.js';
+  import { drumMotionOf, drumMotionMoves } from '../utils/drumPadMotion.js';
+  import { crossfaderMotionOf, crossfaderMoves } from '../utils/crossfaderMotion.js';
+  import { chordMotionOf, chordMoves, arpMotionOf, arpMoves } from '../utils/chordArpMotion.js';
+  import { ribbonMotionOf, ribbonMoves } from '../utils/noteRibbonMotion.js';
+  import { transportMotionOf, transportMoves } from '../utils/transportMotion.js';
+  import { looperMotionOf, looperMoves } from '../utils/looperMotion.js';
+  import { macroMotionOf, macroMoves } from '../utils/macroMotion.js';
+  import { turingMotionOf, turingMoves } from '../utils/turingMotion.js';
+  import { recorderMotionOf, recorderMoves } from '../utils/recorderMotion.js';
+  import { orbitMotionOf, orbitMoves } from '../utils/orbitMotion.js';
+  import { kineticMotionOf, kineticMoves } from '../utils/kineticMotion.js';
+  import { constellationMotionOf, constellationMoves } from '../utils/constellationMotion.js';
+  import { timbreMotionOf, timbreMoves } from '../utils/timbreMotion.js';
+  import { routerMotionOf, routerMoves } from '../utils/routerMotion.js';
+  import { phraseMotionOf, phraseMoves } from '../utils/phraseMotion.js';
+  import { setlistMotionOf, setlistMoves } from '../utils/setlistMotion.js';
+  import { harmoniserMotionOf, harmoniserMoves } from '../utils/harmoniserMotion.js';
+  import { splitMotionOf, splitMoves } from '../utils/splitZoneMotion.js';
+  import { constraintMotionOf, constraintMoves } from '../utils/constraintMotion.js';
+  import { numpadMotionOf, numpadMoves } from '../utils/numpadMotion.js';
+  import { panicMotionOf, panicMoves } from '../utils/panicMotion.js';
+  import { comboboxMotionOf, rowDelay } from '../utils/comboboxMotion.js';
+  import { progressMotionOf } from '../utils/progressMotion.js';
+  import { withMotionSources } from '../utils/motionSources.js';
+  import { matrixMotionOf, matrixMoves } from '../utils/matrixMotion.js';
   // The touch-strip Ribbon (a parameter control) already owns the plain
   // ribbonConfig/ribbonGeometry names, so the note ribbon's come in aliased.
   import {
@@ -256,7 +298,7 @@
   } from '../utils/timedButtonPreview.js';
   import { buttonFiring, createButtonFiring } from '../utils/customButtonFiring.js';
   import { labelShows, labelSourceId } from '../utils/labelShows.js';
-  import { shownText } from '../utils/labelText.js';
+  import { shownAs, shownText } from '../utils/labelText.js';
   import {
     createMomentaryButtonPreviewController,
     isPressToTalkBehavior,
@@ -333,7 +375,8 @@
     sliderControlWheelValue,
   } from '../utils/sliderControlPart.js';
   import { floating } from '../utils/floatingUi.js';
-  import { dispatchInteraction, dispatchKeyEvent, scriptsHear, menuReadValue, menuWriteValue, menuRunAction, dispatchPanelEvent } from '../scripting/panelRuntime.js';
+  import { dispatchInteraction, dispatchKeyEvent, scriptsHear, scriptsHearOn, runMarkerAction, menuReadValue, menuWriteValue, menuRunAction, dispatchPanelEvent } from '../scripting/panelRuntime.js';
+  import { playGesture, watchGesture } from '../utils/gestureEvents.js';
   import {
     registerKeysSurface, isLiveSurface, keysCapture, keysBubble, keysUp, letGo as keysLetGo,
     noteRaised as keysNoteRaised, keyFields, pianoSilence, keyIsTheEditors,
@@ -348,8 +391,14 @@
     panel,
     scale = 1,
     bgLayers = {},
-    gridStyle = '',
+    // The panel's grid is an aid to editing, drawn on the editor's canvas only: Preview, the Designer's
+    // stage and the exported player leave it out (the owner's decision, 2026-12-03). Behind the Deep
+    // Zoom's space it turned the dark into graph paper. Taken and not drawn, for callers that pass it.
+    gridStyle: _gridStyle = '',
     surfaceRef = $bindable(null),
+    // A meter's test signal (utils/meterMotion.js) moves it with nothing connected: in the editor's
+    // Preview and its stages, never in an exported plug-in (Player.svelte says false).
+    testSignals = true,
   } = $props();
 
   // Several control families own self-scheduling animation loops. Their data remains reachable
@@ -360,23 +409,33 @@
   // The set this panel's controls resolve their colour tokens against. Through context rather
   // than the editor's store because the Player renders a document the editor's panel list has
   // never seen — CanvasControl prefers this when present (stores/controlSets.js).
-  setContext(CONTROL_SET_CONTEXT_KEY, () => controlSetForPanel(panel));
+  //
+  // Read through pinned values (utils/pinned.svelte.js), here and in every control's props, never
+  // from `panel` directly: a write to any control replaces the panel, and whatever reads the panel
+  // for its set works itself out again for every control on it. Through a derived the set came out the
+  // same object, so nothing was worked out again, but every control was still marked as possibly
+  // changed and checked; pinned, a write that leaves the set as it was marks nothing.
+  const panelControlSetPin = pinned(() => controlSetForPanel(panel));
+  let panelControlSet = $derived(panelControlSetPin());
+  const panelSetSourcesPin = pinned(() => ({ document: panel?.controlSets ?? NO_SETS }), (a, b) => a.document === b.document);
+  let panelSetSourcesNow = $derived(panelSetSourcesPin());
+  setContext(CONTROL_SET_CONTEXT_KEY, () => panelControlSet);
   setContext(PANEL_SURFACE_CONTEXT_KEY, () => panel);
   // A set pinned to one control is looked up among the panel's own sets too (the Player has no
   // library: a set the panel uses is carried in the document).
-  const panelSetSources = () => ({ document: panel?.controlSets ?? [] });
+  const panelSetSources = () => panelSetSourcesNow;
   setContext(CONTROL_SET_SOURCES_CONTEXT_KEY, panelSetSources);
   // The set's lamp, for every material filter on this panel; and the set's own material for the
-  // panel behind the controls (a black tolex, a bead-blasted plate), lit by the same lamp.
-  setContext(CONTROL_SET_LAMP_CONTEXT_KEY, () => controlSetForPanel(panel)?.lamp ?? null);
-  const surfaceUid = $props.id();
-  const panelMaterialId = `panel-material-${surfaceUid}`;
-  let panelControlSet = $derived(controlSetForPanel(panel));
+  // panel behind the controls (a black tolex, a bead-blasted plate), lit by the same lamp
+  // (PanelSolidLayer, which draws it once rather than under every repaint).
+  setContext(CONTROL_SET_LAMP_CONTEXT_KEY, () => panelControlSet?.lamp ?? null);
+  // The zoom, for the materials beneath that draw their light once (EffectSurfaceActive): a new zoom
+  // asks for it at the new density.
+  setContext(SURFACE_SCALE_CONTEXT_KEY, () => scale);
   // The panel's menus in its control set's colours (utils/menuTheme.js); null keeps their own.
   let menuTheme = $derived(menuThemeForSet(panelControlSet));
   // The panel's own, when the author kept a material while applying a set (utils/controlSetApply.js).
   let panelMaterial = $derived(panel?.surfaceMaterial ?? panelControlSet?.panel?.material ?? null);
-  let panelLit = $derived(materialActive(panelMaterial));
 
   const DEFAULT_LAYER_ORDER = ['solid', 'gradient', 'image', 'texture'];
 
@@ -408,8 +467,90 @@
   // the lock has no meaning and holding the DOM elements open would buy nothing. `orderedControls`
   // is untouched, because every other thing in this file that reads it is asking about behaviour
   // rather than about paint.
+  // A control a scene animates stays live too (utils/sceneFormat.js sceneControlIds).
+  let neverFold = $derived.by(() => {
+    const scened = sceneControlIds(panel?.animationScenes);
+    return scened.size ? new Set([...($scriptTouchedControlIds ?? []), ...scened]) : $scriptTouchedControlIds;
+  });
+  // And covers everywhere a scene moves it, so a control it slides under is not folded beneath it.
+  let sceneMoves = $derived(sceneMoveReach(panel?.animationScenes));
   let previewPlan = $derived(buildSceneryRenderPlan(panel,
-    { preview: true, fold: true, neverFold: $scriptTouchedControlIds }));
+    { preview: true, fold: true, neverFold, moves: sceneMoves }));
+
+  // The panel's scenes, playing on their triggers (stores/sceneStage.js, utils/sceneRuntime.js): in
+  // Preview and the plug-in, which are this surface. Not inside the Animation Designer's stage, which
+  // is this surface too and has a stage of its own: there a scene moves only under the playhead.
+  const outerSceneStage = getContext(SCENE_STAGE) ?? null;
+  // A scene's markers call the scripts' actions as it passes them (scripting/panelRuntime.js).
+  const sceneRun = outerSceneStage ? null : createSceneRunStore({ onMarker: (action, { scene, direction }) => runMarkerAction(action, { scene: scene?.name ?? '', direction }) });
+  if (sceneRun) setContext(SCENE_STAGE, sceneRun);
+  $effect(() => { sceneRun?.setScenes(panel?.animationScenes ?? []); });
+  $effect(() => { sceneRun?.setReducedMotion($systemReducedMotion); });
+  // The panel opens: when this surface first shows it, and when it shows another. Preview mounts the
+  // surface each time it starts, so entering Preview plays the panel's opening again.
+  let openedPanelId;
+  $effect(() => {
+    const id = panel?.id ?? null;
+    if (!sceneRun || id === openedPanelId) return;
+    openedPanelId = id;
+    untrack(() => sceneRun.open());
+  });
+  // The beat, only while some scene waits on it: a panel without one does not hear the transport.
+  let sceneBeatWanted = $derived(!!sceneRun && (panel?.animationScenes ?? []).some((scene) => scene?.trigger?.type === 'beat'));
+  $effect(() => {
+    if (!sceneBeatWanted) return undefined;
+    return transport.subscribe((state) => sceneRun.beat(state?.running ? state.beats : null));
+  });
+  // Scripts reach it by the panel they belong to (ce.anim.play(scene), seek, effect, swap).
+  $effect(() => {
+    const id = panel?.id ?? null;
+    if (!sceneRun || id == null) return undefined;
+    return registerSceneRun(id, sceneRun);
+  });
+  onDestroy(() => sceneRun?.destroy());
+  /** A gesture on a control, for the scenes that wait on it. */
+  const sceneGesture = (control, eventId) => {
+    const id = getControlId(control);
+    if (sceneRun && id) sceneRun.fire({ type: 'event', controlId: id, event: eventId });
+  };
+  /**
+   * Input for the scenes a gesture drives (utils/sceneClock.js): 'pointer', 'wheel', or a drag's
+   * 'press', 'drag' and 'release'. Asked only of a control some scene listens to; returns whether
+   * one did.
+   */
+  const sceneInput = (control, kind, payload, local = null) => {
+    const id = getControlId(control);
+    const hears = kind === 'press' || kind === 'drag' || kind === 'release' ? 'drag' : kind;
+    if (!sceneRun || !id || !sceneRun.listens(hears, id)) return false;
+    // A clock on the whole control hears it all; one on a part (utils/sceneClock.js partRectOf),
+    // only what is over that part as it is drawn, its set applied.
+    const drawn = resolvedPreviewFor(control)?.control ?? control;
+    for (const part of sceneRun.clockParts(hears, id)) {
+      if (!part) { sceneRun.input(id, kind, payload); continue; }
+      const rect = partRectOf(drawn, part);
+      if (!rect) continue;
+      if (kind === 'pointer') sceneRun.input(id, kind, { ...(payload?.inside === false || !local ? { x: 0, y: 0, inside: false } : pointerInRect(local, rect)), part });
+      else if (kind === 'wheel' && pointInRect(local, rect)) sceneRun.input(id, kind, { ...payload, part });
+    }
+    return true;
+  };
+  /** A drag, for the scenes it drives: on the whole control, and on each part it was pressed on. */
+  function dragForScenes(control, id) {
+    let engaged = [];
+    return (kind, payload) => {
+      if (kind === 'press') {
+        const drawn = resolvedPreviewFor(control)?.control ?? control;
+        engaged = [...sceneRun.clockParts('drag', id)].filter((part) => !part || pointInRect(payload, partRectOf(drawn, part)));
+      }
+      for (const part of engaged) sceneRun.input(id, kind, part ? { ...payload, part } : payload);
+    };
+  }
+  /** Where the pointer is over a control, 0 to 1 across and down, from the element it is over. */
+  const pointerFraction = (event, inside = true) => {
+    const rect = event?.currentTarget?.getBoundingClientRect?.();
+    if (!rect || !rect.width || !rect.height) return { x: 0, y: 0, inside: false };
+    return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height, inside };
+  };
 
   /**
    * Which folded controls are drawn live over their own ground.
@@ -436,7 +577,10 @@
   // ground and below every live control on the layer, which is where the fold guarantees they fit.
   // Each control's caption (a Label attached to it, printing its own words): what a screen reader
   // calls the control when its author wrote no Screen-reader text (utils/accessibilityCheck.js).
-  let spokenCaptions = $derived(captionsByOwner(panel?.controls ?? []));
+  // Kept while it says the same: a new Map for every write to the panel was a new spoken name to
+  // work out for every control on it (and their props with it).
+  const spokenCaptionsPin = pinned(() => captionsByOwner(panel?.controls ?? []), samePlain);
+  let spokenCaptions = $derived(spokenCaptionsPin());
   let allRenderItems = $derived.by(() => {
     if (groundHolds.size === 0) return previewPlan.items;
     const out = [];
@@ -493,7 +637,8 @@
    */
   let controlsById = $derived(new Map(flatControls(panel?.controls ?? []).map((c) => [getControlId(c), c])));
   const controlById = (id) => controlsById.get(String(id ?? '')) ?? null;
-  let previewRenderIdNamespace = $derived(`panel-preview-${panel?.id ?? 'panel'}`);
+  const renderIdNamespacePin = pinned(() => `panel-preview-${panel?.id ?? 'panel'}`);
+  let previewRenderIdNamespace = $derived(renderIdNamespacePin());
 
   let pointerActiveControlId = $state('');
   let pointerActiveElement = $state(null);
@@ -549,6 +694,9 @@
   let lastInputMode = $state('pointer');
   let openComboboxControlId = $state('');
   let comboboxQuery = $state('');
+  // The Combobox's Glide: where the highlight is in the open list (utils/comboboxMotion.js), or null.
+  let comboboxGlide = $state(null);
+  $effect(() => { void openComboboxControlId; comboboxGlide = null; });
 
   const timedButtonPreview = createTimedButtonPreviewController({
     patchSession: (controlId, patch) => patchControlSession(controlId, patch),
@@ -1106,10 +1254,11 @@
       else if (event.key === 'Home') part = nextTitle(rows, '', 1, hidden);
       else if (event.key === 'End') part = nextTitle(rows, '', -1, hidden);
       else if (opening) part = at || nextTitle(rows, '', 1, hidden);
-      else if (event.key === 'Escape' && at) { barLit = { id: '', part: '' }; event.preventDefault(); event.stopPropagation(); return; }
+      else if (event.key === 'Escape' && at) { barLit = { id: '', part: '' }; event.preventDefault(); event.stopPropagation(); keyboardOn(control); return; }
       if (!part) return;
       event.preventDefault();
       event.stopPropagation();
+      keyboardOn(control);
       if (opening) openBarMenu(control, part, { keyboard: true });
       else barLit = { id, part };
       return;
@@ -1117,7 +1266,30 @@
     if (!opening || !isMenuButton(control)) return;
     event.preventDefault();
     event.stopPropagation();
+    keyboardOn(control);
     openAuthoredMenu(control, { controlId: getControlId(control) }, { keyboard: true });
+  }
+
+  /* The keyboard is working this control, so Preview says so as a key on any other control does
+   * (handleKeyDown): the ring, and Focused. A key a bar or a menu button takes on the way in never
+   * reaches handleKeyDown, nor does one spent in the menu it opened; without this a bar the pointer
+   * focused and the keys then worked was never Focused, and after Escape closed its menu the
+   * keyboard was on it with nothing to say so until it was tabbed to again. */
+  function keyboardOn(control) {
+    if (!control || isDisabled(control)) return;
+    if (getBehavior(control)?.focusable === false || getMouse(control)?.focusable === false) return;
+    const controlId = getControlId(control);
+    lastInputMode = 'keyboard';
+    keyboardFocusControlId = controlId;
+    inspectPreviewControl(controlId);
+    if (!sessionFor(control)?.focused) patchControlSession(controlId, { focused: true });
+  }
+
+  /** A menu the keys closed has given the keyboard back to `element`: a bar or a menu button that
+   * opened it has the keyboard now, however the menu was opened. */
+  function menuKeyboardBack(element) {
+    const control = controlById(element?.getAttribute?.('data-control-id') ?? '');
+    if (control && (isMenuBar(control) || isMenuButton(control)) && document.activeElement === element) keyboardOn(control);
   }
 
   /** The keyboard has left a bar: no title is lit. */
@@ -1327,12 +1499,14 @@
     // replace a State — a toggle with a lamp keeps its body when checked — and a state that was
     // already applied to the document's control is a state the set can no longer change. Tokens
     // are resolved later, in CanvasControl, as they are for every control.
-    const control = applyDeviceSyncStatus(applySectionValues(resolveControlFamily(rawControl, controlSetForPanel(panel), panelSetSources()), previewOverrides?.sectionValues));
+    const control = applyDeviceSyncStatus(applySectionValues(resolveControlFamily(rawControl, panelControlSet, panelSetSources()), previewOverrides?.sectionValues));
     // shareUnchanged: what the resolution leaves as it was stays the control's own shared, frozen
     // objects (interactionRuntime.js, reshareUnchanged), not a copy each for as long as it is drawn;
     // the value sources below copy what they change.
     const resolved = applyKeyboardValueSource(control, resolveInteractiveControl(control, previewOverrides, { shareUnchanged: true }));
-    return applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved)))))))))))))))))))))))))))))));
+    // Last, each component's own motion that is on is told whether its Demo may play here (utils/motionSources.js:
+    // `testSignals`, never in an exported plug-in), as ten functions here each used to tell one.
+    return withMotionSources(control, applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved))))))))))))))))))))))))))))))), testSignals);
   }
 
   // A Label that shows something of a control (utils/labelShows.js): its words, from that control's
@@ -1350,7 +1524,9 @@
     // something is read as it stands, so two Labels showing each other cannot go round for ever.
     const live = !labelShows(source) ? (resolvedPreviewFor(source)?.control ?? source) : source;
     const content = shownText(live, shows, sessionFor(source));
-    return { ...resolved, control: { ...base, _children: { ...base._children, Text: { ...text, content } } } };
+    // Which text it is, for a text swap's "when the value arrives" (utils/textEffects.js).
+    const as = shownAs(shows, sessionFor(source));
+    return { ...resolved, control: { ...base, _children: { ...base._children, Text: { ...text, content, shownAs: as } } } };
   }
 
   function applyDeviceSyncStatus(control) {
@@ -1485,7 +1661,7 @@
       const row = getValueRows(src).find((r) => String(rowValue(r)) === String(choice ?? ''));
       info.text = String(row?.displayText ?? choice ?? '');
     } else if (family === 'select' || String(behavior?.valueType ?? '') === 'bool') {
-      info.on = session?.checked === true || behavior?.defaultValue === true;
+      info.on = previewSwitchOn(behavior, session);
       info.text = info.on ? 'On' : 'Off';
       info.value = info.on ? 1 : 0; info.min = 0; info.max = 1;
       info.selector = info.on ? '1' : '0';
@@ -2218,8 +2394,13 @@
     }
   }
 
+  // What each control's reading was, by the control object and its session: a control neither written
+  // nor touched reads as it did, and working out every control's reading at every value written
+  // anywhere was the panel's size in work for each write. Not for a device's sync feedback, which
+  // reads another control.
+  const lcdSigMemo = new WeakMap();
   $effect(() => {
-    void $panelPreviewSessions; // re-run when any preview value changes
+    const sessionsNow = $panelPreviewSessions; // re-run when any preview value changes
     const now = Date.now();
     let changed = false;
     // untrack the self-read so writing lcdChangeAt below doesn't re-trigger us.
@@ -2228,8 +2409,15 @@
     for (const control of orderedControls) {
       const id = getControlId(control);
       if (!id) continue;
-      const info = lcdSourceInfo(control);
-      const sig = info ? `${info.value}|${info.selector}|${info.on}` : '';
+      const session = sessionsNow?.[id];
+      const memo = lcdSigMemo.get(control);
+      let sig;
+      if (memo && memo.session === session) sig = memo.sig;
+      else {
+        const info = lcdSourceInfo(control);
+        sig = info ? `${info.value}|${info.selector}|${info.on}` : '';
+        if (!control?._children?.Designer?.deviceSyncFeedback) lcdSigMemo.set(control, { session, sig });
+      }
       if (lcdPrevValue[id] !== undefined && lcdPrevValue[id] !== sig) { next[id] = now; changed = true; lastChangedId = id; }
       lcdPrevValue[id] = sig;
     }
@@ -2346,7 +2534,9 @@
         cd.__live = live;
         // Active layout: design layout as the resting default, overridden by a
         // live selector value or an overlay (shared resolver).
-        cd.__page = { activeLayoutId: resolveLcdActiveLayoutId(control) };
+        // And the overlay up, if one is: its coming up is a message (a flash of the backlight,
+        // utils/lcdEffects.js).
+        cd.__page = { activeLayoutId: resolveLcdActiveLayoutId(control), overlayId: resolveActiveOverlayLayout(display) || '' };
         // Live edit marker: text edits carry the caret; a choice edit highlights
         // the armed zone (the renderer parks the block on its first cell).
         const controlId = getControlId(control);
@@ -2374,8 +2564,9 @@
     if (meterTickerRunning) return;
     meterTickerRunning = true;
     const loop = () => {
+      // A falling peak, a test signal or a needle on its way (utils/meterMotion.js) each want a frame.
       const anyPeak = flatControls(orderedControls ?? []).some((c) =>
-        (isMeterFamily(c?._children?.Core?.controlType) && c?._children?.Meter?.peakHold === true) || peakChannels(c).length > 0);
+        (isMeterFamily(c?._children?.Core?.controlType) && (meterMoves(c?._children?.Meter) || progressDemoOn(c))) || peakChannels(c).length > 0);
       if (!anyPeak) { meterTickerRunning = false; return; } // self-stop when none remain
       if (hostShown) meterClock = Date.now();   // the peak decays by the time, seen or not
       meterAnimationFrame = requestAnimationFrame(loop);
@@ -2425,6 +2616,17 @@
     return peaks;
   }
 
+  // What moves a meter on the ticker: its peak falling, a test signal, a needle's ballistics.
+  const meterTestKind = (meter) => (testSignals ? String(meter?.testSignal ?? '') : '');
+  // A Progress bar's Demo (utils/progressMotion.js) moves it as a test signal does.
+  const progressDemoOn = (c) => testSignals && String(c?._children?.Core?.controlType ?? '') === 'ProgressBar'
+    && progressMotionOf(c?._children?.Progress ?? {}).demo !== 'off';
+  function meterMoves(meter) {
+    return meter?.peakHold === true || !!meterTestKind(meter) || !!meterBallistics(meter);
+  }
+  // Each needle with ballistics: where it is drawn, how fast it is going, and when that was.
+  let meterNeedleState = {};
+
   // Inject the meter's live value + peak-hold onto the resolved Meter section:
   // the value comes from a routed/session value, a linked range control
   // (valueSourceId), or the static config; the peak decays via the ticker. The renderer reads Meter.__value /
@@ -2438,11 +2640,34 @@
     const range = meter.valueSourceId ? lcdRangeForSource(meter.valueSourceId) : null;
     const session = sessionFor(control);
     const routed = session?.valueOverrideEnabled === true;
+    // A test signal is the level only while nothing else gives one (utils/meterMotion.js).
+    // A Progress bar's Demo is a test signal of its own (utils/progressMotion.js): Preview only, as one is.
+    const progressDemo = testSignals && String(base?._children?.Core?.controlType ?? '') === 'ProgressBar'
+      ? progressMotionOf(base?._children?.Progress ?? {}).demo : 'off';
+    const testKind = !routed && !(range && range.value !== undefined) ? (progressDemo !== 'off' ? progressDemo : meterTestKind(meter)) : '';
+    if (testKind) { ensureMeterTicker(); void meterClock; }
     const value = routed
       ? numberOr(session.valueOverride, 0)
-      : range && range.value !== undefined ? range.value : numberOr(meter.value, 0);
+      : range && range.value !== undefined ? range.value
+        : testKind ? meterValueAt(meterTestLevel(testKind, Date.now()), meter)
+          : numberOr(meter.value, 0);
     const nextMeter = { ...meter, __value: value };
     if (range && !routed) { nextMeter.valueMin = range.min; nextMeter.valueMax = range.max; }
+
+    // A needle's ballistics: the drawing goes to the level as a spring would (`__drawn`, 0 to 1 along
+    // the scale); the reading, the Label and the animations keep the level itself.
+    const ballistics = meterBallistics(meter);
+    if (ballistics) {
+      ensureMeterTicker();
+      void meterClock;
+      const id = getControlId(control);
+      const now = Date.now();
+      const target = meterPosition(value, nextMeter);
+      const prev = meterNeedleState[id];
+      const next = stepNeedle(prev ?? { pos: target, vel: 0 }, target, prev ? now - prev.at : 0, ballistics);
+      meterNeedleState[id] = { ...next, at: now };
+      nextMeter.__drawn = next.pos;
+    }
 
     // Crossing into a different threshold band, which is what an overload LED is lit from. The
     // zones are the meter's OWN, via meterZoneIndexAt, so the band a script hears about is the
@@ -2640,6 +2865,66 @@
   });
   // Inject the live working points + resolved phase onto the resolved Envelope
   // so the renderer draws the in-progress drag and the playhead.
+  // --- An envelope that runs itself (utils/envelopeMotion.js; the Components showcase's Envelope) ---
+  // Run on notes: the panel's own keyboards and MIDI in, shown and never sent; a Demo in Preview
+  // only (`testSignals`, false in an exported plug-in). Each envelope keeps a voice (what is held,
+  // when it began, when it was let go), and a clock runs while one plays or a demo waits for its
+  // next note. Nothing here writes a session a binding could send from.
+  const envVoices = {};
+  const envDemoStart = {};
+  let envClock = $state(0);
+  let envTickerRunning = false;
+  let envAnimationFrame = null;
+  onDestroy(() => { if (envAnimationFrame != null) cancelAnimationFrame(envAnimationFrame); });
+  function envelopeTicks(c) {
+    if (!isEnvelopeControl(c)) return false;
+    const motion = envelopeMotionOf(c._children.Envelope ?? {});
+    if (!envelopeRuns(motion, { testSignals })) return false;
+    const voice = envVoices[getControlId(c)];
+    return (testSignals && motion.demo) || !!(voice && voice.startAt >= 0 && (voice.gate || voice.releaseAt >= 0));
+  }
+  function ensureEnvelopeTicker() {
+    if (envTickerRunning || typeof requestAnimationFrame !== 'function') return;
+    envTickerRunning = true;
+    const loop = () => {
+      if (!flatControls(orderedControls ?? []).some(envelopeTicks)) { envTickerRunning = false; return; }
+      if (hostShown) envClock = performance.now();
+      envAnimationFrame = requestAnimationFrame(loop);
+    };
+    envAnimationFrame = requestAnimationFrame(loop);
+  }
+  /** Every note the panel holds down: its keyboards' (played, and their demos) and MIDI in's. */
+  function panelHeldNotes() {
+    const held = new Set();
+    for (const c of flatControls(orderedControls ?? [])) {
+      if (!isKeyboardControl(c)) continue;
+      const session = sessionFor(c) ?? {};
+      for (const note of session.keyboardHeld ?? []) held.add(Number(note));
+      if (keyboardDemoKind(c) !== 'off') for (const entry of session.keyboardDemo ?? []) held.add(Number(entry.note));
+    }
+    ensureNoteInput();
+    for (const entry of inputHeldEntries($midiNoteState.notes, 0)) held.add(Number(entry.note));
+    return held;
+  }
+  /** Where a running envelope's playhead is now, its voice stepped by what is held. */
+  function envelopeRun(control, env, points) {
+    const motion = envelopeMotionOf(env);
+    if (!envelopeRuns(motion, { testSignals })) return null;
+    ensureEnvelopeTicker();
+    void envClock;
+    const id = getControlId(control);
+    const now = performance.now();
+    const tl = envelopeTimeline(points, env, motion);
+    const held = motion.playOn === 'notes' ? panelHeldNotes() : new Set();
+    if (testSignals && motion.demo) {
+      envDemoStart[id] ??= now;
+      for (const note of demoNotes(now - envDemoStart[id], tl)) held.add(note);
+    }
+    const voice = stepVoice(envVoices[id] ?? createVoice(), held, now, tl, { legato: motion.legato });
+    envVoices[id] = voice;
+    return { ...voicePosition(voice, points, tl, now), startAt: voice.startAt, releaseAt: voice.releaseAt };
+  }
+
   function applyEnvelopeValueSource(control, resolved) {
     if (!isEnvelopeControl(control)) return resolved;
     const base = resolved?.control ?? control;
@@ -2651,11 +2936,21 @@
     const phase = phaseRange
       ? (phaseRange.max === phaseRange.min ? 0 : (phaseRange.value - phaseRange.min) / (phaseRange.max - phaseRange.min))
       : undefined;
-    if (!Array.isArray(sessPoints) && phase === undefined) return resolved;
-    const nextEnv = { ...env };
+    const run = envelopeRun(control, env, Array.isArray(sessPoints) ? sessPoints : envelopePoints(base));
+    // A point being dragged, and the one under the pointer, for the edit aids (Grow, Readout, Guides).
+    const dragging = envDrag && envDrag.id === getControlId(control) ? envDrag.index : -1;
+    const hover = Number(sessionFor(control)?.envHover ?? -1);
+    if (!Array.isArray(sessPoints) && phase === undefined && !run && dragging < 0 && hover < 0) return resolved;
+    const nextEnv = { ...env, __dragging: dragging, __hover: hover };
     if (linked) { nextEnv.__stageValues = linkedEnvValues(control); nextEnv.__hold = linkedEnvelopeHold(sessionFor(control)?.envHold ?? env.holdPreview); }
     if (Array.isArray(sessPoints)) nextEnv.points = sessPoints;
-    if (phase !== undefined) {
+    if (run) {
+      // The envelope's own run takes the playhead; its stages are the envelope's (attack, decay,
+      // sustain, release, end), heard by a script's onStage as they come.
+      nextEnv.__run = run;
+      if (run.active) nextEnv.__phase = run.phase;
+      afterDraw(() => raiseComponentStage(control, run.active ? run.stage : 'end'));
+    } else if (phase !== undefined) {
       nextEnv.__phase = Math.max(0, Math.min(1, phase));
       // Where the playhead is, in the envelope's own terms: before the sustain point, past it, or
       // at the end. Polled, because the phase is driven by whatever value source is bound to it and
@@ -2739,11 +3034,18 @@
   function applyMatrixValueSource(control, resolved) {
     if (!isMatrixControl(control)) return resolved;
     const sess = sessionFor(control)?.matrixAmounts;
-    if (!Array.isArray(sess)) return resolved;
     const base = resolved?.control ?? control;
     const m = base?._children?.Matrix;
     if (!m) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Matrix: { ...m, __amounts: sess } } } };
+    // A matrix with motion (utils/matrixMotion.js; the Components showcase's Matrix) is told whether its
+    // Demo may move the amounts drawn here (`testSignals`: never in an exported plug-in). Drawn only: the
+    // amounts its ports send are the real ones.
+    const moves = matrixMoves(matrixMotionOf(m));
+    if (!Array.isArray(sess) && !moves) return resolved;
+    const next = { ...m };
+    if (Array.isArray(sess)) next.__amounts = sess;
+    if (moves) next.__testSignals = testSignals;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Matrix: next } } };
   }
   // Pointer-down on a matrix: grab the cell under the cursor for a knob drag.
   function handleMatrixPointerDown(control, localPoint) {
@@ -2789,13 +3091,22 @@
     const session = sessionFor(control);
     const sess = session?.joyPos;
     const trail = session?.joyTrail;
-    if (!(sess && typeof sess === 'object') && !Array.isArray(trail)) return resolved;
     const base = resolved?.control ?? control;
     const j = base?._children?.Joystick;
     if (!j) return resolved;
+    // A pad with motion (utils/joystickMotion.js; the Components showcase's XY pad) is told what the
+    // hand is doing, and whether a demo may run here (`testSignals`: never in an exported plug-in).
+    // Drawn only: nothing here is a value a binding sends.
+    const moves = joystickMoves(joystickMotionOf(j));
+    if (!(sess && typeof sess === 'object') && !Array.isArray(trail) && !moves) return resolved;
     const next = { ...j };
     if (sess && typeof sess === 'object') { next.__x = sess.x; next.__y = sess.y; }
     if (Array.isArray(trail)) next.__trail = trail;
+    if (moves) {
+      next.__held = session?.joyHeld === true;
+      next.__hover = session?.joyHover === true;
+      next.__testSignals = testSignals;
+    }
     return { ...resolved, control: { ...base, _children: { ...base._children, Joystick: next } } };
   }
   // Pointer-down on a joystick: jump the puck to the click point + start dragging.
@@ -2803,7 +3114,7 @@
     if (!isJoystickControl(control) || joystickConfig(control).editable === false) return false;
     const pos = joyFromPx(localPoint.x, localPoint.y, joyGeomFor(control));
     joyDrag = { id: getControlId(control) };
-    patchControlSession(getControlId(control), { joyPos: pos, joyTrail: joyTrailNext(control, pos) });
+    patchControlSession(getControlId(control), { joyPos: pos, joyTrail: joyTrailNext(control, pos), joyHeld: true });
     emitControlPortFanout(joyControlWith(control, pos), 'continuous');
     return true;
   }
@@ -2906,19 +3217,27 @@
   }
   function applyCrossfaderValueSource(control, resolved) {
     if (!isCrossfaderControl(control)) return resolved;
-    const sess = sessionFor(control)?.xfadeMix;
-    if (typeof sess !== 'number') return resolved;
+    const session = sessionFor(control);
+    const sess = session?.xfadeMix;
     const base = resolved?.control ?? control;
     const x = base?._children?.Crossfader;
     if (!x) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Crossfader: { ...x, __mix: sess } } } };
+    // A fader with motion (utils/crossfaderMotion.js; the Components showcase's Crossfader) is told
+    // whether a hand holds it and whether its Demo may move it here (`testSignals`: never in an
+    // exported plug-in). Drawn only: the mix its ports send is the hand's, and the Demo's is never it.
+    const moves = crossfaderMoves(crossfaderMotionOf(x));
+    if (typeof sess !== 'number' && !moves) return resolved;
+    const next = { ...x };
+    if (typeof sess === 'number') next.__mix = sess;
+    if (moves) { next.__held = session?.xfadeHeld === true; next.__testSignals = testSignals; }
+    return { ...resolved, control: { ...base, _children: { ...base._children, Crossfader: next } } };
   }
   function handleCrossfaderPointerDown(control, localPoint) {
     if (!isCrossfaderControl(control) || crossfaderConfig(control).editable === false) return false;
     const raw = crossfaderMixFromPx(localPoint.x, localPoint.y, xfadeGeomFor(control));
     const mix = crossfaderDetent(raw, crossfaderConfig(control).detent);
     xfadeDrag = { id: getControlId(control) };
-    patchControlSession(getControlId(control), { xfadeMix: mix });
+    patchControlSession(getControlId(control), { xfadeMix: mix, xfadeHeld: true });
     emitControlPortFanout(xfadeControlWith(control, mix), 'continuous');
     return true;
   }
@@ -2953,16 +3272,21 @@
   function applyNumpadValueSource(control, resolved) {
     if (!isNumpadControl(control)) return resolved;
     const sess = sessionFor(control);
-    if (!sess || (sess.numpadPending === undefined && sess.numpadDown === undefined
-      && sess.numpadRejected === undefined)) return resolved;
     const base = resolved?.control ?? control;
     const numpad = base?._children?.Numpad;
     if (!numpad) return resolved;
+    // A pad with motion (utils/numpadMotion.js; the Components showcase's Numpad) is told whether its Demo
+    // may type here (`testSignals`: never in an exported plug-in). Drawn only: a key pressed takes it
+    // over, and what is sent is the pad's own.
+    const moves = numpadMoves(numpadMotionOf(numpad));
+    if (!moves && (!sess || (sess.numpadPending === undefined && sess.numpadDown === undefined
+      && sess.numpadRejected === undefined))) return resolved;
     return { ...resolved, control: { ...base, _children: { ...base._children, Numpad: {
       ...numpad,
-      __pending: sess.numpadPending ?? '',
-      __down: sess.numpadDown ?? '',
-      __rejected: sess.numpadRejected ?? '',
+      ...(moves ? { __testSignals: testSignals } : {}),
+      __pending: sess?.numpadPending ?? '',
+      __down: sess?.numpadDown ?? '',
+      __rejected: sess?.numpadRejected ?? '',
     } } } };
   }
   function handleNumpadPointerDown(control, localPoint) {
@@ -3024,11 +3348,18 @@
     if (!isRibbonControl(control)) return resolved;
     const session = sessionFor(control);
     const v = session?.ribbonValue;
-    if (typeof v !== 'number') return resolved;
     const base = resolved?.control ?? control;
     const r = base?._children?.Ribbon;
     if (!r) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Ribbon: { ...r, __value: v, __touch: session?.ribbonTouch === true } } } };
+    // A wheel or strip with motion (utils/wheelMotion.js; the Components showcase's pitch and mod
+    // wheels) is told whether its Demo may move it here (`testSignals`: never in an exported plug-in).
+    // Drawn only: the value its ports send is the hand's, and the Demo's is never it.
+    const moves = wheelMoves(wheelMotionOf(r));
+    if (typeof v !== 'number' && !moves) return resolved;
+    const next = { ...r };
+    if (typeof v === 'number') { next.__value = v; next.__touch = session?.ribbonTouch === true; }
+    if (moves) next.__testSignals = testSignals;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Ribbon: next } } };
   }
   function handleRibbonPointerDown(control, localPoint) {
     if (!isRibbonControl(control) || ribbonConfig(control).editable === false) return false;
@@ -3089,11 +3420,18 @@
   function applyMacroValueSource(control, resolved) {
     if (!isMacroControl(control)) return resolved;
     const sess = sessionFor(control)?.macroValue;
-    if (typeof sess !== 'number') return resolved;
     const base = resolved?.control ?? control;
     const m = base?._children?.Macro;
     if (!m) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Macro: { ...m, __value: sess } } } };
+    // A macro with motion (utils/macroMotion.js; the Components showcase's Macro) is told whether its
+    // Demo may turn it here (`testSignals`: never in an exported plug-in). Drawn only: what its slots
+    // send is the real position.
+    const moves = macroMoves(macroMotionOf(m));
+    if (typeof sess !== 'number' && !moves) return resolved;
+    const next = { ...m };
+    if (typeof sess === 'number') next.__value = sess;
+    if (moves) next.__testSignals = testSignals;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Macro: next } } };
   }
   // Pointer-down on the knob starts a vertical drag (up = more).
   function handleMacroPointerDown(control, localPoint) {
@@ -3272,6 +3610,13 @@
     const sess = sessionFor(control);
     if (Array.isArray(sess?.orbitNodes)) nextOrbit.nodes = sess.orbitNodes;
     if (typeof sess?.orbitDragIndex === 'number') nextOrbit.__drag = sess.orbitDragIndex;
+    // An orbit with motion (utils/orbitMotion.js; the Components showcase's Orbit) is told whether its
+    // Demo may move it here (`testSignals`: never in an exported plug-in). Drawn only: what it sends is
+    // the real orbit's.
+    if (orbitMoves(orbitMotionOf(orbit))) {
+      nextOrbit.__testSignals = testSignals;
+      if (sess?.orbitTouch === true) nextOrbit.__held = true;
+    }
     return { ...resolved, control: { ...base, _children: { ...base._children, Orbit: nextOrbit } } };
   }
   // Pointer-down on a satellite starts dragging it to a new radius/angle.
@@ -3280,7 +3625,15 @@
     const geom = orbitGeomFor(control);
     const phase = orbitPhaseFor(control);
     const hit = orbitHitNode(control, phase, geom, localPoint.x, localPoint.y, 14);
-    if (hit < 0) return false;
+    if (hit < 0) {
+      // On an orbit its Demo is moving (utils/orbitMotion.js), a press anywhere takes the Demo over: the
+      // satellites it draws are not where the real ones are, so one could not be caught. Held until let
+      // go; the real satellites are then there to be dragged.
+      if (orbitMotionOf(orbitConfig(control)).demo === 'off') return false;
+      orbitDrag = { id: getControlId(control), index: -1 };
+      patchControlSession(getControlId(control), { orbitTouch: true });
+      return true;
+    }
     orbitDrag = { id: getControlId(control), index: hit };
     patchControlSession(getControlId(control), { orbitDragIndex: hit });
     return true;
@@ -3310,7 +3663,7 @@
       updateControlProperty(getControlId(control), 'Orbit.nodes', sess);
       emitControlPortFanout(orbitControlWith(control, orbitPhaseFor(control), sess), 'commit');
     }
-    patchControlSession(getControlId(control), { orbitNodes: undefined, orbitDragIndex: undefined });
+    patchControlSession(getControlId(control), { orbitNodes: undefined, orbitDragIndex: undefined, orbitTouch: undefined });
   }
 
   // --- Gesture Looper: record a control motion, loop it on the clock ---------
@@ -3391,6 +3744,10 @@
     if (looper.running !== false) { ensureLooperTicker(); void orbitClock; } else void sourceSought;
     const next = { ...looper, __phase: looperPhaseFor(control) };
     if (looperSynced(control)) next.__beatsPerBar = $transport.beatsPerBar;
+    // A looper with motion (utils/looperMotion.js; the Components showcase's Looper) is told whether its
+    // Demo may draw here (`testSignals`: never in an exported plug-in). Drawn only: the lanes it sends are
+    // the real ones.
+    if (looperMoves(looperMotionOf(looper))) next.__testSignals = testSignals;
     const sess = sessionFor(control);
     if (typeof sess?.looperRecLane === 'number') { next.__recLane = sess.looperRecLane; next.__recPoints = sess.looperRecPoints ?? []; }
     return { ...resolved, control: { ...base, _children: { ...base._children, Looper: next } } };
@@ -3498,6 +3855,10 @@
     const sess = sessionFor(control);
     if (Array.isArray(sess?.routerCurve)) next.curve = sess.routerCurve;
     if (typeof sess?.routerDragIndex === 'number') next.__drag = sess.routerDragIndex;
+    // A router with motion (utils/routerMotion.js; the Components showcase's Router) is told whether its
+    // Demo may move the input drawn here (`testSignals`: never in an exported plug-in). Drawn only: what
+    // it fans out below is the real input's.
+    if (routerMoves(routerMotionOf(router))) next.__testSignals = testSignals;
     // Fan out the shaped destinations whenever the input moved (preview link).
     const id = getControlId(control);
     if (lastRouterInput[id] === undefined || Math.abs(lastRouterInput[id] - input) > 0.0015) {
@@ -3574,6 +3935,10 @@
     const next = { ...timbre, __x: puck.x, __y: puck.y };
     if (Array.isArray(sess?.timbreAnchors)) next.anchors = sess.timbreAnchors;
     if (sess?.timbreDrag) next.__drag = sess.timbreDrag;
+    // A timbre pad with motion (utils/timbreMotion.js; the Components showcase's Timbre) is told whether
+    // its Demo may move the puck drawn here (`testSignals`: never in an exported plug-in). Drawn only:
+    // the blend it sends is the real puck's.
+    if (timbreMoves(timbreMotionOf(timbre))) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, Timbre: next } } };
   }
   // Pointer-down: grab an anchor if one is under the cursor, else jump + drag puck.
@@ -3759,6 +4124,13 @@
     const next = { ...turing, __phase: turingPhaseFor(control) };
     const sess = sessionFor(control)?.turingSteps;
     if (Array.isArray(sess)) next.__steps = sess;
+    // A Turing machine with motion (utils/turingMotion.js; the Components showcase's Turing machine) is
+    // told whether its Demo may draw here (`testSignals`: never in an exported plug-in) and whether a hand
+    // is on its bars, which takes the Demo over. Drawn only: the register it sends is the real one.
+    if (turingMoves(turingMotionOf(turing))) {
+      next.__testSignals = testSignals;
+      if (sessionFor(control)?.turingHeld === true) next.__held = true;
+    }
     return { ...resolved, control: { ...base, _children: { ...base._children, Turing: next } } };
   }
   function turingGeomFor(control) {
@@ -3782,10 +4154,12 @@
     const geom = turingGeomFor(control);
     if (stepAtPoint(geom, localPoint.x, turingLength(control)) < 0) return false;
     turingDrag = { id: getControlId(control) };
+    patchControlSession(getControlId(control), { turingHeld: true });
     paintTuringStep(control, localPoint);
     return true;
   }
   function releaseTuringDrag(control) {
+    patchControlSession(getControlId(control), { turingHeld: undefined });
     const sess = sessionFor(control)?.turingSteps;
     if (Array.isArray(sess)) updateControlProperty(getControlId(control), 'Turing.steps', sess);
     // Keep the session register so evolution continues from the edited seed.
@@ -3905,6 +4279,9 @@
     if (k.running !== false || (kineticDrag && kineticDrag.id === id)) { ensureKineticTicker(); void orbitClock; }
     const next = { ...k, __state: kineticStateMap[id] ?? kineticInitial(control), __trail: kineticTrailMap[id] ?? [] };
     if (kineticDrag && kineticDrag.id === id) next.__drag = true;
+    // A kinetic with motion (utils/kineticMotion.js; the Components showcase's Kinetic) is told whether its
+    // Demo may move a ball of its own here (`testSignals`: never in an exported plug-in). Drawn only.
+    if (kineticMoves(kineticMotionOf(k))) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, Kinetic: next } } };
   }
   function kineticGeomFor(control) {
@@ -4017,6 +4394,10 @@
     const next = { ...con, __probeX: probe.x, __probeY: probe.y };
     if (Array.isArray(sess?.constPresets)) next.presets = sess.constPresets;
     if (sess?.constDrag) next.__drag = sess.constDrag;
+    // A constellation with motion (utils/constellationMotion.js; the Components showcase's
+    // Constellation) is told whether its Demo may move the probe drawn here (`testSignals`: never in an
+    // exported plug-in). Drawn only: the blend it sends is the real probe's.
+    if (constellationMoves(constellationMotionOf(con))) next.__testSignals = testSignals;
 
     // Snap mode recalls the nearest star exactly, so "which star" is a discrete moment. Blend mode
     // is a continuous morph and has none — nothing is recalled, so nothing is reported.
@@ -4100,8 +4481,13 @@
     const c = base?._children?.Constraint;
     if (!c) return resolved;
     const sess = sessionFor(control);
-    if (!Array.isArray(sess?.constraintValues) && sess?.constraintDrag === undefined) return resolved;
+    // A constraint with motion (utils/constraintMotion.js; the Components showcase's Constraint) is told
+    // whether its Demo may move its bars here (`testSignals`: never in an exported plug-in). Drawn only: a
+    // hand dragging a bar takes it over, and what is sent is the real values.
+    const moves = constraintMoves(constraintMotionOf(c));
+    if (!moves && !Array.isArray(sess?.constraintValues) && sess?.constraintDrag === undefined) return resolved;
     const next = { ...c };
+    if (moves) next.__testSignals = testSignals;
     if (Array.isArray(sess?.constraintValues)) next.__values = sess.constraintValues;
     if (typeof sess?.constraintDrag === 'number') next.__drag = sess.constraintDrag;
     return { ...resolved, control: { ...base, _children: { ...base._children, Constraint: next } } };
@@ -4283,9 +4669,14 @@
     if (!c) return resolved;
     const sess = sessionFor(control);
     const echo = echoNotesFor(c);
-    if (!sess?.chordHeldIds && !sess?.chordNotes && !echo.length) return resolved;
+    // A pad with motion (utils/chordArpMotion.js; the Components showcase's Chord Pad and Arp) is told
+    // whether its Demo may play here (`testSignals`: never in an exported plug-in). Drawn only: the
+    // Demo's chords are never sent.
+    const moves = chordMoves(chordMotionOf(c));
+    if (!sess?.chordHeldIds && !sess?.chordNotes && !echo.length && !moves) return resolved;
     const next = { ...c, __held: sess?.chordHeldIds ?? [], __notes: sess?.chordNotes ?? [] };
     if (echo.length) { next.__echo = echo; next.__echoLevels = echoLevelsFor(c); }
+    if (moves) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, ChordPad: next } } };
   }
   // Which pad (if any) is under the pointer — shared by both layouts.
@@ -4609,6 +5000,8 @@
     const notes = arpSourceNotes(control);
     const next = { ...arp, __phase: arpPhaseFor(control) };
     if (notes) next.__sourceNotes = notes;
+    // Its Demo walks only drawn, and never in an exported plug-in (`testSignals`).
+    if (arpMoves(arpMotionOf(arp))) next.__testSignals = testSignals;
     const played = arpPlayedCell[getControlId(control)];
     if (played !== undefined) next.__head = played;
     return { ...resolved, control: { ...base, _children: { ...base._children, Arp: next } } };
@@ -4776,7 +5169,45 @@
     if (section.running === true && seqPosition[id] !== undefined && seqPosition[id] >= 0) {
       next.__position = seqPosition[id];
     }
+    // A sequencer with motion (utils/stepSequencerMotion.js; the Components showcase's Step
+    // Sequencer) is told whether its Demo may walk here (`testSignals`: never in an exported
+    // plug-in). The Demo is drawn only: it fires no step, sends no note and raises no onStep.
+    if (stepMotionMoves(stepMotionOf(section))) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, StepSequencer: next } } };
+  }
+
+  // --- Step Sequencer: steps switched by hand ------------------------------------------------------
+  // A click toggles a step, a drag paints a run, as the Phrase's cells do (and for the same reason a
+  // drag that began by turning steps on only turns them on). `editable: false` leaves the pattern to
+  // the editor. Each toggle is the pattern written whole, read from the control as it is now, so a
+  // run painted in one drag never undoes its own first step.
+  let seqPaint = null;            // { id, on, seen } while painting steps
+  function seqGeomFor(control) {
+    const t = control?._children?.Transform ?? {};
+    return sequencerGeometry(numberOr(t.width, 0), numberOr(t.height, 0), control);
+  }
+  function handleStepSequencerPointerDown(control, localPoint) {
+    if (!isStepSequencerControl(control) || sequencerConfig(control).editable === false) return false;
+    const hit = seqCellAt(seqGeomFor(control), localPoint.x, localPoint.y);
+    const track = hit ? sequencerTracks(control)[hit.trackIndex] : null;
+    if (!track) return false;
+    seqPaint = { id: getControlId(control), on: !isSeqCellOn(control, track.id, hit.step), seen: new Set() };
+    paintSeqStep(control, hit);
+    return true;
+  }
+  function paintSeqStep(control, hit) {
+    const current = controlById(getControlId(control)) ?? control;
+    const track = sequencerTracks(current)[hit.trackIndex];
+    if (!track) return;
+    const key = `${track.id}:${hit.step}`;
+    if (seqPaint.seen.has(key)) return;           // one toggle per step per drag
+    seqPaint.seen.add(key);
+    if (isSeqCellOn(current, track.id, hit.step) === seqPaint.on) return;
+    updateControlProperty(getControlId(current), 'StepSequencer.pattern', toggleSeqCell(sequencerPattern(current), track.id, hit.step));
+  }
+  function moveSeqPaint(control, localPoint) {
+    const hit = seqCellAt(seqGeomFor(control), localPoint.x, localPoint.y);
+    if (hit) paintSeqStep(control, hit);
   }
 
   // --- Ribbon Keyboard: slide along the strip to play pitch --------------------
@@ -4894,9 +5325,14 @@
     if (!r) return resolved;
     const touch = sessionFor(control)?.noteRibbonTouch;
     const echo = echoNotesFor(r);
-    if (!touch && !echo.length) return resolved;
+    // A strip with motion (utils/noteRibbonMotion.js; the Components showcase's Note Ribbon) is told
+    // whether its Demo may play here (`testSignals`: never in an exported plug-in). Drawn only: the
+    // Demo's finger is never sent.
+    const moves = ribbonMoves(ribbonMotionOf(r));
+    if (!touch && !echo.length && !moves) return resolved;
     const next = { ...r };
     if (touch) next.__touch = touch;
+    if (moves) next.__testSignals = testSignals;
     if (echo.length) { next.__echo = echo; next.__echoLevels = echoLevelsFor(r); }
     return { ...resolved, control: { ...base, _children: { ...base._children, NoteRibbon: next } } };
   }
@@ -4983,10 +5419,61 @@
   }
   function applyKeyboardValueSource(control, resolved) {
     if (!isKeyboardControl(control)) return resolved;
-    const base = keyboardControlWith(resolved?.control ?? control, sessionFor(control)?.keyboardLast);
+    const session = sessionFor(control) ?? {};
+    const base = keyboardControlWith(resolved?.control ?? control, session.keyboardLast);
+    const cfg = base._children.Keyboard ?? {};
+    // What its keys show: what is played on it, and, drawn only and never sent, what arrives on MIDI
+    // in (Echo, off unless asked for) and what its Demo plays in Preview. Each with the velocity it
+    // came at, for a light that follows velocity.
+    const shown = new Set(session.keyboardHeld ?? []);
+    const velocities = {};
+    if (cfg.echo === true) {
+      ensureNoteInput();
+      for (const entry of inputHeldEntries($midiNoteState.notes, numberOr(cfg.echoChannel, 0))) {
+        shown.add(entry.note);
+        velocities[entry.note] = entry.velocity;
+      }
+    }
+    if (keyboardDemoKind(control) !== 'off') {
+      ensureKeyboardDemo();
+      for (const entry of session.keyboardDemo ?? []) {
+        shown.add(entry.note);
+        velocities[entry.note] = entry.velocity;
+      }
+    }
     return { ...resolved, control: { ...base, _children: { ...base._children,
-      Keyboard: { ...base._children.Keyboard, __held: sessionFor(control)?.keyboardHeld ?? [], __context: keyboardContext(control) },
+      Keyboard: { ...cfg, __held: [...shown], __velocities: velocities, __context: keyboardContext(control) },
     } } };
+  }
+
+  // A keyboard's Demo (utils/keyboardDemo.js): a phrase or chords on its own keys, so it moves in
+  // Preview with nothing plugged in. In Preview only, as a meter's test signal (`testSignals`, false
+  // in an exported plug-in). It lights keys through the session and nothing else: not
+  // playKeyboardKey, which sends the note, raises onHit and fans the value out to bindings, and not
+  // patchControlSession, which sends the control's device bindings. Its clock stops itself when no
+  // keyboard plays one.
+  const keyboardDemoStart = {};
+  let keyboardDemoRunning = false;
+  let keyboardDemoTimer = null;
+  onDestroy(() => clearTimeout(keyboardDemoTimer));
+  const keyboardDemoKind = (control) => (testSignals && isKeyboardControl(control) ? String(keyboardConfig(control).demo ?? 'off') : 'off');
+  function ensureKeyboardDemo() {
+    if (keyboardDemoRunning) return;
+    keyboardDemoRunning = true;
+    const tick = () => {
+      const demos = surfaceDestroyed ? [] : allControls.filter((c) => keyboardDemoKind(c) !== 'off');
+      if (!demos.length) { keyboardDemoRunning = false; return; }
+      const now = Date.now();
+      for (const c of demos) {
+        const id = getControlId(c);
+        const start = (keyboardDemoStart[id] ??= now);
+        const notes = demoHeld(keyboardDemoKind(c), now - start, { ...keyboardRange(c), context: keyboardContext(c) });
+        const before = sessionFor(c)?.keyboardDemo ?? [];
+        if (JSON.stringify(before) !== JSON.stringify(notes)) updatePanelPreviewSession(id, { keyboardDemo: notes });
+      }
+      keyboardDemoTimer = setTimeout(tick, 30);
+    };
+    keyboardDemoTimer = setTimeout(tick, 0);
   }
 
   // --- Drum Pads: fixed-note trigger grid --------------------------------------
@@ -5016,7 +5503,7 @@
     return String(control?._children?.Core?.controlType ?? '') === 'DrumPads';
   }
   function drumGeomFor(control) {
-    const drawing = resolveControlFamily(control, controlSetForPanel(panel), panelSetSources());
+    const drawing = resolveControlFamily(control, panelControlSet, panelSetSources());
     const t = drawing?._children?.Transform ?? {};
     const headerH = drumConfig(drawing).showHeader !== false ? 22 : 0;
     return drumGeometry(numberOr(t.width, 0), numberOr(t.height, 0),
@@ -5026,7 +5513,20 @@
     const id = getControlId(control);
     const patch = { drumHits: Object.keys(drumHits[id] ?? {}) };
     if (last !== undefined) patch.drumLast = last;
+    if (drumStrikeLog[id]) patch.drumStrikes = drumStrikeLog[id];
     patchControlSession(id, patch);
+  }
+  // Every strike, numbered, for the renderer to draw (utils/drumPadMotion.js; the Components showcase's
+  // Drum Pads): a hit, a roll's restrike, a flam's grace note, a pad cut by its choke group, with how
+  // hard and where on the pad. The last few only; the renderer draws each once, by its number.
+  const drumStrikeLog = {};   // id -> [{ seq, pad, velocity, kind, x, y }]
+  let drumStrikeSeq = 0;
+  function logDrumStrike(control, pad, kind, velocity = 0, x = 0.5, y = 0.5) {
+    if (!drumMotionMoves(drumMotionOf(drumConfig(control)))) return false;
+    const id = getControlId(control);
+    drumStrikeSeq += 1;
+    drumStrikeLog[id] = [...(drumStrikeLog[id] ?? []).slice(-15), { seq: drumStrikeSeq, pad: pad.id, velocity, kind, x, y }];
+    return true;
   }
   function drumNoteOff(control, padId) {
     const id = getControlId(control);
@@ -5064,7 +5564,7 @@
     }
     // Choke: this pad's group-mates stop first.
     for (const other of chokedBy(drumPads(control), pad)) {
-      if (map[other.id]) drumNoteOff(control, other.id);
+      if (map[other.id]) { drumNoteOff(control, other.id); logDrumStrike(control, other, 'choke'); }
     }
     if (map[pad.id]) drumNoteOff(control, pad.id);        // restrike cleanly
     // A corner action may have decided the velocity already (accent, ghost) or forced a roll on a
@@ -5074,6 +5574,7 @@
       : strikeVelocity(control, strikeY);
     sendNoteBytes(noteOnBytes(ch, pad.note, strikeVel), `note_on_${pad.note}`);
     map[pad.id] = { note: pad.note, mode, velocity: strikeVel };
+    logDrumStrike(control, pad, 'hit', strikeVel, opts?.strikeX ?? 0.5, strikeY ?? 0.5);
     raiseComponent(control, 'onHit', { id: pad.id, note: pad.note, notes: [pad.note], velocity: strikeVel });
     startDrumRoll(control, pad, mode, opts?.roll === true);
     if (mode === 'oneShot') {
@@ -5109,6 +5610,7 @@
     sendNoteBytes(noteOnBytes(ch, held.note, vel), `note_on_${held.note}`);
     raiseComponent(control, 'onHit',
       { id: pad.id, note: held.note, notes: [held.note], velocity: vel, roll: true });
+    if (logDrumStrike(control, pad, 'roll', vel)) syncDrumSession(control);
   }
 
   function startDrumRoll(control, pad, mode, forced = false) {
@@ -5151,6 +5653,10 @@
     switch (action) {
       case 'choke': {
         // Silence this pad's group — including the pad itself if it is ringing — and sound nothing.
+        const ringing = drumHits[getControlId(control)] ?? {};
+        for (const other of [...chokedBy(drumPads(control), hit.pad), hit.pad]) {
+          if (ringing[other.id]) logDrumStrike(control, other, 'choke');
+        }
         for (const other of chokedBy(drumPads(control), hit.pad)) drumNoteOff(control, other.id);
         drumNoteOff(control, hit.pad.id);
         syncDrumSession(control, null);
@@ -5159,10 +5665,10 @@
         return false;
       }
       case 'accent':
-        drumHit(control, hit.pad, hit.strikeY, { velocity: drumVelocity(control), roll: false });
+        drumHit(control, hit.pad, hit.strikeY, { velocity: drumVelocity(control), roll: false, strikeX: hit.strikeX });
         return true;
       case 'ghost':
-        drumHit(control, hit.pad, hit.strikeY, { velocity: ghostVelocity(cfg, base), roll: false });
+        drumHit(control, hit.pad, hit.strikeY, { velocity: ghostVelocity(cfg, base), roll: false, strikeX: hit.strikeX });
         return true;
       case 'flam': {
         // A grace note just before the main one. Quiet, and it does NOT choke — a flam is one
@@ -5171,6 +5677,7 @@
         const ch = drumChannel(control);
         const grace = ghostVelocity(cfg, base);
         sendNoteBytes(noteOnBytes(ch, hit.pad.note, grace), `note_on_${hit.pad.note}`);
+        if (logDrumStrike(control, hit.pad, 'grace', grace, hit.strikeX, hit.strikeY)) syncDrumSession(control);
         const id = getControlId(control);
         const timers = (drumTimers[id] ??= new Map());
         const pending = timers.get(hit.pad.id) ?? new Set();
@@ -5180,7 +5687,7 @@
           pending.delete(entry);
           if (pending.size === 0) timers.delete(hit.pad.id);
           sendNoteBytes(noteOffBytes(ch, hit.pad.note), `note_off_${hit.pad.note}`);
-          drumHit(control, hit.pad, hit.strikeY, { velocity: base, roll: false });
+          drumHit(control, hit.pad, hit.strikeY, { velocity: base, roll: false, strikeX: hit.strikeX });
         }, flamMs(cfg));
         entry.timer = timer;
         pending.add(entry);
@@ -5189,7 +5696,7 @@
       case 'roll':
         // The corner rolls whether or not the pad's own flag does. Both are true unions of the
         // same thing: "this strike should repeat".
-        drumHit(control, hit.pad, hit.strikeY, { velocity: base, roll: true });
+        drumHit(control, hit.pad, hit.strikeY, { velocity: base, roll: true, strikeX: hit.strikeX });
         return true;
       default:
         // `base` and not a recomputation. drumHit only receives strikeY, so when it works the
@@ -5198,7 +5705,7 @@
         // documented Chebyshev falloff to the vertical axis alone: a strike on the left rim came
         // out as loud as one dead centre, which is the exact case the rule was written for. Every
         // corner branch above already passes `base`; only the plain hit threw it away.
-        drumHit(control, hit.pad, hit.strikeY, { velocity: base });
+        drumHit(control, hit.pad, hit.strikeY, { velocity: base, strikeX: hit.strikeX });
         return true;
     }
   }
@@ -5410,14 +5917,26 @@
   // Read-only: the setlist draws itself from the document, so there is nothing to inject. Kept in
   // the chain so the shape of `resolvedPreviewFor` does not change for one component.
   function applySetlistValueSource(control, resolved) {
-    return resolved;
+    // A setlist with motion (utils/setlistMotion.js; the Components showcase's Setlist) is told whether
+    // its Demo may move it here (`testSignals`: never in an exported plug-in), and whether a hand is on a
+    // row, which takes the Demo over. Drawn only: the scene recalled is the setlist's own.
+    if (!isSetlistControl(control)) return resolved;
+    const base = resolved?.control ?? control;
+    const cfg = base?._children?.Setlist;
+    if (!cfg || !setlistMoves(setlistMotionOf(cfg))) return resolved;
+    const next = { ...cfg, __testSignals: testSignals };
+    if (sessionFor(control)?.setlistHeld === true) next.__held = true;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Setlist: next } } };
   }
+  let setlistHeldId = '';         // a setlist a hand is on, from the press to the release
   // Click a row to jump to it. On stage you use the pedal; in the editor you
   // click, and both go through the same recall.
   function handleSetlistPointerDown(control, localPoint) {
     if (!isSetlistControl(control) || setlistConfig(control).editable === false) return false;
     const row = rowAtPoint(setlistGeomFor(control), Math.max(0, setlistIndex(control)), localPoint.x, localPoint.y);
     if (row === null) return false;
+    setlistHeldId = getControlId(control);
+    patchControlSession(setlistHeldId, { setlistHeld: true });
     setlistGo(control, row);
     return true;
   }
@@ -5558,6 +6077,10 @@
       __sounding: soundingPitches(held),
       __played: heldInputNotes(held),
     };
+    // A harmoniser with motion (utils/harmoniserMotion.js; the Components showcase's Harmoniser) is told
+    // whether its Demo may play here (`testSignals`: never in an exported plug-in). Drawn only: a key down
+    // takes it over, and what sounds is the harmoniser's own.
+    if (harmoniserMoves(harmoniserMotionOf(cfg))) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, Harmoniser: next } } };
   }
   // Click a key to audition the harmony — most of the editor's life is spent
@@ -5881,6 +6404,9 @@
     const next = { ...cfg, __phase: recorderPhaseState[id] ?? 0 };
     const sess = sessionFor(control);
     if (sess?.recorderTake) next.take = sess.recorderTake;
+    // A recorder with motion (utils/recorderMotion.js; the Components showcase's Recorder) is told whether
+    // its Demo may play here (`testSignals`: never in an exported plug-in). Drawn only: no note is sent.
+    if (recorderMoves(recorderMotionOf(cfg))) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, Recorder: next } } };
   }
   // Click the roll to arm; click again to change your mind. Everything else is
@@ -6111,6 +6637,13 @@
     const next = { ...cfg, __step: phraseShownStep(control, cfg) };
     const sess = sessionFor(control);
     if (sess?.phrasePattern) next.pattern = sess.phrasePattern;
+    // A phrase with motion (utils/phraseMotion.js; the Components showcase's Phrase) is told whether its
+    // Demo may draw here (`testSignals`: never in an exported plug-in), and whether a hand is painting
+    // its grid, which takes the Demo over. Drawn only: the notes it plays are its own pattern's.
+    if (phraseMoves(phraseMotionOf(cfg))) {
+      next.__testSignals = testSignals;
+      if (sess?.phraseHeld === true) next.__held = true;
+    }
     return { ...resolved, control: { ...base, _children: { ...base._children, Phrase: next } } };
   }
   // Click a cell to toggle a note; drag across to paint a run of them.
@@ -6121,6 +6654,7 @@
     const pattern = phrasePattern(control);
     const turningOn = !pattern[`${hit.step}:${hit.row}`];
     phrasePaint = { id: getControlId(control), on: turningOn, seen: new Set() };
+    patchControlSession(getControlId(control), { phraseHeld: true });
     paintPhraseCell(control, hit);
     return true;
   }
@@ -6300,6 +6834,10 @@
     // before anything is committed to the model.
     if (Array.isArray(sess?.splitZones)) next.zones = sess.splitZones;
     if (splitEdgeDrag && splitEdgeDrag.id === id) next.__dragEdge = { note: splitEdgeDrag.note };
+    // A splitter with motion (utils/splitZoneMotion.js; the Components showcase's Split Zone) is told
+    // whether its Demo may play here (`testSignals`: never in an exported plug-in). Drawn only: a key down
+    // or a split point held takes it over, and what is routed is the splitter's own.
+    if (splitMoves(splitMotionOf(cfg))) next.__testSignals = testSignals;
     return { ...resolved, control: { ...base, _children: { ...base._children, SplitZone: next } } };
   }
   // Pointer-down: grab a split point on the band strip, or audition a key.
@@ -6443,6 +6981,10 @@
             __countingIn: $transport.countingIn,
             __countInLeft: $transport.countingIn ? countInBeatsLeft() : 0,
             __loop: $transport.loopEnabled,
+            // A transport with motion (utils/transportMotion.js; the Components showcase's Transport) is
+            // told whether its Demo clock may be drawn here (`testSignals`: never in an exported plug-in).
+            // Drawn only: the Demo never runs the panel's real clock.
+            ...(transportMoves(transportMotionOf(cfg)) ? { __testSignals: testSignals } : {}),
           },
         },
       },
@@ -6557,8 +7099,17 @@
     if (!isPanicControl(control)) return resolved;
     const base = resolved?.control ?? control;
     const pn = base?._children?.Panic;
-    if (!pn || sessionFor(control)?.panicFlash !== true) return resolved;
-    return { ...resolved, control: { ...base, _children: { ...base._children, Panic: { ...pn, __flash: true } } } };
+    if (!pn) return resolved;
+    // A panic button with motion (utils/panicMotion.js; the Components showcase's Panic) is told whether its
+    // Drill may press it here (`testSignals`: never in an exported plug-in). Drawn only: a real press takes
+    // it over, and what is sent is the button's own.
+    const moves = panicMoves(panicMotionOf(pn));
+    const flash = sessionFor(control)?.panicFlash === true;
+    if (!moves && !flash) return resolved;
+    const next = { ...pn };
+    if (flash) next.__flash = true;
+    if (moves) next.__testSignals = testSignals;
+    return { ...resolved, control: { ...base, _children: { ...base._children, Panic: next } } };
   }
   // The emergency path: Esc, and leaving the panel. Always the MAXIMAL silence
   // set, never a placed Panic button's config — someone may have set one up as
@@ -6744,9 +7295,14 @@
     if (!d) return resolved;
     const sess = sessionFor(control);
     const echo = echoNotesFor(d);
-    if (!sess?.drumHits && !sess?.drumLast && !echo.length) return resolved;
+    // Pads with motion (utils/drumPadMotion.js; the Components showcase's Drum Pads) are told whether
+    // their Demo may play here (`testSignals`: never in an exported plug-in), and handed the strikes
+    // to draw. Drawn only: the Demo's strikes are never sent.
+    const moves = drumMotionMoves(drumMotionOf(d));
+    if (!sess?.drumHits && !sess?.drumLast && !echo.length && !moves) return resolved;
     const next = { ...d, __hits: sess?.drumHits ?? [], __last: sess?.drumLast ?? null };
     if (echo.length) { next.__echo = echo; next.__echoLevels = echoLevelsFor(d); }
+    if (moves) { next.__testSignals = testSignals; next.__strikes = sess?.drumStrikes ?? []; }
     return { ...resolved, control: { ...base, _children: { ...base._children, DrumPads: next } } };
   }
 
@@ -6818,12 +7374,18 @@
       || ownSession.backlightOverride !== undefined;
     const editingHere = lcdEdit.active && lcdEdit.id === getControlId(control);
 
-    if (!Object.keys(live).length && !brightRange && !backInfo && !hasLayouts && !hasOwnOverride && !editingHere) return resolved;
+    // A test signal stands in for what an element has nothing behind it to show, in Preview only
+    // (`testSignals`, false in an exported plug-in), as a meter's does: the renderer keeps its clock.
+    const testing = testSignals && !!String(pixel.testSignal ?? '');
+
+    if (!Object.keys(live).length && !brightRange && !backInfo && !hasLayouts && !hasOwnOverride && !editingHere && !testing) return resolved;
 
     const base = resolved?.control ?? control;
     const basePixel = base?._children?.Pixel ?? {};
     const cp = { ...basePixel, __live: live };
-    if (hasLayouts) cp.__page = { activeLayoutId: resolvePixelActiveLayoutId(control) };
+    if (testing) cp.__testSignal = true;
+    // The overlay up, if one is: a message's flash plays as it comes up.
+    if (hasLayouts) cp.__page = { activeLayoutId: resolvePixelActiveLayoutId(control), overlayId: resolveActiveOverlayLayout(pixel) || '' };
     if (brightRange) {
       const span = brightRange.max - brightRange.min;
       const frac = span === 0 ? 0 : Math.max(0, Math.min(1, (brightRange.value - brightRange.min) / span));
@@ -6959,7 +7521,7 @@
   // listbox row/hit-test read should go through this so it matches the renderer.
   function lbControl(control) {
     // Match CanvasControl: control-set font/row styling changes list geometry.
-    const drawn = resolveControlForSet(resolvedPreviewFor(control)?.control ?? control, controlSetForPanel(panel), panelSetSources());
+    const drawn = resolveControlForSet(resolvedPreviewFor(control)?.control ?? control, panelControlSet, panelSetSources());
     return dependentControl(drawn, sessionFor(control)?.dependsParentValue);
   }
   function handleListboxFilterInput(control, event) {
@@ -7581,29 +8143,51 @@
     return nearestRole;
   }
 
+  // A choice group's option under a point: the drawn option there (ChoiceGroup.svelte), so the
+  // click lands on what is seen. '' between options, or off them.
   function resolveRadioGroupPreviewValue(control, clientX, clientY) {
-    if (String(getBehavior(control)?.buttonType ?? '') !== 'radio') return '';
-
+    if (!isChoiceGroupBehavior(getBehavior(control))) return '';
     const rect = pointerActiveElement?.getBoundingClientRect?.();
     if (!rect) return '';
+    const s = scale || 1;
+    return choiceKeyAtPoint(pointerActiveElement, (clientX - rect.left) / s, (clientY - rect.top) / s);
+  }
 
-    const transformSection = control?._children?.Transform ?? null;
-    const contentLayout = control?._children?.ContentLayout ?? null;
-    const layout = resolveRadioGroupLayout({
-      behavior: getBehavior(control),
-      valueRows: control?._children?.Value?.rows ?? [],
-      width: transformSection?.width ?? rect.width,
-      height: transformSection?.height ?? rect.height,
-      paddingLeft: contentLayout?.paddingLeft ?? 0,
-      paddingRight: contentLayout?.paddingRight ?? 0,
-      paddingTop: contentLayout?.paddingTop ?? 0,
-      paddingBottom: contentLayout?.paddingBottom ?? 0,
-      gap: contentLayout?.gap ?? 8,
-    });
+  /** The option a choice group's keyboard acts on: the focused one, else the one chosen last. */
+  function currentChoiceKey(control) {
+    const session = sessionFor(control);
+    if (session?.choiceFocus) return String(session.choiceFocus);
+    const values = session?.valueOverrideEnabled === true
+      ? (Array.isArray(session.valueOverride) ? session.valueOverride : [session.valueOverride])
+      : [...selectedChoiceKeys(getValueRows(control), getBehavior(control))];
+    return String([...values].reverse().find((value) => value !== '' && value != null) ?? '');
+  }
 
-    const localX = ((clientX - rect.left) / Math.max(rect.width, 1)) * (transformSection?.width ?? rect.width);
-    const localY = ((clientY - rect.top) / Math.max(rect.height, 1)) * (transformSection?.height ?? rect.height);
-    return resolveRadioGroupValueAtPoint(layout, localX, localY);
+  /**
+   * A choice group's keys, as a radio group's are: the arrows and Home/End move the choice (in a
+   * multi-select group, the focus), and Space or Enter, acted on at the key-up, chooses or toggles
+   * the focused option. True when the key was the group's.
+   */
+  function handleChoiceKey(control, event) {
+    const behavior = getBehavior(control);
+    if (!isChoiceGroupBehavior(behavior)) return false;
+    const controlId = getControlId(control);
+    if (event.key === ' ' || event.key === 'Enter') {
+      event.preventDefault();
+      const focus = currentChoiceKey(control);
+      patchControlSession(controlId, { focused: true, pressed: true, choicePressed: focus, choiceFocus: focus, choiceHover: '', inputModality: 'keyboard' });
+      return true;
+    }
+    const current = currentChoiceKey(control);
+    const next = stepChoice(getValueRows(control), current, event.key);
+    if (next == null) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    if (choiceSelectionMode(behavior) !== 'multi' && next !== current) {
+      commitSelectActionAndEmit(control, { value: next });
+    }
+    patchControlSession(controlId, { focused: true, choiceFocus: next, choiceHover: '', inputModality: 'keyboard' });
+    return true;
   }
 
   function activeDeviceBindings(control) {
@@ -7722,6 +8306,8 @@
     const stop = untrack(() => latestMidiInputMessage.subscribe((payload) => {
       if (!payload?.hex || payload === lastInboundPayload) return;
       lastInboundPayload = payload;
+      // A scene that starts on MIDI in (utils/sceneMidi.js) hears it too.
+      sceneRun?.midi(payload.hex);
       // The assembler runs even with nothing bound, so its channel selections stay in step with the
       // stream; an NRPN begun before a binding existed still resolves once one does.
       const assembly = applyNrpnEvents(nrpnState, expressionEventsFromHex(payload.hex));
@@ -8522,6 +9108,26 @@
     return true;
   }
 
+  // --- Gestures with no duration (utils/gestureEvents.js) ---------------------------------------
+  // A click, a long press and a flick on a control play its Events-row animations (the States tab's,
+  // docs/design/animation-designer.md), and a long press and a flick raise 'onLongPress' and
+  // 'onFlick' for scripts, beside onClick and onDoubleClick. A gesture the control already uses is
+  // shared, never taken: a knob dragged and let go fast still turned, and was also flicked.
+  let stopGesture = () => {};
+  onDestroy(() => stopGesture());
+
+  function beginGesture(control, event) {
+    stopGesture();
+    const id = getControlId(control);
+    stopGesture = watchGesture(control, event, {
+      scale: scale || 1,
+      onLongPress: (payload) => dispatchInteraction(id, 'onLongPress', payload),
+      onFlick: (payload) => dispatchInteraction(id, 'onFlick', payload),
+      onGesture: (eventId) => sceneGesture(control, eventId),
+      onDrag: sceneRun?.listens('drag', id) ? dragForScenes(control, id) : null,
+    });
+  }
+
   // Control-local coordinates (logical px) for a pointer/wheel event — the payload for interaction scripts.
   function controlLocalPoint(event) {
     const rect = event?.currentTarget?.getBoundingClientRect?.() ?? pointerActiveElement?.getBoundingClientRect?.();
@@ -8530,11 +9136,16 @@
     return { x: Math.round((event.clientX - rect.left) / s), y: Math.round((event.clientY - rect.top) / s) };
   }
 
+  /**
+   * The wheel on one control. Returns whether the control used it: took it as a value, a scroll or an
+   * edit, or has a script, an animation or a scene that hears it. One that did not used nothing, and
+   * `wheelThrough` hands the wheel on to the control under it.
+   */
   function handleRangeWheel(control, event) {
     // A display does not scroll to a new value. The script dispatch below is skipped with it: a
     // read-only control that still fired onWheel would let a script do what the wheel may not.
-    if (isReadOnly(control)) return;
-    if (isDisabled(control)) return;
+    if (isReadOnly(control)) return false;
+    if (isDisabled(control)) return false;
     if (control?._children?.Core?.controlType === 'ScrollArea') {
       event.preventDefault(); event.stopPropagation();
       const t = control._children.Transform;
@@ -8547,16 +9158,27 @@
       }, t.width, t.height, control);
       patchControlSession(getControlId(control), { scrollOffset: next });
       emitDeviceBindingsForPatch(control, { scrollX: next.x, scrollY: next.y });
-      return;
+      return true;
     }
     // Fire onWheel for ANY control (before the range-only built-in below returns), so a script can
     // react to the wheel even on non-range controls. delta = +1 up / -1 down; raw deltas included.
-    dispatchInteraction(getControlId(control), 'onWheel', {
+    const wheelId = getControlId(control);
+    const wheelGesture = event.deltaY < 0 ? 'wheelUp' : 'wheelDown';
+    const heard = scriptsHearOn('onWheel', wheelId);
+    dispatchInteraction(wheelId, 'onWheel', {
       ...controlLocalPoint(event),
       delta: event.deltaY < 0 ? 1 : -1,
       deltaX: event.deltaX,
       deltaY: event.deltaY,
     });
+    const played = playGesture(control, wheelGesture).length > 0;
+    const awaited = !!sceneRun?.waits({ type: 'event', controlId: wheelId, event: wheelGesture });
+    sceneGesture(control, wheelGesture);
+    // A scene the wheel drives on this control takes the wheel there, so the page does not scroll
+    // under it; the value still turns only where the control's own Wheel switch says.
+    const driven = sceneInput(control, 'wheel', { notches: event.deltaY < 0 ? 1 : -1 }, controlLocalPoint(event));
+    if (driven) event.preventDefault();
+    const used = heard || played || awaited || driven;
     // Hardware style: while an LCD edit zone is active, the wheel acts as a data
     // knob — cycling the char under the caret (text) or the option (choice).
     if (lcdEdit.active && lcdEdit.id === getControlId(control)) {
@@ -8564,7 +9186,7 @@
       const dir = event.deltaY < 0 ? 1 : -1;
       if (lcdEdit.kind === 'choice') lcdCycleChoice(control, lcdEdit.sourceId, dir);
       else lcdApplyEdit(control, 'cycle', dir);
-      return;
+      return true;
     }
     // Listbox: wheel scrolls the row viewport (one row per notch).
     if (isListboxControl(control)) {
@@ -8573,7 +9195,7 @@
       const rect = event.currentTarget?.getBoundingClientRect?.();
       const viewH = numberOr(control?._children?.Transform?.height, rect ? rect.height / (scale || 1) : 0);
       const max = listboxMaxScroll(control, viewH, lbFilter(control));
-      if (max <= 0) return;
+      if (max <= 0) return used;
       event.preventDefault();
       event.stopPropagation();
       const cur = numberOr(sessionFor(control)?.listboxScrollTop, 0);
@@ -8584,10 +9206,10 @@
         : listboxRowStride(control) * (event.deltaY > 0 ? 1 : -1);
       const next = Math.max(0, Math.min(max, cur + step));
       if (next !== cur) patchControlSession(getControlId(control), { listboxScrollTop: next });
-      return;
+      return true;
     }
     if (isCustomComponent(control)) {
-      if (isDisabled(control)) return;
+      if (isDisabled(control)) return used;
       // A component carrying panel knobs (Create Component from Selection) wheels the way those
       // knobs did on the panel: only the knob under the pointer, only if it took the wheel, one step
       // a notch. Over its artwork, nothing — the panel's plate never moved a knob.
@@ -8597,10 +9219,10 @@
         const hit = resolveCustomHitZoneAtPoint(resolvedPreview?.control ?? control, rect, event.clientX, event.clientY, sessionFor(control)?.customValues ?? {});
         const knob = hit ? sliderControlForZone(control, hit.zone) : null;
         const channel = knob ? getCustomValueChannels(control)?.[knob.channelName] : null;
-        if (!knob || !channel) return;
+        if (!knob || !channel) return used;
         const values = customSessionValues(control);
         const next = sliderControlWheelValue(knob.snapshot, values?.[knob.channelName] ?? channel.defaultValue, event.deltaY < 0 ? 1 : -1);
-        if (next == null) return;
+        if (next == null) return used;
         event.preventDefault();
         event.stopPropagation();
         patchControlSession(getControlId(control), {
@@ -8610,26 +9232,26 @@
           focused: true,
           hover: true,
         });
-        return;
+        return true;
       }
       // Wheel off (the default): the wheel is the page's, and scrolls it.
-      if (!behaviorTakesInput(customMainBehaviorModule(control), 'wheel')) return;
+      if (!behaviorTakesInput(customMainBehaviorModule(control), 'wheel')) return used;
       event.preventDefault();
       event.stopPropagation();
       const baseDirection = event.deltaY < 0 ? 1 : -1;
       adjustCustomMainValue(control, baseDirection * (isCustomMouseDirectionReversed(customMainBehaviorModule(control)) ? -1 : 1));
-      return;
+      return true;
     }
 
     const behavior = getBehavior(control);
-    if (!isRangeControl(control) || behavior?.wheelEnabled !== true) return;
+    if (!isRangeControl(control) || behavior?.wheelEnabled !== true) return used;
 
     event.preventDefault();
     event.stopPropagation();
     const direction = resolveMouseDirection(behavior, event.deltaY < 0 ? 1 : -1);
     if (isTwoValueSpinner(control)) {
       adjustSpinnerActiveHandle(control, direction);
-      return;
+      return true;
     }
     if (isSliderControl(control)) {
       const role = currentSliderActiveHandle(control);
@@ -8637,13 +9259,57 @@
         hover: true,
         focused: true,
       });
-      return;
+      return true;
     }
 
     setRangeValue(control, adjustRangeValue(behavior, currentRangeValue(control), direction), {
       hover: true,
       focused: true,
     });
+    return true;
+  }
+
+  /**
+   * The wheel as it lands on a control's element: that control first, then, where it used nothing of
+   * it, each control under the pointer in turn, down to the first that does. A control that does not
+   * use the wheel no longer hides what is under it from it: the Deep Zoom's knob over the space it
+   * dives through, with its own Wheel off, lets the wheel through to the dive.
+   *
+   * Only the control the wheel landed on walks the stack: the same event reaches the controls it sits
+   * in as it bubbles, and they are in the stack already, in their place. One taken from the stack and
+   * used stops the event there, so a container it sits in does not take it again.
+   */
+  function wheelThrough(control, event) {
+    if (handleRangeWheel(control, event)) return;
+    const landed = event.currentTarget;
+    if (!landed || landed.closest?.('[data-control-id]') !== landed) return;
+    if (event.target?.closest?.('[data-control-id]') !== landed) return;
+    if (typeof document === 'undefined' || !surfaceRef) return;
+    const stack = document.elementsFromPoint?.(event.clientX, event.clientY) ?? [];
+    let below = false;
+    for (const element of stack) {
+      if (element === landed) { below = true; continue; }
+      if (!below || !surfaceRef.contains(element)) continue;
+      const id = element.getAttribute?.('data-control-id');
+      if (!id || landed.contains(element)) continue;
+      const under = controlById(id);
+      if (!under) continue;
+      const handed = {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        deltaMode: event.deltaMode,
+        currentTarget: element,
+        target: element,
+        preventDefault: () => event.preventDefault(),
+        stopPropagation: () => event.stopPropagation(),
+      };
+      if (handleRangeWheel(under, handed)) {
+        event.stopPropagation();
+        return;
+      }
+    }
   }
 
   function handleRangePointerClick(control, event) {
@@ -8754,6 +9420,12 @@
   }
 
   function handlePointerMove(control, event) {
+    sceneInput(control, 'pointer', pointerFraction(event), controlLocalPoint(event));
+    if (isChoiceGroupBehavior(getBehavior(control)) && !isDisabled(control)) {
+      const at = controlLocalPoint(event);
+      const key = choiceKeyAtPoint(event.currentTarget, at.x, at.y);
+      if (key !== String(sessionFor(control)?.choiceHover ?? '')) patchControlSession(getControlId(control), { choiceHover: key, inputModality: 'pointer' });
+    }
     // onPointerMove: throttled (~30fps) hover-move over a control, control-local coords. Fires for any
     // control; the built-in custom-hit-zone hover tracking below still only runs for custom components.
     const moveAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -8779,10 +9451,29 @@
       movePhrasePaint(control, controlLocalPoint(event));
       return;
     }
+    // Step Sequencer: paint steps as the pointer crosses them.
+    if (seqPaint && seqPaint.id === getControlId(control)) {
+      moveSeqPaint(control, controlLocalPoint(event));
+      return;
+    }
     // Zone Splitter: drag a split point along the keyboard.
     if (splitEdgeDrag && splitEdgeDrag.id === getControlId(control)) {
       moveSplitDrag(control, controlLocalPoint(event));
       return;
+    }
+    // XY pad: the pointer over its pad, for Grow under hand (drawn only; never sent).
+    if (isJoystickControl(control) && !joyDrag && joystickConfig(control).growHand === true) {
+      const geom = joyGeomFor(control);
+      const at = controlLocalPoint(event);
+      const over = at.x >= geom.x0 && at.x <= geom.x0 + geom.w && at.y >= geom.y0 && at.y <= geom.y0 + geom.h;
+      if (over !== (sessionFor(control)?.joyHover === true)) updatePanelPreviewSession(getControlId(control), { joyHover: over });
+    }
+    // Envelope: the point under the pointer, for Grow under hand (drawn only; never sent).
+    if (isEnvelopeControl(control) && !envDrag && envelopeConfig(control).growHand === true) {
+      const geom = envGeomFor(control);
+      const at = controlLocalPoint(event);
+      const hit = envHitNode(envWorkingPoints(control), geom, at.x, at.y, Math.max(8, numberOr(envelopeConfig(control).nodeRadius, 4) + 6));
+      if (hit !== Number(sessionFor(control)?.envHover ?? -1)) updatePanelPreviewSession(getControlId(control), { envHover: hit });
     }
     // Envelope: drag the grabbed node (constrained + snapped), live into session.
     if (envDrag && envDrag.id === getControlId(control)) {
@@ -8946,11 +9637,19 @@
   }
 
   function handlePointerLeave(control) {
+    sceneInput(control, 'pointer', { x: 0, y: 0, inside: false });
     if (isDisabled(control)) return;
     const controlId = getControlId(control);
+    // An envelope's point under the pointer (Grow under hand) is no longer under it.
+    if (isEnvelopeControl(control) && Number(sessionFor(control)?.envHover ?? -1) >= 0) updatePanelPreviewSession(controlId, { envHover: -1 });
+    // An XY pad's pointer is no longer over it.
+    if (isJoystickControl(control) && sessionFor(control)?.joyHover === true) updatePanelPreviewSession(controlId, { joyHover: false });
     // Drop any listbox hover-row highlight when the pointer leaves.
     if (isListboxControl(control) && (sessionFor(control)?.listboxHoverIndex ?? -1) !== -1) {
       patchControlSession(controlId, { listboxHoverIndex: -1 });
+    }
+    if (isChoiceGroupBehavior(getBehavior(control)) && sessionFor(control)?.choiceHover) {
+      patchControlSession(controlId, { choiceHover: '' });
     }
     if (pointerActiveControlId === controlId) {
       patchControlSession(controlId, {
@@ -9030,8 +9729,11 @@
     const downAt = Number.isFinite(event?.timeStamp) && event.timeStamp > 0 ? event.timeStamp
       : (typeof performance !== 'undefined' ? performance.now() : Date.now());
     const isDoubleTap = downId === lastPointerDownId && (downAt - lastPointerDownAt) < 350;
+    beginGesture(control, event);
     if (isDoubleTap) {
       dispatchInteraction(downId, 'onDoubleClick', controlLocalPoint(event));
+      playGesture(control, 'doubleClick');
+      sceneGesture(control, 'doubleClick');
       if (!lastPointerMoved && Math.hypot(event.clientX - lastPointerDownPosition.x,
         event.clientY - lastPointerDownPosition.y) <= 5 && resetRangeOnDoubleClick(control, event)) {
         event.preventDefault(); event.stopPropagation();
@@ -9134,6 +9836,8 @@
     handleSplitZonePointerDown(control, pointerDownLocal);
     // Phrase Sequencer: toggle a cell, or paint a run of them.
     handlePhrasePointerDown(control, pointerDownLocal);
+    // Step Sequencer: toggle a step, or paint a run of them.
+    handleStepSequencerPointerDown(control, pointerDownLocal);
     // Phrase Recorder: arm it (or change your mind).
     handleRecorderPointerDown(control, pointerDownLocal);
     // Harmoniser: audition a key.
@@ -9303,7 +10007,11 @@
     // script runtime is still dispatching the first and is dropped, which is how press-to-talk came
     // to report its release and never its press.
     const momentaryPress = momentaryButtonPreview.beginPress(pointerActiveControlId, getBehavior(control));
+    const choicePressed = isChoiceGroupBehavior(getBehavior(control))
+      ? choiceKeyAtPoint(event.currentTarget, pointerDownLocal.x, pointerDownLocal.y)
+      : null;
     patchControlSession(pointerActiveControlId, {
+      ...(choicePressed != null ? { choicePressed, choiceHover: choicePressed, inputModality: 'pointer' } : {}),
       hover: true,
       pressed: true,
       focused: false,
@@ -9426,7 +10134,10 @@
     const inside = !cancelled && isPointInsideActiveHitbox(event.clientX, event.clientY);
     const activeBehavior = getBehavior(activeControl);
 
+    if (phrasePaint) patchControlSession(phrasePaint.id, { phraseHeld: undefined });
+    if (setlistHeldId) { patchControlSession(setlistHeldId, { setlistHeld: undefined }); setlistHeldId = ''; }
     phrasePaint = null;
+    seqPaint = null;
     // Commit a split-point drag; release an auditioned key.
     if (splitEdgeDrag && activeControl) releaseSplitDrag(activeControl);
     if (splitKeyPress && activeControl) {
@@ -9467,6 +10178,7 @@
     if (joyDrag && activeControl) {
       const pos = joyWorkingPos(activeControl);
       joyDrag = null;
+      updatePanelPreviewSession(activeId, { joyHeld: false });
       if (!startJoystickReturn(activeControl)) {
         commitJoyPos(activeControl, pos);
         patchControlSession(activeId, { joyPos: undefined, joyTrail: undefined });
@@ -9477,6 +10189,7 @@
     if (xfadeDrag && activeControl) {
       const mix = xfadeWorkingMix(activeControl);
       xfadeDrag = null;
+      patchControlSession(activeId, { xfadeHeld: false });
       if (!startCrossfaderReturn(activeControl)) {
         commitXfadeMix(activeControl, mix);
         patchControlSession(activeId, { xfadeMix: undefined });
@@ -9646,10 +10359,16 @@
             focused: true,
             hover: true,
           });
-        } else {
+        } else if (isChoiceGroupBehavior(getBehavior(activeControl))) {
+          // The option let go on; between options nothing is chosen (it used to choose the default).
           const value = resolveRadioGroupPreviewValue(activeControl, event.clientX, event.clientY);
+          if (value) {
+            commitSelectActionAndEmit(activeControl, { value });
+            patchControlSession(activeId, { choiceFocus: value });
+          }
+        } else {
           commitSelectActionAndEmit(activeControl, {
-            value,
+            value: resolveRadioGroupPreviewValue(activeControl, event.clientX, event.clientY),
           });
         }
       }
@@ -9694,7 +10413,9 @@
       : '';
     patchControlSession(controlId, knobZone
       ? { focused: true, activeCustomHitZone: knobZone, domFocusCustomHitZone: knobZone, ...sliderControlFocusZonePatch(sessionFor(control), knobZone) }
-      : { focused: true });
+      : isChoiceGroupBehavior(getBehavior(control))
+        ? { focused: true, choiceFocus: currentChoiceKey(control), inputModality: 'keyboard' }
+        : { focused: true });
   }
 
   function handleBlur(control, event) {
@@ -9751,6 +10472,7 @@
     inspectPreviewControl(controlId);
 
     if (handleComboboxKey(control, event)) return;
+    if (handleChoiceKey(control, event)) return;
 
     if (linkedEnvKey(control, event)) {
       event.preventDefault(); event.stopPropagation();
@@ -9933,6 +10655,11 @@
       timedButtonPreview.releasePress(controlId, getBehavior(control), { inside: true });
     } else if (isCustomComponent(control)) {
       patchCustomKeyboardActivation(control, event);
+    } else if (isChoiceGroupBehavior(getBehavior(control))) {
+      const focus = currentChoiceKey(control);
+      if (focus) commitSelectActionAndEmit(control, { value: focus });
+      patchControlSession(controlId, { focused: true, pressed: false, choicePressed: '', choiceFocus: focus, inputModality: 'keyboard' });
+      return;
     } else if (String(getBehavior(control)?.family ?? 'trigger') === 'select') {
       if (isComboboxControl(control)) {
         toggleCombobox(controlId);
@@ -9954,6 +10681,12 @@
     // focus; a button role on the wrapper creates nested interactive controls and a duplicate stop.
     if (isTextInputControl(control)) return '';
     if (isMenuBar(control)) return 'menubar';
+    // A Label, a Meter, a Group: no Behavior, and nothing to press. Read as a trigger below, each was
+    // a button with a Tab stop (utils/coreAccessibility.js says which types, and which are left out).
+    const quiet = roleWithNothingToOperate(control);
+    if (quiet !== undefined) return quiet;
+    // A Keyboard, an XY pad, Drum Pads: a group a reader names by its kind, not a button.
+    if (performanceKindOf(control)) return 'group';
 
     const behavior = getBehavior(control);
     const family = String(behavior?.family ?? 'trigger');
@@ -9966,7 +10699,9 @@
     // wrapper a button role creates an invalid interactive listbox-in-button.
     if (buttonType === 'listbox') return '';
     if (buttonType === 'combobox') return 'combobox';
-    if (buttonType === 'radio') return 'radiogroup';
+    // A choice group is one tab stop holding its options, each a radio (a checkbox when several
+    // can be chosen), named by aria-activedescendant (ChoiceGroup.svelte).
+    if (buttonType === 'radio') return choiceSelectionMode(behavior) === 'multi' ? 'group' : 'radiogroup';
     if (role === 'radio' || role === 'segmented') return 'radio';
     if (role === 'toggle' || role === 'checkbox') return 'checkbox';
     return 'button';
@@ -10022,6 +10757,10 @@
     if (isDisabled(control)) return undefined;
     if (isTextInputControl(control)) return undefined;
     if (String(getBehavior(control)?.buttonType ?? '').trim().toLowerCase() === 'listbox') return 0;
+    if (isChoiceGroupBehavior(getBehavior(control))) return 0;
+    // A performance control is a group that keeps the stop it had as a button: it takes the keys a
+    // press does, and some take more (utils/coreAccessibility.js performanceKindOf).
+    if (performanceKindOf(control)) return 0;
     const role = previewRoleFor(control);
     return ['button', 'checkbox', 'radio', 'combobox', 'slider', 'spinbutton', 'menubar'].includes(role) ? 0 : undefined;
   }
@@ -10029,7 +10768,23 @@
   // All per-control preview props as one object, so the same set can be spread
   // onto top-level controls AND threaded to nested children (childPreviewPropsFor).
   // Called inside the template, so it stays reactive to the stores/state it reads.
+  //
+  // It runs again for every control whenever anything it reads changes, the panel among them,
+  // which a write to any one control replaces. A control whose props come out as they were is
+  // handed the very object it already has (utils/keptIfSame.js), so it does not work itself out
+  // again: without that, a meter written four times a second re-resolved and re-laid-out each of
+  // Storm's 380 controls on every write. Kept by the control object, so a control that changed
+  // never meets props made for what it was.
+  const lastPreviewProps = new WeakMap();
   function previewPropsFor(control) {
+    const next = previewPropsWorkedOut(control);
+    if (!control || typeof control !== 'object') return next;
+    const kept = keptIfSame(lastPreviewProps.get(control), next);
+    if (kept === next) lastPreviewProps.set(control, next);
+    return kept;
+  }
+
+  function previewPropsWorkedOut(control) {
     const resolvedPreview = resolvedPreviewFor(control);
     const behavior = getBehavior(control);
     const session = sessionFor(control);
@@ -10045,6 +10800,7 @@
       previewParameterEditor: parameterEditorModel(control),
       renderIdNamespace: previewRenderIdNamespace,
       previewRole: previewRoleFor(control),
+      previewRoleDescription: performanceKindOf(control) || undefined,
       previewTabIndex: previewTabIndexFor(control),
       previewTooltip: resolveTooltip(resolvedPreview?.control ?? control),
       previewImageRole: needsImageRole(control, previewRoleFor(control)),
@@ -10086,7 +10842,7 @@
       onpreviewpointerleave: () => handlePointerLeave(control),
       onpreviewpointermove: (event) => handlePointerMove(control, event),
       onpreviewpointerdown: (event) => handlePointerDown(control, event),
-      onpreviewwheel: (event) => handleRangeWheel(control, event),
+      onpreviewwheel: (event) => wheelThrough(control, event),
       onpreviewfocus: () => handleFocus(control),
       onpreviewblur: (event) => handleBlur(control, event),
       onpreviewkeydown: (event) => handleKeyDown(control, event),
@@ -10138,18 +10894,22 @@
   onpointermove={handleSurfacePointerMove}
   onpointerleave={(event) => { barHover = { id: '', part: '' }; watchHoverMenu(event, true); }}
 >
-  {#if panelLit}
-    <MaterialFilter id={panelMaterialId} material={panelMaterial} lamp={panelControlSet?.lamp ?? null} />
-  {/if}
   {#each panel.bgLayerOrder ?? DEFAULT_LAYER_ORDER as layerId}
     {#if bgLayers[layerId]}
-      <div class="bg-layer" style={`${bgLayers[layerId]}${layerId === 'solid' && panelLit ? ` filter: url(#${panelMaterialId});` : ''}`}></div>
+      {#if layerId === 'solid'}
+        <PanelSolidLayer
+          layerStyle={bgLayers.solid}
+          material={panelMaterial}
+          lamp={panelControlSet?.lamp ?? null}
+          width={panel.width}
+          height={panel.height}
+          {scale}
+        />
+      {:else}
+        <div class="bg-layer" style={bgLayers[layerId]}></div>
+      {/if}
     {/if}
   {/each}
-
-  {#if gridStyle}
-    <div class="grid-overlay" style={gridStyle}></div>
-  {/if}
 
   {#if $showGuides}
     <GuideLines {scale} panelWidth={panel.width} panelHeight={panel.height} />
@@ -10189,7 +10949,14 @@
   {#if openComboboxControlId}
     {@const control = controlById(openComboboxControlId)}
     {#if control && isComboboxControl(control) && getValueRows(control).length}
-      <div class="panel-combobox-menu" data-control-id={getControlId(control)} style={`width:${comboboxMenuWidth(control)}px;`} role="listbox"
+      {@const cbMotion = comboboxMotionOf(control?._children?.Combobox)}
+      {@const cbDrop = cbMotion.listDrop && !$systemReducedMotion}
+      {@const cbGlide = cbMotion.highlightGlide}
+      <!-- The Combobox's Drop and Glide (utils/comboboxMotion.js): the list unfolds from the box, its rows one
+           after another; the highlight is one block that slides to the row under the pointer or the keys. -->
+      <div class="panel-combobox-menu" class:cb-drop={cbDrop} class:cb-glide={cbGlide} class:cb-glide-moves={cbGlide && !$systemReducedMotion} data-control-id={getControlId(control)} style={`width:${comboboxMenuWidth(control)}px;`} role="listbox"
+        onpointerover={cbGlide ? (event) => { const row = event.target?.closest?.('[role="option"]'); if (row) comboboxGlide = { top: row.offsetTop, height: row.offsetHeight }; } : undefined}
+        onfocusin={cbGlide ? (event) => { const row = event.target?.closest?.('[role="option"]'); if (row) comboboxGlide = { top: row.offsetTop, height: row.offsetHeight }; } : undefined}
         use:floating={{ anchor: comboboxElement(control), placement: 'bottom-start', offset: 4, padding: 4, fallbackPlacements: ['top-start'], fit: false }}
         onfocusout={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) openComboboxControlId = ''; }}>
         {#if String(getBehavior(control)?.subtype) === 'searchable'}
@@ -10203,6 +10970,7 @@
               else if (event.key === 'ArrowDown') { event.preventDefault(); event.currentTarget.parentElement?.querySelector('[role="option"]')?.focus(); }
             }} />
         {/if}
+        {#if cbGlide && comboboxGlide}<div class="cb-glide-block" style={`top:${comboboxGlide.top}px;height:${comboboxGlide.height}px;`} aria-hidden="true"></div>{/if}
         <!-- Row IDs/values are authored data and need not be unique (or nonempty). -->
         {#each comboboxRows(control) as row, optionIndex}
           {@const selected = String(rowValue(row)) === String(currentComboboxValue(control))}
@@ -10211,6 +10979,7 @@
             class:selected
             role="option"
             aria-selected={selected}
+            style={cbDrop ? `animation-delay:${rowDelay(optionIndex)}ms` : undefined}
             onkeydown={(event) => handleComboboxKey(control, event, optionIndex)}
             onpointerdown={(event) => {
               event.preventDefault();
@@ -10237,7 +11006,7 @@
       <span>{barTip.label}</span><kbd>{barTip.keys}</kbd>
     </div>
   {/if}
-  <ScriptMenu surface={surfaceRef} {scale} panelWidth={panel.width} panelHeight={panel.height} onstep={stepMenuBar} theme={menuTheme} />
+  <ScriptMenu surface={surfaceRef} {scale} panelWidth={panel.width} panelHeight={panel.height} onstep={stepMenuBar} onkeyboardback={menuKeyboardBack} theme={menuTheme} />
 </div>
 
 <style>
@@ -10318,4 +11087,17 @@
   .panel-combobox-menu button.selected {
     background: rgba(91, 155, 213, 0.24);
   }
+
+  /* The Combobox's Drop: the list unfolds from the box, each row arriving after the last. */
+  .panel-combobox-menu.cb-drop { transform-origin: top center; animation: cb-drop 220ms cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  .panel-combobox-menu.cb-drop button { animation: cb-row 200ms ease-out both; }
+  @keyframes cb-drop { from { transform: scaleY(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes cb-row { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* The Combobox's Glide: one block for the highlight, sliding; the rows' own hover off under it. */
+  .panel-combobox-menu.cb-glide { position: absolute; }
+  .panel-combobox-menu.cb-glide button { position: relative; }
+  .panel-combobox-menu.cb-glide button:hover { background: transparent; }
+  .panel-combobox-menu.cb-glide button.selected:hover { background: rgba(91, 155, 213, 0.24); }
+  .cb-glide-block { position: absolute; left: 4px; right: 4px; border-radius: 4px; background: rgba(91, 155, 213, 0.34); pointer-events: none; }
+  .panel-combobox-menu.cb-glide-moves .cb-glide-block { transition: top 140ms cubic-bezier(0.2, 0.8, 0.3, 1), height 140ms; }
 </style>

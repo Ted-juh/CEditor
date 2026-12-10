@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "7411d387",
+  "fingerprint": "bf1be9cf",
   "set": {
     "id": "ivory",
     "name": "Ivory",
@@ -71,6 +71,7 @@
       "border.field": "66807A6E",
       "border.mixed": "FFB98A00",
       "panel.surface": "FFEFEAE0",
+      "control.readout": "{text.label}",
       "section.surface": "FFF5F1EB"
     },
     "lamp": {
@@ -583,6 +584,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "DM Sans",
           "Background.Fill.gradientEnabled": false,
@@ -608,6 +610,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "DM Sans",
           "Background.Fill.gradientEnabled": false,
@@ -670,6 +673,7 @@
           "ScrollArea.scrollbarSize": 5,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

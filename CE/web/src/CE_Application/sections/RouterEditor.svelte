@@ -14,6 +14,9 @@
   import Route from 'lucide-svelte/icons/route';
   import LogOut from 'lucide-svelte/icons/log-out';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { ROUTER_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   import { componentListWithElement } from '../utils/componentElements.js';
   let { control = null } = $props();
@@ -132,6 +135,11 @@
         <NumberCell label="Minor" value={r.minorTickCount ?? 0} step={1} min={0} max={8} defaultValue={0} onchange={(v) => set('minorTickCount', Math.max(0, Math.min(8, Math.round(num(v, 0)))))} />
       </PropertyCell>
     {/if}
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a value sent (utils/routerMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={ROUTER_MOTION_FIELDS} values={r} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

@@ -1,0 +1,454 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "a310a5b5-c0b5-4e1a-9f3d-a310a5b5a310",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Macro Lanes",
+  "scriptId": "component_macro-lanes",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1110,
+  "height": 578,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1C242A",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Flow.value",
+      "label": "Flow",
+      "controlName": "Flow",
+      "path": "Flow.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.28,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Macro",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Cascade.value",
+      "label": "Cascade",
+      "controlName": "Cascade",
+      "path": "Cascade.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.28,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Macro",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Reach.value",
+      "label": "Reach",
+      "controlName": "Reach",
+      "path": "Reach.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.28,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Macro",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Curve.value",
+      "label": "Curve",
+      "controlName": "Curve",
+      "path": "Curve.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.28,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Macro",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "diesel"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1735777205000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Macro · Lanes","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1735777205001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1050,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each slot as it follows the turn. Each is turned end to end by itself in Preview.","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Flow","id":"ctrl_1735777205002","description":"Flow: light runs along each lane the way it moves.","controlType":"Macro"},
+        "Transform": {"x":220,"y":112,"height":124},
+        "Macro": {"laneFlow":true,"demo":"sweep"},
+        "Animations": {"presetSettings":{"ce:macro:flow":{"revision":1,"fields":{"Macro.laneFlow":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlowCaption","id":"ctrl_1735777205003","controlType":"Label"},
+        "Transform": {"x":215,"y":246,"width":330,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Flow","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlowHow","id":"ctrl_1735777205004","controlType":"Label"},
+        "Transform": {"x":215,"y":268,"width":330,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT TURNS","_children":{"Fill":{"colour":"FF9DCAC4"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FlowWhat","id":"ctrl_1735777205005","controlType":"Label"},
+        "Transform": {"x":217,"y":286,"width":326,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"light runs along each lane the way it moves","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Cascade","id":"ctrl_1735777205006","description":"Cascade: each lane follows a moment after the one above.","controlType":"Macro"},
+        "Transform": {"x":570,"y":112,"height":124},
+        "Macro": {"cascade":true,"demo":"sweep"},
+        "Animations": {"presetSettings":{"ce:macro:cascade":{"revision":1,"fields":{"Macro.cascade":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CascadeCaption","id":"ctrl_1735777205007","controlType":"Label"},
+        "Transform": {"x":565,"y":246,"width":330,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Cascade","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CascadeHow","id":"ctrl_1735777205008","controlType":"Label"},
+        "Transform": {"x":565,"y":268,"width":330,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT TURNS","_children":{"Fill":{"colour":"FF9DCAC4"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CascadeWhat","id":"ctrl_1735777205009","controlType":"Label"},
+        "Transform": {"x":567,"y":286,"width":326,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each lane follows a moment after the one above","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Reach","id":"ctrl_1735777205010","description":"Reach: all each lane can reach, drawn faint.","controlType":"Macro"},
+        "Transform": {"x":220,"y":348,"height":124},
+        "Macro": {"slots":[{"id":"m0","label":"Filter Cutoff","depth":1,"curve":"linear","min":0.2,"max":0.8,"enabled":true,"colour":"FF39D98A"},{"id":"m1","label":"Reverb Mix","depth":0.6,"curve":"linear","min":0,"max":1,"enabled":true,"colour":"FF5B9BD5"},{"id":"m2","label":"Osc Detune","depth":-0.4,"curve":"linear","min":0.3,"max":1,"enabled":true,"colour":"FFF2C94C"},{"id":"m3","label":"Drive","depth":1,"curve":"exp","min":0,"max":0.5,"enabled":true,"colour":"FFF2994A"}],"reach":true,"demo":"sweep"},
+        "Animations": {"presetSettings":{"ce:macro:reach":{"revision":1,"fields":{"Macro.reach":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ReachCaption","id":"ctrl_1735777205011","controlType":"Label"},
+        "Transform": {"x":215,"y":482,"width":330,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Reach","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ReachHow","id":"ctrl_1735777205012","controlType":"Label"},
+        "Transform": {"x":215,"y":504,"width":330,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF9DCAC4"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ReachWhat","id":"ctrl_1735777205013","controlType":"Label"},
+        "Transform": {"x":217,"y":522,"width":326,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"all each lane can reach, drawn faint","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Curve","id":"ctrl_1735777205014","description":"Curve: the curve each lane follows, a dot riding it.","controlType":"Macro"},
+        "Transform": {"x":570,"y":348,"height":124},
+        "Macro": {"slots":[{"id":"m0","label":"Filter Cutoff","depth":1,"curve":"linear","min":0,"max":1,"enabled":true,"colour":"FF39D98A"},{"id":"m1","label":"Reverb Mix","depth":0.6,"curve":"exp","min":0,"max":1,"enabled":true,"colour":"FF5B9BD5"},{"id":"m2","label":"Osc Detune","depth":-0.4,"curve":"log","min":0,"max":1,"enabled":true,"colour":"FFF2C94C"},{"id":"m3","label":"Drive","depth":1,"curve":"scurve","min":0,"max":1,"enabled":true,"colour":"FFF2994A"}],"curveDot":true,"demo":"sweep"},
+        "Animations": {"presetSettings":{"ce:macro:curve":{"revision":1,"fields":{"Macro.curveDot":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CurveCaption","id":"ctrl_1735777205015","controlType":"Label"},
+        "Transform": {"x":565,"y":482,"width":330,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Curve","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CurveHow","id":"ctrl_1735777205016","controlType":"Label"},
+        "Transform": {"x":565,"y":504,"width":330,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF9DCAC4"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CurveWhat","id":"ctrl_1735777205017","controlType":"Label"},
+        "Transform": {"x":567,"y":522,"width":326,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the curve each lane follows, a dot riding it","_children":{"Fill":{"colour":"FFC3CBCE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:macro:flow",
+      "name": "Flow",
+      "category": "Macro",
+      "tags": [
+        "Lanes",
+        "as it turns"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Macro.laneFlow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:macro:cascade",
+      "name": "Cascade",
+      "category": "Macro",
+      "tags": [
+        "Lanes",
+        "as it turns"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Macro.cascade": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:macro:reach",
+      "name": "Reach",
+      "category": "Macro",
+      "tags": [
+        "Lanes",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Macro.reach": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:macro:curve",
+      "name": "Curve",
+      "category": "Macro",
+      "tags": [
+        "Lanes",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Macro.curveDot": true
+      }
+    }
+  ]
+}

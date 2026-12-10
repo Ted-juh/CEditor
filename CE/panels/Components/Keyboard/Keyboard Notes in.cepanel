@@ -1,0 +1,337 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "64888236-c0b5-4e1a-9f3d-648882366488",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Keyboard Notes in",
+  "scriptId": "component_keyboard-notes-in",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 820,
+  "height": 494,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF34383E",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "cassette-deck"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1766667830000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Keyboard · Notes in","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1766667830001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":760,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"notes it shows that it did not play, drawn and never sent. Echo needs a MIDI keyboard plugged in.","_children":{"Fill":{"colour":"FFC9CCD1"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"EchoMidiIn","id":"ctrl_1766667830002","description":"Echo MIDI in: the keys show the notes arriving on MIDI in; nothing is sent.","controlType":"Keyboard"},
+        "Transform": {"x":50,"y":96,"width":340,"height":96},
+        "Keyboard": {"echo":true},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
+        "Animations": {"presetSettings":{"ce:keyboard:echo-midi-in":{"revision":1,"fields":{"Keyboard.echo":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"EchoMidiInCaption","id":"ctrl_1766667830003","controlType":"Label"},
+        "Transform": {"x":40,"y":204,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Echo MIDI in","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"EchoMidiInHow","id":"ctrl_1766667830004","controlType":"Label"},
+        "Transform": {"x":40,"y":226,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NOTE ARRIVES","_children":{"Fill":{"colour":"FFE8B49A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"EchoMidiInWhat","id":"ctrl_1766667830005","controlType":"Label"},
+        "Transform": {"x":44,"y":244,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the keys show the notes arriving on MIDI in; nothing is sent","_children":{"Fill":{"colour":"FFC9CCD1"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DemoPhrase","id":"ctrl_1766667830006","description":"Demo phrase: plays a phrase in its own key, lighting keys and sending nothing.","controlType":"Keyboard"},
+        "Transform": {"x":430,"y":96,"width":340,"height":96},
+        "Keyboard": {"demo":"phrase"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
+        "Animations": {"presetSettings":{"ce:keyboard:demo-phrase":{"revision":1,"fields":{"Keyboard.demo":"phrase"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DemoPhraseCaption","id":"ctrl_1766667830007","controlType":"Label"},
+        "Transform": {"x":420,"y":204,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Demo phrase","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DemoPhraseHow","id":"ctrl_1766667830008","controlType":"Label"},
+        "Transform": {"x":420,"y":226,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FFE8B49A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DemoPhraseWhat","id":"ctrl_1766667830009","controlType":"Label"},
+        "Transform": {"x":424,"y":244,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"plays a phrase in its own key, lighting keys and sending nothing","_children":{"Fill":{"colour":"FFC9CCD1"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DemoChords","id":"ctrl_1766667830010","description":"Demo chords: plays I, V, vi and IV in its own key, sending nothing.","controlType":"Keyboard"},
+        "Transform": {"x":50,"y":290,"width":340,"height":96},
+        "Keyboard": {"demo":"chords"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
+        "Animations": {"presetSettings":{"ce:keyboard:demo-chords":{"revision":1,"fields":{"Keyboard.demo":"chords"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DemoChordsCaption","id":"ctrl_1766667830011","controlType":"Label"},
+        "Transform": {"x":40,"y":398,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Demo chords","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DemoChordsHow","id":"ctrl_1766667830012","controlType":"Label"},
+        "Transform": {"x":40,"y":420,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FFE8B49A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DemoChordsWhat","id":"ctrl_1766667830013","controlType":"Label"},
+        "Transform": {"x":44,"y":438,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"plays I, V, vi and IV in its own key, sending nothing","_children":{"Fill":{"colour":"FFC9CCD1"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:echo-midi-in",
+      "name": "Echo MIDI in",
+      "category": "Keyboard",
+      "tags": [
+        "Notes in",
+        "a note arrives"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.echo": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:demo-phrase",
+      "name": "Demo phrase",
+      "category": "Keyboard",
+      "tags": [
+        "Notes in",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.demo": "phrase"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:demo-chords",
+      "name": "Demo chords",
+      "category": "Keyboard",
+      "tags": [
+        "Notes in",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.demo": "chords"
+      }
+    }
+  ]
+}

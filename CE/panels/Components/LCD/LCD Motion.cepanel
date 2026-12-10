@@ -1,0 +1,344 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "49b6eee7-c0b5-4e1a-9f3d-49b6eee749b6",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "LCD Motion",
+  "scriptId": "component_lcd-motion",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 498,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF17191C",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1766725479000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LCD · Motion","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1766725479001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"its own motion, each LCD wearing one built-in preset on a palette of its own: Preview (F5) plays it.","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Marquee","id":"ctrl_1766725479002","description":"Marquee: a line longer than the screen scrolls across it, round and round.","controlType":"LcdDisplay"},
+        "Transform": {"x":60,"y":96,"height":92},
+        "Display": {"lines":["NOW PLAYING: MIDNIGHT DRIVE","BANK A   P07"],"litColour":"FF2BE86A","unlitColour":"242BE86A","screenColour":"FF06371C","backlightColour":"FF0E5A2E","scroll":"left"},
+        "Animations": {"presetSettings":{"ce:lcd:marquee":{"revision":1,"fields":{"Display.scroll":"left","Display.scrollMode":"loop","Display.scrollSpeed":4,"Display.scrollRepeat":0}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MarqueeCaption","id":"ctrl_1766725479003","controlType":"Label"},
+        "Transform": {"x":40,"y":200,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Marquee","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MarqueeHow","id":"ctrl_1766725479004","controlType":"Label"},
+        "Transform": {"x":40,"y":222,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A LINE TOO LONG","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MarqueeWhat","id":"ctrl_1766725479005","controlType":"Label"},
+        "Transform": {"x":44,"y":240,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a line longer than the screen scrolls across it, round and round","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PingPong","id":"ctrl_1766725479006","description":"Ping-pong: a long line slides to its end and back.","controlType":"LcdDisplay"},
+        "Transform": {"x":380,"y":96,"height":92},
+        "Display": {"palette":"amber","lines":["FILTER ENVELOPE AMOUNT","ENV 2    +32"],"litColour":"FFFFB000","unlitColour":"26FFB000","screenColour":"FF241400","backlightColour":"FF4A2A00","scroll":"left","scrollSpeed":3,"scrollMode":"bounce"},
+        "Animations": {"presetSettings":{"ce:lcd:ping-pong":{"revision":1,"fields":{"Display.scroll":"left","Display.scrollMode":"bounce","Display.scrollSpeed":3,"Display.scrollRepeat":0}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PingPongCaption","id":"ctrl_1766725479007","controlType":"Label"},
+        "Transform": {"x":360,"y":200,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Ping-pong","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PingPongHow","id":"ctrl_1766725479008","controlType":"Label"},
+        "Transform": {"x":360,"y":222,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A LINE TOO LONG","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PingPongWhat","id":"ctrl_1766725479009","controlType":"Label"},
+        "Transform": {"x":364,"y":240,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a long line slides to its end and back","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TickerOnce","id":"ctrl_1766725479010","description":"Ticker once: a long line runs across twice, then rests on its start.","controlType":"LcdDisplay"},
+        "Transform": {"x":700,"y":96,"height":92},
+        "Display": {"palette":"blueWhite","lines":["WELCOME TO THE CE-1 POLYSYNTH","READY"],"litColour":"FFEAF6FF","unlitColour":"2AEAF6FF","screenColour":"FF0A2A5A","backlightColour":"FF17408A","scroll":"left","scrollSpeed":5,"scrollRepeat":2},
+        "Animations": {"presetSettings":{"ce:lcd:ticker-once":{"revision":1,"fields":{"Display.scroll":"left","Display.scrollMode":"loop","Display.scrollSpeed":5,"Display.scrollRepeat":2}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TickerOnceCaption","id":"ctrl_1766725479011","controlType":"Label"},
+        "Transform": {"x":680,"y":200,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Ticker once","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TickerOnceHow","id":"ctrl_1766725479012","controlType":"Label"},
+        "Transform": {"x":680,"y":222,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A LINE TOO LONG","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TickerOnceWhat","id":"ctrl_1766725479013","controlType":"Label"},
+        "Transform": {"x":684,"y":240,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a long line runs across twice, then rests on its start","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Blink","id":"ctrl_1766725479014","description":"Blink: its words blink, as an alarm does.","controlType":"LcdDisplay"},
+        "Transform": {"x":60,"y":292,"height":92},
+        "Display": {"palette":"redLed","lines":["** CLIPPING **","INPUT 1  -0.1 DB"],"litColour":"FFFF3B30","unlitColour":"22FF3B30","screenColour":"FF160000","backlightColour":"FF3A0000","blink":true},
+        "Animations": {"presetSettings":{"ce:lcd:blink":{"revision":1,"fields":{"Display.blink":true,"Display.blinkRate":500}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BlinkCaption","id":"ctrl_1766725479015","controlType":"Label"},
+        "Transform": {"x":40,"y":396,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Blink","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BlinkHow","id":"ctrl_1766725479016","controlType":"Label"},
+        "Transform": {"x":40,"y":418,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BlinkWhat","id":"ctrl_1766725479017","controlType":"Label"},
+        "Transform": {"x":44,"y":436,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"its words blink, as an alarm does","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Cursor","id":"ctrl_1766725479018","description":"Cursor: a block cursor blinks, waiting for an edit.","controlType":"LcdDisplay"},
+        "Transform": {"x":380,"y":292,"height":92},
+        "Display": {"palette":"vfdCyan","lines":["NAME: INIT VOICE","TURN TO EDIT"],"litColour":"FF3FF0E0","unlitColour":"223FF0E0","screenColour":"FF001014","backlightColour":"FF00343E","cursor":"block","cursorCol":6},
+        "Animations": {"presetSettings":{"ce:lcd:cursor":{"revision":1,"fields":{"Display.cursor":"block","Display.cursorBlink":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CursorCaption","id":"ctrl_1766725479019","controlType":"Label"},
+        "Transform": {"x":360,"y":396,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Cursor","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CursorHow","id":"ctrl_1766725479020","controlType":"Label"},
+        "Transform": {"x":360,"y":418,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CursorWhat","id":"ctrl_1766725479021","controlType":"Label"},
+        "Transform": {"x":364,"y":436,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a block cursor blinks, waiting for an edit","_children":{"Fill":{"colour":"FFA9B2BB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

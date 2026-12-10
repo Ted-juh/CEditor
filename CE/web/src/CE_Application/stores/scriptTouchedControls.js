@@ -27,13 +27,18 @@
 // does needs none of that, and is right for Lua and Python too, where there is no parser to reach
 // for.
 //
+// AND ONE A SCRIPT LISTENS TO BY NAME for something done to it on screen (`on("Sky", "onClick", …)`,
+// panelRuntime.js addListener): a folded control has no element, so the click never comes. That one
+// is known when the listener is set up, not by a write, and it is noted then. `on("*", …)` names
+// none, and keeps none.
+//
 // SESSION-LIVED, deliberately. Nothing here is written to the panel — it is a fact about what has
 // happened so far, not about the document, and persisting it would be persisting a guess. The cost
 // of forgetting is one bake the next time the script runs.
 
 import { writable } from 'svelte/store';
 
-/** Ids of controls the script runtime has written to since the panel was opened. */
+/** Ids of controls the script runtime has written to, or listens to by name, since the panel was opened. */
 export const scriptTouchedControlIds = writable(new Set());
 
 /**

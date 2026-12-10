@@ -15,6 +15,9 @@
   import Clock from 'lucide-svelte/icons/clock';
   import Repeat from 'lucide-svelte/icons/repeat';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { TRANSPORT_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -120,6 +123,11 @@
         </PropertyCell>
       {/if}
     {/if}
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never the clock (utils/transportMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={TRANSPORT_MOTION_FIELDS} values={t} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

@@ -255,7 +255,7 @@ components):
   library and in the copy the panel carries (the panel's copy wins a lookup, so both must change).
   A built-in set is copied under a name the window offers, and the panel moves to the copy, or the
   control does where it was assigned a set of its own. One panel write, one undo step.
-- **Settings › Control Sets** (`models/setEditing.js`): the 45 colour roles in six groups, the ten
+- **Settings › Control Sets** (`models/setEditing.js`): the 46 colour roles in six groups, the ten
   derived ones shown read-only; the swatch opens the Colors dock on the role (colours go through
   the dock, never a popup). Lettering: typeface, weight and spacing written to every family's text,
   a knob's readout part included. Lamp: direction and height. Families grouped as the Insert menu
@@ -1099,3 +1099,118 @@ Taken by the owner, 2026-11-05 (after the mock-up of meters and keys):
 7. **A meter's reading and caption are Labels too, as the knobs'.**
 8. **A key's caption is a Label where the key is drawn as a device; a flat button keeps the text on
    its face.** It lights up and moves with the key there, and already takes every text setting.
+
+Taken by the owner, 2026-11-26:
+
+9. **A fader readout colour in every set.** A fader's value readout stands beside its cap, on the
+   panel, and was drawn in the cap's colour: measured against each set's own panel surface, 35 of
+   the 79 built-ins put it under 3:1 there (a white cap on a white panel, as Ceramic, Kiln and
+   Studio White; a dark one on a dark one, as Chrome, Obsidian and Brassworks).
+
+   As built (`03b5f65`, then as decision 10 left it): a 56th role, `control.readout` (Settings ›
+   Control Sets, among the controls' colours, **Fader and knob readout**). A set that does not name
+   one is given it as it is read (`withReadout`, for the built-ins and for a set from a file or a
+   document alike): the first that reads at 4.5:1, the contrast text asks for, on the set's panel
+   as it is drawn, of the cap's colour, the label text's, the inverse text's, then white or black.
+   A role is kept as a reference, so it follows the role it names when an author edits that. 38
+   sets keep the cap's colour, 36 take their label text's, 4 black and 1 white; the least readout
+   reads at 4.53:1 on its drawn panel. A fader saved before opens with it: a file keeps a default as
+   nothing. The base set's is `{control.cap}`, so a set with nothing to judge by follows its own cap
+   as before; the C++ table of the base set's roles (`ScriptColours.generated.h`) carries it. The
+   set files in `CE/sets` carry it, and the shipped starters (`CE/panels/Control set starters`),
+   which bake their colours, draw their readouts in it; nothing else in them changed. Of the other
+   shipped panels, ten faders show a readout, and none reads worse on its panel.
+
+10. **The knob's readout too** (2026-11-26). A knob's readout stands in one of two places, and both
+    read as poorly as the fader's did. At the tip of its pointer (the default) it is on the panel,
+    22 px past the dial, in the cap's colour: under 3:1 in the same 35 sets. In its cap (the Labels
+    tab's **Sits**, and the presets that put the value in the middle of the dial) it is on the
+    knob's face, which most sets draw in the cap's own colour: there the readout was the colour of
+    what it stood on, in 57 of the 79 sets, and could not be seen.
+
+    As built: a knob letters its readout in `control.readout` as a fader does, so at the tip it
+    reads on the panel. In its cap, while it is still in that default, it is lettered to read on the
+    knob's face as the set draws it (`models/readoutInk.js`, called by `resolveControlForSet`
+    between the set's design and its colours, so the canvas, the build and a script all see it):
+    the first that reads at 4.5:1 of the set's readout colour, its label text, its inverse text,
+    then white or black. The face is the panel, the knob's housing and its cap laid over one another
+    by their alpha, each in its finish. An author's colour is kept, and a fader is left alone. In
+    every built-in set the readout in the cap now reads at 4.53:1 or better on the face: 43 keep the
+    set's readout colour, 21 take its inverse text, 15 white or black.
+
+    **A finish is counted.** A material lights a surface: the lamp's diffuse light times its fill,
+    then its specular light added (`MaterialFilter.svelte`). Chrome's knob cap is a dark navy under
+    a glass finish at shine 180, drawn a light silver, and the first rule gave it white ink, which
+    did not read on it; Obsidian's panel is near-black under glass, drawn a mid grey. So both rules
+    judge the colour a flat surface is drawn in under its finish (`materialFilter.finishedColour`:
+    the fill times the sine of the lamp's elevation, plus the specular term toward the viewer); the
+    grain of the relief, which scatters both, is left out. Counting it moved five sets' readout
+    colour (Anodised, Machined, Modular Metal, Saddle Brass to black, Obsidian to white).
+
+    **And the tip readout is no longer cut off.** A readout at the tip stands 22 px past the dial
+    (`sliderGeometry.buildSliderHandleLabelAnchors`), and the dial leaves room for 0.4 of it, or in a
+    tight fit (which fills the box, as the set's knob forms do) none: on a default 100 px knob it stood
+    past the box somewhere on the travel in every built-in set, by 4 to 28 px, and the control's box
+    (`CanvasControl` `.control-content`, `overflow: hidden`) cut it off. The tight fit says its labels
+    "hang outside the box", so they do now: a knob's or slider's box lets its readout and its thrown
+    words hang past it (`labels-hang`), and the renderer cuts its drawing to the same box itself
+    (`.slider-svg.clipped`), so what the box cut before is cut the same. Not where the control paints a
+    fill of its own on its box, whose rounded corners the box's clip cuts the drawing to. Held by
+    `knobShowcase`, which fails without it.
+
+11. **A meter's parts fill its box** (2026-12-09). A new panel's meter is 220 by 34 and its
+    progress bar 220 by 20, and the designed Graphite drew both with the bar form's parts in their
+    160 by 100 frame, fitted whole: a 49 by 10 bar and a 29 by 6 one, in the middle of their boxes.
+    62 of the 66 offered sets draw a meter with parts, about 40 of them as a bar of some kind. The
+    parts went one way only, so the Meter tab hid Orientation; and a colour frame on the whole
+    control painted nothing, since a part resets the colours it would have taken and an anatomy
+    control has no face of its own to paint (a button's the same, Console's key among them).
+
+    As built, all four of the owner's options:
+    - **A bar lays itself out in the box** (`utils/meterBoxLayout.js`). A meter whose parts read
+      along one axis (a fill, a slide, a row lit in turn) takes a frame of the box's proportions:
+      the drawing is cropped to what it reaches, fills the box across, and only the run of the
+      reading stretches along it, so a cursor ends where its scale ends and a cap, a lamp or the
+      legend keeps its size. Round lamps in a row gain lamps rather than stretching into ovals.
+      **Orientation** (Horizontal, Vertical) is offered again for these and decides the direction:
+      a design drawn the other way is reflected across the diagonal (its boxes, travel, fill edge,
+      patterns, gradients; an asymmetric shape becomes its reflected outline, so a pointer still
+      points at its scale). A box too short for the drawing fits it whole. The canvas
+      (ControlAnatomy), the layer export (`meterDeviceLayers`) and the rendered housing all draw in
+      that frame, so the export still matches the canvas. The bake of a rendered housing or lamp
+      lays the meter out alike (`renderedLookJobs`' `layMeter`, given `meterLaidOut` by the editor
+      and the export tools, since `renderedLookCore.js` imports nothing): a housing stretched along
+      a bar is a longer block than the one designed, and its image is found by its spec.
+    - **A picture is cut to what it draws** (a needle, an arc, a counter's figures, or nothing that
+      moves), its swing's reach included, and fitted whole; Orientation is not offered. A new
+      meter or progress bar whose set draws a picture is inserted in a box of that shape
+      (`meterPictureSize`, `stores/controls.js`): Console's VU 149 by 75.
+    - **The designed Graphite draws its meters plain** (`controlSetCoverage.js`, `OWN_MECHANISMS`),
+      as Graphite Classic always did, with the arc, segments and colour settings the parts bar has
+      not got. The bar form is a click away under Control design. A document that saved meters
+      on the designed Graphite now draws them plain, and an animation played on one of their parts
+      has no part to play on until the form is picked again.
+    - **A colour frame on the whole control paints its body part** (`utils/partsBody.js`,
+      `controlColoursOnBody`): a meter's housing, else its face, track or indicator; a button's
+      key, else its housing. The Animation tab names the part under the frames. A knob drawn with
+      parts still paints nothing from a frame on the whole control: its renderer resets the colours
+      itself, a gap left for another day.
+
+12. **A knob's and a slider's colour** (2026-12-10). Measured in Preview: a colour frame on the
+    whole knob or slider changed no pixel in Ember, Graphite or Phosphor, nor on an Iris or Satellite
+    knob, while the same frame on the cap, the housing or the track did. A knob or slider has no
+    Background section at all, `SliderFamilyRenderer` and `InteractivePartRenderer` set every part's
+    channels (`none` where it has nothing), and the forms drawn whole in `ControlAnatomy`,
+    `AdditionalAnatomy` and `PhysicalAnatomy` paint with colours passed in as values.
+    - **The knob's cap, else its housing, skirt or track; the slider's track** (`partsBody.js`):
+      Graphite's knob has no housing, Phosphor's no cap. The part takes paint, shape and stroke
+      (`controlColoursOnBody(…, ['paint', 'shape', 'stroke'])`), whichever it is drawn as (an HTML box,
+      an SVG shape, a line), as a frame aimed at it would; a meter's or button's part still takes shape
+      alone. Both the knob's renderer and the rendered parts are handed these colours.
+    - **A form drawn whole colours its body**: each element filled with the housing colour is marked
+      `data-body`, and where a form has none, its first face-coloured element; ControlAnatomy's
+      `[data-body]` takes the control's shape channel. 25 of the forms paint no single body element
+      (a disc of strokes, a fan of alternating blades, a ruler) and still ignore it.
+    - Not reached: Iris's slider, whose parts take no colour frame even when one is aimed at them.
+    Held by `test/controlColourBody.test.js` and knobShowcase's Colour case (Ember's knob and
+    slider, Iris's knob).

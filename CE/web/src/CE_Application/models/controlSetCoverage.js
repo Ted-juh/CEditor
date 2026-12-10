@@ -53,8 +53,12 @@ const RELATED = {
 // Graphite keeps Graphite's flat buttons and switch: a button that carries its legend on its own
 // face is what the set every new panel starts on should insert. The direction's tiles and sliding
 // tabs, a key drawn beside its caption, stay one click away, and are what Graphite's starter draws.
+// Its meters are its own too, the bar the plain meter draws, with an arc and segments among its
+// orientations and settings: the direction's bar form, in its 160 by 100 frame, drew every meter on a
+// new panel as a sliver in the middle of its box (2026-12-09). The form fills its box now
+// (utils/meterBoxLayout.js), and stays a click away under Control design.
 const BUTTON_TYPES = ['Button', 'MomentaryButton', 'ToggleButton', 'TimedButton', 'OneShotButton'];
-const OWN_MECHANISMS = { saddle: 'all', ceramic: 'all', 'graphite-studio': BUTTON_TYPES };
+const OWN_MECHANISMS = { saddle: 'all', ceramic: 'all', 'graphite-studio': [...BUTTON_TYPES, 'Meter', 'ProgressBar'] };
 const keepsOwn = (id, type) => OWN_MECHANISMS[id] === 'all' || (OWN_MECHANISMS[id] ?? []).includes(type);
 
 export function extendControlSet(set) {
@@ -91,7 +95,8 @@ export function extendControlSet(set) {
   put('Listbox', { ...families.Listbox.component, 'Listbox.cardRows': d.radius > 8, 'Listbox.rowHeight': d.radius > 8 ? 32 : 24, 'Listbox.selectionStyle': d.pad === 'outline' ? 'outline' : 'bar', 'Listbox.zebra': d.pad === 'inset', 'Listbox.accentColour': '{accent}' });
   for (const type of ['Group', 'Container', 'TabContainer', 'ScrollArea']) put(type, { ...frame, ...text, 'Background.Fill.gradientEnabled': false, 'Background.Fill.colour': '{control.field}', 'Background.Corners.radius': d.radius });
   put('TabContainer', { ...families.TabContainer.component, 'TabContainer.appearance': ['raised', 'inset', 'chamfer'].includes(d.pad) ? 'hardware' : 'flat', 'TabContainer.accentColour': '{accent}', 'TabContainer.stripColour': '{control.field}', 'TabContainer.tabColour': '{surface}', 'TabContainer.activeTabColour': '{surface.checked}', 'TabContainer.labelColour': '{text.primary}', 'TabContainer.activeLabelColour': '{text.inverse}' });
-  put('ScrollArea', { ...families.ScrollArea.component, 'ScrollArea.scrollbarSize': d.pad === 'outline' ? 5 : 10, 'ScrollArea.trackColour': '{control.track}', 'ScrollArea.thumbColour': '{control.cap}' });
+  for (const type of ['Group', 'Container']) put(type, { 'Frame.accentColour': '{accent}' });
+  put('ScrollArea', { ...families.ScrollArea.component, 'ScrollArea.scrollbarSize': d.pad === 'outline' ? 5 : 10, 'ScrollArea.trackColour': '{control.track}', 'ScrollArea.thumbColour': '{control.cap}', 'ScrollArea.accentColour': '{accent}' });
   for (const type of ['Meter', 'ProgressBar']) put(type, {
     ...text, 'Meter.segments': d.meter, 'Meter.segmentGap': d.meter > 20 ? 1 : 3,
     'Meter.rounded': d.radius > 6, 'Meter.thickness': d.pad === 'outline' ? 6 : (d.pad === 'raised' ? 16 : 10),

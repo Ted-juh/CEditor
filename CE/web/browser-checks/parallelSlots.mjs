@@ -19,7 +19,8 @@
 //
 // How many workers: CEDITOR_TEST_JOBS, else half the logical processors, at most eight. Each is a
 // browser and a dev server, and the checks wait on the page more than they compute, but they also
-// time out: half leaves room on a shared runner (2 on CI's four cores). CEDITOR_TEST_JOBS=1 runs
+// time out: half leaves room on a shared runner (2 on CI's four cores; its browser-checks job asks
+// for 3, measured in ci.yml). CEDITOR_TEST_JOBS=1 runs
 // everything one at a time, as before.
 import os from 'node:os';
 import path from 'node:path';

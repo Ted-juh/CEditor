@@ -43,6 +43,7 @@
   import NumberCell from '../properties/NumberCell.svelte';
   import TextDockEffects from '../components/typography/TextDockEffects.svelte';
   import { curvePresetsFor, curvePresetPatch } from '../utils/typographyModel.js';
+  import { measuringContext } from '../utils/measuringContext.js';
   import TextLineDecorationControls from './TextLineDecorationControls.svelte';
   import {
     DEFAULT_TEXT_FILL_GRADIENT,
@@ -610,10 +611,6 @@
   function measureTextWidth() {
     if (typeof document === 'undefined') return Number(transform?.width ?? 0);
 
-    const canvas = document.createElement('canvas');
-    const context = canvas.getContext('2d');
-    if (!context) return Number(transform?.width ?? 0);
-
     const fontSize = Number(font?.size ?? 12);
     const fontStyle = font?.style === 'Italic' ? 'italic' : 'normal';
     const fontWeight = Number(font?.weightValue ?? (font?.weight === 'Bold' ? 700 : 400));
@@ -621,7 +618,8 @@
     const letterSpacing = Number(font?.letterSpacing ?? 0);
     const content = String(text?.content ?? '');
 
-    context.font = `${fontStyle} ${fontWeight} ${fontSize}px "${fontFamily}"`;
+    const context = measuringContext(`${fontStyle} ${fontWeight} ${fontSize}px "${fontFamily}"`);
+    if (!context) return Number(transform?.width ?? 0);
     const metrics = context.measureText(content);
     const spacingWidth = Math.max(0, content.length - 1) * letterSpacing;
     return metrics.width + spacingWidth;

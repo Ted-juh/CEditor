@@ -32,6 +32,13 @@
   import { isActiveSource, activeFilterOf } from '../utils/lcdZones.js';
   import { ICON_GLYPHS, withPixelCustomFontSource } from '../utils/pixelFont.js';
   import { SECTION_DEFAULTS } from '../models/sectionDefaults.js';
+  import {
+    PIXEL_POWER_EFFECTS, PIXEL_POWER_LABELS, PIXEL_CHANGE_EFFECTS, PIXEL_CHANGE_LABELS, PIXEL_PAGE_EFFECTS, PIXEL_PAGE_LABELS,
+    PIXEL_ENTRY_EFFECTS, PIXEL_ENTRY_LABELS, PIXEL_TEST_SIGNALS, PIXEL_TEST_SIGNAL_LABELS,
+  } from '../utils/pixelEffects.js';
+  import FieldList from '../properties/FieldList.svelte';
+  // Its motion's fields, described once (models/componentMotion.js): the Animation tab draws the same.
+  import { PIXEL_MOTION_GROUPS } from '../models/componentMotion.js';
   const ICON_NAMES = Object.keys(ICON_GLYPHS);
   // Reset only appearance (never content: elements/layouts/text/sources).
   const APPEARANCE_KEYS = ['litColour', 'unlitColour', 'screenColour', 'backlightColour', 'glassTint',
@@ -466,21 +473,7 @@
       <PropertyCell label="Name" span={4} hint="Layout name, used by the Pages rules and by scripts. Scripts also reach it by its number, as listed above.">
         <input class="val" type="text" value={editLayout?.name ?? ''} oninput={(event) => renameLayout(editLayout?.id, event.target.value)} />
       </PropertyCell>
-      <PropertyCell label="Transition" span={2} hint="Animate the new layout in when switching (runtime preview).">
-        <Segmented
-          ariaLabel="Layout transition"
-          value={pixel.layoutTransition ?? 'none'}
-          options={[
-            { value: 'none', label: 'None' },
-            { value: 'fade', label: 'Fade in' },
-            { value: 'slide', label: 'Slide in' },
-          ]}
-          onchange={(v) => set('layoutTransition', v)}
-        />
-      </PropertyCell>
-      <PropertyCell label="Duration" span={2} hint="Transition length (ms).">
-        <PropertyScrub value={pixel.transitionMs ?? 250} step={50} min={0} max={2000} defaultValue={250} onchange={(value) => set('transitionMs', Math.max(0, Math.round(value)))} />
-      </PropertyCell>
+      <FieldList fields={PIXEL_MOTION_GROUPS[2].fields} values={pixel} {set} />
     {/if}
   </PropertySection>
   </div>
@@ -873,14 +866,7 @@
   {#if !dockGroup || dockGroup === 'motion'}
   <div class="screen-section" class:wide={false} data-screen-section="Animation">
   <PropertySection title="Animation" icon={Film}>
-    <PropertyCell label="Mode" span={4} hint="Dot-matrix animation played behind the elements. File = GIF/APNG or a sprite sheet; Preset = built-in effects.">
-      <select class="val" value={pixel.animMode ?? 'off'} onchange={(event) => set('animMode', event.target.value)}>
-        <option value="off">Off</option>
-        <option value="file">File (GIF / sprite sheet)</option>
-        <option value="preset">Preset</option>
-      </select>
-    </PropertyCell>
-    {#if String(pixel.animMode ?? 'off') === 'file'}
+    {#snippet animFile()}
       <PropertyCell label="File" span={4} hint="Animated GIF/APNG/WebP (decoded frame-by-frame), or one image holding sprite frames side-by-side.">
         <input class="val" type="file" accept="image/*" onchange={onPickAnim} />
       </PropertyCell>
@@ -904,25 +890,29 @@
           <button class="val add-field" type="button" onclick={() => set('animSrc', '')}>Clear animation</button>
         </PropertyCell>
       {/if}
-    {/if}
-    {#if String(pixel.animMode ?? 'off') === 'preset'}
-      <PropertyCell label="Preset" span={2} hint="Built-in dot-matrix effect.">
-        <select class="val" value={pixel.animPreset ?? 'wave'} onchange={(event) => set('animPreset', event.target.value)}>
-          <option value="wave">Wave</option>
-          <option value="scanner">Scanner</option>
-          <option value="rain">Rain</option>
-          <option value="starfield">Starfield</option>
-          <option value="spinner">Spinner</option>
-          <option value="plasma">Plasma</option>
-        </select>
+    {/snippet}
+    <FieldList fields={PIXEL_MOTION_GROUPS[3].fields} values={pixel} {set} slots={{ animFile }} />
+  </PropertySection>
+  </div>
+  {/if}
+
+  {#if !dockGroup || dockGroup === 'motion'}
+  <div class="screen-section" class:wide={false} data-screen-section="Screen effects">
+  <PropertySection title="Screen effects" icon={Sparkles}>
+    {#snippet splash()}
+      <PropertyCell label="Splash" span={2} hint="The boot splash's words, a | between lines. Empty: READY.">
+        <input class="val" type="text" value={pixel.splashText ?? ''} placeholder="READY" onchange={(event) => set('splashText', event.target.value)} />
       </PropertyCell>
-      <PropertyCell label="Speed" span={2} hint="Preset speed multiplier.">
-        <PropertyScrub value={pixel.animSpeed ?? 1} step={0.1} min={0.1} max={5} defaultValue={1} onchange={(value) => set('animSpeed', value)} />
-      </PropertyCell>
-      <PropertyCell label="Colour" span={1} hint="Hue-cycling colour for the preset.">
-        <PropertyToggle value={pixel.animColour === true} onchange={() => toggle('animColour', false)} />
-      </PropertyCell>
-    {/if}
+    {/snippet}
+    <FieldList fields={PIXEL_MOTION_GROUPS[0].fields} values={pixel} {set} slots={{ splash }} />
+  </PropertySection>
+  </div>
+  {/if}
+
+  {#if !dockGroup || dockGroup === 'motion'}
+  <div class="screen-section" class:wide={false} data-screen-section="Every element">
+  <PropertySection title="Every element" icon={Shapes}>
+    <FieldList fields={PIXEL_MOTION_GROUPS[1].fields} values={pixel} {set} />
   </PropertySection>
   </div>
   {/if}

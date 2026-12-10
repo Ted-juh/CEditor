@@ -678,6 +678,15 @@ export const SECTION_DEFAULTS = {
     cursorRow: 0,
     cursorCol: 0,
     cursorBlink: true,
+    // Screen effects (utils/lcdEffects.js; the Components showcase's LCD, phase 2): what plays in the
+    // screen itself, a cell at a time, in Preview and an exported plug-in. All off: as it always was.
+    powerOn: 'off',                // off | fade | selftest | warmup | splash: as the panel opens
+    splashText: '',                // a boot splash's words, '|' between rows ('' = READY)
+    changeEffect: 'off',           // off | roll | flash | type | ghost | decode: as its words change
+    pageEffect: 'off',             // off | wipe | slide | blank | dissolve: as its page changes
+    idleDim: 0,                    // seconds with nothing new before the backlight dims (0 = never)
+    idleLevel: 30,                 // how bright it dims to, percent
+    messageFlash: false,           // the backlight flashes twice as an overlay page comes up
     // Value-driven display: lines can contain {value}, {pct}, {bar} / {bar:N}
     // tokens that expand from this value. It's the binding target for device
     // parameters / routed component values.
@@ -827,6 +836,27 @@ export const SECTION_DEFAULTS = {
     layouts: [],
     layoutTransition: 'none',      // none | fade | slide — animate on layout switch
     transitionMs: 250,
+    // Screen effects (utils/pixelEffects.js), played on the dots in Preview and the plug-in, never
+    // on the editor's canvas. Off, every one: a display draws exactly as before.
+    powerOn: 'off',                // as the panel opens: off | fade | selftest | warmup | crt | splash
+    splashText: '',                // the boot splash's words, '|' between lines (empty: READY)
+    changeEffect: 'off',           // as an element's words change: off | roll | flash | type | ghost | decode | dissolve
+    pageEffect: 'off',             // as its page changes: off | wipe | blank | dissolve | pixelate | cascade
+    elementEntry: 'off',           // as a page shows, its elements arrive: off | slide | bounce
+    idleDim: 0,                    // seconds with nothing new before the backlight dims (0 = never)
+    idleLevel: 30,                 // how bright it dims to, percent
+    messageFlash: false,           // the backlight flashes twice as an overlay comes up
+    afterglowMs: 0,                // phosphor: a dot fades over this long as it goes out (0 = at once)
+    refreshRoll: false,            // phosphor: a brighter band rolls down the glass
+    burnIn: false,                 // phosphor: a dot lit a long while stays faintly when it goes out
+    // Settings that reach every element at once; each element's own still works.
+    scrollAll: false,              // every line too long for its box scrolls
+    blinkAll: false,               // everything on it blinks
+    smoothAll: false,              // every bar, slider and needle eases to its value
+    peakAll: false,                // every bar holds its peak
+    // A stand-in for a signal, in Preview only: elements with nothing behind them move ('' = none;
+    // program | sweep | bursts, the Meter's).
+    testSignal: '',
     pages: {
       defaultLayoutId: '',
       selectorSourceId: '',
@@ -1017,6 +1047,11 @@ export const SECTION_DEFAULTS = {
     choiceSource: 'rows',         // rows | devicePresets | factoryCatalog
     recallOnSelect: false,        // fire the bound recall action on select/confirm
     nowPlaying: false,            // mark the live/recalled row distinct from selection
+    // --- The Components showcase's motion (utils/listboxMotion.js), drawn in Preview and the player ---
+    pickFlash: false,             // the picked row flashing as the pick lands
+    pickPulse: false,             // the picked row breathing while it is picked
+    cascade: false,               // the rows arriving one after another as the panel opens
+    demo: 'off',                  // off | browse | jump: in Preview only, never in a plug-in, never sent
   },
 
   /** Meter — a read-only, value-driven level meter (bar / vertical / arc). */
@@ -1062,6 +1097,14 @@ export const SECTION_DEFAULTS = {
     // Arc geometry (orientation = arc): clockwise from 3 o'clock in SVG space.
     arcStart: 135,
     arcSweep: 270,
+    // What moves it by itself (utils/meterMotion.js). A needle's ballistics, as drawn: ms to rise to
+    // a new level and to fall back, and how far past it swings (0 to 0.5 of the move); 0 and 0, it
+    // jumps. A test signal in Preview, so it moves with nothing connected: '' none, 'program',
+    // 'sweep', 'bursts'; never in an exported plug-in.
+    riseTime: 0,
+    fallTime: 0,
+    overshoot: 0,
+    testSignal: '',
   },
 
   /** Macro — one knob driving many assignments (depth · curve · range) via fan-out. */
@@ -1094,6 +1137,25 @@ export const SECTION_DEFAULTS = {
     arcColour: 'FF5B9BD5',
     trackColour: 'FF0E0E12',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/macroMotion.js; the Components showcase's Macro). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Knob: a glow along the ring, ticks lit round it, a trail
+    // behind the pointer, the value thrown as a hand lets go.
+    ringGlow: false,
+    ringTicks: false,
+    turnTrail: false,
+    valueThrown: false,
+    // Lanes: light running along each as it moves, each following the one above, its reach, its curve.
+    laneFlow: false,
+    cascade: false,
+    reach: false,
+    curveDot: false,
+    // Links: a wire from the knob to each lane, a flash at an end, chevrons on a lane going back.
+    wires: false,
+    endFlash: false,
+    reverseMarks: false,
+    // The knob turned by itself in Preview: off | sweep | recall | wander. Drawn only, never sent, never
+    // in an exported plug-in; a hand takes it over.
+    demo: 'off',
   },
 
   /** Constellation — your preset library as a 2D map of stars; a probe recalls
@@ -1133,6 +1195,23 @@ export const SECTION_DEFAULTS = {
     probeColour: 'FFF2C94C',
     linkColour: '332A6BA8',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/constellationMotion.js; the Components showcase's Constellation). Drawn in Preview and
+    // the player only, never on the canvas and never sent. Probe: its path, ripples, lines to every star
+    // as heavy as each weighs, the recalled star flashing.
+    probeTrail: false,
+    probeRipple: false,
+    blendLines: false,
+    recallFlash: false,
+    // Stars: twinkling, a halo as big as each one's share, the recalled star's name thrown.
+    twinkle: false,
+    weightHalo: false,
+    nameThrown: false,
+    // Output: a bar per target along the foot, light along the links.
+    targetBars: false,
+    linkPulse: false,
+    // The probe moved by itself in Preview: off | drift | tour. Drawn only, never sent, never in an
+    // exported plug-in; a hand on the probe or a star takes it over.
+    demo: 'off',
   },
 
   /** Timbre — a 2D "sound map": axes are musical meanings, anchors are patches,
@@ -1166,6 +1245,23 @@ export const SECTION_DEFAULTS = {
     fieldColour: 'FF0C0C12',
     puckColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/timbreMotion.js; the Components showcase's Timbre). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Puck: its path, ripples, its glow in the blend's colours,
+    // lines to the axes.
+    puckTrail: false,
+    puckRipple: false,
+    puckTint: false,
+    crosshair: false,
+    // Anchors: lines as heavy as each weighs, each swelling with its share, the leader's name thrown.
+    weightLines: false,
+    anchorSwell: false,
+    nameThrown: false,
+    // Output: a bar per target, a ring round the puck shared by the blend.
+    targetBars: false,
+    blendRing: false,
+    // The puck moved by itself in Preview: off | wander | visit. Drawn only, never sent, never in an
+    // exported plug-in; a hand on the puck or an anchor takes it over.
+    demo: 'off',
   },
 
   /** Router — shape an incoming signal (mod wheel / aftertouch / breath / a linked
@@ -1205,6 +1301,22 @@ export const SECTION_DEFAULTS = {
     fieldColour: 'FF0A0A0F',
     gridColour: '18FFFFFF',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/routerMotion.js; the Components showcase's Router). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Input: its last two seconds, the source's lamp, its value.
+    inputHistory: false,
+    sourceLamp: false,
+    inputValue: false,
+    // Curve: the output's path, the curve lit to the input, a node flashing as the input passes it.
+    curveTrace: false,
+    curveGlow: false,
+    nodeFlash: false,
+    // Lanes: wires lit by the flow, each lane's peak held, each lane glowing.
+    laneWires: false,
+    peakHold: false,
+    laneGlow: false,
+    // The input moved by itself in Preview: off | sweep | breath. Drawn only, never sent, never in an
+    // exported plug-in; a hand on a node, or a real controller, takes it over.
+    demo: 'off',
   },
 
   /** Turing — a looping shift-register of stepped values you can lock or let
@@ -1233,6 +1345,25 @@ export const SECTION_DEFAULTS = {
     headColour: 'FFF2C94C',
     fieldColour: 'FF0E0E13',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/turingMotion.js; the Components showcase's Turing machine). Drawn in Preview and the
+    // player only, never on the canvas and never sent. Step: the step playing glowing, flashing, the steps
+    // just played lit behind it, each value thrown up as it plays.
+    headGlow: false,
+    stepFlash: false,
+    headTrail: false,
+    valueThrown: false,
+    // Chance: a step that changes flashing, its old height a ghost; how locked the loop is; the seam.
+    changeFlash: false,
+    changeGhost: false,
+    lockMeter: false,
+    loopSeam: false,
+    // Gate: its light flashing as a step opens it, the threshold across the bars, a ring as it opens.
+    gateFlash: false,
+    thresholdLine: false,
+    gateRing: false,
+    // The register drawn by itself in Preview: off | seed | drift. Drawn only, never sent, never in an
+    // exported plug-in; a hand on the bars takes it over.
+    demo: 'off',
   },
 
   /** Looper — record your own control motion as a loopable clip that replays into
@@ -1263,6 +1394,26 @@ export const SECTION_DEFAULTS = {
     gridColour: '22FFFFFF',
     playheadColour: 'FFFFFFFF',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/looperMotion.js; the Components showcase's Looper). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Loop: the lanes flashing as it comes round, a wash behind
+    // the playhead, the part played this lap lit, lamps counting the laps.
+    lapFlash: false,
+    playheadTrail: false,
+    playedLit: false,
+    lapLamps: false,
+    // Curve: the bead glowing by its value, each lane's value as a number, a spark where a curve turns,
+    // a level at each lane's end.
+    beadGlow: false,
+    readout: false,
+    peakSpark: false,
+    level: false,
+    // Record: the lane being recorded rimmed in red, the pen and its last stroke, the old take fading.
+    recGlow: false,
+    penTrail: false,
+    takeSwap: false,
+    // Takes drawn by themselves in Preview: off | draw | shapes. Drawn only, never stored or sent, never
+    // in an exported plug-in; a hand that records takes it over.
+    demo: 'off',
   },
 
   /** ChordPad — PLAYS the synth: key/scale-aware pads that emit MIDI notes.
@@ -1305,6 +1456,19 @@ export const SECTION_DEFAULTS = {
     tonicColour: 'FFF2C94C',
     minorColour: 'FF9B8AFF',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/chordArpMotion.js; the Components showcase's Chord Pad and Arp). Drawn in Preview
+    // and the player only, never on the canvas and never sent: a held chord's pad blooming, its keys
+    // lit one by one, a needle in the wheel's hub turning to it, lines from its pad to its keys, its
+    // name or numeral thrown up.
+    bloom: false,
+    strumLight: false,
+    needle: false,
+    voiceLines: false,
+    chordThrown: false,
+    romanThrown: false,
+    // A progression played on the pads by itself in Preview: off | progression. Drawn only, never
+    // sent, never in an exported plug-in; a hand takes it over.
+    demo: 'off',
   },
 
   /** Arp — PLAYS the synth: walks a set of held notes on the clock. Notes come
@@ -1358,6 +1522,17 @@ export const SECTION_DEFAULTS = {
     headColour: 'FFF2C94C',
     restColour: 'FF2A2A34',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/chordArpMotion.js; the Components showcase's Chord Pad and Arp). Drawn in Preview
+    // and the player only, never on the canvas and never sent: the head gliding, the steps just played
+    // fading behind it, its cell popping, its note lit for its gate, its name thrown up.
+    glide: false,
+    comet: false,
+    stepPop: false,
+    gateLight: false,
+    noteThrown: false,
+    // The notes walked by itself in Preview while it is not running: off | walk. Drawn only, never
+    // sent, never in an exported plug-in; Running plays for real.
+    demo: 'off',
   },
 
   /** NoteRibbon — PLAYS the synth: a strip you slide along for pitch. Scale-snap,
@@ -1398,6 +1573,26 @@ export const SECTION_DEFAULTS = {
     rootColour: 'FFF2C94C',
     touchColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/noteRibbonMotion.js; the Components showcase's Note Ribbon). Drawn in Preview and
+    // the player only, never on the canvas and never sent. The touch: the zone under it lit, a trail of
+    // where it slid, a ring where it landed, the bubble rising while held.
+    zoneGlow: false,
+    trail: false,
+    ripple: false,
+    lift: false,
+    // The notes: each one's name thrown up, the scale's degrees under its zones, the interval from the
+    // note before, the zones just played glowing as they fade.
+    noteThrown: false,
+    scaleDegrees: false,
+    interval: false,
+    afterglow: false,
+    // A bubble with the note (and its cents, gliding) on the touch; in snap mode the touch drawn pulling
+    // to its zone's centre.
+    pitchBubble: false,
+    snapPull: false,
+    // A finger on the strip by itself in Preview: off | melody | glide | arpeggio. Drawn only, never
+    // sent, never in an exported plug-in; a hand takes it over.
+    demo: 'off',
   },
 
   /** DrumPads — PLAYS the synth: a grid of fixed-note trigger pads (the MPC/Push
@@ -1463,6 +1658,29 @@ export const SECTION_DEFAULTS = {
     accentColour: 'FF5B9BD5',
     hitColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/drumPadMotion.js; the Components showcase's Drum Pads). Drawn in Preview and the
+    // player only, never on the canvas and never sent. A strike: a flash, a ripple from where it was
+    // struck, the pad sinking, light spilling onto its neighbours.
+    flash: false,
+    ripple: false,
+    press: false,
+    splash: false,
+    // Light: a held pad as bright as it was struck, a glow after it is let go, heat by how often it is
+    // struck, a pad cut by its choke group pinched out.
+    velocityLight: false,
+    afterglow: false,
+    heat: false,
+    chokeSnuff: false,
+    // Rolls and flams: each restrike strobes; a flam's grace note is a ghost before the hit.
+    rollStrobe: false,
+    flamFlash: false,
+    // Words: the drum's name or the velocity thrown up off the pad; the header's last hit slides in.
+    nameThrown: false,
+    velocityThrown: false,
+    headerTicker: false,
+    // A groove struck by itself in Preview: off | rock | breakbeat | four. Drawn only, never sent,
+    // never in an exported plug-in; a hand takes it over.
+    demo: 'off',
   },
 
   /** Panic — silence everything: the notes this panel is holding, the echoed
@@ -1521,6 +1739,20 @@ export const SECTION_DEFAULTS = {
     noteColour: 'FF39D98A',
     playColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/phraseMotion.js; the Components showcase's Phrase). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Play: the column lit, notes flashing, a trail, names thrown.
+    columnGlow: false,
+    noteFlash: false,
+    headTrail: false,
+    noteThrown: false,
+    // Shape: the contour, the sounding rows' labels lit, bar lines flashing, velocities in the cells.
+    contour: false,
+    rowLight: false,
+    barFlash: false,
+    velocityBars: false,
+    // A pattern drawn by itself in Preview: off | compose | transpose. Drawn only, never played, never in
+    // an exported plug-in; a hand painting the grid takes it over.
+    demo: 'off',
   },
 
   Setlist: {
@@ -1557,6 +1789,20 @@ export const SECTION_DEFAULTS = {
     currentColour: 'FF56CCF2',
     textColour: 'FFE8E8EE',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/setlistMotion.js; the Components showcase's Setlist). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Change: the highlight sliding, a flash, the name thrown,
+    // the header's lamp.
+    slide: false,
+    changeFlash: false,
+    nameThrown: false,
+    changeLamp: false,
+    // Ahead: the scene up next lit, a bar of how far through the set, a beat at the scene's tempo.
+    upNext: false,
+    progress: false,
+    tempoPulse: false,
+    // The setlist moved by itself in Preview: off | step | jump. Drawn only, never a scene recalled, never
+    // in an exported plug-in; a hand on a row takes it over.
+    demo: 'off',
   },
 
   Harmoniser: {
@@ -1598,6 +1844,20 @@ export const SECTION_DEFAULTS = {
     playedColour: 'FFF2C94C',    // the key you pressed
     addedColour: 'FFBB6BD9',     // the notes the harmoniser added
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/harmoniserMotion.js; the Components showcase's Harmoniser). Drawn in Preview and the
+    // player only, never on the canvas and never sent. Chord: the added notes blooming, arcs, the name
+    // thrown, the intervals.
+    bloom: false,
+    arcs: false,
+    nameThrown: false,
+    intervals: false,
+    // Keys: the sounding keys glowing, a released chord fading, the note names.
+    keyGlow: false,
+    releaseFade: false,
+    noteNames: false,
+    // Notes played by themselves in Preview: off | melody | scale. Drawn only, never sent, never in an
+    // exported plug-in; a key down takes it over.
+    demo: 'off',
   },
 
   Recorder: {
@@ -1644,6 +1904,25 @@ export const SECTION_DEFAULTS = {
     recordColour: 'FFEB5757',
     playheadColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/recorderMotion.js; the Components showcase's Recorder). Drawn in Preview and the
+    // player only, never on the canvas and never a note sent. Playback: each note lit as it plays, a glow
+    // along the playhead, each note's name thrown as it starts, its row lit in the gutter.
+    noteFlash: false,
+    headGlow: false,
+    noteThrown: false,
+    rowLight: false,
+    // Record: the face rimmed in red while recording, a note's bright tip, older passes fading, the count-in.
+    recPulse: false,
+    inkTip: false,
+    passFade: false,
+    countInBig: false,
+    // Take: a velocity stalk under each note, the melody's contour, the roll flashing at the seam.
+    velocityStalks: false,
+    contour: false,
+    seamFlash: false,
+    // A take played or recorded by itself in Preview: off | play | record. Drawn only, never a note sent,
+    // never in an exported plug-in; a hand that arms the recorder takes it over.
+    demo: 'off',
   },
 
   SplitZone: {
@@ -1682,6 +1961,115 @@ export const SECTION_DEFAULTS = {
     litColour: 'FFF2C94C',
     gapColour: 'FF3A3A46',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/splitZoneMotion.js; the Components showcase's Split Zone). Drawn in Preview and the
+    // player only, never on the canvas and never sent. Route: lines to the zone, its band flashing, its
+    // channel thrown, where a transposed note lands.
+    routeLines: false,
+    bandFlash: false,
+    channelThrown: false,
+    landing: false,
+    // Zones: the split points marked, the keys tinted, each band's count.
+    edgeMarks: false,
+    zoneTint: false,
+    bandCounts: false,
+    // Moved by itself in Preview: off | play | split. Drawn only, never sent, never in an exported plug-in;
+    // a key down or a split point held takes it over.
+    demo: 'off',
+  },
+
+  // A Progress bar's motion (utils/progressMotion.js; the Components showcase's Progress bar), drawn by the
+  // meter's renderer in Preview and the player. A Progress bar sends nothing.
+  // A Group's or a Container's motion (utils/frameMotion.js; the Components showcase's Group and Container),
+  // drawn in Preview and the player only: a light round the border, brackets, a glow, the frame lit while a
+  // hand is inside, what it holds arriving one after another. At these defaults this section is nothing at all.
+  Frame: {
+    _type: 'Frame',
+    accentColour: 'FF5B9BD5',     // the light's, the brackets', the glow's
+    trace: false,                 // a light running round the border
+    brackets: false,              // brackets drawn in at the corners as the panel opens
+    glow: false,                  // the border glowing, breathing
+    lit: false,                   // the frame lit while a hand is on something inside it
+    cascade: false,               // what it holds arriving one after another as the panel opens
+    demo: 'off',                  // off | spotlight: a light from control to control, in Preview only
+  },
+
+  // An Image's motion (utils/imageMotion.js; the Components showcase's Image), drawn in Preview and the
+  // player only: the picture drifting, developing or wiped on, a sheen, a tilt toward a hand. An Image sends
+  // nothing, and at these defaults this section is nothing at all.
+  Image: {
+    _type: 'Image',
+    drift: false,                 // slowly zooming and panning across
+    develop: false,               // from grey, soft and pale to itself as the panel opens
+    reveal: false,                // wiped on as the panel opens
+    sheen: false,                 // a sheen sweeping across now and then
+    tilt: false,                  // tilting toward the pointer, a glare where it is
+    demo: 'off',                  // off | look: a hand going round, in Preview only, never in a plug-in
+  },
+
+  Progress: {
+    _type: 'Progress',
+    stripes: false,               // stripes running along the fill
+    shimmer: false,               // a light sweeping along the fill now and then
+    doneFlash: false,             // the bar flashing as it fills
+    milestones: false,            // a mark at each quarter, lit as the fill passes it
+    percent: false,               // the percentage riding at the fill's end
+    demo: 'off',                  // off | load | stages: in Preview only, as a test signal, never in a plug-in
+  },
+
+  // A Number's or a Range's motion (utils/spinnerMotion.js; the Components showcase's Number and Range),
+  // drawn over the spinner in Preview and the player, never sent. Its fields are native fields in Preview,
+  // where the text engine cannot cut the letters, so what plays as the value changes is drawn round them.
+  Spinner: {
+    _type: 'Spinner',
+    fieldFlash: false,            // the field flashing as the value changes
+    oldValue: false,              // the old number floating away the way the value went
+    riseGlow: false,              // the field's edge on that side glowing
+    stepFlash: false,             // the stepper the value went by flashing
+    deltaThrown: false,           // the change thrown up from the field, +1
+    rangeBar: false,              // a bar along the foot: to the value, or from low to high
+    demo: 'off',                  // off | count | wander: in Preview only, never in a plug-in
+  },
+
+  // A Text input's motion (utils/textInputMotion.js; the Components showcase's Text input), drawn round the
+  // field in Preview and the player, never sent: only a commit sends, and the Demo commits nothing.
+  TextInput: {
+    _type: 'TextInput',
+    focusRing: false,             // a ring round the field while it has focus
+    focusLine: false,             // a line drawn on under it while it has focus
+    floatLabel: false,            // its name (the placeholder) floated above it while there are words in it
+    keyFlash: false,              // the field's edge flashing at each key
+    letterCount: false,           // the count of letters in it
+    commitFlash: false,           // the field flashing as a commit lands
+    demo: 'off',                  // off | type | words: in Preview only, never in a plug-in
+    demoWords: '',                // the Demo's words, comma-separated; '' = a few patch names
+  },
+
+  // A Combobox's motion (utils/comboboxMotion.js; the Components showcase's Combobox), drawn over the box
+  // and on its list in Preview and the player, never sent. What its words do as the choice changes is
+  // the text engine's and needs nothing here.
+  Combobox: {
+    _type: 'Combobox',
+    arrowTurn: false,             // the arrow turned over while the list is open
+    listDrop: false,              // the list dropping open, its rows one after another
+    highlightGlide: false,        // the highlight gliding from row to row
+    pickFlash: false,             // the box flashing as a choice lands
+    optionDots: false,            // a dot for each option along the foot, the chosen lit
+    optionCount: false,           // the choice's place counted, 3/8
+    demo: 'off',                  // off | step | jump: in Preview only, never in a plug-in
+  },
+
+  // A Label's motion (utils/labelMotion.js; the Components showcase's Label), drawn over its words in
+  // Preview and the player, never sent: a Label sends nothing. The text engine's effects are its other
+  // presets and need nothing here.
+  Label: {
+    _type: 'Label',
+    inkUnderline: false,          // an underline drawn on as the words arrive and change
+    marker: false,                // a highlighter stroke swept on behind them
+    caret: false,                 // a caret blinking after the last letter
+    marquee: false,               // words too long for the label scrolled across and back
+    demo: 'off',                  // off | words | type: in Preview only, never in a plug-in
+    demoWords: '',                // the Demo's words after the label's own, comma-separated; '' = ours
+    markerColour: 'FFFFD54A',
   },
 
   Panic: {
@@ -1699,6 +2087,18 @@ export const SECTION_DEFAULTS = {
     borderColour: 'FFE05C5C',
     labelColour: 'FFF2C94C',
     flashColour: 'FFE05C5C',
+    // MOTION (utils/panicMotion.js; the Components showcase's Panic). Drawn in Preview and the player only,
+    // never on the canvas and never sent. Alarm: hazard stripes, a beacon, the channels it reaches.
+    hazard: false,
+    beacon: false,
+    scopeTicks: false,
+    // Fire: a shockwave, the channels lit in turn, a tick and "sent".
+    shockwave: false,
+    channelSweep: false,
+    sentTick: false,
+    // A fire drill in Preview: off | drill. Drawn only, never sent, never in an exported plug-in; a real
+    // press takes it over.
+    demo: 'off',
   },
 
   /** Transport — the master clock. Everything time-based used to run on its own
@@ -1732,6 +2132,25 @@ export const SECTION_DEFAULTS = {
     accentColour: 'FF39D98A',
     beatColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/transportMotion.js; the Components showcase's Transport). Drawn in Preview and the
+    // player only, never on the canvas, and never anything the clock does. The beat: the face flashing,
+    // a lamp per beat of the bar, a metronome's needle, a ring from the play button as a bar begins.
+    beatFlash: false,
+    beatLamps: false,
+    pendulum: false,
+    downbeatRing: false,
+    // The position: the bar rolling over, a line through the bar, where it is in its loop, the count-in
+    // thrown up.
+    barOdometer: false,
+    barProgress: false,
+    loopSweep: false,
+    countInThrown: false,
+    // The tempo pulsing on the beat; the off-beats drawn as late as the swing plays them.
+    tempoPulse: false,
+    swingLean: false,
+    // A clock drawn running by itself in Preview: off | run | countin. Never the real clock, never in an
+    // exported plug-in; Play runs the real one in its place.
+    demo: 'off',
   },
 
   /** Constraint — linked parameters that always preserve a relationship the synth
@@ -1754,6 +2173,20 @@ export const SECTION_DEFAULTS = {
     trackColour: '18FFFFFF',
     linkColour: '55F2C94C',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/constraintMotion.js; the Components showcase's Constraint). Drawn in Preview and the
+    // player only, never on the canvas and never sent. Rule: arrows on the bars pushed, a sum stacked,
+    // light along the chain, the badge flashing.
+    pushArrows: false,
+    sumStack: false,
+    chainPulse: false,
+    badgeFlash: false,
+    // Bars: ghosts of the heights before a move, the driven bar glowing, the deltas.
+    ghosts: false,
+    driverGlow: false,
+    deltas: false,
+    // The bars dragged by themselves in Preview: off | drag | cycle. Drawn only, never sent, never in an
+    // exported plug-in; a hand on a bar takes it over.
+    demo: 'off',
   },
 
   /** Kinetic — a physics "bouncing ball": gravity + wall-bounce + drag drive a
@@ -1777,6 +2210,24 @@ export const SECTION_DEFAULTS = {
     trailColour: '6639D98A',
     wallColour: '332A6BA8',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/kineticMotion.js; the Components showcase's Kinetic). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Ball: squashed and stretched, hotter the faster, ghosts,
+    // an arrow for its velocity.
+    squash: false,
+    speedGlow: false,
+    ghosts: false,
+    velocityArrow: false,
+    // Walls: the wall it hits flashing, a ring from the impact, the bounces counted.
+    wallFlash: false,
+    impactRing: false,
+    bounceCount: false,
+    // Output: lines to the edges where x and y are read, a speed meter, a lamp for the bounce gate.
+    crosshair: false,
+    speedMeter: false,
+    gateLamp: false,
+    // A ball of its own moved in Preview: off | fling | tilt. Drawn only, never sent, never in an
+    // exported plug-in; a hand flinging the real ball takes it over.
+    demo: 'off',
   },
 
   /** Orbit — a spatial poly-LFO: satellites orbit a centre, each emitting a live
@@ -1807,6 +2258,24 @@ export const SECTION_DEFAULTS = {
     ringColour: '332A6BA8',
     centreColour: 'FF3A3A44',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/orbitMotion.js; the Components showcase's Orbit). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Paths: each ring lit behind its satellite, a ring flashing
+    // as its satellite comes round, the hub pulsing each cycle, ticks round the edge as satellites pass.
+    pathArc: false,
+    lapFlash: false,
+    hubPulse: false,
+    edgeTicks: false,
+    // Output: a meter for each satellite, a spark at the top of its swing, its shadow, a scope.
+    meters: false,
+    peakSpark: false,
+    shadow: false,
+    scope: false,
+    // Links: lines between satellites by how close they are, a flash where two line up.
+    links: false,
+    lineUp: false,
+    // The orbit moved by itself in Preview: off | drag | speed. Drawn only, never sent, never in an
+    // exported plug-in; a hand dragging a satellite takes it over.
+    demo: 'off',
   },
 
   /** Ribbon — a 1-D absolute-touch strip / pitch-mod wheel with return-to-rest. */
@@ -1839,6 +2308,31 @@ export const SECTION_DEFAULTS = {
     glowColour: '885B9BD5',
     wheelColour: 'FF2A2A2A',
     labelColour: 'FFB9B9B9',
+    // Motion (utils/wheelMotion.js; docs/design/component-presets.md, The pitch and mod wheels): how
+    // the wheel or strip draws what it is doing, in Preview and the player only (the readout's unit
+    // and bend range everywhere, as the readout itself is), never a value sent. All off, so a wheel
+    // draws as it always has. The Demo moves the drawn wheel by itself in Preview only, never in an
+    // exported plug-in, until a hand takes it.
+    rollRidges: false,
+    settle: false,
+    lift: false,
+    detentTick: false,
+    bendLight: false,
+    fillRail: false,
+    centreLamp: false,
+    ledLadder: false,
+    readoutUnit: 'plain',         // plain | semitones | midi
+    bendRange: 2,                 // semitones either way, for the semitone readout and ticks
+    throwValues: false,
+    bendArc: false,
+    echo: false,
+    ticks: false,
+    // The touch strip's own (the Components showcase's Touch strip): rings where a finger lands, its trail
+    // as it slides, a glow under it. Only on the flat strip; a wheel is turned, not touched at a place.
+    touchRings: false,
+    fingerTrail: false,
+    touchGlow: false,
+    demo: 'off',                  // off | vibrato | swell | sweep | tap (the strip's)
   },
 
   /**
@@ -1887,6 +2381,20 @@ export const SECTION_DEFAULTS = {
     displayColour: 'FF0B0B0B',
     displayTextColour: 'FF7FD8B4',
     borderColour: 'FF000000',
+    // MOTION (utils/numpadMotion.js; the Components showcase's Numpad). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Keys: a flash, a ring, the digit flying to the readout.
+    pressFlash: false,
+    keyRipple: false,
+    digitFlight: false,
+    // Display: a cursor while typing, a flash on Enter (a shake when refused), the value rolling in, a
+    // bar of where it sits in its range.
+    cursor: false,
+    commitFlash: false,
+    valueRoll: false,
+    rangeBar: false,
+    // Typing by itself in Preview: off | type | mistype. Drawn only, never sent, never in an exported
+    // plug-in; a key pressed takes it over.
+    demo: 'off',
   },
 
   /** Crossfader — a 1-D A/B blend with a curve law + centre detent. */
@@ -1921,6 +2429,25 @@ export const SECTION_DEFAULTS = {
     handleColour: 'FFF2F2F2',
     detentColour: '55FFFFFF',
     labelColour: 'FFB9B9B9',
+    // MOTION (utils/crossfaderMotion.js; the Components showcase's Crossfader). Drawn in Preview and the
+    // player only, never on the canvas and never sent. The handle: rising under the hand, a tick of
+    // light snapping into the centre detent, a shudder arriving at its spring's rest, ghosts of where it
+    // just was.
+    lift: false,
+    detentSnap: false,
+    settle: false,
+    scratchTrail: false,
+    // The blend: each end lit by its gain, a wash in the two sides' colours, a flash at an end as the
+    // handle reaches it.
+    sideGlow: false,
+    blendWash: false,
+    cutFlash: false,
+    // Words: the blend said off | percent | decibels, and a side's name thrown up at its end.
+    readout: 'off',
+    sideThrown: false,
+    // The handle moved by itself in Preview: off | sweep | cuts | drift. Drawn only, never sent, never
+    // in an exported plug-in; a hand takes it over.
+    demo: 'off',
   },
 
   /** Joystick — an XY vector pad: a puck blending four corners + X/Y axes. */
@@ -1958,6 +2485,28 @@ export const SECTION_DEFAULTS = {
     trailColour: '665B9BD5',
     cornerColour: 'FFF2C94C',
     labelColour: 'FFB9B9B9',
+    // Motion (utils/joystickMotion.js; the Components showcase's XY pad). Drawn only, in Preview and
+    // the player, never sent; all off, so a pad that sets none draws as it always has.
+    growHand: false,              // the puck grows under the hand
+    touchRipple: false,           // a ring spreads from a touch
+    heldGlow: false,              // the puck glows while held
+    stretch: false,               // it stretches along a fast move
+    settle: false,                // a small bounce as it comes to rest
+    trailStyle: 'line',           // line (by points, as before) | comet | ribbon | dots | echo | ink
+    litGrid: false,               // grid lines lit near the puck
+    gridRipple: false,            // a ripple across the grid from a touch
+    quadrantTint: false,          // the quadrant it is in, tinted
+    drawOn: false,                // the pad drawn in as the panel opens
+    cornerWeights: false,         // each corner's mark grown by its share of the blend
+    nearestCorner: false,         // the nearest corner lit, its name thrown as it changes
+    blendReadout: false,          // each corner's share in per cent
+    coordinates: false,           // X and Y beside the puck
+    rulers: false,                // X and Y where the crosshair meets the edges
+    throwValues: false,           // X and Y thrown as the hand lets go
+    axisNames: false,             // the axes named along the edges
+    xName: '',                    // their names; empty: what X and Y are bound to, else X and Y
+    yName: '',
+    demo: 'off',                  // off | circle | figure8 | scribble: in Preview only, drawn, never sent
   },
 
   /** Matrix — a modulation routing grid: sources (rows) × destinations (cols). */
@@ -1983,6 +2532,21 @@ export const SECTION_DEFAULTS = {
     negColour: 'FFEB5757',      // negative amount
     labelColour: 'FFB9B9B9',
     activeColour: 'FFFFFFFF',
+    // MOTION (utils/matrixMotion.js; the Components showcase's Matrix). Drawn in Preview and the player
+    // only, never on the canvas and never sent. Routes: a pulse along each, each cell glowing by its
+    // depth, each source's name pulsing, under each destination how much reaches it.
+    routePulse: false,
+    cellGlow: false,
+    sourcePulse: false,
+    destinationSum: false,
+    // Under the hand: the amount thrown up as it lets go of a cell; the cell, its row and its column lit
+    // while held; a cell set from outside flashing.
+    valueThrown: false,
+    activeHalo: false,
+    changeFlash: false,
+    // The amounts moved by themselves in Preview: off | sweep | patch. Drawn only, never sent, never in
+    // an exported plug-in; a hand takes it over.
+    demo: 'off',
   },
 
   /** Envelope — a draggable breakpoint / curve editor (ADSR, MSEG, …). */
@@ -2028,6 +2592,26 @@ export const SECTION_DEFAULTS = {
     gridColour: '18FFFFFF',
     sustainColour: 'FFF2C94C',
     playheadColour: 'FFFFFFFF',
+    // Motion (utils/envelopeMotion.js; the Components showcase's Envelope). Drawn only, never sent;
+    // off, every one, so an envelope draws as it always did.
+    playOn: 'off',                // off | notes: the playhead runs itself on the panel's notes and MIDI in
+    demo: false,                  // in Preview only: notes of its own, so it runs with nothing plugged in
+    holdMode: 'sustain',          // sustain | loop: what a held note does at the sustain point
+    legato: false,                // a note while another is held carries on rather than starting again
+    trace: 'dot',                 // dot | comet | glow: how the playhead looks
+    levelLines: false,            // guides from the playhead to both axes, its level beside them
+    sweepFill: false,             // the fill lit up to the playhead
+    lightStage: false,            // the segment playing lit
+    pointPulse: false,            // a point pulses as the playhead passes it
+    sustainBreath: false,         // the sustain line breathes while a note is held there
+    stageNames: false,            // a stage's name thrown from its point as it begins
+    morphMs: 0,                   // a new shape eased into over this long (0 = at once)
+    ghost: false,                 // the old shape left fading when the shape changes
+    drawOn: false,                // the curve drawn on as the panel opens
+    pointsIn: false,              // the points popping in one after another as the panel opens
+    growHand: false,              // the point under the hand, and the one dragged, grow
+    dragReadout: false,           // the dragged point's time and level beside it
+    dragGuides: false,            // guides from the dragged point to both axes
   },
 
   /** Parts — named internal sub-elements for advanced controls. */
@@ -2064,6 +2648,22 @@ export const SECTION_DEFAULTS = {
     scale: 'major',
     showLabels: true,             // C3, C4… on the C keys
     padding: 6,
+    // How a key goes down and lights (utils/keyboardLayout.js keyboardLook; the Keyboard showcase).
+    // Drawing only: what a key sends is untouched. The defaults draw a key as it always was.
+    keyTravel: 'flat',            // flat | dip (a front lip that closes up, a shadow from behind)
+    pressMs: 40,                  // how long a key takes to go down, 0-400
+    releaseMs: 90,                // and to come up, 0-1200
+    spring: 0,                    // how far past rest it comes back up, 0-1
+    keyGlow: 0,                   // a glow of the held colour round a held key, 0-1
+    colourBy: 'held',             // held | velocity | pitch
+    afterglowMs: 0,               // how long a let-go key's light fades, 0-3000
+    lightGuide: false,            // a lamp above each key, lit while it sounds
+    // Notes shown that the keyboard did not play: what arrives on MIDI in (show only, never sent;
+    // off, as a synth that echoes back would light every key twice), and a demo that plays in
+    // Preview only, as a meter's test signal does, lighting keys and sending nothing.
+    echo: false,
+    echoChannel: 0,               // 0 = every channel
+    demo: 'off',                  // off | phrase | chords
     // Colours.
     whiteColour: 'FFE8E8E8',
     blackColour: 'FF1A1A1A',
@@ -2114,6 +2714,28 @@ export const SECTION_DEFAULTS = {
     playheadColour: '885B9BD5',
     gridColour: 'FF2E2E36',
     labelColour: 'FFB9B9B9',
+    // Steps switched by hand in Preview and the player: a click toggles one, a drag paints a run
+    // (as the Phrase's do). Off leaves the pattern to the editor.
+    editable: true,
+    // Motion (utils/stepSequencerMotion.js; docs/design/component-presets.md, The Step Sequencer):
+    // how it draws what it plays, in Preview and the player only, never a note or a message. All off,
+    // so a sequencer draws as it always has. The Demo walks the pattern by itself, drawn and never
+    // sent, in Preview only and never in an exported plug-in.
+    playheadStyle: 'column',      // column | line | ring
+    glide: false,
+    comet: false,
+    trigger: 'none',              // none | flash | pop | ripple | decay
+    rowLight: false,
+    beatFlash: false,
+    downbeat: false,
+    cycleSweep: false,
+    velocityHeight: false,
+    stepCount: false,
+    notesThrown: false,
+    barBeat: false,
+    stepPop: false,
+    paintTrail: false,
+    demo: false,
   },
 
   /**
@@ -2142,6 +2764,13 @@ export const SECTION_DEFAULTS = {
     textColour: 'FFDDDDDD',
     litColour: 'FF3A5A80',
     litTextColour: 'FFFFFFFF',
+    // Its motion (utils/menuBarMotion.js; the Components showcase's Menu Bar), drawn in Preview and the
+    // player: a line to the title lit, a flash and a ring from a title as its menu opens, and the Demo's
+    // titles lit in turn (Preview only). All off: a bar draws as it always has.
+    indicator: false,
+    titleFlash: false,
+    titleRipple: false,
+    demo: 'off',                  // off | tour
     rows: [],
   },
 
@@ -2170,6 +2799,17 @@ export const SECTION_DEFAULTS = {
     activeTabColour: 'FF3A5A80',
     labelColour: 'FFB9B9B9',
     activeLabelColour: 'FFFFFFFF',
+    // Its motion (utils/tabMotion.js; the Components showcase's Tab container), drawn in Preview and the
+    // player. Strip: a bar sliding to the tab showing, the new tab flashing, a ring from it. Page: sliding in,
+    // fading in, its name thrown, a dot per page. The Demo (Tour) pages through it in Preview only, drawn.
+    indicator: false,
+    tabFlash: false,
+    tabRipple: false,
+    pageSlide: false,
+    pageFade: false,
+    nameThrown: false,
+    pageDots: false,
+    demo: 'off',
   },
 
   /**
@@ -2191,6 +2831,18 @@ export const SECTION_DEFAULTS = {
     // Colours.
     trackColour: 'FF1A1A1A',
     thumbColour: 'FF454550',
+    // Its motion (utils/scrollMotion.js; the Components showcase's Scroll area), drawn in Preview and the
+    // player. Content: gliding, springing back past an end, fading at an edge with more past it. Bar: the
+    // thumb lit while it scrolls, how far in the corner, a chevron saying there is more. The Demo (Browse,
+    // Drift) moves the content in Preview only, drawn; the accent is the light's, the chevron's.
+    accentColour: 'FF5B9BD5',
+    glide: false,
+    bounce: false,
+    edgeFade: false,
+    thumbGlow: false,
+    readout: false,
+    hint: false,
+    demo: 'off',
   },
 
   /**
@@ -2219,6 +2871,14 @@ export const SECTION_DEFAULTS = {
     strokeWidth: 1,
     strokeStyle: 'solid',    // solid | dashed | dotted
     strokeDash: 6,
+    // Its motion (utils/shapeMotion.js; the Components showcase's Shape), drawn in Preview and the player.
+    drawOn: false,           // the outline drawn on as the panel opens
+    dashMarch: false,        // dashes marching round the outline
+    trace: false,            // a bright trace running along the outline
+    spin: false,             // turning slowly about its centre
+    ripple: false,           // rings of its outline spreading from it
+    glow: false,             // a glow breathing about it
+    demo: 'off',             // off | morph: in Preview only, never in a plug-in
   },
 
   /** Bindings — value-driven mappings into root or part properties. */

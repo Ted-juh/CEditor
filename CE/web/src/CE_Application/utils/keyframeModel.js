@@ -231,10 +231,12 @@ export function removeKeyframes(target, indexes) {
 
 // --- Triggers -----------------------------------------------------------------------------------
 
-// State names are compared the way a transition's are (readTrigger, utils/interactionRuntime.js):
-// lower-cased. The runtime reports the active states as the States keys are written ("Hover") and
-// the tab's chips write them lower-cased ("hover"); compared as written, a sequence on any state
-// with a capital in its key never fired.
+// State names are compared the way a transition's are (readTrigger, utils/interactionRuntime.js,
+// and keyframeAnimation.js): lower-cased. The runtime reports the active states as the States keys
+// are written ("Hover") and the tab's chips write them lower-cased ("hover"); compared as written, a
+// sequence on any state with a capital in its key never fired, while tests that passed lower-case
+// names on both sides went on passing. Found on both branches, building the States tab's Motion
+// slots and in review (2026-11-24).
 const names = (list) => (Array.isArray(list) ? list.map((v) => String(v ?? '').trim().toLowerCase()).filter(Boolean) : []);
 const any = (list) => list.length === 0 || list.includes('*');
 

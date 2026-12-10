@@ -1,0 +1,382 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "6b05e04c-c0b5-4e1a-9f3d-6b05e04c6b05",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Tab container Demo",
+  "scriptId": "component_tab-container-demo",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 354,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF10161C",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Tour.page",
+      "label": "Tour Page",
+      "controlName": "Tour",
+      "path": "Tour.page",
+      "min": 0,
+      "max": 2,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "OSC",
+        "FILTER",
+        "AMP"
+      ],
+      "choiceValues": [
+        "OSC",
+        "FILTER",
+        "AMP"
+      ],
+      "choiceMode": "index",
+      "section": "TabContainer",
+      "field": "pageIndex",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "TourOsc1.value",
+      "label": "TourOsc1",
+      "controlName": "TourOsc1",
+      "path": "TourOsc1.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "TourOsc2.value",
+      "label": "TourOsc2",
+      "controlName": "TourOsc2",
+      "path": "TourOsc2.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "TourFilter1.value",
+      "label": "TourFilter1",
+      "controlName": "TourFilter1",
+      "path": "TourFilter1.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "TourFilter2.value",
+      "label": "TourFilter2",
+      "controlName": "TourFilter2",
+      "path": "TourFilter2.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "TourFilter3.value",
+      "label": "TourFilter3",
+      "controlName": "TourFilter3",
+      "path": "TourFilter3.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "flightdeck"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1785547212000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Tab container · Demo","_children":{"Fill":{"colour":"FFEAF0F5"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1785547212001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the pages in turn, drawn in Preview only, never sent, never in a plug-in. Click a tab to take over.","_children":{"Fill":{"colour":"FFAAB6C0"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Tour","id":"ctrl_1785547212002","description":"Tour: the pages in turn, drawn, never sent.","controlType":"TabContainer"},
+        "Transform": {"x":436,"y":112,"width":236,"height":128},
+        "TabContainer": {"stripSize":24,"pages":[{"id":"osc","label":"OSC"},{"id":"filter","label":"FILTER"},{"id":"amp","label":"AMP"}],"demo":"tour"},
+        "Animations": {"presetSettings":{"ce:tab-container:tour":{"revision":1,"fields":{"TabContainer.demo":"tour"}}}},
+        "Children": {
+          "_children": {
+            "ctrl_1785547212003": {
+              "_children": {
+                "Core": {"name":"TourOsc1","id":"ctrl_1785547212003","tabPageId":"osc","controlType":"Knob"},
+                "Transform": {"x":44,"y":20,"width":52,"height":52},
+                "Behavior": {"value":0.3}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1785547212004": {
+              "_children": {
+                "Core": {"name":"TourOsc2","id":"ctrl_1785547212004","tabPageId":"osc","controlType":"Knob"},
+                "Transform": {"x":128,"y":20,"width":52,"height":52},
+                "Behavior": {"value":0.7}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1785547212005": {
+              "_children": {
+                "Core": {"name":"TourFilter1","id":"ctrl_1785547212005","tabPageId":"filter","controlType":"Slider"},
+                "Transform": {"x":52,"y":12,"width":22,"height":76},
+                "Behavior": {"value":0.25}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1785547212006": {
+              "_children": {
+                "Core": {"name":"TourFilter2","id":"ctrl_1785547212006","tabPageId":"filter","controlType":"Slider"},
+                "Transform": {"x":98,"y":12,"width":22,"height":76},
+                "Behavior": {"value":0.6}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1785547212007": {
+              "_children": {
+                "Core": {"name":"TourFilter3","id":"ctrl_1785547212007","tabPageId":"filter","controlType":"Slider"},
+                "Transform": {"x":144,"y":12,"width":22,"height":76},
+                "Behavior": {"value":0.85}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1785547212008": {
+              "_children": {
+                "Core": {"name":"TourAmp1","id":"ctrl_1785547212008","tabPageId":"amp","controlType":"Button"},
+                "Transform": {"x":30,"y":34,"width":72,"height":28},
+                "Text": {"content":"Mono"}
+              },
+              "_type": "Control"
+            },
+            "ctrl_1785547212009": {
+              "_children": {
+                "Core": {"name":"TourAmp2","id":"ctrl_1785547212009","tabPageId":"amp","controlType":"Button"},
+                "Transform": {"x":114,"y":34,"width":72,"height":28},
+                "Text": {"content":"Glide"}
+              },
+              "_type": "Control"
+            }
+          }
+        }
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TourCaption","id":"ctrl_1785547212010","controlType":"Label"},
+        "Transform": {"x":433,"y":252,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Tour","_children":{"Fill":{"colour":"FFEAF0F5"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TourHow","id":"ctrl_1785547212011","controlType":"Label"},
+        "Transform": {"x":433,"y":274,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FF7CE0A3"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TourWhat","id":"ctrl_1785547212012","controlType":"Label"},
+        "Transform": {"x":435,"y":292,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the pages in turn, drawn, never sent","_children":{"Fill":{"colour":"FFAAB6C0"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:tab-container:tour",
+      "name": "Tour",
+      "category": "Tab container",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TabContainer.demo": "tour"
+      }
+    }
+  ]
+}

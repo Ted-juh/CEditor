@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "6df4222f",
+  "fingerprint": "b4b56b37",
   "set": {
     "id": "ember",
     "name": "Ember",
@@ -71,6 +71,7 @@
       "border.field": "666A5A4C",
       "border.mixed": "FFE6C15A",
       "panel.surface": "FF2A2320",
+      "control.readout": "{control.cap}",
       "section.surface": "FF211B19"
     },
     "lamp": {
@@ -1064,6 +1065,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Barlow Semi Condensed",
           "Background.Fill.gradientEnabled": false,
@@ -1093,6 +1095,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Barlow Semi Condensed",
           "Background.Fill.gradientEnabled": false,
@@ -1163,6 +1166,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": true,

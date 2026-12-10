@@ -1,0 +1,575 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "6ed83905-c0b5-4e1a-9f3d-6ed839056ed8",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Pixel Display Screens",
+  "scriptId": "component_pixel-screens",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 826,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF4F5A3C",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "field"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1759664133000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pixel Display · Screens","_children":{"Fill":{"colour":"FFF1EBDC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1759664133001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"its own layer of dots, behind whatever is placed on it. Each display wears one built-in preset: Preview (F5) plays it.","_children":{"Fill":{"colour":"FFDCD6C6"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Wave","id":"ctrl_1759664133002","description":"Wave: a wave rolls across the dots.","controlType":"PixelDisplay"},
+        "Transform": {"x":60,"y":96,"height":136},
+        "Pixel": {"animMode":"preset"},
+        "Animations": {"presetSettings":{"ce:pixel:wave":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"wave","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WaveCaption","id":"ctrl_1759664133003","controlType":"Label"},
+        "Transform": {"x":40,"y":244,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Wave","_children":{"Fill":{"colour":"FFF1EBDC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WaveHow","id":"ctrl_1759664133004","controlType":"Label"},
+        "Transform": {"x":40,"y":266,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFFC9A0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WaveWhat","id":"ctrl_1759664133005","controlType":"Label"},
+        "Transform": {"x":44,"y":284,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a wave rolls across the dots","_children":{"Fill":{"colour":"FFDCD6C6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Scanner","id":"ctrl_1759664133006","description":"Scanner: a bar sweeps back and forth.","controlType":"PixelDisplay"},
+        "Transform": {"x":380,"y":96,"height":136},
+        "Pixel": {"animMode":"preset","animPreset":"scanner"},
+        "Animations": {"presetSettings":{"ce:pixel:scanner":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"scanner","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScannerCaption","id":"ctrl_1759664133007","controlType":"Label"},
+        "Transform": {"x":360,"y":244,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Scanner","_children":{"Fill":{"colour":"FFF1EBDC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScannerHow","id":"ctrl_1759664133008","controlType":"Label"},
+        "Transform": {"x":360,"y":266,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFFC9A0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScannerWhat","id":"ctrl_1759664133009","controlType":"Label"},
+        "Transform": {"x":364,"y":284,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a bar sweeps back and forth","_children":{"Fill":{"colour":"FFDCD6C6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Rain","id":"ctrl_1759664133010","description":"Rain: dots fall down the screen.","controlType":"PixelDisplay"},
+        "Transform": {"x":700,"y":96,"height":136},
+        "Pixel": {"animMode":"preset","animPreset":"rain"},
+        "Animations": {"presetSettings":{"ce:pixel:rain":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"rain","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RainCaption","id":"ctrl_1759664133011","controlType":"Label"},
+        "Transform": {"x":680,"y":244,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Rain","_children":{"Fill":{"colour":"FFF1EBDC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RainHow","id":"ctrl_1759664133012","controlType":"Label"},
+        "Transform": {"x":680,"y":266,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFFC9A0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RainWhat","id":"ctrl_1759664133013","controlType":"Label"},
+        "Transform": {"x":684,"y":284,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"dots fall down the screen","_children":{"Fill":{"colour":"FFDCD6C6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Starfield","id":"ctrl_1759664133014","description":"Starfield: stars stream past.","controlType":"PixelDisplay"},
+        "Transform": {"x":60,"y":336,"height":136},
+        "Pixel": {"animMode":"preset","animPreset":"starfield"},
+        "Animations": {"presetSettings":{"ce:pixel:starfield":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"starfield","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StarfieldCaption","id":"ctrl_1759664133015","controlType":"Label"},
+        "Transform": {"x":40,"y":484,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Starfield","_children":{"Fill":{"colour":"FFF1EBDC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StarfieldHow","id":"ctrl_1759664133016","controlType":"Label"},
+        "Transform": {"x":40,"y":506,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFFC9A0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StarfieldWhat","id":"ctrl_1759664133017","controlType":"Label"},
+        "Transform": {"x":44,"y":524,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"stars stream past","_children":{"Fill":{"colour":"FFDCD6C6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Spinner","id":"ctrl_1759664133018","description":"Spinner: a spinner turns, as a screen does while it waits.","controlType":"PixelDisplay"},
+        "Transform": {"x":380,"y":336,"height":136},
+        "Pixel": {"animMode":"preset","animPreset":"spinner"},
+        "Animations": {"presetSettings":{"ce:pixel:spinner":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"spinner","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpinnerCaption","id":"ctrl_1759664133019","controlType":"Label"},
+        "Transform": {"x":360,"y":484,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Spinner","_children":{"Fill":{"colour":"FFF1EBDC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpinnerHow","id":"ctrl_1759664133020","controlType":"Label"},
+        "Transform": {"x":360,"y":506,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFFC9A0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SpinnerWhat","id":"ctrl_1759664133021","controlType":"Label"},
+        "Transform": {"x":364,"y":524,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a spinner turns, as a screen does while it waits","_children":{"Fill":{"colour":"FFDCD6C6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Plasma","id":"ctrl_1759664133022","description":"Plasma: a plasma pattern swirls.","controlType":"PixelDisplay"},
+        "Transform": {"x":700,"y":336,"height":136},
+        "Pixel": {"animMode":"preset","animPreset":"plasma"},
+        "Animations": {"presetSettings":{"ce:pixel:plasma":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"plasma","Pixel.animSpeed":1,"Pixel.animColour":false}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PlasmaCaption","id":"ctrl_1759664133023","controlType":"Label"},
+        "Transform": {"x":680,"y":484,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Plasma","_children":{"Fill":{"colour":"FFF1EBDC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PlasmaHow","id":"ctrl_1759664133024","controlType":"Label"},
+        "Transform": {"x":680,"y":506,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFFC9A0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PlasmaWhat","id":"ctrl_1759664133025","controlType":"Label"},
+        "Transform": {"x":684,"y":524,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a plasma pattern swirls","_children":{"Fill":{"colour":"FFDCD6C6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ColourPlasma","id":"ctrl_1759664133026","description":"Colour plasma: the plasma, its colour turning through the hues.","controlType":"PixelDisplay"},
+        "Transform": {"x":60,"y":576,"height":136},
+        "Pixel": {"animColour":true,"animMode":"preset","animPreset":"plasma"},
+        "Animations": {"presetSettings":{"ce:pixel:colour-plasma":{"revision":1,"fields":{"Pixel.animMode":"preset","Pixel.animPreset":"plasma","Pixel.animSpeed":1,"Pixel.animColour":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ColourPlasmaCaption","id":"ctrl_1759664133027","controlType":"Label"},
+        "Transform": {"x":40,"y":724,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Colour plasma","_children":{"Fill":{"colour":"FFF1EBDC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ColourPlasmaHow","id":"ctrl_1759664133028","controlType":"Label"},
+        "Transform": {"x":40,"y":746,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFFC9A0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ColourPlasmaWhat","id":"ctrl_1759664133029","controlType":"Label"},
+        "Transform": {"x":44,"y":764,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the plasma, its colour turning through the hues","_children":{"Fill":{"colour":"FFDCD6C6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:wave",
+      "name": "Wave",
+      "category": "Pixel Display",
+      "tags": [
+        "Screens",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.animMode": "preset",
+        "Pixel.animPreset": "wave",
+        "Pixel.animSpeed": 1,
+        "Pixel.animColour": false
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:scanner",
+      "name": "Scanner",
+      "category": "Pixel Display",
+      "tags": [
+        "Screens",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.animMode": "preset",
+        "Pixel.animPreset": "scanner",
+        "Pixel.animSpeed": 1,
+        "Pixel.animColour": false
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:rain",
+      "name": "Rain",
+      "category": "Pixel Display",
+      "tags": [
+        "Screens",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.animMode": "preset",
+        "Pixel.animPreset": "rain",
+        "Pixel.animSpeed": 1,
+        "Pixel.animColour": false
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:starfield",
+      "name": "Starfield",
+      "category": "Pixel Display",
+      "tags": [
+        "Screens",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.animMode": "preset",
+        "Pixel.animPreset": "starfield",
+        "Pixel.animSpeed": 1,
+        "Pixel.animColour": false
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:spinner",
+      "name": "Spinner",
+      "category": "Pixel Display",
+      "tags": [
+        "Screens",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.animMode": "preset",
+        "Pixel.animPreset": "spinner",
+        "Pixel.animSpeed": 1,
+        "Pixel.animColour": false
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:plasma",
+      "name": "Plasma",
+      "category": "Pixel Display",
+      "tags": [
+        "Screens",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.animMode": "preset",
+        "Pixel.animPreset": "plasma",
+        "Pixel.animSpeed": 1,
+        "Pixel.animColour": false
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:pixel:colour-plasma",
+      "name": "Colour plasma",
+      "category": "Pixel Display",
+      "tags": [
+        "Screens",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Pixel.animMode": "preset",
+        "Pixel.animPreset": "plasma",
+        "Pixel.animSpeed": 1,
+        "Pixel.animColour": true
+      }
+    }
+  ]
+}

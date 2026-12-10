@@ -132,7 +132,8 @@ test('what a script changed lies over the rows without changing them', () => {
 });
 
 test('Menu Bar is a control type with a section of its own, and Insert gives it rows to start from', () => {
-  assert.deepEqual(COMPONENT_TYPES.MenuBar.sections, ['Background', 'MenuBar', 'Effects', 'Scripts']);
+  // States and Animations as every type has them: quiet states an animation can wait for (quietStates.test.js).
+  assert.deepEqual(COMPONENT_TYPES.MenuBar.sections, ['Background', 'MenuBar', 'Effects', 'States', 'Animations', 'Scripts']);
   assert.deepEqual(COMPONENT_TYPES.MenuBar.exportValues, [], 'nothing for a host to automate');
   const plain = createControl('MenuBar', { Core: { id: 'b', name: 'Bar' } });
   assert.equal(plain._children.MenuBar.opens, 'click');

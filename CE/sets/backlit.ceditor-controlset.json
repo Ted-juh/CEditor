@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "dbd8f286",
+  "fingerprint": "188e449c",
   "set": {
     "id": "backlit",
     "name": "Backlit",
@@ -71,6 +71,7 @@
       "display.screen": "FF050608",
       "display.backlight": "FF232426",
       "panel.surface": "FF121316",
+      "control.readout": "{control.cap}",
       "section.surface": "FF0E0F11"
     },
     "lamp": {
@@ -1018,6 +1019,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Space Grotesk",
           "Background.Fill.gradientEnabled": false,
@@ -1043,6 +1045,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Space Grotesk",
           "Background.Fill.gradientEnabled": false,
@@ -1105,6 +1108,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

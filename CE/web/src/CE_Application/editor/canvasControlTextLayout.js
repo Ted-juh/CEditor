@@ -17,6 +17,7 @@ import {
   pathPointsFromSetting, perimeterPathPoints, pointAlongPolyline,
   polylineLength, polylinePathData, sampleBezierPoints, trimPolylinePoints,
 } from './canvasControlTextGeometry.js';
+import { measuringContext } from '../utils/measuringContext.js';
 
 /** Ascent/descent of a font at its section size, measured via canvas 2d. */
 export function measureFontMetrics(fontSection, familyName, sampleText = 'Hg') {
@@ -28,15 +29,14 @@ export function measureFontMetrics(fontSection, familyName, sampleText = 'Hg') {
 
   if (typeof document === 'undefined') return fallback;
 
-  const canvas = document.createElement('canvas');
-  const context = canvas.getContext('2d');
-  if (!context) return fallback;
-
   const fontStyle = fontSection?.style === 'Italic' ? 'italic' : 'normal';
   const fontWeight = numberOr(fontSection?.weightValue, fontSection?.weight === 'Bold' ? 700 : 400);
   const resolvedSample = String(sampleText ?? '').replace(/\s+/g, '') || 'Hg';
 
-  context.font = `${fontStyle} ${fontWeight} ${fontSize}px "${familyName || 'Arial'}"`;
+  // A context kept for the font, not a new canvas: setting a font works out the page's style first
+  // (utils/measuringContext.js).
+  const context = measuringContext(`${fontStyle} ${fontWeight} ${fontSize}px "${familyName || 'Arial'}"`);
+  if (!context) return fallback;
   const metrics = context.measureText(resolvedSample);
 
   return {
@@ -222,9 +222,9 @@ export function buildBlockTextLayout(content, {
   const wordSpacing = numberOr(fontSection?.wordSpacing, 0);
   const lineHeight = Math.max(1, fontSize * Math.max(0.5, numberOr(lineHeightMultiplier, 1.2)));
   const sourceLines = String(content ?? '').split(/\r\n|\r|\n/u);
-  const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
-  const ctx = canvas?.getContext('2d') ?? null;
-  if (ctx) ctx.font = lineCanvasFont(fontSection, family);
+  // A context kept for the font (utils/measuringContext.js): a font set on a new canvas at every
+  // layout worked out the page's style each time, 13 ms a set in WebKitGTK mid-frame.
+  const ctx = measuringContext(lineCanvasFont(fontSection, family));
 
   const wrappedEntries = sourceLines.flatMap((line) => {
     const wrappedLines = wrapBlockTextLine(ctx, line, maxWidth, wrapMode, letterSpacing, wordSpacing, fontSize);
@@ -567,9 +567,7 @@ export function buildCustomTextFlowLayout(lines, {
   const spiralTurns = Math.max(0.1, numberOr(turns, 2));
   const waveAmplitude = Math.max(0, numberOr(amplitude, Math.max(6, fontSize)));
   const waveFrequency = Math.max(0.1, numberOr(frequency, 1));
-  const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
-  const ctx = canvas?.getContext('2d') ?? null;
-  if (ctx) ctx.font = lineCanvasFont(fontSection, family);
+  const ctx = measuringContext(lineCanvasFont(fontSection, family));
 
   const glyphs = [];
   const lineEntries = [];

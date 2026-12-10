@@ -1,0 +1,646 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "327adc63-c0b5-4e1a-9f3d-327adc63327a",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Turing machine Chance",
+  "scriptId": "component_turing-chance",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 346,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF202A33",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "ChangeFlash.rate",
+      "label": "ChangeFlash Rate",
+      "controlName": "ChangeFlash",
+      "path": "ChangeFlash.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 3,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ChangeFlash.randomness",
+      "label": "ChangeFlash Randomness",
+      "controlName": "ChangeFlash",
+      "path": "ChangeFlash.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.6,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ChangeFlash.gateThreshold",
+      "label": "ChangeFlash Gate threshold",
+      "controlName": "ChangeFlash",
+      "path": "ChangeFlash.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ChangeFlash.length",
+      "label": "ChangeFlash Length",
+      "controlName": "ChangeFlash",
+      "path": "ChangeFlash.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Ghost.rate",
+      "label": "Ghost Rate",
+      "controlName": "Ghost",
+      "path": "Ghost.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 3,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Ghost.randomness",
+      "label": "Ghost Randomness",
+      "controlName": "Ghost",
+      "path": "Ghost.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.6,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Ghost.gateThreshold",
+      "label": "Ghost Gate threshold",
+      "controlName": "Ghost",
+      "path": "Ghost.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Ghost.length",
+      "label": "Ghost Length",
+      "controlName": "Ghost",
+      "path": "Ghost.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Lock.rate",
+      "label": "Lock Rate",
+      "controlName": "Lock",
+      "path": "Lock.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 3,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Lock.randomness",
+      "label": "Lock Randomness",
+      "controlName": "Lock",
+      "path": "Lock.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Lock.gateThreshold",
+      "label": "Lock Gate threshold",
+      "controlName": "Lock",
+      "path": "Lock.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Lock.length",
+      "label": "Lock Length",
+      "controlName": "Lock",
+      "path": "Lock.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LoopSeam.rate",
+      "label": "LoopSeam Rate",
+      "controlName": "LoopSeam",
+      "path": "LoopSeam.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 5,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LoopSeam.randomness",
+      "label": "LoopSeam Randomness",
+      "controlName": "LoopSeam",
+      "path": "LoopSeam.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LoopSeam.gateThreshold",
+      "label": "LoopSeam Gate threshold",
+      "controlName": "LoopSeam",
+      "path": "LoopSeam.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LoopSeam.length",
+      "label": "LoopSeam Length",
+      "controlName": "LoopSeam",
+      "path": "LoopSeam.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "prism-cap"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1736912611000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Turing machine · Chance","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1736912611001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what changes, and how locked the loop is. Each runs its clock in Preview; Lock drifts from locked to wild.","_children":{"Fill":{"colour":"FFB9C4CC"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChangeFlash","id":"ctrl_1736912611002","description":"Change flash: a step that changes as it plays flashes.","controlType":"Turing"},
+        "Transform": {"x":43,"y":120,"width":236,"height":112},
+        "Turing": {"rate":3,"randomness":0.6,"changeFlash":true},
+        "Animations": {"presetSettings":{"ce:turing:change-flash":{"revision":1,"fields":{"Turing.changeFlash":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChangeFlashCaption","id":"ctrl_1736912611003","controlType":"Label"},
+        "Transform": {"x":40,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Change flash","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChangeFlashHow","id":"ctrl_1736912611004","controlType":"Label"},
+        "Transform": {"x":40,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"BY CHANCE","_children":{"Fill":{"colour":"FFFFE27A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ChangeFlashWhat","id":"ctrl_1736912611005","controlType":"Label"},
+        "Transform": {"x":42,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a step that changes as it plays flashes","_children":{"Fill":{"colour":"FFB9C4CC"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Ghost","id":"ctrl_1736912611006","description":"Ghost: a changed step's old height left, fading.","controlType":"Turing"},
+        "Transform": {"x":305,"y":120,"width":236,"height":112},
+        "Turing": {"rate":3,"randomness":0.6,"changeGhost":true},
+        "Animations": {"presetSettings":{"ce:turing:ghost":{"revision":1,"fields":{"Turing.changeGhost":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostCaption","id":"ctrl_1736912611007","controlType":"Label"},
+        "Transform": {"x":302,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Ghost","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostHow","id":"ctrl_1736912611008","controlType":"Label"},
+        "Transform": {"x":302,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"BY CHANCE","_children":{"Fill":{"colour":"FFFFE27A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostWhat","id":"ctrl_1736912611009","controlType":"Label"},
+        "Transform": {"x":304,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a changed step's old height left, fading","_children":{"Fill":{"colour":"FFB9C4CC"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Lock","id":"ctrl_1736912611010","description":"Lock: a padlock and meter: how locked the loop is.","controlType":"Turing"},
+        "Transform": {"x":567,"y":120,"width":236,"height":112},
+        "Turing": {"rate":3,"randomness":0.2,"lockMeter":true,"demo":"drift"},
+        "Animations": {"presetSettings":{"ce:turing:lock":{"revision":1,"fields":{"Turing.lockMeter":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LockCaption","id":"ctrl_1736912611011","controlType":"Label"},
+        "Transform": {"x":564,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Lock","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LockHow","id":"ctrl_1736912611012","controlType":"Label"},
+        "Transform": {"x":564,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFFE27A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LockWhat","id":"ctrl_1736912611013","controlType":"Label"},
+        "Transform": {"x":566,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a padlock and meter: how locked the loop is","_children":{"Fill":{"colour":"FFB9C4CC"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LoopSeam","id":"ctrl_1736912611014","description":"Loop seam: the field flashes as the head comes round.","controlType":"Turing"},
+        "Transform": {"x":829,"y":120,"width":236,"height":112},
+        "Turing": {"rate":5,"randomness":0.1,"loopSeam":true},
+        "Animations": {"presetSettings":{"ce:turing:loop-seam":{"revision":1,"fields":{"Turing.loopSeam":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LoopSeamCaption","id":"ctrl_1736912611015","controlType":"Label"},
+        "Transform": {"x":826,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Loop seam","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LoopSeamHow","id":"ctrl_1736912611016","controlType":"Label"},
+        "Transform": {"x":826,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"EACH LAP","_children":{"Fill":{"colour":"FFFFE27A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LoopSeamWhat","id":"ctrl_1736912611017","controlType":"Label"},
+        "Transform": {"x":828,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the field flashes as the head comes round","_children":{"Fill":{"colour":"FFB9C4CC"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:change-flash",
+      "name": "Change flash",
+      "category": "Turing machine",
+      "tags": [
+        "Chance",
+        "by chance"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.changeFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:ghost",
+      "name": "Ghost",
+      "category": "Turing machine",
+      "tags": [
+        "Chance",
+        "by chance"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.changeGhost": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:lock",
+      "name": "Lock",
+      "category": "Turing machine",
+      "tags": [
+        "Chance",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.lockMeter": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:loop-seam",
+      "name": "Loop seam",
+      "category": "Turing machine",
+      "tags": [
+        "Chance",
+        "each lap"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.loopSeam": true
+      }
+    }
+  ]
+}

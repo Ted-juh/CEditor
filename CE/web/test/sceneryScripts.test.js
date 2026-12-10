@@ -41,10 +41,10 @@ import {
 } from '../src/CE_Application/stores/scriptTouchedControls.js';
 
 /** A one-label panel, installed as the runtime's active panel in EDITOR mode (no host). */
-function withPanel(controls, fn) {
+function withPanel(controls, fn, modules = ['ce.core', 'ce.panel', 'ce.anim']) {
   const panel = {
     id: 'p', name: 'P', width: 400, height: 200,
-    scripting: { modules: ['ce.core', 'ce.panel', 'ce.anim'] }, controls,
+    scripting: { modules }, controls,
   };
   clearScriptTouchedControls();
   panels.set([panel]);
@@ -103,23 +103,38 @@ test('the same holds for visibility, which is the other thing a script reaches f
 
 test('a script cannot give a folded label a section its type does not have', () => {
   // The remaining way the fold could be wrong: a script turning an inert control into a live one
-  // behind the ground's back. It cannot. A control's sections come from its type, and both doors
-  // refuse to add one — ce.panel.define answers "has no States section", and set() answers "not a
-  // section this control has". So a Label that was foldable when the panel opened stays foldable.
+  // behind the ground's back. It cannot. A control's sections come from its type, and set() answers
+  // "not a section this control has". So a Label that was foldable when the panel opened stays
+  // foldable unless the document says it changes.
   withPanel([label('lbl')], (api, live) => {
     assert.equal(planSceneryFold(live().controls).ground.length, 1);
 
-    assert.equal(api.panelDefine('lbl', 'States', 'hot', { patch: { 'Text.content': 'HOT' } }), false,
-      'define created a States section on a Label');
-    api.set('lbl.States.hot', { _type: 'State', name: 'hot' });
     api.set('lbl.Value.value', 5);
     api.set('lbl.DeviceBindings.cutoff', { parameterId: 'x' });
 
+    // Animations is the Label's own since 2026-12-02, and States since 2026-12-08 (quiet: Hover,
+    // Pressed, Disabled, changing nothing). Both are inert until they hold something that changes it.
     assert.deepEqual(Object.keys(live().controls[0]._children),
-      ['Core', 'Transform', 'Background', 'Text', 'Icon', 'Effects', 'ContentLayout'],
+      ['Core', 'Transform', 'Background', 'Text', 'Icon', 'Effects', 'ContentLayout', 'Label', 'States', 'Animations'],
       'a script added a section to a Label, which would make a folded control dynamic');
     assert.equal(isScenery(live().controls[0]), true);
     assert.equal(planSceneryFold(live().controls).ground.length, 1);
+  });
+});
+
+test('a state a script gives a Label goes through the document, so the fold follows it', () => {
+  // ce.panel.define used to answer "has no States section" for a Label. It has one now, so the door
+  // is open, and the fold is still right: a quiet state leaves the Label in the ground, and one that
+  // changes how it looks takes it out, because the plan is read off the document the define wrote.
+  withPanel([label('lbl')], (api, live) => {
+    api.set('lbl.States.hot', { _type: 'State', name: 'hot', when: { hover: true } });
+    assert.equal(isScenery(live().controls[0]), true, 'a quiet state, as still as Text');
+    assert.equal(planSceneryFold(live().controls).ground.length, 1);
+
+    assert.notEqual(api.panelDefine('lbl', 'States', 'lit', { when: { hover: true }, patches: { component: { 'Text.content': 'HOT' } } }), false,
+      'define gives the Label a state now that it has the section');
+    assert.equal(isScenery(live().controls[0]), false, 'a state that changes it keeps it live');
+    assert.equal(planSceneryFold(live().controls).ground.length, 0);
   });
 });
 
@@ -137,6 +152,20 @@ test('a script write reports the control, so it leaves the ground and stays out'
   });
 });
 
+test('a script that draws on a folded label takes it out of the ground: a drawing is not in the document', () => {
+  // The ground is baked from the document; a drawing (ce.draw) lives only in the script's own store.
+  // Left in the ground, a label or Background drawn on showed nothing in Preview at all.
+  withPanel([label('scope'), label('other')], (api, live) => {
+    const drawer = scriptApiForTesting('scope', 'drawer');   // a script attached to the label
+    drawer.drawStroke('#ffffff', 2);
+    assert.equal(get(scriptTouchedControlIds).has('scope'), false, 'setting a style draws nothing');
+    assert.equal(drawer.drawLine(0, 0, 10, 10), true);
+    assert.ok(get(scriptTouchedControlIds).has('scope'), 'the drawn-on label left the ground');
+    const { ground } = planSceneryFold(live().controls, get(scriptTouchedControlIds));
+    assert.deepEqual(ground.map((c) => c._children.Core.id), ['other'], 'and only it');
+  }, ['ce.core', 'ce.panel', 'ce.draw']);
+});
+
 test('repeating the write does not churn the set', () => {
   // The hot path: this is called on every animation frame, and a new Set per frame would be exactly
   // the reactive churn the set exists to prevent.
@@ -145,6 +174,19 @@ test('repeating the write does not churn the set', () => {
     const first = get(scriptTouchedControlIds);
     api.set('lbl.text.content', 'THREE');
     assert.equal(get(scriptTouchedControlIds), first, 'the store was rewritten for an id it already had');
+  });
+});
+
+test('a label a script listens to for a click or the pointer leaves the ground: folded, nothing reaches it', () => {
+  // Storm's sky is a bare Label the script hears the pointer over; folded, it heard nothing.
+  withPanel([label('sky'), label('other'), label('quiet')], (api) => {
+    api.on('*', 'onClick', () => {});
+    api.on('quiet', 'onTimer', () => {});
+    assert.equal(get(scriptTouchedControlIds).size, 0, 'a listener on every control, or not for a hand, keeps none');
+    api.on('sky', 'onPointerMove', () => {});
+    assert.deepEqual([...get(scriptTouchedControlIds)], ['sky']);
+    api.on('nobody', 'onClick', () => {});
+    assert.deepEqual([...get(scriptTouchedControlIds)], ['sky'], 'a name on no control is nothing to keep');
   });
 });
 

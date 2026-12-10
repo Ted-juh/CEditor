@@ -28,6 +28,21 @@ export function joystickGeometry(width, height, pad = 8) {
   const p = Math.max(0, num(pad, 8));
   return { x0: p, y0: p, w: Math.max(1, num(width, 0) - p * 2), h: Math.max(1, num(height, 0) - p * 2) };
 }
+// How opaque an ARGB colour is (8 hex digits; 6 is opaque); `fallback` when it is not one.
+function alphaOf(hex, fallback) {
+  const s = String(hex ?? '').replace(/^#/, '').trim();
+  if (/^[0-9a-fA-F]{8}$/.test(s)) return parseInt(s.slice(0, 2), 16) / 255;
+  return /^[0-9a-fA-F]{6}$/.test(s) ? 1 : fallback;
+}
+// The pad as the renderer draws it, for shadows cast from a still silhouette (utils/shadowCast.js):
+// its rectangle, filled and stroked as JoystickRenderer strokes it, so the silhouette's alpha is the
+// pad's own. Null when the fill is not opaque: the alpha would then be the puck's and the trail's too.
+export function joystickSilhouette(control, width, height) {
+  const cfg = joystickConfig(control);
+  if (alphaOf(cfg.padColour, 1) < 1) return null;
+  const g = joystickGeometry(width, height);
+  return { x: g.x0, y: g.y0, width: g.w, height: g.h, radii: [3, 3, 3, 3], stroke: alphaOf(cfg.gridColour, 0.09) };
+}
 // Normalized → pixel (y flipped: y=1 is the top).
 export function joyToPx(pos, geom) {
   return { px: geom.x0 + clamp01(num(pos?.x, 0)) * geom.w, py: geom.y0 + (1 - clamp01(num(pos?.y, 0))) * geom.h };
