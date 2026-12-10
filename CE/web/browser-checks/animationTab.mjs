@@ -1230,11 +1230,14 @@ const atRest = await firstPath();
 
 // The stage performs the trigger of the sequence that is open, and it is seen to move.
 await ev(() => window.__anim.showSide('Preview'));
-await page.waitForTimeout(500);
+// The stage's Play is there once the side has drawn it; a fixed 500 ms was not always enough on a busy
+// runner, and the click (`?.click()`) then fell on nothing and the stage sat still (CI, 2026-12-10).
+await page.waitForSelector('.stage-box .play');
+await page.waitForTimeout(200);
 await ev(() => window.__anim.clickPlay());
 const seen = new Set();
 const litMeanwhile = new Set();
-for (let i = 0; i < 14; i += 1) {
+for (let i = 0; i < 40 && (i < 14 || seen.size <= 2); i += 1) {
   await page.waitForTimeout(120);
   seen.add(await firstPath());
   for (const name of await ev(() => window.__anim.lamps())) litMeanwhile.add(name);

@@ -76,6 +76,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         heights: [...new Set(all('rect[rx="2"]').map((r) => Math.round(num(r, 'height'))))].length,
         count: svg.querySelector('.seq-step-count')?.textContent ?? '', bar: svg.querySelector('.seq-bar-beat')?.textContent ?? '',
         notes: all('.seq-note').map((t) => t.textContent), ghost: all('.seq-ghost').length, trail: all('.seq-trail').length,
+        trailAt: all('.seq-trail').map((r) => { const b = r.getBoundingClientRect(); return `${Math.round(b.x)},${Math.round(b.y)}`; }),
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName),
       });
     });
@@ -247,7 +248,13 @@ try {
     await shot('seq-6-edit');
     check('Edit: a drag paints a run of steps, which stays outlined a moment', () => {
       for (const step of [5, 6, 7, 8, 9, 10, 11]) assert.ok(painted.includes(`t1:${step}`), `t1:${step}`);
-      assert.ok(Math.max(...trail.map((s) => s.trail)) >= 5, `${Math.max(...trail.map((s) => s.trail))} outlined`);
+      // Each cell painted stays outlined PAINT_TRAIL_MS (650 ms), so how many are outlined at once is how
+      // many the hand crossed in that time: five and more here, three on a busy runner whose ten moves
+      // took longer (CI, 2026-12-10). Held: the cells outlined in the run are the run painted, and more
+      // than one is outlined at a time, so an outline stays as the hand moves on.
+      const outlined = new Set(trail.flatMap((s) => s.trailAt));
+      assert.ok(outlined.size >= 5, `${outlined.size} outlined in the run`);
+      assert.ok(Math.max(...trail.map((s) => s.trail)) >= 2, `${Math.max(...trail.map((s) => s.trail))} outlined at once`);
     });
     await kit.set(ids.StepPop, { 'StepSequencer.editable': false });
     const kept = await pattern(ids.StepPop);

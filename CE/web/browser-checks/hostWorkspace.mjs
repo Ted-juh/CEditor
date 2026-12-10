@@ -72,9 +72,19 @@ try {
   await page.keyboard.press('Enter');
   assert.equal((await state()).performance.transport.tempo, 98, 'or is typed');
   const tap = page.getByTestId('host-tap-tempo');
+  // The tempo is the mean gap of the taps as the page took them. Four clicks sent half a second apart
+  // reached a busy runner nearer 600 ms apart (CI read 99.2, 2026-12-10), so the page's own times of
+  // the taps say what it should be.
+  await page.evaluate(() => {
+    window.__ceTaps = [];
+    document.querySelector('[data-testid="host-tap-tempo"]').addEventListener('click', () => window.__ceTaps.push(performance.now()), true);
+  });
   for (let i = 0; i < 4; i++) { await tap.click(); await page.waitForTimeout(500); }
   const tapped = (await state()).performance.transport.tempo;
-  assert.ok(tapped > 100 && tapped < 125, `four taps half a second apart set about 120 (${tapped})`);
+  const taps = await page.evaluate(() => window.__ceTaps);
+  const fromTaps = Math.round(600000 / ((taps.at(-1) - taps[0]) / (taps.length - 1))) / 10;
+  assert.ok(taps.length === 4 && taps.slice(1).every((at, i) => at - taps[i] < 2500), `four taps: ${taps.map((at) => Math.round(at)).join(' ')}`);
+  assert.ok(Math.abs(tapped - fromTaps) <= 0.2 && tapped > 60 && tapped < 125, `four taps about half a second apart set the tempo their gaps make: ${tapped}, from ${fromTaps}`);
   await page.getByTestId('host-ts-denominator').press('ArrowUp');
   // The command area is aligned to the end, so when it is too wide it runs left, under Build and
   // Stage, where the scroll width does not see it. Measure that too.

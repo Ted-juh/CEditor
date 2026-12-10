@@ -417,10 +417,28 @@ try {
     assert.ok(new Set(lows.map((t) => Math.round(t / 60))).size > 2, `not all at once: ${fmt(lows)}`);
   });
   const rippleRest = await now(lane('Ripple'));
-  await startFrames(lane('Ripple'), 1000);
-  await page.mouse.click(...(await optionAt(ids.Ripple1, 'opt_2')));
+  // The option is clicked where it is once it has held still for five frames, and watched for 2 s: on a
+  // busy runner a click aimed where the option had been measured changed nothing in a 1 s watch, every
+  // group at rest throughout (CI, 2026-12-10), as the Keyboard's press landed on another key when its
+  // box had moved since being measured. (A locator's own click is refused: the group takes the pointer.)
+  const target = await page.evaluate((sel) => new Promise((resolve) => {
+    let last = '';
+    let same = 0;
+    const t0 = performance.now();
+    const look = () => {
+      const r = document.querySelector(sel).getBoundingClientRect();
+      const now = `${r.x.toFixed(1)},${r.y.toFixed(1)},${r.width.toFixed(1)}`;
+      same = now === last ? same + 1 : 0;
+      last = now;
+      if (same >= 5 || performance.now() - t0 > 3000) resolve([r.x + r.width / 2, r.y + r.height / 2]);
+      else requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }), `${inPreview(ids.Ripple1)} [data-choice-key="opt_2"]`);
+  await startFrames(lane('Ripple'), 2000);
+  await page.mouse.click(...target);
   await page.mouse.move(5, 5);
-  const ripple = await frames(1000);
+  const ripple = await frames(2000);
   check('Together: Ripple runs a pulse along the row from a choice on the first', () => {
     const peaks = [0, 1, 2, 3, 4].map((n) => {
       const run = groupOf(ripple, n);

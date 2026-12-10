@@ -188,17 +188,20 @@ try {
   });
   await wait(600);
 
-  // Finish, then once more.
-  await kit.set(id, { 'Animations.pop': pop('queue') });
+  // Finish, then once more. On a pop three times as long as the others: two clicks and two reads took
+  // more than 400 ms on a busy runner, so the first had rightly ended and the second begun before the
+  // read that wanted the first still going (CI, 2026-12-10).
+  const QUEUE_MS = 1200;
+  await kit.set(id, { 'Animations.pop': { ...pop('queue'), duration: QUEUE_MS } });
   await kit.settle(300);
   await page.mouse.down(); await page.mouse.up();
   await wait(100);
-  const one = ofLength(await running(), POP_MS);
+  const one = ofLength(await running(), QUEUE_MS);
   await page.mouse.down(); await page.mouse.up();
   await wait(60);
-  const still = ofLength(await running(), POP_MS);
-  await wait(POP_MS);
-  const two = ofLength(await running(), POP_MS);
+  const still = ofLength(await running(), QUEUE_MS);
+  await wait(QUEUE_MS);
+  const two = ofLength(await running(), QUEUE_MS);
   check('Finish, then once more: a second click changes nothing until the pop ends, and then it plays again', () => {
     assert.equal(one.length, 1);
     assert.equal(still.length, 1);
@@ -206,7 +209,7 @@ try {
     assert.ok(still[0].time > one[0].time, 'not restarted');
     assert.equal(two.length, 1, `then: ${JSON.stringify(two)}`);
     assert.notEqual(two[0].name, one[0].name, 'once more, a run of its own');
-    assert.ok(two[0].time < POP_MS, 'begun when the first ended');
+    assert.ok(two[0].time < QUEUE_MS, 'begun when the first ended');
   });
 
   // A colour on its way to or from the control's own, carried on: it plays on from where it was. On a

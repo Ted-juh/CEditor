@@ -192,14 +192,29 @@ try {
     assert.ok(reveal && reveal.moving < reveal.keyNotes.length, `only the keys in A minor: ${reveal?.moving} of ${reveal?.keyNotes.length}`);
   });
   const ripple = await box(ids.Ripple);
+  // The key the press lands on, read as it lands: aimed at the middle (60), it landed on 55 with five
+  // checks at once here and on a busy CI runner (2026-12-10), the box having moved between being
+  // measured and being pressed. What is held is that the ripple starts from the key pressed.
+  await page.evaluate((sel) => {
+    window.__cePressedKey = null;
+    window.addEventListener('pointerdown', (e) => {
+      const under = [...document.querySelectorAll(`${sel} [data-key]`)].filter((k) => {
+        const r = k.getBoundingClientRect();
+        return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      });
+      window.__cePressedKey = under.length === 1 ? Number(under[0].dataset.key) : under.map((k) => Number(k.dataset.key));
+    }, { capture: true, once: true });
+  }, inPreview(ids.Ripple));
   const rippling = sample([ids.Ripple], 300, 30);
   await page.mouse.click(ripple.x + ripple.w * 0.5, ripple.y + ripple.h * 0.85);
   const run = (await rippling)[0].find((s) => s.moving > 20);
+  const pressedKey = await page.evaluate(() => window.__cePressedKey);
   check('Together: a ripple runs out from the key pressed', () => {
     assert.ok(run, 'it plays on every key');
     const delays = run.keyNotes.map((note, i) => [note, parseFloat(run.delays[i])]);
     const first = delays.reduce((a, b) => (b[1] < a[1] ? b : a));
-    assert.ok(first[0] >= 58 && first[0] <= 62, `nearest the middle first: ${first[0]}`);
+    assert.ok(typeof pressedKey === 'number', `one key under the press: ${JSON.stringify(pressedKey)}`);
+    assert.equal(first[0], pressedKey, `from the key pressed, ${pressedKey}: ${first[0]} first`);
   });
 
   // --- Not on the canvas ----------------------------------------------------------------------------

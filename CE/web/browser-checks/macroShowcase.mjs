@@ -222,8 +222,15 @@ try {
     ids = await open('Attention');
     await kit.preview(true);
     const attention = await sample([ids.Pulse, ids.Breathe, ids.LookHere], 5200, 100);
+    // Look here plays when the panel's script plays it, 1.5 s after the script starts and every 4 s
+    // after, and the script starts once its language has loaded: on a busy runner that was later than
+    // the 5.2 s above took to pass (CI, 2026-12-10). So it is also waited for, up to a round more.
+    const lookedAt = attention[2].some((s) => s.moving.length) || await page.waitForFunction(
+      (sel) => document.querySelector(sel)?.getAnimations({ subtree: true }).some((a) => a.playState === 'running'),
+      inPreview(ids.LookHere), { timeout: 9000, polling: 50 }).then(() => true, () => false);
     check('Attention: Pulse and Breathe move the whole macro; Look here when its script plays it', () => {
-      for (const run of attention) assert.ok(run.some((s) => s.moving.length), JSON.stringify(run.at(-1).moving));
+      for (const run of attention.slice(0, 2)) assert.ok(run.some((s) => s.moving.length), JSON.stringify(run.at(-1).moving));
+      assert.ok(lookedAt, 'Look here played');
       assert.ok(attention.every((run) => run.every((s) => s.demo === '' && s.drawn === run[0].drawn)));
     });
   }

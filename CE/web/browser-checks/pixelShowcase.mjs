@@ -81,6 +81,7 @@ const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => n
         reporting: canvas?.dataset.pxLit !== undefined,
         lit: Number(canvas?.dataset.pxLit ?? -1),
         sig: canvas?.dataset.pxSig ?? '',
+        knob: el.getAttribute('aria-valuenow'),
         glowing: Number(canvas?.dataset.pxGlowing ?? 0),
         powerDim: layer('data-px-power-dim') ? opacity(layer('data-px-power-dim')) : -1,
         idle: layer('data-px-idle-dim')?.dataset.pxIdleDim ?? '',
@@ -115,9 +116,19 @@ try {
     });
 
     // --- Power and Backlight -----------------------------------------------------------------------
-    const opening = sample([ids.PowerOn, ids.SelfTest, ids.WarmUp, ids.CrtOn, ids.BootSplash], 3400, 16);
-    await kit.preview(true);
-    const power = await opening;
+    // Warm up lifts its dark over a second, so its run needs a frame drawn inside that second, and
+    // Preview's first frames are busy: with others beside it this machine drew none there, 0.85 and then
+    // 0.00 (2026-12-10). So Preview is opened again, up to three times, until one is drawn there.
+    let power;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (attempt) { await kit.preview(false); await kit.settle(400); }
+      const opening = sample([ids.PowerOn, ids.SelfTest, ids.WarmUp, ids.CrtOn, ids.BootSplash], 3400, 16);
+      await kit.preview(true);
+      power = await opening;
+      const warming = power[2];
+      if (warming.some((s) => s.t - warming[0].t > 300 && s.t - warming[0].t < 700)) break;
+      console.log(`  ..  Power: no frame drawn in Warm up's second (${warming.slice(0, 4).map((s) => s.t - warming[0].t).join(' ')} ms); Preview opened again`);
+    }
     await shot('px-power');
     check('Power: Self-test lights every dot a moment, then the screen', () => {
       const run = power[1];
@@ -178,8 +189,13 @@ try {
     // --- Change ------------------------------------------------------------------------------------
     ids = await open('Change');
     await kit.preview(true);
-    await page.waitForTimeout(300);
     const names = ['Roll', 'Flash', 'TypeOver', 'Ghosting', 'Decode', 'Dissolve'];
+    // The panel's script turns the six knobs in turn, one every 700 ms from 1.5 s after it starts, so any
+    // 6.5 s once it has started holds a turn of each and its effect. It starts once its language has
+    // loaded, and a busy runner took long enough that the last knob's turn fell after a watch begun at a
+    // fixed 300 ms (2026-12-10). So the watch begins at the first change the script plays.
+    await page.waitForFunction((sels) => sels.some((sel) => /change:/.test(document.querySelector(sel)?.querySelector('canvas.lcd-graphic')?.dataset.pxFx ?? '')),
+      names.map((n) => inPreview(ids[n])), { timeout: 15000, polling: 16 });
     const change = await sample(names.map((n) => ids[n]), 6500, 16);
     await shot('px-change');
     check('Change: each display plays its own, in the characters that changed, as the script turns its knob', () => {
@@ -199,21 +215,39 @@ try {
     await page.waitForTimeout(400);
     const [cx, cy] = await centre(ids.TypeOverKnob);
     const at = (deg) => [cx + 14 * Math.sin(deg * Math.PI / 180), cy - 14 * Math.cos(deg * Math.PI / 180)];
-    // Watched long enough to see it settle however long the turn takes: forty moves are 1.2 s on an
-    // idle machine and nearer two on a busy one, and 2.2 s from the start then ended mid-retype.
-    const watching = sample([ids.TypeOver], 4000, 16);
-    await page.mouse.move(...at(-60));
-    await page.mouse.down();
-    const downAt = await page.evaluate(() => performance.now());
-    for (let k = 1; k <= 40; k += 1) { await page.mouse.move(...at(-60 + k * 3)); await page.waitForTimeout(16); }
-    await page.mouse.up();
-    const upAt = await page.evaluate(() => performance.now());
-    const turned = (await watching)[0];
+    // A turn is a run of changes each closer than 180 ms to the last, and a page that went longer than
+    // that without a move of the hand, or without running, has let the value settle mid-turn, which the
+    // screen rightly plays: on a busy runner it did (CI, 2026-12-10), as lcdShowcase's did before. So a
+    // turn the machine broke is turned again, back the other way, up to four times, and the checks are
+    // of the first it did not break.
+    const turnOnce = async (way) => {
+      await page.evaluate(() => { window.__ceMoves = []; window.__ceMoveRec = () => window.__ceMoves.push(performance.now()); window.addEventListener('pointermove', window.__ceMoveRec, true); });
+      // Watched long enough to see it settle however long the turn takes: forty moves are 1.2 s on an
+      // idle machine and nearer two on a busy one, and 2.2 s from the start then ended mid-retype.
+      const watching = sample([ids.TypeOver], 4000, 16);
+      await page.mouse.move(...at(-60 * way));
+      await page.mouse.down();
+      const downAt = await page.evaluate(() => performance.now());
+      for (let k = 1; k <= 40; k += 1) { await page.mouse.move(...at(way * (-60 + k * 3))); await page.waitForTimeout(16); }
+      await page.mouse.up();
+      const upAt = await page.evaluate(() => performance.now());
+      const run = (await watching)[0];
+      const moves = await page.evaluate(() => { window.removeEventListener('pointermove', window.__ceMoveRec, true); return window.__ceMoves; });
+      const times = (list) => list.filter((x) => x >= downAt && x <= upAt);
+      const gap = (list) => list.slice(1).reduce((most, x, i) => Math.max(most, x - list[i]), 0);
+      return { run, downAt, upAt, still: Math.round(Math.max(gap(times(moves)), gap(times(run.map((s) => s.at))))) };
+    };
+    let turn;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      turn = await turnOnce(attempt % 2 ? -1 : 1);
+      if (turn.still < 120) break;
+    }
+    const { run: turned, downAt, upAt, still } = turn;
     check('Type over: a value turned by hand plays nothing while it turns, then once as it settles', () => {
       const late = turned.filter((s) => s.at > downAt + 500 && s.at < upAt);
       const after = turned.filter((s) => s.at >= upAt);
       assert.ok(distinct(turned.filter((s) => s.at < upAt), 'lit') > 3, 'the value moved');
-      assert.ok(late.length && late.every((s) => !s.fx.length), `nothing while it turns: ${late.map((s) => s.fx.join('')).join(' ')}`);
+      assert.ok(late.length && late.every((s) => !s.fx.length), `nothing while it turns (the page still for ${still} ms at most): ${late.map((s) => s.fx.join('')).join(' ')}`);
       assert.ok(after.some((s) => s.fx.includes('change:type')), 'then once');
       assert.ok(!after.at(-1).fx.length, 'and settles');
     });
@@ -250,8 +284,14 @@ try {
     // --- Every element -----------------------------------------------------------------------------
     ids = await open('Every element');
     await kit.preview(true);
-    await page.waitForTimeout(300);
-    const elementNames = ['Marquee', 'Blink', 'SmoothBars', 'PeakHold', 'SlideIn', 'BounceIn', 'TestSignal'];
+    // The panel's script jumps the bars' knobs every 900 ms from 1 s after it starts, and it starts once
+    // its language has loaded: on a busy runner late enough that five seconds from a fixed 300 ms saw
+    // one fall of a peak (2026-12-10). So the watch begins at its first jump, read off the knob.
+    const knobAt = (sel) => document.querySelector(sel)?.getAttribute('aria-valuenow');
+    const restingKnob = await page.evaluate(knobAt, inPreview(ids.PeakHoldKnob));
+    await page.waitForFunction(({ sel, was }) => { const v = document.querySelector(sel)?.getAttribute('aria-valuenow'); return v != null && v !== was; },
+      { sel: inPreview(ids.PeakHoldKnob), was: restingKnob }, { timeout: 15000, polling: 16 });
+    const elementNames = ['Marquee', 'Blink', 'SmoothBars', 'PeakHold', 'SlideIn', 'BounceIn', 'TestSignal', 'SmoothBarsKnob'];
     const elements = await sample(elementNames.map((n) => ids[n]), 5000, 30);
     await shot('px-elements');
     check('Every element: a long line scrolls; everything blinks', () => {
@@ -261,12 +301,18 @@ try {
     });
     check('Every element: the bars ease to each new value and hold their peak', () => {
       // The script jumps the knob every 900 ms: an eased bar passes through lengths between, so its
-      // length changes at least twice a jump where a bar that jumped changes once. Counted as changes
-      // from one sample to the next, not as lengths in five seconds: on three checks at once this
-      // machine drew 13 lengths where it draws 20 alone, and a count of lengths measured the machine.
-      const smooth = elements[2].map((s) => s.lit);
-      const changes = smooth.filter((v, i) => i && v !== smooth[i - 1]).length;
-      assert.ok(changes >= 2 * Math.floor(5000 / 900), `smooth: ${changes} changes, ${distinct(elements[2], 'lit')} lengths`);
+      // length changes more than once between one jump of the knob and the next, where a bar that jumped
+      // changes once. Counted jump by jump, the jumps read off the knob in the same samples: a count over
+      // five seconds measured the machine (13 lengths on three checks at once where it draws 20 alone;
+      // with five, 8 changes where it wanted 10, 2026-12-10), as frames it did not draw hid the steps.
+      const bar = elements[2];
+      const knob = elements[7];
+      const jumps = knob.filter((s, i) => i && s.knob !== knob[i - 1].knob).map((s) => s.t);
+      const perJump = jumps.map((from, j) => {
+        const span = bar.filter((s) => s.t >= from && s.t < (jumps[j + 1] ?? Infinity));
+        return span.filter((s, i) => i && s.lit !== span[i - 1].lit).length;
+      });
+      assert.ok(jumps.length >= 3 && perJump.filter((n) => n >= 2).length >= 2, `smooth: changes per jump of the knob ${perJump.join(' ')}`);
       // A peak is a line of dots that holds, then falls on its own: the frame changes while the bar
       // stands still, which a bar without one never does. Counted as those changes, not as frames
       // over a time: CI's runner drew 13 different frames in five seconds where this machine drew 20,

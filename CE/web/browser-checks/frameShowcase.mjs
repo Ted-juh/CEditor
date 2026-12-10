@@ -153,8 +153,11 @@ try {
     const run = await sample([ids.Spotlight], 6000, 60);
     await shot('frame-3-demo');
     check('Demo: a ring going from control to control, round each in turn', () => {
+      // In turn, round the controls, from wherever the round was when the watching began: a busy runner
+      // opened Preview slowly enough that the ring had left the first (CI saw 1 2 3 0 1, 2026-12-10).
       const seen = run[0].map((s) => s.spot).filter((v, i, all) => i === 0 || v !== all[i - 1]);
-      assert.ok(seen.length >= 4 && seen.slice(0, 4).join() === '0,1,2,3', seen.join(' '));
+      const last = Math.max(...seen);
+      assert.ok(seen.length >= 4 && last >= 3 && seen.slice(1).every((v, i) => v === seen[i] + 1 || (v === 0 && seen[i] === last)), seen.join(' '));
       // Settled on a control: the ring a little outside its box.
       const settled = run[0].filter((s, i) => i > 10 && run[0][i - 10].spot === s.spot && s.ring);
       assert.ok(settled.length > 10 && settled.every((s) => s.kids.some((k) => Math.abs(s.ring.x + 4 - k.x) < 2 && Math.abs(s.ring.y + 4 - k.y) < 2)), JSON.stringify(settled[0]));
