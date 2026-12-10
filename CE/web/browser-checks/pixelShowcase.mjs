@@ -293,10 +293,17 @@ try {
       assert.ok(ys.length && new Set(ys.map(Math.round)).size > 10, ys.slice(0, 8).join(' '));
     });
     check('Phosphor: a page shown five seconds burns in, faint on the next', () => {
-      const before = phosphor[2].filter((s) => s.t < 4800);
-      const after = phosphor[2].filter((s) => s.t > 5400);
-      assert.ok(before.every((s) => s.glowing === 0), 'nothing burnt before');
-      assert.ok(after.length && after.every((s) => s.glowing > 50), after.map((s) => s.glowing).join(' '));
+      // When the page turns is the panel script's clock (`after(5000, turn)`), which starts before
+      // this sampling does, by however long Preview took to come on: on CI's runner that was enough
+      // to put the turn before 4.8 s of the sample's own clock, and a correct burn read as an early
+      // one. So no deadline on the sample's clock: nothing burns for the first three seconds of the
+      // page, and from just after the first mark to the end every frame shows it.
+      const run = phosphor[2];
+      const first = run.find((s) => s.glowing > 0);
+      assert.ok(first, 'nothing burnt in');
+      assert.ok(first.t > 3000, `burnt ${first.t} ms after Preview came on, not five seconds`);
+      const after = run.filter((s) => s.t > first.t + 300);
+      assert.ok(after.length > 5 && after.every((s) => s.glowing > 50), after.map((s) => s.glowing).join(' '));
     });
   }
 
