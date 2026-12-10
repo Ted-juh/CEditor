@@ -2081,11 +2081,12 @@ There are four kinds, and two more for what a value draws:
   **pan** it across or down (percent of the box), **zoom** it and **spin** it, inside its clip: a
   slow push into a photograph, or a dial face turning behind the knob. **Image drift** and **Image
   spin** in the Animation Designer's **Paint** effects are ready-made ones.
-  A control drawn with its parts (a meter or a button from most sets) has no face of its own for a
-  colour frame on the whole control to paint, so its fill colours the part that stands for it: a
-  meter's housing (else its face, its track, its indicator), a button's key (else its housing). The
-  Animation tab names that part under the frames. To colour another part, play the animation on
-  that part.
+  A control drawn with its parts (a meter or a button from most sets, and every knob and slider)
+  has no face of its own for a colour frame on the whole control to paint, so its fill colours the
+  part that stands for it: a meter's housing (else its face, its track, its indicator), a button's
+  key (else its housing), a knob's cap (else its housing), a slider's track. The Animation tab names
+  that part under the frames. A form drawn whole (the Iris and Satellite sets, and the forms under
+  **Control design**) colours its body. To colour another part, play the animation on that part.
 - **Sequence** — a timeline of keyframes on several tracks, which you can scrub with a playhead.
 - **Text** — an effect on the control's words themselves: **Typewriter**, **Explode**, **Roll**,
   **Push**, **Wipe**, **Crossfade**, **Shimmer**, **Part**, **Reel**, **Odometer**, **Fly** and

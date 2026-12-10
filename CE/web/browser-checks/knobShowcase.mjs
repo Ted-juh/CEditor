@@ -24,6 +24,9 @@
  *     the knob was turned as it is let go.
  *   - Turning: Detent pulses the pointer on a new step and not within one.
  *
+ * And a colour animation on the whole knob or slider, which has no face of its own: it paints the
+ * knob's cap and the slider's track (utils/partsBody.js), and an Iris knob, drawn in code, its body.
+ *
  *   node browser-checks/knobShowcase.mjs
  */
 import assert from 'node:assert/strict';
@@ -389,6 +392,50 @@ try {
     assert.ok(hang.past > 4, `the readout reaches past the box (${hang.past.toFixed(1)} px)`);
     assert.equal(hang.content, 'visible', 'the box lets it hang');
     assert.equal(hang.drawing, 'hidden', 'the drawing cut to the box, as the box cut it');
+  });
+
+  // --- A colour animation on the whole control -----------------------------------------------------
+  const { createHash } = await import('node:crypto');
+  const looks = async (id, times = 6) => {
+    const seen = new Set();
+    for (let k = 0; k < times; k += 1) {
+      const shot = await page.locator(inPreview(id)).first().screenshot({ type: 'png' });
+      seen.add(createHash('md5').update(shot).digest('hex'));
+      await page.waitForTimeout(170);
+    }
+    return seen.size;
+  };
+  const colourPanel = async (set) => {
+    await kit.preview(false);
+    const made = await page.evaluate(async (set) => {
+      const { panelMaker } = await window.__ceImport('/scripts/festivalKit.js');
+      const { serializePanel, deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');
+      const { addPanel } = await window.__ceImport('/src/CE_Application/stores/panels.js');
+      const { keyframes } = await window.__ceImport('/src/CE_Application/utils/componentPresetKit.js');
+      const f = panelMaker(`knob-colour-${set}`, `Knob colour ${set}`, { set, bg: 'FF808080', width: 600, height: 300, fields: { gridEnabled: false } });
+      const red = { colour: keyframes('colour', { type: 'always' }, '', [{ at: 0, fill: 'FFFF0000' }, { at: 0.5, fill: 'FF0000FF' }, { at: 1, fill: 'FFFF0000' }], 1000, { easing: 'linear', iterations: 'infinite' }) };
+      const add = (type, name, x, w, h, animations) => { f.add(type, name, x, 40, w, h)._children.Animations = { _type: 'Animations', enabled: true, _children: animations }; };
+      add('Knob', 'Still', 20, 120, 120, {});
+      add('Knob', 'Painted', 160, 120, 120, red);
+      add('Slider', 'Slid', 300, 60, 200, red);
+      const panel = deserializePanel(serializePanel(f.scenes([])), `/tmp/knob-colour-${set}.cepanel`, null);
+      addPanel(panel);
+      return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
+    }, set);
+    await kit.settle(500);
+    await kit.preview(true);
+    await page.waitForTimeout(600);
+    return made;
+  };
+  const ember = await colourPanel('ember');
+  const emberLooks = { still: await looks(ember.Still), knob: await looks(ember.Painted), slider: await looks(ember.Slid) };
+  const iris = await colourPanel('iris');
+  const irisKnob = await looks(iris.Painted);
+  check('Colour: an animation on the whole knob paints its cap, on a slider its track, and on an Iris knob drawn in code its body', () => {
+    assert.equal(emberLooks.still, 1, 'a knob with none stays as it is');
+    assert.ok(emberLooks.knob > 2, `Ember's knob: ${emberLooks.knob} looks in a second`);
+    assert.ok(emberLooks.slider > 2, `Ember's slider: ${emberLooks.slider} looks`);
+    assert.ok(irisKnob > 2, `Iris's knob: ${irisKnob} looks`);
   });
 
   if (kit.failures.length) throw new Error(`page errors: ${kit.failures.join('; ')}`);

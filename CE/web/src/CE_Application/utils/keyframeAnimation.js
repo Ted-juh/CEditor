@@ -1030,16 +1030,20 @@ export function animationDeclaration(list, { svg = false, extra = [], origin = n
 
 /**
  * The control's own fill frames (`colours`, part to channels, '' the control) moved onto `body`, the
- * part that stands for a control drawn with its parts (utils/partsBody.js): its shapes paint with the
- * shape channel, ahead of the part's own frames, so a frame aimed at the part still wins. `colours`
+ * part that stands for a control drawn with its parts (utils/partsBody.js), ahead of the part's own
+ * frames, so a frame aimed at the part still wins. `channels` are the ones moved: a meter's or a
+ * button's SVG parts paint with the shape channel alone; a knob's or a slider's rendered parts
+ * (editor/InteractivePartRenderer.svelte) are an HTML box, a polygon or a line, and paint with
+ * whichever of paint, shape and stroke they are, as they would for a frame aimed at them. `colours`
  * unchanged where there is no body or nothing on the control.
  */
-export function controlColoursOnBody(colours, body) {
+export function controlColoursOnBody(colours, body, channels = ['shape']) {
   const own = colours?.get?.('');
-  if (!body || !own?.shape?.length) return colours;
+  if (!body || !channels.some((channel) => own?.[channel]?.length)) return colours;
   const part = colours.get(body) ?? {};
   const next = new Map(colours);
-  next.set(body, { ...Object.fromEntries(CHANNEL_NAMES.map((channel) => [channel, []])), ...part, shape: [...own.shape, ...(part.shape ?? [])] });
+  const moved = Object.fromEntries(channels.map((channel) => [channel, [...(own[channel] ?? []), ...(part[channel] ?? [])]]));
+  next.set(body, { ...Object.fromEntries(CHANNEL_NAMES.map((channel) => [channel, []])), ...part, ...moved });
   return next;
 }
 

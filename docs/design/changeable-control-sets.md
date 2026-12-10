@@ -1195,3 +1195,22 @@ Taken by the owner, 2026-11-26:
       key, else its housing. The Animation tab names the part under the frames. A knob drawn with
       parts still paints nothing from a frame on the whole control: its renderer resets the colours
       itself, a gap left for another day.
+
+12. **A knob's and a slider's colour** (2026-12-10). Measured in Preview: a colour frame on the
+    whole knob or slider changed no pixel in Ember, Graphite or Phosphor, nor on an Iris or Satellite
+    knob, while the same frame on the cap, the housing or the track did. A knob or slider has no
+    Background section at all, `SliderFamilyRenderer` and `InteractivePartRenderer` set every part's
+    channels (`none` where it has nothing), and the forms drawn whole in `ControlAnatomy`,
+    `AdditionalAnatomy` and `PhysicalAnatomy` paint with colours passed in as values.
+    - **The knob's cap, else its housing, skirt or track; the slider's track** (`partsBody.js`):
+      Graphite's knob has no housing, Phosphor's no cap. The part takes paint, shape and stroke
+      (`controlColoursOnBody(…, ['paint', 'shape', 'stroke'])`), whichever it is drawn as (an HTML box,
+      an SVG shape, a line), as a frame aimed at it would; a meter's or button's part still takes shape
+      alone. Both the knob's renderer and the rendered parts are handed these colours.
+    - **A form drawn whole colours its body**: each element filled with the housing colour is marked
+      `data-body`, and where a form has none, its first face-coloured element; ControlAnatomy's
+      `[data-body]` takes the control's shape channel. 25 of the forms paint no single body element
+      (a disc of strokes, a fan of alternating blades, a ruler) and still ignore it.
+    - Not reached: Iris's slider, whose parts take no colour frame even when one is aimed at them.
+    Held by `test/controlColourBody.test.js` and knobShowcase's Colour case (Ember's knob and
+    slider, Iris's knob).

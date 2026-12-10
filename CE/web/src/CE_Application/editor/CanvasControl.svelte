@@ -2267,7 +2267,13 @@
   let rootColourCSS = $derived(keyframeColours ? colourVariables(keyframeColours.get('') ?? null) : '');
   // A meter or button drawn with its parts has no face of its own: the control's fill frames paint the
   // part that stands for it, its case or its key (utils/partsBody.js).
-  let anatomyColours = $derived(keyframeColours && hasAnatomy ? controlColoursOnBody(keyframeColours, bodyPartOf(renderControl)) : keyframeColours);
+  // The control's own fill frames on the part that stands for it, where it has no face of its own:
+  // a meter or button drawn with its parts, a knob's cap, a slider's track (utils/partsBody.js). A
+  // knob or slider draws its parts in SliderFamilyRenderer, or in InteractivePartRenderer, as an SVG
+  // shape, an HTML box or a line, so it takes whichever channel a frame aimed at the part would.
+  let bodyPart = $derived(keyframeColours ? bodyPartOf(renderControl) : '');
+  let anatomyColours = $derived(keyframeColours && hasAnatomy ? controlColoursOnBody(keyframeColours, bodyPart) : keyframeColours);
+  let bodyColours = $derived(keyframeColours && !hasAnatomy ? controlColoursOnBody(keyframeColours, bodyPart, ['paint', 'shape', 'stroke']) : keyframeColours);
   let canvasTransformCSS = $derived.by(() => {
     const transforms = [];
     if (Math.abs(displayRotation) > 0.001) transforms.push(`rotate(${displayRotation}deg)`);
@@ -4175,7 +4181,7 @@
         height={displayH}
         partTransitions={activeTransitions?.partTransitions ?? null}
         partAnimations={activeKeyframes?.parts ?? null}
-        partColours={keyframeColours}
+        partColours={bodyColours}
         partTexts={activeKeyframes?.texts ?? null}
         emits={activeKeyframes?.emits?.length ? activeKeyframes.emits : null}
         debug={interactionDebugEnabled}
@@ -4195,7 +4201,7 @@
           animationList={activeKeyframes?.parts?.get?.(partName) ?? null}
           textEffect={activeKeyframes?.texts?.get?.(partName)?.at(-1) ?? null}
           patternAnimations={activeKeyframes?.partPatterns?.get?.(partName) ?? null}
-          colourChannels={keyframeColours ? (keyframeColours.get(partName) ?? {}) : null}
+          colourChannels={bodyColours ? (bodyColours.get(partName) ?? {}) : null}
           fadeHidden={fadeableParts.has(partName)}
           debug={interactionDebugEnabled}
           editableInput={editableInputForPart(part)}
