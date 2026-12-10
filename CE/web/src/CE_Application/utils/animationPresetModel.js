@@ -58,6 +58,7 @@ import { anatomyForm } from '../models/controlAnatomy.js';
 import { LEVEL_TRIGGER_TYPES, NOTE_TRIGGER_TYPES } from './keyframeAnimation.js';
 import { keyboardPartNames } from './keyboardLayout.js';
 import { scrollGeometry } from './scrollAreaLayout.js';
+import { barTitles, readMenuBar } from './menuBarModel.js';
 import { imageHasPicture } from './imageMotion.js';
 import { choicePartNames } from './choiceGroupLayout.js';
 
@@ -257,6 +258,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('ScrollArea.')) sections.add('ScrollArea');
     if (path.startsWith('Image.')) sections.add('Image');
     if (path.startsWith('Frame.')) sections.add('Frame');
+    if (path.startsWith('MenuBar.')) sections.add('MenuBar');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -782,6 +784,28 @@ export function tabRefuses(preset, drawn) {
 }
 
 /**
+ * Why a Menu Bar preset would play on nothing on this one as it is set up, or '' (the Components showcase's
+ * Menu Bar: utils/menuBarMotion.js). What plays on a title wants a title; the Demo's turn wants two; the
+ * sliding line would sit under a lit title the bar already underlines.
+ */
+export function menuBarRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'MenuBar') return '';
+  const fields = preset?.fields ?? {};
+  const on = (key) => fields[`MenuBar.${key}`] === true;
+  const bar = readMenuBar(drawn._children.MenuBar);
+  const titles = barTitles(bar.rows).filter((title) => !title.separator && title.enabled).length;
+  const tour = fields['MenuBar.demo'] && fields['MenuBar.demo'] !== 'off';
+  if ((['indicator', 'titleFlash', 'titleRipple'].some(on) || tour) && titles < 1) {
+    return 'It plays on the titles, and this bar has none that can be picked: add a title (Menu bar).';
+  }
+  if (tour && titles < 2) return 'It lights the titles in turn, and this bar has one that can be picked: add a title (Menu bar).';
+  if (on('indicator') && bar.titleStyle === 'underline') {
+    return 'It slides a line under the title lit, and this bar already underlines it: pick another Lit title (Menu bar).';
+  }
+  return '';
+}
+
+/**
  * Why a Shape preset would play on nothing on this one as it is set up, or '' (the Components showcase's
  * Shape: utils/shapeMotion.js). What spreads from an outline, glows about it or changes its kind wants an
  * outline: a line has none.
@@ -1283,7 +1307,7 @@ const DRAWN_REFUSALS = [
   constellationRefuses, timbreRefuses, routerRefuses, phraseRefuses, setlistRefuses,
   harmoniserRefuses, splitZoneRefuses, constraintRefuses, numpadRefuses, labelRefuses,
   comboboxRefuses, listboxRefuses, textInputRefuses, spinnerRefuses, progressRefuses,
-  shapeRefuses, tabRefuses, scrollRefuses, imageRefuses, frameRefuses,
+  shapeRefuses, tabRefuses, scrollRefuses, imageRefuses, frameRefuses, menuBarRefuses,
 ];
 
 /**

@@ -1,6 +1,6 @@
 <script>
   /**
-   * The components' built-in presets (stores/animationPresetLibrary.js COMPONENT_PRESETS), 955 of them
+   * The components' built-in presets (stores/animationPresetLibrary.js COMPONENT_PRESETS), 964 of them
    * under 47 components: the list the Animation tab's library and the Animation Designer's both show.
    *
    * It opens on the control's own component, first and open, the rest closed under their names and

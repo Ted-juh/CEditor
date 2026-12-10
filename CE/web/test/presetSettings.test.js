@@ -1,6 +1,6 @@
 // presetSettings.test.js — a preset's settings, followed (utils/presetSettings.js).
 //
-// 515 of the components' 955 built-in presets only switch on a component's own settings. Applied, they
+// 519 of the components' 964 built-in presets only switch on a component's own settings. Applied, they
 // used to leave nothing behind: no record of which preset, nothing This panel counted, no Remove, and no
 // way for a newer version to reach the controls that wear one. The control now keeps a link beside its
 // animations; these hold what it does and what it must not disturb.

@@ -55,6 +55,7 @@ import { TAB_PRESETS } from '../src/CE_Application/utils/tabPresets.js';
 import { SCROLL_PRESETS } from '../src/CE_Application/utils/scrollPresets.js';
 import { IMAGE_PRESETS } from '../src/CE_Application/utils/imagePresets.js';
 import { FRAME_PRESETS } from '../src/CE_Application/utils/framePresets.js';
+import { MENU_BAR_PRESETS } from '../src/CE_Application/utils/menuBarPresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3763,4 +3764,43 @@ export const FRAME_PANELS = [
   ['group-frame', () => framePanel('frame', 'Frame', 'its edge. Brackets are drawn in as the panel opens: start Preview again to see them.')],
   ['group-inside', () => framePanel('inside', 'Inside', 'what it holds. Turn a knob in Lit; Cascade plays as the panel opens: start Preview again.')],
   ['group-demo', () => framePanel('demo', 'Demo', 'a light from control to control, in Preview only, never in a plug-in. Turn a knob to take over.')],
+];
+
+// --- The Menu Bar (docs/design/component-presets.md, The Menu Bar) ----------------------------------------
+// Three panels, four tiles to a row, each tile a synth's bar: Patch, MIDI, View, Help, each with a menu of
+// rows that run nothing, so a hand on it sends nothing. Title's and Demo's are lit in turn by a Demo in
+// Preview (drawn, never opened, never in a plug-in), which a hand on the bar takes over.
+const MENU_BAR_LOOKS = {
+  attention: { set: 'atelier', bg: 'FFF0EFEA', ink: 'FF1E1E1C', how: 'FF8A4B12', what: 'FF45443F' },
+  title: { set: 'blueprint', bg: 'FF0F1B2D', ink: 'FFEAF2FB', how: 'FF8FD3FF', what: 'FFB4C3D6' },
+  demo: { set: 'neon', bg: 'FF0B0E13', ink: 'FFEFF7F7', how: 'FF6EF2E8', what: 'FFA9B9BD' },
+};
+/** A synth's bar: four titles, three with a menu of rows that run nothing. */
+function synthBarRows() {
+  const row = (fields) => ({ hint: '', shortcut: '', icon: '', iconName: '', action: 'none', target: '', value: '', run: '', enabled: true, danger: false, parent: '', ...fields });
+  return [
+    row({ id: 'patch', label: 'Patch' }),
+    row({ id: 'init', label: 'Init patch', parent: 'patch' }),
+    row({ id: 'save', label: 'Save', parent: 'patch' }),
+    { id: 'sep1', separator: true, parent: 'patch' },
+    row({ id: 'compare', label: 'Compare', parent: 'patch' }),
+    row({ id: 'midi', label: 'MIDI' }),
+    row({ id: 'learn', label: 'Learn', parent: 'midi' }),
+    row({ id: 'channel', label: 'Channel 1', parent: 'midi' }),
+    row({ id: 'view', label: 'View' }),
+    row({ id: 'large', label: 'Larger', parent: 'view' }),
+    row({ id: 'small', label: 'Smaller', parent: 'view' }),
+    row({ id: 'help', label: 'Help' }),
+  ];
+}
+const menuBarPanel = (group, label, note, script = null) => tiledPanel({
+  prefix: 'menu-bar', title: 'Menu Bar', type: 'MenuBar', presets: MENU_BAR_PRESETS, looks: MENU_BAR_LOOKS,
+  group, label, note, size: [236, 28], tileW: 262, columns: 4, above: 16, script,
+  tile: (c) => { Object.assign(c._children.MenuBar, { rows: synthBarRows(), demo: group === 'attention' ? 'off' : 'tour' }); },
+});
+
+export const MENU_BAR_PANELS = [
+  ['menu-bar-attention', () => menuBarPanel('attention', 'Attention', 'the whole bar. Look here plays from a script; Beat pulse waits for the transport: press Play.', lookHereScript('bar'))],
+  ['menu-bar-title', () => menuBarPanel('title', 'Title', 'the titles. Each is lit in turn by a Demo in Preview; point at a title, or open one, to take over.')],
+  ['menu-bar-demo', () => menuBarPanel('demo', 'Demo', 'the titles lit in turn, drawn in Preview only, never opened, never in a plug-in. Point at it to take over.')],
 ];

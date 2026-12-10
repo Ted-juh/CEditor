@@ -540,6 +540,54 @@ try {
   await until(async () => (await labelLeft()) < still - 5, 'lit, the text travels so the rest of it can be read');
   console.log('PASS cut');
 
+  // motion: a line sliding to the title lit, a flash and a ring as a menu opens; the Tour never in a plug-in
+  await load('barMotion');
+  await until(() => page.evaluate(() => !!document.querySelector('[data-control-id="Bar"] .mbm')), 'the bar draws its motion');
+  const overlay = () => page.evaluate(() => {
+    const el = document.querySelector('[data-control-id="Bar"] .mbm');
+    const line = el.querySelector('.mbm-line');
+    const box = line?.getBoundingClientRect();
+    return {
+      demo: el.dataset.menubarDemo, playing: el.dataset.menubarPlaying, shown: el.dataset.menubarShown,
+      line: line ? { on: !line.classList.contains('mbm-line-off'), left: box.left, right: box.right, top: box.top } : null,
+      flash: !!el.querySelector('.mbm-flash'), ring: !!el.querySelector('.mbm-ring'),
+    };
+  });
+  await pause(1500);
+  assert.deepEqual(await overlay(), { demo: 'tour', playing: '0', shown: '', line: null, flash: false, ring: false },
+    'a Tour on, and still nothing lit: a plug-in never plays the Demo');
+  const under = async (id) => {
+    const title = await titleBox(id);
+    const now = await overlay();
+    return now.line?.on && Math.abs(now.line.left - title.left) < 8 && Math.abs(now.line.right - title.right) < 8
+      && now.line.top >= title.bottom - 4 && now.line.top <= title.bottom + 3;
+  };
+  let at2 = await titleBox('file');
+  await page.mouse.move(at2.x, at2.y);
+  await until(() => under('file'), 'the line under the title the pointer is on');
+  at2 = await titleBox('panic');
+  await page.mouse.move(at2.x, at2.y, { steps: 4 });
+  await until(() => under('panic'), 'and it follows the pointer along the bar');
+  assert.equal((await overlay()).flash, false, 'a title only lit does not flash');
+  const flashed = page.evaluate(() => new Promise((resolve) => {
+    const el = document.querySelector('[data-control-id="Bar"] .mbm');
+    const seen = { flash: false, ring: false };
+    const look = () => { seen.flash ||= !!el.querySelector('.mbm-flash'); seen.ring ||= !!el.querySelector('.mbm-ring'); };
+    const watch = new MutationObserver(look);
+    watch.observe(el, { childList: true, subtree: true });
+    setTimeout(() => { watch.disconnect(); look(); resolve(seen); }, 1200);
+  }));
+  await clickTitle('file');
+  await shown();
+  assert.deepEqual(await flashed, { flash: true, ring: true }, 'the title whose menu opens flashes, and a ring spreads from it');
+  await until(async () => !(await overlay()).flash && !(await overlay()).ring, 'both fade and are gone');
+  assert.ok(await under('file'), 'the line is under the open title');
+  await page.keyboard.press('Escape');
+  await gone();
+  await page.mouse.move(700, 600);
+  await until(async () => (await overlay()).line?.on === false, 'with nothing lit the line goes');
+  console.log('PASS motion');
+
   assert.deepEqual(errors, [], `page errors:\n${errors.join('\n')}`);
 } catch (error) {
   failed = true;

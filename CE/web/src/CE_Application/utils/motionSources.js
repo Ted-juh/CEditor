@@ -24,6 +24,7 @@ import { tabMotionOf, tabMoves } from './tabMotion.js';
 import { scrollMotionOf, scrollMoves } from './scrollMotion.js';
 import { imageMotionOf, imageMoves } from './imageMotion.js';
 import { frameMotionOf, frameMoves } from './frameMotion.js';
+import { menuBarMotionOf, menuBarMoves } from './menuBarMotion.js';
 
 const typeOf = (control) => String(control?._children?.Core?.controlType ?? '');
 const typeIs = (...types) => (control) => types.includes(typeOf(control));
@@ -56,6 +57,7 @@ export const MOTION_SOURCES = Object.freeze([
   source('ScrollArea', typeIs('ScrollArea'), scrollMotionOf, scrollMoves),
   source('Image', typeIs('Image'), imageMotionOf, imageMoves, { stillWhenOff: true, drawnStill: true }),
   source('Frame', typeIs('Group', 'Container'), frameMotionOf, frameMoves, { drawnStill: true }),
+  source('MenuBar', typeIs('MenuBar'), menuBarMotionOf, menuBarMoves),
 ]);
 
 const BY_SECTION = Object.freeze(Object.fromEntries(MOTION_SOURCES.map((entry) => [entry.section, entry])));

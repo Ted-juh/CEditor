@@ -18,6 +18,9 @@
   import PanelTop from 'lucide-svelte/icons/panel-top';
   import Palette from 'lucide-svelte/icons/palette';
   import MenuRowsEditor from './MenuRowsEditor.svelte';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { MENU_BAR_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
   import { MENU_BAR_LEVELS, readMenuBar } from '../utils/menuBarModel.js';
 
   let { control = null } = $props();
@@ -107,12 +110,17 @@
     <PropertyCell label="Colours" span={4} hint="A title's text, the lit title (its menu is open, or the pointer or keyboard is on it), and the lit title's text when it is filled. The bar itself is the Background tab. Click a swatch to edit it in the Colors tab.">
       <SwatchCluster swatches={[colour('textColour', 'Text'), colour('litColour', 'Lit'), colour('litTextColour', 'Lit text')]} />
     </PropertyCell>
-    <PropertyCell label="Accent" span={2} hint="The colour of the lit row and of a tick in the menus. Empty keeps the menu's own blue.">
+    <PropertyCell label="Accent" span={2} hint="The colour of the lit row and of a tick in the menus, and of the line, flash and ring of its Motion. Empty keeps the menu's own blue, and the Motion takes the Lit colour.">
       <input type="color" class="swatch" aria-label="Menu bar accent colour" value={bar.accent ? `#${bar.accent.slice(-6).toLowerCase()}` : '#5b9bd5'}
         onchange={(event) => set('accent', `FF${event.currentTarget.value.replace('#', '').toUpperCase()}`)} />
       <input class="val" type="text" aria-label="Menu bar accent" placeholder="AARRGGBB" spellcheck="false" value={bar.accent}
         onchange={(event) => { const hex = event.currentTarget.value.trim().replace(/^#/, '').toUpperCase(); if (hex === '' || /^([0-9A-F]{6}|[0-9A-F]{8})$/.test(hex)) set('accent', hex.length === 6 ? `FF${hex}` : hex); else event.currentTarget.value = bar.accent; }} />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only (utils/menuBarMotion.js); the Demo's titles are drawn lit, never opened. -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={MENU_BAR_MOTION_FIELDS} values={section} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <MenuRowsEditor rows={bar.rows} onwrite={(next) => set('rows', next)} controlNames={targets} actionNames={registeredActions()}

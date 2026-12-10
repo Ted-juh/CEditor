@@ -3570,3 +3570,45 @@ Range, Progress bar, Image, Group and Container) were given editors but no inspe
 set by a preset; and the 515 presets that only set a component's settings leave no link and are not shown in
 the Animation tab. Both, with the rest of what the editor needs next, are in
 `docs/design/animation-editor-handoff.md`.
+
+## The Menu Bar (2026-12-10)
+
+The Menu Bar came after the list (it was added with main's menus), and had states and an Animations section
+but no presets of its own: the library opened on nothing for it. It has them now.
+
+### What it is
+
+- **What it draws.** A row of titles across the top of a panel (`MenuBar`'s rows, `barTitles`), each opening a
+  menu of its own; the title open or under the keys is drawn lit (`titleStyle`: a fill, an underline or a
+  colour).
+- **What moves already.** The whole bar (the animation engine). Nothing in the bar moved on its own.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Pulse, Breathe, Look here, Drop in, Beat pulse: the whole bar, scaled less than a control |
+| Title | 2 | Slide (a line gliding to the title lit), Flash (over a title as it opens), Ring (spreading from it) |
+| Demo | 2 | Tour (the titles lit in turn, as if opened, nothing opened) |
+
+Nine presets. **Panels**, three, two tiles to a row, each a synth's bar (Patch, MIDI, View, Help, nothing
+bound): Attention (Atelier), Title (Blueprint) and Demo (Neon), the last two with the Tour on so the Title
+presets play without a hand.
+
+### As built (2026-12-10)
+
+- **Four settings on the `MenuBar` section**, `indicator`, `titleFlash`, `titleRipple` and `demo`; at their
+  defaults nothing at all. Their tab is Menu bar's own, under Motion.
+- **An overlay over the bar** (`editor/MenuBarMotion.svelte`), HTML, placed where the browser laid each title
+  out (`[data-menubar-item]`): the line a box at the title's foot, gliding by a CSS transition; the flash and
+  the ring a box each over the title, in the bar's accent (else its Lit colour). Nothing is filtered.
+- **The Tour lights a title through the bar's own `lit`**, so the bar draws it as its keys would, and the
+  flash and ring play on it as on a title opened. Only titles the bar shows take part. A press on the bar, or
+  any menu opened or title lit by a hand or the keys, holds it; two seconds after, it carries on.
+- **Refused:** every Title and Demo preset on a bar with no title that can be picked; the Tour on a bar with
+  one; the Slide on a bar whose `titleStyle` is already an underline.
+- **Checked by** `test/menuBarMotion.test.js` (the numbers, the catalogue, the refusals, the panels);
+  `browser-checks/playerMenuBar.mjs` in Chromium (its `motion` case: the line under the title hovered, then
+  the next, a click's flash and ring, the line gone with the menu); and `webkitgtk/menuBarMotion.js` in
+  WebKitGTK (10 checks, a pointer and a
+  click by xdotool), at 62 to 63 frames a second, with a menu open or not.

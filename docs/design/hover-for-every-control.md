@@ -106,10 +106,20 @@ Priority hover, focused, dragging, pressed, disabled, later winning.
 States nor an Animations section, and was given both. Measured in Preview the same way: Hover over a
 title, Pressed while it is held, Focused when Tab reaches it (the bar is a `menubar` with a Tab stop of
 its own). Two things it does that the rest do not. Hover ends when the pointer moves into an open
-menu, which is drawn over the panel rather than inside the bar. And when Escape closes a menu, the
-browser's focus goes back to the bar but Preview does not report Focused until the bar is tabbed to
-again; left as found. It has no animation presets of its own yet: it came after the Components
-showcase that made every other type's (`test/presetLibraryOpen.test.js` names it as the one without).
+menu, which is drawn over the panel rather than inside the bar. And when Escape closed a menu, the
+browser's focus went back to the bar but Preview did not report Focused until the bar was tabbed to
+again; left as found then. It had no animation presets of its own: it came after the Components
+showcase that made every other type's.
+
+**Answered, 2026-12-10.** Both. The Focused state was lost wherever the bar was reached without a Tab:
+the keys a bar takes (Left, Right, Home, End, Enter, Escape) are taken by the surface on the way in, and
+every key while its menu is open by the menu, so none reached the code that notes the keyboard as the
+last thing used. A bar the pointer had been on and the keys then worked was never Focused, and a menu
+the pointer opened and Escape closed gave the keyboard back to a bar that said nothing of it. Both paths
+now say so, as a key on any control does (`PanelPreviewSurface.svelte`, `keyboardOn`; `ScriptMenu.svelte`,
+`onkeyboardback`); `browser-checks/playerMenuBar.mjs` checks each, and each fails on the code before. And
+it has presets of its own, the showcase's forty-eighth part: `docs/design/component-presets.md`, The Menu
+Bar.
 
 A container's Pressed is its own press, as Preview reports it (the owner's call): were it also on
 while a child is held, an animation on a group's press would play on every knob turned inside it.

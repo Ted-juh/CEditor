@@ -8,7 +8,7 @@
    * Then each component's built-in presets (stores/animationPresetLibrary.js COMPONENT_PRESETS), under
    * its name and by group: Knob › Numbers, Ticks, Touch… Each says what plays it and what it does,
    * and applies linked, as yours do. The older built-ins stay the buttons on the strip.
-   * There are 955 of them: BuiltinPresetList.svelte opens on the control's own, searches them, and
+   * There are 964 of them: BuiltinPresetList.svelte opens on the control's own, searches them, and
    * says of each what Apply would refuse; the Animation Designer's library shows the same list.
    *
    * Save: a name, a category and tags; this animation or all of the control's (a recipe); your

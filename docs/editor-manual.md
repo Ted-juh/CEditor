@@ -445,7 +445,11 @@ yourself stays yours, as on any control.
 
 From the keyboard, Tab reaches the bar; Left and Right choose a title, Home and End the first and
 the last; Enter, Space or Down opens its menu with the first row lit. With a menu open, Left and
-Right go to the next title's menu, and Escape closes the menu and leaves the keyboard on the bar.
+Right go to the next title's menu, and Escape closes the menu and leaves the keyboard on the bar. However
+the menu was opened, a bar worked from the keys is **Focused** in Preview, with the keyboard's ring.
+
+Its **Motion** section moves the titles: a line sliding to the title lit, a flash and a ring as a menu
+opens, and a Demo that lights them in turn (see Menu Bar motion).
 
 Like every control, a Menu Bar starts with quiet states — **Hover**, **Pressed**, **Focused** and
 **Disabled** — that change nothing until you give them a look or an animation (see States). Hover
@@ -1500,6 +1504,19 @@ One that holds nothing refuses Cascade and the Demo. All of it plays in Preview 
 never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves, the
 brackets are whole, and the frame is still lit while a hand is inside it.
 
+### Menu Bar motion
+
+A **Menu Bar**'s **Motion** section, on its **Menu bar** tab, moves its titles: a line sliding along the
+bar to the title that is lit, the one under the pointer, the one the keyboard is on or the one whose menu
+is open, and fading when none is (**Slide**); the title whose menu opens flashing (**Flash**); and a ring
+spreading from it (**Ring**). They take the bar's **Accent**, or its **Lit** colour while Accent is empty.
+**Demo** lights the titles in turn by itself in Preview, as if each were opened (**Tour**): drawn, never
+opened, nothing run; pointing at the bar, or a hand or a key on it, takes it over. A bar with no title that
+can be picked refuses all of it, one with only one refuses the Tour, and one whose **Lit title** is
+**underline** refuses Slide, since the lit title is underlined already. All of it plays in Preview and the
+exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+the line jumps to the title rather than sliding, and nothing flashes or spreads.
+
 ### Importing artwork
 
 If you design your panel in a drawing program, CEditor can build it from the drawing.
@@ -2213,7 +2230,7 @@ count at the top of the tab says how many of its own settings are on as well as 
 it has ("0 animations, 2 motion settings"), as the properties panel's **Animations** summary does, and
 **This panel** counts a control that follows a preset's settings as it counts an animation.
 
-There are 955 built-in presets, described below, so the library opens on the kind the tab's
+There are 964 built-in presets, described below, so the library opens on the kind the tab's
 control is, first and open, the others closed under their names; the search above them
 finds a preset in every kind by its name, how it plays or what it does ("glide", "demo"). A preset that
 will not go on the control, as its set draws it, is dimmed with the reason, and its **Apply** is off:

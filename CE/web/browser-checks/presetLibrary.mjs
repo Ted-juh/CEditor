@@ -1,5 +1,5 @@
 /**
- * The animation preset library (components/animation/PresetLibrary.svelte) as 955 built-in presets need
+ * The animation preset library (components/animation/PresetLibrary.svelte) as 964 built-in presets need
  * it (docs/design/animation-editor-handoff.md, item 3), in the editor, from the dock's Animation tab:
  *
  *   - It opens on the selected control's own component, first and open, the others closed under their
@@ -12,6 +12,8 @@
  *     page they fit.
  *   - A preset of settings alone that fits shows on the control itself, moving, under its row: a copy
  *     with the preset laid in, ids of its own, no pointer reaching it.
+ *   - A Menu Bar's library opens on its own nine; with no title, its Title and Demo presets say to add one,
+ *     and given titles, the Tour shows on a copy, lighting the copy's titles in turn while the bar stays dark.
  *
  *   node browser-checks/presetLibrary.mjs [screenshot-dir]
  */
@@ -58,10 +60,12 @@ try {
     // The Tab container first: added with the Scroll area selected, it would go inside it.
     const tabs = addControl('TabContainer')._children.Core.id;
     selectComponent(null);
+    const bar = addControl('MenuBar')._children.Core.id;
+    selectComponent(null);
     const scroll = addControl('ScrollArea')._children.Core.id;
     updateControlProperty(tabs, 'TabContainer.pages', [{ id: 'p0', label: 'Page 1' }]);
     selectComponent(scroll);
-    return { scroll, tabs };
+    return { scroll, tabs, bar };
   });
   await kit.settle(800);
   await page.getByRole('button', { name: /DOCK/i }).first().click();
@@ -78,7 +82,7 @@ try {
     assert.equal(opened[0].open, true);
     assert.equal(opened[0].rows.length, 13);
     assert.deepEqual(opened.slice(1).filter((section) => section.open), []);
-    assert.equal(opened.length, 47);
+    assert.equal(opened.length, 48);
     assert.deepEqual(opened.slice(1).flatMap((section) => section.rows), [], 'a closed component draws no rows');
   });
 
@@ -154,6 +158,74 @@ try {
   await page.locator(`${flashRow} [data-settings-preview-toggle]`).click();
   await kit.settle(300);
   assert.equal(await page.locator('[data-settings-preview]').count(), 0, 'pressed again, it closes');
+
+  // The Menu Bar (2026-12-10): a new one has no titles, so what plays on a title is refused, with the reason.
+  await select(ids.bar);
+  await kit.settle(500);
+  await page.locator('button[aria-label="Use selection"]').first().click();
+  await kit.settle(400);
+  await openLibrary();
+  const bare = await sections();
+  const ON_TITLES = ['ce:menu-bar:flash', 'ce:menu-bar:ring', 'ce:menu-bar:slide', 'ce:menu-bar:tour'];
+  check('a Menu Bar\'s library opens on its own nine; with no title, the Title and Demo ones say to add one', () => {
+    assert.equal(bare[0].name, 'Menu Bar');
+    assert.equal(bare[0].open, true);
+    assert.equal(bare[0].rows.length, 9);
+    const refused = bare[0].rows.filter((row) => row.refused);
+    assert.deepEqual(refused.map((row) => row.id).sort(), ON_TITLES);
+    for (const row of refused) {
+      assert.match(row.refused, /add a title/, row.id);
+      assert.equal(row.applyOff, true, row.id);
+    }
+  });
+
+  await page.evaluate(async (id) => {
+    const { updateControlProperty } = await window.__ceImport('/src/CE_Application/stores/controls.js');
+    updateControlProperty(id, 'MenuBar.rows', ['File', 'Edit', 'View', 'Help'].map((label) => ({ id: label.toLowerCase(), label, parent: '' })));
+  }, ids.bar);
+  await kit.settle(500);
+  const titled = await sections();
+  // The Tour on a copy: a title lit in turn, drawn lit by the copy's own bar, the bar itself left dark.
+  const tourRow = '[data-builtin-preset="ce:menu-bar:tour"]';
+  await page.locator(`${tourRow} [data-settings-preview-toggle]`).click();
+  const tour = await page.evaluate(async ({ row, bar }) => {
+    const seen = new Set();
+    const out = { seen: [], playing: false, litMatches: true, copies: [], barLit: 0 };
+    for (let i = 0; i < 45; i += 1) {
+      const box = document.querySelector(`${row} [data-settings-preview]`);
+      const mbm = box?.querySelector('.mbm');
+      if (mbm) {
+        out.playing ||= mbm.dataset.menubarPlaying === '1';
+        const shown = mbm.dataset.menubarShown;
+        if (shown) {
+          seen.add(shown);
+          const lit = [...box.querySelectorAll('.menubar > .title.lit')].map((title) => title.dataset.menubarItem);
+          out.litMatches &&= lit.length === 1 && lit[0] === shown;
+        }
+        out.copies = [...box.querySelectorAll('[data-control-id]')].map((el) => el.dataset.controlId);
+      }
+      // The copy's ids end in __presetPreview, so this is the bar on the canvas alone.
+      out.barLit += document.querySelectorAll(`[data-control-id="${bar}"] .menubar > .title.lit`).length;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    out.seen = [...seen];
+    return out;
+  }, { row: tourRow, bar: ids.bar });
+  await shot('library-menu-bar-tour');
+  check('given titles they fit, and the Tour shows on a copy, lighting its titles in turn, the bar itself dark', () => {
+    for (const row of titled[0].rows.filter((r) => ON_TITLES.includes(r.id))) {
+      assert.equal(row.refused, '', row.id);
+      assert.equal(row.applyOff, false, row.id);
+    }
+    assert.equal(tour.playing, true, 'the Tour plays on the copy');
+    assert.ok(tour.seen.length >= 3, `titles lit in turn: ${tour.seen}`);
+    assert.ok(tour.seen.every((id) => ['file', 'edit', 'view', 'help'].includes(id)), String(tour.seen));
+    assert.equal(tour.litMatches, true, 'the copy\'s bar draws the title the Tour lights, and only it');
+    assert.ok(tour.copies.length > 0 && tour.copies.every((id) => id.endsWith('__presetPreview')), 'drawn from a copy');
+    assert.equal(tour.barLit, 0, 'the bar itself is never lit');
+  });
+  await page.locator(`${tourRow} [data-settings-preview-toggle]`).click();
+  await kit.settle(300);
   console.log('presetLibrary: all checks passed');
 } finally {
   await kit.close();

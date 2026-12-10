@@ -2764,6 +2764,13 @@ export const SECTION_DEFAULTS = {
     textColour: 'FFDDDDDD',
     litColour: 'FF3A5A80',
     litTextColour: 'FFFFFFFF',
+    // Its motion (utils/menuBarMotion.js; the Components showcase's Menu Bar), drawn in Preview and the
+    // player: a line to the title lit, a flash and a ring from a title as its menu opens, and the Demo's
+    // titles lit in turn (Preview only). All off: a bar draws as it always has.
+    indicator: false,
+    titleFlash: false,
+    titleRipple: false,
+    demo: 'off',                  // off | tour
     rows: [],
   },
 

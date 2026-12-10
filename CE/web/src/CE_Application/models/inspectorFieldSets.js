@@ -42,6 +42,7 @@ import { SPINNER_DEMOS, SPINNER_DEMO_LABELS } from '../utils/spinnerMotion.js';
 import { PROGRESS_DEMOS, PROGRESS_DEMO_LABELS } from '../utils/progressMotion.js';
 import { SHAPE_DEMOS, SHAPE_DEMO_LABELS } from '../utils/shapeMotion.js';
 import { TAB_DEMOS, TAB_DEMO_LABELS } from '../utils/tabMotion.js';
+import { MENU_BAR_DEMOS, MENU_BAR_DEMO_LABELS } from '../utils/menuBarMotion.js';
 import { SCROLL_DEMOS, SCROLL_DEMO_LABELS } from '../utils/scrollMotion.js';
 import { IMAGE_DEMOS, IMAGE_DEMO_LABELS } from '../utils/imageMotion.js';
 import { FRAME_DEMOS, FRAME_DEMO_LABELS } from '../utils/frameMotion.js';
@@ -202,6 +203,19 @@ export const TAB_MOTION_FIELDS = [
     key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: TAB_DEMOS,
     hint: 'In Preview only: the pages in turn (Tour), drawn, never sent. A hand on the container takes it over; back a while after. Never in an exported plug-in.',
     options: TAB_DEMOS.map((demo) => [demo, TAB_DEMO_LABELS[demo]]),
+  },
+];
+
+// The Menu Bar's motion (utils/menuBarMotion.js), drawn in Preview and the player. Only a hand or a key on
+// the bar opens a menu; the Demo's titles are drawn lit, never opened.
+export const MENU_BAR_MOTION_FIELDS = [
+  { key: 'indicator', kind: 'toggle', label: 'Slide', span: 1, defaultOn: false, hint: 'A line sliding along the bar to the title lit: under the pointer, under the keys, or open.' },
+  { key: 'titleFlash', kind: 'toggle', label: 'Flash', span: 1, defaultOn: false, hint: 'The title whose menu opens flashing.' },
+  { key: 'titleRipple', kind: 'toggle', label: 'Ring', span: 1, defaultOn: false, hint: 'A ring spreading from the title whose menu opens.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: MENU_BAR_DEMOS,
+    hint: 'In Preview only: the titles lit in turn (Tour), as if each were opened, drawn, never opened. A hand on the bar takes it over; back a while after. Never in an exported plug-in.',
+    options: MENU_BAR_DEMOS.map((demo) => [demo, MENU_BAR_DEMO_LABELS[demo]]),
   },
 ];
 

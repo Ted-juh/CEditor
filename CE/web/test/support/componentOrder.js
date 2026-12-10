@@ -10,5 +10,5 @@ export const COMPONENT_ORDER = Object.freeze([
   'Note Ribbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing machine', 'Recorder', 'Orbit', 'Kinetic',
   'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist', 'Harmoniser', 'SplitZone', 'Constraint', 'Numpad',
   'Panic', 'Touch strip', 'Label', 'Combobox', 'Listbox', 'Text input', 'Number', 'Range', 'Progress bar',
-  'Shape', 'Tab container', 'Scroll area', 'Image', 'Group and Container',
+  'Shape', 'Tab container', 'Scroll area', 'Image', 'Group and Container', 'Menu Bar',
 ]);

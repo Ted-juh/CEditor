@@ -39,6 +39,9 @@
   import MenuBarRenderer from './MenuBarRenderer.svelte';
   import { isChildOnActivePage, tabGeometry, tabPages, activePageIndex } from '../utils/tabContainerLayout.js';
   import TabMotion from './TabMotion.svelte';
+  import MenuBarMotion from './MenuBarMotion.svelte';
+  import { barTitles } from '../utils/menuBarModel.js';
+  import { withRowState } from '../utils/menuModel.js';
   import ScrollMotion from './ScrollMotion.svelte';
   import ImageMotion from './ImageMotion.svelte';
   import FrameMotion from './FrameMotion.svelte';
@@ -469,6 +472,15 @@
   // only (`__testSignals`). The section is read from the control as the surface gives it, not as drawn.
   let tabSection = $derived(String(core?.controlType ?? '') === 'TabContainer' ? ((resolvedControlOverride ?? control)?._children?.TabContainer ?? null) : null);
   let { motion: tabMotion, live: tabLive } = $derived(motionDrawn('TabContainer', tabSection, onPreviewSurface));
+  // --- The Menu Bar's motion (utils/menuBarMotion.js; editor/MenuBarMotion.svelte) --------------------------
+  // In Preview and the plug-in only. Its Demo's title is drawn lit, as if its menu had opened (the renderer's
+  // `lit`), and nothing opens or runs; in Preview only (`__testSignals`). Read as the surface gives it.
+  let menuBarSection = $derived(String(core?.controlType ?? '') === 'MenuBar' ? ((resolvedControlOverride ?? control)?._children?.MenuBar ?? null) : null);
+  let { motion: menuBarMotion, live: menuBarLive } = $derived(motionDrawn('MenuBar', menuBarSection, onPreviewSurface));
+  let menuBarDemoLit = $state(null);
+  let menuBarTitleIds = $derived(menuBarLive && menuBarMotion?.demo !== 'off'
+    ? barTitles(withRowState(menuBarSection?.rows ?? [], previewMenuBar?.states ?? null)).filter((title) => !title.separator && title.enabled).map((title) => title.id)
+    : []);
   let tabDemoIndex = $state(null);
   let renderControl = $derived(tabLive && tabDemoIndex != null && renderControlBase?._children?.TabContainer
     ? { ...renderControlBase, _children: { ...renderControlBase._children, TabContainer: { ...renderControlBase._children.TabContainer, pageIndex: tabDemoIndex } } }
@@ -4008,7 +4020,7 @@
       <StepSequencerRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'MenuBar'}
       <MenuBarRenderer control={renderControl} width={displayW} height={displayH}
-        open={previewMenuBar?.open ?? ''} lit={previewMenuBar?.lit ?? ''} states={previewMenuBar?.states ?? null} />
+        open={previewMenuBar?.open ?? ''} lit={(menuBarLive && menuBarDemoLit) || (previewMenuBar?.lit ?? '')} states={previewMenuBar?.states ?? null} />
     {:else if ownRenderer === 'TabContainer'}
       <TabContainerRenderer control={renderControl} width={displayW} height={displayH} />
     {:else if ownRenderer === 'ScrollArea'}
@@ -4913,6 +4925,20 @@
       ink={cssColor(renderControl?._children?.TabContainer?.activeLabelColour ?? 'FFFFFFFF')}
       chip={cssColor(renderControl?._children?.TabContainer?.activeTabColour ?? 'FF3A5A80')}
       bind:demoIndex={tabDemoIndex}
+    />
+  {/if}
+  {#if menuBarLive}
+    <MenuBarMotion
+      motion={menuBarMotion}
+      width={displayW}
+      height={displayH}
+      open={previewMenuBar?.open ?? ''}
+      lit={previewMenuBar?.lit ?? ''}
+      titleIds={menuBarTitleIds}
+      fxLive={!$systemReducedMotion}
+      demoAllowed={menuBarSection?.__testSignals !== false}
+      accent={cssColor(menuBarSection?.accent || menuBarSection?.litColour || 'FF3A5A80')}
+      bind:demoLit={menuBarDemoLit}
     />
   {/if}
   {#if scrollLive}

@@ -230,6 +230,11 @@ const TAB_FIELD_SWITCHES = Object.freeze([
   'TabContainer.indicator', 'TabContainer.tabFlash', 'TabContainer.tabRipple', 'TabContainer.pageSlide',
   'TabContainer.pageFade', 'TabContainer.nameThrown', 'TabContainer.pageDots',
 ]);
+// The Menu Bar's titles and demo (utils/menuBarMotion.js).
+const MENU_BAR_FIELD_WORDS = Object.freeze({
+  'MenuBar.demo': ['off', 'tour'],
+});
+const MENU_BAR_FIELD_SWITCHES = Object.freeze(['MenuBar.indicator', 'MenuBar.titleFlash', 'MenuBar.titleRipple']);
 // The Shape's line, body and demo (utils/shapeMotion.js).
 const SHAPE_FIELD_WORDS = Object.freeze({
   'Shape.demo': ['off', 'morph'],
@@ -501,6 +506,8 @@ const SECTION_FIELD_RULES = Object.freeze([
   { words: SCROLL_FIELD_WORDS, switches: SCROLL_FIELD_SWITCHES },
   // A Tab container's strip, page and demo.
   { words: TAB_FIELD_WORDS, switches: TAB_FIELD_SWITCHES },
+  // A Menu Bar's titles and demo.
+  { words: MENU_BAR_FIELD_WORDS, switches: MENU_BAR_FIELD_SWITCHES },
   // A Shape's line, body and demo.
   { words: SHAPE_FIELD_WORDS, switches: SHAPE_FIELD_SWITCHES },
   // A Progress bar's fill, done and demo.

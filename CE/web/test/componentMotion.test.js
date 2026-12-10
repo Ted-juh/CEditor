@@ -146,6 +146,6 @@ test('the canvas reads each overlay\'s motion through the same sources, and play
   // Each overlay the canvas mounts for a section of these is fed by motionDrawn, and no reader of its own.
   const canvas = source('editor', 'CanvasControl.svelte');
   const drawn = [...canvas.matchAll(/motionDrawn\('(\w+)'/g)].map((match) => match[1]).sort();
-  assert.deepEqual(drawn, ['Combobox', 'Frame', 'Image', 'Label', 'ScrollArea', 'Spinner', 'TabContainer', 'TextInput']);
+  assert.deepEqual(drawn, ['Combobox', 'Frame', 'Image', 'Label', 'MenuBar', 'ScrollArea', 'Spinner', 'TabContainer', 'TextInput']);
   assert.doesNotMatch(canvas, /import \{[^}]*\b\w+MotionOf\b[^}]*\} from '\.\.\/utils\/\w+Motion\.js'/);
 });

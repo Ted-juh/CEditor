@@ -78,6 +78,7 @@ import { TAB_PRESET_GROUPS, TAB_PRESETS } from '../utils/tabPresets.js';
 import { SCROLL_PRESET_GROUPS, SCROLL_PRESETS } from '../utils/scrollPresets.js';
 import { IMAGE_PRESET_GROUPS, IMAGE_PRESETS } from '../utils/imagePresets.js';
 import { FRAME_PRESET_GROUPS, FRAME_PRESETS } from '../utils/framePresets.js';
+import { MENU_BAR_PRESET_GROUPS, MENU_BAR_PRESETS } from '../utils/menuBarPresets.js';
 import {
   LINK_KEY,
   PRESET_FORMAT,
@@ -159,6 +160,7 @@ export const COMPONENT_PRESETS = Object.freeze([
   { component: 'Scroll area', groups: byGroups(SCROLL_PRESET_GROUPS, SCROLL_PRESETS) },
   { component: 'Image', groups: byGroups(IMAGE_PRESET_GROUPS, IMAGE_PRESETS) },
   { component: 'Group and Container', groups: byGroups(FRAME_PRESET_GROUPS, FRAME_PRESETS) },
+  { component: 'Menu Bar', groups: byGroups(MENU_BAR_PRESET_GROUPS, MENU_BAR_PRESETS) },
 ]);
 
 // The control types each component's presets are for: the type each entry was made on, and for the

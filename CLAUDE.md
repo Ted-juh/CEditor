@@ -510,7 +510,9 @@ develop's filter and the wipe's clip-path on HTML, the box tilting toward a poin
 Demo's hand), and their frame rates; given `frameMotion.js`,
 the Group's and the Container's (the light on the border, the brackets in the corners, what it holds
 arriving, the frame lit by a press through xdotool, the Spotlight's ring on each control), and their frame
-rates. A fourth thing it learned: WebKit measures a nested `<svg>` with
+rates; given `menuBarMotion.js`, the Menu Bar's (the line under the title lit, inside its sides and gliding
+between them, the flash and the ring over a title the Tour lit, a real pointer taking the Tour over, a real
+click opening a menu), and their frame rates. A fourth thing it learned: WebKit measures a nested `<svg>` with
 `getBoundingClientRect` by what it holds, not by the viewport that clips it, so a check of a clip reads
 the nested svg's own `x`, `y`, `width` and `height`. Two things it learned: an `import()` in a WebKit user script
 resolves against the user script, not the page, so the loader goes in through a `<script>` element;
