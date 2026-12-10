@@ -163,6 +163,14 @@ in 1.8 min (8 one at a time), the 96 harness cases in 2.2 min (about 17). `CEDIT
 runs either one at a time, as before; any other number sets the workers. A worker's port is
 5300 + n for the checks and 5400 + n for the harness, so neither touches a dev server on 5173.
 
+**The checks that drive the editor share one warm dev server a worker** (on 5500 + n, which
+`runAll.mjs` starts and hands them as `CE_BEHAVIOUR_URL`). Each of the 59 that boot through
+`behaviourKit.mjs` used to start a server of its own and compile the editor afresh, about 20 s
+before doing anything (2026-12-10: envelopeShowcase 65 s alone, 44 s on a warm server; all 106
+checks 35.7 -> 26.6 min on two workers). A check is
+still a process and a browser of its own. `CEDITOR_SHARED_DEV_SERVER=0` gives each its own server
+again, for when a failure might be one check leaving something behind on the server.
+
 `npm run test:everything` runs `test:all`, `test:browser` and `test:component-behavior` one after
 the other, each whatever the one before did, and ends on a summary; on Windows the browser checks
 find Chrome or Edge themselves when `CHROMIUM_PATH` is not set. Off Windows they look for
