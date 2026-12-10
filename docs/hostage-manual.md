@@ -235,6 +235,10 @@ its audio comes back on).
   (`??` is any byte, `*` any number of bytes). After a send, HoSTage says how many messages were
   answered, refused or left unanswered. If the first two messages get no answer at all, HoSTage sends
   the rest without waiting. Replies are left out when a patch is captured.
+- For an AMYboard, **Capture patch…** asks the board for its sound, so you do not need to send
+  anything from the board. When the whole sound has arrived, the panel says so. **Send patch** then
+  resets the board and loads that sound. In **Custom…**, **Ask for patch** takes the synth's own
+  request message from its manual (`F0` … `F7`) and sends it when you press **Capture patch…**.
 - **Make software part** turns the part back into a plugin part.
 
 ### Saving and presets

@@ -25,6 +25,13 @@
 // and `*` is any run of bytes, empty included (a model id whose length varies, a traceback).
 // The whole message must match: "F0 00 03 45 41 4B F7" is that message and nothing longer.
 //
+// Two more things a synth can need, both optional:
+//   dumpRequest — the bytes that ask it for its patch, sent when a capture is armed, so nobody has
+//                 to find the synth's own "send" button. `dumpEnd` patterns say when it is done.
+//   loadFormat  — how a captured dump becomes the messages that load it, for a synth whose dump
+//                 is not its load format. Empty is "send it back as captured", which is right for
+//                 nearly every synth. "amyboard" is the one so far (see toLoadMessages).
+//
 // Like the patch itself, none of this is understood: a match is a match. Which synth needs which
 // handshake is the one thing that has to be known, so a few are named (`presets()`), one of them
 // recognised by its port name, and anything else can be written by hand.
@@ -139,6 +146,7 @@ struct Setting
     juce::String onTimeout { "continue" };   // "continue" | "stop"
     juce::String onRefuse  { "stop" };       // "stop" | "continue"
     int retries = 0;
+    juce::String dumpRequest;                // hex, F0 … F7, one or more messages; custom only
 
     bool isAuto() const noexcept { return mode.isEmpty() || mode == "auto"; }
 
@@ -162,6 +170,7 @@ struct Setting
             obj->setProperty ("onTimeout", onTimeout);
             obj->setProperty ("onRefuse", onRefuse);
             obj->setProperty ("retries", retries);
+            obj->setProperty ("dumpRequest", dumpRequest);
         }
         return juce::var (obj);
     }
@@ -191,6 +200,7 @@ struct Setting
         setting.onTimeout = v.getProperty ("onTimeout", {}).toString() == "stop" ? "stop" : "continue";
         setting.onRefuse = v.getProperty ("onRefuse", {}).toString() == "continue" ? "continue" : "stop";
         setting.retries = juce::jlimit (0, 10, (int) v.getProperty ("retries", 0));
+        setting.dumpRequest = v.getProperty ("dumpRequest", {}).toString().trim();
         return setting;
     }
 };
@@ -206,6 +216,9 @@ struct Preset
     juce::String onTimeout { "continue" };
     juce::String onRefuse { "stop" };
     int retries = 0;
+    juce::String dumpRequest;
+    juce::StringArray dumpEnd;
+    juce::String loadFormat;
 };
 
 inline const std::vector<Preset>& presets()
@@ -221,12 +234,17 @@ inline const std::vector<Preset>& presets()
         Preset amy;
         amy.id = "amyboard";
         amy.name = "AMYboard";
-        amy.note = "Waits for AK after every frame; a sketch error (X) is reported.";
+        amy.note = "Asks for the patch on capture, waits for AK after every frame, reports a sketch error (X).";
         amy.portHints = { "amyboard" };
         amy.ack = { "F0 00 03 45 41 4B F7" };
         amy.refuse = { "F0 00 03 45 58 * F7" };
         amy.timeoutMs = 5000;
         amy.onRefuse = "continue";
+        // zDZ dumps the whole live synth state; the reply is base64 in '0' (one frame) or
+        // 'C' … 'E' frames, and the text inside is wire commands, which is what loads it.
+        amy.dumpRequest = "F0 00 03 45 7A 44 5A F7";
+        amy.dumpEnd = { "F0 00 03 45 30 * F7", "F0 00 03 45 45 * F7" };
+        amy.loadFormat = "amyboard";
         out.push_back (amy);
 
         // Korg's MIDI implementations answer a received dump with DATA LOAD COMPLETED (23) or
@@ -282,6 +300,62 @@ inline const Preset* recognise (const juce::String& portName)
     return nullptr;
 }
 
+/** Literal system-exclusive written as hex ("F0 00 03 45 7A 44 5A F7", or several messages one
+    after another). Every message must open with F0 and close with F7, with data bytes below 80
+    between: this goes to a synth as it is, so a typo is refused here rather than sent. */
+inline bool parseMessages (const juce::String& text, std::vector<juce::uint8>& out, juce::String& error)
+{
+    out.clear();
+    bool inside = false;
+    for (auto token : juce::StringArray::fromTokens (text.trim(), " ,\t", {}))
+    {
+        token = token.trim().toUpperCase();
+        if (token.isEmpty())
+            continue;
+        if (token.length() != 2 || ! token.containsOnly ("0123456789ABCDEF"))
+        {
+            error = "\"" + token + "\" is not a byte: write two hex digits.";
+            return false;
+        }
+        const auto byte = (juce::uint8) token.getHexValue32();
+        if (byte == 0xF0)
+        {
+            if (inside)
+            {
+                error = "A message starts (F0) before the last one ended (F7).";
+                return false;
+            }
+            inside = true;
+        }
+        else if (byte == 0xF7)
+        {
+            if (! inside)
+            {
+                error = "F7 ends a message that never started.";
+                return false;
+            }
+            inside = false;
+        }
+        else if (! inside)
+        {
+            error = "Every message has to start with F0.";
+            return false;
+        }
+        else if (byte >= 0x80)
+        {
+            error = "\"" + token + "\" cannot appear inside a message: data bytes are 00-7F.";
+            return false;
+        }
+        out.push_back (byte);
+    }
+    if (inside)
+    {
+        error = "The last message is missing its F7.";
+        return false;
+    }
+    return true;
+}
+
 /** The rules a send follows, compiled. Inactive is "send blind, one message per tick", which
     is what every hardware part did before handshakes existed. */
 struct Rules
@@ -295,6 +369,9 @@ struct Rules
     bool stopOnTimeout = false;
     bool stopOnRefuse = true;
     int retries = 0;
+    std::vector<juce::uint8> dumpRequest;   // empty: wait for the synth's own send button
+    std::vector<Pattern> dumpEnd;           // the reply that says the dump is complete
+    juce::String loadFormat;                // empty: send back as captured
 
     static bool anyMatch (const std::vector<Pattern>& patterns, const juce::uint8* data, size_t size)
     {
@@ -317,6 +394,8 @@ struct Rules
         obj->setProperty ("id", id);
         obj->setProperty ("name", name);
         obj->setProperty ("source", source);
+        obj->setProperty ("asksForPatch", ! dumpRequest.empty());
+        obj->setProperty ("converts", loadFormat.isNotEmpty());
         return juce::var (obj);
     }
 };
@@ -369,6 +448,8 @@ inline Rules resolve (const Setting& setting, const juce::String& portName)
         rules.stopOnTimeout = setting.onTimeout == "stop";
         rules.stopOnRefuse = setting.onRefuse != "continue";
         rules.retries = setting.retries;
+        if (setting.dumpRequest.isNotEmpty() && ! parseMessages (setting.dumpRequest, rules.dumpRequest, error))
+            rules.dumpRequest.clear();
         // Without an ack there is nothing to wait for; refusals alone are still worth hearing.
         rules.active = ! rules.ack.empty() || ! rules.refuse.empty();
         return rules;
@@ -393,7 +474,89 @@ inline Rules resolve (const Setting& setting, const juce::String& portName)
     rules.stopOnTimeout = preset->onTimeout == "stop";
     rules.stopOnRefuse = preset->onRefuse != "continue";
     rules.retries = preset->retries;
+    if (preset->dumpRequest.isNotEmpty())
+        parseMessages (preset->dumpRequest, rules.dumpRequest, error);
+    compile (preset->dumpEnd, rules.dumpEnd, error);
+    rules.loadFormat = preset->loadFormat;
     return rules;
+}
+
+using Message = std::vector<juce::uint8>;
+
+/** The AMYboard's dump, made into the messages that load it.
+
+    A `zDZ` reply is base64 in tagged frames, F0 00 03 45 <tag> <base64> F7: '0' is a whole dump
+    in one frame, 'C' a chunk with more to follow, 'E' the last chunk. Each frame's base64 is
+    decoded on its own and the pieces joined in order; a '0' starts over, as the board's own
+    client does (tools/amyboardctl in tulipcc). The text is newline-separated AMY wire commands,
+    and a wire command sent as a frame's whole payload is how the board takes one, so each line
+    becomes F0 00 03 45 <line> F7. The board is reset first (`amy.reset()`, the way its own
+    loader starts), because the dump is the whole state and replaying it over another one would
+    layer the two.
+
+    Returns nothing when the capture holds no dump frames at all, so a patch captured some other
+    way goes back as it came. */
+inline std::optional<std::vector<Message>> amyboardLoadMessages (const std::vector<Message>& captured)
+{
+    const auto isSpss = [] (const Message& m)
+    {
+        return m.size() >= 6 && m[0] == 0xF0 && m[1] == 0x00 && m[2] == 0x03 && m[3] == 0x45 && m.back() == 0xF7;
+    };
+
+    juce::MemoryOutputStream text;
+    bool sawDump = false;
+    for (const auto& message : captured)
+    {
+        if (! isSpss (message))
+            continue;
+        const auto tag = message[4];
+        if (tag != 0x30 && tag != 0x43 && tag != 0x45)
+            continue;
+        // Base64 is ASCII, so reading it as UTF-8 is exact.
+        const juce::String base64 (juce::CharPointer_UTF8 ((const char*) message.data() + 5),
+                                   message.size() - 6);
+        juce::MemoryOutputStream chunk;
+        if (! juce::Base64::convertFromBase64 (chunk, base64))
+            continue;
+        if (tag == 0x30)
+            text.reset();
+        text.write (chunk.getData(), chunk.getDataSize());
+        sawDump = true;
+    }
+    if (! sawDump)
+        return std::nullopt;
+
+    std::vector<Message> out;
+    const auto frame = [] (const juce::String& payload)
+    {
+        Message m { 0xF0, 0x00, 0x03, 0x45 };
+        for (auto c : payload)
+            if (c > 0 && c < 0x80)
+                m.push_back ((juce::uint8) c);
+        m.push_back (0xF7);
+        return m;
+    };
+    out.push_back (frame ("zPimport amy; amy.reset()Z"));
+    for (auto line : juce::StringArray::fromLines (text.toString()))
+    {
+        line = line.trim();
+        if (line.isEmpty())
+            continue;
+        // A wire command ends with Z; the board waits for it.
+        if (! line.endsWithChar ('Z'))
+            line << "Z";
+        out.push_back (frame (line));
+    }
+    return out;
+}
+
+/** `captured` made into what loads it, for `loadFormat`; nothing when it goes back as it came. */
+inline std::optional<std::vector<Message>> toLoadMessages (const juce::String& loadFormat,
+                                                           const std::vector<Message>& captured)
+{
+    if (loadFormat == "amyboard")
+        return amyboardLoadMessages (captured);
+    return std::nullopt;
 }
 
 /** The presets, for the UI's picker. */
@@ -407,6 +570,7 @@ inline juce::var presetsVar()
         obj->setProperty ("name", preset.name);
         obj->setProperty ("note", preset.note);
         obj->setProperty ("recognised", ! preset.portHints.isEmpty());
+        obj->setProperty ("asksForPatch", preset.dumpRequest.isNotEmpty());
         out.add (juce::var (obj));
     }
     return juce::var (out);

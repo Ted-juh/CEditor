@@ -12305,6 +12305,168 @@ void testHardwarePatchHandshake()
     }
 }
 
+// Asking for the patch, and loading what came back. The AMYboard answers zDZ with its whole state
+// as base64 in '0' / 'C' … 'E' frames; the text inside is wire commands, and wire commands sent
+// as a frame's payload are what load it. Sending the dump frames back loads nothing.
+void testHardwarePatchDumpRequest()
+{
+    std::cout << "\nhardware patch dump request and load conversion" << std::endl;
+
+    const auto dir = freshDataDir ("dumprequest");
+    seedTwoSynthCatalog (dir);
+
+    double clock = 1000.0;
+    std::vector<juce::MidiMessage> sent;
+    const auto tweak = [&sent, &clock] (InstrumentHostService::Options& options)
+    {
+        options.listMidiOutputs = []
+        {
+            juce::StringPairArray outputs;
+            outputs.set ("amy-port", "AMYboard");
+            outputs.set ("juno-port", "Juno Port");
+            return outputs;
+        };
+        options.openMidiOutput = [&sent] (const juce::String&, juce::String&)
+            -> ceditor::host::MidiSendProcessor::Sink
+        {
+            return [&sent] (const juce::MidiBuffer& messages)
+            {
+                for (const auto metadata : messages)
+                    if (metadata.getMessage().isSysEx())
+                        sent.push_back (metadata.getMessage());
+            };
+        };
+        options.clockMs = [&clock] { return clock; };
+    };
+
+    const auto spss = [] (const juce::String& payload)   // F0 00 03 45 <ascii> F7
+    {
+        std::vector<juce::uint8> body { 0x00, 0x03, 0x45 };
+        for (auto c : payload)
+            body.push_back ((juce::uint8) c);
+        return juce::MidiMessage::createSysExMessage (body.data(), (int) body.size());
+    };
+    const auto payloadOf = [] (const juce::MidiMessage& m)
+    {
+        const auto* data = m.getSysExData();   // without F0 / F7
+        juce::String text;
+        for (int i = 3; i < m.getSysExDataSize(); ++i)
+            text << (juce::juce_wchar) data[i];
+        return text;
+    };
+    const auto base64 = [] (const juce::String& text)
+    {
+        const auto utf8 = text.toStdString();
+        return juce::Base64::toBase64 (utf8.data(), utf8.size());
+    };
+    const auto ak = spss ("AK");
+    const auto partOf = [] (Harness& h)
+    {
+        return h.emits.lastState()->getProperty ("rack", {}).getProperty ("parts", {})[0];
+    };
+
+    Harness h (dir, {}, tweak);
+    h.cmd ("getState");
+    h.cmd ("addPart");
+    const auto partId = h.firstPartId();
+    h.cmd ("setHardwareConfig", { { "partId", partId }, { "midiOutputId", "amy-port" },
+                                  { "midiOutputName", "AMYboard" } });
+    const auto resolved = partOf (h).getProperty ("hardwareHandshakeResolved", {});
+    check ((bool) resolved.getProperty ("asksForPatch", false) && (bool) resolved.getProperty ("converts", false),
+           "the AMYboard's handshake asks for the patch and converts it");
+
+    // Arming asks the board for its state.
+    h.emits.clear();
+    h.cmd ("captureHardwarePatch", { { "partId", partId } });
+    check (sent.size() == 1 && payloadOf (sent[0]) == "zDZ", "arming a capture sends the board zDZ");
+    const auto* armed = h.emits.last ("instrumentHostHardwarePatchCapture");
+    check (armed != nullptr && (bool) armed->getProperty ("requested", false)
+             && ! (bool) armed->getProperty ("complete", true),
+           "and the capture says it asked");
+
+    // The reply: an AK for the request, then the dump in two chunks split mid-line.
+    const juce::String state = "i1nv6K22Z\nv0w1f440Z\nx7Y\n";
+    h.service->noteMidiActivity ("AMYboard", ak);
+    h.service->noteMidiActivity ("AMYboard", spss ("C" + base64 (state.substring (0, 13))));
+    h.service->drainParameterEvents();
+    check (! (bool) h.emits.last ("instrumentHostHardwarePatchCapture")->getProperty ("complete", true),
+           "a C chunk is not the end of the dump");
+    h.service->noteMidiActivity ("AMYboard", spss ("E" + base64 (state.substring (13))));
+    h.service->drainParameterEvents();
+    const auto* complete = h.emits.last ("instrumentHostHardwarePatchCapture");
+    check (complete != nullptr && (bool) complete->getProperty ("complete", false)
+             && (int) complete->getProperty ("messages", 0) == 2,
+           "the E chunk completes it, and the AK is not part of the patch");
+    h.cmd ("finishHardwarePatchCapture", { { "partId", partId }, { "name", "Board state" } });
+
+    // Sending: the dump frames become a reset and one wire command per line, each waiting for AK.
+    sent.clear();
+    h.cmd ("sendHardwarePatch", { { "partId", partId } });
+    for (int i = 0; i < 8; ++i)
+    {
+        h.service->drainParameterEvents();
+        h.service->noteMidiActivity ("AMYboard", ak);
+    }
+    h.service->drainParameterEvents();
+    juce::StringArray payloads;
+    for (const auto& message : sent)
+        payloads.add (payloadOf (message));
+    check (payloads == juce::StringArray { "zPimport amy; amy.reset()Z", "i1nv6K22Z", "v0w1f440Z", "x7YZ" },
+           "the dump goes back as a reset and its wire commands, a Z closing each");
+    const auto* done = h.emits.last ("instrumentHostHardwarePatchSend");
+    check (done != nullptr && (bool) done->getProperty ("converted", false)
+             && (int) done->getProperty ("total", 0) == 4,
+           "and the send says it converted the dump");
+
+    // A single-frame '0' dump converts the same way.
+    sent.clear();
+    h.cmd ("captureHardwarePatch", { { "partId", partId } });
+    h.service->noteMidiActivity ("AMYboard", spss ("0" + base64 ("v1w2Z\n")));
+    h.service->drainParameterEvents();
+    h.cmd ("finishHardwarePatchCapture", { { "partId", partId }, { "name", "One frame" } });
+    sent.clear();
+    h.cmd ("sendHardwarePatch", { { "partId", partId } });
+    for (int i = 0; i < 4; ++i)
+    {
+        h.service->drainParameterEvents();
+        h.service->noteMidiActivity ("AMYboard", ak);
+    }
+    check (sent.size() == 2 && payloadOf (sent[1]) == "v1w2Z", "a one-frame dump loads as its one command");
+
+    // A synth with no request is left to its own Send button, and its patch goes back as captured.
+    h.cmd ("setHardwareConfig", { { "partId", partId }, { "midiOutputId", "juno-port" },
+                                  { "midiOutputName", "Juno Port" } });
+    sent.clear();
+    h.cmd ("captureHardwarePatch", { { "partId", partId } });
+    check (sent.empty(), "auto on another synth asks for nothing");
+    const std::vector<juce::uint8> junoDump { 0x41, 0x10, 0x01, 0x02 };
+    h.service->noteMidiActivity ("Juno", juce::MidiMessage::createSysExMessage (junoDump.data(), (int) junoDump.size()));
+    h.service->drainParameterEvents();
+    h.cmd ("finishHardwarePatchCapture", { { "partId", partId }, { "name", "Juno" } });
+
+    // Custom: a request is refused when it is not sendable, and sent as written when it is.
+    h.emits.clear();
+    h.cmd ("setHardwareHandshake", { { "partId", partId }, { "mode", "custom" },
+                                     { "dumpRequest", "F0 41 10 90 F7" } });
+    check (h.emits.lastError().contains ("data bytes are 00-7F"), "a request with a status byte inside is refused");
+    h.cmd ("setHardwareHandshake", { { "partId", partId }, { "mode", "custom" },
+                                     { "dumpRequest", "F0 41 10 11 F7" } });
+    check ((bool) partOf (h).getProperty ("hardwareHandshakeResolved", {}).getProperty ("asksForPatch", false),
+           "a custom request makes the part ask");
+    sent.clear();
+    h.cmd ("captureHardwarePatch", { { "partId", partId } });
+    check (sent.size() == 1 && sent[0].getRawDataSize() == 5 && sent[0].getRawData()[3] == 0x11,
+           "and arming sends it");
+    h.cmd ("cancelHardwarePatchCapture");
+
+    sent.clear();
+    h.cmd ("sendHardwarePatch", { { "partId", partId } });
+    for (int i = 0; i < 3; ++i)
+        h.service->drainParameterEvents();
+    check (sent.size() == 1 && sent[0].getRawDataSize() == 6 && sent[0].getRawData()[1] == 0x41,
+           "a synth with no load format gets its patch back exactly as captured");
+}
+
 // Virtual parameter addresses: faders, pans, sends and whole macros as ordinary parameter
 // targets — pages and macros drive the mixer through the same binding math, and a macro on
 // a page slot makes hardware encoders play macros (§18.7.8).
@@ -16851,6 +17013,7 @@ int main (int argc, char* argv[])
     testHardwareParts();
     testHardwareTotalRecall();
     testHardwarePatchHandshake();
+    testHardwarePatchDumpRequest();
     testHardwarePatchesInTheLibrary();
     testPadsAndFaders();
     testPadLayers();

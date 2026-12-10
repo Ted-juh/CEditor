@@ -1872,7 +1872,15 @@
 
               {#if $hostPatchCapture.armed && $hostPatchCapture.partId === focusedPart.partId}
                 <div class="hw-capturing" data-testid="host-patch-capturing">
-                  <span class="hw-listen">Listening — send a patch dump from the synth.</span>
+                  <span class="hw-listen">
+                    {#if $hostPatchCapture.complete}
+                      Got the whole patch — name it and keep it.
+                    {:else if $hostPatchCapture.requested}
+                      Asked the synth for its patch…
+                    {:else}
+                      Listening — send a patch dump from the synth.
+                    {/if}
+                  </span>
                   <span class="hw-heard">{$hostPatchCapture.messages} message{$hostPatchCapture.messages === 1 ? '' : 's'},
                     {patchSize($hostPatchCapture.bytes)}</span>
                   <input type="text" placeholder="Patch name" bind:value={patchName}
@@ -1962,7 +1970,13 @@
                     <input type="number" min="0" max="10" value={hs.retries}
                            onchange={(e) => updateCustomHandshake(focusedPart, { retries: Number(e.currentTarget.value) })} />
                   </label>
-                  <small>Hex bytes; ?? is any byte, 3? any low digit, * any run. Several: separate with ;</small>
+                  <label>Ask for patch
+                    <input type="text" spellcheck="false" placeholder="F0 41 10 … F7 (optional)"
+                           value={hs.dumpRequest ?? ''}
+                           onchange={(e) => updateCustomHandshake(focusedPart, { dumpRequest: e.currentTarget.value })} />
+                  </label>
+                  <small>Hex bytes; ?? is any byte, 3? any low digit, * any run. Several: separate with ;
+                    "Ask for patch" is sent as written when you press Capture patch.</small>
                 </div>
               {/if}
 
@@ -1974,7 +1988,7 @@
                     {#if ps.error}
                       {ps.error} {ps.sent} of {ps.total} sent.
                     {:else}
-                      Sent {ps.total} message{ps.total === 1 ? '' : 's'}{handshakeSummary(ps) ? ` — ${handshakeSummary(ps)}` : ''}.
+                      Sent {ps.total} message{ps.total === 1 ? '' : 's'}{ps.converted ? ' (the dump, converted to what loads it)' : ''}{handshakeSummary(ps) ? ` — ${handshakeSummary(ps)}` : ''}.
                     {/if}
                     {#if ps.stoppedWaiting}
                       The synth never answered, so the rest went out without waiting; it may not use {ps.handshake}'s handshake.

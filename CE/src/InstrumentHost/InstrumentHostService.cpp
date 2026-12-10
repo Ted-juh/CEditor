@@ -4182,6 +4182,19 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         patchCapture.armed = true;
         patchCapture.partId = partId;
         patchCaptureListening.store (true);
+
+        // A synth whose handshake knows how to ask for the patch is asked, after the window is
+        // open so the first reply cannot arrive before anything is listening. One without is
+        // left to its own Send button, as before.
+        const auto rules = handshake::resolve (part->hardwareHandshake, part->midiOutputName);
+        if (! rules.dumpRequest.empty())
+        {
+            juce::MemoryBlock request (rules.dumpRequest.data(), rules.dumpRequest.size());
+            juce::MidiBuffer buffer;
+            for (const auto& message : splitSysexBlob (request))
+                buffer.addEvent (message, 0);
+            patchCapture.requested = rack.sendHardwareMidi (partId, buffer);
+        }
         emitHardwarePatchCapture (true, partId, 0, 0);
         return;
     }
@@ -4312,6 +4325,12 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
                 || ! handshake::compile (setting.wait, compiled, error))
             {
                 emitError ("That handshake pattern does not parse. " + error);
+                return;
+            }
+            std::vector<juce::uint8> request;
+            if (setting.dumpRequest.isNotEmpty() && ! handshake::parseMessages (setting.dumpRequest, request, error))
+            {
+                emitError ("The patch request is not a message HoSTage can send. " + error);
                 return;
             }
         }
@@ -18334,6 +18353,9 @@ void InstrumentHostService::drainHardwarePatchCapture()
 
     for (const auto& message : arrived)
     {
+        // Whether the dump is complete is said by its last message, which is part of the patch.
+        if (rules.anyMatch (rules.dumpEnd, message.getRawData(), (size_t) message.getRawDataSize()))
+            patchCapture.complete = true;
         if (rules.active && rules.isReply (message.getRawData(), (size_t) message.getRawDataSize()))
             continue;
         if (patchCapture.bytes + message.getRawDataSize() > maxCapturedPatchBytes)
@@ -18357,6 +18379,10 @@ void InstrumentHostService::emitHardwarePatchCapture (bool armed, const juce::St
     obj->setProperty ("partId", partId);
     obj->setProperty ("messages", messages);
     obj->setProperty ("bytes", bytes);
+    // While armed: whether HoSTage asked the synth for its patch, and whether the synth has
+    // said the dump is complete. Both false for a synth that is left to its own Send button.
+    obj->setProperty ("requested", armed && patchCapture.requested);
+    obj->setProperty ("complete", armed && patchCapture.complete);
     options.emit ("instrumentHostHardwarePatchCapture", juce::var (obj));
 }
 
@@ -18374,6 +18400,27 @@ void InstrumentHostService::queueHardwarePatchSend (const juce::String& partId)
     if (messages.empty())
         return;
 
+    // The patch is kept as the synth sent it. For a synth whose dump is not what loads it, the
+    // handshake says how one becomes the other, and that happens here, on the way out, so the
+    // stored bytes stay the synth's own (and compare, and the library, see the same thing).
+    const auto rules = handshake::resolve (part->hardwareHandshake, part->midiOutputName);
+    bool converted = false;
+    if (rules.loadFormat.isNotEmpty())
+    {
+        std::vector<handshake::Message> captured;
+        for (const auto& message : messages)
+            captured.emplace_back (message.getRawData(), message.getRawData() + message.getRawDataSize());
+        if (const auto load = handshake::toLoadMessages (rules.loadFormat, captured))
+        {
+            messages.clear();
+            for (const auto& bytes : *load)
+                messages.push_back (juce::MidiMessage::createSysExMessage (bytes.data() + 1, (int) bytes.size() - 2));
+            converted = true;
+        }
+    }
+    if (messages.empty())
+        return;
+
     // A second request for a part already sending replaces it rather than queueing behind
     // itself — pressing Send twice must not transmit the patch twice.
     for (auto it = patchSends.begin(); it != patchSends.end();)
@@ -18382,7 +18429,8 @@ void InstrumentHostService::queueHardwarePatchSend (const juce::String& partId)
     HardwarePatchSend send;
     send.partId = partId;
     send.messages = std::move (messages);
-    send.rules = handshake::resolve (part->hardwareHandshake, part->midiOutputName);
+    send.rules = rules;
+    send.converted = converted;
     patchSends.push_back (std::move (send));
 }
 
@@ -18420,6 +18468,7 @@ void InstrumentHostService::emitHardwarePatchSend (HardwarePatchSend& send, bool
     obj->setProperty ("refusals", send.refusals);
     obj->setProperty ("stoppedWaiting", send.stoppedWaiting);
     obj->setProperty ("error", send.error);
+    obj->setProperty ("converted", send.converted);
     options.emit ("instrumentHostHardwarePatchSend", juce::var (obj));
 }
 

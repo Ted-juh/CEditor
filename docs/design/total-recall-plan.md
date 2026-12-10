@@ -309,9 +309,43 @@ input. That is why the patterns, and not the port, decide what counts as an answ
 Covered by `testHardwarePatchHandshake` in `CE/tests/InstrumentHostServiceTests.cpp`, which uses an
 injected clock (`Options::clockMs`) so that five-second timeouts take no time.
 
-Not done: requesting the dump (the AMYboard's `zDZ`, a Roland RQ1), and a synth whose dump is not
-its load format. The AMYboard's dump arrives as base64 in `0`/`C`/`E` reply frames, and sending those
-back does not load anything. Both would need a profile to say how, which is the strong version again.
+### Asking for the patch, and loading a dump that is not its load format — built, 2026-12-10
+
+Two things the handshake work left undone, both added to the same handshake setting rather than
+to a new one, because both belong to the synth and not to the patch.
+
+**The request.** A handshake can carry `dumpRequest`: literal system-exclusive bytes, sent when
+a capture is armed, so the player does not have to find the synth's own Send button. They are
+sent after the capture window opens, so the first reply cannot arrive before anything is listening.
+`dumpEnd` patterns recognise the reply that finishes the dump, and the capture event reports
+`requested` and `complete` so the panel can say "Asked the synth for its patch…" and then "Got the
+whole patch". The AMYboard preset asks with `zDZ`. A custom handshake can carry any request (a
+Roland RQ1, a Korg dump request with the model id filled in), and it is checked when set: F0 …
+F7, with data bytes below 80 inside, because these bytes go to the synth as written.
+
+**The load format.** Only the AMYboard needs this so far. Its dump comes back as base64 in `0`,
+or `C` … `E`, reply frames. The text inside is newline-separated AMY wire commands, and the board
+loads a wire command sent as a frame's whole payload. Sending the reply frames back loads nothing.
+`handshake::toLoadMessages` converts one into the other, following the board's own host client
+(`tools/amyboardctl` in tulipcc):
+
+- Each frame's base64 is decoded on its own, and the pieces are joined in order. A `0` starts over.
+- The result is one `F0 00 03 45 <line> F7` per line, with a `Z` added to any line that lacks one.
+- It is preceded by `zPimport amy; amy.reset()Z`, the way the board's own loader starts. The dump
+  is the whole state, and replaying it over another state would layer the two.
+
+The conversion happens when the patch is sent, not when it is captured. The stored bytes stay
+what the synth sent, so compare and the library see the board's own dump, and a patch captured
+before this existed converts the same way. A capture with no dump frames in it goes back as it
+came.
+
+Covered by `testHardwarePatchDumpRequest`: `zDZ` on arming, a `C`/`E` dump split mid-line with
+the request's AK left out, a one-frame `0` dump, a synth with no request, and a custom request
+refused and then accepted.
+
+Not verified on a board: whether every line of a real dump is a single wire command the board
+takes in one frame. A very long line (a `patch_string`) may be more than its SysEx buffer holds.
+The protocol says nothing about that, and the board's own client has never replayed a dump.
 
 ### Patch compare — built, 2026-09-01
 

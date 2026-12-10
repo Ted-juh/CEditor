@@ -3495,8 +3495,15 @@ test('mock reducer: auto picks the AMYboard by port name, and a chosen preset st
   state = applyMockCommand(state, { cmd: 'setHardwareHandshake', partId: 'mock-part-2', mode: 'auto' });
   assert.equal(part().hardwareHandshakeResolved.id, 'amyboard');
   assert.equal(part().hardwareHandshakeResolved.source, 'auto');
+  assert.equal(part().hardwareHandshakeResolved.asksForPatch, true, 'the AMYboard is asked for its patch');
+  assert.equal(part().hardwareHandshakeResolved.converts, true, 'and its dump is converted to load');
   state = applyMockCommand(state, { cmd: 'setHardwareHandshake', partId: 'mock-part-2', mode: 'korg' });
   assert.equal(part().hardwareHandshakeResolved.source, 'chosen');
+  assert.equal(part().hardwareHandshakeResolved.asksForPatch, false, 'Korg has no generic request');
+  state = applyMockCommand(state, { cmd: 'setHardwareHandshake', partId: 'mock-part-2', mode: 'custom',
+                                    dumpRequest: ' F0 41 10 11 F7 ' });
+  assert.equal(part().hardwareHandshake.dumpRequest, 'F0 41 10 11 F7');
+  assert.equal(part().hardwareHandshakeResolved.asksForPatch, true, 'a custom request makes the part ask');
   state = applyMockCommand(state, { cmd: 'setHardwareHandshake', partId: 'mock-part-2', mode: 'none' });
   assert.equal(part().hardwareHandshakeResolved.active, false);
 });

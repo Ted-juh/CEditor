@@ -2371,6 +2371,8 @@ private:
         juce::String partId;
         std::vector<juce::MidiMessage> messages;   // controlling thread's copy
         int bytes = 0;
+        bool requested = false;   // the synth was asked for its patch (its handshake's dump request)
+        bool complete = false;    // and its reply says the dump is complete
     };
     HardwarePatchCapture patchCapture;
     /** Gates the observer: while this is false the MIDI thread does not even look at a
@@ -2414,6 +2416,7 @@ private:
         bool stoppedWaiting = false;
         juce::String error;             // why the send stopped early; empty when it did not
         bool delivered = false;         // the last message reached an open sink
+        bool converted = false;         // a dump made into the messages that load it (loadFormat)
     };
     std::deque<HardwarePatchSend> patchSends;
     /** Up when a send is waiting for an answer, so the MIDI thread hands system-exclusive to

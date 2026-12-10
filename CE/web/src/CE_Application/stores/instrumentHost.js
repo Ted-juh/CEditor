@@ -4718,6 +4718,8 @@ export function normalizeHandshakeSetting(value) {
     onTimeout: v.onTimeout === 'stop' ? 'stop' : 'continue',
     onRefuse: v.onRefuse === 'continue' ? 'continue' : 'stop',
     retries: clampInt(v.retries, 0, 10, 0),
+    // Hex bytes that ask the synth for its patch when a capture is armed; custom only.
+    dumpRequest: String(v.dumpRequest ?? '').trim(),
   };
 }
 
@@ -4729,6 +4731,8 @@ export function normalizeHandshakeResolved(value) {
     id: String(v.id ?? ''),
     name: String(v.name ?? ''),
     source: ['auto', 'chosen', 'custom'].includes(v.source) ? v.source : 'none',
+    asksForPatch: v.asksForPatch === true,
+    converts: v.converts === true,
   };
 }
 
@@ -4747,6 +4751,7 @@ export function normalizePatchSend(payload) {
     refusals: Number(payload?.refusals ?? 0),
     stoppedWaiting: payload?.stoppedWaiting === true,
     error: String(payload?.error ?? ''),
+    converted: payload?.converted === true,
   };
 }
 
@@ -4801,7 +4806,7 @@ export function normalizeHostState(payload) {
     // The named handshakes a hardware part can choose; the native side owns the list.
     hardwareHandshakes: (Array.isArray(p.hardwareHandshakes) ? p.hardwareHandshakes : [])
       .map((h) => ({ id: String(h?.id ?? ''), name: String(h?.name ?? ''), note: String(h?.note ?? ''),
-                     recognised: h?.recognised === true }))
+                     recognised: h?.recognised === true, asksForPatch: h?.asksForPatch === true }))
       .filter((h) => h.id && h.name),
     modulePresets: (Array.isArray(p.modulePresets) ? p.modulePresets : [])
       .map((preset) => ({ type: canonicalSlotType(String(preset?.type ?? '')), name: String(preset?.name ?? '').slice(0, 80),
@@ -5235,7 +5240,7 @@ export function mockHostState() {
   return normalizeHostState({
     // The native list, mirrored so the browser preview's picker has something in it.
     hardwareHandshakes: [
-      { id: 'amyboard', name: 'AMYboard', note: 'Waits for AK after every frame; a sketch error (X) is reported.', recognised: true },
+      { id: 'amyboard', name: 'AMYboard', note: 'Asks for the patch on capture, waits for AK after every frame, reports a sketch error (X).', recognised: true, asksForPatch: true },
       { id: 'korg', name: 'Korg (data load completed / error)', note: 'Waits for DATA LOAD COMPLETED or WRITE COMPLETED; stops on an error.' },
       { id: 'universal', name: 'Universal ACK / NAK / WAIT', note: 'MIDI Sample Dump and File Dump handshake; a NAK resends the message.' },
     ],
@@ -6420,6 +6425,9 @@ export function applyMockCommand(state, payload) {
       resolved = { active: true, id: 'amyboard', name: preset('amyboard').name, source: 'auto' };
     else if (preset(setting.mode))
       resolved = { active: true, id: setting.mode, name: preset(setting.mode).name, source: 'chosen' };
+    const amy = resolved.id === 'amyboard';
+    resolved.asksForPatch = amy || (setting.mode === 'custom' && setting.dumpRequest !== '');
+    resolved.converts = amy;
     target.hardwareHandshakeResolved = resolved;
     return next;
   }
@@ -8684,6 +8692,9 @@ export function initInstrumentHostBridge() {
     partId: String(payload?.partId ?? ''),
     messages: Number(payload?.messages ?? 0),
     bytes: Number(payload?.bytes ?? 0),
+    // HoSTage asked the synth for its patch, and the synth has said it is all there.
+    requested: payload?.requested === true,
+    complete: payload?.complete === true,
   }));
   onInstrumentHostHardwarePatchSend((payload) => hostPatchSends.update((sends) => {
     const partId = String(payload?.partId ?? '');
