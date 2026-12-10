@@ -12085,6 +12085,226 @@ void testHardwareTotalRecall()
     }
 }
 
+// A synth that answers what it is sent. The AMYboard acknowledges every control frame with
+// AK and wants the next held until it has; Korg answers a dump with DATA LOAD COMPLETED or
+// ERROR. Sent blind, a slow one drops the tail and a refusal looks like success.
+void testHardwarePatchHandshake()
+{
+    std::cout << "\nhardware patch handshake" << std::endl;
+
+    const auto dir = freshDataDir ("handshake");
+    seedTwoSynthCatalog (dir);
+
+    double clock = 1000.0;
+    std::vector<juce::MidiMessage> captured;
+    const auto tweak = [&captured, &clock] (InstrumentHostService::Options& options)
+    {
+        options.listMidiOutputs = []
+        {
+            juce::StringPairArray outputs;
+            outputs.set ("amy-port", "AMYboard");
+            outputs.set ("korg-port", "KORG minilogue xd");
+            return outputs;
+        };
+        options.openMidiOutput = [&captured] (const juce::String&, juce::String&)
+            -> ceditor::host::MidiSendProcessor::Sink
+        {
+            return [&captured] (const juce::MidiBuffer& messages)
+            {
+                for (const auto metadata : messages)
+                    if (metadata.getMessage().isSysEx())
+                        captured.push_back (metadata.getMessage());
+            };
+        };
+        options.clockMs = [&clock] { return clock; };
+    };
+
+    const auto sysex = [] (std::vector<juce::uint8> body)   // without F0 / F7
+    {
+        return juce::MidiMessage::createSysExMessage (body.data(), (int) body.size());
+    };
+    const auto frame = [&sysex] (juce::uint8 tag)    // an AMYboard control frame, 'z' + tag
+    {
+        return sysex ({ 0x00, 0x03, 0x45, 0x7a, tag, 0x5a });
+    };
+    const auto ak = sysex ({ 0x00, 0x03, 0x45, 0x41, 0x4b });
+    const auto sketchError = sysex ({ 0x00, 0x03, 0x45, 0x58, 0x51, 0x55, 0x4a });
+    const auto partOf = [] (Harness& h)
+    {
+        return h.emits.lastState()->getProperty ("rack", {}).getProperty ("parts", {})[0];
+    };
+    const auto lastSend = [] (Harness& h) { return h.emits.last ("instrumentHostHardwarePatchSend"); };
+
+    {
+        Harness h (dir, {}, tweak);
+        h.cmd ("getState");
+        h.cmd ("addPart");
+        const auto partId = h.firstPartId();
+        h.cmd ("setHardwareConfig", { { "partId", partId }, { "midiOutputId", "amy-port" },
+                                      { "midiOutputName", "AMYboard" } });
+
+        check (partOf (h).getProperty ("hardwareHandshake", {}).getProperty ("mode", {}).toString() == "auto",
+               "a hardware part's handshake starts as auto");
+        const auto resolved = partOf (h).getProperty ("hardwareHandshakeResolved", {});
+        check ((bool) resolved.getProperty ("active", false)
+                 && resolved.getProperty ("id", {}).toString() == "amyboard"
+                 && resolved.getProperty ("source", {}).toString() == "auto",
+               "and on a port called AMYboard, auto is the AMYboard's handshake");
+        check (h.emits.lastState()->getProperty ("hardwareHandshakes", {}).size() >= 3,
+               "the named handshakes travel with the state for the picker");
+
+        // Capture: the board's own AKs are answers, not patch, and stay out of it.
+        h.cmd ("captureHardwarePatch", { { "partId", partId } });
+        h.service->noteMidiActivity ("AMYboard", frame (0x41));
+        h.service->noteMidiActivity ("AMYboard", ak);
+        h.service->noteMidiActivity ("AMYboard", frame (0x42));
+        h.service->noteMidiActivity ("AMYboard", ak);
+        h.service->noteMidiActivity ("AMYboard", frame (0x43));
+        h.service->drainParameterEvents();
+        h.emits.clear();
+        h.cmd ("finishHardwarePatchCapture", { { "partId", partId }, { "name", "Three frames" } });
+        const auto* kept = h.emits.last ("instrumentHostHardwarePatchCapture");
+        check (kept != nullptr && (int) kept->getProperty ("messages", 0) == 3,
+               "the capture leaves the synth's acknowledgements out of the patch");
+
+        // Send: each frame waits for its AK.
+        captured.clear();
+        h.cmd ("sendHardwarePatch", { { "partId", partId } });
+        h.service->drainParameterEvents();
+        check (captured.size() == 1, "the first frame goes out");
+        h.service->drainParameterEvents();
+        h.service->drainParameterEvents();
+        check (captured.size() == 1, "and the second waits for the board's answer");
+
+        h.service->noteMidiActivity ("AMYboard", ak);
+        h.service->drainParameterEvents();
+        check (captured.size() == 2, "an AK lets the next frame go, on the same tick");
+
+        // A sketch error is heard and counted; the AMYboard's handshake carries on through it,
+        // because the running sketch can fail on its own.
+        h.service->noteMidiActivity ("AMYboard", sketchError);
+        h.service->drainParameterEvents();
+        check (captured.size() == 3, "a sketch error does not stop the AMYboard's send");
+
+        // The last frame goes unanswered: the timeout passes on it.
+        clock += 4000.0;
+        h.service->drainParameterEvents();
+        check (lastSend (h) == nullptr || ! (bool) lastSend (h)->getProperty ("done", false),
+               "an unanswered frame is waited for until its timeout");
+        clock += 1500.0;
+        h.emits.clear();
+        h.service->drainParameterEvents();
+        const auto* finished = lastSend (h);
+        check (finished != nullptr && (bool) finished->getProperty ("done", false)
+                 && (int) finished->getProperty ("acknowledged", 0) == 1
+                 && (int) finished->getProperty ("refusals", 0) == 1
+                 && (int) finished->getProperty ("unanswered", 0) == 1
+                 && finished->getProperty ("error", {}).toString().isEmpty()
+                 && finished->getProperty ("handshake", {}).toString() == "AMYboard",
+               "the send finishes and says what was acknowledged, refused and unanswered");
+        check (captured.size() == 3, "and nothing was sent twice");
+
+        // A box on that port that never answers: after two silent frames the rest goes paced.
+        captured.clear();
+        h.cmd ("sendHardwarePatch", { { "partId", partId } });
+        h.service->drainParameterEvents();
+        clock += 5001.0;
+        h.service->drainParameterEvents();
+        check (captured.size() == 2, "a silent first frame times out and the second goes");
+        clock += 5001.0;
+        h.emits.clear();
+        h.service->drainParameterEvents();
+        check (captured.size() == 3, "the third goes when the second times out");
+        const auto* gaveUp = lastSend (h);
+        check (gaveUp != nullptr && (bool) gaveUp->getProperty ("done", false)
+                 && (bool) gaveUp->getProperty ("stoppedWaiting", false),
+               "and having heard nothing twice, the send stops waiting");
+
+        // None: blind, one per tick, as before.
+        h.cmd ("setHardwareHandshake", { { "partId", partId }, { "mode", "none" } });
+        check (! (bool) partOf (h).getProperty ("hardwareHandshakeResolved", {}).getProperty ("active", true),
+               "'none' turns the handshake off");
+        captured.clear();
+        h.cmd ("sendHardwarePatch", { { "partId", partId } });
+        for (int i = 0; i < 3; ++i)
+            h.service->drainParameterEvents();
+        check (captured.size() == 3, "with no handshake the frames go one per tick, unanswered");
+
+        // Korg, chosen: an error stops the send and says which message.
+        h.cmd ("setHardwareConfig", { { "partId", partId }, { "midiOutputId", "korg-port" },
+                                      { "midiOutputName", "KORG minilogue xd" } });
+        check (! (bool) partOf (h).getProperty ("hardwareHandshakeResolved", {}).getProperty ("active", true),
+               "the chosen 'none' survives a port change");
+        h.cmd ("setHardwareHandshake", { { "partId", partId }, { "mode", "auto" } });
+        check (! (bool) partOf (h).getProperty ("hardwareHandshakeResolved", {}).getProperty ("active", true),
+               "auto does not guess a handshake for a Korg port: not every Korg answers");
+        h.cmd ("setHardwareHandshake", { { "partId", partId }, { "mode", "korg" } });
+        check (partOf (h).getProperty ("hardwareHandshakeResolved", {}).getProperty ("source", {}).toString() == "chosen",
+               "a preset can be chosen by id");
+
+        captured.clear();
+        h.cmd ("sendHardwarePatch", { { "partId", partId } });
+        h.service->drainParameterEvents();
+        h.service->noteMidiActivity ("KORG", sysex ({ 0x42, 0x30, 0x00, 0x01, 0x51, 0x23 }));   // loaded
+        h.service->drainParameterEvents();
+        check (captured.size() == 2, "DATA LOAD COMPLETED, with a three-byte model id, is an ack");
+        h.emits.clear();
+        h.service->noteMidiActivity ("KORG", sysex ({ 0x42, 0x30, 0x00, 0x01, 0x51, 0x24 }));   // error
+        h.service->drainParameterEvents();
+        const auto* refused = lastSend (h);
+        check (refused != nullptr && (bool) refused->getProperty ("done", false)
+                 && refused->getProperty ("error", {}).toString().contains ("refused message 2 of 3")
+                 && (int) refused->getProperty ("sent", 0) == 1,
+               "DATA LOAD ERROR stops the send and names the message");
+        check (captured.size() == 2, "and the rest is not sent after a refusal");
+
+        // Custom: retries on a refusal, a timeout that stops, and a pattern that does not parse.
+        h.emits.clear();
+        h.cmd ("setHardwareHandshake", { { "partId", partId }, { "mode", "custom" },
+                                         { "ack", juce::Array<juce::var> { "F0 7D 01 F7" } },
+                                         { "refuse", juce::Array<juce::var> { "F0 7D 0X F7" } } });
+        check (h.emits.lastError().contains ("0X"), "a custom pattern that does not parse is refused by name");
+
+        h.cmd ("setHardwareHandshake", { { "partId", partId }, { "mode", "custom" },
+                                         { "ack", juce::Array<juce::var> { "F0 7D 01 F7" } },
+                                         { "refuse", juce::Array<juce::var> { "F0 7D 0? F7" } },
+                                         { "timeoutMs", 300 }, { "onTimeout", "stop" }, { "retries", 1 } });
+        check (partOf (h).getProperty ("hardwareHandshake", {}).getProperty ("ack", {})[0].toString() == "F0 7D 01 F7",
+               "a custom handshake keeps its patterns");
+
+        captured.clear();
+        h.cmd ("sendHardwarePatch", { { "partId", partId } });
+        h.service->drainParameterEvents();
+        h.service->noteMidiActivity ("X", sysex ({ 0x7d, 0x02 }));   // refused: once retried
+        h.service->drainParameterEvents();
+        check (captured.size() == 2 && captured[0].getRawDataSize() == captured[1].getRawDataSize()
+                 && std::memcmp (captured[0].getRawData(), captured[1].getRawData(),
+                                 (size_t) captured[0].getRawDataSize()) == 0,
+               "a refusal with a retry left sends the same message again");
+        h.service->noteMidiActivity ("X", sysex ({ 0x7d, 0x01 }));   // then taken
+        h.service->drainParameterEvents();
+        check (captured.size() == 3, "and its acknowledgement moves on");
+        clock += 301.0;
+        h.emits.clear();
+        h.service->drainParameterEvents();
+        const auto* timedOut = lastSend (h);
+        check (timedOut != nullptr && (bool) timedOut->getProperty ("done", false)
+                 && timedOut->getProperty ("error", {}).toString().contains ("did not answer message 2"),
+               "a timeout set to stop ends the send and says so");
+    }
+
+    // The setting is the session's.
+    {
+        Harness reopened (dir, {}, tweak);
+        reopened.cmd ("getState");
+        const auto part = partOf (reopened);
+        check (part.getProperty ("hardwareHandshake", {}).getProperty ("mode", {}).toString() == "custom"
+                 && (int) part.getProperty ("hardwareHandshake", {}).getProperty ("timeoutMs", 0) == 300
+                 && part.getProperty ("hardwareHandshake", {}).getProperty ("onTimeout", {}).toString() == "stop",
+               "a custom handshake comes back with the session");
+    }
+}
+
 // Virtual parameter addresses: faders, pans, sends and whole macros as ordinary parameter
 // targets — pages and macros drive the mixer through the same binding math, and a macro on
 // a page slot makes hardware encoders play macros (§18.7.8).
@@ -16630,6 +16850,7 @@ int main (int argc, char* argv[])
     testMultiOutputRouting();
     testHardwareParts();
     testHardwareTotalRecall();
+    testHardwarePatchHandshake();
     testHardwarePatchesInTheLibrary();
     testPadsAndFaders();
     testPadLayers();

@@ -624,6 +624,8 @@ juce::var Performance::toVar() const
             p->setProperty ("hardwarePatch",      part.hardwarePatchBase64);
             p->setProperty ("hardwarePatchName",  part.hardwarePatchName);
             p->setProperty ("hardwareRestore",    part.hardwareRestore);
+            if (! part.hardwareHandshake.isAuto())
+                p->setProperty ("hardwareHandshake", part.hardwareHandshake.toVar());
         }
 
         partVars.add (juce::var (p));
@@ -1236,6 +1238,9 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
                 part.hardwareRestore = (policy == "always" || policy == "never") ? policy
                                                                                 : juce::String ("ask");
             }
+            // Absent is "auto", so a session from before handshakes existed waits only for a
+            // synth its port name gives away.
+            part.hardwareHandshake = handshake::Setting::fromVar (p.getProperty ("hardwareHandshake", {}));
         }
 
         parsed.parts.add (std::move (part));

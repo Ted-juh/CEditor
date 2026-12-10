@@ -53,7 +53,7 @@
     setExtraOut, removeExtraOut, setHardwareConfig, clearHardware, sendHardwareProgram,
     setPartMidiSource, hostKeyboardMode, showPartRange, showKeyboardPlay, partColor, midiSourceWouldLoop,
     captureHardwarePatch, cancelHardwarePatchCapture, finishHardwarePatchCapture,
-    clearHardwarePatch, sendHardwarePatch, setHardwareRestorePolicy,
+    clearHardwarePatch, sendHardwarePatch, setHardwareRestorePolicy, setHardwareHandshake,
     hostPatchCapture, hostPatchSends, hostPatchPrompt,
     hostPatchCompare, compareHardwarePatch, clearPatchCompare, hostLibrary as hostLibraryStore,
     transportPlay, transportContinue, transportStop, setTransportPosition,
@@ -279,6 +279,21 @@
   // What the patch being captured will be called. Typed while the capture is running, so it
   // is asked for at the moment the player knows the answer rather than afterwards.
   let patchName = $state('');
+  // Hand-written handshake patterns: several per field, separated by semicolons, because a
+  // pattern is itself bytes separated by spaces.
+  const splitPatterns = (text) => String(text ?? '').split(/[;\n]/).map((t) => t.trim()).filter(Boolean);
+  const joinPatterns = (list) => (Array.isArray(list) ? list : []).join('; ');
+  function updateCustomHandshake(part, changes) {
+    const current = part.hardwareHandshake ?? {};
+    setHardwareHandshake(part.partId, { ...current, mode: 'custom', ...changes });
+  }
+  function handshakeSummary(send) {
+    const parts = [];
+    if (send.acknowledged) parts.push(`${send.acknowledged} acknowledged`);
+    if (send.refusals) parts.push(`${send.refusals} refused`);
+    if (send.unanswered) parts.push(`${send.unanswered} unanswered`);
+    return parts.join(', ');
+  }
 
   /** Bytes as something a person reads. A patch is a few hundred; a bank is tens of
       thousands, and "38912" says less than "38 KB" about whether the whole thing arrived. */
@@ -519,6 +534,10 @@
   let scales = $derived($hostState.performance.scales);
   let focusedPartId = $derived($hostState.rack.focusedPartId);
   let focusedPart = $derived(parts.find((p) => p.partId === focusedPartId) ?? null);
+  // The focused hardware part's handshake, and what it comes to on its port.
+  let hs = $derived(focusedPart?.hardwareHandshake ?? { mode: 'auto', ack: [], refuse: [], timeoutMs: 1000,
+                                                         onTimeout: 'continue', onRefuse: 'stop', retries: 0 });
+  let hsResolved = $derived(focusedPart?.hardwareHandshakeResolved ?? { active: false, id: '', name: '', source: 'none' });
   let lastScanLine = $derived($hostScanLog.at(-1) ?? '');
   let audioLine = $derived(
     $hostState.audio.running
@@ -1884,10 +1903,88 @@
                 </div>
               {/if}
 
-              {#if $hostPatchSends[focusedPart.partId]}
-                <div class="hw-sending" data-testid="host-patch-sending">
-                  Sending… {$hostPatchSends[focusedPart.partId].sent} of {$hostPatchSends[focusedPart.partId].total}
+              <!-- How the synth answers what it is sent. Most synths say nothing and get the
+                   patch one message per tick; some acknowledge every message and want the
+                   next held until they have (the AMYboard), or answer a dump with "loaded" or
+                   "error" (Korg). Auto waits only for a synth its port name gives away. -->
+              <div class="hw-handshake" data-testid="host-hardware-handshake">
+                <label>Synth answers
+                  <select value={hs.mode}
+                          onchange={(e) => setHardwareHandshake(focusedPart.partId,
+                            e.currentTarget.value === 'custom'
+                              ? { ...hs, mode: 'custom', ack: hs.ack?.length ? hs.ack : ['F0 7D 01 F7'] }
+                              : { mode: e.currentTarget.value })}>
+                    <option value="auto">Auto{hs.mode === 'auto' ? ` — ${hsResolved.active ? hsResolved.name : 'nothing to wait for'}` : ''}</option>
+                    <option value="none">Never — send without waiting</option>
+                    {#each $hostState.hardwareHandshakes as preset (preset.id)}
+                      <option value={preset.id} title={preset.note}>{preset.name}</option>
+                    {/each}
+                    <option value="custom">Custom…</option>
+                  </select>
+                </label>
+                {#if hsResolved.active && hs.mode !== 'custom'}
+                  <span class="hw-handshake-note">
+                    {$hostState.hardwareHandshakes.find((p) => p.id === hsResolved.id)?.note ?? ''}
+                  </span>
+                {/if}
+              </div>
+              {#if hs.mode === 'custom'}
+                <div class="hw-handshake-custom" data-testid="host-hardware-handshake-custom">
+                  <label>Ack
+                    <input type="text" spellcheck="false" placeholder="F0 7D 01 F7"
+                           value={joinPatterns(hs.ack)}
+                           onchange={(e) => updateCustomHandshake(focusedPart, { ack: splitPatterns(e.currentTarget.value) })} />
+                  </label>
+                  <label>Refusal
+                    <input type="text" spellcheck="false" placeholder="F0 7D 0? F7"
+                           value={joinPatterns(hs.refuse)}
+                           onchange={(e) => updateCustomHandshake(focusedPart, { refuse: splitPatterns(e.currentTarget.value) })} />
+                  </label>
+                  <label>Wait (ms)
+                    <input type="number" min="10" max="60000" value={hs.timeoutMs}
+                           onchange={(e) => updateCustomHandshake(focusedPart, { timeoutMs: Number(e.currentTarget.value) })} />
+                  </label>
+                  <label>No answer
+                    <select value={hs.onTimeout}
+                            onchange={(e) => updateCustomHandshake(focusedPart, { onTimeout: e.currentTarget.value })}>
+                      <option value="continue">Send the next</option>
+                      <option value="stop">Stop</option>
+                    </select>
+                  </label>
+                  <label>Refused
+                    <select value={hs.onRefuse}
+                            onchange={(e) => updateCustomHandshake(focusedPart, { onRefuse: e.currentTarget.value })}>
+                      <option value="stop">Stop</option>
+                      <option value="continue">Send the next</option>
+                    </select>
+                  </label>
+                  <label>Retries
+                    <input type="number" min="0" max="10" value={hs.retries}
+                           onchange={(e) => updateCustomHandshake(focusedPart, { retries: Number(e.currentTarget.value) })} />
+                  </label>
+                  <small>Hex bytes; ?? is any byte, 3? any low digit, * any run. Several: separate with ;</small>
                 </div>
+              {/if}
+
+              {#if $hostPatchSends[focusedPart.partId]}
+                {@const ps = $hostPatchSends[focusedPart.partId]}
+                {#if ps.done}
+                  <div class={ps.error ? 'hw-error' : 'hw-sending'} role={ps.error ? 'alert' : undefined}
+                       data-testid="host-patch-send-result">
+                    {#if ps.error}
+                      {ps.error} {ps.sent} of {ps.total} sent.
+                    {:else}
+                      Sent {ps.total} message{ps.total === 1 ? '' : 's'}{handshakeSummary(ps) ? ` — ${handshakeSummary(ps)}` : ''}.
+                    {/if}
+                    {#if ps.stoppedWaiting}
+                      The synth never answered, so the rest went out without waiting; it may not use {ps.handshake}'s handshake.
+                    {/if}
+                  </div>
+                {:else}
+                  <div class="hw-sending" data-testid="host-patch-sending">
+                    Sending… {ps.sent} of {ps.total}{ps.handshake ? ` — waiting for ${ps.handshake} to answer each` : ''}
+                  </div>
+                {/if}
               {/if}
 
               <!-- Patch compare. The one thing that can be said about the bytes without
@@ -3026,6 +3123,14 @@
   .hw-listen { color: #9fd0e4; }
   .hw-heard { color: #7d8894; font-size: 11px; }
   .hw-sending { font-size: 11px; color: #9fd0e4; }
+  .hw-handshake { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+  .hw-handshake label { display: flex; align-items: center; gap: 6px; }
+  .hw-handshake-note { color: #7d8894; font-size: 11px; }
+  .hw-handshake-custom { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; font-size: 11px; color: #9aa5b1; }
+  .hw-handshake-custom label { display: flex; align-items: center; gap: 4px; }
+  .hw-handshake-custom input[type='text'] { width: 150px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .hw-handshake-custom input[type='number'] { width: 64px; }
+  .hw-handshake-custom small { flex-basis: 100%; color: #7d8894; }
   .hw-compare-row { display: flex; align-items: center; gap: 6px; font-size: 12px; }
   .hw-compare-row label { display: flex; align-items: center; gap: 6px; }
   .hw-compare { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid #2c343d; border-radius: 4px; background: #14191e; font-size: 12px; }

@@ -1229,6 +1229,17 @@ bool InstrumentRackHost::setHardwareRestorePolicy (const juce::String& partId,
     return true;
 }
 
+bool InstrumentRackHost::setHardwareHandshake (const juce::String& partId,
+                                               const handshake::Setting& setting)
+{
+    auto* part = model.findPart (partId);
+    if (part == nullptr)
+        return false;
+
+    part->hardwareHandshake = setting;
+    return true;
+}
+
 bool InstrumentRackHost::sendHardwareMidi (const juce::String& partId,
                                            const juce::MidiBuffer& messages)
 {

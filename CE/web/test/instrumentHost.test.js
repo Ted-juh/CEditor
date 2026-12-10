@@ -171,6 +171,7 @@ import {
   setHardwareConfig, captureHardwarePatch, finishHardwarePatchCapture, hostLastError,
   hostKeyboardMode, showPartRange, showKeyboardPlay,
   midiSourceWouldLoop, normalizePatchCompare, compareHardwarePatch, hostPatchCompare,
+  normalizeHandshakeSetting, normalizePatchSend, patchSendWorthReporting,
 } from '../src/CE_Application/stores/instrumentHost.js';
 import { get } from 'svelte/store';
 import {
@@ -3464,6 +3465,49 @@ test('mock reducer: total recall captures, names, re-policies and forgets a patc
   assert.equal(patch().hardwarePatchName, '');
   assert.equal(patch().hardwarePatchBytes, 0);
   assert.equal(patch().hardware, true, 'forgetting the patch keeps the part hardware');
+});
+
+test('a hardware part\'s handshake reads as auto until set, and a custom one keeps its patterns', () => {
+  const state = normalizeHostState({
+    hardwareHandshakes: [{ id: 'amyboard', name: 'AMYboard', recognised: true }, { id: '', name: 'nameless' }],
+    rack: { parts: [
+      { partId: 'p1', hardware: true },
+      { partId: 'p2', hardware: true,
+        hardwareHandshake: { mode: 'custom', ack: ['F0 7D 01 F7', ' '], timeoutMs: 999999, onTimeout: 'explode' },
+        hardwareHandshakeResolved: { active: true, id: 'custom', name: 'Custom', source: 'custom' } },
+    ] },
+  });
+  assert.deepEqual(state.hardwareHandshakes.map((h) => h.id), ['amyboard'], 'a preset needs an id and a name');
+  assert.equal(state.rack.parts[0].hardwareHandshake.mode, 'auto', 'absent is auto');
+  assert.equal(state.rack.parts[0].hardwareHandshakeResolved.source, 'none');
+  const custom = state.rack.parts[1].hardwareHandshake;
+  assert.deepEqual(custom.ack, ['F0 7D 01 F7'], 'blank patterns are dropped');
+  assert.equal(custom.timeoutMs, 60000, 'the timeout is clamped');
+  assert.equal(custom.onTimeout, 'continue', 'an unknown timeout rule reads as carrying on');
+  assert.equal(normalizeHandshakeSetting(null).mode, 'auto');
+});
+
+test('mock reducer: auto picks the AMYboard by port name, and a chosen preset sticks', () => {
+  let state = mockHostState();
+  const part = () => state.rack.parts[1];
+  state = applyMockCommand(state, { cmd: 'setHardwareConfig', partId: 'mock-part-2',
+                                    midiOutputId: 'mock-out-1', midiOutputName: 'AMYboard' });
+  state = applyMockCommand(state, { cmd: 'setHardwareHandshake', partId: 'mock-part-2', mode: 'auto' });
+  assert.equal(part().hardwareHandshakeResolved.id, 'amyboard');
+  assert.equal(part().hardwareHandshakeResolved.source, 'auto');
+  state = applyMockCommand(state, { cmd: 'setHardwareHandshake', partId: 'mock-part-2', mode: 'korg' });
+  assert.equal(part().hardwareHandshakeResolved.source, 'chosen');
+  state = applyMockCommand(state, { cmd: 'setHardwareHandshake', partId: 'mock-part-2', mode: 'none' });
+  assert.equal(part().hardwareHandshakeResolved.active, false);
+});
+
+test('a finished patch send is kept only when there is something to say about it', () => {
+  const clean = normalizePatchSend({ done: true, sent: 3, total: 3, handshake: 'AMYboard', acknowledged: 3 });
+  assert.equal(patchSendWorthReporting(clean), false, 'three acks is just done');
+  const refused = normalizePatchSend({ done: true, sent: 1, total: 3, error: 'The synth refused message 2 of 3.' });
+  assert.equal(patchSendWorthReporting(refused), true);
+  const silent = normalizePatchSend({ done: true, sent: 3, total: 3, stoppedWaiting: true, unanswered: 2 });
+  assert.equal(patchSendWorthReporting(silent), true);
 });
 
 test('hardware patches save to the library, load onto hardware parts and refuse plug-ins', () => {

@@ -204,6 +204,9 @@ public:
                            const juce::String& patchName);
     /** "ask" | "always" | "never" — what happens to that patch when a session opens. */
     bool setHardwareRestorePolicy (const juce::String& partId, const juce::String& policy);
+    /** How the part's synth answers system-exclusive (SysexHandshake.h). Validation is the
+        caller's: this stores what it is given. False for an unknown part. */
+    bool setHardwareHandshake (const juce::String& partId, const handshake::Setting& setting);
     /** Pushes arbitrary messages straight out of the part's sender, outside any audio block —
         the path a captured patch dump takes on its way home. Unlike the note path these are
         NOT rechannelled: a system-exclusive message has no channel to rewrite, and rewriting

@@ -265,6 +265,54 @@ with a plug-in it refuses, because turning that into a hardware part would unloa
 instrument for bytes it could never play. `testHardwarePatchesInTheLibrary` covers all of it
 across a restart, bytes compared exactly.
 
+### Synths that answer — built, 2026-12-10
+
+"Sending is paced, not blasted" assumed the synth listens and says nothing. Some answer every message
+and want the next one held until they have: the AMYboard sends `AK` (`F0 00 03 45 41 4B F7`) after
+each control frame, fully processed, and its web editor waits up to 5 s for it. Korg answers a dump
+with DATA LOAD COMPLETED or DATA LOAD ERROR. The MIDI Sample Dump and File Dump standards have ACK,
+NAK and WAIT. Sent one message per tick, a slow one drops the tail, a refusal looks like success, and
+a capture records the synth's own `AK`s as part of the patch, which restore then sends back to it.
+
+`SysexHandshake.h` is the answer, and it keeps the bet: the patch is still not read. A handshake is
+three lists of patterns (ack, refusal, wait) and three rules (how long to wait, whether silence or a
+refusal stops the send, how often a refused message is retried). A pattern is hex bytes with `??` for
+any byte, `3?` for any low digit, and `*` for any run, which covers a channel in a status nibble,
+model ids of varying length and an AMYboard traceback of any size. The whole message must match.
+
+- **Which synth needs which.** A part's `hardwareHandshake` is `auto` (absent in older sessions),
+  `none`, a preset's id, or `custom`. Auto chooses only a preset that the port name identifies, and
+  only the AMYboard has port hints. Korg is offered and never guessed, because plenty of Korg gear
+  never answers. The state carries both what was asked for and what it comes to on this port
+  (`hardwareHandshakeResolved`).
+- **Sending.** With a handshake, a message counts as done only when it is acknowledged, refused, or
+  passed over by the timeout. The next message goes out on the same tick as the acknowledgement, so
+  a synth that answers quickly still gets about 30 messages a second. The MIDI thread queues
+  system-exclusive for the send only while one is waiting (`patchSendAwaitingReply`), and that gate
+  opens before the message goes out, because a reply can come back within 3 ms. An acknowledgement
+  is checked before a refusal, so a hand-written refusal pattern that also covers the ack does not
+  turn an ack into a refusal.
+- **A synth that never answers.** If the first two messages both time out without a word, the rest
+  goes out paced, and the result says so (`stoppedWaiting`). A wrong guess costs two timeouts, not
+  one per message.
+- **What the AMYboard's `X` means.** It is a sketch's traceback and can come from the running sketch
+  rather than the frame just sent, so the AMYboard preset counts it and carries on. Korg's errors stop
+  the send and name the message.
+- **Capture.** Messages that match the part's handshake are left out of the patch.
+- **What a person sees.** A finished send that went cleanly leaves nothing behind, as before. One that
+  was refused, timed out, or stopped waiting stays on the part until the next send and says how many
+  messages were acknowledged, refused and unanswered.
+
+The replies arrive on whichever input the synth is connected to, and nothing maps a part's output to an
+input. That is why the patterns, and not the port, decide what counts as an answer.
+
+Covered by `testHardwarePatchHandshake` in `CE/tests/InstrumentHostServiceTests.cpp`, which uses an
+injected clock (`Options::clockMs`) so that five-second timeouts take no time.
+
+Not done: requesting the dump (the AMYboard's `zDZ`, a Roland RQ1), and a synth whose dump is not
+its load format. The AMYboard's dump arrives as base64 in `0`/`C`/`E` reply frames, and sending those
+back does not load anything. Both would need a profile to say how, which is the strong version again.
+
 ### Patch compare — built, 2026-09-01
 
 The one thing that can be said about the bytes without reading them is where two dumps of the same

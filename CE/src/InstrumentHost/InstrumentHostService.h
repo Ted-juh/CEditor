@@ -431,6 +431,10 @@ public:
         std::function<juce::StringPairArray()> listMidiOutputs;
         std::function<MidiSendProcessor::Sink (const juce::String& deviceId,
                                                juce::String& errorOut)> openMidiOutput;
+        // The clock a hardware patch send waits by, in milliseconds (any epoch; only
+        // differences are read). Absent = the real one; tests pass their own so a five-second
+        // handshake timeout can be asserted without five seconds passing.
+        std::function<double()> clockMs;
         EditorPaneHooks editorPane;
         EditorWindowHooks editorWindows;
         // The Host Project's authored rack, shipped beside the generated binaries. Loaded
@@ -2391,8 +2395,36 @@ private:
         std::vector<juce::MidiMessage> messages;
         size_t next = 0;
         int lastReportedPercent = -1;
+
+        // The synth's handshake (SysexHandshake.h), resolved when the send was queued. With
+        // one, a message that has gone out is not done until the synth acknowledges it, the
+        // timeout passes, or it is refused; the next waits until then.
+        handshake::Rules rules;
+        bool awaiting = false;          // the message at `next` is out and unanswered
+        double deadlineMs = 0.0;
+        int attempts = 0;               // sends of the message at `next`, refusals retried
+        int acknowledged = 0;           // messages the synth acknowledged
+        int unanswered = 0;             // messages the timeout passed on
+        int refusals = 0;               // refusals heard, retried ones included
+        int silentInARow = 0;
+        bool heardAnything = false;
+        /** Set when the first two messages went unanswered: whatever is on the port does not
+            speak this handshake, and the rest of the send goes out paced as it always did
+            rather than waiting out every timeout. */
+        bool stoppedWaiting = false;
+        juce::String error;             // why the send stopped early; empty when it did not
+        bool delivered = false;         // the last message reached an open sink
     };
     std::deque<HardwarePatchSend> patchSends;
+    /** Up when a send is waiting for an answer, so the MIDI thread hands system-exclusive to
+        `pendingHandshakeReplies` only then. Written on the controlling thread. */
+    std::atomic<bool> patchSendAwaitingReply { false };
+    /** Written on the MIDI thread under midiActivityLock, drained by drainHardwarePatchSends.
+        Capped like the capture: a chatty synth costs a bounded amount of memory. */
+    std::vector<juce::MidiMessage> pendingHandshakeReplies;
+    static constexpr int maxPendingHandshakeReplies = 64;
+    double hardwareClockMs() const;
+    void emitHardwarePatchSend (HardwarePatchSend& send, bool done, bool force);
     void queueHardwarePatchSend (const juce::String& partId);
     void drainHardwarePatchSends();
 

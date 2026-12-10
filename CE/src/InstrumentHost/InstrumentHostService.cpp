@@ -790,7 +790,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         "startSoundComparison", "stepSoundComparison", "keepSoundComparison", "cancelSoundComparison",
         "applyVersion", "morphVersions", "setMorph", "clearMorph", "setMacroValue", "setMasterLevel",
         "setControlSlotValue", "importScalaTuning", "resetMicrotuning", "setMicrotuning", "setPartMicrotuning",
-        "setHardwareConfig", "clearHardware", "clearHardwarePatch", "setHardwareRestorePolicy",
+        "setHardwareConfig", "clearHardware", "clearHardwarePatch", "setHardwareRestorePolicy", "setHardwareHandshake",
         "learnControlSlotMidi", "learnControlSlotParameter", "learnSurfaceControl", "quickLearnParameter",
         "captureRecentMidi", "freezeMidiClip", "finishMidiLoop", "finishGestureRecording", "finishPerformanceRecording"
     };
@@ -4278,6 +4278,51 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             emitError ("Unknown rack part.");
             return;
         }
+        savePerformance();
+        emitState();
+        return;
+    }
+
+    if (cmd == "setHardwareHandshake")
+    {
+        // How the synth answers what it is sent: "auto", "none", a preset's id, or "custom"
+        // with its own patterns. A custom pattern that does not parse is refused here, by name,
+        // rather than stored and quietly ignored at send time.
+        const auto partId = payload.getProperty ("partId", {}).toString();
+        const auto* part = rack.getPerformance().findPart (partId);
+        if (part == nullptr || ! part->hardware)
+        {
+            emitError ("That part is not a hardware instrument.");
+            return;
+        }
+
+        auto setting = handshake::Setting::fromVar (payload);
+        if (! setting.isAuto() && setting.mode != "none" && setting.mode != "custom"
+            && handshake::findPreset (setting.mode) == nullptr)
+        {
+            emitError ("Unknown handshake: " + setting.mode + ".");
+            return;
+        }
+        if (setting.mode == "custom")
+        {
+            std::vector<handshake::Pattern> compiled;
+            juce::String error;
+            if (! handshake::compile (setting.ack, compiled, error)
+                || ! handshake::compile (setting.refuse, compiled, error)
+                || ! handshake::compile (setting.wait, compiled, error))
+            {
+                emitError ("That handshake pattern does not parse. " + error);
+                return;
+            }
+        }
+        else
+        {
+            const auto mode = setting.mode;
+            setting = {};
+            setting.mode = mode;
+        }
+
+        rack.setHardwareHandshake (partId, setting);
         savePerformance();
         emitState();
         return;
@@ -17355,6 +17400,16 @@ void InstrumentHostService::noteMidiActivity (const juce::String& deviceName,
     // System-exclusive is the one non-voice message that means something here: while a patch
     // capture is armed it IS the payload. Taken before the indicator filter below, because it
     // is not activity to display — it is the thing being collected.
+    // A send waiting on the synth's answer: the answer is system-exclusive, and it comes on
+    // whichever input the synth is on, which nothing here maps to the output. The patterns
+    // decide what is an answer; this only keeps the queue.
+    if (message.isSysEx() && patchSendAwaitingReply.load())
+    {
+        const std::scoped_lock lock (midiActivityLock);
+        if ((int) pendingHandshakeReplies.size() < maxPendingHandshakeReplies)
+            pendingHandshakeReplies.push_back (message);
+    }
+
     if (message.isSysEx() && patchCaptureListening.load())
     {
         const std::scoped_lock lock (midiActivityLock);
@@ -18271,8 +18326,16 @@ void InstrumentHostService::drainHardwarePatchCapture()
         return;
     }
 
+    // The synth's acknowledgements are its answers to somebody else's messages, not its patch,
+    // and sending them back to it at restore would be sending it its own "OK". Only the
+    // handshake knows which they are; with none, everything that arrived is kept, as before.
+    const auto* capturing = rack.getPerformance().findPart (patchCapture.partId);
+    const auto rules = handshake::resolve (capturing->hardwareHandshake, capturing->midiOutputName);
+
     for (const auto& message : arrived)
     {
+        if (rules.active && rules.isReply (message.getRawData(), (size_t) message.getRawDataSize()))
+            continue;
         if (patchCapture.bytes + message.getRawDataSize() > maxCapturedPatchBytes)
             break;   // a synth that will not stop talking gets a bounded amount of memory
         patchCapture.bytes += message.getRawDataSize();
@@ -18319,13 +18382,54 @@ void InstrumentHostService::queueHardwarePatchSend (const juce::String& partId)
     HardwarePatchSend send;
     send.partId = partId;
     send.messages = std::move (messages);
+    send.rules = handshake::resolve (part->hardwareHandshake, part->midiOutputName);
     patchSends.push_back (std::move (send));
+}
+
+double InstrumentHostService::hardwareClockMs() const
+{
+    return options.clockMs != nullptr ? options.clockMs() : juce::Time::getMillisecondCounterHiRes();
+}
+
+void InstrumentHostService::emitHardwarePatchSend (HardwarePatchSend& send, bool done, bool force)
+{
+    if (options.emit == nullptr)
+        return;
+
+    const auto total = (int) send.messages.size();
+    const auto sent = juce::jmin ((int) send.next, total);
+    const auto percent = total > 0 ? (sent * 100) / total : 100;
+
+    // Progress speaks on whole percents and on the edges, not thirty times a second.
+    if (! done && ! force && percent == send.lastReportedPercent)
+        return;
+    send.lastReportedPercent = percent;
+
+    auto* obj = new juce::DynamicObject();
+    obj->setProperty ("partId", send.partId);
+    obj->setProperty ("sent", sent);
+    obj->setProperty ("total", total);
+    obj->setProperty ("done", done);
+    // A sink that is not open is not an error worth stopping for — the port diagnostic
+    // already says why — but it must not be reported as a patch that went home.
+    obj->setProperty ("delivered", send.delivered);
+    obj->setProperty ("handshake", send.rules.active || send.stoppedWaiting ? send.rules.name : juce::String());
+    obj->setProperty ("waiting", send.awaiting);
+    obj->setProperty ("acknowledged", send.acknowledged);
+    obj->setProperty ("unanswered", send.unanswered);
+    obj->setProperty ("refusals", send.refusals);
+    obj->setProperty ("stoppedWaiting", send.stoppedWaiting);
+    obj->setProperty ("error", send.error);
+    options.emit ("instrumentHostHardwarePatchSend", juce::var (obj));
 }
 
 void InstrumentHostService::drainHardwarePatchSends()
 {
     if (patchSends.empty())
+    {
+        patchSendAwaitingReply.store (false);
         return;
+    }
 
     auto& send = patchSends.front();
 
@@ -18334,36 +18438,155 @@ void InstrumentHostService::drainHardwarePatchSends()
     if (part == nullptr || ! part->hardware)
     {
         patchSends.pop_front();
+        patchSendAwaitingReply.store (false);
         return;
     }
 
-    juce::MidiBuffer buffer;
-    buffer.addEvent (send.messages[send.next], 0);
-    const auto delivered = rack.sendHardwareMidi (send.partId, buffer);
-    ++send.next;
-
-    const auto total = (int) send.messages.size();
-    const auto sent = (int) send.next;
-    const auto percent = total > 0 ? (sent * 100) / total : 100;
-    const auto done = send.next >= send.messages.size();
-
-    // Progress speaks on whole percents and on the edges, not thirty times a second.
-    if (options.emit != nullptr && (done || percent != send.lastReportedPercent))
+    const auto now = hardwareClockMs();
+    const auto total = send.messages.size();
+    const auto finish = [this] (HardwarePatchSend& finished)
     {
-        send.lastReportedPercent = percent;
-        auto* obj = new juce::DynamicObject();
-        obj->setProperty ("partId", send.partId);
-        obj->setProperty ("sent", sent);
-        obj->setProperty ("total", total);
-        obj->setProperty ("done", done);
-        // A sink that is not open is not an error worth stopping for — the port diagnostic
-        // already says why — but it must not be reported as a patch that went home.
-        obj->setProperty ("delivered", delivered);
-        options.emit ("instrumentHostHardwarePatchSend", juce::var (obj));
+        emitHardwarePatchSend (finished, true, true);
+        patchSends.pop_front();
+        patchSendAwaitingReply.store (false);
+    };
+    const auto transmit = [this, &send, now]
+    {
+        juce::MidiBuffer buffer;
+        buffer.addEvent (send.messages[send.next], 0);
+        send.delivered = rack.sendHardwareMidi (send.partId, buffer);
+        ++send.attempts;
+        if (send.rules.active)
+        {
+            send.awaiting = true;
+            send.deadlineMs = now + send.rules.timeoutMs;
+        }
+    };
+
+    if (send.awaiting)
+    {
+        std::vector<juce::MidiMessage> replies;
+        {
+            const std::scoped_lock lock (midiActivityLock);
+            replies.swap (pendingHandshakeReplies);
+        }
+
+        const auto messageName = [&send, total]
+        {
+            return "message " + juce::String ((int) send.next + 1) + " of " + juce::String ((int) total);
+        };
+
+        for (const auto& reply : replies)
+        {
+            const auto* data = reply.getRawData();
+            const auto size = (size_t) reply.getRawDataSize();
+
+            // An acknowledgement first: where a hand-written refusal pattern also covers the
+            // ack (a "0?" status byte), the message was taken.
+            if (send.rules.isAck (data, size))
+            {
+                send.heardAnything = true;
+                send.silentInARow = 0;
+                ++send.acknowledged;
+                send.awaiting = false;
+                ++send.next;
+                send.attempts = 0;
+                break;
+            }
+            if (send.rules.isRefusal (data, size))
+            {
+                send.heardAnything = true;
+                send.silentInARow = 0;
+                ++send.refusals;
+                if (send.attempts <= send.rules.retries)
+                {
+                    transmit();   // again, and wait again
+                    break;
+                }
+                if (send.rules.stopOnRefuse)
+                {
+                    send.awaiting = false;
+                    send.error = "The synth refused " + messageName() + ".";
+                    finish (send);
+                    return;
+                }
+                // Heard and counted, and the send goes on: for the AMYboard a refusal is a
+                // sketch's error, which may not be about this frame at all.
+                send.awaiting = false;
+                ++send.next;
+                send.attempts = 0;
+                break;
+            }
+            if (send.rules.isWait (data, size))
+            {
+                send.heardAnything = true;
+                send.deadlineMs = now + send.rules.timeoutMs;   // busy, not gone
+            }
+        }
+
+        if (send.awaiting && now >= send.deadlineMs)
+        {
+            send.awaiting = false;
+            ++send.unanswered;
+            ++send.silentInARow;
+            if (send.rules.stopOnTimeout)
+            {
+                send.error = "The synth did not answer " + messageName() + " within "
+                             + juce::String (send.rules.timeoutMs) + " ms.";
+                finish (send);
+                return;
+            }
+            ++send.next;
+            send.attempts = 0;
+
+            // Two messages in and not a word: this synth does not speak the handshake (a port
+            // name that looked like an AMYboard, a preset chosen for the wrong box). Waiting
+            // out every timeout would turn a one-second send into minutes, so the rest goes
+            // out paced, as a send with no handshake does.
+            if (! send.heardAnything && send.silentInARow >= 2)
+            {
+                send.rules.active = false;
+                send.stoppedWaiting = true;
+            }
+        }
+
+        if (send.awaiting)
+        {
+            emitHardwarePatchSend (send, false, false);
+            return;
+        }
     }
 
-    if (done)
-        patchSends.pop_front();
+    if (send.next >= total)
+    {
+        finish (send);
+        return;
+    }
+
+    // Anything that arrived before this message went out is an answer to something else. The
+    // gate opens before the send, not after: an answer can be back in three milliseconds, and
+    // one that lands before the MIDI thread is told to keep it is an answer thrown away.
+    if (send.rules.active)
+    {
+        {
+            const std::scoped_lock lock (midiActivityLock);
+            pendingHandshakeReplies.clear();
+        }
+        patchSendAwaitingReply.store (true);
+    }
+
+    transmit();
+    if (! send.rules.active)
+    {
+        ++send.next;
+        send.attempts = 0;
+    }
+    patchSendAwaitingReply.store (send.awaiting);
+
+    if (send.next >= total)
+        finish (send);
+    else
+        emitHardwarePatchSend (send, false, false);
 }
 
 void InstrumentHostService::followPresetPages()
@@ -19190,6 +19413,11 @@ juce::var InstrumentHostService::buildStatePayload()
             obj->setProperty ("hardwarePatchName",  part.hardwarePatchName);
             obj->setProperty ("hardwarePatchBytes", (int) ((part.hardwarePatchBase64.length() / 4) * 3));
             obj->setProperty ("hardwareRestore",    part.hardwareRestore);
+            // What the part asked for, and what that comes to on this port: "auto" on a port
+            // called AMYboard is the AMYboard's handshake, on anything else no handshake.
+            obj->setProperty ("hardwareHandshake",  part.hardwareHandshake.toVar());
+            obj->setProperty ("hardwareHandshakeResolved",
+                              handshake::resolve (part.hardwareHandshake, part.midiOutputName).toVar());
             // What this synth's library patches are filed under, so the UI can offer the
             // right ones to compare with and to walk — the same target saveUserPreset writes.
             obj->setProperty ("hardwarePatchTarget", hardwarePatchTarget (part));
@@ -19690,6 +19918,8 @@ juce::var InstrumentHostService::buildStatePayload()
             floating.add (partId);
         root->setProperty ("floatingEditorPartIds", floating);
     }
+    // The named handshakes a hardware part can choose (SysexHandshake.h).
+    root->setProperty ("hardwareHandshakes", handshake::presetsVar());
     root->setProperty ("responseProfiles", loadResponseProfiles());
     root->setProperty ("modulePresets", loadModulePresets());
     root->setProperty ("responseProfileForPorts",

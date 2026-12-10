@@ -5,6 +5,7 @@
 #include <map>
 #include "PartMidiRules.h"
 #include "SessionRecovery.h"
+#include "SysexHandshake.h"
 #include "Performance/PatternModel.h"
 #include "Performance/Microtuning.h"
 
@@ -205,6 +206,9 @@ struct RackPart
         whenever a project opens is a bad citizen, and the device may be a different synth
         today or the same synth mid-take. */
     juce::String hardwareRestore { "ask" };
+    /** How the synth answers the system-exclusive it is sent (SysexHandshake.h): "auto" until
+        somebody says otherwise, which waits only for a synth its port name gives away. */
+    handshake::Setting hardwareHandshake;
 };
 
 
