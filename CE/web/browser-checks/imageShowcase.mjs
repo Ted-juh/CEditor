@@ -113,7 +113,19 @@ try {
       assert.ok(/grayscale\(0\)/.test(end.filter) && end.fade === 1 && !end.running.length, `${end.filter} ${end.fade}`);
     });
     check('Picture: Reveal wiped on from its left edge, whole after', () => {
-      assert.match(run[2][0].clip, /inset\(0px 100% 0px 0px\)|inset\(0px 100%\)|inset\(0 100%/);
+      // How much is cut from the right, in per cent: inset(top right bottom left), or its shorter forms.
+      // The first sample is read once the panel is in Preview, and on a busy machine the wipe has begun by
+      // then (CI read 99.86%), so what is held is that it starts all but hidden and only ever opens.
+      const cut = (clip) => {
+        if (clip === 'none') return 0;
+        const sides = /^inset\(([^)]*)\)$/.exec(clip)?.[1].trim().split(/\s+/) ?? [];
+        const right = sides[1] ?? sides[0] ?? '';
+        return /^0(px)?$/.test(right) ? 0 : right.endsWith('%') ? parseFloat(right) : NaN;
+      };
+      const cuts = run[2].map((s) => cut(s.clip));
+      assert.ok(cuts[0] >= 90, `it starts all but hidden: ${run[2][0].clip}`);
+      assert.ok(/^inset\(0(px)? /.test(run[2][0].clip) && /( 0(px)?)\)$/.test(run[2][0].clip), `nothing cut but the right: ${run[2][0].clip}`);
+      assert.ok(cuts.every((c, i) => Number.isFinite(c) && (i === 0 || c <= cuts[i - 1] + 0.5)), `it only opens: ${cuts.join(' ')}`);
       // Whole: nothing cut from any side (read back as 0px or 0%, however the browser says it).
       assert.ok(distinct(run[2], 'clip') > 5 && /^inset\(0(px|%)?( 0(px|%)?){0,3}\)$/.test(run[2].at(-1).clip), run[2].at(-1).clip);
     });
