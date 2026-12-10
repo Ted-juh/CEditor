@@ -41,6 +41,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { boot } from './behaviourKit.mjs';
+import { doubleClick } from './pointerGestures.mjs';
 
 const kit = await boot({ width: 2200, height: 1200 });
 const { page } = kit;
@@ -142,9 +143,7 @@ try {
   await kit.settle(300);
   const dropAt = await centre(ids.DropOut);
   await startFrames([ids.DropOut], 1300);
-  await page.mouse.click(...dropAt);
-  await page.waitForTimeout(90);
-  await page.mouse.click(...dropAt);
+  await doubleClick(page, dropAt);
   await page.mouse.move(5, 5);
   const drop = groupOf(await frames(1300), 0);
   check('Needle: a double-click drops Drop out and it climbs back', () => assert.ok(looks(drop) > 6, `${looks(drop)} needles`));

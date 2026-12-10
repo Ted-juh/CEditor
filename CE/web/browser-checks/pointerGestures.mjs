@@ -1,4 +1,5 @@
-// pointerGestures.mjs — a flick that is a flick however slowly its events reach the page.
+// pointerGestures.mjs — a flick that is a flick, and a double-click that is one, however slowly its events
+// reach the page.
 //
 // A flick is 600 px/s over the last 100 ms before the release (utils/gestureEvents.js), measured by
 // each event's timeStamp. Sent with page.mouse, an event is stamped when it arrives, and on a busy
@@ -31,4 +32,28 @@ export async function flick(page, [x0, y0], [x1, y1], { steps = 4, stepMs = 25 }
   }
   // Playwright keeps its own idea of where the mouse is, for the next page.mouse.move's steps.
   await page.mouse.move(x1, y1);
+}
+
+/**
+ * A double-click at `at`: two presses and releases, the second press `gapMs` after the first by the
+ * events' own time stamps, which is how Preview counts one (two presses on a control within 350 ms,
+ * PanelPreviewSurface's handlePointerDown). Two page.mouse clicks 90 ms apart reached a busy page
+ * more than 350 ms apart (meterShowcase on CI, 2026-12-10), and were two clicks.
+ */
+export async function doubleClick(page, [x, y], { gapMs = 90 } = {}) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const base = await page.evaluate(() => (performance.timeOrigin + performance.now()) / 1000);
+    const send = (type, ms, buttons, clickCount) => cdp.send('Input.dispatchMouseEvent', {
+      type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons, clickCount, timestamp: base + ms / 1000,
+    });
+    await send('mouseMoved', 0, 0, 0);
+    await send('mousePressed', 0, 1, 1);
+    await send('mouseReleased', 30, 0, 1);
+    await send('mousePressed', gapMs, 1, 2);
+    await send('mouseReleased', gapMs + 30, 0, 2);
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
+  await page.mouse.move(x, y);
 }

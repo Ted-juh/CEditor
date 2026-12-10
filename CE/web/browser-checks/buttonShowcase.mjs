@@ -59,7 +59,7 @@ const partOf = (id, name) => page.evaluate(({ sel, name }) => {
   const shape = part?.querySelector('path, text');
   const moves = part?.querySelector('[data-part-moves]');
   const scale = moves ? getComputedStyle(moves).scale : 'none';
-  return { fill: shape ? getComputedStyle(shape).fill : '', scale: scale === 'none' ? 1 : Number(scale), animated: shape ? shape.getAnimations().length > 0 : false };
+  return { fill: shape ? getComputedStyle(shape).fill : '', scale: scale === 'none' ? 1 : Number(scale), animated: shape ? shape.getAnimations().length > 0 : false, at: performance.now() };
 }, { sel: inPreview(id), name });
 const captionOf = (id) => page.evaluate((sel) => {
   const text = [...document.querySelectorAll(`${sel} svg text`)].at(-1);
@@ -267,8 +267,12 @@ try {
   const fills = await box(ids.LampFills);
   const restLamp = await partOf(ids.LampFills, 'indicator');
   await page.mouse.move(fills.x, fills.y - fills.height * 0.15);
+  // The fill is 1500 ms (lampFills in buttonPresets.js); then the hold fires and the lamp flashes back.
+  // On a busy machine the samples run late, and the last went past the firing (CI, 2026-12-10: 1.273,
+  // then 1.262), so only what was read while the hold was still filling is held to growing.
+  const pressedAt = await page.evaluate(() => performance.now());
   await page.mouse.down();
-  const filling = await partSeries(ids.LampFills, 'indicator', 1400, 100);
+  const filling = (await partSeries(ids.LampFills, 'indicator', 1400, 100)).filter((p) => p.at - pressedAt < 1450);
   await page.mouse.up();
   await page.mouse.move(5, 5);
   await kit.settle(900);

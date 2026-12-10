@@ -211,10 +211,13 @@ try {
 
   // A colour on its way to or from the control's own, carried on: it plays on from where it was. On a
   // Button, whose box paints its fill (a knob draws its own and takes no fill frames on the control).
+  // A pop three times as long as the others: read 30 ms after a click that lands past its middle, a
+  // 400 ms fill had sometimes reached its end on a busy machine (2026-12-10), and had rightly stopped.
+  const LONG_MS = 1200;
   await kit.preview(false);
   const button = await kit.make('Button', { 'Transform.x': 40, 'Transform.y': 40, 'Transform.width': 160, 'Transform.height': 60 });
   await kit.set(button, { 'Animations.enabled': true,
-    'Animations.pop': { ...pop('carry'), frames: [{ at: 0, scale: 1 }, { at: 0.5, scale: 1.2, fill: 'FFFF3040' }, { at: 1, scale: 1 }] } });
+    'Animations.pop': { ...pop('carry'), duration: LONG_MS, frames: [{ at: 0, scale: 1 }, { at: 0.5, scale: 1.2, fill: 'FFFF3040' }, { at: 1, scale: 1 }] } });
   await kit.preview(true);
   await kit.settle(600);
   const buttonBox = await page.locator(`[data-control-id="${button}"]`).first().boundingBox();
@@ -225,23 +228,23 @@ try {
     // Where it is in its run: its clock less its delay, which is negative for one that starts partway.
     .map((animation) => ({ name: animation.animationName, time: Number(animation.currentTime) - Number(animation.effect.getTiming().delay) })));
   await page.mouse.down(); await page.mouse.up();
-  await wait(150);
+  await wait(300);
   const paintBefore = await paintRuns();
   // Past its middle, so the fill is on its way back from red to the Button's own colour.
-  await wait(100);
-  const late = ofLength(await running(), POP_MS).filter((animation) => !/^ce-kf-(paint|shape|stroke|text|gradient|image)-/.test(animation.name));
+  await wait(400);
+  const late = ofLength(await running(), LONG_MS).filter((animation) => !/^ce-kf-(paint|shape|stroke|text|gradient|image)-/.test(animation.name));
   await page.mouse.down(); await page.mouse.up();
   await wait(30);
   const paintAfter = await paintRuns();
-  const scaleAfter = ofLength(await running(), POP_MS);
+  const scaleAfter = ofLength(await running(), LONG_MS);
   check('Carry on from here, with a colour on its way back to the control\'s own: the scale starts from its pose, the colour plays on from where it was', () => {
     assert.ok(paintBefore.length >= 1, `the fill is playing: ${JSON.stringify(paintBefore)}`);
     assert.equal(late.length, 1, 'the first pop still going');
-    assert.ok(late[0].time > POP_MS / 2, `past its middle: ${late[0].time}`);
+    assert.ok(late[0].time > LONG_MS / 2, `past its middle: ${late[0].time}`);
     assert.ok(paintAfter.length >= 1, `and plays on: ${JSON.stringify(paintAfter)}`);
-    assert.ok(paintAfter.every((animation) => animation.time > POP_MS / 2), `from where it was, not from 0: ${JSON.stringify(paintAfter)}`);
+    assert.ok(paintAfter.every((animation) => animation.time > LONG_MS / 2), `from where it was, not from 0: ${JSON.stringify(paintAfter)}`);
     const carried = scaleAfter.find((animation) => animation.scale !== null);
-    assert.ok(carried && carried.time < POP_MS / 2, `the scale's own run started at the click, the old one was past its middle: ${JSON.stringify(scaleAfter)}`);
+    assert.ok(carried && carried.time < LONG_MS / 2, `the scale's own run started at the click, the old one was past its middle: ${JSON.stringify(scaleAfter)}`);
     const from = Number(carried.scale);
     assert.ok(from > 1 && from < 1.2, `from its pose, on its way back down: ${carried.scale}`);
   });

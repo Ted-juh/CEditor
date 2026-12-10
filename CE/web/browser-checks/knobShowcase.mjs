@@ -32,7 +32,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { boot } from './behaviourKit.mjs';
-import { flick } from './pointerGestures.mjs';
+import { doubleClick, flick } from './pointerGestures.mjs';
 
 const kit = await boot({ width: 2600, height: 1400 });
 const { page } = kit;
@@ -109,7 +109,7 @@ try {
     return { count: tick?.getAnimations().length ?? 0, way: !animation ? 'none' : first?.opacity === '0' ? 'back' : 'away' };
   }, inPreview(ids.FlyAway));
   const [fx, fy] = await centre(ids.FlyAway);
-  await page.mouse.dblclick(fx, fy);
+  await doubleClick(page, [fx, fy]);
   await page.waitForTimeout(150);
   const leaving = await flight();
   await page.waitForTimeout(800);
