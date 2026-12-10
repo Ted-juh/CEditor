@@ -17,6 +17,7 @@
 
 import { attachedTo, labelShows } from './labelShows.js';
 import { walkControls } from './containment.js';
+import { roleWithNothingToOperate } from './coreAccessibility.js';
 
 // --- Colour ---------------------------------------------------------------------------------------
 
@@ -114,9 +115,19 @@ export function readableName(name) {
 // CEditor's own type names (and "control", "component", "toggle", "switch" as people say them): a
 // name that is one of these is the kind of thing, not what it is for.
 const TYPE_WORDS = ['knob', 'slider', 'button', 'toggle', 'togglebutton', 'momentarybutton', 'combobox', 'number',
-  'meter', 'label', 'switch', 'control', 'customcomponent', 'component', 'textinput'];
+  'meter', 'label', 'switch', 'control', 'customcomponent', 'component', 'textinput',
+  // The types with no Behavior section that are stops all the same (isOperable below) and come in
+  // numbers on a panel, written as their names are or as people write them, a space allowed.
+  'keyboard', 'vector ?joystick', 'joystick', 'xy ?pad', 'drum ?pads?', 'pads?', 'step ?sequencer', 'strip',
+  'lcd', 'lcd ?display', 'pixel ?display'];
+// And those a panel mostly has one of, where the type's word says what the control is for ("Panic",
+// "Transport", "Pitch wheel") and only a number after it says nothing more ("Transport 2").
+const NUMBERED_TYPE_WORDS = ['pitch ?wheel', 'mod ?wheel', 'wheel', 'ribbon', 'touch ?strip', 'crossfader', 'envelope',
+  'chord ?pad', 'arp', 'note ?ribbon', 'transport', 'matrix', 'looper', 'macro', 'turing', 'recorder', 'orbit', 'kinetic',
+  'constellation', 'timbre', 'router', 'phrase', 'setlist', 'harmoniser', 'split ?zone', 'constraint', 'numpad', 'panic',
+  'menu ?bar', 'tab ?container', 'scroll ?area'];
 const TYPE_WORD = new RegExp(`^(${TYPE_WORDS.join('|')})$`, 'i');
-const TYPE_AND_NUMBER = new RegExp(`^(${TYPE_WORDS.join('|')})[ _-]?\\d+$`, 'i');
+const TYPE_AND_NUMBER = new RegExp(`^(${[...TYPE_WORDS, ...NUMBERED_TYPE_WORDS].join('|')})[ _-]?\\d+$`, 'i');
 
 /**
  * Whether a name says only what kind of thing the control is, or nothing at all: a type's own word
@@ -170,6 +181,13 @@ export function spokenName(control, captions = new Map()) {
 /**
  * Whether the player makes this control something a screen reader stops on: it takes input
  * (a Behavior that is not display-only), or it is a component with something to press or turn.
+ *
+ * A control with no Behavior section is one the player stops on unless it has nothing to operate
+ * (utils/coreAccessibility.js roleWithNothingToOperate: a Label, a Meter, a Group…). This read every
+ * such control as nothing, so the thirty performance controls, the LCD and Pixel displays, the Menu
+ * Bar, the Tab container and the Scroll area, every one a stop in the player, were left out of the
+ * names this tool checks: a Keyboard still called "Keyboard 2", or two XY pads read alike, went
+ * unreported.
  */
 export function isOperable(control) {
   const children = control?._children ?? {};
@@ -180,7 +198,7 @@ export function isOperable(control) {
     return zones.length > 0 || behaviors.length > 0;
   }
   const behavior = children.Behavior;
-  if (!behavior) return false;
+  if (!behavior) return !!type && roleWithNothingToOperate(control) === undefined;
   const flow = String(behavior.valueFlow ?? (behavior.readOnly === true ? 'display' : 'twoWay'));
   return flow !== 'display';
 }

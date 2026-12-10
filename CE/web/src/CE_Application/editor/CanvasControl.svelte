@@ -217,6 +217,8 @@
     onDragStart = null,
     onDragEnd = null,
     previewRole = '',
+    // What a reader calls a performance control ("piano keyboard"), said in place of its role.
+    previewRoleDescription = undefined,
     previewTabIndex = undefined,
     previewTooltip = '',
     previewImageRole = false,
@@ -3938,6 +3940,7 @@
   role={previewInteractive && previewRole ? previewRole
     : (inPreview && previewImageRole ? 'img' : undefined)}
   data-preview-role={previewInteractive ? (previewRole || '') : undefined}
+  aria-roledescription={previewInteractive && previewRole ? previewRoleDescription : undefined}
   data-editing={previewInteractive && previewEditing ? '' : undefined}
   tabindex={previewInteractive && !isListboxControl ? effectiveTabIndex : undefined}
   aria-label={previewInteractive || (inPreview && previewImageRole) ? previewAriaLabel : undefined}

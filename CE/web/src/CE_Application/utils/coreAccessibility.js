@@ -85,6 +85,36 @@ export function needsImageRole(control = null, previewRole = '') {
 const NOTHING_TO_OPERATE = new Set(['Background', 'Label', 'Image', 'Shape', 'Meter', 'ProgressBar']);
 const HOLDS_CONTROLS = new Set(['Group', 'Container']);
 
+/**
+ * What a screen reader calls a performance control, or '' for any other control.
+ *
+ * The performance controls have no Behavior section, so Preview read each as a trigger and announced
+ * it as a button: "Lead keys, button", "Filter XY, button". None is one. Each is a surface the pointer
+ * plays (some take keys too: the Arp's patterns, the Step Sequencer's, the Envelope's points), so each
+ * keeps its Tab stop and becomes a `group`, with `aria-roledescription` saying what kind: "Lead keys,
+ * piano keyboard". A group may be focusable, and the description replaces the word a reader says for
+ * the role. The names are the ones the Animation Designer's library gives the components.
+ *
+ * NOT HERE: the Panic, which is a button and is announced as one; and the wheels, the strip and the
+ * Crossfader, which hold one value each and would be sliders if Preview gave them a value to read.
+ * They are described as what they are meanwhile ("pitch wheel"), not as sliders without a value.
+ */
+const PERFORMANCE_KINDS = Object.freeze({
+  Keyboard: 'piano keyboard', VectorJoystick: 'XY pad', DrumPads: 'drum pads', StepSequencer: 'step sequencer',
+  Envelope: 'envelope', PitchWheel: 'pitch wheel', ModWheel: 'mod wheel', Ribbon: 'touch strip',
+  Crossfader: 'crossfader', ChordPad: 'chord pad', Arp: 'arpeggiator', NoteRibbon: 'note ribbon',
+  Transport: 'transport', Matrix: 'mod matrix', Looper: 'looper', Macro: 'macro knob', Turing: 'Turing machine',
+  Recorder: 'recorder', Orbit: 'orbit', Kinetic: 'kinetic pad', Constellation: 'constellation', Timbre: 'timbre pad',
+  Router: 'router', Phrase: 'phrase', Setlist: 'setlist', Harmoniser: 'harmoniser', SplitZone: 'split zone',
+  Constraint: 'constraint', Numpad: 'number pad',
+});
+
+export function performanceKindOf(control = null) {
+  const children = control?._children;
+  if (!children || children.Behavior) return '';
+  return PERFORMANCE_KINDS[String(children.Core?.controlType ?? '')] ?? '';
+}
+
 export function roleWithNothingToOperate(control = null) {
   const children = control?._children;
   if (!children || children.Behavior) return undefined;

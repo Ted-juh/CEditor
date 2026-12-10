@@ -171,3 +171,21 @@ A script can still hear a click on a Label or a Meter (`onClick`), as before; wh
 stop a keyboard reached one by, which came with the button role nobody asked for. Pinned by
 `test/coreAccessibility.test.js` and `browser-checks/animationFollowUps.mjs`, where Tab from a live
 Label goes past a Meter to the Keyboard.
+
+**Answered, 2026-12-10.** The performance controls are now a `group` a reader names by its kind
+(`performanceKindOf`, beside `roleWithNothingToOperate`): `aria-roledescription` says "piano keyboard",
+"XY pad", "drum pads" in place of the role word, so a listener hears "Lead keys, piano keyboard". A
+group may take the focus, so each keeps the one Tab stop and the keys it had. Not a role with a value
+(`slider`) for the wheels, the strip or the Crossfader, though each holds one: Preview gives them no
+value to read, and a slider that says nothing is worse than a group that says what it is. The Panic
+stays a button, which it is. The kinds are the library's names for the components.
+
+The Access tool's `isOperable` now counts every control without a Behavior section that is not one of
+the eight with nothing to operate, which is what Preview stops on: the performance controls, the LCD
+and Pixel displays, the Menu Bar, the Tab container and the Scroll area. Their names are checked as a
+knob's are, with their type words added to the ones that say little: the kinds a panel has several of
+("Keyboard", "XY pad") by the word alone, the ones it mostly has one of ("Panic", "Transport") only
+with a number after it. Pinned by `test/coreAccessibility.test.js` (every type without a Behavior
+section is still, a performance control, or one of six with a role of their own, so a new type is
+decided rather than a button by default), `test/accessibilityCheck.test.js` and
+`browser-checks/animationFollowUps.mjs`, where the Keyboard is a group called a piano keyboard.

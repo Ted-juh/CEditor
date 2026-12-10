@@ -1996,6 +1996,12 @@ not announced as something to press, and Tab passes over it. Give one Screen-rea
 as a picture of that name: a Meter named "Input level" is read "Input level, image". A Group or a
 Container is announced as a group of the controls in it.
 
+A performance control is announced by what kind of thing it is: "Lead keys, piano keyboard", "Filter
+XY, XY pad", "Beat, drum pads", "Bend, pitch wheel". Each is one Tab stop, and the keys it takes work
+there as they always have. The Panic is a button and is announced as one. The tool checks their names
+as it checks a knob's: a Keyboard still called "Keyboard 2", or two XY pads named alike, is listed. A
+name like "Panic" or "Transport", for the one a panel has, says what it is for; "Transport 2" does not.
+
 **Text contrast.** Press **Check** and every text on the panel is measured against what is drawn behind
 it — the control's plate, a gradient, the panel's picture — as the canvas draws it. Text that reaches
 less than the WCAG AA standard is listed with its contrast and what it needs: 4.5:1, or 3:1 for large

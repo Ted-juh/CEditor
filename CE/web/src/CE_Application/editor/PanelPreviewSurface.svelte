@@ -27,7 +27,7 @@
   import CanvasControl from './CanvasControl.svelte';
   import GuideLines from './GuideLines.svelte';
   import { isDisplayOnly } from '../utils/displayMode.js';
-  import { needsImageRole, resolveAriaLabel, resolveTooltip, roleWithNothingToOperate } from '../utils/coreAccessibility.js';
+  import { needsImageRole, resolveAriaLabel, resolveTooltip, roleWithNothingToOperate, performanceKindOf } from '../utils/coreAccessibility.js';
   import { captionsByOwner, spokenName } from '../utils/accessibilityCheck.js';
   import { isMeterFamily, isRibbonFamily } from '../models/componentFamilies.js';
   import {
@@ -10661,6 +10661,8 @@
     // a button with a Tab stop (utils/coreAccessibility.js says which types, and which are left out).
     const quiet = roleWithNothingToOperate(control);
     if (quiet !== undefined) return quiet;
+    // A Keyboard, an XY pad, Drum Pads: a group a reader names by its kind, not a button.
+    if (performanceKindOf(control)) return 'group';
 
     const behavior = getBehavior(control);
     const family = String(behavior?.family ?? 'trigger');
@@ -10732,6 +10734,9 @@
     if (isTextInputControl(control)) return undefined;
     if (String(getBehavior(control)?.buttonType ?? '').trim().toLowerCase() === 'listbox') return 0;
     if (isChoiceGroupBehavior(getBehavior(control))) return 0;
+    // A performance control is a group that keeps the stop it had as a button: it takes the keys a
+    // press does, and some take more (utils/coreAccessibility.js performanceKindOf).
+    if (performanceKindOf(control)) return 0;
     const role = previewRoleFor(control);
     return ['button', 'checkbox', 'radio', 'combobox', 'slider', 'spinbutton', 'menubar'].includes(role) ? 0 : undefined;
   }
@@ -10771,6 +10776,7 @@
       previewParameterEditor: parameterEditorModel(control),
       renderIdNamespace: previewRenderIdNamespace,
       previewRole: previewRoleFor(control),
+      previewRoleDescription: performanceKindOf(control) || undefined,
       previewTabIndex: previewTabIndexFor(control),
       previewTooltip: resolveTooltip(resolvedPreview?.control ?? control),
       previewImageRole: needsImageRole(control, previewRoleFor(control)),

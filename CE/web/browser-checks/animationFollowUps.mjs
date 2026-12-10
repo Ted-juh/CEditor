@@ -19,7 +19,8 @@
  *     Group the same run goes on while the pointer is over a knob inside it.
  *   - And on those still ones nothing can be pressed: the Label and the Meter are no buttons and no
  *     Tab stops (the Meter, named for a screen reader, an image of that name), the Group a group,
- *     and Tab from the Label goes past the Meter to the Keyboard.
+ *     and Tab from the Label goes past the Meter to the Keyboard, which is a group a reader calls a
+ *     piano keyboard, not a button.
  *
  *   node browser-checks/animationFollowUps.mjs
  */
@@ -336,7 +337,8 @@ try {
   // Nothing on any of them can be pressed (utils/coreAccessibility.js roleWithNothingToOperate).
   const seen = (id) => page.evaluate((id) => {
     const el = document.querySelector(`[data-control-id="${id}"]`);
-    return { role: el?.getAttribute('role') ?? null, tabindex: el?.getAttribute('tabindex') ?? null, label: el?.getAttribute('aria-label') ?? null };
+    return { role: el?.getAttribute('role') ?? null, tabindex: el?.getAttribute('tabindex') ?? null, label: el?.getAttribute('aria-label') ?? null,
+      kind: el?.getAttribute('aria-roledescription') ?? null };
   }, id);
   const roles = { label: await seen(quiet.label), meter: await seen(quiet.meter), keyboard: await seen(quiet.keyboard),
     group: await seen(quiet.group), knob: await seen(inner) };
@@ -346,11 +348,17 @@ try {
   const tabbedTo = await page.evaluate(() => document.activeElement?.closest?.('[data-control-id]')?.getAttribute('data-control-id') ?? null);
   check('a Label, a Meter and a Group are no buttons and no Tab stops; Tab from the Label passes the Meter for the Keyboard', () => {
     assert.deepEqual({ role: roles.label.role, tabindex: roles.label.tabindex }, { role: null, tabindex: '-1' });
-    assert.deepEqual(roles.meter, { role: 'img', tabindex: '-1', label: 'Input level' }, 'a meter its author named is read as an image of that name');
+    assert.deepEqual(roles.meter, { role: 'img', tabindex: '-1', label: 'Input level', kind: null }, 'a meter its author named is read as an image of that name');
     assert.deepEqual({ role: roles.group.role, tabindex: roles.group.tabindex }, { role: 'group', tabindex: '-1' });
     assert.deepEqual({ role: roles.knob.role, tabindex: roles.knob.tabindex }, { role: 'slider', tabindex: '0' });
     assert.equal(roles.keyboard.tabindex, '0', 'the Keyboard has no Behavior section either and takes keys: it keeps its stop');
     assert.equal(tabbedTo, quiet.keyboard);
+  });
+  // The performance controls were buttons too (2026-12-10): "Keyboard, button". A group a reader
+  // names by its kind (utils/coreAccessibility.js performanceKindOf); the knob is still a slider.
+  check('the Keyboard is a group a reader calls a piano keyboard, not a button', () => {
+    assert.deepEqual({ role: roles.keyboard.role, kind: roles.keyboard.kind }, { role: 'group', kind: 'piano keyboard' });
+    assert.equal(roles.knob.kind, null);
   });
 
   assert.deepEqual(kit.failures, [], 'no page errors');
