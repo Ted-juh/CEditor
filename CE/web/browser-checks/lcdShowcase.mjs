@@ -120,13 +120,32 @@ try {
   await trustScripts();
   // Watched from before Preview opens, so the first frames are seen.
   const powering = sample([ids.PowerOn, ids.SelfTest, ids.WarmUp, ids.BootSplash], 3000, 30);
+  // And the page's frames, to tell a row skipped by a busy machine from a row drawn out of turn.
+  const framing = page.evaluate(() => new Promise((resolve) => {
+    const out = [];
+    const t0 = performance.now();
+    const tick = () => { out.push(performance.now()); if (performance.now() - t0 < 3000) requestAnimationFrame(tick); else resolve(out); };
+    requestAnimationFrame(tick);
+  }));
   await kit.preview(true);
   const power = (await powering).map((run) => run.filter((s) => s.rows.length));
+  const frames = await framing;
   await shot('lcd-power');
   check('Power: Power on comes up dark, then its rows from the top', () => {
     const run = power[0];
     assert.ok(run.some((s) => s.dim > 0.5), 'dark at first');
-    assert.ok(run.some((s) => s.rows[0].trim() && !s.rows[1].trim()), 'the top row before the second');
+    assert.ok(!run.some((s) => !s.rows[0].trim() && s.rows[1].trim()), 'never the second row without the top');
+    // The top row is drawn alone for 140 ms (FADE_ROW_MS in lcdEffects.js). A page that drew no frame, or
+    // ran no sample, for most of that, as a busy machine's can while Preview opens, goes from no row to both
+    // (it did, three checks at a time, 2026-12-10), which says nothing of the order; that is noted, not failed.
+    const both = run.findIndex((s) => s.rows[0].trim() && s.rows[1].trim());
+    const from = both > 0 ? run[both - 1].at - 200 : -Infinity;
+    const to = both >= 0 ? run[both].at : Infinity;
+    const gaps = (times) => times.slice(1).map((at, i) => [times[i], at]).filter(([a, b]) => b > from && a < to).map(([a, b]) => b - a);
+    const stall = Math.max(0, ...gaps(frames), ...gaps(run.map((s) => s.at)));
+    const alone = run.some((s) => s.rows[0].trim() && !s.rows[1].trim());
+    if (!alone) console.log(`  ..  Power on: the top row alone was not seen; the page stalled ${Math.round(stall)} ms as the rows came on`);
+    assert.ok(alone || stall > 100, `the top row before the second (the page's longest stall then was ${Math.round(stall)} ms)`);
     assert.equal(run.at(-1).dim, 0);
     assert.equal(run.at(-1).rows[0].trim(), 'CE-1 POLYSYNTH');
   });
