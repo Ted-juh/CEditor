@@ -14,6 +14,8 @@
  *   keyDown   B reaches keyDown and keyUp, and then goes to the DAW, down and up; Q is kept by its
  *             handler and the DAW never sees it
  *   blur      the window losing focus with Q and A held raises Q's keyUp and lets A's note go
+ *   languages the 'languages' panel's scripts, one each in JavaScript, C++, C# and Java, all run: the
+ *             built page imports the sandbox and each interpreter as the first script in it starts
  *
  * Run by `npm run test:browser` (after the scenery build, as playerInbound is).
  */
@@ -131,6 +133,14 @@ try {
   await page.keyboard.up('q');
   await page.keyboard.up('a');
   console.log('PASS blur');
+
+  // A panel with a script in each interpreted language. Their engines are chunks of their own that
+  // the page imports when a script needs one (scripting/scriptSandbox.js, panelRuntime.js getHandlers).
+  await page.evaluate(() => window.__player.load('languages'));
+  for (const language of ['javascript', 'cpp', 'csharp', 'java']) {
+    await until(async () => (await trace()).includes(`READY ${language}`), `the ${language} script ran`);
+  }
+  console.log('PASS languages');
 
   assert.deepEqual(errors, [], `page errors:\n${errors.join('\n')}`);
 } catch (error) {

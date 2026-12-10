@@ -52,18 +52,22 @@ test('the index carries none of the words', () => {
   assert.ok(api.API_CONTRACT.members.every((entry) => typeof entry.summary === 'string'));
 });
 
-// Every import, static or dynamic, from an entry's own source: what the bundler would follow.
+// Every import, static or dynamic, from an entry's own source: what the bundler would follow. A
+// dynamic import is the second capture, so a walk can leave those out.
 const IMPORT = /(?:^|[^\w.$])(?:import|export)\s*(?:[^'"`;]*?\sfrom\s*)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/gm;
 const asFile = (path) => [path, `${path}.js`, `${path}.ts`, `${path}.svelte`, `${path}/index.js`]
   .find((candidate) => existsSync(candidate) && statSync(candidate).isFile()) ?? null;
 
-function importsFrom(entry) {
+/** Each file the entry reaches, and the file it was reached from. `packages` collects the bare ones. */
+function importsFrom(entry, { dynamic = true, packages = null } = {}) {
   const from = new Map([[entry, null]]);
   const queue = [entry];
   while (queue.length) {
     const file = queue.shift();
     for (const match of readFileSync(file, 'utf8').matchAll(IMPORT)) {
+      if (!dynamic && match[1] === undefined) continue;
       const spec = (match[1] ?? match[2]).split('?')[0];
+      if (!spec.startsWith('.') && packages) packages.add(spec);
       if (!spec.startsWith('.')) continue;
       const target = asFile(resolve(dirname(file), spec));
       assert.ok(target, `${relative(SRC, file)} imports ${spec}, which is not there`);
@@ -85,6 +89,34 @@ test('neither the player nor the host imports the contract\'s words or the inspe
       const chain = [];
       for (let at = target; at && from.has(target); at = from.get(at)) chain.unshift(relative(SRC, at));
       assert.equal(from.has(target), false, `${entry} reaches ${relative(SRC, target)}: ${chain.join(' -> ')}`);
+    }
+  }
+});
+
+// The script sandbox (SES and QuickJS) and the C++, C# and Java interpreters are imported when a
+// script needs them (scripting/scriptSandbox.js, panelRuntime.js getHandlers), so neither the player
+// nor the host parses them at start. 2026-12-10. They are still reached, dynamically: the embedded
+// pages carry every file a page can import (scripts/embed-web.mjs), or a panel's first script would
+// find nothing to run in.
+test('the player and the host import the script engines only when a script runs', () => {
+  const later = ['scriptSandboxEngine.js', 'boundedJavascript.js', 'cppPreview.js', 'csharpPreview.js', 'javaPreview.js']
+    .map((name) => resolve(SRC, 'CE_Application/scripting', name));
+  for (const entry of ['player.js', 'hostRuntime.js']) {
+    const packages = new Set();
+    const atStart = importsFrom(resolve(SRC, entry), { dynamic: false, packages });
+    assert.ok(atStart.has(resolve(SRC, 'CE_Application/scripting/scriptSandbox.js')) || entry === 'hostRuntime.js',
+      `${entry}: the walk did not find the sandbox's front, so it is not walking what the bundler does`);
+    for (const target of later) {
+      const chain = [];
+      for (let at = target; at && atStart.has(target); at = atStart.get(at)) chain.unshift(relative(SRC, at));
+      assert.equal(atStart.has(target), false, `${entry} imports ${relative(SRC, target)} at start: ${chain.join(' -> ')}`);
+    }
+    for (const name of ['ses', 'quickjs-emscripten-core', '@jitl/quickjs-wasmfile-release-sync']) {
+      assert.equal(packages.has(name), false, `${entry} imports ${name} at start`);
+    }
+    if (entry === 'player.js') {
+      const atAll = importsFrom(resolve(SRC, entry));
+      for (const target of later) assert.ok(atAll.has(target), `the player can still reach ${relative(SRC, target)}`);
     }
   }
 });

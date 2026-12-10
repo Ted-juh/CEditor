@@ -258,8 +258,13 @@ export default defineConfig(({ command }) => ({
     // player and host entries clear of panelApi.js and inspectorFieldSets.js. The shared chunk
     // came to 4.30 MB. The words then landed in `main`, at 4.69 MB, so the Script and Animation
     // Designers load on first open (EditorCanvas.svelte) and take the words with them: `main` is
-    // 3.33 MB. The C++, C# and Java previews and the JS sandbox (about 250 kB) are the next trim,
-    // loaded only by a panel that has scripts in those languages.
+    // 3.33 MB.
+    //
+    // And on 2026-12-10 the script engines: the C++, C# and Java interpreters (95 kB) and the
+    // sandbox, SES and QuickJS (136 kB), are imported when a panel's first script needs one
+    // (scripting/scriptSandbox.js, panelRuntime.js getHandlers), as Lua's always was. The shared
+    // chunk went from 4.30 MB to 4.07 MB. The player still carries them: dist-embed/ follows
+    // dynamic imports, 99 files where it was 94, the same 6.8 MB compressed.
     chunkSizeWarningLimit: 4500,
     rollupOptions: {
       // Tree-shaking off: profiling showed Rollup's `include` pass (includeCallArguments alone

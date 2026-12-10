@@ -149,9 +149,6 @@ import {
 import { syncDeviceRuntimeStateToPanelPreview } from '../utils/deviceBindingSync.js';
 import { scriptDocuments } from '../stores/scriptWorkspace.js';
 import { isSourceScript } from './scriptModel.js';
-import { compileCpp, invokeCpp } from './cppPreview.js';
-import { compileCsharp, invokeCsharp } from './csharpPreview.js';
-import { compileJava, invokeJava } from './javaPreview.js';
 import { ensureTs, transpileTs } from './tsService.js';
 // The wasm binary URL — resolved by Vite so wasmoon finds its runtime in dev and in the bundle.
 import luaWasmUrl from 'wasmoon/dist/glue.wasm?url';
@@ -11346,7 +11343,7 @@ export function previewEventFor(language, payload) {
     : { value: payload, Value: payload };
 }
 
-function loadHandlersCpp(script) {
+function loadHandlersCpp(script, { compileCpp, invokeCpp }) {
   const api = buildApi(ownerOf(script), script.id, true);
   const ctx = previewContextFor('cpp', api);
   const print = (s) => addScriptTrace('log', script.id, String(s).replace(/\n$/, ''));
@@ -11369,7 +11366,7 @@ function loadHandlersCpp(script) {
 // Interpreted preview of the C# behavior-handler subset (csharpPreview.js). `ctx` exposes the
 // panel API in both C# (PascalCase) and lower-case spellings; handler names match camelCase
 // (the skeleton) or PascalCase (idiomatic C#).
-function loadHandlersCsharp(script) {
+function loadHandlersCsharp(script, { compileCsharp, invokeCsharp }) {
   const api = buildApi(ownerOf(script), script.id, true);
   const ctx = previewContextFor('csharp', api);
   const print = (s) => addScriptTrace('log', script.id, String(s).replace(/\n$/, ''));
@@ -11393,7 +11390,7 @@ function loadHandlersCsharp(script) {
 
 /* ----------------------------------------------------------------------- Java executor */
 // Interpreted preview of the Java behavior-handler subset (javaPreview.js).
-function loadHandlersJava(script) {
+function loadHandlersJava(script, { compileJava, invokeJava }) {
   const api = buildApi(ownerOf(script), script.id, true);
   const ctx = previewContextFor('java', api);
   const print = (s) => addScriptTrace('log', script.id, String(s).replace(/\n$/, ''));
@@ -11414,16 +11411,22 @@ function loadHandlersJava(script) {
 
 /* ---------------------------------------------------------------- unified run / load */
 
-/** Execute a script's source and return its declared handlers (JS/C++/C#/Java sync; Lua/Python async). */
+/**
+ * Execute a script's source and return its declared handlers (JS/C++/C#/Java sync; Lua/Python async).
+ *
+ * The C++, C# and Java interpreters are imported here, by the first script in their language, not
+ * with the runtime: together 95 kB the player parsed at every start for panels with no such script,
+ * which is most of them. Lua's engine has always come this way (wasmoon, loadHandlersLua).
+ */
 async function getHandlers(script) {
   const lang = script?.language ?? 'lua';
   if (lang === 'javascript' || lang === 'js') return loadHandlersJs(script);
   if (lang === 'typescript' || lang === 'ts') return loadHandlersTs(script);
   if (lang === 'lua') return loadHandlersLua(script);
   if (lang === 'python' || lang === 'py') return loadHandlersPython(script);
-  if (lang === 'cpp' || lang === 'c++') return loadHandlersCpp(script);
-  if (lang === 'csharp' || lang === 'cs' || lang === 'c#') return loadHandlersCsharp(script);
-  if (lang === 'java') return loadHandlersJava(script);
+  if (lang === 'cpp' || lang === 'c++') return loadHandlersCpp(script, await import('./cppPreview.js'));
+  if (lang === 'csharp' || lang === 'cs' || lang === 'c#') return loadHandlersCsharp(script, await import('./csharpPreview.js'));
+  if (lang === 'java') return loadHandlersJava(script, await import('./javaPreview.js'));
   addScriptTrace('error', script?.id ?? '',
     `Language "${lang}" isn't supported in the web runtime (Lua, JavaScript, TypeScript, Python, C++, C#, and Java run here).`);
   return null;
