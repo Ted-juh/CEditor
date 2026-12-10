@@ -30,6 +30,10 @@
 # A fourth joined them on 2026-10-26, at the owner's word, and is now the longest:
 #   component-behavior 16 min  the component acceptance harness, 95 cases: 15.6 min of them, on its
 #                             first run (40361234538), where browser-checks took 13 and web-tests 13
+# The browser checks grew to 106 and past their thirty minutes (run 48519437995 was 99 checks in when
+# it was stopped). Since 2026-12-10 the job runs only the checks something they read has changed for,
+# keeping each pass in the cache with what it read (browser-checks/checkDeps.mjs), and starts no
+# check after 23 minutes.
 # All of them run on Windows, as the one job did, so nothing that was checked there moved off it. The
 # bundle is built by both jobs that use it rather than handed from one to the other: under a minute
 # each, in parallel, where an artifact would make one job wait on the other.
@@ -132,9 +136,26 @@ jobs:
         working-directory: CE/web
         run: npm run build
 
+      # Only the checks something they read has changed for (browser-checks/checkDeps.mjs). Each
+      # pass is kept with a fingerprint of every file the check read, in the cache under this
+      # branch's name; a branch with none yet starts from main's. A check none of whose inputs has
+      # changed is skipped, and named as skipped.
+      - name: Restore what the checks last passed on
+        uses: actions/cache/restore@v6
+        with:
+          path: CE/web/browser-checks/.state/state.json
+          key: browser-checks-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            browser-checks-${{ github.head_ref || github.ref_name }}-
+            browser-checks-main-
+
       # The browser checks: Playwright driving the built pages, and Vite dev servers for the editor's
       # docks and the host. The image has Chrome (Edge failing that); CHROMIUM_PATH points every check
-      # at it. browser-checks/runAll.mjs runs them all and names every failure, not just the first.
+      # at it. browser-checks/runAll.mjs runs them and names every failure, not just the first.
+      # --budget-min: no check starts after 23 minutes (about 2.5 go on the steps before, and the
+      # longest check is under 2), so the job ends in time to save what passed. A check the budget did
+      # not reach fails the run if something it read changed, and is carried over to the next run if it
+      # was only due a refresh (a new runner image, a pass a week old).
       - name: Browser checks (Playwright)
         working-directory: CE/web
         run: |
@@ -142,7 +163,14 @@ jobs:
           if (-not $browser) { throw "Neither Chrome nor Edge is installed on this runner." }
           "Browser checks run in $browser"
           $env:CHROMIUM_PATH = $browser
-          npm run test:browser
+          npm run test:browser -- --changed --budget-min=23
+
+      - name: Keep what the checks passed on
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: CE/web/browser-checks/.state/state.json
+          key: browser-checks-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # The component acceptance harness, browser-checks/componentBehavior.mjs: 95 cases, each a control
   # edited through the real inspector and driven by the pointer and the keys, saved, reloaded and

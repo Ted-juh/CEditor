@@ -26,6 +26,7 @@
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEV_SERVER_FIRST_LOAD_MS } from './chromiumLaunch.mjs';
 
@@ -65,6 +66,11 @@ export async function boot({ width = 1700, height = 1000, controlSet = '' } = {}
   // here that loaded a store with import() failed from that moment. The loader was made beforehand,
   // so it keeps working, and a helper's source names __ceImport, not import.
   await page.addInitScript(() => { window.__ceImport = (path) => import(path); });
+  // Run by runAll.mjs, which records what a check rests on (checkDeps.mjs): which of the editor's
+  // files this check ran code in, a function called and not merely loaded. Started before the first
+  // load, or what the editor runs as it starts would read as never run.
+  const record = process.env.CEDITOR_CHECK_RECORD;
+  if (record) await page.coverage.startJSCoverage({ resetOnNavigation: false, reportAnonymousScripts: false });
 
   // The first load compiles the editor's modules, and in a split run (parallelSlots.mjs) builds the
   // worker's own dependency cache too: on CI's runner that went past Playwright's 30 s default.
@@ -80,7 +86,18 @@ export async function boot({ width = 1700, height = 1000, controlSet = '' } = {}
   });
 
   const kit = new Kit(page, failures, controlSet);
-  kit.close = async () => { await browser.close(); if (server) await server.close(); };
+  kit.close = async () => {
+    if (record) {
+      // One line a script: whether any function in it ran (the first is the module's own body,
+      // which every loaded script runs), how many it has, and where it was served from.
+      const lines = (await page.coverage.stopJSCoverage().catch(() => [])).map((entry) => {
+        const ran = entry.functions.slice(1).some((fn) => fn.ranges[0]?.count > 0);
+        return `c ${ran ? 'ran' : 'idle'} ${entry.functions.length - 1} ${decodeURIComponent(new URL(entry.url).pathname)}`;
+      });
+      if (lines.length) appendFileSync(record, `${lines.join('\n')}\n`);
+    }
+    await browser.close(); if (server) await server.close();
+  };
   return kit;
 }
 

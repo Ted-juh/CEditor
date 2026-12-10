@@ -171,6 +171,21 @@ checks 35.7 -> 26.6 min on two workers). A check is
 still a process and a browser of its own. `CEDITOR_SHARED_DEV_SERVER=0` gives each its own server
 again, for when a failure might be one check leaving something behind on the server.
 
+**`--changed` runs only the checks something they read has changed for**, and CI's browser-checks
+job runs that way (`npm run test:browser -- --changed`, here as there). Every pass is kept in
+`browser-checks/.state/` (gitignored; CI keeps it in the Actions cache, by branch, a new branch
+starting from main's) with a fingerprint of all the check read: what its process read and imported,
+what the dev server served it, and, for the checks that drive the editor, which of those it ran code
+in. A file a check loaded and never called into counts only by its top level (a `shape:` input), so
+an edit inside a renderer's function reruns the checks that drew that control and not the rest. A
+check due only a refresh (another browser or Node, a pass over seven days old) runs after the others
+as time allows; `--budget-min=N` starts nothing after N minutes and fails the run only for a check
+that had to run. A run without `--changed` runs everything and records it all afresh.
+`checkDeps.mjs`'s header says what it cannot see; `test/checkDeps.test.js` holds the rules;
+`--list` says what would run. It saves most on a focused change: replayed over 60 commits
+(2026-12-10), 18 would have run in ten minutes or less, and 42 still needed nearly all 106, since
+they changed code every editor check runs (the canvas, the preview surface, the control registry).
+
 `npm run test:everything` runs `test:all`, `test:browser` and `test:component-behavior` one after
 the other, each whatever the one before did, and ends on a summary; on Windows the browser checks
 find Chrome or Edge themselves when `CHROMIUM_PATH` is not set. Off Windows they look for

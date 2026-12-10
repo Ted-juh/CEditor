@@ -65,3 +65,4 @@ __pycache__/
 /work/component-behavior/worker-*/
 /work/component-behavior/ctrl_*.cepanel
 /work/component-behavior/*.png
+/CE/web/browser-checks/.state/

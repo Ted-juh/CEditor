@@ -10,11 +10,21 @@
 // A check's lines are printed when it ends, so two checks' output never interleaves. The checks that
 // drive the editor share their worker's one warm dev server (sharedDevServer, below).
 //
-// Run:  node browser-checks/runAll.mjs [name ...]   (names, without .mjs, run just those)
+// Each check's run is recorded, and a check that passed is remembered with what it read
+// (checkDeps.mjs). With --changed, only the checks something they read has changed for are run; the
+// others are skipped and said to be. With --budget-min=N, no check is started after N minutes, so a
+// run that cannot finish them all stops in time to keep what it found, and the next run takes up the
+// rest: CI's job stops at thirty minutes, and a job that is stopped keeps nothing. A check that must
+// run and does not fails the run; a refresh (checkDeps.mjs's whyRun: nothing it reads has changed,
+// only its browser or its age) goes after the rest and is carried over.
+//
+// Run:  node browser-checks/runAll.mjs [--changed [--list]] [--budget-min=N] [name ...]
+//       (names, without .mjs, run just those; --list says what --changed would run, and runs nothing)
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { depsOf, forget, loadState, readRecord, recordFile, recordPass, saveState, whyRun } from './checkDeps.mjs';
 import { runPool, slotEnv, workerCount } from './parallelSlots.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -50,12 +60,43 @@ if (!process.env.CHROMIUM_PATH && process.platform === 'win32') {
 // A check that hangs (a browser that never answers) fails rather than holding the run forever.
 const PER_CHECK_MS = 15 * 60 * 1000;
 
-const only = process.argv.slice(2);
-const chosen = only.length ? CHECKS.filter((name) => only.includes(name)) : CHECKS;
+const args = process.argv.slice(2);
+const flag = (name) => args.find((arg) => arg === `--${name}` || arg.startsWith(`--${name}=`));
+const onlyChanged = Boolean(flag('changed'));
+const listOnly = Boolean(flag('list'));
+const budgetMinutes = Number((flag('budget-min') ?? '').split('=')[1]) || 0;
+const only = args.filter((arg) => !arg.startsWith('--'));
+const named = only.length ? CHECKS.filter((name) => only.includes(name)) : CHECKS;
 const failed = [];
+const notRun = [];
 const started = Date.now();
 const workers = workerCount();
 if (workers > 1) console.log(`${workers} workers (CEDITOR_TEST_JOBS=1 for one at a time)`);
+
+const state = loadState();
+const skipped = [];
+const refreshes = new Set();
+let chosen = named;
+if (onlyChanged) {
+  const now = new Map();
+  const must = [];
+  const refresh = [];
+  for (const name of named) {
+    const why = whyRun(state, name, now);
+    if (!why) skipped.push(name);
+    else if (why.refresh) refresh.push(name);
+    else must.push(name);
+    if (why) console.log(`${why.refresh ? 'later' : 'run  '} ${name}: ${why.reason}`);
+  }
+  // The stalest passes first, so a budget that reaches only some of them works through them all in turn.
+  refresh.sort((a, b) => state.checks[a].at.localeCompare(state.checks[b].at));
+  for (const name of refresh) refreshes.add(name);
+  chosen = [...must, ...refresh];
+  console.log(`${must.length} of ${named.length} checks to run, ${refresh.length} to refresh after them as time allows;`
+    + ` ${skipped.length} unchanged since they passed (${((Date.now() - started) / 1000).toFixed(1)} s to tell)\n`);
+  if (listOnly) process.exit(0);
+}
+const RECORDER = pathToFileURL(path.join(HERE, 'recordReads.mjs')).href;
 
 // One dev server a worker, shared by every check on it that drives the editor through
 // behaviourKit.mjs. Each of those used to start a dev server of its own, and so compile the editor's
@@ -64,7 +105,8 @@ if (workers > 1) console.log(`${workers} workers (CEDITOR_TEST_JOBS=1 for one at
 // check's but compiled modules, is shared. Measured on 2026-12-10, a check alone against a warm
 // server: envelopeShowcase 65 -> 44 s, buttonShowcase 66 -> 47 s.
 //
-// The kit already takes a server from CE_BEHAVIOUR_URL. This one is a process of its own (its
+// The kit already takes a server from CE_BEHAVIOUR_URL. This one (sharedDevServer.mjs: the app's
+// config, and a record of what it served to each check) is a process of its own (its
 // compiling does not hold up this runner's reading of the checks' output), on a port and a dependency
 // cache of its own: the worker's port and cache stay the checks' that start a server themselves, and
 // two servers alive at once must not rebuild one cache under each other. CEDITOR_SHARED_DEV_SERVER=0
@@ -83,8 +125,7 @@ async function startDevServer(slot) {
   const port = SHARED_BASE_PORT + slot;
   const env = { ...process.env, CEDITOR_VITE_CACHE_DIR: path.join(HERE, '..', 'node_modules', `.vite-checks-shared-${slot}`) };
   delete env.CEDITOR_DEV_PORT;
-  const child = spawn(process.execPath, [path.join(HERE, '..', 'node_modules', 'vite', 'bin', 'vite.js'),
-    '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: path.resolve(HERE, '..'), env });
+  const child = spawn(process.execPath, [path.join(HERE, 'sharedDevServer.mjs'), String(port)], { cwd: path.resolve(HERE, '..'), env });
   let log = '';
   const keep = (chunk) => { log = (log + chunk).slice(-4000); };
   child.stdout.setEncoding('utf8').on('data', keep);
@@ -126,16 +167,41 @@ function runCheck(name, env) {
   });
 }
 
+/**
+ * The files the shared server served since it was last asked (and so, after a check, to that check),
+ * and those a worker's script reaches.
+ */
+async function takeServed(shared) {
+  if (!shared) return { served: [], worker: [] };
+  try { return await (await fetch(`${shared.url}__ce_served`)).json(); } catch { return null; }
+}
+
 await runPool(chosen, workers, async (name, slot) => {
+  if (budgetMinutes && Date.now() - started > budgetMinutes * 60000) {
+    notRun.push(name);
+    return;
+  }
   const shared = await sharedDevServer(slot);
+  const record = recordFile(name);
+  rmSync(record, { force: true });
+  await takeServed(shared);
   const t0 = Date.now();
   const run = await runCheck(name, {
     ...(workers > 1 ? slotEnv(slot, { base: 5300, cacheName: 'checks' }) : {}),
     ...(shared ? { CE_BEHAVIOUR_URL: shared.url } : {}),
+    CEDITOR_CHECK_RECORD: record,
+    NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import=${RECORDER}`.trim(),
   });
+  const served = await takeServed(shared);
   const seconds = ((Date.now() - t0) / 1000).toFixed(0);
   const output = `${run.stdout ?? ''}${run.stderr ?? ''}`.trimEnd();
   const lastLine = output.split('\n').filter(Boolean).pop() ?? '';
+  // Kept only with a record of what it read: a pass that cannot say what it rests on is not one
+  // to skip on.
+  const recordText = readRecord(record);
+  if (run.status === 0 && recordText !== null && served !== null) recordPass(state, name, depsOf(recordText, served.served, served.worker));
+  else forget(state, name);
+  saveState(state);
   if (run.status === 0) {
     console.log(`ok    ${name} (${seconds} s) ${lastLine.slice(0, 160)}`);
   } else {
@@ -151,7 +217,19 @@ for (const pending of sharedServers.values()) (await pending)?.child.kill();
 
 const minutes = ((Date.now() - started) / 60000).toFixed(1);
 const inOrder = chosen.filter((name) => failed.includes(name));
+const ran = chosen.length - notRun.length;
+const skippedNote = skipped.length ? `; ${skipped.length} skipped, unchanged since they passed` : '';
 console.log(failed.length
-  ? `\n${failed.length} of ${chosen.length} browser checks failed (${minutes} min): ${inOrder.join(', ')}`
-  : `\nAll ${chosen.length} browser checks passed (${minutes} min).`);
-process.exit(failed.length ? 1 : 0);
+  ? `\n${failed.length} of ${ran} browser checks failed (${minutes} min): ${inOrder.join(', ')}${skippedNote}`
+  : ran ? `\nAll ${ran} browser checks passed (${minutes} min)${skippedNote}.` : `\nNo browser check ran${skippedNote}.`);
+const notRunMust = notRun.filter((name) => !refreshes.has(name));
+const carried = notRun.filter((name) => refreshes.has(name));
+if (notRunMust.length) {
+  console.log(`${notRunMust.length} not run, the ${budgetMinutes}-minute budget spent: ${notRunMust.join(', ')}.`
+    + ' What passed is kept; the next run with --changed starts with these.');
+}
+if (carried.length) {
+  console.log(`${carried.length} left to refresh next time, the budget spent (nothing they read has changed since they`
+    + ` passed): ${carried.join(', ')}.`);
+}
+process.exit(failed.length || notRunMust.length ? 1 : 0);
