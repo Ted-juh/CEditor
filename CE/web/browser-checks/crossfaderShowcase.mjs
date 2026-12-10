@@ -116,7 +116,11 @@ try {
     await shot('crossfader-1-demo');
     const after = await writes();
     check('Demo: each handle moves by itself in Preview', () => {
-      for (const r of run) assert.ok(r.every((s) => s.demo) && values(r) > 5, `${values(r)} values`);
+      // Counted as moves from one sample to the next, not as positions seen: Cuts sits at an end and
+      // slides to the other in 18 ms, so the positions between are only seen on a frame drawn mid-cut,
+      // and with three checks at once this machine drew too few of those (4 positions, eight cuts).
+      const moves = (r) => r.filter((s, i) => i && s.v !== r[i - 1].v).length;
+      for (const r of run) assert.ok(r.every((s) => s.demo) && moves(r) > 5, `${moves(r)} moves, ${values(r)} values`);
     });
     check('Demo: nothing is sent while it does, though the Drift fader\'s mix is bound to a synth parameter', () => assert.equal(after, before));
     await drag(ids.Drift, 0.5, 0.15, { release: false });

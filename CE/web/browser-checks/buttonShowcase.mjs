@@ -24,6 +24,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { boot } from './behaviourKit.mjs';
+import { flick } from './pointerGestures.mjs';
 
 const kit = await boot({ width: 2200, height: 1200 });
 const { page } = kit;
@@ -138,11 +139,9 @@ try {
   await kit.preview(true);
   await kit.settle(800);
   const spin = await box(ids.Spin);
-  await page.mouse.move(spin.x, spin.y);
-  await page.mouse.down();
-  // A flick is 600 px/s over the last 100 ms (gestureEvents.js).
-  for (let k = 1; k <= 5; k += 1) { await page.mouse.move(spin.x + 18 * k, spin.y); await page.waitForTimeout(8); }
-  await page.mouse.up();
+  // A flick is 600 px/s over the last 100 ms (gestureEvents.js): five 18 px steps 25 ms apart
+  // (pointerGestures.mjs).
+  await flick(page, [spin.x, spin.y], [spin.x + 90, spin.y], { steps: 5 });
   const turning = await watch(ids.Spin, (b) => b.height, 700, 30);
   check('Gestures: a flick spins Spin round, its box standing on end on the way', () => {
     // 200 by 100: turned a quarter, it stands 200 high, and more on the diagonal.

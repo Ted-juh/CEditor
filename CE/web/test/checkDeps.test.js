@@ -171,11 +171,13 @@ test('a new browser or Node only refreshes; a changed input on top of it must ru
 
 test('the state survives a save, keeps passes, and forgets a failure', () => {
   const state = loadState();
-  assert.deepEqual(state, { checks: {} });
+  assert.deepEqual(state, { checks: {}, seconds: {} });
   recordPass(state, 'first', ['CE/web/package.json', 'dir:CE/web/browser-checks']);
   recordPass(state, 'second', ['CE/web/package.json']);
+  state.seconds = { first: 40, second: 12, failed: 90 };
   saveState(state);
   const again = loadState();
+  assert.deepEqual(again.seconds, { first: 40, second: 12, failed: 90 }, 'kept for a check that failed too');
   assert.deepEqual(Object.keys(again.checks).sort(), ['first', 'second']);
   assert.equal(again.checks.first.deps['CE/web/package.json'], fingerprint('CE/web/package.json'));
   assert.equal(whyRun(again, 'first'), null);

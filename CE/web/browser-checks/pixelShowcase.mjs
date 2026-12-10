@@ -199,7 +199,9 @@ try {
     await page.waitForTimeout(400);
     const [cx, cy] = await centre(ids.TypeOverKnob);
     const at = (deg) => [cx + 14 * Math.sin(deg * Math.PI / 180), cy - 14 * Math.cos(deg * Math.PI / 180)];
-    const watching = sample([ids.TypeOver], 2200, 16);
+    // Watched long enough to see it settle however long the turn takes: forty moves are 1.2 s on an
+    // idle machine and nearer two on a busy one, and 2.2 s from the start then ended mid-retype.
+    const watching = sample([ids.TypeOver], 4000, 16);
     await page.mouse.move(...at(-60));
     await page.mouse.down();
     const downAt = await page.evaluate(() => performance.now());
@@ -258,8 +260,13 @@ try {
       assert.ok(blink.some((v) => v === 0) && blink.some((v) => v > 100), [...new Set(blink)].join(' '));
     });
     check('Every element: the bars ease to each new value and hold their peak', () => {
-      // The script jumps the knob every 900 ms: an eased bar passes through many lengths between.
-      assert.ok(distinct(elements[2], 'lit') > 15, `smooth: ${distinct(elements[2], 'lit')} lengths`);
+      // The script jumps the knob every 900 ms: an eased bar passes through lengths between, so its
+      // length changes at least twice a jump where a bar that jumped changes once. Counted as changes
+      // from one sample to the next, not as lengths in five seconds: on three checks at once this
+      // machine drew 13 lengths where it draws 20 alone, and a count of lengths measured the machine.
+      const smooth = elements[2].map((s) => s.lit);
+      const changes = smooth.filter((v, i) => i && v !== smooth[i - 1]).length;
+      assert.ok(changes >= 2 * Math.floor(5000 / 900), `smooth: ${changes} changes, ${distinct(elements[2], 'lit')} lengths`);
       // A peak is a line of dots that holds, then falls on its own: the frame changes while the bar
       // stands still, which a bar without one never does. Counted as those changes, not as frames
       // over a time: CI's runner drew 13 different frames in five seconds where this machine drew 20,

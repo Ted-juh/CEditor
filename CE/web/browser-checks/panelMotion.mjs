@@ -14,6 +14,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { flick } from './pointerGestures.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../dist-scenery');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -324,11 +325,8 @@ check('holding still for half a second plays the long-press animation before the
 await wait(1000);
 
 const flung = await gestureFires('flick', async () => {
-  await page.mouse.move(cx, cy + 10);
-  await page.mouse.down();
-  await page.mouse.move(cx, cy - 10, { steps: 2 });
-  await page.mouse.move(cx, cy - 40, { steps: 2 });
-  await page.mouse.up();
+  // 50 px up in four steps 8 ms apart, stamped so however slowly they arrive (pointerGestures.mjs).
+  await flick(page, [cx, cy + 10], [cx, cy - 40], { steps: 4, stepMs: 8 });
 });
 check('a fast release upwards plays the upward flick; it is not a click', () => {
   assert.deepEqual(flung.names, ['fling'], JSON.stringify(flung));

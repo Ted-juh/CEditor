@@ -201,17 +201,20 @@ export function fingerprint(dep) {
   } catch { return 'missing'; }
 }
 
-/** The state: for each check that passed, when, and what it read with each thing's fingerprint. */
+/**
+ * The state: for each check that passed, when, and what it read with each thing's fingerprint; and
+ * how long each check last took, passed or not (`seconds`), so the longest can start first.
+ */
 export function loadState() {
   try {
     const saved = JSON.parse(readFileSync(STATE_FILE, 'utf8'));
-    if (saved.version !== STATE_VERSION) return { checks: {} };
+    if (saved.version !== STATE_VERSION) return { checks: {}, seconds: {} };
     const checks = {};
     for (const [name, entry] of Object.entries(saved.checks ?? {})) {
       checks[name] = { at: entry.at, deps: Object.fromEntries(entry.deps.map(([index, print]) => [saved.names[index], print])) };
     }
-    return { checks };
-  } catch { return { checks: {} }; }
+    return { checks, seconds: saved.seconds ?? {} };
+  } catch { return { checks: {}, seconds: {} }; }
 }
 
 /** Written whole after every check, so a run that is stopped keeps what it found. */
@@ -228,7 +231,7 @@ export function saveState(state) {
   }
   mkdirSync(STATE_DIR, { recursive: true });
   const temp = `${STATE_FILE}.${process.pid}.tmp`;
-  writeFileSync(temp, JSON.stringify({ version: STATE_VERSION, names, checks }));
+  writeFileSync(temp, JSON.stringify({ version: STATE_VERSION, names, checks, seconds: state.seconds ?? {} }));
   renameSync(temp, STATE_FILE);
 }
 

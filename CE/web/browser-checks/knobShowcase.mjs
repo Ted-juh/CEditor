@@ -29,6 +29,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { boot } from './behaviourKit.mjs';
+import { flick } from './pointerGestures.mjs';
 
 const kit = await boot({ width: 2600, height: 1400 });
 const { page } = kit;
@@ -339,12 +340,9 @@ try {
   await kit.preview(true);
   await kit.settle(500);
   const [sx, sy] = await centre(ids.Spin);
-  await page.mouse.move(sx - 30, sy - 14);
-  await page.mouse.down();
-  // A flick is 600 px/s over the last 100 ms (gestureEvents.js). Each move takes 15 to 40 ms to
-  // arrive here, and 17.5 px a step came to about that speed: one run in three was no flick at all.
-  for (let k = 1; k <= 4; k += 1) await page.mouse.move(sx - 30 + 32 * k, sy - 14 - 6 * k);
-  await page.mouse.up();
+  // A flick is 600 px/s over the last 100 ms (gestureEvents.js): 130 px in four steps 25 ms apart,
+  // stamped so, however slowly they arrive (pointerGestures.mjs).
+  await flick(page, [sx - 30, sy - 14], [sx - 30 + 128, sy - 14 - 24], { steps: 4 });
   await page.waitForTimeout(120);
   const spinning = await page.evaluate((sel) => {
     const plate = document.querySelector(`${sel} [data-plate="bodyCap"]`);

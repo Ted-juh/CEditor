@@ -74,9 +74,12 @@ const workers = workerCount();
 if (workers > 1) console.log(`${workers} workers (CEDITOR_TEST_JOBS=1 for one at a time)`);
 
 const state = loadState();
+// The longest first, by what each took last time here, so no long check starts late and holds the
+// run open on one worker while the rest stand idle. A check not yet timed counts as long.
+const longestFirst = (a, b) => (state.seconds[b] ?? 120) - (state.seconds[a] ?? 120);
 const skipped = [];
 const refreshes = new Set();
-let chosen = named;
+let chosen = [...named].sort(longestFirst);
 if (onlyChanged) {
   const now = new Map();
   const must = [];
@@ -91,7 +94,7 @@ if (onlyChanged) {
   // The stalest passes first, so a budget that reaches only some of them works through them all in turn.
   refresh.sort((a, b) => state.checks[a].at.localeCompare(state.checks[b].at));
   for (const name of refresh) refreshes.add(name);
-  chosen = [...must, ...refresh];
+  chosen = [...must.sort(longestFirst), ...refresh];
   console.log(`${must.length} of ${named.length} checks to run, ${refresh.length} to refresh after them as time allows;`
     + ` ${skipped.length} unchanged since they passed (${((Date.now() - started) / 1000).toFixed(1)} s to tell)\n`);
   if (listOnly) process.exit(0);
@@ -196,6 +199,7 @@ await runPool(chosen, workers, async (name, slot) => {
   const seconds = ((Date.now() - t0) / 1000).toFixed(0);
   const output = `${run.stdout ?? ''}${run.stderr ?? ''}`.trimEnd();
   const lastLine = output.split('\n').filter(Boolean).pop() ?? '';
+  state.seconds[name] = Number(seconds);
   // Kept only with a record of what it read: a pass that cannot say what it rests on is not one
   // to skip on.
   const recordText = readRecord(record);

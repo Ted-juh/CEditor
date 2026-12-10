@@ -158,7 +158,11 @@ change, while CI failed the same check on the change itself.
 
 **Both browser runs go side by side** (`browser-checks/parallelSlots.mjs` says how): half the logical
 processors as workers, at most eight, each with a dev-server port and a Vite cache of its own, so
-eight here and two on CI's four cores. On 2026-11-23, on a 32-thread machine: the 46 browser checks
+eight here and two on CI's four cores, where the browser-checks job asks for three
+(`CEDITOR_TEST_JOBS=3`): measured 2026-12-10 on four cores, all 106 checks took 28.2 min on two
+workers, 20.6 on three and 17.2 on four, where four failed for want of CPU. A check that fails only
+with others beside it is usually waiting on a fixed pause or on how fast input arrives; make it
+wait for what it means (`pointerGestures.mjs` stamps a flick's events). On 2026-11-23, on a 32-thread machine: the 46 browser checks
 in 1.8 min (8 one at a time), the 96 harness cases in 2.2 min (about 17). `CEDITOR_TEST_JOBS=1`
 runs either one at a time, as before; any other number sets the workers. A worker's port is
 5300 + n for the checks and 5400 + n for the harness, so neither touches a dev server on 5173.

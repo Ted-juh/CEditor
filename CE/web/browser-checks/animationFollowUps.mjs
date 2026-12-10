@@ -70,12 +70,14 @@ try {
   await page.getByRole('button', { name: /DOCK/i }).first().click();
   await page.locator('[role="tab"]').filter({ hasText: /^\s*Animation$/ }).first().click();
   await kit.settle(900);
+  // Waited for, not settled for: the tab loads its editor the first time it opens, which on a busy
+  // machine (three checks at once) took longer than the settle above.
   const pick = async (name) => {
-    const found = await page.evaluate((name) => {
+    const found = await page.waitForFunction((name) => {
       const row = [...document.querySelectorAll('.arow')].find((candidate) => candidate.querySelector('.nm')?.textContent.trim().split(/\s/)[0] === name);
       row?.click();
       return !!row;
-    }, name);
+    }, name, { timeout: 20_000 }).then(() => true, () => false);
     assert.ok(found, `the list has ${name}`);
     await kit.settle(300);
   };

@@ -66,6 +66,8 @@ try {
   await kit.settle(800);
   await page.getByRole('button', { name: /DOCK/i }).first().click();
   await page.locator('[role="tab"]').filter({ hasText: /^\s*Animation$/ }).first().click();
+  // The tab loads its editor the first time it opens; on a busy machine a settle is not enough.
+  await page.waitForSelector('.listcol, [data-give-animations]', { timeout: 20_000 });
   await kit.settle(1000);
 
   await openLibrary();

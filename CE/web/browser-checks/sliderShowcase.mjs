@@ -19,6 +19,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { boot } from './behaviourKit.mjs';
+import { flick } from './pointerGestures.mjs';
 
 const kit = await boot({ width: 2600, height: 1400 });
 const { page } = kit;
@@ -196,12 +197,9 @@ try {
   await kit.settle(500);
   const before = await drawn(ids.Throw);
   const throwCap = await capOf(ids.Throw);
-  await page.mouse.move(throwCap.x, throwCap.y);
-  await page.mouse.down();
-  // A flick is 600 px/s over the last 100 ms (gestureEvents.js): three quick 20 px steps, which
-  // leave the value short of the top, where an overshoot has room to show.
-  for (let k = 1; k <= 3; k += 1) await page.mouse.move(throwCap.x, throwCap.y - 20 * k);
-  await page.mouse.up();
+  // A flick is 600 px/s over the last 100 ms (gestureEvents.js): three 20 px steps 25 ms apart
+  // (pointerGestures.mjs), which leave the value short of the top, where an overshoot has room to show.
+  await flick(page, [throwCap.x, throwCap.y], [throwCap.x, throwCap.y - 60], { steps: 3 });
   const thrown = [];
   for (let k = 0; k < 14; k += 1) { thrown.push(await drawn(ids.Throw)); await page.waitForTimeout(50); }
   await kit.settle(500);
