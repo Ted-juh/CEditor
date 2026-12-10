@@ -1254,10 +1254,11 @@
       else if (event.key === 'Home') part = nextTitle(rows, '', 1, hidden);
       else if (event.key === 'End') part = nextTitle(rows, '', -1, hidden);
       else if (opening) part = at || nextTitle(rows, '', 1, hidden);
-      else if (event.key === 'Escape' && at) { barLit = { id: '', part: '' }; event.preventDefault(); event.stopPropagation(); return; }
+      else if (event.key === 'Escape' && at) { barLit = { id: '', part: '' }; event.preventDefault(); event.stopPropagation(); keyboardOn(control); return; }
       if (!part) return;
       event.preventDefault();
       event.stopPropagation();
+      keyboardOn(control);
       if (opening) openBarMenu(control, part, { keyboard: true });
       else barLit = { id, part };
       return;
@@ -1265,7 +1266,30 @@
     if (!opening || !isMenuButton(control)) return;
     event.preventDefault();
     event.stopPropagation();
+    keyboardOn(control);
     openAuthoredMenu(control, { controlId: getControlId(control) }, { keyboard: true });
+  }
+
+  /* The keyboard is working this control, so Preview says so as a key on any other control does
+   * (handleKeyDown): the ring, and Focused. A key a bar or a menu button takes on the way in never
+   * reaches handleKeyDown, nor does one spent in the menu it opened; without this a bar the pointer
+   * focused and the keys then worked was never Focused, and after Escape closed its menu the
+   * keyboard was on it with nothing to say so until it was tabbed to again. */
+  function keyboardOn(control) {
+    if (!control || isDisabled(control)) return;
+    if (getBehavior(control)?.focusable === false || getMouse(control)?.focusable === false) return;
+    const controlId = getControlId(control);
+    lastInputMode = 'keyboard';
+    keyboardFocusControlId = controlId;
+    inspectPreviewControl(controlId);
+    if (!sessionFor(control)?.focused) patchControlSession(controlId, { focused: true });
+  }
+
+  /** A menu the keys closed has given the keyboard back to `element`: a bar or a menu button that
+   * opened it has the keyboard now, however the menu was opened. */
+  function menuKeyboardBack(element) {
+    const control = controlById(element?.getAttribute?.('data-control-id') ?? '');
+    if (control && (isMenuBar(control) || isMenuButton(control)) && document.activeElement === element) keyboardOn(control);
   }
 
   /** The keyboard has left a bar: no title is lit. */
@@ -10982,7 +11006,7 @@
       <span>{barTip.label}</span><kbd>{barTip.keys}</kbd>
     </div>
   {/if}
-  <ScriptMenu surface={surfaceRef} {scale} panelWidth={panel.width} panelHeight={panel.height} onstep={stepMenuBar} theme={menuTheme} />
+  <ScriptMenu surface={surfaceRef} {scale} panelWidth={panel.width} panelHeight={panel.height} onstep={stepMenuBar} onkeyboardback={menuKeyboardBack} theme={menuTheme} />
 </div>
 
 <style>

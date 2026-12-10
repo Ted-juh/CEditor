@@ -138,6 +138,11 @@ const titles = () => page.evaluate(() => [...document.querySelectorAll('[data-me
 const clickTitle = async (id) => { await pause(160); const at = await titleBox(id); await page.mouse.click(at.x, at.y); return at; };
 const pickRow = async (level, id) => { const at = await rowPoint(level, id); await page.mouse.click(at.x, at.y); };
 const value = (id) => page.evaluate((controlId) => window.__player.value(controlId), id);
+/** What Preview says about the bar's focus: its Focused state, and the keyboard's ring. */
+const barFocus = () => page.evaluate(() => ({
+  focused: window.__player.session('Bar')?.focused === true,
+  ring: document.querySelector('[data-control-id="Bar"]').classList.contains('preview-keyboard-focus'),
+}));
 const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-control-id') ?? '');
 async function load(variant) {
   await page.evaluate((v) => window.__player.load(v), variant);
@@ -246,12 +251,28 @@ try {
   await page.keyboard.press('Escape');
   await gone();
   assert.equal(await focused(), 'Bar', 'Escape gives the bar the keyboard back');
+  // A bar the pointer was last on and the keys then worked is Focused, as a key on any control
+  // makes it: the keys a bar takes for itself used to say nothing.
+  assert.deepEqual(await barFocus(), { focused: true, ring: true }, 'and Preview says the keyboard is on it');
   await page.keyboard.press('ArrowRight');
   await until(async () => (await titleBox('edit')).lit, 'and the arrows carry on from the title that was open');
   await page.keyboard.press('ArrowDown');
   await shown();
   await page.keyboard.press('Escape');
   await gone();
+  // A title the pointer opened leaves the bar unfocused; keys that then close its menu give the bar
+  // the keyboard, and Preview says so.
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await until(async () => !(await barFocus()).focused, 'a bar the focus left is not Focused');
+  await clickTitle('file');
+  await shown();
+  assert.deepEqual(await barFocus(), { focused: false, ring: false }, 'a title the pointer opened is not the keyboard');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await gone();
+  assert.equal(await focused(), 'Bar');
+  await until(async () => (await barFocus()).focused, 'the keys that closed its menu give the bar the keyboard');
+  assert.ok((await barFocus()).ring, 'with the ring');
   console.log('PASS keys');
 
   // script
