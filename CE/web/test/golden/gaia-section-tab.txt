@@ -1,8 +1,10 @@
 1x shape polygon
-1x stroke none @ 0
-1x fill rgba(224, 160, 48, 1.000)
-3x bg #E0A030FF
-1x radius 5px 5px 5px 5px
+3x shape rect
+1x box 0,0 74x20
+1x box 0,15 74x5
+1x box 69,0 5x5
+1x svg-transform translate(43.142857142857146 0)
+4x fill #E0A030
 1x font-family Arial
 1x font-size 11px
 1x font-style normal

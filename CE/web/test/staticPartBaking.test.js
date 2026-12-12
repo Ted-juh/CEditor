@@ -104,17 +104,174 @@ test('a rotated part turns about its pivot, not its own middle', () => {
   assert.match(svg, /rotate\(-135 12\.000 28\.000\)/);
 });
 
-test('a linear gradient keeps its angle and every stop', () => {
+const gradientPart = (gradient, layout = {}) => {
   const part = plainPart('rim');
-  Object.assign(part._children.Background._children.Fill, {
-    gradientEnabled: true,
-    gradient: { type: 'linear', angle: 180, centerX: 50, centerY: 50, radiusX: 50, radiusY: 50, stops: [{ color: '8A949E', position: 0 }, { color: '171B1F', position: 100 }] },
-  });
-  const svg = partsToSvg([['rim', part], ['b', plainPart('b')]], 40, 40);
-  assert.match(svg, /<linearGradient id="g0" x1="50\.00%" y1="0\.00%" x2="50\.00%" y2="100\.00%">/, '180deg should run top to bottom');
+  Object.assign(part._children.Layout, layout);
+  Object.assign(part._children.Background._children.Fill, { gradientEnabled: true, gradient });
+  return part;
+};
+const twoStops = [{ color: '8A949E', position: 0 }, { color: '171B1F', position: 100 }];
+
+test('a linear gradient keeps its angle and every stop', () => {
+  const svg = partsToSvg([['rim', gradientPart({ type: 'linear', angle: 180, stops: twoStops })], ['b', plainPart('b')]], 40, 40);
+  // The part is 10 x 20 at (1, 2): 180deg runs down its middle, top edge to bottom edge.
+  assert.match(svg, /<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="6\.000" y1="2\.000" x2="6\.000" y2="22\.000">/, '180deg should run top to bottom');
   assert.match(svg, /stop-color="#8A949E"/);
   assert.match(svg, /stop-color="#171B1F"/);
   assert.match(svg, /fill="url\(#g0\)"/);
+});
+
+test('a gradient is laid out as CSS lays it out, at any angle and on any box', () => {
+  // CSS: a line through the centre at the angle, |w sin a| + |h cos a| long, so the first and last
+  // colours land exactly in the corners. In percent of the shape, which this used to emit, a 45deg
+  // gradient on a square stopped short of the corners and on any other box was not at 45deg.
+  const ends = (gradient, layout) => {
+    const svg = partsToSvg([['rim', gradientPart(gradient, layout)]], 200, 200);
+    return /x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/.exec(svg).slice(1).map(Number);
+  };
+  const square = { x: 0, y: 0, width: 100, height: 100 };
+  assert.deepEqual(ends({ type: 'linear', angle: 45, stops: twoStops }, square), [0, 100, 100, 0], '45deg on a square: corner to corner');
+  assert.deepEqual(ends({ type: 'linear', angle: 90, stops: twoStops }, square), [0, 50, 100, 50], '90deg: left to right');
+  assert.deepEqual(ends({ type: 'linear', stops: twoStops }, square), [0, 50, 100, 50], 'no angle is 90deg, as gradientCSS reads it');
+  // 100 x 20 at 45deg: the line is still at 45deg, and (100 + 20) * sin 45 long.
+  const [x1, y1, x2, y2] = ends({ type: 'linear', angle: 45, stops: twoStops }, { x: 0, y: 0, width: 100, height: 20 });
+  assert.ok(Math.abs((x2 - x1) - (y1 - y2)) < 0.01, 'still at 45 degrees on a box that is not square');
+  assert.ok(Math.abs(Math.hypot(x2 - x1, y2 - y1) - 120 * Math.SQRT1_2) < 0.01, 'as long as CSS makes it');
+});
+
+test('a radial gradient is an ellipse in percent of the box, and stops are sorted', () => {
+  const svg = partsToSvg([['rim', gradientPart({ type: 'radial', centerX: 25, centerY: 50, radiusX: 30, radiusY: 70,
+    stops: [{ color: '171B1F', position: 100 }, { color: 'FF8A949E', position: 0 }] }, { x: 10, y: 20, width: 100, height: 50 })]], 200, 200);
+  assert.match(svg, /<radialGradient id="g0" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate\(35\.000 45\.000\) scale\(30\.000 35\.000\)">/);
+  assert.match(svg, /<stop offset="0%" stop-color="#8A949E"\/><stop offset="100%" stop-color="#171B1F"\/>/, 'CSS sorts stops; AARRGGBB is read as the panel writes it');
+});
+
+test('solid and gradient both on are both drawn, the gradient over the solid', () => {
+  const svg = partsToSvg([['rim', gradientPart({ type: 'linear', angle: 180, stops: twoStops })]], 40, 40);
+  assert.match(svg, /<rect [^>]*fill="#102030"[^>]*\/><rect [^>]*fill="url\(#g0\)"\/>/);
+  const alone = gradientPart({ type: 'linear', angle: 180, stops: twoStops });
+  alone._children.Background._children.Fill.solidEnabled = false;
+  assert.equal((partsToSvg([['rim', alone]], 40, 40).match(/<rect/g) ?? []).length, 1);
+});
+
+test('a solid layer with no colour paints nothing, as the renderer paints nothing', () => {
+  const part = plainPart('a');
+  delete part._children.Background._children.Fill.colour;
+  assert.equal(partsToSvg([['a', part]], 40, 40), null);
+});
+
+test('a faded, bordered part fades as one picture', () => {
+  // Opacity multiplied into the fill and the stroke separately let the fill show through the
+  // border; CSS fades the part as a whole.
+  const part = plainPart('a', { opacity: 0.5 });
+  Object.assign(part._children.Background._children.Border, { enabled: true, linked: true, style: 'solid', thickness: 2, colour: 'FFFFFFFF' });
+  const svg = partsToSvg([['a', part]], 40, 40);
+  assert.match(svg, /<g opacity="0\.500"><rect [^>]*fill-opacity="1\.000"\/><rect [^>]*stroke-opacity="1\.000"[^>]*\/><\/g>/);
+  // Alone, the one rect carries it.
+  assert.match(partsToSvg([['a', plainPart('a', { opacity: 0.5 })]], 40, 40), /<rect [^>]*fill-opacity="1\.000" opacity="0\.500"\/>/);
+});
+
+/* ------------------------------------------------------------------ the shapes that are not boxes */
+
+const shaped = (kind, layout = {}, meta) => {
+  const part = plainPart(kind, { kind, ...(meta ? { meta } : {}) });
+  Object.assign(part._children.Layout, { x: 5, y: 6, width: 20, height: 10, ...layout });
+  return part;
+};
+const bordered = (part, thickness = 2, colour = 'FFFF0000') => {
+  Object.assign(part._children.Background._children.Border, { enabled: true, linked: true, style: 'solid', thickness, colour });
+  return part;
+};
+
+test('a circle, a ring and a capsule are the box at its roundest', () => {
+  for (const kind of ['circle', 'ring', 'capsule']) {
+    assert.equal(whyNotBakeable(shaped(kind)), null, kind);
+    assert.match(partsToSvg([['a', shaped(kind)]], 40, 40), /<rect x="5" y="6" width="20" height="10" rx="5" ry="5" fill="#102030"/, kind);
+  }
+  // The border is inside the shape, and its centreline is half its thickness in.
+  const svg = partsToSvg([['a', bordered(shaped('circle', { width: 20, height: 20 }), 2)]], 40, 40);
+  assert.match(svg, /<rect x="6" y="7" width="18" height="18" rx="9" ry="9" fill="none" stroke="#FF0000" stroke-opacity="1\.000" stroke-width="2"\/>/);
+  assert.equal(whyNotBakeable(bordered(shaped('circle', { width: 20, height: 20 }), 11)), 'border thicker than the shape');
+});
+
+test('a round shape\'s gradient is inside its border, where the live layer is', () => {
+  const part = bordered(shaped('circle', { width: 20, height: 20 }), 2);
+  Object.assign(part._children.Background._children.Fill, { gradientEnabled: true, gradient: { type: 'linear', angle: 180, stops: twoStops } });
+  const svg = partsToSvg([['a', part]], 40, 40);
+  assert.match(svg, /<rect x="7" y="8" width="16" height="16" rx="8" ry="8" fill="url\(#g0\)"\/>/);
+  assert.match(svg, /<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="15\.000" y1="8\.000" x2="15\.000" y2="24\.000">/);
+});
+
+test('a polygon is its points in its own box, the stroke kept inside', () => {
+  assert.equal(whyNotBakeable(shaped('triangle')), null);
+  assert.match(partsToSvg([['a', shaped('triangle')]], 40, 40),
+    /<g transform="translate\(5 6\)"><polygon points="10\.00,0\.00 20\.00,10\.00 0\.00,10\.00" fill="#102030" fill-opacity="1\.000"\/><\/g>/);
+  // A 2px border: the points are drawn in a box inset by 1, as polygonToSvgPoints insets them live.
+  assert.match(partsToSvg([['a', bordered(shaped('triangle'))]], 40, 40),
+    /<polygon points="10\.00,1\.00 19\.00,9\.00 1\.00,9\.00" fill="#102030" fill-opacity="1\.000" stroke="#FF0000" stroke-opacity="1\.000" stroke-width="2" stroke-linejoin="round"\/>/);
+  for (const kind of ['rightTriangle', 'parallelogram', 'trapezoid', 'diamond', 'pentagon', 'hexagon', 'star', 'chevron', 'arrow', 'plus']) {
+    assert.equal(whyNotBakeable(shaped(kind)), null, kind);
+  }
+});
+
+test('a polygon with a gradient: solid, gradient on the part\'s box, then the stroke alone', () => {
+  const part = bordered(shaped('diamond'));
+  Object.assign(part._children.Background._children.Fill, { gradientEnabled: true, gradient: { type: 'linear', angle: 90, stops: twoStops } });
+  const svg = partsToSvg([['a', part]], 40, 40);
+  assert.match(svg, /<polygon [^>]*fill="#102030" fill-opacity="1\.000"\/><polygon [^>]*fill="url\(#g0\)"\/><polygon [^>]*fill="none" stroke="#FF0000"/);
+  // The gradient spans the PART's box (20 wide), not the inset polygon's.
+  assert.match(svg, /x1="0\.000" y1="5\.000" x2="20\.000" y2="5\.000"/);
+});
+
+test('a turned shape turns about its pivot in its own box, and fades as one', () => {
+  const part = shaped('triangle', { rotation: 30, pivotX: 0, pivotY: 100 });
+  part.opacity = 0.25;
+  assert.match(partsToSvg([['a', part]], 40, 40), /<g opacity="0\.250" transform="translate\(5 6\) rotate\(30 0\.000 10\.000\)">/);
+});
+
+test('a line is a stroke across its middle, with the renderer\'s fallbacks', () => {
+  assert.equal(whyNotBakeable(shaped('line')), null);
+  // No border: the fill's colour, 2 wide.
+  assert.match(partsToSvg([['a', shaped('line')]], 40, 40),
+    /<line x1="0" y1="5" x2="20" y2="5" stroke="#102030" stroke-opacity="1\.000" stroke-width="2" stroke-linecap="round"\/>/);
+  // A border: its colour and thickness.
+  assert.match(partsToSvg([['a', bordered(shaped('line'), 3)]], 40, 40), /stroke="#FF0000" stroke-opacity="1\.000" stroke-width="3"/);
+  // Neither: white.
+  const bare = shaped('line');
+  bare._children.Background._children.Fill.solidEnabled = false;
+  assert.match(partsToSvg([['a', bare]], 40, 40), /stroke="#FFFFFF"/);
+});
+
+test('a Pen path: closed a polygon, open a stroke', () => {
+  const points = [[0, 0], [1, 0], [0.5, 1]];
+  const closed = shaped('path', {}, { vectorPoints: points, closed: true });
+  assert.equal(whyNotBakeable(closed), null);
+  assert.match(partsToSvg([['a', closed]], 40, 40), /<polygon points="0\.00,0\.00 20\.00,0\.00 10\.00,10\.00" fill="#102030"/);
+  const open = shaped('path', {}, { vectorPoints: points, closed: false });
+  assert.equal(whyNotBakeable(open), null);
+  assert.match(partsToSvg([['a', open]], 40, 40),
+    /<polyline points="1\.00,1\.00 19\.00,1\.00 10\.00,9\.00" fill="none" stroke="#102030" stroke-opacity="1\.000" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"\/>/);
+  assert.equal(whyNotBakeable(shaped('path')), 'a path with no points');
+});
+
+test('a compound path, what the artwork importers make of every shape, is a filled outline', () => {
+  // Path data in 0..1 of the box, a hole in it: scaled into the box and filled by the even-odd rule.
+  const pathData = 'M 0 0 L 1 0 L 1 1 L 0 1 Z M 0.25 0.25 L 0.75 0.25 L 0.75 0.75 L 0.25 0.75 Z';
+  const part = shaped('path', {}, { pathData, closed: true });
+  assert.equal(whyNotBakeable(part), null);
+  assert.match(partsToSvg([['a', part]], 40, 40),
+    /<g transform="translate\(5 6\)"><path d="M 0 0 L 20 0 L 20 10 L 0 10 Z M 5 2\.5 L 15 2\.5 L 15 7\.5 L 5 7\.5 Z" fill-rule="evenodd" fill="#102030" fill-opacity="1\.000"\/><\/g>/);
+  // Its border is bands along the outline, each an inset worked out elsewhere: left live.
+  assert.equal(whyNotBakeable(bordered(shaped('path', {}, { pathData, closed: true }))), 'border along an outline');
+  // Turned under a fixed light, the outline turns and the fill does not.
+  assert.equal(whyNotBakeable(shaped('path', { rotation: 20 }, { pathData, closed: true, fixedLight: true })), 'a fixed light on a turned outline');
+});
+
+test('an open compound path is a stroke, scaled into the box less half its width, the stroke not scaled', () => {
+  const part = shaped('path', {}, { pathData: 'M 0 0 C 0.5 0 0.5 1 1 1', closed: false });
+  assert.equal(whyNotBakeable(part), null);
+  assert.match(partsToSvg([['a', part]], 40, 40),
+    /<path d="M 0 0 C 0\.5 0 0\.5 1 1 1" transform="translate\(1 1\) scale\(18 8\)" fill="none" stroke="#102030" stroke-opacity="1\.000" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"\/>/);
 });
 
 test('the data URL is base64, not percent-encoded', () => {
@@ -124,7 +281,7 @@ test('the data URL is base64, not percent-encoded', () => {
   const part = plainPart('rim');
   Object.assign(part._children.Background._children.Fill, {
     gradientEnabled: true,
-    gradient: { type: 'linear', angle: 0, stops: [{ color: 'FFFFFF', position: 0 }] },
+    gradient: { type: 'linear', angle: 0, stops: [{ color: 'FFFFFF', position: 0 }, { color: '000000', position: 100 }] },
   });
   const url = svgToDataUrl(partsToSvg([['rim', part], ['b', plainPart('b')]], 40, 40));
   assert.match(url, /^data:image\/svg\+xml;base64,/);
@@ -136,7 +293,27 @@ test('the data URL is base64, not percent-encoded', () => {
 test('every construct the serializer does not fully understand is refused by name', () => {
   const cases = [
     ["text part (an <img> cannot see the page's fonts)", () => createPartNode('t', { sections: { Text: clone(SECTION_DEFAULTS.Text) } })],
-    ['part kind "circle"', () => plainPart('c', { kind: 'circle' })],
+    ['part kind "arctrack"', () => plainPart('c', { kind: 'arcTrack' })],
+    ['part kind "boolean"', () => plainPart('g', { kind: 'boolean' })],
+    ['renderer "valueArc"', () => plainPart('rn', { meta: { renderer: 'valueArc' } })],
+    ['arc meta', () => plainPart('ra', { meta: { ringArc: {} } })],
+    ['an icon', () => { const p = plainPart('ic'); p._children.Icon = { _type: 'Icon', source: 'library', id: 'x' }; return p; }],
+    ['a picture', () => { const p = plainPart('im'); p._children.Image = { _type: 'Image', source: 'data:image/png;base64,AAAA' }; return p; }],
+    ['a knob or slider carried as a part', () => plainPart('sl', { meta: { sliderControl: { control: {} } } })],
+    ["casts a control's shadows", () => plainPart('se', { meta: { surfaceEffects: true } })],
+    ['an operand of a combined shape', () => plainPart('op', { meta: { booleanGroup: 'plate' } })],
+    ['orbits its pivot', () => { const p = plainPart('or', { meta: { orbit: true } }); p._children.Layout.rotation = 40; return p; }],
+    ['background effects', () => { const p = plainPart('be'); p._children.Background._children.Effects = { _type: 'Effects', _children: { Bevel: { enabled: true } } }; return p; }],
+    ['fill layer order', () => { const p = plainPart('lo'); Object.assign(p._children.Background._children.Fill, { layerOrder: ['gradient', 'solid', 'image', 'overlay'], gradientEnabled: true, gradient: { type: 'linear', stops: twoStops } }); return p; }],
+    ['fill layer order', () => { const p = plainPart('lm'); p._children.Background._children.Fill.layerOrder = ['gradient']; return p; }],
+    ['solid clip mode "border-inner"', () => { const p = plainPart('cm'); p._children.Background._children.Fill.solidClipMode = 'border-inner'; return p; }],
+    ['gradient opacity', () => { const p = gradientPart({ type: 'linear', stops: twoStops }); p._children.Background._children.Fill.gradientOpacity = 50; return p; }],
+    ['gradient type "conical"', () => gradientPart({ type: 'conical', stops: twoStops })],
+    ['gradient edge hardness', () => gradientPart({ type: 'linear', edge: 40, stops: twoStops })],
+    ['gradient with fewer than two stops', () => gradientPart({ type: 'linear', stops: [twoStops[0]] })],
+    ['gradient stop outside 0 to 100', () => gradientPart({ type: 'linear', stops: [twoStops[0], { color: '000000', position: 140 }] })],
+    ['translucent gradient stop', () => gradientPart({ type: 'linear', stops: [twoStops[0], { color: '80000000', position: 100 }] })],
+    ['radial gradient with no radius', () => gradientPart({ type: 'radial', radiusX: 0, radiusY: 50, stops: twoStops })],
     ['effects section', () => { const p = plainPart('e'); p._children.Effects = clone(SECTION_DEFAULTS.Effects); return p; }],
     ['arc meta', () => plainPart('a', { meta: { valueArc: { colour: 'FF0000FF' } } })],
     ['clips children', () => plainPart('v', { clipChildren: true })],
@@ -304,6 +481,16 @@ test('the digest covers every field the serializer reads', () => {
     ['corner radius', (p) => { p._children.Background._children.Corners.radius = 3; }],
     ['border on', (p) => { Object.assign(p._children.Background._children.Border, { enabled: true, thickness: 1, colour: 'FF00FFFF' }); }],
     ['opacity', (p) => { p.opacity = 0.4; }],
+    ['kind', (p) => { p.kind = 'circle'; }],
+    ['another kind', (p) => { p.kind = 'diamond'; }],
+    ['path points', (p) => { p.kind = 'path'; p.meta = { vectorPoints: [[0, 0], [1, 0], [0.5, 1]], closed: true }; }],
+    ['path points moved', (p) => { p.kind = 'path'; p.meta = { vectorPoints: [[0, 0], [1, 0], [0.2, 1]], closed: true }; }],
+    ['path open', (p) => { p.kind = 'path'; p.meta = { vectorPoints: [[0, 0], [1, 0], [0.5, 1]], closed: false }; }],
+    ['path data', (p) => { p.kind = 'path'; p.meta = { pathData: 'M 0 0 L 1 0 L 1 1 Z', closed: true }; }],
+    ['path data changed', (p) => { p.kind = 'path'; p.meta = { pathData: 'M 0 0 L 1 0 L 0 1 Z', closed: true }; }],
+    ['gradient', (p) => { Object.assign(p._children.Background._children.Fill, { gradientEnabled: true, gradient: { type: 'linear', angle: 45, stops: twoStops } }); }],
+    ['gradient angle', (p) => { Object.assign(p._children.Background._children.Fill, { gradientEnabled: true, gradient: { type: 'linear', angle: 60, stops: twoStops } }); }],
+    ['radial radius', (p) => { Object.assign(p._children.Background._children.Fill, { gradientEnabled: true, gradient: { type: 'radial', radiusX: 30, radiusY: 70, stops: twoStops } }); }],
     ['zIndex', (p) => { p.zIndex = 9; }],   // moves it to the top of the stack, over the others
   ];
 

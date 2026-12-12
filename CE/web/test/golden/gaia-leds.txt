@@ -1,4 +1,4 @@
-15x shape rect
+16x shape rect
 1x box 23,15.3 16.676978143536676x1.4
 1x box 23,21.3 9x1.4
 1x box 23,30.3 9x1.4
@@ -9,7 +9,7 @@
 1x box 32,40.8 6.3639610306789285x1.4
 1x box 36.5,45.3 6.363961030678928x1.4
 1x box 37.04,6.3 9x1.4
-1x box 5,5 12x42
+2x box 5,5 12x42
 1x box 5.5,5.5 11x41
 1x box 7.5,22.5 7x7
 1x box 7.5,37.5 7x7
@@ -24,6 +24,7 @@
 1x svg-transform rotate(90 37.040 7.000)
 1x stroke #2B3B45 @ 1
 3x fill #080D11
+1x fill #172630
 10x fill #D3DCE4
 1x fill url(#g0)
 2x bg #2B1718FF

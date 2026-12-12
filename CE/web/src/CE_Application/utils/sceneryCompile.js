@@ -191,8 +191,8 @@ function controlElements(control, offsetX, offsetY, defs, keySeed, position = nu
   // nothing else. A faded group's children stayed fully opaque and a rotated group's children stayed
   // axis-aligned, so locking a scenery layer visibly tore rotated groups apart.
   //
-  // One <g> fixes both, and it must wrap only `inner`: `self` already carries its own opacity as
-  // fill-opacity and its own rotation as a transform, so including it would apply both twice.
+  // One <g> fixes both, and it must wrap only `inner`: `self` already carries its own opacity and
+  // its own rotation (boxElement puts both on its rects, or on a group round them), so including it would apply both twice.
   const rotation = num(transform.rotation, 0);
   const groupOpacity = num(transform.opacity, 1);
   let wrap = '';

@@ -143,8 +143,13 @@ function paintToken(part) {
   const l = part?._children?.Layout ?? {};
   const bg = part?._children?.Background?._children ?? {};
   const f = bg.Fill ?? {}, b = bg.Border ?? {}, g = f.gradient ?? {};
+  // The shape is part of the picture now (partsToSvg draws round shapes, polygons, lines and
+  // paths): a circle and a rectangle with the same box and paint must not share a token, nor two
+  // paths that differ only in their outline.
+  const m = part?.meta ?? {};
   const key = JSON.stringify([
     part.zIndex ?? 0, part.opacity ?? 1, part.visible !== false,
+    String(part.kind ?? 'rectangle').toLowerCase(), m.pathData ?? '', m.closed !== false, m.vectorPoints ?? null,
     ...['x', 'y', 'width', 'height', 'rotation', 'pivotX', 'pivotY'].map(k => l[k] ?? null),
     f.solidEnabled !== false, f.colour ?? '', f.gradientEnabled === true,
     f.gradientEnabled === true ? [g.type, g.angle, g.centerX, g.centerY, g.radiusX, g.radiusY,
