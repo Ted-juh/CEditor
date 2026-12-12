@@ -17,6 +17,7 @@
   import PropertyCell from '../properties/PropertyCell.svelte';
   import { sectionCollapse, setCollapsed } from '../stores/sectionCollapse.js';
   import { deepClone } from '../utils/deepClone.js';
+  import { fillLayerEnabled } from '../utils/fillLayers.js';
   import { gradientToCSS } from '../utils/gradientCSS.js';
   import LayerEffectsSection from '../panels/LayerEffectsSection.svelte';
   import { browseGoesToSelection } from '../utils/browseTargets.js';
@@ -80,29 +81,11 @@
     e.target.select();
   }
 
-  function legacyMode() {
-    return resolvedBackground?.mode === 'none' ? 'overlay' : (resolvedBackground?.mode ?? 'solid');
-  }
-
   function fillOrder() {
     return fill?.layerOrder?.length ? fill.layerOrder : DEFAULT_FILL_ORDER;
   }
 
-  function isLayerEnabled(layerId) {
-    if (layerId === 'solid') {
-      return fill?.solidEnabled !== undefined ? fill.solidEnabled !== false : legacyMode() === 'solid';
-    }
-    if (layerId === 'gradient') {
-      return fill?.gradientEnabled !== undefined ? fill.gradientEnabled === true : legacyMode() === 'gradient';
-    }
-    if (layerId === 'image') {
-      return fill?.imageEnabled !== undefined ? fill.imageEnabled === true : legacyMode() === 'image';
-    }
-    if (layerId === 'overlay') {
-      return fill?.overlayEnabled !== undefined ? fill.overlayEnabled === true : legacyMode() === 'overlay';
-    }
-    return false;
-  }
+  const isLayerEnabled = (layerId) => fillLayerEnabled(fill, layerId);
 
   function layerCollapseKey(layerId) {
     return `component-bg:${core?.id ?? 'global'}:${editorKey()}:layer:${layerId}`;
@@ -110,19 +93,6 @@
 
   function sectionKey(name) {
     return `component-bg:${core?.id ?? 'global'}:${editorKey()}:${name}`;
-  }
-
-  function setPrimaryLayer(layerId) {
-    set(`${pathPrefix}.mode`, layerId);
-    set(`${pathPrefix}.Fill.mode`, layerId);
-  }
-
-  function topEnabledLayer(excluding = null) {
-    for (const layerId of [...fillOrder()].reverse()) {
-      if (layerId === excluding) continue;
-      if (isLayerEnabled(layerId)) return layerId;
-    }
-    return 'solid';
   }
 
   function ensureFillGradient() {
@@ -308,15 +278,12 @@
     }
 
     if (next) {
-      setPrimaryLayer(layerId);
       setCollapsed(layerCollapseKey(layerId), false);
       if (layerId === 'gradient') {
         openGradientEditor();
       } else if ((layerId === 'image' || layerId === 'overlay') && !(layerId === 'image' ? fill?.imageSrc : fill?.overlaySrc)) {
         chooseFillAsset(layerId);
       }
-    } else {
-      setPrimaryLayer(topEnabledLayer(layerId));
     }
   }
 
@@ -337,7 +304,6 @@
       }
     }
 
-    setPrimaryLayer(layerId);
     setCollapsed(layerCollapseKey(layerId), false);
 
     if (layerId === 'gradient') {

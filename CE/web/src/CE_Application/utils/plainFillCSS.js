@@ -31,27 +31,14 @@ import { gradientToCSS } from './gradientCSS.js';
 import { buildLayerStyle, buildLayerStyleParts } from './backgroundCSS.js';
 import { buildFillClipPath } from './cornerPaths.js';
 import { numberOr } from './primitives.js';
+import { fillLayerEnabled } from './fillLayers.js';
 import { hasBackgroundEffects } from './surfaceEffects.js';
 
 const LAYERS = ['solid', 'gradient', 'image', 'overlay'];
 const DEFAULT_ORDER = Object.freeze([...LAYERS]);
 
-/** BackgroundRenderer's legacy fallback: `Background.mode` decides when a layer flag is absent. */
-const legacyMode = (background) => (background?.mode === 'none' ? 'overlay' : (background?.mode || 'solid'));
-
-/**
- * Is this fill layer switched on? The renderer's own tri-state, copied exactly.
- *
- * An explicit `<layer>Enabled` wins; only when it is ABSENT does the legacy `Background.mode`
- * decide. Getting this wrong in either direction paints a rectangle over a control that renders
- * transparent, or drops one that does not.
- */
-function layerEnabled(background, layerId) {
-  const fill = background?._children?.Fill;
-  const flag = fill?.[`${layerId}Enabled`];
-  if (flag !== undefined) return layerId === 'solid' ? flag !== false : flag === true;
-  return legacyMode(background) === layerId;
-}
+/** Is this fill layer switched on? The one rule there is (utils/fillLayers.js). */
+const layerEnabled = (background, layerId) => fillLayerEnabled(background?._children?.Fill, layerId);
 
 function layerVisible(background, layerId) {
   const fill = background?._children?.Fill;

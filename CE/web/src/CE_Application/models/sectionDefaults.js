@@ -70,11 +70,9 @@ export const SECTION_DEFAULTS = {
   /** Background — the complete visual shell: fill + border + corners. */
   Background: {
     _type: 'Background',
-    mode: 'solid',              // legacy primary layer / fallback
     _children: {
       Fill: {
         _type: 'Fill',
-        mode: 'solid',          // legacy primary layer / fallback
         layerOrder: ['solid', 'gradient', 'image', 'overlay'],
         colour: '{surface}',
         solidEnabled: true,

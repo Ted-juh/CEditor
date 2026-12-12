@@ -246,9 +246,7 @@ ValueTreeBridge::ValueTreeBridge()
     tree.appendChild (identity, nullptr);
 
     juce::ValueTree bg ("Background");
-    bg.setProperty ("mode", "solid", nullptr);
     juce::ValueTree bgFill ("Fill");
-    bgFill.setProperty ("mode", "solid", nullptr);
     juce::Array<juce::var> bgLayerOrder;
     bgLayerOrder.add ("solid");
     bgLayerOrder.add ("gradient");

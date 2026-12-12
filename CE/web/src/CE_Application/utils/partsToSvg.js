@@ -51,6 +51,7 @@ import { partShape } from './partShape.js';
 import { polygonToSvgPoints } from './shapeGeometry.js';
 import { scalePathData } from './svgPathScale.js';
 import { hasBackgroundEffects } from './surfaceEffects.js';
+import { fillLayerEnabled } from './fillLayers.js';
 
 /** `FFB9C4CD` (AARRGGBB) -> `{ hex: '#B9C4CD', alpha: 1 }`. */
 function argb(raw, fallbackHex = '#000000') {
@@ -75,31 +76,10 @@ function layoutIsPlain(layout) {
   return null;
 }
 
-/**
- * Is the solid fill layer painting?
- *
- * BackgroundRenderer's own rule (CE_Panel/components/BackgroundRenderer.svelte), which is a
- * tri-state and not a boolean: an explicit `solidEnabled` wins, and only when it is ABSENT does the
- * legacy `Background.mode` decide. `mode` lives on the section rather than in its `_children`, so
- * callers that have only the children pass nothing and get the modern reading — which is why
- * fillIsPlain refuses the legacy case outright rather than guessing at it.
- */
-export const solidFillIsOn = (fill, mode) => (fill?.solidEnabled !== undefined
-  ? fill.solidEnabled !== false
-  : (mode === 'none' ? 'overlay' : (mode || 'solid')) === 'solid');
-
-function fillIsPlain(fill, mode) {
+function fillIsPlain(fill) {
   if (!fill) return null;
   if (fill.imageEnabled === true || fill.overlayEnabled === true) return 'image or overlay fill';
   if (fill.soloLayer) return 'solo fill layer';
-  // A frame with nothing inside it — border on, solid layer off — is a normal thing to draw, and
-  // boxElement now omits the fill rect for it. What cannot be read from the children alone is the
-  // LEGACY spelling, where `solidEnabled` is absent and `Background.mode` decides; a caller that
-  // knows the mode passes it, and one that does not gets a refusal rather than an opaque rectangle
-  // painted over a control that renders transparent.
-  if (fill.solidEnabled === undefined && mode !== undefined && !solidFillIsOn(fill, mode)) {
-    return `legacy fill mode "${mode}"`;
-  }
   for (const layer of ['solid', 'gradient', 'image', 'overlay']) {
     if (fill[`${layer}Muted`] === true) return `muted ${layer} layer`;
     const blend = String(fill[`${layer}Blend`] ?? 'normal');
@@ -257,7 +237,7 @@ export function whyNotBakeable(part) {
   const background = section?._children;
   if (!background) return 'no background to draw';
   if (hasBackgroundEffects(section)) return 'background effects';
-  const fill = fillIsPlain(background.Fill, section.mode);
+  const fill = fillIsPlain(background.Fill);
   if (fill) return fill;
 
   if (emitter === 'outline') {
@@ -289,7 +269,7 @@ export function whyBackgroundNotDrawable(background) {
   const children = background?._children;
   if (!children) return 'no background to draw';
   if (hasBackgroundEffects(background)) return 'background effects';
-  return fillIsPlain(children.Fill, background.mode)
+  return fillIsPlain(children.Fill)
     ?? borderIsPlain(children.Border)
     ?? cornersArePlain(children.Corners, children.Border);
 }
@@ -354,16 +334,15 @@ function gradientElement(gradient, id, box) {
  * gradient the solid shows only in the antialiased edge, and that edge is part of the picture.
  *
  * A solid layer with no colour paints nothing (BackgroundRenderer gates on `fill.colour`), where
- * this file used to paint it black. The legacy `Background.mode` spelling of "off" is refused
- * upstream by fillIsPlain, which is the only reading that needs the section.
+ * this file used to paint it black. Which layers are on is utils/fillLayers.js's one rule.
  */
 function fillPaints(fill, defs, key, gradientBox) {
   const paints = [];
-  if (fill?.solidEnabled !== false && fill?.colour) {
+  if (fillLayerEnabled(fill, 'solid') && fill?.colour) {
     const colour = argb(fill.colour, '#000000');
     paints.push(` fill="${colour.hex}" fill-opacity="${fixed(colour.alpha)}"`);
   }
-  if (fill?.gradientEnabled === true && fill.gradient) {
+  if (fillLayerEnabled(fill, 'gradient') && fill.gradient) {
     const id = `g${key}`;
     defs.push(gradientElement(fill.gradient, id, gradientBox));
     paints.push(` fill="url(#${id})"`);

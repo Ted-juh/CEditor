@@ -1,6 +1,4 @@
 const COMPONENT_BACKGROUND_ORDER_PATHS = [
-  'Background.mode',
-  'Background.Fill.mode',
   'Background.Fill.layerOrder',
 ];
 

@@ -499,11 +499,9 @@ export function buildRadioWholeBackground(wholeStyle = {}) {
 
   return {
     _type: 'Background',
-    mode: 'solid',
     _children: {
       Fill: {
         _type: 'Fill',
-        mode: 'solid',
         layerOrder: DEFAULT_FILL_ORDER,
         colour: whole.fillColour ?? 'FF3A3A3A',
         solidEnabled: true,

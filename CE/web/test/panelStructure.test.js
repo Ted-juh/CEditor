@@ -247,19 +247,19 @@ test('a section\'s child given inside create\'s props lands where the renderer r
   const panel = panelWith();
   withPanel(panel, (api) => {
     clearScriptTrace();
-    const props = { name: 'b', Background: { mode: 'gradient', Fill: { colour: '#FF0000' } }, Text: { Font: { size: 20 } } };
+    const props = { name: 'b', Background: { Fill: { colour: '#FF0000' } }, Text: { content: 'Go', Font: { size: 20 } } };
     assert.equal(api.panelCreate('Button', props), 'b');
     assert.equal(traced(), '');
 
     const background = made(panel, 'b')._children.Background;
     assert.equal(background._children.Fill.colour, '#FF0000', 'the colour is the Fill\'s, which the renderer reads');
     assert.equal('Fill' in background, false, 'and nothing is left beside _children');
-    assert.equal(background.mode, 'gradient', 'a plain field of the section stays a plain field');
     const fill = SECTION_DEFAULTS.Background._children.Fill;
     assert.equal(background._children.Fill.solidEnabled, fill.solidEnabled, 'the Fill keeps its other fields');
     assert.deepEqual(background._children.Fill.layerOrder, fill.layerOrder);
     assert.deepEqual(Object.keys(background._children), ['Fill', 'Border', 'Corners'], 'and its siblings');
     const text = made(panel, 'b')._children.Text;
+    assert.equal(text.content, 'Go', 'a plain field of the section stays a plain field');
     assert.equal(text._children.Font.size, 20);
     assert.equal(text._children.Font.family, SECTION_DEFAULTS.Text._children.Font.family);
     assert.equal(props.Background.Fill.colour, '#FF0000', 'the script\'s table is left as it wrote it');
@@ -316,12 +316,13 @@ test('a child and a field are matched in any case, as a set() path is, and a key
     // The colour check reads `fill` as the Fill, since a path is matched in any case, and the merge
     // now does too. Matched exactly, `fill` was stored as a field beside Fill that nothing reads, its
     // colour read and written out for nothing.
-    const props = { name: 'b', Background: { fill: { Colour: 'red' }, Mode: 'gradient', Fil: { colour: 'x' } } };
+    const props = { name: 'b', Background: { fill: { Colour: 'red' }, Fil: { colour: 'x' } }, Text: { Content: 'Go' } };
     assert.equal(api.panelCreate('Button', props), 'b');
     const background = made(panel, 'b')._children.Background;
     assert.equal(background._children.Fill.colour, '#FF0000', 'fill is the Fill, and Colour its colour');
-    assert.equal(background.mode, 'gradient', 'a field is written under the document\'s own spelling');
-    assert.equal('fill' in background || 'Mode' in background || 'Colour' in background._children.Fill, false);
+    const text = made(panel, 'b')._children.Text;
+    assert.equal(text.content, 'Go', 'a field is written under the document\'s own spelling');
+    assert.equal('fill' in background || 'Content' in text || 'Colour' in background._children.Fill, false);
     // A key that is neither a child nor a field of the section's template is written, as set()
     // writes one, and said in set()'s words: nothing reads it.
     assert.deepEqual(background.Fil, { colour: 'x' });
