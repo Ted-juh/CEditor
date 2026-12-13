@@ -121,14 +121,16 @@ export function lineStrokeOutline(x1, y1, x2, y2, width, cap = 'round') {
 
 /**
  * A ring: a stroke of `width` around a circle, as its two edges, even-odd. A stroke wider than the
- * circle still leaves a hole, of radius `width / 2 - r`: its inner edge folds through the centre,
- * and that is what Chromium draws (the browser check `shapeClip` measured it).
+ * circle covers its centre too, so it is the whole disc. Chromium used to leave a hole there, of
+ * radius `width / 2 - r`, where the inner edge folds through the centre, and this followed it;
+ * Chrome 158 and Edge 159 (what WebView2 draws with) fill it, as the browser check `shapeClip`
+ * measured on 2026-12-13.
  */
 export function ringOutline(cx, cy, r, width) {
   const h = width / 2;
   if (!(h > 0) || !(r > 0)) return null;
   const c = { x: cx, y: cy };
-  const inner = Math.abs(r - h);
+  const inner = r - h;
   return { d: inner > 1e-9 ? `${circlePath(c, r + h)} ${circlePath(c, inner)}` : circlePath(c, r + h), rule: 'evenodd' };
 }
 

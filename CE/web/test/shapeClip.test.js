@@ -71,8 +71,8 @@ test('a line is a capsule; a ring is two circles, even-odd', () => {
   assert.equal(ring.rule, 'evenodd');
   assert.equal((ring.d.match(/M /g) ?? []).length, 2);
   assert.match(ring.d, /^M 15 50 A 35 35 .* M 25 50 A 25 25 /);
-  // Wider than the circle: the hole is what the stroke's folded inner edge leaves.
-  assert.match(ringOutline(50, 50, 10, 26).d, /^M 27 50 A 23 23 .* M 47 50 A 3 3 /);
+  // Wider than the circle: the whole disc, with no hole at the centre (what Chrome 158 draws).
+  assert.equal(ringOutline(50, 50, 10, 26).d, 'M 27 50 A 23 23 0 1 0 73 50 A 23 23 0 1 0 27 50 Z');
   assert.equal((ringOutline(50, 50, 10, 20).d.match(/M /g) ?? []).length, 1, 'exactly as wide: a disc');
 });
 
